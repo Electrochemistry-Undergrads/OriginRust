@@ -687,29 +687,33 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             )));
         }
         let comparisons = r.compare_with_control(method, spec.control, spec.alpha);
-        let stat_name = match method {
-            MeansComparison::Tukey => "q",
-            MeansComparison::Scheffe => "F",
-            m if m.is_holm() => "t",
-            _ => "|t|",
+        // Column titles and row labels follow Origin's one-way report (measured, spec section 15.1): "MeanDiff",
+        // "SEM" (here "SE": the group table above already has a "SEM" column on this sheet), "q Value" (Tukey) / "t Value" (Holm), "Prob", "Alpha", "Sig", then the limits (none for Holm);
+        // rows are "later earlier" (Dunnett: "level control"). Dunnett's statistic title is the repeated-measures
+        // table's "|t|value". The statistic of the other methods has no measured title and keeps Sheaf's.
+        let stat_title = match method {
+            MeansComparison::Tukey => "q Value".to_string(),
+            MeansComparison::Dunnett => "|t|value".to_string(),
+            m if m.is_holm() => "t Value".to_string(),
+            MeansComparison::Scheffe => "Statistic (F)".to_string(),
+            _ => "Statistic (|t|)".to_string(),
         };
         let c = |f: fn(&sheaf_calc::Comparison) -> f64| comparisons.iter().map(f).collect::<Vec<f64>>();
         on_sheet.push(label_column(
             &format!("{} comparison", method.label()),
-            comparisons.iter().map(|c| format!("{} - {}", inputs[c.j].name, inputs[c.i].name)).collect(),
+            comparisons.iter().map(|c| format!("{} {}", inputs[c.j].name, inputs[c.i].name)).collect(),
         ));
-        on_sheet.push(number_column("Difference", &units, c(|c| c.diff)));
+        on_sheet.push(number_column("MeanDiff", &units, c(|c| c.diff)));
         on_sheet.push(number_column("SE", &units, c(|c| c.se)));
-        on_sheet.push(number_column(&format!("Statistic ({stat_name})"), "", c(|c| c.stat)));
+        on_sheet.push(number_column(&stat_title, "", c(|c| c.stat)));
         on_sheet.push(number_column("Prob", "", c(|c| c.p)));
-        if method.is_holm() {
-            // The step-down methods give no interval, but the level each pair was judged at.
-            on_sheet.push(number_column("Alpha", "", c(|c| c.alpha)));
-        } else {
+        // The level each pair was judged at: the nominal level, or for the step-down methods the one of its rank.
+        on_sheet.push(number_column("Alpha", "", c(|c| c.alpha)));
+        on_sheet.push(number_column("Sig", "", c(|c| f64::from(u8::from(c.significant)))));
+        if !method.is_holm() {
             on_sheet.push(number_column("LCL", &units, c(|c| c.lcl)));
             on_sheet.push(number_column("UCL", &units, c(|c| c.ucl)));
         }
-        on_sheet.push(number_column("Significant", "", c(|c| f64::from(u8::from(c.significant)))));
         notes.push(format!("{} means comparison at the {} level:", method.label(), num(spec.alpha)));
         if method == MeansComparison::Dunnett {
             notes.push(format!(
@@ -2160,8 +2164,8 @@ mod tests {
         );
         let ws = &p.workbook(dunnett.book).unwrap().sheets[dunnett.new_sheet.unwrap()];
         let labels = ws.columns.iter().find(|c| c.long_name == "Dunnett comparison").unwrap().text().unwrap().to_vec();
-        assert_eq!(labels, ["B - A", "C - A"]);
-        let (lcl, ucl, d) = (cell(&p, &dunnett, "LCL"), cell(&p, &dunnett, "UCL"), cell(&p, &dunnett, "Difference"));
+        assert_eq!(labels, ["B A", "C A"]);
+        let (lcl, ucl, d) = (cell(&p, &dunnett, "LCL"), cell(&p, &dunnett, "UCL"), cell(&p, &dunnett, "MeanDiff"));
         assert!(lcl[0] < d[0] && d[0] < ucl[0]);
         assert!(dunnett.notes.iter().any(|n| n.contains("against the control A")), "{:?}", dunnett.notes);
         // Another control group: C against A and B.
@@ -2172,9 +2176,71 @@ mod tests {
         );
         let ws = &p.workbook(c3.book).unwrap().sheets[c3.new_sheet.unwrap()];
         let labels = ws.columns.iter().find(|c| c.long_name == "Dunnett comparison").unwrap().text().unwrap().to_vec();
-        assert_eq!(labels, ["A - C", "B - C"]);
+        assert_eq!(labels, ["A C", "B C"]);
         let bad = AnovaSpec { comparison: Some(MeansComparison::Dunnett), control: 3, ..Default::default() };
         assert!(p.analyze(&request(&ids, Tool::Anova(bad))).is_err());
+    }
+
+    /// Origin 2016's one-way report (m2/dunnett fixtures.json `oneway_tukey_holm_layout`, spec 15.1): column titles,
+    /// row labels ("later earlier"), the column order, the Alpha column, and the Holm table sorted by p without limits.
+    /// Tolerance 1e-12 relative for the mean differences, SEM and the statistics (plain arithmetic).
+    #[test]
+    fn anova_comparison_tables_follow_origins_layout() {
+        let mut p = Project::new();
+        let book = p.add_workbook("origin");
+        let data = [
+            [10.2, 11.5, 9.8, 12.1, 10.7, 11.0, 9.5, 10.9],
+            [12.8, 13.9, 12.1, 14.6, 13.3, 12.7, 13.8, 14.2],
+            [10.9, 11.8, 10.1, 12.4, 11.6, 11.2, 10.5, 12.0],
+        ];
+        let ids: Vec<ColumnId> = data
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap())
+            .collect();
+        let close = |got: &[f64], want: &[f64]| {
+            assert_eq!(got.len(), want.len());
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() <= 1e-12 * w.abs(), "{g} vs {w}");
+            }
+        };
+        let names = |p: &Project, r: &Report| -> Vec<String> {
+            p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()]
+                .columns
+                .iter()
+                .map(|c| c.long_name.clone())
+                .collect()
+        };
+        let tukey = run(&mut p, &ids, Tool::Anova(AnovaSpec::default()));
+        assert_eq!(text_cells(&p, &tukey, "Tukey comparison"), ["B A", "C A", "C B"]);
+        let n = names(&p, &tukey);
+        let at = n.iter().position(|c| c == "MeanDiff").unwrap();
+        assert_eq!(n[at..at + 8], ["MeanDiff", "SE", "q Value", "Prob", "Alpha", "Sig", "LCL", "UCL"]);
+        close(&cell(&p, &tukey, "MeanDiff"), &[2.7125000000000004, 0.6000000000000014, -2.112499999999999]);
+        close(&cell(&p, &tukey, "SE"), &[0.4162259574066083; 3]);
+        close(&cell(&p, &tukey, "q Value"), &[9.216278369178225, 2.0386237867306716, 7.177654582447554]);
+        assert_eq!(cell(&p, &tukey, "Alpha"), vec![0.05; 3]);
+        assert_eq!(cell(&p, &tukey, "Sig"), vec![1.0, 0.0, 1.0]);
+
+        let holm = run(
+            &mut p,
+            &ids,
+            Tool::Anova(AnovaSpec { comparison: Some(MeansComparison::HolmBonferroni), ..Default::default() }),
+        );
+        assert_eq!(text_cells(&p, &holm, "Bonferroni-Holm comparison"), ["B A", "C B", "C A"]);
+        let n = names(&p, &holm);
+        let at = n.iter().position(|c| c == "MeanDiff").unwrap();
+        assert_eq!(n[at..], ["MeanDiff", "SE", "t Value", "Prob", "Alpha", "Sig"]);
+        close(&cell(&p, &holm, "t Value"), &[6.516892932148818, -5.075368228263362, 1.441524703885456]);
+        close(&cell(&p, &holm, "Alpha"), &[0.05 / 3.0, 0.025, 0.05]);
+        assert_eq!(cell(&p, &holm, "Sig"), vec![1.0, 1.0, 0.0]);
+
+        // Dunnett: "level control", level minus control, |t| (the repeated-measures table's title), nominal alpha.
+        let spec = AnovaSpec { comparison: Some(MeansComparison::Dunnett), control: 1, ..Default::default() };
+        let dun = run(&mut p, &ids, Tool::Anova(spec));
+        assert_eq!(text_cells(&p, &dun, "Dunnett comparison"), ["A B", "C B"]);
+        close(&cell(&p, &dun, "MeanDiff"), &[-2.712500000000002, -2.112499999999999]);
+        assert!(cell(&p, &dun, "|t|value").iter().all(|t| *t > 0.0));
+        assert_eq!(cell(&p, &dun, "Alpha"), vec![0.05; 2]);
     }
 
     #[test]
@@ -2185,11 +2251,12 @@ mod tests {
         assert_eq!(cell(&p, &r, "DF"), vec![2.0, 22.0, 24.0]);
         assert_eq!(cell(&p, &r, "N"), vec![8.0, 10.0, 7.0]);
         assert_eq!(cell(&p, &r, "Prob").len(), 3);
-        assert_eq!(cell(&p, &r, "Significant").len(), 3);
+        assert_eq!(cell(&p, &r, "Sig").len(), 3);
+        assert_eq!(cell(&p, &r, "Alpha"), vec![0.05; 3]);
         assert!(r.notes[0].contains("F(2, 22)"), "{:?}", r.notes);
         let none = run(&mut p, &ids, Tool::Anova(AnovaSpec { comparison: None, ..Default::default() }));
         let ws = &p.workbook(none.book).unwrap().sheets[none.new_sheet.unwrap()];
-        assert!(!ws.columns.iter().any(|c| c.long_name == "Significant"));
+        assert!(!ws.columns.iter().any(|c| c.long_name == "Sig"));
         assert!(p.analyze(&request(&ids[..1], Tool::Anova(AnovaSpec::default()))).is_err());
     }
 

@@ -51,7 +51,7 @@ pub enum MeansComparison {
     /// Holm's step-down procedure with the Sidak thresholds `1 - (1 - alpha)^(1 / (m - rank))`.
     HolmSidak,
     /// Dunnett: every group against one control group (the first group unless the caller says otherwise),
-    /// with simultaneous confidence intervals. See [`crate::dunnett`]. Checked against scipy, not Origin.
+    /// with simultaneous confidence intervals. See [`crate::dunnett`]. Not in Origin's independent one-way ANOVA (a Sheaf extension); statistic, labels and control follow its repeated-measures Dunnett.
     Dunnett,
 }
 
@@ -76,7 +76,7 @@ impl MeansComparison {
         MeansComparison::HolmSidak,
     ];
 
-    /// [`MeansComparison::WITH_HOLM`] and Dunnett's many-to-one test (scipy-checked, not Origin).
+    /// [`MeansComparison::WITH_HOLM`] and Dunnett's many-to-one test (a Sheaf extension, measured in Origin's repeated-measures ANOVA only).
     pub const WITH_DUNNETT: [MeansComparison; 8] = [
         MeansComparison::Tukey,
         MeansComparison::Bonferroni,

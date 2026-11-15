@@ -4,9 +4,12 @@
 //!
 //! Tolerances:
 //! - Pearson, likelihood ratio, Yates, linear association, odds ratio, relative risks, kappa, Bowker: 1e-12
-//!   relative (Origin prints 17 digits; our formulas are the same closed forms). chi-square p-values: 5e-6 relative:
-//!   Origin's chi-square tail carries a noise of up to 1.2e-6 relative (Bowker p of a 4 df table: 0.26146445 against the exact 0.26146413; Pearson p of the numeric 2 x 2: 0.18883007800059,
-//!   where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no tighter bound is honest.
+//!   relative (Origin prints 17 digits; our formulas are the same closed forms). chi-square p-values: 5e-6 relative
+//!   (the Yates p is compared at 5e-6 absolute): Origin's chi-square tail carries a noise of up to 2.5e-6
+//!   relative (Bowker p of kappa_3x3_b, statistic 4 and df 3: 0.26146445 against the exact 0.26146413, 1.2e-6;
+//!   kappa_3x3_c: 0.3748101833534989 against 0.3748092614658085, 2.46e-6; Pearson p of the numeric 2 x 2:
+//!   0.18883007800059, where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no
+//!   tighter bound is honest.
 //! - Fisher left and right tails: 1e-8 absolute. Origin's tails are NOT exact hypergeometric sums: against the
 //!   exact values they carry a relative noise of 1e-12 to 2.5e-9 (e.g. table 3,1,1,3: left 0.98571428574962
 //!   where the exact value is 0.98571428571428), so no tighter bound is honest.
@@ -81,7 +84,7 @@ fn yates_matches_origin() {
         let y = table(c.table).yates().unwrap();
         abs(c.name, "chi-square", y.statistic, c.chi_square, 1e-12);
         assert_eq!(y.df, 1.0);
-        abs(c.name, "p", y.p, c.p, 5e-6);
+        abs(c.name, "p", y.p, c.p, 5e-6); // absolute, see the header
     }
 }
 
@@ -146,12 +149,20 @@ fn ratio_limits_follow_alpha() {
     assert!(wide.lcl < narrow.lcl && narrow.ucl < wide.ucl);
 }
 
-/// A zero cell: the odds ratio and its limits are `--` (NaN) in Origin; a zero relative risk is 0 with limits
-/// 0 and 0; an undefined one (zero denominator) is `--`. Measured on one table in the earlier screenshot run
-/// (docs/spec/statistics.md section 15.2); which cell was empty is not recorded, so all four positions of the
-/// zero follow the same rule here.
+/// A zero cell: measured on one table, [[5,0],[1,4]] (c03_2x2_zero of the earlier screenshot run, empty cell
+/// b): the odds ratio and its limits are `--` (NaN); a zero relative risk is 0 with limits 0 and 0; an
+/// undefined one (zero denominator) is `--`. An empty a, c or d was not measured; Sheaf treats them like b
+/// (the second table below is that unmeasured choice, not an Origin number).
 #[test]
 fn zero_cells_follow_origin() {
+    let t = table(&[&[5, 0], &[1, 4]]);
+    let o = t.odds_ratio(0.05).unwrap();
+    assert!(o.value.is_nan() && o.lcl.is_nan() && o.ucl.is_nan());
+    let rr = t.relative_risks(0.05).unwrap();
+    assert!(rr[0].value.is_finite() && rr[1].value.is_finite());
+    assert_eq!((rr[2].value, rr[2].lcl, rr[2].ucl), (0.0, 0.0, 0.0));
+    assert!(rr[3].value.is_nan());
+    // Unmeasured position (a empty): Sheaf's own choice.
     let t = table(&[&[0, 4], &[3, 5]]);
     let o = t.odds_ratio(0.05).unwrap();
     assert!(o.value.is_nan() && o.lcl.is_nan() && o.ucl.is_nan());
@@ -193,4 +204,14 @@ fn residual_definitions() {
     assert!((t.std_residual(0, 0) - 1.60357).abs() < 1e-5);
     assert!((t.adj_residual(0, 0) - 6.0 / (14.0f64 * 0.5 * (1.0 - 28.0 / 60.0)).sqrt()).abs() < 1e-12);
     assert!((t.adj_residual(0, 0) - 3.1053).abs() < 1e-4);
+}
+
+/// A negative kappa has Z below 0; the two-sided p is twice the tail beyond |Z| (Origin measured only positive
+/// Z, so this is Sheaf's choice, which keeps p within 0 and 1).
+#[test]
+fn negative_kappa_two_sided_p_is_a_probability() {
+    let k = table(&[&[1, 5], &[5, 1]]).kappa(0.05).unwrap();
+    assert!(k.value < 0.0 && k.z < 0.0);
+    assert!(k.p_two_sided > 0.0 && k.p_two_sided <= 1.0, "{}", k.p_two_sided);
+    assert!((k.p_two_sided - 2.0 * (1.0 - k.p_one_sided)).abs() < 1e-12);
 }

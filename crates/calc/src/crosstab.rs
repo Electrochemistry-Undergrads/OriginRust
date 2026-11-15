@@ -242,7 +242,8 @@ impl Crosstab {
     }
 
     /// Odds ratio `a d / (b c)` of a 2 x 2 table with the Woolf limits `exp(ln OR +- z sqrt(1/a + 1/b + 1/c +
-    /// 1/d))` at confidence `1 - alpha`. Undefined (all NaN, `--` in Origin) when a cell is empty. `None` for
+    /// 1/d))` at confidence `1 - alpha`. Undefined (all NaN) when a cell is empty: Origin showed `--` only for an empty `b` (denominator), the
+    /// other positions are unmeasured and treated alike. `None` for
     /// other sizes.
     pub fn odds_ratio(&self, alpha: f64) -> Option<RatioCi> {
         if self.rows() != 2 || self.cols() != 2 {
@@ -321,7 +322,10 @@ impl Crosstab {
         let se0 = (pe + pe * pe - sum).max(0.0).sqrt() / ((1.0 - pe) * n.sqrt());
         let z = kappa / se0;
         let half = z_two_sided(alpha) * se;
-        let p_one = Normal::new(0.0, 1.0).map_or(f64::NAN, |d| d.sf(z));
+        let normal = Normal::new(0.0, 1.0);
+        let p_one = normal.as_ref().map_or(f64::NAN, |d| d.sf(z));
+        // Twice the tail beyond |z| (measured only for positive Z; a negative kappa must not give p above 1).
+        let p_two = 2.0 * normal.as_ref().map_or(f64::NAN, |d| d.sf(z.abs()));
         Some(Kappa {
             value: kappa,
             se,
@@ -329,7 +333,7 @@ impl Crosstab {
             ucl: kappa + half,
             z,
             p_one_sided: p_one,
-            p_two_sided: 2.0 * p_one,
+            p_two_sided: p_two,
         })
     }
 

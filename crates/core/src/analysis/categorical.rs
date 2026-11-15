@@ -5,7 +5,7 @@
 use super::statistics::{Output, check_alpha, label_column, level_text, num, number_column};
 use super::*;
 use sheaf_calc::{ChiSquareTest, Crosstab};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// The label of a blank or masked cell: Origin makes these a level of their own, listed first.
 const MISSING_LEVEL: &str = "--";
@@ -16,6 +16,8 @@ struct Levels {
     keys: Vec<String>,
     /// Shown spelling of each key: the first one met (Origin's choice is not measured).
     shown: Vec<String>,
+    /// Position of each key (so a lookup is not a scan over the levels).
+    position: HashMap<String, usize>,
 }
 
 impl Levels {
@@ -36,11 +38,12 @@ impl Levels {
             keys.insert(0, MISSING_LEVEL.to_string());
         }
         let shown = keys.iter().map(|k| spelling[k.as_str()].to_string()).collect();
-        Levels { keys, shown }
+        let position = keys.iter().enumerate().map(|(i, k)| (k.clone(), i)).collect();
+        Levels { keys, shown, position }
     }
 
     fn index(&self, key: &str) -> usize {
-        self.keys.iter().position(|k| k == key).expect("collected above")
+        self.position[key]
     }
 
     /// The numeric value of every level, when there is no `--` level and every level is a number.
@@ -75,14 +78,17 @@ pub(super) fn crosstab(
     let (cr, cc) = (column(columns[0])?, column(columns[1])?);
     // The rows are the extent of the first (row) variable; a shorter second column counts as blank below its
     // end, and data below the end of the first column is ignored (Origin).
-    let len = cr.data.len();
+    // It ends at the last filled cell (padding of blanks below, as an import adds, is not data); a masked cell
+    // with a value is still filled.
+    let len = (0..cr.data.len()).rev().find(|&r| level_text(cr, r).is_some()).map_or(0, |r| r + 1);
     if len == 0 {
         return Err(AnalysisError::Empty(cr.short_name.clone()));
     }
     let mut rows_ignored = false;
     match rows {
         RowRange::All => {}
-        // Origin's calculation ignores the row range it is given and tabulates every row.
+        // Origin ignored a row range passed as `row:=col(1)[3:10]` (the only notation measured); the others are
+        // unmeasured, Sheaf ignores them all.
         RowRange::Rows(..) => rows_ignored = true,
         RowRange::XBetween(..) => {
             return Err(AnalysisError::BadOption(
@@ -91,11 +97,15 @@ pub(super) fn crosstab(
         }
     }
     // A blank or masked cell is the level `--`, as in Origin; rows hidden by the sheet filter are left out.
-    let level = |c: &Column, row: usize| -> (String, String) {
+    let mut blank_seen = false;
+    let mut level = |c: &Column, row: usize| -> (String, String) {
         let text = if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { level_text(c, row) };
         match text {
             Some(t) => (t.to_lowercase(), t),
-            None => (MISSING_LEVEL.to_string(), MISSING_LEVEL.to_string()),
+            None => {
+                blank_seen = true;
+                (MISSING_LEVEL.to_string(), MISSING_LEVEL.to_string())
+            }
         }
     };
     let (mut cells_r, mut cells_c) = (Vec::new(), Vec::new());
@@ -183,7 +193,8 @@ pub(super) fn crosstab(
     push_chi("Pearson", &pearson);
     push_chi("Likelihood Ratio", &lr);
     // Linear association needs numbers as levels (Origin: numeric data without a `--` level).
-    let numeric = |c: &Column| matches!(c.data, ColumnData::Numeric(_));
+    // (A Text & Numeric column holding numbers, the default of a new or imported column, counts.)
+    let numeric = |c: &Column| matches!(c.data, ColumnData::Numeric(_) | ColumnData::Mixed { .. });
     let linear =
         match (numeric(cr).then(|| levels_r.scores()).flatten(), numeric(cc).then(|| levels_c.scores()).flatten()) {
             (Some(x), Some(y)) => t.linear_association(&x, &y),
@@ -276,7 +287,11 @@ pub(super) fn crosstab(
         notes.push(format!(
             "Fisher's exact test: two-sided p = {}, odds ratio {}.",
             num(f.p_two_sided),
-            if or.is_nan() { "not defined (a cell is empty)".to_string() } else { num(or) }
+            if or.is_nan() {
+                "not defined (a cell is empty; measured in Origin only for the cell b)".to_string()
+            } else {
+                num(or)
+            }
         ));
     }
     let small = t.cells_expected_below_5();
@@ -287,15 +302,16 @@ pub(super) fn crosstab(
             if fisher.is_some() { "; the exact test is the safer one" } else { "" }
         ));
     }
-    if levels_r.keys.iter().chain(&levels_c.keys).any(|k| k == MISSING_LEVEL) {
+    // (A text cell that is literally "--" merges with the blanks; Origin's handling of that is unmeasured.)
+    if blank_seen {
         notes.push(
-            "Blank and masked cells form the level \"--\", which is counted like any other level (as in Origin)."
+            "Blank and masked cells form the level \"--\", which is counted like any other level (as Origin does)."
                 .to_string(),
         );
     }
     if rows_ignored {
         notes.push(
-            "The row range was ignored: the table counts every row of the first column (as in Origin).".to_string(),
+            "The row range was ignored: the table counts every row of the first column (as a row range given to Origin in one notation was).".to_string(),
         );
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
@@ -447,6 +463,39 @@ mod tests {
         let (mut p, ids) = project(vec![text(&["a", "b"]), text(&["x", "y", "y", "y"])]);
         let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
         assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [1.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn crosstab_first_column_ends_at_its_last_filled_cell() {
+        // Trailing blanks of the first column (import padding) are not rows: N = 2, no "--" level.
+        let (mut p, ids) = project(vec![text(&["a", "b", ""]), text(&["x", "y", "z"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["a", "b", "Total"]);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [1.0, 1.0, 2.0]);
+        // A first column of blanks only is empty.
+        let (mut p, ids) = project(vec![text(&["", ""]), text(&["x", "y"])]);
+        assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
+    }
+
+    #[test]
+    fn crosstab_linear_association_for_text_and_numeric_columns_holding_numbers() {
+        let mixed = |v: &[f64]| ColumnData::mixed_numbers(v.to_vec());
+        let (mut p, ids) = project(vec![mixed(&[1.0, 1.0, 2.0, 2.0, 2.0]), mixed(&[1.0, 2.0, 2.0, 1.0, 2.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(has_statistic(&p, &r, "Linear Association Chi-Square"));
+    }
+
+    #[test]
+    fn crosstab_negative_kappa_has_a_two_sided_p_of_at_most_one() {
+        // Counts [[1,5],[5,1]] on the same levels: kappa -0.667, Z -2.309.
+        let a = text(&["a", "b", "b", "b", "b", "b", "a", "a", "a", "a", "a", "b"]);
+        let b = text(&["a", "a", "a", "a", "a", "b", "b", "b", "b", "b", "b", "a"]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(value_of(&p, &r, "Kappa Z") < 0.0);
+        let two = value_of(&p, &r, "Kappa Prob>|z|");
+        assert!(two > 0.0 && two < 0.05, "{two}");
     }
 
     #[test]

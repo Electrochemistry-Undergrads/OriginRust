@@ -568,7 +568,7 @@ warning is not a cell, so labels and warnings come from (a) only.
   LabTalk way found); Sheaf drops rows hidden by its sheet filter the same way, which is inferred.
 - The rows are the extent of the first (row) column; a shorter second column counts as blank below its end (N = 5
   for a,a,b,b,c against x,-,x,-,-) and data below the end of the first column is ignored (B.out.txt `short`).
-- A row range given to Origin is ignored: c30 of (a), `col(1)[3:10]`, tabulated all 15 rows. Sheaf does the same
+- A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Sheaf ignores every row range
   (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
   column).
 - Text levels match ignoring case (c08: a,A,b,B gives two levels, count 6 and 4). The spelling shown for a merged
@@ -594,10 +594,10 @@ Statistic rows, in Origin's order:
 | Linear Association | `(N-1) r^2`, `r` the Pearson correlation of the numeric level values over the rows, df 1; only when both variables are numeric columns without a `--` level | a_num2x2: 1.6116071428571399 (p 0.20426603430054502); c07 of (a): 0.92295. Origin shows the row for any numeric table, not only 2 x 2; for a text table it notes that the test needs numbers |
 | Continuity Correction | Yates, 2 x 2 only, 0 where `|ad - bc| < N/2` | yates_0..9 (0 for 8 near-balanced tables, p 1; 10,9,9,11 gives 0.024375, p 0.87593453232953655; 20,10,8,22 gives 8.1026785714285712, p 0.0044199871461488849); a_num2x2: 0.63257334183673475. Sheaf's "move each count by 0.5 towards E, never past it" gives the same numbers |
 | Fisher Left-sided / Right-sided / Two-sided Prob | `P(X <= a)`, `P(X >= a)`, two-sided as below; 2 x 2 only | fisher_0..50 (below) |
-| Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when a cell is empty (c03 of (a)) | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
+| Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when `b` is empty (c03 of (a), table [[5,0],[1,4]]); an empty a, c or d was not measured and Sheaf treats it alike | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
 | Relative Risk P(c1\|r1)/P(c1\|r2), P(c1\|r2)/P(c1\|r1), P(c2\|r1)/P(c2\|r2), P(c2\|r2)/P(c2\|r1), each with LCL, UCL | ratio of the row proportions, limits `exp(ln RR +- z sqrt(1/x1 - 1/n1 + 1/x2 - 1/n2))`; a zero numerator gives 0 with limits 0 and 0, a zero denominator `--` (NaN) | orrr_0..2 (e.g. 1.9047619047619047 [0.6938480384143443, 5.22898057350362]); zero cases from c03 of (a) |
 | Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z one-sided, Prob>\|z\| twice that. Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
-| Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = pairs with `n_ij + n_ji > 0`, no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
+| Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = pairs with `n_ij + n_ji > 0` (Sheaf's rule; every measured table had only non-empty pairs), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
 
 **Fisher's two-sided rule.** Origin's tails are not exact hypergeometric sums: against the exact values they carry a
 relative noise of 1e-12 to 2.5e-9 (table 3,1,1,3: left 0.98571428574962 against 0.98571428571428), so `left + right`
@@ -623,8 +623,8 @@ Sheaf writes a note and a one-row summary table (N, levels, Pearson, likelihood 
 `fixtures.json`): 51 Fisher tables, 10 Yates tables, the three odds ratio/relative risk tables, the numeric 2 x 2 report
 and the four kappa/Bowker tables. Tolerances: 1e-12 relative for statistics, odds ratios, relative risks, kappa and
 Bowker; chi-square p-values 5e-6 relative (Origin's chi-square tail is noisy: Pearson p of a_num2x2 0.18883007800059
-where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of a 4-df table 0.26146445 against
-0.26146413); Fisher tails and tie-free two-sided values 1e-8 absolute. The level semantics are tested in
+where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of kappa_3x3_b (statistic 4, df 3) 0.26146445 against
+0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher tails and tie-free two-sided values 1e-8 absolute. The level semantics are tested in
 `crates/core/src/analysis/categorical.rs`. The older agreement with scipy `chi2_contingency` and `fisher_exact` (1e-9
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
@@ -641,8 +641,15 @@ Cross tabulation:
 
 - The shown spelling of a merged level, the case order of text levels, a real column filter condition, the level limit
   above 260, and the rule of the small-expected-count warning (above).
-- The exact tie rule of Fisher's two-sided p (above), and which cell of a table is empty in the measured zero-cell
-  odds ratio case (all four positions are treated alike).
+- The exact tie rule of Fisher's two-sided p (above). The odds ratio with an empty a, c or d (only an empty b was
+  measured, `--`; Origin may give 0 for an empty a or d, as the relative risk does).
+- Kappa with a negative value (every measured Z was positive; Sheaf's two-sided p is twice the tail beyond |Z|), the
+  effect of `alpha` on the kappa limits (only the odds-ratio limits were seen to follow it), Bowker's df when an
+  off-diagonal pair is empty (Sheaf drops the pair), a row range passed in another notation than
+  `row:=col(1)[3:10]` (a range variable, the dialog; Sheaf ignores them all), and a text `--` against a blank cell
+  (they merge here).
+- The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
+  trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
 - Not built: the frequency column (weights, rounded to integers, negative kept, NaN as 0; measured in c14..c16 of (a)),
   the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable

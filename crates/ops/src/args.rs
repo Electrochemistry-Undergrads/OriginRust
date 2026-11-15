@@ -2131,7 +2131,7 @@ pub enum AnalyzeTool {
         /// Leave out the expected counts.
         #[arg(long)]
         no_expected: bool,
-        /// Level for the sentence about the tests; the confidence limits are at 1 - alpha.
+        /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },

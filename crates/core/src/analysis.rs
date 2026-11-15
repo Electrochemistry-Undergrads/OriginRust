@@ -497,7 +497,8 @@ pub struct CrosstabSpec {
     pub total_percent: bool,
     /// Add the counts expected under independence.
     pub expected: bool,
-    /// Level for the sentence about the tests.
+    /// Level for the sentence about the tests; the confidence limits of the odds ratio and the relative risks
+    /// are at `1 - alpha` (kappa's use the same; not measured in Origin).
     pub alpha: f64,
 }
 

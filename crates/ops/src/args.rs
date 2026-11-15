@@ -2163,8 +2163,11 @@ pub enum AnalyzeTool {
         no_graph: bool,
     },
     /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE; text or numbers):
-    /// counts with row, column and total percentages, expected counts, Pearson and likelihood ratio
-    /// chi-square and, for a 2 x 2 table, Fisher's exact test. The tables go to a new sheet.
+    /// counts with row, column and total percentages, expected counts, residuals, Pearson and likelihood
+    /// ratio chi-square, linear association (numbers) and, for a 2 x 2 table, Continuity Correction, Fisher's
+    /// exact test, odds ratio and relative risks; kappa and Bowker's test when rows and columns have the same
+    /// levels. Blank and masked cells are the level "--"; a row range is ignored (as in Origin). The tables
+    /// go to a new sheet.
     Crosstab {
         #[command(flatten)]
         target: TargetArgs,
@@ -2180,7 +2183,7 @@ pub enum AnalyzeTool {
         /// Leave out the expected counts.
         #[arg(long)]
         no_expected: bool,
-        /// Level for the sentence about the tests.
+        /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },

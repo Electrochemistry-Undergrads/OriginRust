@@ -5,9 +5,11 @@
 //! numbers: Origin ran its Dunnett with the error mean square 0.17136904761904606 on 14 degrees of freedom and 8
 //! values per level, which is exactly what `compare_to_control` takes. Tolerances: differences, standard errors,
 //! statistics 1e-12 relative (plain arithmetic). Dunnett p-values 1e-5 relative and limits 1e-7 absolute (measured
-//! gaps: 1.3e-6 relative and 3.1e-8 absolute; the two multivariate t integrals differ in the last digits). Tukey p-values 1e-2
-//! relative (Origin 5.3696e-6, Sheaf 5.3999e-6 in the far tail: our studentized range tail differs by 0.6 percent),
-//! the Tukey limits 1e-4 absolute (measured gap 9e-6, same cause). Holm p-values 1e-4 relative.
+//! gaps: 1.3e-6 relative and 3.1e-8 absolute; the two multivariate t integrals differ in the last digits). Tukey p-values 1e-6
+//! relative in the mid range (gap 2.3e-7), 1e-3 and 1e-2 in the far tail (Origin 1.4296e-4 and 5.3696e-6, Sheaf 1.43006e-4
+//! and 5.3999e-6). Sheaf agrees with scipy's studentized range there (scipy sf = 5.399866909283624e-06), so it is Origin's
+//! far tail that is less accurate; do not move Sheaf toward it. The Tukey limits 2e-5 absolute (gap 8.6e-6, the same
+//! reason: scipy's critical value 3.5646248 gives 1.663373185 against Origin's 1.663381823). Holm p-values 1e-4 relative.
 
 use sheaf_calc::{MeansComparison, anova_one_way, compare_to_control};
 
@@ -98,12 +100,13 @@ fn independent_one_way_tukey_and_holm_match_origin() {
         (-2.112499999999999, 7.177654582447554, 0.00014296086610077197, -3.1616181768356455, -1.0633818231643526, true),
     ];
     assert_eq!(tukey.len(), 3);
-    for (g, (diff, q, p, lcl, ucl, sig)) in tukey.iter().zip(want) {
+    let p_tol = [1e-2, 1e-6, 1e-3];
+    for ((g, (diff, q, p, lcl, ucl, sig)), tol) in tukey.iter().zip(want).zip(p_tol) {
         close(g.diff, diff, 1e-12, "Tukey MeanDiff");
         close(g.se, 0.4162259574066083, 1e-12, "Tukey SEM");
         close(g.stat, q, 1e-12, "q");
-        close(g.p, p, 1e-2, "Tukey Prob");
-        assert!((g.lcl - lcl).abs() < 1e-4 && (g.ucl - ucl).abs() < 1e-4, "Tukey limits {} {}", g.lcl, g.ucl);
+        close(g.p, p, tol, "Tukey Prob");
+        assert!((g.lcl - lcl).abs() < 2e-5 && (g.ucl - ucl).abs() < 2e-5, "Tukey limits {} {}", g.lcl, g.ucl);
         assert_eq!((g.alpha, g.significant), (0.05, sig));
     }
     assert_eq!(

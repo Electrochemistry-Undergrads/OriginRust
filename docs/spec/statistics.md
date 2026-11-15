@@ -362,7 +362,7 @@ tables, 386 pairs.
   step-down rule: significant only if this pair and every pair before it in the list have `p < level`. (The four
   searched inputs have a second p-value below its level after a first that is not; Origin says "not significant"
   for both.)
-- No confidence limits (Sheaf shows the level column in their place); the degrees-of-freedom column is empty (0).
+- No confidence limits; the level column (Alpha) is shown for every method, before Sig (section 15.1); the degrees-of-freedom column is empty (0).
 - Constant data (error mean square 0): the statistic and p-value are blank and every pair is "significant"; Sheaf
   says p = 1 and not significant, as for the other methods.
 - Agreement: mean differences and standard errors to 1e-12 relative; the statistic to 1e-12; p-values to 9.1e-6
@@ -549,7 +549,7 @@ r6, r9, r10 in `m2/dunnett`) and followed by Sheaf:
 **Layout of the one-way means-comparison table** (measured, independent One-Way ANOVA run o1, repeated measures run r4;
 Sheaf follows it for every method as far as it was measured): columns MeanDiff, SEM, statistic, Prob, Alpha, Sig, then LCL
 and UCL (the Holm tables have no limits). The statistic is titled "q Value" for Tukey
-(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (signed `t`, sorted by p; the other methods show the size);
+(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (measured with Holm-Bonferroni only, run o4; Holm-Sidak's title was never observed and Sheaf gives it the same; signed `t`, sorted by p; the other methods show the size);
 rows are labelled "later earlier" ("B A", "C A", "C B": later level minus earlier level; Holm sorted: "B A", "C B", "C A");
 Alpha is the nominal level for Tukey (0.05) and `alpha / (m - rank + 1)` for Holm (0.016666666666666666, 0.025, 0.05); Sig is
 1/0. Numbers (data of the run: A, B, C above, error MS 0.6929761904761907 on 21 df): Tukey MeanDiff 2.7125000000000004,
@@ -558,14 +558,23 @@ Prob 5.369597519733205e-06, 0.3385770722314926, 0.00014296086610077197; limits 1
 -3.1616 to -1.0634. Sheaf: row labels, titles, column order, Alpha and Sig follow this (`anova_comparison_tables_follow_origins_layout`
 in `statistics.rs`); the pair standard error column is titled "SE", not "SEM", because the group table on the same sheet
 already has a "SEM" column. Sheaf's Tukey p-value and limits differ slightly from Origin's (p 5.3999e-6 against
-5.3696e-6, limits 9e-6; our studentized range tail, found again by `origin_dunnett.rs`, not changed here).
-The titles of the statistic for Bonferroni, Sidak, Fisher LSD and Scheffe are not measured and keep Sheaf's
-"Statistic (|t|)" / "Statistic (F)". The repeated-measures tables differ from the independent ones (Index and DF columns,
+5.3696e-6, limits 8.6e-6). Sheaf agrees with scipy's studentized range here (scipy sf(9.216278369178225; 3, 21) =
+5.399866909283624e-6; row 3 1.43006e-4 against Origin 1.42961e-4; scipy's critical value 3.5646248 gives the upper limit
+1.663373185 against Origin 1.663381823), so the gap is Origin's far tail, not a Sheaf defect: Sheaf is kept. Mid range the
+two agree (row 2: scipy 0.338577150830649, Origin 0.3385770722314926, relative gap 2.3e-7); `origin_dunnett.rs` uses
+per-row tolerances 1e-2, 1e-6, 1e-3.
+Only Tukey and Holm-Bonferroni were measured. For Bonferroni, Dunn-Sidak, Fisher LSD and Scheffe the column order, the Alpha
+column (nominal alpha here; whether Origin shows alpha or the per-pair level alpha/m for Bonferroni and Sidak is unknown), Sig,
+the limits and the "later earlier" labels are extrapolated, and the statistic titles keep Sheaf's "Statistic (|t|)" /
+"Statistic (F)". Origin's sub-table titles are "Tukey Test" and "Bonholm Test" (repeated measures "Dunnett Test"); Sheaf
+keeps its label-column titles "Tukey comparison" etc. A one-way ANOVA saved with the old column layout and recalculated
+loses its old result columns (the column count changed from 8 to 9, so `analyze_into` replaces them rather than updating in
+place); no migration is built. The repeated-measures tables differ from the independent ones (Index and DF columns,
 "|t|value", "Prob>|t|", "Sig Flag", "95.00% LCL", Tukey rows earlier minus later) and are not built.
 
 - **Dunnett** (`MeansComparison::Dunnett`, `calc::dunnett`, `compare_to_control`): each group other than the control is compared with the
   control group (the first chosen column, or the one named by `--control` / "Control group"). Rows are listed in the
-  order of the groups, labelled "group - control"; `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
+  order of the groups, labelled "level control" (a space, as measured); `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
   1/n_c))`, `t = diff / SE` (shown as `|t|`). The p-value is two-sided and adjusted for the whole family:
   `P(max_j |T_j| >= |t|)` for the multivariate t with `df` error degrees of freedom whose correlations are
   `corr(T_i, T_j) = l_i l_j`, `l_j = sqrt(n_j / (n_j + n_c))` (this holds for unequal group sizes too). The simultaneous
@@ -616,6 +625,8 @@ offer it). Agreement with scipy `chi2_contingency` (`correction=False`,
 
 To check on the Windows machine with `tools/origin-ref` before these are called Origin behaviour:
 
+- Independent one-way tables other than Tukey and Holm-Bonferroni (layout, Alpha content and statistic titles of
+  Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe; the Holm-Sidak title) and Origin's sub-table titles (section 15.1).
 - Dunnett (the rest of 15.1 that is not measured): unbalanced or missing cells in the repeated-measures Dunnett, an
   alpha other than 0.05, four or more levels, large samples, and how Origin's repeated-measures Dunnett treats the sign
   of a negative difference with control A (all measured negative differences came with control B or C and were shown

@@ -1,0 +1,196 @@
+//! Cross tabulation against numbers measured in Origin 2016 (the `crosstab` X-function, report sheet cells read
+//! at full precision; scratch run `re-workspace/scratch/stats-origin/m2/crosstab`, files `A.out.txt` and
+//! `fixtures.json`). docs/spec/statistics.md section 15 lists every case.
+//!
+//! Tolerances:
+//! - Pearson, likelihood ratio, Yates, linear association, odds ratio, relative risks, kappa, Bowker: 1e-12
+//!   relative (Origin prints 17 digits; our formulas are the same closed forms). chi-square p-values: 5e-6 relative:
+//!   Origin's chi-square tail carries a noise of up to 1.2e-6 relative (Bowker p of a 4 df table: 0.26146445 against the exact 0.26146413; Pearson p of the numeric 2 x 2: 0.18883007800059,
+//!   where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no tighter bound is honest.
+//! - Fisher left and right tails: 1e-8 absolute. Origin's tails are NOT exact hypergeometric sums: against the
+//!   exact values they carry a relative noise of 1e-12 to 2.5e-9 (e.g. table 3,1,1,3: left 0.98571428574962
+//!   where the exact value is 0.98571428571428), so no tighter bound is honest.
+//! - Fisher two-sided, tables without a tied mirror table: 1e-8 absolute. Tables with a tied mirror (equal
+//!   exact probability): Origin sometimes includes the mirror and sometimes not, decided by its numerical noise
+//!   (25 of 44 include it, 19 do not; no rule reproduces it). Sheaf always includes the tie, so for these the
+//!   test accepts either value (with or without the mirror) and counts how often Sheaf's choice matches.
+
+#[path = "fixtures/origin_crosstab.rs"]
+mod fixtures;
+
+use fixtures::*;
+use sheaf_calc::Crosstab;
+use statrs::function::gamma::ln_gamma;
+
+fn table(t: &[&[usize]]) -> Crosstab {
+    Crosstab::new(t.iter().map(|r| r.to_vec()).collect()).unwrap()
+}
+
+fn rel(name: &str, what: &str, got: f64, want: f64, tol: f64) {
+    let err = (got - want).abs() / want.abs().max(1e-300);
+    assert!(err <= tol || (got - want).abs() < 1e-300, "{name} {what}: got {got:e}, Origin {want:e}, rel {err:e}");
+}
+
+fn abs(name: &str, what: &str, got: f64, want: f64, tol: f64) {
+    assert!((got - want).abs() <= tol, "{name} {what}: got {got:e}, Origin {want:e}");
+}
+
+/// The exact hypergeometric probabilities of every table with the margins of `t`.
+fn pmf(t: &Crosstab) -> (Vec<f64>, usize) {
+    let (a, b, c) = (t.counts[0][0], t.counts[0][1], t.counts[1][0]);
+    let (n, row1, col1) = (t.total, a + b, a + c);
+    let lo = col1.saturating_sub(n - row1);
+    let hi = row1.min(col1);
+    let lc = |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
+    let v = (lo..=hi).map(|k| (lc(row1, k) + lc(n - row1, col1 - k) - lc(n, col1)).exp()).collect();
+    (v, a - lo)
+}
+
+#[test]
+fn fisher_matches_origin() {
+    assert!(FISHER.len() >= 50);
+    let (mut tied, mut tied_same_as_sheaf) = (0, 0);
+    for c in FISHER {
+        let t = table(c.table);
+        let f = t.fisher().unwrap();
+        abs(c.name, "left", f.p_less, c.left, 1e-8);
+        abs(c.name, "right", f.p_greater, c.right, 1e-8);
+        let (p, at) = pmf(&t);
+        let obs = p[at];
+        let with_ties: f64 = p.iter().filter(|x| **x <= obs * (1.0 + 1e-9)).sum();
+        let without_ties: f64 = p.iter().filter(|x| **x < obs * (1.0 - 1e-9)).sum::<f64>() + obs;
+        if (with_ties - without_ties).abs() < 1e-12 {
+            abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 1e-8);
+        } else {
+            tied += 1;
+            let ok = |v: f64| (v - c.two_sided).abs() <= 1e-8;
+            assert!(ok(with_ties) || ok(without_ties), "{}: Origin {:e} matches neither tie rule", c.name, c.two_sided);
+            if ok(f.p_two_sided) {
+                tied_same_as_sheaf += 1;
+            }
+        }
+    }
+    // Origin includes the tied mirror in 25 of 44 tied tables; Sheaf always does.
+    assert_eq!(tied, 44);
+    assert_eq!(tied_same_as_sheaf, 25);
+}
+
+#[test]
+fn yates_matches_origin() {
+    for c in YATES {
+        let y = table(c.table).yates().unwrap();
+        abs(c.name, "chi-square", y.statistic, c.chi_square, 1e-12);
+        assert_eq!(y.df, 1.0);
+        abs(c.name, "p", y.p, c.p, 5e-6);
+    }
+}
+
+#[test]
+fn numeric_two_by_two_report_matches_origin() {
+    let t = table(NUM2X2_TABLE);
+    let p = t.pearson();
+    rel("num2x2", "Pearson", p.statistic, NUM2X2_PEARSON, 1e-12);
+    rel("num2x2", "Pearson p", p.p, NUM2X2_PEARSON_P, 5e-6);
+    let g = t.likelihood_ratio();
+    rel("num2x2", "LR", g.statistic, NUM2X2_LR, 1e-12);
+    rel("num2x2", "LR p", g.p, NUM2X2_LR_P, 5e-6);
+    let y = t.yates().unwrap();
+    rel("num2x2", "continuity", y.statistic, NUM2X2_CONTINUITY, 1e-12);
+    rel("num2x2", "continuity p", y.p, NUM2X2_CONTINUITY_P, 5e-6);
+    // Linear association with the codes 1 and 2 as the level values.
+    let l = t.linear_association(&[1.0, 2.0], &[1.0, 2.0]).unwrap();
+    rel("num2x2", "linear association", l.statistic, NUM2X2_LINEAR_ASSOCIATION, 1e-12);
+    rel("num2x2", "linear association p", l.p, NUM2X2_LINEAR_P, 5e-6);
+    assert_eq!(l.df, 1.0);
+    let f = t.fisher().unwrap();
+    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 1e-8);
+    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 1e-8);
+    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 1e-8);
+    let k = t.kappa(0.05).unwrap();
+    rel("num2x2", "kappa", k.value, NUM2X2_KAPPA, 1e-12);
+    rel("num2x2", "kappa se", k.se, NUM2X2_KAPPA_SE, 1e-12);
+    rel("num2x2", "kappa lcl", k.lcl, NUM2X2_KAPPA_LCL, 1e-12);
+    rel("num2x2", "kappa ucl", k.ucl, NUM2X2_KAPPA_UCL, 1e-12);
+    rel("num2x2", "kappa z", k.z, NUM2X2_KAPPA_Z, 1e-12);
+    rel("num2x2", "kappa p one", k.p_one_sided, NUM2X2_KAPPA_P_ONE, 1e-8);
+    rel("num2x2", "kappa p two", k.p_two_sided, NUM2X2_KAPPA_P_TWO, 1e-8);
+    let b = t.bowker().unwrap();
+    rel("num2x2", "bowker", b.statistic, NUM2X2_BOWKER_CHISQ, 1e-12);
+    rel("num2x2", "bowker p", b.p, NUM2X2_BOWKER_P, 5e-6);
+    assert_eq!(b.df, 1.0);
+}
+
+#[test]
+fn odds_ratio_and_relative_risks_match_origin() {
+    for c in RATIOS {
+        let t = table(c.table);
+        let o = t.odds_ratio(0.05).unwrap();
+        rel(c.name, "odds ratio", o.value, c.odds[0], 1e-12);
+        rel(c.name, "odds lcl", o.lcl, c.odds[1], 1e-12);
+        rel(c.name, "odds ucl", o.ucl, c.odds[2], 1e-12);
+        for (i, r) in t.relative_risks(0.05).unwrap().iter().enumerate() {
+            rel(c.name, &format!("rr{i}"), r.value, c.rr[i][0], 1e-12);
+            rel(c.name, &format!("rr{i} lcl"), r.lcl, c.rr[i][1], 1e-12);
+            rel(c.name, &format!("rr{i} ucl"), r.ucl, c.rr[i][2], 1e-12);
+        }
+    }
+}
+
+/// Origin's confidence level follows the option (`sig` 0.1 gave 1.09636 .. 51.30618 for a table with odds
+/// ratio 7.5; recorded to 5 digits in the earlier screenshot run), the default 0.05 is the 1.96 above.
+#[test]
+fn ratio_limits_follow_alpha() {
+    let t = table(&[&[12, 5], &[3, 9]]);
+    let wide = t.odds_ratio(0.01).unwrap();
+    let narrow = t.odds_ratio(0.10).unwrap();
+    assert!(wide.lcl < narrow.lcl && narrow.ucl < wide.ucl);
+}
+
+/// A zero cell: the odds ratio and its limits are `--` (NaN) in Origin; a zero relative risk is 0 with limits
+/// 0 and 0; an undefined one (zero denominator) is `--`. Measured on one table in the earlier screenshot run
+/// (docs/spec/statistics.md section 15.2); which cell was empty is not recorded, so all four positions of the
+/// zero follow the same rule here.
+#[test]
+fn zero_cells_follow_origin() {
+    let t = table(&[&[0, 4], &[3, 5]]);
+    let o = t.odds_ratio(0.05).unwrap();
+    assert!(o.value.is_nan() && o.lcl.is_nan() && o.ucl.is_nan());
+    let rr = t.relative_risks(0.05).unwrap();
+    assert_eq!((rr[0].value, rr[0].lcl, rr[0].ucl), (0.0, 0.0, 0.0));
+    assert!(rr[1].value.is_nan() && rr[1].lcl.is_nan());
+    assert!(rr[2].value.is_finite() && rr[3].value.is_finite());
+}
+
+#[test]
+fn kappa_and_bowker_match_origin() {
+    for c in KAPPA {
+        let t = table(c.table);
+        rel(c.name, "Pearson", t.pearson().statistic, c.pearson, 1e-12);
+        rel(c.name, "LR", t.likelihood_ratio().statistic, c.lr, 1e-12);
+        let k = t.kappa(0.05).unwrap();
+        rel(c.name, "kappa", k.value, c.kappa, 1e-12);
+        rel(c.name, "se", k.se, c.se, 1e-12);
+        rel(c.name, "lcl", k.lcl, c.lcl, 1e-12);
+        rel(c.name, "ucl", k.ucl, c.ucl, 1e-12);
+        rel(c.name, "z", k.z, c.z, 1e-12);
+        rel(c.name, "p one", k.p_one_sided, c.p_one, 1e-8);
+        rel(c.name, "p two", k.p_two_sided, c.p_two, 1e-8);
+        let b = t.bowker().unwrap();
+        rel(c.name, "bowker", b.statistic, c.bowker, 1e-12);
+        assert_eq!(b.df, c.bowker_df, "{}", c.name);
+        rel(c.name, "bowker p", b.p, c.bowker_p, 5e-6);
+    }
+}
+
+/// Residual definitions measured on a 2 x 2 table in the earlier screenshot run: (O - E) / sqrt(E) was
+/// 6/sqrt(14) = 1.60357 for the cell (a, x); the adjusted residual 3.1053.
+#[test]
+fn residual_definitions() {
+    // Counts 20 10 / 8 22 (N = 60): E(a, x) = 30 * 28 / 60 = 14, O - E = 6.
+    let t = table(&[&[20, 10], &[8, 22]]);
+    assert!((t.residual(0, 0) - 6.0).abs() < 1e-12);
+    assert!((t.std_residual(0, 0) - 6.0 / 14f64.sqrt()).abs() < 1e-12);
+    assert!((t.std_residual(0, 0) - 1.60357).abs() < 1e-5);
+    assert!((t.adj_residual(0, 0) - 6.0 / (14.0f64 * 0.5 * (1.0 - 28.0 / 60.0)).sqrt()).abs() < 1e-12);
+    assert!((t.adj_residual(0, 0) - 3.1053).abs() < 1e-4);
+}

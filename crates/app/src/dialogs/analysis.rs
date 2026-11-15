@@ -3025,7 +3025,7 @@ impl AnalysisDialog {
                 "Eigenvalues, percent of variance, loadings and scores in a new sheet, and a scree plot"
             }
             AnalysisKind::Crosstab => {
-                "Counts, percentages, expected counts and the chi-square and Fisher tests in a new sheet"
+                "Counts, percentages, expected counts, residuals and the chi-square, Fisher, odds ratio and agreement tests in a new sheet"
             }
             AnalysisKind::GraphSummary => {
                 "Description Statistics, Confidence Intervals and Normality Test tables in a new sheet, and a graph for each variable and group"

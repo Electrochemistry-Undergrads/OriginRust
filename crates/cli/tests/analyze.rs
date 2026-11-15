@@ -1171,7 +1171,7 @@ fn crosstab_counts_percents_and_tests() {
     assert!(out.contains("Crosstab1"), "{out}");
     let exported = std::fs::read_to_string(&export).unwrap();
     assert!(
-        exported.contains("control") && exported.contains("Row %") && exported.contains("Odds ratio"),
+        exported.contains("control") && exported.contains("Row %") && exported.contains("Odds Ratio"),
         "{exported}"
     );
     let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A"]);

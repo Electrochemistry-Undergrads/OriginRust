@@ -11,8 +11,8 @@ pub(crate) enum Part<'a> {
     Text(&'a str),
     /// `\ww(text)`: a wrapped caption whose contents are kept literal.
     Wrap(&'a str),
-    /// `\l(id)`: the line and symbol sample of a plot.
-    Symbol(&'a str),
+    /// `\l(id, options)`: the line and symbol sample of a plot, with optional arguments.
+    Symbol(&'a str, &'a str),
     /// `%(id)` or `%(id, option)`: the name of a plot, or what the option names (`@LL` the long
     /// name, ...; T339). The option is empty without a comma.
     Name(&'a str, &'a str),
@@ -21,7 +21,7 @@ pub(crate) enum Part<'a> {
 /// Whether `text` refers to a plot with `\l(n)` or `%(n)` on any line: a free text label with such a
 /// reference is drawn with the legend's line layout (T178).
 pub(crate) fn has_plot_refs(text: &str) -> bool {
-    lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(_) | Part::Name(..))))
+    lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(..) | Part::Name(..))))
 }
 
 /// Splits one legend line into its pieces. An escape that is not closed, or that holds anything
@@ -77,7 +77,7 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
         if text_from < i {
             out.push(Part::Text(&line[text_from..i]));
         }
-        out.push(if kind == 0 { Part::Symbol(id) } else { Part::Name(id, option) });
+        out.push(if kind == 0 { Part::Symbol(id, option) } else { Part::Name(id, option) });
         i += skip + close + 1;
         text_from = i;
     }
@@ -85,6 +85,28 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
         out.push(Part::Text(&line[text_from..]));
     }
     out
+}
+
+/// A custom marker size in a plot's sample. The size limits approximate the Origin 2016
+/// measurements in graphing 6.4. Other sample arguments can precede or follow the size.
+pub(crate) fn symbol_size(options: &str, font_pt: f64) -> Option<f64> {
+    if !font_pt.is_finite() || font_pt <= 0.0 {
+        return None;
+    }
+    options.split(',').find_map(|option| {
+        let (key, value) = option.split_once(':')?;
+        if !key.trim().eq_ignore_ascii_case("s") {
+            return None;
+        }
+        let value = value.trim();
+        if let Some(relative) = value.strip_prefix(['p', 'P']) {
+            let percent = relative.trim().parse::<u32>().ok()?;
+            (1..=1000).contains(&percent).then(|| 0.87 * font_pt * (f64::from(percent.max(18)) / 100.0))
+        } else {
+            let points = value.parse::<u32>().ok()?;
+            (points > 0).then(|| f64::from(points).min(0.8 * font_pt))
+        }
+    })
 }
 
 /// Leaves a protected block whole so the markup renderer can draw its literal contents.
@@ -262,7 +284,7 @@ mod tests {
         assert_eq!(
             parse_line(&expanded[0]),
             [
-                Part::Symbol("1"),
+                Part::Symbol("1", ""),
                 Part::Text(" "),
                 Part::Name("1", ""),
                 Part::Text("\t\\h(%(TAB))\t"),
@@ -278,13 +300,31 @@ mod tests {
     fn symbols_names_and_text_are_found() {
         assert_eq!(
             parse_line("\\l(1) %(1) at 5\\+(2) K"),
-            vec![Part::Symbol("1"), Part::Text(" "), Part::Name("1", ""), Part::Text(" at 5\\+(2) K")]
+            vec![Part::Symbol("1", ""), Part::Text(" "), Part::Name("1", ""), Part::Text(" at 5\\+(2) K")]
         );
         assert_eq!(parse_line("%(2.1,@LG)"), vec![Part::Name("2.1", "@LG")]);
-        assert_eq!(parse_line("\\L(2.1)"), vec![Part::Symbol("2.1")], "the capital form is the same");
+        assert_eq!(parse_line("\\L(2.1)"), vec![Part::Symbol("2.1", "")], "the capital form is the same");
+        assert_eq!(parse_line(r"\L(2.1, 3, S:P50)"), [Part::Symbol("2.1", "3, S:P50")]);
         // Not plot ids, or not closed: literal.
         assert_eq!(parse_line("%(x) \\l(1"), vec![Part::Text("%(x) \\l(1")]);
         assert_eq!(parse_line("\u{b0}C \u{3b1}%(1)"), vec![Part::Text("\u{b0}C \u{3b1}"), Part::Name("1", "")]);
+    }
+
+    #[test]
+    fn sample_size_options_use_a_legend_font_relative_cap_and_floor() {
+        let near = |option, font, expected: f64| {
+            assert!((symbol_size(option, font).unwrap() - expected).abs() < 1e-9, "{option}");
+        };
+        near("2, s : 5", 22.0, 5.0);
+        near("s:24", 11.0, 8.8);
+        near("s:24", 33.0, 24.0);
+        near("2,, S:P50", 22.0, 9.57);
+        near("s:p1", 22.0, 3.4452);
+        near("s:p150", 33.0, 43.065);
+        near("s:p1000", 22.0, 191.4);
+        for option in ["", "2", "s:0", "s:-1", "s:8.5", "s:p0", "s:p1001", "s:bad", "width:12"] {
+            assert_eq!(symbol_size(option, 22.0), None, "{option}");
+        }
     }
 
     #[test]
@@ -300,7 +340,10 @@ mod tests {
     fn literal_blocks_keep_legend_references_together() {
         let protected = r"\b(\h(μ \l(1) %(1))) \v(\L(2) %(2)) ";
         let line = format!("{protected}\\l(1) %(2)");
-        assert_eq!(parse_line(&line), [Part::Text(protected), Part::Symbol("1"), Part::Text(" "), Part::Name("2", "")],);
+        assert_eq!(
+            parse_line(&line),
+            [Part::Text(protected), Part::Symbol("1", ""), Part::Text(" "), Part::Name("2", "")],
+        );
         let open = r"\h(Text %(1)";
         assert_eq!(parse_line(open), [Part::Text(open)]);
     }
@@ -310,7 +353,13 @@ mod tests {
         let text = r"\l(1) \ww(α (%(2)) \l(3)) %(1)";
         assert_eq!(
             parse_line(text),
-            [Part::Symbol("1"), Part::Text(" "), Part::Wrap(r"α (%(2)) \l(3)"), Part::Text(" "), Part::Name("1", "")],
+            [
+                Part::Symbol("1", ""),
+                Part::Text(" "),
+                Part::Wrap(r"α (%(2)) \l(3)"),
+                Part::Text(" "),
+                Part::Name("1", "")
+            ],
         );
         assert!(!has_plot_refs(r"\ww(%(2))"));
         let protected = r"\v(\ww(text))";

@@ -2157,8 +2157,8 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
 
 /// One piece of a legend row, resolved against the plots.
 enum Cell {
-    /// The line and symbol sample of entry `n`.
-    Sample(usize),
+    /// The sample of entry `n` and its optional marker size in points.
+    Sample(usize, Option<f64>),
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2181,14 +2181,14 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     let mut after_symbol = false;
     for cell in cells {
         width += match cell {
-            Cell::Sample(_) => sample,
+            Cell::Sample(..) => sample,
             Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
             Cell::Tab(advance) => {
                 *advance = tab_advance(width);
                 *advance
             }
         };
-        after_symbol = matches!(cell, Cell::Sample(_));
+        after_symbol = matches!(cell, Cell::Sample(..));
     }
     width
 }
@@ -2295,10 +2295,10 @@ fn draw_legend(
                         cells.push(Cell::Wrapped(vec![text.to_string()], 0.0));
                     }
                 }
-                legend::Part::Symbol(id) => {
+                legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
                     if let Some(k) = legend::resolve(ids, id) {
-                        cells.push(Cell::Sample(k));
+                        cells.push(Cell::Sample(k, legend::symbol_size(options, fs)));
                     }
                     // The space after an escape is dropped even when the escape drew nothing.
                     after_symbol = true;
@@ -2411,7 +2411,7 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
-                Cell::Sample(k) => {
+                Cell::Sample(k, size) => {
                     let (sx0, sx1) = (x, x + sample);
                     let entry = entries[*k];
                     let plot = entry.plot;
@@ -2451,6 +2451,9 @@ fn draw_legend(
                         // Origin 2016's legend shows "1" for Number and "a" for both letter shapes
                         // (measured, T323).
                         let mut sym = plot.symbol.clone();
+                        if let Some(size_pt) = size {
+                            sym.size_pt = *size_pt;
+                        }
                         if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
                             sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;
                         }

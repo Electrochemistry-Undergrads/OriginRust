@@ -5562,6 +5562,16 @@ impl SheafApp {
                     Err(e) => d.set_problem(e.to_string()),
                 }
             }
+            CopyColumnsOutcome::Mirror { columns, dest, parts } => {
+                match self.doc.edit("Mirror columns", |p| p.mirror_columns_to(&columns, dest, parts)) {
+                    Ok((book, ids)) => {
+                        self.copy_columns = None;
+                        let name = self.doc.project().workbook(book).map(|b| b.name.clone()).unwrap_or_default();
+                        self.say(format!("Mirrored {} column(s) in {name}; they follow their sources", ids.len()));
+                    }
+                    Err(e) => d.set_problem(e),
+                }
+            }
         }
     }
 

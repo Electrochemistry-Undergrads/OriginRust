@@ -11,7 +11,7 @@
 //! - To `<new>` the copies are added after the last column; to `<new>!<new>` they fill a new sheet.
 
 use crate::analysis::{free_sheet_name, take_rows};
-use crate::column::{Column, ColumnData};
+use crate::column::{Column, ColumnData, RecalcMode};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
@@ -148,6 +148,59 @@ impl Project {
     }
 }
 
+impl Project {
+    /// Mirror Columns (T435, Origin 2026b's mirror columns; Sheaf's own design): copies `sources` to
+    /// `dest` as [`Project::copy_columns_to`] does (every row), then gives each copy the reference
+    /// `["Book"]"Sheet"!col(A)` to its source with Recalculate Auto, so it follows every change of the
+    /// source and cannot be edited by hand. The copies remember their source (`Column::mirror_of`).
+    pub fn mirror_columns_to(
+        &mut self,
+        sources: &[ColumnId],
+        dest: CopyDestination,
+        parts: CopyParts,
+    ) -> Result<(WindowId, Vec<ColumnId>), String> {
+        let refs: Vec<String> = sources
+            .iter()
+            .map(|&c| {
+                let (b, s, col) = self.locate(c).ok_or_else(|| format!("there is no column with id {c:?}"))?;
+                Ok(format!("[\"{}\"]\"{}\"!col({})", b.name, s.name, col.short_name))
+            })
+            .collect::<Result<_, String>>()?;
+        let parts = CopyParts { data: true, ignore_hidden_rows: false, ..parts };
+        let (book, ids) = self.copy_columns_to(sources, dest, parts).map_err(|e| e.to_string())?;
+        for ((id, reference), &source) in ids.iter().zip(&refs).zip(sources) {
+            self.set_column_values_with(*id, reference, None, RecalcMode::Auto).map_err(|e| e.to_string())?;
+            if let Some(c) = self.column_mut(*id) {
+                c.mirror_of = Some(source);
+                if c.comments.is_empty() {
+                    c.comments = format!("Mirror of {reference}");
+                }
+            }
+        }
+        Ok((book, ids))
+    }
+
+    /// The column that `id` mirrors, while its mirror formula stays (Recalculate Auto, a formula
+    /// that names the source); `None` for any other column.
+    pub fn mirror_source(&self, id: ColumnId) -> Option<ColumnId> {
+        let c = self.column(id)?;
+        let source = c.mirror_of?;
+        let (_, _, src) = self.locate(source)?;
+        let formula = c.formula.as_deref()?;
+        (c.recalc == RecalcMode::Auto && formula.ends_with(&format!("!col({})", src.short_name))).then_some(source)
+    }
+
+    /// The columns that mirror `id` (in project order).
+    pub fn mirrors_of(&self, id: ColumnId) -> Vec<ColumnId> {
+        self.workbooks()
+            .flat_map(|b| b.sheets.iter().flat_map(|s| &s.columns))
+            .filter(|c| c.mirror_of == Some(id))
+            .map(|c| c.id)
+            .filter(|&m| self.mirror_source(m) == Some(id))
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +225,47 @@ mod tests {
 
     fn names(p: &Project, book: WindowId, sheet: usize) -> Vec<(String, Designation)> {
         p.workbook(book).unwrap().sheets[sheet].columns.iter().map(|c| (c.short_name.clone(), c.designation)).collect()
+    }
+
+    /// T435: a mirror follows its source through every edit, cannot be typed into, and both sides
+    /// know the relationship.
+    #[test]
+    fn mirrors_follow_their_source_and_know_it() {
+        let (p, src_book, c) = src();
+        let mut doc = crate::Document::new(p);
+        let (book, ids) = doc
+            .edit("Mirror columns", |p| {
+                p.mirror_columns_to(&[c[1], c[3]], CopyDestination::NewBook, CopyParts::default())
+            })
+            .unwrap();
+        assert_ne!(book, src_book);
+        assert_eq!(doc.project().numeric(ids[0]).unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        assert_eq!(doc.project().column(ids[0]).unwrap().long_name, "Bee");
+        assert_eq!(doc.project().mirror_source(ids[0]), Some(c[1]));
+        assert_eq!(doc.project().mirrors_of(c[1]), [ids[0]]);
+        assert!(doc.project().column(ids[1]).unwrap().comments.starts_with("Mirror of [\"Book1\"]\"Sheet1\"!col(D)"));
+        // The source changes; the mirror follows in the same undo step.
+        doc.edit("Edit", |p| -> Result<(), String> {
+            p.column_mut(c[1]).unwrap().data = ColumnData::numeric(vec![1.0, 2.0]);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(doc.project().numeric(ids[0]).unwrap(), [1.0, 2.0]);
+        // A new formula on the mirror ends the relationship.
+        doc.edit("Set", |p| p.set_column_values(ids[0], "i", None)).unwrap();
+        assert_eq!(doc.project().mirror_source(ids[0]), None);
+        assert!(doc.project().mirrors_of(c[1]).is_empty());
+    }
+
+    /// A text column's mirror shows the same text (a Text & Numeric column whose cells are text).
+    #[test]
+    fn a_text_column_mirror_keeps_the_text() {
+        let (mut p, b, _) = src();
+        let t = p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["x".into(), "y".into()])).unwrap();
+        let (_, ids) = p.mirror_columns_to(&[t], CopyDestination::NewBook, CopyParts::default()).unwrap();
+        let m = p.column(ids[0]).unwrap();
+        assert_eq!((m.cell_text(0), m.cell_text(1)), ("x".to_string(), "y".to_string()));
+        assert_eq!(p.mirror_source(ids[0]), Some(t));
     }
 
     #[test]

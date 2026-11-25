@@ -256,6 +256,11 @@ pub struct Column {
     /// source column (ADR 0006). They are left out of the default column choice for fitting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fit_result: bool,
+    /// The column this one mirrors (T435, Copy Columns to with Mirror): its formula is a reference
+    /// to that column with Recalculate Auto. Kept only while that formula stays (see
+    /// [`crate::Project::mirror_source`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_of: Option<ColumnId>,
     /// True for a column hidden in the worksheet (Column > Hide/Unhide Columns). It stays in the
     /// sheet, plots and formulas still use it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -437,6 +442,7 @@ impl Column {
             analysis: None,
             params: BTreeMap::new(),
             fit_result: false,
+            mirror_of: None,
             hidden: false,
             width: None,
             mask: BTreeSet::new(),

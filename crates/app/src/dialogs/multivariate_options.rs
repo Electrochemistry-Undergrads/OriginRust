@@ -613,6 +613,7 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, CapModel::Lognormal, "Lognormal");
                     ui.radio_value(&mut s.model, CapModel::Weibull, "Weibull");
                     ui.radio_value(&mut s.model, CapModel::BoxCox, "Box-Cox");
+                    ui.radio_value(&mut s.model, CapModel::Johnson, "Johnson");
                 });
                 if s.model == CapModel::BoxCox {
                     ui.horizontal(|ui| {
@@ -627,7 +628,7 @@ impl MultiOptions {
                 } else {
                     s.lambda = None;
                 }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox) {
+                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
                     ui.horizontal(|ui| {
                         ui.label("Confidence level of the Pp and Ppk intervals");
                         let mut pct = s.confidence * 100.0;
@@ -649,7 +650,7 @@ impl MultiOptions {
                         }
                     });
                 }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox) {
+                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
                     ui.horizontal(|ui| {
                         ui.label("Subgroup size (1: moving ranges)");
                         ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));

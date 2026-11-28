@@ -1844,6 +1844,9 @@ fn process_capability_runs_from_the_command_line() {
     );
     let (ok, out, err) = sheaf(&[&args[..], &["--lambda", "0.5"]].concat());
     assert!(ok && out.contains("lambda 0.5 (given)"), "{err} {out}");
+    // Johnson (T461): too few values for a fit are refused with a reason.
+    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "johnson"]);
+    assert!(!ok && err.contains("Johnson"), "{err}");
     // Intervals of Pp and Ppk (T425).
     let (ok, out, err) =
         sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--confidence", "90"]);

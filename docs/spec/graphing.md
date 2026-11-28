@@ -6540,6 +6540,32 @@ that graph's window, including Full Screen. Edit the inherited objects
 on Master. The screen switch starts off and is undoable. Both settings
 are saved per graph in `.sheaf` and bare OPJ.
 
+### 22.15 View > Show Data Info (T66, Origin 2016, measured 2026-11-28)
+
+On a scatter plot of the three source rows (1,2), (2,5), (3,3), starting
+the Data Reader opened a floating **Data Info** window and a separate
+**Data Display** bar. The report identified the source sheet, X and Y
+columns, and first row. View > Show Data Info (command 33100) hid or
+reopened the report while Data Display stayed visible. Disabling the
+command before starting the reader also suppressed the report. The report
+could be opened from the graph before starting the reader, and when
+shown it stayed open after returning to the Pointer and focusing a
+workbook or another graph. The Origin guide describes the same
+report and its default coordinate fields. [Origin Data Info guide](https://docs.originlab.com/origin-help/data-info-tool/)
+
+In Sheaf the View menu checks the session-wide preference, initially
+enabled. The toolbar's Data Reader opens a movable Data Info window with
+the active layer's first readable point. Clicking or stepping through
+points updates the source, row and X and Y values, including while the
+report is hidden. The report can stay visible when the tool ends and
+when another window receives focus. Closing the report clears the View
+check. The report is cleared when replacing the project. The preference
+starts enabled in a new app session. Show Data Info is a workspace
+control with no document edits or effect on the reader's point labels
+and crosshair. This is the default Data Reader report. Configurable
+report layouts and the separate Annotation and Data Cursor tools are
+outside this slice.
+
 ## 23. View > Zoom All and the Tools-bar Scale In / Scale Out (T69, measured 2026-11-15, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graph; one run with a right-Y layer from `layadd type:=righty`; one with both axes logarithmic; a 4-graph project), a 1024x768 Origin window, drags and clicks sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@DRAG`, `@CLICK`, `@DCLICK`, `@KEYDOWN`, `@SHOT`, `@CURSOR`) and the axis ends read after each action with `?layer.x.from` / `.to` / `layer.y.from` / `.to` (raw outputs and pictures are local: `re-workspace/scratch/t69/`, `*.out.txt`, `*.png`). Anything not listed is **unmeasured**.

@@ -1,5 +1,10 @@
 # T66: Graph view modes, Show toggles, Show Data Info, Full Screen (B1, slice 2)
 
+**Complete (2026-11-28).** View > Show Data Info opens or hides the floating
+Data Reader report. It shows the source, row and X and Y values and keeps
+the latest reading after switching to Pointer. No T66 entries remain in
+the greyed inventory. [Graphing 22.15](../spec/graphing.md#2215-view--show-data-info-t66-origin-2016-measured-2026-11-28)
+
 **Frame (2026-11-22).** Origin 2016's View > Show > Frame toggles only the
 active layer's thin black outline. Sheaf supports the same toggle for
 Cartesian layers in the View menu. It shares the Plot Details > Display
@@ -13,7 +18,10 @@ in Sheaf projects (graphing 22.9). Six disabled entries remain.
 (LabTalk `layer.showLabels` / `layer.showData`, a documentation contract, graphing 22.8); seven items
 remain grey.
 
-**Status:** partly done (2026-11-15, branch `graph-view-modes`, Claude Windows). Done: the four view modes (menu, Ctrl+2/1/0, ticks, saved in the `.sheaf` file), Show > Layer Icons, Full Screen with the reminder, Esc and the arrow keys (menu, Ctrl+Shift+J, page context item). Remaining after the 2026-11-17 documented Active Layer Only wire-up: nine grey items, Active Layer Indicator, Axis Layer Icons, Object Grid, Layer Grid, Frame, Labels, Data, Master Items on Screen and Show Data Info; exact Native2016 effects remain unmeasured (graphing22.3/22.7). Step 1 (Origin 2016 measurement) is in [graphing](../spec/graphing.md) section 22. Zoom In/Out, Whole Page and Pan are T65 (done); Zoom All and the Scale In/Out tools are T69.
+**Initial delivery (2026-11-15).** The four view modes (menu, Ctrl+2/1/0,
+ticks and project persistence), Show > Layer Icons and Full Screen with
+the reminder, Esc and the arrow keys. Zoom In/Out, Whole Page and Pan
+are T65. Zoom All and the Scale In/Out tools are T69.
 Active Layer Only follow-up (codex/t66-show-controls-audit, 2026-11-17): View >
 Show > Active Layer Only and documented Ctrl+Alt+D call the published T61
 Hide Other Layers engine for the current graph/active layer. The official guide
@@ -21,7 +29,7 @@ explicitly equates these commands; this is a documentation contract, not a fresh
 Native2016 measurement (graphing22.7). Derived check, all-hidden/hidden-target,
 show-all, single/stale target, history and companion policies remain the existing
 Sheaf choices. Dynamic following after changing the active layer is unmeasured
-and is not added here. The other nine items remain grey. Data Info/2019 tooltip,
+and was not part of that follow-up. Nine items were still grey at that stage. Data Info/2019 tooltip,
 2020 grid naming and Master Items screen/output distinctions are recorded for
 future work; they are not mapped to unrelated existing flags.
 Fmt, strict workspace/all-target Clippy, all4,448 tests (eight ignored),
@@ -53,9 +61,7 @@ Master Items on Screen follow-up (2026-11-25): a graph named
 graph window independently of output.
 [Graphing 22.14](../spec/graphing.md#2214-view--show--master-items-on-screen-t66-origin-2016-measured-2026-11-25)
 
-**Size:** M. **Inventory:** one remaining location, Show Data Info.
-The original17-location baseline also included the now-published view modes,
-Layer Icons, Active Layer Only and Full Screen entries.
+**Size:** M. The original inventory had 17 item locations.
 
 ## Goal
 
@@ -73,7 +79,7 @@ The View menu of a graph window switches how the page is shown (Print, Page, Win
 ## Where
 
 - New `crates/app/src/view_modes.rs`: the enums and state (`ViewMode`, `ShowFlags`), the Full Screen state and its overlay; keep hooks in `graph_view.rs` to a few lines (it is edited by the zoom/pan and shape sessions).
-- `crates/app/src/menus.rs` (the View menu of a graph: `grey("Show Data Info")`, `grey_keyed("Full Screen", ...)`, the Show submenu list, the four mode items) and the graph page context menu ("View Full Screen", `grey_keyed` near `Copy Page`).
+- `crates/app/src/menus.rs` holds the graph View menu and graph context menu. The floating Data Info report lives in `crates/app/src/reader.rs`.
 - Model: the mode per graph window is saved in the `.sheaf` file; the `.opj` reader/writer map `page.viewmode` only if the OPJ block is found (check `docs/spec/opj-format.md` before promising it).
 - `docs/tasks/greyed-items.md`, `PLAN.md`, `docs/spec/graphing.md` section 22.
 
@@ -83,7 +89,7 @@ The View menu of a graph window switches how the page is shown (Print, Page, Win
 2. Layer Icons tick (default on) hides the layer icon row.
 3. Measure the unmeasured Show items in Origin (see graphing.md 22.5; the View menu collapses and its short form changes after use, so click the chevron and take a shot before clicking an item, or turn off Tools > Options > Miscellaneous > Enable Collapsible Menus), then do each item that is measured; leave the rest grey and listed.
 4. Full Screen: overlay over the whole window, Esc ends it, the reminder dialog with its tick; Ctrl+Shift+J and the page context item.
-5. Show Data Info: measure what window it opens (the item is ticked, so it is a toggle for a Data Info window; unmeasured) before enabling.
+5. Show Data Info: use the floating Data Reader report and its measured visibility rules (graphing 22.15).
 6. Tests: a UI test per mode and per tick in `crates/app/src/app/ui_tests.rs`; `--show` screenshots; delete the enabled items from greyed-items.md and run `python tools/greyed-count.py --write`.
 
 ## Done when

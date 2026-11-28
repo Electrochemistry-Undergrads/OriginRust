@@ -665,6 +665,7 @@ pub enum Cmd {
     ToggleObjectGrid,
     ToggleLayerGrid,
     ToggleLayerFrame,
+    ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
     LockPosition(sheaf_core::graph::LockPosition),
     /// The layer icon menu's Set Active Layer By Layer Icon Only (T183).
@@ -992,6 +993,7 @@ pub struct MenuContext<'a> {
     pub master_items_on_screen: Option<bool>,
     /// The active Cartesian layer's plot frame. None disables the command.
     pub show_frame: Option<bool>,
+    pub show_data_info: bool,
     /// The active graph's Lock Position (the tick of Data > Lock Position, T186).
     pub lock_position: sheaf_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
@@ -1542,7 +1544,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
             show.push(sep());
             show.push(item("Master Items on Screen", Cmd::ToggleMasterItemsOnScreen));
             v.push(sub("Show", show));
-            v.push(grey("Show Data Info"));
+            v.push(item("Show Data Info", Cmd::ToggleDataInfo));
             v.push(keyed("Full Screen", ctrl_shift(Key::J), Cmd::FullScreen));
         }
         WindowKind::None | WindowKind::Matrix | WindowKind::Layout => {}
@@ -4174,6 +4176,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             layer: c.layer,
             on: !c.show_frame.ok_or("Activate a Cartesian layer first")?,
         },
+        Cmd::ToggleDataInfo => Action::ToggleDataInfo(c.graph.ok_or(NEED_GRAPH)?),
         Cmd::LockPosition(position) => {
             Action::SetLockPosition { graph: c.graph.ok_or(NEED_GRAPH)?, position: *position }
         }
@@ -4533,6 +4536,9 @@ fn show_entries(
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerFrame)) && c.show_frame == Some(true) {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleDataInfo)) && c.show_data_info {
                     tick(ui, &response);
                 }
                 if let Some(Cmd::LockPosition(position)) = &it.cmd
@@ -4953,6 +4959,7 @@ mod tests {
             page_grid: PageGrid::Off,
             master_items_on_screen: None,
             show_frame: None,
+            show_data_info: false,
             lock_position: Default::default(),
             page_breaks: false,
             activate_by_icon_only: false,

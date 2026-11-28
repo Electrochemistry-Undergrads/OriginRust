@@ -23,7 +23,11 @@
 //! one-step error), whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)` with `c_j = a (1 + beta
 //! (phi + ... + phi^j)) + gamma [j a multiple of m]` (`beta`, `gamma` 0 where the model has none) and `sigma^2 =
 //! SSE / n`; the interval is the forecast `-+ z sigma_h`. The multiplicative season has no such closed form: no
-//! intervals. Checked against numpy and scipy in `crates/calc/tests/expsmooth_reference.rs`
+//! intervals.
+//!
+//! **Automatic model** (T513): every model the series allows (simple, Holt, damped Holt, and with a period additive,
+//! damped additive and, for values above 0, multiplicative Holt-Winters) is fitted and the one with the smallest `AIC =
+//! n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants (and the damping factor). Checked against numpy and scipy in `crates/calc/tests/expsmooth_reference.rs`
 //! (made by `tools/expsmooth-ref.py`).
 
 /// The smoothing model.
@@ -309,6 +313,69 @@ pub fn smooth(
     smooth_with(y, model, m, constants, Damping::None, h, 0.95)
 }
 
+/// What [`smooth_auto`] chose (T513).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AutoSmoothed {
+    pub model: SmoothModel,
+    pub damping: Damping,
+    pub smoothed: Smoothed,
+    /// Every model tried, with its AIC, in the order tried.
+    pub aics: Vec<(SmoothModel, bool, f64)>,
+}
+
+/// The AIC of a fit: `n ln(SSE / n) + 2 (k + 1)`.
+fn aic(s: &Smoothed, k: usize) -> f64 {
+    let n = s.fitted.len() as f64;
+    n * (s.sse / n).ln() + 2.0 * (k + 1) as f64
+}
+
+/// Fits every model the series allows and keeps the one with the smallest AIC (T513); `m` is the period for the
+/// Holt-Winters models (below 2: none of them).
+pub fn smooth_auto(y: &[f64], m: usize, h: usize, confidence: f64) -> Result<AutoSmoothed, SmoothError> {
+    let mut candidates = vec![
+        (SmoothModel::Simple, Damping::None),
+        (SmoothModel::Holt, Damping::None),
+        (SmoothModel::Holt, Damping::Fitted),
+    ];
+    if m >= 2 {
+        candidates.extend([
+            (SmoothModel::WintersAdditive, Damping::None),
+            (SmoothModel::WintersAdditive, Damping::Fitted),
+            (SmoothModel::WintersMultiplicative, Damping::None),
+        ]);
+    }
+    let mut best: Option<AutoSmoothed> = None;
+    let mut aics = Vec::new();
+    let mut first_error = None;
+    for (model, damping) in candidates {
+        match smooth_with(y, model, m, None, damping, h, confidence) {
+            Ok(s) => {
+                let k = model.constants() + usize::from(damping != Damping::None);
+                let a = aic(&s, k);
+                aics.push((model, damping != Damping::None, a));
+                if a.is_finite()
+                    && best.as_ref().is_none_or(|b| {
+                        a < aic(&b.smoothed, b.model.constants() + usize::from(b.damping != Damping::None))
+                    })
+                {
+                    best = Some(AutoSmoothed { model, damping, smoothed: s, aics: Vec::new() });
+                }
+            }
+            Err(e @ (SmoothError::Missing(_) | SmoothError::BadConfidence(_))) => return Err(e),
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match best {
+        Some(mut b) => {
+            b.aics = aics;
+            Ok(b)
+        }
+        None => Err(first_error.unwrap_or(SmoothError::TooShort(y.len()))),
+    }
+}
+
 /// The damping factor of a free coordinate `u` in [0, 1].
 fn phi_of(u: f64) -> f64 {
     0.8 + 0.18 * u
@@ -476,6 +543,31 @@ mod tests {
         let pos: Vec<f64> = (0..16).map(|i| 10.0 + f64::from(i % 4)).collect();
         let mul = smooth_with(&pos, SmoothModel::WintersMultiplicative, 4, None, Damping::None, 2, 0.95).unwrap();
         assert!(mul.lower[0].is_nan());
+    }
+
+    #[test]
+    fn the_automatic_model_follows_the_shape_of_the_series() {
+        // An LCG's noise around a level, a line and a seasonal line.
+        let mut s: u64 = 11;
+        let mut noise = || {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((s >> 11) as f64 / (1u64 << 53) as f64 - 0.5) * 0.4
+        };
+        let flat: Vec<f64> = (0..40).map(|_| 10.0 + noise()).collect();
+        let line: Vec<f64> = (0..40).map(|i| 10.0 + 0.8 * f64::from(i) + noise()).collect();
+        let seasonal: Vec<f64> =
+            (0..48).map(|i| 20.0 + 0.3 * f64::from(i) + [3.0, -2.0, 1.0, -2.0][i as usize % 4] + noise()).collect();
+        let a = smooth_auto(&flat, 0, 3, 0.95).unwrap();
+        assert_eq!(a.model, SmoothModel::Simple, "{:?}", a.aics);
+        assert_eq!(a.aics.len(), 3);
+        let b = smooth_auto(&line, 0, 3, 0.95).unwrap();
+        assert_eq!(b.model, SmoothModel::Holt, "{:?}", b.aics);
+        let c = smooth_auto(&seasonal, 4, 3, 0.95).unwrap();
+        assert!(matches!(c.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative), "{:?}", c.aics);
+        assert_eq!(c.aics.len(), 6);
+        // The choice has the smallest AIC of those listed.
+        let k = c.model.constants() + usize::from(c.damping != Damping::None);
+        assert!(c.aics.iter().all(|(_, _, v)| aic(&c.smoothed, k) <= *v + 1e-12));
     }
 
     #[test]

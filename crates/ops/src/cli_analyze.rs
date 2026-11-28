@@ -1656,12 +1656,13 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             })),
         ),
         AnalyzeTool::Forecast { target, model, period, constants, horizon, damped, phi, confidence, no_graph } => {
+            let auto = model.eq_ignore_ascii_case("auto");
             let model = match model.to_ascii_lowercase().as_str() {
                 "simple" => analysis::SmoothModel::Simple,
-                "holt" => analysis::SmoothModel::Holt,
+                "holt" | "auto" => analysis::SmoothModel::Holt,
                 "additive" => analysis::SmoothModel::WintersAdditive,
                 "multiplicative" => analysis::SmoothModel::WintersMultiplicative,
-                other => bail!("--model takes simple, holt, additive or multiplicative, not {other:?}"),
+                other => bail!("--model takes simple, holt, additive, multiplicative or auto, not {other:?}"),
             };
             let constants = match constants {
                 None => None,
@@ -1693,6 +1694,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         (false, None) => analysis::Damping::None,
                     },
                     confidence: confidence / 100.0,
+                    auto,
                 })),
             )
         }

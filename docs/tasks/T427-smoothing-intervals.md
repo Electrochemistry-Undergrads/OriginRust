@@ -9,7 +9,7 @@ measured in Origin.
 
 ## Left
 
-- The ETS likelihood and AIC model choice, multiplicative-error models, simulated intervals for the multiplicative
+- AIC model choice (SSE-based) is T513. The ETS likelihood, multiplicative-error models, simulated intervals for the multiplicative
   season.
 
 ## Tests

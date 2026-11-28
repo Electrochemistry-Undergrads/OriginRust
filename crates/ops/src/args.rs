@@ -1142,6 +1142,9 @@ pub struct PlotArgs {
     /// Network plot (T510): draw the edges as arrows from source to target.
     #[arg(long)]
     pub directed: bool,
+    /// UpSet plot (T511): colour each intersection by its degree (number of sets).
+    #[arg(long)]
+    pub upset_color_degree: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]

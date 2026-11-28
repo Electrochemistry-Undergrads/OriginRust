@@ -15,4 +15,5 @@ sets; exclusive intersection sizes as bars over a dot matrix, set sizes as bars 
 
 ## Left
 
-- List-style input, colours by set or degree, axes for the bar charts, Plot Details. (Sort and limit choices: T507.)
+- List-style input, colours by set, axes for the bar charts, Plot Details. (Sort and limit choices: T507; colours by
+  degree: T511.)

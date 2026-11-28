@@ -162,6 +162,28 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 num(c.ppk),
                 num(c.expected_overall.total)
             ),
+            CapModel::Johnson => {
+                let f = c.johnson.expect("a Johnson fit");
+                format!(
+                    "{}: {} values, Johnson {} (z {}): gamma {}, eta {}, epsilon {}{}; transformed values' Anderson-Darling p {}; on that scale Cpk {}, Ppk {}; expected {} PPM outside (overall).",
+                    input.label,
+                    c.n,
+                    f.family.name(),
+                    num(f.z),
+                    num(f.gamma),
+                    num(f.eta),
+                    num(f.epsilon),
+                    if f.family == calc::capability::JohnsonFamily::Lognormal {
+                        String::new()
+                    } else {
+                        format!(", lambda {}", num(f.lambda))
+                    },
+                    num(f.ad_p),
+                    num(c.cpk),
+                    num(c.ppk),
+                    num(c.expected_overall.total)
+                )
+            }
             model => format!(
                 "{}: {} values, {} fit ({}, {}); percentile method Pp {}, Ppk {}; expected {} PPM outside.",
                 input.label,
@@ -200,7 +222,7 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             // The fitted density scaled to counts, n w f(x), with f from a central difference of the CDF.
             let a = spec.lsl.map_or(lo, |l| l.min(lo)) - w;
             let b = spec.usl.map_or(hi, |u| u.max(hi)) + w;
-            let a = if spec.model == CapModel::Normal { a } else { a.max(0.0) };
+            let a = if matches!(spec.model, CapModel::Normal | CapModel::Johnson) { a } else { a.max(0.0) };
             let h = w * 1e-3;
             let xs: Vec<f64> = (0..=200).map(|i| a + (b - a) * f64::from(i) / 200.0).collect();
             let ys: Vec<f64> = xs
@@ -248,16 +270,23 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
         CapModel::BoxCox => {
             "Box-Cox: the values and limits are transformed by (x^lambda - 1) / lambda (ln x for lambda 0) and Cp, Cpk, Pp and Ppk are the normal ones on that scale (a limit at or below 0 without a transform is left out).".to_string()
         }
+        CapModel::Johnson => {
+            "Johnson: of Slifker and Shapiro's percentile fits (SB, SL, SU) at z = 0.25 to 1.25, the one whose transformed values are most normal by Anderson-Darling; values and limits are transformed and Cp, Cpk, Pp and Ppk are the normal ones on that scale (a limit outside the family's range is left out).".to_string()
+        }
         CapModel::Normal => {
             "Cp = (USL - LSL) / 6 s, CPL = (mean - LSL) / 3 s, CPU = (USL - mean) / 3 s with the within s; Pp, PPL, PPU and Ppk the same with the overall s.".to_string()
         }
         _ => "Percentile method: Pp = (USL - LSL) / (x99.865 - x0.135), PPL = (median - LSL) / (median - x0.135), PPU = (USL - median) / (x99.865 - median); within indices are not defined.".to_string(),
     });
-    if matches!(spec.model, CapModel::Normal | CapModel::BoxCox) {
+    if matches!(spec.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
         notes.push(format!(
             "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation{}.",
             num(100.0 * spec.confidence),
-            if spec.model == CapModel::BoxCox { ", on the Box-Cox scale" } else { "" }
+            match spec.model {
+                CapModel::BoxCox => ", on the Box-Cox scale",
+                CapModel::Johnson => ", on the Johnson scale",
+                _ => "",
+            }
         ));
     }
     if spec.target.is_some() {
@@ -294,6 +323,26 @@ mod tests {
 
     fn request(columns: Vec<ColumnId>, spec: CapabilitySpec) -> Request {
         Request { columns, rows: RowRange::All, tool: Tool::Capability(spec) }
+    }
+
+    #[test]
+    fn johnson_capability_names_the_family_and_draws_the_curve() {
+        let mut p = Project::new();
+        let book = p.add_workbook("johnson");
+        let mut s: u64 = 5;
+        let v: Vec<f64> = (0..120)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let u = ((s >> 11) as f64 + 0.5) / (1u64 << 53) as f64;
+                u * u
+            })
+            .collect();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let spec = CapabilitySpec { usl: Some(0.9), model: CapModel::Johnson, ..Default::default() };
+        let out = p.analyze(&request(vec![y], spec)).unwrap();
+        assert!(out.notes[0].contains("Johnson S"), "{:?}", out.notes);
+        let cols = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        assert_eq!(cols[1].1, "Fitted Johnson");
     }
 
     #[test]

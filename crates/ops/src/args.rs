@@ -3977,7 +3977,7 @@ pub enum AnalyzeTool {
         /// Subgroup size for the within deviation (1: moving ranges of individual values).
         #[arg(long, default_value_t = 1)]
         subgroup: usize,
-        /// normal, lognormal, weibull or boxcox (normal after a Box-Cox transformation).
+        /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).
         #[arg(long, default_value = "normal")]
         model: String,
         /// Box-Cox: this lambda instead of the maximum-likelihood one.

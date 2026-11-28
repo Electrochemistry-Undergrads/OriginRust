@@ -1,11 +1,11 @@
 //! The Data Reader tool of a graph window (Origin's Tools toolbar): while it is on, the pointer
 //! snaps to the nearest data point of any shown plot, a click pins that point, the Left and Right
 //! arrow keys step through the rows of the pinned plot, and a label shows the plot, the row and
-//! the X and Y values. Esc, or the Pointer button, switches back to the pointer.
+//! the X and Y values. A separate Data Info window reports the selected point.
 
 use crate::gadget::plot_xy;
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
-use sheaf_core::graph::PlotKind;
+use sheaf_core::graph::{Plot, PlotKind};
 use sheaf_core::stack::Place;
 use sheaf_core::{Project, WindowId};
 use sheaf_plot::LayerGeometry;
@@ -16,6 +16,112 @@ pub struct Point {
     pub layer: usize,
     pub plot: usize,
     pub row: usize,
+}
+
+/// The session's floating report. The menu preference and the latest reading have separate lifetimes.
+pub struct DataInfo {
+    pub enabled: bool,
+    report: Option<(WindowId, Option<Point>)>,
+}
+
+impl Default for DataInfo {
+    fn default() -> Self {
+        Self { enabled: true, report: None }
+    }
+}
+
+impl DataInfo {
+    pub fn start(&mut self, project: &Project, graph: WindowId, layer: usize) {
+        self.report = Some((graph, first(project, graph, layer)));
+    }
+
+    pub fn select(&mut self, graph: WindowId, point: Point) {
+        self.report = Some((graph, Some(point)));
+    }
+
+    pub fn toggle(&mut self, project: &Project, graph: WindowId, layer: usize) {
+        self.enabled = !self.enabled;
+        if self.enabled && self.report.is_none_or(|(source, _)| source != graph) {
+            self.start(project, graph, layer);
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.report = None;
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context, project: &Project) {
+        let Some((graph, point)) = self.report else { return };
+        if project.graph(graph).is_none() {
+            self.clear();
+            return;
+        }
+        if !self.enabled {
+            return;
+        }
+        let pos = ctx.content_rect().right_top() + egui::vec2(-240.0, 145.0);
+        egui::Window::new("Data Info").default_pos(pos).open(&mut self.enabled).show(ctx, |ui| {
+            let Some((p, plot, x, y)) =
+                point.and_then(|p| point_data(project, graph, p).map(|(plot, x, y)| (p, plot, x, y)))
+            else {
+                ui.label("Click a plotted point with the Data Reader.");
+                return;
+            };
+            let Some((book, sheet, column)) = project.locate(plot.y) else { return };
+            let x_column = plot.x.and_then(|id| project.column(id)).filter(|c| c.numeric().is_some());
+            ui.label(format!("[{}]{}!{}", book.name, sheet.name, column.short_name));
+            ui.label(format!("Row {}", p.row + 1));
+            egui::Grid::new("data_info_coordinates").show(ui, |ui| {
+                ui.label(x_column.map_or_else(|| "X (row)".to_owned(), |c| format!("X ({})", c.short_name)));
+                ui.label(sheaf_core::format::format_general(x, 6));
+                ui.end_row();
+                ui.label(format!("Y ({})", column.short_name));
+                ui.label(sheaf_core::format::format_general(y, 6));
+                ui.end_row();
+            });
+        });
+    }
+}
+
+fn samples<'a>(project: &'a Project, plot: &Plot) -> Option<(Option<&'a [f64]>, &'a [f64])> {
+    let y = project.column(plot.y)?.numeric()?;
+    let x = plot.x.and_then(|id| project.column(id)).and_then(|c| c.numeric());
+    Some((x, y))
+}
+
+fn point_data(project: &Project, graph: WindowId, p: Point) -> Option<(&Plot, f64, f64)> {
+    let layer = project.graph(graph)?.layers.get(p.layer)?;
+    let plot = layer.plots.get(p.plot)?;
+    if layer.display.hidden || !plot.visible || !project.plot_row_filters(plot).iter().all(|f| f.passes(p.row)) {
+        return None;
+    }
+    let (x, y) = samples(project, plot)?;
+    let (start, end) = sheaf_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
+    if !(start..end).contains(&p.row) {
+        return None;
+    }
+    let xv = x.map_or(p.row as f64 + 1.0, |x| x[p.row]);
+    let yv = y[p.row];
+    (xv.is_finite() && yv.is_finite()).then_some((plot, xv, yv))
+}
+
+/// The first readable row of the active layer, for the initial report.
+fn first(project: &Project, graph: WindowId, layer: usize) -> Option<Point> {
+    let lay = project.graph(graph)?.layers.get(layer)?;
+    if lay.display.hidden {
+        return None;
+    }
+    for (index, plot) in lay.plots.iter().enumerate().filter(|(_, p)| p.visible) {
+        let Some((x, y)) = samples(project, plot) else { continue };
+        let (start, end) = sheaf_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
+        let filters = project.plot_row_filters(plot);
+        if let Some(row) = (start..end)
+            .find(|&r| y[r].is_finite() && x.is_none_or(|x| x[r].is_finite()) && filters.iter().all(|f| f.passes(r)))
+        {
+            return Some(Point { layer, plot: index, row });
+        }
+    }
+    None
 }
 
 /// How far from the pointer, in screen points, a data point is still picked.
@@ -45,24 +151,7 @@ pub fn place(
     to_screen: &dyn Fn((f64, f64)) -> Pos2,
     p: Point,
 ) -> Option<(Pos2, f64, f64)> {
-    let layer = project.graph(graph)?.layers.get(p.layer)?;
-    if layer.display.hidden {
-        return None;
-    }
-    let plot = layer.plots.get(p.plot)?;
-    let filters = project.plot_row_filters(plot);
-    if !plot.visible || !filters.iter().all(|f| f.passes(p.row)) {
-        return None;
-    }
-    let (x, y) = plot_xy(project, graph, p.layer, p.plot)?;
-    let (start, end) = sheaf_core::stack::row_range(plot, x.len().min(y.len()));
-    if !(start..end).contains(&p.row) {
-        return None;
-    }
-    let (xv, yv) = (*x.get(p.row)?, *y.get(p.row)?);
-    if !(xv.is_finite() && yv.is_finite()) {
-        return None;
-    }
+    let (_, xv, yv) = point_data(project, graph, p)?;
     let geom = geometry.get(p.layer)?;
     let placement = placement(project, graph, p.layer, p.plot);
     let shift = sheaf_plot::waterfall_shift(project, graph, p.layer, &placement, geom);

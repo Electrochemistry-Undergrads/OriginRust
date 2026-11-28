@@ -232,6 +232,8 @@ pub struct GraphUi {
     pub gadget_rect: Option<Rect>,
     /// The Data Reader tool is on.
     pub reader: bool,
+    /// The toolbar's Data Reader updates the floating report. Analysis point pickers use the cursor alone.
+    pub reader_reports: bool,
     /// The data point the Data Reader pinned with a click.
     pub reader_point: Option<reader::Point>,
     /// The Text tool is on: the next click on the page places a label.
@@ -941,7 +943,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         let hover =
             response.hover_pos().and_then(|p| reader::nearest(doc.project(), graph_id, &t.geometry, &to_screen, p));
-        if response.clicked() && hover.is_some() {
+        let previous = state.reader_point;
+        let clicked = response.clicked() && hover.is_some();
+        if clicked {
             state.reader_point = hover;
         }
         if let Some(p) = state.reader_point
@@ -955,6 +959,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             }
         }
         if let Some(p) = state.reader_point {
+            if state.reader_reports && (clicked || previous != Some(p)) {
+                actions.push(Action::ReadDataInfo { graph: graph_id, point: p });
+            }
             reader::draw(&painter, doc.project(), graph_id, &t.geometry, &to_screen, p, true);
         }
         if let Some(p) = hover.filter(|h| Some(*h) != state.reader_point) {
@@ -962,6 +969,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             state.reader = false;
+            state.reader_reports = false;
             state.reader_point = None;
         }
     }
@@ -1830,6 +1838,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         page_grid: Default::default(),
         master_items_on_screen: None,
         show_frame: None,
+        show_data_info: false,
         lock_position: Default::default(),
         page_breaks: false,
         activate_by_icon_only: false,

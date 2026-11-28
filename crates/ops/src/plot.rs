@@ -174,8 +174,9 @@ pub struct PlotSpec {
     pub upset_limit: usize,
     /// A network plot's directed arrows (T510).
     pub directed: bool,
-    /// An UpSet plot coloured by degree (T511).
+    /// An UpSet plot coloured by degree (T511) or by set (T512).
     pub upset_by_degree: bool,
+    pub upset_by_set: bool,
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
@@ -401,6 +402,7 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
             pl.sankey.upset_sort = a.upset_sort;
             pl.sankey.upset_limit = a.upset_limit;
             pl.sankey.upset_by_degree = a.upset_by_degree;
+            pl.sankey.upset_by_set = a.upset_by_set;
         }
         g
     } else if matches!(template_from(a.template.as_deref(), suggested)?, Template::Network | Template::Chord) {

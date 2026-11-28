@@ -944,6 +944,9 @@ pub struct SankeyStyle {
     /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub upset_by_degree: bool,
+    /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_set: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).

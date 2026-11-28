@@ -175,6 +175,11 @@ fn an_upset_plot_takes_the_flag_columns_or_the_named_ones() {
     assert!(ok, "{e}");
     let project = sheaf_io::project_file::load(&saved).unwrap();
     assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.upset_by_degree);
+    // T512: colours by set.
+    let (ok, e) = sheaf(&["plot", c, "-t", "upset", "--upset-color-sets", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.upset_by_set);
     let (ok, e) = sheaf(&["plot", c, "-t", "upset", "-y", "A", "-o", p]);
     assert!(!ok && e.contains("two or more set columns"), "{e}");
 }

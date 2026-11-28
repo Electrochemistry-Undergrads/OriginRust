@@ -3481,7 +3481,7 @@ are every numeric column. `--matrix` with another template is refused.
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 
 Plot > Categorical > UpSet Plot and `sheaf plot FILE -t upset [-y SET ...] [--upset-sort size|degree|sets]
-[--upset-limit N] [--upset-color-degree]` (`PlotKind::UpSet`, `Template::UpSet`,
+[--upset-limit N] [--upset-color-degree] [--upset-color-sets]` (`PlotKind::UpSet`, `Template::UpSet`,
 `Project::plot_upset`; counts `sheaf_calc::upset`, drawing `crates/plot/src/upset.rs`): two or more set columns,
 kept in `Plot::sankey.stages` (the plot's Y column is the first). Default sets: the selected columns (app) or the `-y`
 columns (CLI), else every column of the sheet holding only 0 and 1 (`sheaf_core::project::flag_columns`).
@@ -3496,6 +3496,9 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`sheaf_core:
 - Colours by degree (T511; `Plot::sankey.upset_by_degree`, `--upset-color-degree`): each intersection's bar, member
   dots and connecting line take the layer palette's colour for its number of sets (one set the first colour, and so
   on up to the largest degree shown); the set bars stay dark grey and the non-member dots light grey.
+- Colours by set (T512; `Plot::sankey.upset_by_set`, `--upset-color-sets`): each set's size bar and its member dots
+  take the layer palette's colour of the set (set order); the intersection bars and lines keep their colour (dark
+  grey, or by degree when that is on too).
 - Layout in the layer's frame: the dot matrix in the lower 38 % (a row per set in column order, a column per
   intersection), every other row on a light grey band; the intersection bars above it with their counts; the set
   names left of the matrix (X axis tick font at 0.8 of its size) and the set-size bars left of the names, growing

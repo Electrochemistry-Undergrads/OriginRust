@@ -102,6 +102,7 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
         upset_limit: a.upset_limit,
         directed: a.directed,
         upset_by_degree: a.upset_color_degree,
+        upset_by_set: a.upset_color_sets,
         effect: a.effect.clone(),
         style: style_spec(&a.style),
         templates_dir: user_templates_dir(a),

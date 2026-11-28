@@ -151,7 +151,15 @@ pub(super) struct LayerSpec {
     pub offsets: bool,
     /// At least one curve has an X offset too.
     pub x_offsets: bool,
+    /// The layer's background colour (T477): the colour code and the nearest position in Origin's list.
+    pub background: Option<(Code, u8)>,
 }
+
+/// The layer background (T477, measured in Origin 2016 with `layer.color`): 2 at `0xA7` for a filled
+/// layer (1 without), the nearest position in the colour list at `0xA8`, the colour code at `0x105`.
+const LAYER_FILL_AT: usize = 0xA7;
+const LAYER_FILL_POSITION_AT: usize = 0xA8;
+const LAYER_FILL_CODE_AT: usize = 0x105;
 
 /// Header bytes of a linked layer (spec section 13.12): the parent's number, the position among the
 /// layers, a unit code and a flag bit.
@@ -173,6 +181,11 @@ const X_OFFSETS_BIT: u8 = 0x20;
 pub(super) fn layer_header(l: &LayerSpec) -> Vec<u8> {
     let mut h = vec![0u8; 361];
     fill(&mut h, GRAPH_LAYER_FIELDS);
+    if let Some((code, position)) = l.background {
+        h[LAYER_FILL_AT] = 2;
+        h[LAYER_FILL_POSITION_AT] = position;
+        put(&mut h, LAYER_FILL_CODE_AT, &code.0);
+    }
     let frame_w = f64::from(l.frame[2].saturating_sub(l.frame[0]));
     let frame_h = f64::from(l.frame[3].saturating_sub(l.frame[1]));
     // (from, counts, flags, scale, minor, scale kind) of X and Y
@@ -379,8 +392,11 @@ pub(super) struct CurveSpec {
     pub y_set: u16,
     /// 1-based position of the X data set, 0 for none; for an error plot the Y data set of its curve.
     pub x_set: u16,
-    /// Position of the first value and after the last value of the Y data set.
+    /// Position of the first value and after the last value of the Y data set, or of the rows plotted.
     pub used: (u32, u32),
+    /// The curve plots a row range of its data (T476): Origin then clears the 3 at `0x1E6` that its
+    /// curves of all rows have.
+    pub ranged: bool,
     pub first: bool,
     pub line: Code,
     /// Line width in 1/500 point.
@@ -439,6 +455,9 @@ pub(super) fn curve_record(c: &CurveSpec) -> Vec<u8> {
     put(&mut r, 0x23, &c.x_set.to_le_bytes());
     put(&mut r, 0x4c, &ptype.to_le_bytes());
     put(&mut r, 0x1e2, &c.serial.to_le_bytes());
+    if c.ranged {
+        r[0x1e6] = 0;
+    }
     r[0x1e9] = 8;
     put(&mut r, X_OFFSET_AT, &c.offset.0.to_le_bytes());
     put(&mut r, Y_OFFSET_AT, &c.offset.1.to_le_bytes());
@@ -502,8 +521,14 @@ pub(super) struct AnnSpec<'a> {
     pub extent: (u16, u16),
     /// A box around a legend.
     pub frame: bool,
+    /// The background colour of a legend (T478); `None` for none.
+    pub fill: Option<Code>,
     pub serial: u16,
 }
+
+/// The background colour slot of a legend's style block (opj-format.md 10.8; T478, measured with
+/// `legend.fillcolor`): a colour code, `FC FF FF FF` for none.
+const LEGEND_FILL_AT: usize = 0x1a;
 
 /// The four blocks of one annotation (header, style, text, empty).
 pub(super) fn annotation(a: &AnnSpec) -> Vec<u8> {
@@ -536,12 +561,15 @@ pub(super) fn annotation(a: &AnnSpec) -> Vec<u8> {
     put(&mut b1, 0x12, &a.extent.0.to_le_bytes());
     put(&mut b1, 0x14, &a.extent.1.to_le_bytes());
     if a.kind == AnnKind::Legend && !a.frame {
-        // the legend without its box: the frame style and the background colour are "none"
+        // the legend without its box: the frame style is "none"
         h[0x29] = 0;
-        b1[0x1a..0x1e].copy_from_slice(&[0xfc, 0xff, 0xff, 0xff]);
         b1[0x28] = 0;
         b1[0x2a..0x2e].copy_from_slice(&[0xfc, 0xff, 0xff, 0xff]);
         b1[0x32..0x36].copy_from_slice(&[0, 0, 0, 0]);
+    }
+    if a.kind == AnnKind::Legend {
+        // T478: the background colour, or none
+        b1[LEGEND_FILL_AT..LEGEND_FILL_AT + 4].copy_from_slice(&a.fill.map_or([0xfc, 0xff, 0xff, 0xff], |c| c.0));
     }
     let mut text = a.text.to_vec();
     text.extend_from_slice(&[0u8; 10]);

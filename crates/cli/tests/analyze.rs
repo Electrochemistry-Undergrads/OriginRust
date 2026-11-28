@@ -1309,6 +1309,26 @@ fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
     assert!(ok && out.contains("Two-sample variance test") && out.contains("per group"), "{err} {out}");
     let (ok, _, err) = run(&["--test", "two-proportions", "--sizes", "10"]);
     assert!(!ok && err.contains("between 0 and 1"), "{err}");
+    // T500: the exact one-proportion test, the pooled two-proportion test with unequal groups, misplaced options.
+    let (ok, out, err) =
+        run(&["--test", "one-proportion", "--mean1", "0.7", "--mean2", "0.5", "--sizes", "20", "--exact"]);
+    assert!(ok && out.contains("exact binomial test") && out.contains("0.416"), "{err} {out}");
+    let (ok, out, err) = run(&[
+        "--test",
+        "two-proportions",
+        "--mean1",
+        "0.6",
+        "--mean2",
+        "0.4",
+        "--sizes",
+        "40",
+        "--pooled",
+        "--ratio",
+        "2",
+    ]);
+    assert!(ok && out.contains("pooled") && out.contains("0.544") && out.contains("2 times as many"), "{err} {out}");
+    let (ok, _, err) = run(&["--test", "one-variance", "--mean1", "2", "--mean2", "1", "--sizes", "20", "--exact"]);
+    assert!(!ok && err.contains("for one proportion"), "{err}");
 }
 
 #[test]
@@ -1455,6 +1475,11 @@ fn quantile_regression_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "0.25,0.5"]);
     assert!(ok, "{err}");
     assert!(out.contains("Pseudo R-square") && out.contains("Quantile 0.25") && out.contains("QuantReg1"), "{out}");
+    assert!(out.contains("x SE") && out.contains("Standard errors are robust"), "T494: {out}");
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "iid", "--no-graph"]);
+    assert!(ok && out.contains("identically distributed"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "none", "--no-graph"]);
+    assert!(ok && !out.contains("x SE"), "{err} {out}");
     let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--no-intercept", "--no-graph"]);
     assert!(ok && !out.contains("Intercept"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "1.2"]);
@@ -1508,6 +1533,22 @@ fn manhattan_plot_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--threshold", "0.05", "--no-graph"]);
     assert!(ok && out.contains("3 at or above"), "{err} {out}");
+    // T505: a gap between groups and labels of the hits; a gap beyond 100 % is refused.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "manhattan",
+        file,
+        "--y",
+        "chrom,pos,p",
+        "--threshold",
+        "0.05",
+        "--gap",
+        "5",
+        "--label-hits",
+    ]);
+    assert!(ok && out.contains("Manhattan"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--gap", "150"]);
+    assert!(!ok && err.contains("0 to 100 percent"), "{err}");
     // Two columns are the position and the p-value with the group from the sheet's X: chrom is X itself here.
     let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos"]);
     assert!(!ok && err.contains("choose the group column"), "{err}");
@@ -1623,6 +1664,10 @@ fn cox_regression_runs_from_the_command_line() {
     assert!(ok && out.contains("survival at B: group = 1") && out.contains("Residuals: martingale"), "{err} {out}");
     let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--no-graph"]);
     assert!(ok && out.contains("Grambsch-Therneau") && out.contains("global chi-square"), "{err} {out}");
+    // T503: the Kaplan-Meier time scale.
+    let (ok, out, err) =
+        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
+    assert!(ok && out.contains("against 1 - the Kaplan-Meier estimate"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
     let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "months,cens"]);
@@ -1668,6 +1713,13 @@ fn life_data_regression_runs_from_the_command_line() {
         "90",
     ]);
     assert!(ok && out.contains("dose = 1 (given), 90 % intervals") && out.contains("5 %:"), "{err} {out}");
+    // Several settings at once (T504).
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1", "--also-at", "2", "--also-at", "3"]);
+    assert!(ok && out.contains("dose = 2 (given)") && out.contains("dose = 3 (given)"), "{err} {out}");
+    // The percentile lives against the covariate (T509).
+    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
+    assert!(ok && out.contains("against B: dose") && out.contains("dotted"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
 }
@@ -1954,6 +2006,10 @@ fn arima_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("ARIMA(1,1,0)") && out.contains("AR 1"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--no-constant"]);
     assert!(!ok && err.contains("nothing to fit"), "{err}");
+    // T495: exact maximum likelihood.
+    let (ok, out, err) =
+        sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--method", "ml", "--no-graph"]);
+    assert!(ok && out.contains("by exact maximum likelihood") && out.contains("Log-likelihood"), "{err} {out}");
     // Order by AIC and coefficient standard errors (T428).
     let (ok, out, err) = sheaf(&[
         "analyze",
@@ -2054,6 +2110,9 @@ fn stationarity_tests_run_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk"]);
     assert!(ok, "{err}");
     assert!(out.contains("does not reject a unit root at 5%") && out.contains("Stationarity1"), "{out}");
+    assert!(out.contains("(Prob = ") && out.contains("MacKinnon's (1994)"), "T497: {out}");
+    let (ok, _, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk", "--kpss-auto"]);
+    assert!(ok, "{err}");
     let (ok, out, err) = sheaf(&[
         "analyze",
         "stationarity",
@@ -2096,6 +2155,13 @@ fn seasonal_decomposition_runs_from_the_command_line() {
     assert!(ok && out.contains("multiplicative decomposition"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "9"]);
     assert!(!ok && err.contains("two full periods"), "{err}");
+    // T498: STL.
+    let (ok, out, err) =
+        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--robust", "--no-graph"]);
+    assert!(ok && out.contains("STL (seasonal smoother 7, trend 9, low-pass 5, robust)"), "{err} {out}");
+    let (ok, _, err) =
+        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--stl-seasonal", "4"]);
+    assert!(!ok && err.contains("odd and at least 3"), "{err}");
 }
 
 /// Autocorrelation (spec `statistics.md` section 34, T363).
@@ -2138,6 +2204,10 @@ fn binned_scatter_runs_from_the_command_line() {
     assert!(ok && out.contains("equal width"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "0"]);
     assert!(!ok && err.contains("--bins"), "{err}");
+    // T501: bins of a width, error bars and the line.
+    let (ok, out, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--width", "10", "--error", "ci", "--fit"]);
+    assert!(ok && out.contains("wide from multiples of 10") && out.contains("95% confidence interval"), "{err} {out}");
+    assert!(out.contains("least-squares line of the data"), "{out}");
 }
 
 /// Change point analysis (spec `statistics.md` section 30, T346): each --y column is a series.
@@ -3068,4 +3138,78 @@ fn monte_carlo_summarises_the_output() {
     let (ok, _, err) =
         sheaf(&["analyze", "monte-carlo", file, "--y", "y", "--input", "a=gamma(1,2)", "--formula", "a"]);
     assert!(!ok && err.contains("unknown distribution"), "{err}");
+    // T490: the optimisation moves a's centre so the product (b about 2) sits in the middle of 19..23.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--input",
+        "b=uniform(1.9,2.1)",
+        "--formula",
+        "a*b",
+        "--samples",
+        "3000",
+        "--lsl",
+        "19",
+        "--usl",
+        "23",
+        "--optimize",
+        "a=9:12",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Output at the optimum") && out.contains("Optimum for the highest Cpk"), "{out}");
+    assert!(out.contains("a = 10.5") && out.contains("gives Cpk"), "{out}");
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--formula",
+        "a*2",
+        "--optimize",
+        "a=5:15",
+        "--aim",
+        "25",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Optimum for a mean of 25 with the least spread") && out.contains("a = 12.5"), "{out}");
+    // T496: correlated inputs.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--input",
+        "b=uniform(1.9,2.1)",
+        "--formula",
+        "a*b",
+        "--correlation",
+        "a,b=0.7",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("Correlated inputs") && out.contains("a and b 0.7"), "{err} {out}");
+    let (ok, _, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--formula",
+        "a",
+        "--correlation",
+        "a,c=0.5",
+    ]);
+    assert!(!ok && err.contains("c is not one of the inputs"), "{err}");
 }

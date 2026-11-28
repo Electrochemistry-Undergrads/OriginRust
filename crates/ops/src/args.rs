@@ -1129,6 +1129,25 @@ pub struct PlotArgs {
     /// (Origin's plotgroup): the rows are split into a new sheet `Grouped`, the legend names the values.
     #[arg(long, value_name = "COLUMN", conflicts_with_all = ["graph", "panels"])]
     pub group: Option<String>,
+    /// Chord diagram (T506): read a flow matrix, --group the column of source names (default: the first text column)
+    /// and -y the target columns (default: every numeric column); the flows go to a new sheet ChordFlows.
+    #[arg(long)]
+    pub matrix: bool,
+    /// UpSet plot (T507): order the intersections by size (default), degree (sets joined) or sets (set order).
+    #[arg(long, default_value = "size", value_parser = ["size", "degree", "sets"])]
+    pub upset_sort: String,
+    /// UpSet plot (T507): show at most this many intersections, the largest (default: up to 40).
+    #[arg(long, default_value_t = 0)]
+    pub upset_limit: usize,
+    /// Network plot (T510): draw the edges as arrows from source to target.
+    #[arg(long)]
+    pub directed: bool,
+    /// UpSet plot (T511): colour each intersection by its degree (number of sets).
+    #[arg(long)]
+    pub upset_color_degree: bool,
+    /// UpSet plot (T512): colour each set's bar and member dots.
+    #[arg(long)]
+    pub upset_color_sets: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]
@@ -2920,6 +2939,15 @@ pub enum AnalyzeTool {
         /// One-sided (upper) test instead of two-sided.
         #[arg(long)]
         one_sided: bool,
+        /// Two-proportion and two-variance tests: the second group's size over the first's.
+        #[arg(long, default_value_t = 1.0)]
+        ratio: f64,
+        /// Two-proportion test: the pooled z test.
+        #[arg(long)]
+        pooled: bool,
+        /// One-proportion test: the exact binomial test.
+        #[arg(long)]
+        exact: bool,
         /// Write the table to this file (CSV or text, by extension).
         #[arg(long)]
         export: Option<std::path::PathBuf>,
@@ -3462,6 +3490,15 @@ pub enum AnalyzeTool {
         /// The significance level drawn as a line.
         #[arg(long, default_value_t = 5e-8)]
         threshold: f64,
+        /// Colour every group from the palette instead of two alternating colours.
+        #[arg(long)]
+        palette: bool,
+        /// A gap between groups, in percent of the summed group spans.
+        #[arg(long, default_value_t = 0.0)]
+        gap: f64,
+        /// Label the points at or above the line with their position.
+        #[arg(long)]
+        label_hits: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -3510,6 +3547,18 @@ pub enum AnalyzeTool {
         /// Upper specification limit of the output.
         #[arg(long)]
         usl: Option<f64>,
+        /// Optimize: move this input's centre between LOW and HIGH to the best setting (repeat, at most 4).
+        #[arg(long = "optimize", value_name = "NAME=LOW:HIGH")]
+        optimize: Vec<String>,
+        /// The optimisation aims the output's mean at this value with the least spread (default: the highest Cpk).
+        #[arg(long)]
+        aim: Option<f64>,
+        /// Correlate two inputs' normal scores, as A,B=R (repeat for each pair).
+        #[arg(long = "correlation", value_name = "A,B=R")]
+        correlations: Vec<String>,
+        /// Do not make the histogram of the output.
+        #[arg(long)]
+        no_graph: bool,
     },
     /// Mixture design: a simplex lattice {q, m} or simplex centroid design (optionally with axial check blends and
     /// the overall centroid) for one or more totals and lower bounds, in a new sheet; --y only says which book.
@@ -3656,6 +3705,9 @@ pub enum AnalyzeTool {
         /// The seasonal period s (points per season).
         #[arg(long, default_value_t = 0)]
         period: usize,
+        /// How the coefficients are estimated: css (conditional sum of squares) or ml (exact maximum likelihood).
+        #[arg(long, default_value = "css", value_parser = ["css", "ml"])]
+        method: String,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -3707,6 +3759,9 @@ pub enum AnalyzeTool {
         /// KPSS autocovariance lags (default ceil(12 (n/100)^(1/4))).
         #[arg(long)]
         kpss_lags: Option<usize>,
+        /// KPSS lags by Hobijn et al.'s automatic rule (statsmodels' nlags="auto") instead of the length rule.
+        #[arg(long, conflicts_with = "kpss_lags")]
+        kpss_auto: bool,
     },
     /// Seasonal decomposition: trend (centred moving average), seasonal indices and residual of each --y column,
     /// additive or multiplicative, with graphs.
@@ -3719,6 +3774,15 @@ pub enum AnalyzeTool {
         /// additive or multiplicative.
         #[arg(long, default_value = "additive")]
         model: String,
+        /// Decompose by STL (loess) instead of moving averages (additive).
+        #[arg(long)]
+        stl: bool,
+        /// The STL seasonal smoother's length (odd, at least 3).
+        #[arg(long, default_value_t = 7)]
+        stl_seasonal: usize,
+        /// STL robustness passes against outliers.
+        #[arg(long)]
+        robust: bool,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,
@@ -3832,6 +3896,9 @@ pub enum AnalyzeTool {
         /// Test the proportional-hazards assumption (Grambsch-Therneau).
         #[arg(long)]
         ph_test: bool,
+        /// The time scale of the proportional-hazards test: rank, km, identity or log.
+        #[arg(long, default_value = "rank", value_parser = ["rank", "km", "identity", "log"])]
+        ph_transform: String,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
@@ -3859,6 +3926,12 @@ pub enum AnalyzeTool {
         /// The covariate values of the prediction, comma-separated, one per covariate (default: their means).
         #[arg(long, value_delimiter = ',', allow_negative_numbers = true)]
         at: Option<Vec<f64>>,
+        /// A further covariate setting to predict at, comma-separated (repeat for each).
+        #[arg(long = "also-at", value_name = "V,V..", allow_hyphen_values = true)]
+        also_at: Vec<String>,
+        /// Draw the percentile lives against the first covariate (the others at their means).
+        #[arg(long)]
+        graph: bool,
         /// Level of the percentile intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
@@ -3972,6 +4045,15 @@ pub enum AnalyzeTool {
         /// Bins of equal width instead of equal counts.
         #[arg(long)]
         equal_width: bool,
+        /// Bins of this width, with edges at its multiples (instead of --bins).
+        #[arg(long, conflicts_with = "equal_width")]
+        width: Option<f64>,
+        /// Error bars on the bin means: none, sd, se or ci (95 % confidence interval).
+        #[arg(long, default_value = "none", value_parser = ["none", "sd", "se", "ci"])]
+        error: String,
+        /// Draw the least-squares line of the data.
+        #[arg(long)]
+        fit: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -4010,6 +4092,9 @@ pub enum AnalyzeTool {
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
+        /// Standard errors of the coefficients: robust (kernel sandwich), iid or none.
+        #[arg(long, default_value = "robust", value_parser = ["robust", "iid", "none"])]
+        se: String,
     },
     /// K-means cluster analysis of the --y columns (the variables): cluster centres, sizes and distances, analysis
     /// of variance by variable and the cluster of every row; makes a scatter graph of the first two variables.

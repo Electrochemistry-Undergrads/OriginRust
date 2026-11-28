@@ -1514,21 +1514,27 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
 2016 has no Flash Fill.
 
 - **Examples and sources:** the column's non-empty cells are the examples; the sources are the columns to its left
-  that hold any text or number, read as the cells show them.
+  that hold any text or number, read as text: a number as its digits, a date or time as the sheet shows it in its
+  column's format (T493; before, a date was read as its day number).
 - **Rules:** a rule joins pieces: fixed text, a whole source cell, a word of one (a run of letters and digits,
-  counted from the start or the end) or the word's first letter, each as is, upper case or lower case. One rule
+  counted from the start or the end) or its first or last one to four characters (T468: `Jo` of `John`, `17` of
+  `2017`, written `left(token(...), n)` and `right(token(...), n)`), each as is, upper case or lower case. One rule
   must build every example. The search tries longer pieces first, then prefers a cell to a word, a word to an
   initial and an initial to fixed text, and a word counted from the nearer end (from the start when equal). So
   `John Smith` -> `Smith, J.` gives `token(col(A)$, -1) + ", " + left(token(col(A)$, 1), 1) + "."` and
   `Mary Ann Lee` gives `Lee, M.`; a second example settles a choice (`a b` -> `b` with `c d e` -> `d` is word 2).
-  The search gives up after 5000 steps; then, as when nothing fits, the message asks for another example.
+  The search gives up after 2000 steps; then, as when nothing fits, the message asks for another example.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
-  `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results
-  as text, the examples as typed; a row with no source text stays empty. Keep Formula sets the formula as the
+  `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
+  the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
+  result reads as a number (a date or time in a date column) as if typed into it (T493: `2017` from `run 2017 a`
+  stays a number, `1999-12-31` stays a date); a Text & Numeric column takes each result as typed; otherwise the
+  column becomes text. Keep Formula sets the formula as the
   column's formula, recalculated automatically (Set Column Values' Auto). Either is one undo step ("Flash Fill");
   Cancel and Esc change nothing.
-- **Not done:** numbers and dates (only texts are matched), substrings that are not whole words, conditional
-  rules, suggestions while typing, and picking the source columns.
+- **Not done:** arithmetic on numbers and dates (results are built from text pieces only), substrings that are not
+  the first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and
+  a number result in Keep Formula (the formula gives text).
 
 ## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Sheaf's own, not measured)
 
@@ -1539,7 +1545,7 @@ previews matches and edits the metadata of several at once. Origin 2016 has none
   Columns: a tick, Kind, Name (short name), Where (`[Book1]` for a sheet, `[Book1]Sheet1` for a column), Long
   Name, Units, Comments (first line). At most 500 rows are drawn; the count above the list says how many match.
 - **Search and Show:** the search (ignoring case, as you type) keeps the rows where any of Name, Where, Long Name,
-  Units or Comments holds it; Show keeps one kind (All, Book, Sheet, Column, Graph). Tick All Shown ticks the rows
+  Units or Comments holds it (and Folder, T486); Show keeps one kind (All, Book, Sheet, Column, Graph, Matrix, Matrix Sheet). Tick All Shown ticks the rows
   the list shows; Clear Ticks unticks every row.
 - **Preview and Go To:** clicking a name makes it the previewed item: a column's row count and first 5 values, a
   sheet's columns and rows, a book's sheets, a graph's layers and plots. Go To, or a double click on a name, opens
@@ -1547,8 +1553,17 @@ previews matches and edits the metadata of several at once. Origin 2016 has none
 - **Set:** Set [Long Name | Units | Comments] to [text], Apply to n Ticked: n counts the ticked items that have the
   field (columns have all three, sheets a Long Name and Comments, books and graphs a Long Name). One undo step,
   "Set Units" etc.
-- **Not done:** folders and matrices in the list, sorting by a column, editing a cell in place, other metadata,
-  and a picture preview of a graph.
+- **Sorting (T466):** a click on a column header sorts the list by that column, ignoring case and keeping project
+  order among equal entries (a triangle marks it); a second click reverses it.
+- **Editing in place (T466):** a double click on a Long Name, Units or Comments cell of an item that has the field
+  opens a text box with the whole text; Enter writes it (one undo step, "Set Units" etc.), leaving the box otherwise
+  changes nothing.
+- **Folders and matrices (T486, 2026-11-26):** a Folder column after Where gives the project folder of the item's
+  window (`Raw/Day 2`; empty in the root folder), searched like the others and sortable. Every matrix book follows the
+  graphs, each followed by its sheets (`[MBook1]` in Where); Show has Matrix and Matrix Sheet. A matrix book has a Long
+  Name; a matrix sheet's Long Name, Units and Comments are those of its values (the Z labels), so they are set and
+  edited like a column's. The preview says a matrix book's sheets and a sheet's rows x columns; Go To opens the book.
+- **Not done:** other metadata, and a picture preview of a graph.
 
 ## 13t. File > Import > Auto Refresh (T442, 2026-11-25; Origin 2019b Data Connectors / 2026 periodic refresh, Sheaf's own, not measured)
 
@@ -1598,8 +1613,28 @@ Formula Bar. Origin 2016 has neither.
   cell's formula, or the cell as shown. Enter writes the text as if typed into the cell; leaving the box otherwise,
   or Esc, changes nothing.
 - **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.sheaf` file.
-- **Not done:** references that follow moved rows and columns, filling right or into a chosen range, A1 references to
-  other workbooks, a marker on formula cells, and cell formulas in `.opj` files.
+- **Moving rows (T462):** inserting, deleting and sorting rows move a formula cell with its row (as cell notes move);
+  a deleted row's formula goes with it.
+- **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
+  cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
+  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the
+  comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
+  INT and MOD keep Sheaf's meaning, truncation and the dividend's sign); one that cannot be read is pasted as its text,
+  as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
+  `=IF(A1>1, 2, 3)` pastes as one cell.
+  The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed
+  over does; all formulas are worked out once after the paste, so a pasted formula reads cells pasted with it. The
+  status line counts the cell formulas. Pasting takes the text as it is: references are not moved for where it lands.
+- **References follow rows (T491, as a spreadsheet does):** inserting or deleting rows of some columns (whole rows or
+  cells shifted) rewrites every formula of the sheet whose references name those columns of this sheet (plain `B3`
+  or `ThisSheet!B3`): a reference at or below the insertion moves down by the rows inserted, one below deleted rows
+  moves up; a range (`A2:A5`) grows when rows are inserted after its first row and up to its last, and shrinks by its
+  deleted rows; a reference to a deleted cell, or a range all of whose rows were deleted, becomes `#REF!`, so the
+  formula no longer runs and its cell is empty. `$` keeps its place in the text but does not hold the reference (it
+  only matters in Fill Down). Sorting rewrites no reference.
+- **Not done:** references from other sheets that follow this sheet's rows, references that follow moved columns,
+  filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
+  formulas in `.opj` files.
 
 ## 14. Suggested Rust data model (P0)
 

@@ -90,6 +90,8 @@ mod data_range_tests;
 #[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
+mod explorer_rescale_tests;
+#[cfg(test)]
 mod export_tests;
 #[cfg(test)]
 mod field_tests;
@@ -165,6 +167,8 @@ mod text_color_tests;
 mod text_decoration_tests;
 #[cfg(test)]
 mod text_font_tests;
+#[cfg(test)]
+mod text_fraction_tests;
 #[cfg(test)]
 mod text_prime_tests;
 #[cfg(test)]

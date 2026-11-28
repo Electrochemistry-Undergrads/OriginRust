@@ -352,6 +352,7 @@ pub struct SheafApp {
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
     pub(crate) flash_fill: Option<crate::dialogs::flash_fill::FlashFillDialog>,
     pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
+    pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
     pub(crate) auto_refresh: Option<crate::dialogs::auto_refresh::AutoRefreshDialog>,
     /// The Formula Bar of each workbook (T448).
     formula_bars: HashMap<WindowId, crate::formula_bar::FormulaBar>,
@@ -568,6 +569,7 @@ impl SheafApp {
             browser_graph: None,
             flash_fill: None,
             project_browser: None,
+            op_params: None,
             auto_refresh: None,
             formula_bars: HashMap::new(),
             show_formula_bar: false,
@@ -833,6 +835,11 @@ impl SheafApp {
         }
         // Excel workbooks have their own import window and are not graphed on their own.
         let (workbooks, paths) = split_excel(paths);
+        // PDFs (T463) are read at once, without the text import window, and not graphed.
+        let (pdfs, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| is_pdf(p));
+        if !pdfs.is_empty() {
+            self.import_now(pdfs, false);
+        }
         if ask {
             if !workbooks.is_empty() {
                 self.import_excel = Some(self.excel_dialog(workbooks));
@@ -843,27 +850,31 @@ impl SheafApp {
             return;
         }
         for (files, plot) in [(paths, true), (workbooks, false)] {
-            if files.is_empty() {
-                continue;
+            if !files.is_empty() {
+                self.import_now(files, plot);
             }
-            let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
-            let mut items = Vec::new();
-            let mut errors = Vec::new();
-            for p in &files {
-                match sheaf_io::import_file(p, sheaf_io::ImportKind::Auto, &chi, &ascii) {
-                    Ok(i) => items.push(i),
-                    Err(e) => errors.push(e.to_string()),
-                }
-            }
-            self.finish_import(ImportRequest {
-                items,
-                errors,
-                plot,
-                template: None,
-                mode: ImportMode::NewBook,
-                place: PlaceOptions::default(),
-            });
         }
+    }
+
+    /// Imports `files` with the default settings into new workbooks, graphing them when `plot`.
+    fn import_now(&mut self, files: Vec<PathBuf>, plot: bool) {
+        let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for p in &files {
+            match sheaf_io::import_file(p, sheaf_io::ImportKind::Auto, &chi, &ascii) {
+                Ok(i) => items.push(i),
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
+        self.finish_import(ImportRequest {
+            items,
+            errors,
+            plot,
+            template: None,
+            mode: ImportMode::NewBook,
+            place: PlaceOptions::default(),
+        });
     }
 
     /// Opens a `.sheaf` project or imports an Origin `.opj` project, replacing the current one.
@@ -2667,6 +2678,11 @@ impl SheafApp {
                     self.warn(e.to_string());
                 }
             }
+            Action::ExplorerRescaleY { graph, on } => {
+                if let Err(e) = self.doc.edit("Explorer Rescale Y", |p| p.set_explorer_rescale_y(graph, on)) {
+                    self.warn(e.to_string());
+                }
+            }
             Action::ExplorerIntervals { graph, intervals } => {
                 let token = 0x7416_1000_0000 + graph.0;
                 if let Err(e) =
@@ -2746,6 +2762,16 @@ impl SheafApp {
                 if let Err(e) = self.doc.edit(label, |p| p.set_analysis_mode(index, mode)) {
                     self.warn(e.to_string());
                 }
+            }
+            Action::OperationParams(index) => {
+                let link = self.doc.project().analysis_links.get(index);
+                self.op_params = link.and_then(|l| {
+                    crate::dialogs::op_params::OpParamsDialog::new(
+                        index,
+                        sheaf_core::operations::tool_name(&l.tool),
+                        &l.tool,
+                    )
+                });
             }
             Action::GoToColumn(column) => {
                 if let Some(t) = crate::dialogs::project_browser::target(
@@ -4585,6 +4611,9 @@ impl SheafApp {
                                 report.not_numbers
                             ));
                         }
+                        if report.formulas > 0 {
+                            status.push_str(&format!("; {} cell formula(s)", report.formulas));
+                        }
                         self.say(status);
                         // The pasted block becomes the selection.
                         let project = self.doc.project();
@@ -4910,6 +4939,18 @@ impl SheafApp {
                     .unwrap_or_default();
             }
             let weight = columns.iter().rev().copied().find(|id| project.numeric(*id).is_some());
+            // T506: one text column and two or more numeric ones selected make a chord diagram of a flow matrix.
+            let selected_text: Vec<ColumnId> = columns.iter().copied().filter(is_text).collect();
+            let selected_numbers: Vec<ColumnId> =
+                columns.iter().copied().filter(|id| project.numeric(*id).is_some()).collect();
+            if template == Template::Chord && selected_text.len() == 1 && selected_numbers.len() >= 2 {
+                let (labels, flows) = (selected_text[0], selected_numbers);
+                match self.doc.edit("Plot columns", |p| p.plot_chord_matrix(labels, &flows)) {
+                    Ok(_) => self.say(template.label().to_string()),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+                return;
+            }
             let made = match ends[..] {
                 [source, target, ..] if template == Template::Chord => {
                     self.doc.edit("Plot columns", |p| p.plot_chord(source, target, weight))
@@ -5388,6 +5429,28 @@ impl SheafApp {
         self.refresh_clock.values().map(|c| c.0 - now).reduce(f64::min)
     }
 
+    fn show_op_params(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::op_params::ParamsOutcome;
+        let Some(d) = &mut self.op_params else { return };
+        match d.show(ctx) {
+            ParamsOutcome::Open => {}
+            ParamsOutcome::Closed => self.op_params = None,
+            ParamsOutcome::Apply { index, tool } => {
+                match self.doc.edit("Operation Parameters", |p| p.set_operation_tool(index, *tool)) {
+                    Ok(()) => {
+                        self.op_params = None;
+                        self.say("The operation ran again with its new settings".to_string());
+                    }
+                    Err(e) => {
+                        if let Some(d) = &mut self.op_params {
+                            d.error = Some(e.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn show_project_browser(&mut self, ctx: &egui::Context) {
         use crate::dialogs::project_browser::BrowserOutcome;
         let Some(d) = &mut self.project_browser else { return };
@@ -5434,8 +5497,8 @@ impl SheafApp {
         match d.show(ctx) {
             BrowserOutcome::Open => {}
             BrowserOutcome::Closed => self.browser_graph = None,
-            BrowserOutcome::Apply { graph, layer, plot, by } => {
-                match self.doc.edit("Browser Graph", |p| p.set_graph_browser(graph, layer, plot, by)) {
+            BrowserOutcome::Apply { graph, layer, plot, by, all } => {
+                match self.doc.edit("Browser Graph", |p| p.set_graph_browser_all(graph, layer, plot, by, all)) {
                     Ok(n) => {
                         self.browser_graph = None;
                         self.say(format!("The graph browses {n} datasets"));
@@ -5459,11 +5522,12 @@ impl SheafApp {
         match d.show(ctx, self.doc.project()) {
             SlicerOutcome::Open => {}
             SlicerOutcome::Closed => self.graph_slicer = None,
-            SlicerOutcome::Apply { graph, column, values, layer, extract } => {
+            SlicerOutcome::Apply { graph, columns, layer, plot, extract } => {
                 let label = if extract { "Extract Slice" } else { "Graph Slicer" };
                 let done = self.doc.edit(label, |p| {
-                    p.set_graph_slicer(graph, column, values)?;
+                    p.set_graph_slicer_columns(graph, columns)?;
                     p.set_graph_slicer_layer(graph, layer)?;
+                    p.set_graph_slicer_plot(graph, plot)?;
                     if extract { p.extract_slice(graph).map(Some) } else { Ok(None) }
                 });
                 match done {
@@ -7999,6 +8063,8 @@ impl SheafApp {
             let mut chooser = rfd::FileDialog::new().set_title("Import data files");
             chooser = if pick == ImportPick::Excel {
                 chooser.set_title("Import Excel workbooks").add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
+            } else if pick == ImportPick::Pdf {
+                chooser.set_title("Import PDF tables").add_filter("PDF files", &["pdf"])
             } else {
                 chooser.add_filter("Data files", &["txt", "csv", "tsv", "dat", "asc", "prn", "bin"])
             };
@@ -8008,10 +8074,15 @@ impl SheafApp {
             }
             match pick {
                 ImportPick::Single => chooser.pick_file().map(|f| vec![f]),
-                ImportPick::Multiple | ImportPick::Csv | ImportPick::Excel => chooser.pick_files(),
+                ImportPick::Multiple | ImportPick::Csv | ImportPick::Excel | ImportPick::Pdf => chooser.pick_files(),
             }
         });
         if let Some(files) = files {
+            // PDFs (T463) are read at once.
+            let (pdfs, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| is_pdf(p));
+            if !pdfs.is_empty() {
+                self.import_now(pdfs, false);
+            }
             // An Excel workbook chosen with an ASCII item still goes to the Excel window.
             let (workbooks, files) = split_excel(files);
             if !workbooks.is_empty() {
@@ -8731,6 +8802,7 @@ impl SheafApp {
         self.show_browser_graph(ctx);
         self.show_flash_fill(ctx);
         self.show_project_browser(ctx);
+        self.show_op_params(ctx);
         self.show_auto_refresh(ctx);
         let now = ctx.input(|i| i.time);
         if let Some(wait) = self.run_auto_refresh(now) {
@@ -9868,10 +9940,21 @@ impl eframe::App for SheafApp {
                         // T192 slice 1 ports the matrix model, files, plots and command line; the
                         // matrix window itself comes with the next slice.
                         Some(Window::Matrix(_)) => {
-                            crate::matrix_view::show(ui, doc, id, matrices.entry(id).or_default(), actions);
+                            // Sticky note (T460), then the matrix below it.
+                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            crate::sticky_view::strip(ui, doc, target, "Note", actions);
+                            let rest = ui.available_rect_before_wrap();
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
+                                crate::matrix_view::show(ui, doc, id, matrices.entry(id).or_default(), actions);
+                            });
                         }
                         Some(Window::Layout(_)) => {
-                            crate::layout_view::show(ui, doc, id, layouts.entry(id).or_default(), actions);
+                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            crate::sticky_view::strip(ui, doc, target, "Note", actions);
+                            let rest = ui.available_rect_before_wrap();
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
+                                crate::layout_view::show(ui, doc, id, layouts.entry(id).or_default(), actions);
+                            });
                         }
                         None => {}
                     };
@@ -10004,11 +10087,16 @@ fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<cr
 
 /// The importer a book's source file is read again with (Re-Import, T98); `None` for a book not
 /// imported from a data file (made in Sheaf, or opened from a project).
+/// A PDF file, by its extension (T463).
+pub(crate) fn is_pdf(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
 pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::ImportKind> {
     match book.source.as_ref()?.importer.as_str() {
         "ascii" => Some(sheaf_io::ImportKind::Ascii),
         "chi" => Some(sheaf_io::ImportKind::Chi),
-        "excel" => Some(sheaf_io::ImportKind::Auto),
+        "excel" | "pdf" => Some(sheaf_io::ImportKind::Auto),
         _ => None,
     }
 }

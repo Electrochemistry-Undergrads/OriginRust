@@ -335,6 +335,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T337](T337-opj-numfmt.md) | Numeric display formats read from and written to .opj (0x1E/0x1F, Numeric cells), measured in Origin 2016 | S | done 2026-11-21 |
 | [T343](T343-opj-sheet-longname.md) | Sheet long names read from and written to .opj (__LONGNAME annotation), measured in Origin 2016 | S | done 2026-11-21 |
 | [T345](T345-parity-recalc-links.md) | Stale parity row corrected: Recalculate links 15 tools, not 3 | S | done 2026-11-21 (docs only) |
+| [T350](T350-explorer-comments.md) | Project Explorer: Comments column (first line, sortable) | S | done 2026-11-25 |
 | [T311](T311-qqplot-measure.md) | Measure Q-Q Plot against Origin (expected values, y = x line ends, band) | S | done 2026-11-21 (statistics 16.2a) |
 | [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured |
 | [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35) |
@@ -486,6 +487,59 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T453](T453-explorer-length.md) | Time Series Explorer: intervals of a set X length (rest of T416) | S | done 2026-11-25 (graphing "Time Series Explorer") |
 | [T455](T455-cell-fill-down.md) | Cell formulas: `$A$1` references and Fill Down on the Formula Bar (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
 | [T456](T456-browse-books.md) | Browser Graph across workbooks (rest of T410) | S | done 2026-11-25 (graphing "Browser Graph") |
+| [T459](T459-report-figures.md) | Report Preview draws its figures (rest of T439) | S | done 2026-11-25 (notes-window.md) |
+| [T460](T460-notes-matrices-layouts.md) | Sticky notes on matrix books and layout pages (rest of T421) | S | done 2026-11-25 (notes-window.md) |
+| [T462](T462-cell-formula-rows.md) | Formula cells move with their rows on insert, delete and sort (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
+| [T463](T463-pdf-tables.md) | Import PDF Tables (Origin 2021 App): text PDFs into one sheet per page, rows by baseline, columns by overlap; Sheaf's own reader | M | done 2026-11-25 (import-pdf.md) |
+| [T464](T464-excel-cell-formulas.md) | Excel per-cell formulas import as cell formulas (rest of T417, with T448) | S | done 2026-11-25 (import-excel.md) |
+| [T465](T465-repeat-last-plot.md) | Plot > Repeat Last Plot: the last Plot-menu command on the current selection | S | done 2026-11-25 (recent-lists.md) |
+| [T466](T466-browser-sort-edit.md) | Project Browser: sort by a column header, edit Long Name/Units/Comments in place (rest of T433) | S | done 2026-11-25 (workbook-model 13s) |
+| [T467](T467-slicer-plot-scope.md) | Graph Slicer plot scope (rest of T406/T444) | S | done 2026-11-25 (graphing "Graph Slicer") |
+| [T468](T468-flash-fill-parts.md) | Flash Fill reads the first/last 1-4 characters of words (rest of T430) | S | done 2026-11-25 (workbook-model 13r) |
+| [T469](T469-operation-params.md) | Operation tree: Parameters... edits a linked analysis' settings and runs it again (rest of T443) | S | done 2026-11-26 (analysis-tools 23) |
+| [T470](T470-opj-notes.md) | Notes windows read from and written to .opj files (name, text, folder) | S | done 2026-11-26 (opj-format 13.15) |
+| [T471](T471-opj-matrix-read.md) | Matrix books read from .opj files (sheets, size, numbers, X/Y range) | S | done 2026-11-26 (opj-format 13.16) |
+| [T472](T472-opj-matrix-write.md) | Matrix books written to .opj files (sheets, size, numbers, X/Y range) | S | done 2026-11-26 (opj-format 13.16) |
+| [T473](T473-opj-matrix-labels.md) | Z labels of matrix sheets read from and written to .opj files | S | done 2026-11-26 (opj-format 13.16) |
+| [T474](T474-opj-dates.md) | Date, time, month and day-of-week columns read from and written to .opj files | S | done 2026-11-26 (opj-format 4.3) |
+| [T475](T475-opj-date-ticks.md) | Date tick formats of graph axes read from and written to .opj files | S | done 2026-11-26 (opj-format 13.14) |
+| [T476](T476-opj-plot-rows.md) | Plot row ranges read from and written to .opj files | S | done 2026-11-26 (opj-format 10.5) |
+| [T477](T477-opj-layer-color.md) | Layer background colour read from and written to .opj files | S | done 2026-11-26 (opj-format 10.2) |
+| [T478](T478-opj-legend-fill.md) | Legend background colour read from and written to .opj files | S | done 2026-11-26 (opj-format 10.8) |
+| [T479](T479-freeform-region.md) | Freeform Region tool on graphs; its outline works with the region data entries | M | done 2026-11-26 (graphing 17.12) |
+| [T480](T480-latex-stacked-fractions.md) | LaTeX \frac in graph text drawn as a stacked fraction | S | done 2026-11-26 (graphing LaTeX math) |
+| [T481](T481-latex-limits.md) | LaTeX large operators and limits with their scripts below and above | S | done 2026-11-26 (graphing LaTeX math) |
+| [T482](T482-latex-delimiters.md) | Stretchy LaTeX delimiters (\left ... \right) in graph text | S | done 2026-11-26 (graphing LaTeX math) |
+| [T483](T483-latex-matrices.md) | LaTeX matrix environments in graph text (grid of cells in stretchy delimiters) | S | done 2026-11-26 (graphing LaTeX math) |
+| [T484](T484-title-tall-math.md) | Axis titles with tall math keep Origin's gap from the tick labels | S | done 2026-11-26 (graphing LaTeX math) |
+| [T485](T485-label-math.md) | LaTeX math in worksheet label rows drawn as styled runs | S | done 2026-11-26 (graphing LaTeX math) |
+| [T486](T486-browser-folders-matrices.md) | Project Browser lists folders and matrix books with their sheets | S | done 2026-11-26 (workbook-model 13s) |
+| [T487](T487-slicer-columns.md) | Graph Slicer with several slicer columns of one sheet | S | done 2026-11-26 (graphing Graph Slicer) |
+| [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
+| [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
+| [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T491](T491-cell-references-follow-rows.md) | Cell formula references follow inserted and deleted rows (ranges grow and shrink, #REF!) | S | done 2026-11-26 (workbook-model 13u) |
+| [T492](T492-pasted-formulas.md) | Pasted spreadsheet formulas (`=...` cells) become cell formulas | S | done 2026-11-26 (workbook-model 13u) |
+| [T493](T493-flash-fill-numbers.md) | Flash Fill keeps number and date columns as numbers and dates; dates read as shown | S | done 2026-11-27 (workbook-model 13r) |
+| [T494](T494-quantreg-standard-errors.md) | Quantile Regression standard errors and Prob>|t| (robust or iid kernel estimates) | S | done 2026-11-27 (statistics 29) |
+| [T495](T495-arima-exact-likelihood.md) | ARIMA by exact maximum likelihood (Kalman filter; checked against statsmodels) | M | done 2026-11-27 (statistics 43) |
+| [T496](T496-monte-carlo-correlations.md) | Monte Carlo Simulation: correlated inputs (Gaussian copula) and a histogram of the output | S | done 2026-11-27 (statistics 51) |
+| [T497](T497-adf-pvalues-kpss-auto.md) | Stationarity tests: ADF p-values, finite-sample critical values, automatic KPSS lags (as statsmodels) | S | done 2026-11-27 (statistics 41) |
+| [T498](T498-stl.md) | Seasonal Decomposition by STL (loess, robust passes; as statsmodels) | M | done 2026-11-27 (statistics 40) |
+| [T499](T499-excel-functions.md) | Excel cell formulas (import and paste) read IF, comparisons and more functions | S | done 2026-11-27 (import-excel, workbook-model 13u) |
+| [T500](T500-proportion-power-options.md) | Power of proportion tests: exact binomial, pooled two-proportion, unequal groups | S | done 2026-11-27 (statistics 12.1) |
+| [T501](T501-binned-scatter-bars.md) | Binned Scatter: error bars, a least-squares line, bins of a width (and the graph's columns fixed) | S | done 2026-11-27 (statistics 31) |
+| [T502](T502-forest-permutation-importance.md) | Random Forest permutation importance (Breiman's, out of bag) | S | done 2026-11-27 (statistics 44) |
+| [T503](T503-cox-ph-transforms.md) | Cox proportional-hazards test on the KM, identity or log time scale | S | done 2026-11-27 (statistics 52) |
+| [T504](T504-lifereg-settings.md) | Life Data Regression percentiles at several covariate settings | S | done 2026-11-27 (statistics 48) |
+| [T505](T505-manhattan-look.md) | Manhattan Plot: alternating colours, a gap between groups, labels of the hits | S | done 2026-11-27 (statistics 33) |
+| [T506](T506-chord-matrix.md) | Chord Diagram from a flow matrix (sources down, targets across) | S | done 2026-11-27 (graphing 14.34) |
+| [T507](T507-upset-sort-limit.md) | UpSet plot: order (size, degree, sets) and number of intersections | S | done 2026-11-27 (graphing 14.35) |
+| [T508](T508-marginal-shared-bins.md) | Grouped marginal histograms share their bins | S | done 2026-11-27 (graphing 32) |
+| [T509](T509-lifereg-graph.md) | Life Data Regression graph of percentile lives against a covariate | S | done 2026-11-27 (statistics 48) |
+| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | done 2026-11-27 (graphing 14.33) |
+| [T511](T511-upset-degree-colours.md) | UpSet plot coloured by degree | S | done 2026-11-27 (graphing 14.35) |
+| [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |
 | [T45](T45-hexbin-plot.md) | Hexbin plot: hexagonal bins coloured by count | M | done 2026-11-15 (`hexbin`, macOS) |

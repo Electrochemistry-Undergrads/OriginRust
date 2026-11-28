@@ -18,8 +18,10 @@ documented behaviour.
     long name after it when there is one.
   - It is saved in the `.sheaf` project (`"type": "notes"` in `project.json`). With a Notes window
     active the menu bar is the one without a workbook or graph.
-- **Not written:** an Origin project written by File > Export (`.opj`) leaves Notes windows out, with
-  a warning. File > Save Window As refuses a Notes window (there is no window file for it yet). The
+- **Origin projects (T470, 2026-11-26, measured in Origin 2016):** an `.opj` written by Sheaf holds its Notes
+  windows (name, text with CR LF line breaks, folder) as Origin 2016 stores them, and opening an `.opj`
+  gives its Notes windows (Origin's results log left out); `opj-format.md` 13.15. A long name or comments
+  of a Notes window are not written (a warning says so). File > Save Window As refuses a Notes window (there is no window file for it yet). The
   AI live context reports the active Notes window's text.
 - **Notes sheets (T188, 2026-11-20, not measured):** a sheet tab's right-click Add Notes as Sheet adds a
   Notes sheet after the workbook's last sheet, named `Notes` (then `Notes2`, ...), and shows it, one undo
@@ -51,8 +53,9 @@ choices. Origin 2016 has none.
   `edit_sticky_note`, `remove_sticky_note`, `sticky_notes`.
 - **Project Explorer (T450):** a window with a note (a graph's, a workbook's or one of its sheets') has a small square
   in the note's colour at the corner of its icon, and the note's first line ("Note: ...") in its row's tooltip.
-- **Not done:** notes on matrices and layout pages, several notes per window, placing a note inside the window, and
-  notes in `.opj` files.
+- **Matrices and layouts (T460):** Window > Sticky Note on a matrix book or a layout page pins a note to it, shown
+  as a strip ("Note") above the matrix or the page, and marked in Project Explorer like the others.
+- **Not done:** several notes per window, placing a note inside the window, and notes in `.opj` files.
 
 ## Linked reports (T439, 2026-11-25; Origin 2019b's linked HTML/Markdown reports, Sheaf's own, not measured)
 
@@ -65,12 +68,13 @@ Origin 2016's Notes window has no links. In Sheaf a Notes window's text is the r
   `[link error: <the formula's message>]` in its place. `$` or `%` not followed by `(` is plain text.
 - **Figures:** a line that is only `![caption](Graph1)` is graph Graph1 (short name, ignoring case) as a figure.
 - **Preview:** the Notes window has Edit and Preview above its text. Preview shows the report resolved, so the
-  values follow the project: `# ` lines as headings, `## ` and `### ` lines bold, a figure as a box with
-  "Figure: Graph1" (or "Figure: no graph is called X") and its caption in italics.
+  values follow the project: `# ` lines as headings, `## ` and `### ` lines bold, a figure as a box with the graph
+  drawn in it (T459; as wide as the window allows, at most 480 points, redrawn when the project changes) or "Figure:
+  no graph is called X", and its caption in italics.
 - **Export Report...:** asks for a file (Web page `.html`, or Markdown `.md`). The figures' graphs are written beside
   it as `<file name>_<graph>.png` at 150 dpi. The HTML has the window's title, `#`/`##`/`###` headings, paragraphs
   split by blank lines (lines joined with line breaks), escaped text and each figure as an image with its caption.
   The Markdown is the resolved text with the figure lines pointing at the PNG files.
-- **Not done:** reusing a report over a batch of files, figures drawn inside the Preview, links by fit-report
-  name, metadata links, and rich text in the HTML.
+- **Not done:** reusing a report over a batch of files, links by fit-report name, metadata links, and rich text in
+  the HTML.
 

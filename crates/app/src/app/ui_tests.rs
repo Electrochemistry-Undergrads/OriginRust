@@ -6238,7 +6238,7 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
     let (sheet, values) = result_column(&h, "Value");
     assert!(sheet.starts_with("ARIMA"), "{sheet}");
-    assert_eq!(values.len(), 5, "mean, AR 1, SS, sigma^2, AIC");
+    assert_eq!(values.len(), 6, "mean, AR 1, SS, sigma^2, AIC, log-likelihood (T495)");
     assert!((values[0] - 10.0).abs() < 1.0, "{values:?}");
     let (_, se) = result_column(&h, "Standard error");
     assert!(se[0] > 0.0 && se[1] > 0.0 && se[2].is_nan(), "{se:?}");
@@ -6294,7 +6294,8 @@ fn the_statistics_menu_runs_stationarity_tests() {
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
     let (sheet, crit) = result_column(&h, "Critical 5%");
     assert!(sheet.starts_with("Stationarity"), "{sheet}");
-    assert_eq!(crit, [-2.86154, 0.463]);
+    // T497: MacKinnon's finite-sample 5 % value for the regression's points (a little below the asymptotic -2.86154).
+    assert!(crit[0] < -2.86154 && crit[0] > -2.9 && crit[1] == 0.463, "{crit:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
 }
 
@@ -8978,6 +8979,24 @@ fn reverse_order_and_the_custom_sort_windows_work_and_undo() {
 }
 
 #[test]
+fn a_label_with_latex_math_shows_its_letters_and_scripts() {
+    // T485: Origin 2023b renders LaTeX in column labels; the label row shows the math as styled runs
+    let mut h = start(vec![data_file("labelmath")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = project(&h).workbooks().next().unwrap().sheet().column_by_name("up").unwrap().id;
+    h.state_mut().doc.apply("Name", |p| {
+        let c = p.column_mut(b).unwrap();
+        c.long_name = r"Rate $\alpha_1$".into();
+        c.units = r"$\mu$m".into();
+    });
+    settle(&mut h);
+    assert!(h.query_by_label("Rate α1").is_some(), "the math drawn as its characters");
+    assert!(h.query_by_label("μm").is_some());
+    assert!(h.query_by_label(r"Rate $\alpha_1$").is_none(), "not the raw text");
+    assert!(crate::grid::has_math(r"$\frac{a}{b}$") && !crate::grid::has_math("Costs $5 and $10"));
+}
+
+#[test]
 fn masking_cells_marks_them_for_analysis_and_undoes() {
     use crate::actions::CellOp;
     use sheaf_core::sheetops::MaskOp;
@@ -9778,6 +9797,78 @@ fn double_clicking_a_drawn_object_opens_its_properties() {
     click(&mut h, "OK");
     assert!(shapes(&h)[0].fill.is_some());
     assert_eq!(h.state().doc.undo_label(), Some("Edit drawn object"));
+}
+
+/// Presses at the first point, moves through the others and lets go at the last.
+fn drag_through(h: &mut Harness<'static, SheafApp>, points: &[egui::Pos2]) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(points[0]));
+    h.step();
+    h.event(button(points[0], true));
+    h.step();
+    for p in &points[1..] {
+        h.event(egui::Event::PointerMoved(*p));
+        h.step();
+    }
+    h.event(button(*points.last().unwrap(), false));
+    h.step();
+    settle(h);
+}
+
+#[test]
+fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
+    // T479: y = x for x = 0..10 on axes 0..10; a lasso around the lower left half of the diagonal
+    let mut text = String::from("x,y\n");
+    for k in 0..=10 {
+        text.push_str(&format!("{k},{k}\n"));
+    }
+    let data = csv_file("lasso", "diag", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - diag");
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Axes", |p| {
+        let l = &mut p.graph_mut(gid).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        l.legend.visible = false;
+    });
+    settle(&mut h);
+    bar_button!(h, "Tools", "Region").click();
+    settle(&mut h);
+    assert_eq!(graph_ui(&h).shape_tool, Some(sheaf_core::shape::ShapeKind::Region));
+    // a triangle from just left of the top left corner, down the left edge, along the bottom to the right
+    let mut path = Vec::new();
+    for k in 0..=10 {
+        path.push(frame_point(&h, -0.02, -0.02 + 1.04 * f64::from(k) / 10.0));
+    }
+    for k in 1..=10 {
+        path.push(frame_point(&h, -0.02 + 1.04 * f64::from(k) / 10.0, 1.02));
+    }
+    for k in 1..10 {
+        let t = f64::from(k) / 10.0;
+        path.push(frame_point(&h, 1.02 - 1.04 * t, 1.02 - 1.04 * t));
+    }
+    drag_through(&mut h, &path);
+    let s = shapes(&h);
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].kind, sheaf_core::shape::ShapeKind::Region);
+    assert!(s[0].outline.len() >= 10, "{}", s[0].outline.len());
+    assert!(graph_ui(&h).shape_tool.is_none(), "the tool returns to the Pointer");
+    assert_eq!(h.state().doc.undo_label(), Some("Add drawn object"));
+    let books = project(&h).workbooks().count();
+    pause(&mut h);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Extract Data in Region");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    let book = project(&h).workbooks().last().unwrap();
+    // the points below the diagonal edge; (5, 5) lies on that edge, so either way
+    let got = book.sheet().columns[0].numeric().unwrap().to_vec();
+    assert!(got.starts_with(&[0.0, 1.0, 2.0, 3.0, 4.0]) && got.iter().all(|v| *v <= 5.0), "{got:?}");
 }
 
 /// An arrow (object 0) and a rectangle (object 1), drawn with the tools.

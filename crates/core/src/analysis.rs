@@ -55,22 +55,22 @@ pub use sheaf_calc::{StftOptions, StftOutput};
 pub use sheaf_fit::multipeak::{FitBaseline, PeakShape};
 
 pub use acf::AcfSpec;
-pub use arima::ArimaSeasonal;
 pub use arima::ArimaSpec;
-pub use binscatter::BinScatterSpec;
+pub use arima::{ArimaMethod, ArimaSeasonal};
+pub use binscatter::{BinError, BinScatterSpec};
 pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
 pub use capability::{CapModel, CapabilitySpec};
 pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
-pub use decompose::{DecomposeModel, DecomposeSpec};
+pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use expsmooth::{Damping, ExpSmoothSpec, SmoothModel};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
-pub use montecarlo::{MONTE_CARLO_MAX, MonteCarloSpec};
+pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
@@ -78,9 +78,14 @@ pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use roc::RocSpec;
 pub use sheaf_calc::Family as DistFamily;
 pub use sheaf_calc::PlotScores;
+pub use sheaf_calc::cox::PhTransform;
 /// What [`Tool::MixtureDesign`] makes (T386).
 pub use sheaf_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
-pub use sheaf_calc::montecarlo::{InputDist, parse_input as parse_monte_carlo_input};
+pub use sheaf_calc::montecarlo::{
+    InputDist, McControl, McGoal, parse_controls as parse_monte_carlo_controls,
+    parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
+};
+pub use sheaf_calc::quantreg::SeKind as QuantRegSe;
 pub use sheaf_calc::{AverageMethod, AverageOptions, CommonX, XRange};
 pub use sheaf_calc::{CwtWavelet, Wavelet, WaveletExtension};
 pub use sheaf_fit::simulate::Spacing as SimulateSpacing;
@@ -2479,8 +2484,10 @@ impl Project {
     fn xy_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
         let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
-        for p in &plan.plots {
-            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], None).expect("the graph and the new columns exist");
+        for (k, p) in plan.plots.iter().enumerate() {
+            // T501: a plot's Y error bars from a column of the sheet.
+            let err = plan.look.y_errors.iter().find(|(i, _)| *i == k).map(|(_, c)| ids[*c]);
+            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], err).expect("the graph and the new columns exist");
         }
         if let Some(g) = self.graph_mut(graph) {
             if let Some(l) = g.layers.first_mut() {
@@ -2825,6 +2832,7 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                xy_graph = out.graph;
             }
             Tool::MixtureDesign(spec) => {
                 let out = doe::run_mixture(spec)?;
@@ -2885,6 +2893,7 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                xy_graph = out.graph;
             }
             Tool::Turnbull(spec) => {
                 let out = lifedist::run_turnbull(spec, sheet, &request.columns, request.rows)?;

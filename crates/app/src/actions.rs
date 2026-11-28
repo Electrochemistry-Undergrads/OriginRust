@@ -285,6 +285,8 @@ pub enum ImportPick {
     Csv,
     /// Excel workbooks (File > Import > Excel).
     Excel,
+    /// PDF files (File > Import > PDF Tables, T463).
+    Pdf,
 }
 
 /// A change to a sticky note from its strip (T421).
@@ -692,6 +694,8 @@ pub enum Action {
         index: usize,
         mode: sheaf_core::column::RecalcMode,
     },
+    /// The operation tree's Parameters...: edit operation `index`'s settings (T469).
+    OperationParams(usize),
     /// Open the sheet of a column and select the column (T443).
     GoToColumn(sheaf_core::ColumnId),
     /// A Notes window's Export Report...: ask where, then write it (T439).
@@ -771,6 +775,11 @@ pub enum Action {
     ExplorerLength {
         graph: WindowId,
         length: Option<f64>,
+    },
+    /// The explorer bar: the detail layer's Y axis fits each interval, or keeps the whole range (T488).
+    ExplorerRescaleY {
+        graph: WindowId,
+        on: bool,
     },
     /// The explorer bar: split the series into `intervals` (T416).
     ExplorerIntervals {

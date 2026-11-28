@@ -59,6 +59,10 @@ pub struct LifeRegressionSpec {
     pub percentiles: Vec<f64>,
     /// The covariate values of the prediction, one per covariate; `None`: the covariate means.
     pub at: Option<Vec<f64>>,
+    /// Further covariate settings to predict at, each one value per covariate (T504).
+    pub also_at: Vec<Vec<f64>>,
+    /// A graph of the percentile lives against the first covariate over its range, the others at their means (T509).
+    pub graph: bool,
     /// The level of the percentile intervals.
     pub confidence: f64,
 }
@@ -71,6 +75,8 @@ impl Default for LifeRegressionSpec {
             frequency: false,
             percentiles: vec![0.1, 0.5, 0.9],
             at: None,
+            also_at: Vec::new(),
+            graph: false,
             confidence: 0.95,
         }
     }
@@ -97,6 +103,8 @@ pub struct CoxSpec {
     pub residuals: bool,
     /// Test the proportional-hazards assumption (T458).
     pub ph_test: bool,
+    /// The time scale of that test (T503): rank (default), Kaplan-Meier, identity or log.
+    pub ph_transform: calc::cox::PhTransform,
 }
 
 impl Default for CoxSpec {
@@ -111,6 +119,7 @@ impl Default for CoxSpec {
             at: None,
             residuals: false,
             ph_test: false,
+            ph_transform: calc::cox::PhTransform::Rank,
         }
     }
 }
@@ -435,9 +444,7 @@ pub(super) fn run_regression(
     if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
     }
-    if let Some(at) = &spec.at
-        && at.len() != k
-    {
+    if let Some(at) = spec.at.iter().chain(&spec.also_at).find(|at| at.len() != k) {
         return Err(AnalysisError::BadOption(format!(
             "give one value per covariate for the percentiles ({k}, got {})",
             at.len()
@@ -490,30 +497,46 @@ pub(super) fn run_regression(
     for (i, h) in table.headers.iter().enumerate() {
         sheet_cols.push(column_of(h, "", Designation::Y, table.rows.iter().map(|(_, v)| v[i]).collect()));
     }
-    if !spec.percentiles.is_empty() {
-        // At the given covariates, else at their means over the rows used (T437).
-        let at: Vec<f64> = spec
-            .at
-            .clone()
-            .unwrap_or_else(|| (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect());
+    // At the given covariates, else at their means over the rows used (T437), then at each further setting (T504).
+    let first = spec
+        .at
+        .clone()
+        .unwrap_or_else(|| (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect());
+    let settings: Vec<(Vec<f64>, bool)> =
+        std::iter::once((first, spec.at.is_some())).chain(spec.also_at.iter().map(|a| (a.clone(), true))).collect();
+    let several = settings.len() > 1;
+    for (s, (at, given)) in settings.into_iter().enumerate() {
+        if spec.percentiles.is_empty() {
+            break;
+        }
+        let suffix = if several { format!(" ({})", s + 1) } else { String::new() };
         let pct = num(100.0 * spec.confidence);
         let q: Vec<calc::lifereg::Percentile> =
             spec.percentiles.iter().map(|p| fit.percentile(&at, *p, spec.confidence)).collect();
         let place: Vec<String> =
             xcs.iter().zip(&at).map(|(c, v)| format!("{} = {}", column_label(c), num(*v))).collect();
         let place = if place.is_empty() { "no covariates".to_string() } else { place.join(", ") };
-        let comment =
-            format!("Percentile life at {place} ({})", if spec.at.is_some() { "given" } else { "the covariate means" });
-        sheet_cols.push(column_of("Percent", &comment, Designation::X, q.iter().map(|v| 100.0 * v.p).collect()));
-        sheet_cols.push(column_of("Percentile life", &comment, Designation::Y, q.iter().map(|v| v.estimate).collect()));
+        let comment = format!("Percentile life at {place} ({})", if given { "given" } else { "the covariate means" });
         sheet_cols.push(column_of(
-            &format!("Lower {pct}%"),
+            &format!("Percent{suffix}"),
+            &comment,
+            Designation::X,
+            q.iter().map(|v| 100.0 * v.p).collect(),
+        ));
+        sheet_cols.push(column_of(
+            &format!("Percentile life{suffix}"),
+            &comment,
+            Designation::Y,
+            q.iter().map(|v| v.estimate).collect(),
+        ));
+        sheet_cols.push(column_of(
+            &format!("Lower {pct}%{suffix}"),
             &comment,
             Designation::Y,
             q.iter().map(|v| v.lower).collect(),
         ));
         sheet_cols.push(column_of(
-            &format!("Upper {pct}%"),
+            &format!("Upper {pct}%{suffix}"),
             &comment,
             Designation::Y,
             q.iter().map(|v| v.upper).collect(),
@@ -524,11 +547,70 @@ pub(super) fn run_regression(
             .collect();
         notes.push(format!(
             "Percentile life at {place} ({}), {pct} % intervals from the delta method on log time: {}.",
-            if spec.at.is_some() { "given" } else { "the covariate means" },
+            if given { "given" } else { "the covariate means" },
             list.join("; ")
         ));
     }
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph: None, more_graphs: Vec::new() })
+    // T509: the percentile lives against the first covariate, the others at their means.
+    let mut graph = None;
+    if spec.graph && k > 0 && !spec.percentiles.is_empty() {
+        let means: Vec<f64> = (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect();
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[0]), h.max(r[0])));
+        let steps = 40;
+        let grid: Vec<f64> = (0..=steps).map(|i| lo + (hi - lo) * f64::from(i) / f64::from(steps)).collect();
+        let name = column_label(xcs[0]);
+        let comment = "Percentile life against the first covariate (the others at their means)";
+        let gx = sheet_cols.len();
+        sheet_cols.push(column_of(&name, comment, Designation::X, grid.clone()));
+        let pct = num(100.0 * spec.confidence);
+        let mut plots = Vec::new();
+        let mut dotted = Vec::new();
+        for p in &spec.percentiles {
+            let q: Vec<calc::lifereg::Percentile> = grid
+                .iter()
+                .map(|v| {
+                    let mut at = means.clone();
+                    at[0] = *v;
+                    fit.percentile(&at, *p, spec.confidence)
+                })
+                .collect();
+            let label = format!("{} % life", num(100.0 * p));
+            let y = sheet_cols.len();
+            sheet_cols.push(column_of(&label, comment, Designation::Y, q.iter().map(|v| v.estimate).collect()));
+            let main = plots.len();
+            plots.push(GraphPlot { x: gx, y, kind: PlotKind::Line, label: label.clone(), line_of: None });
+            for (side, values) in [
+                ("lower", q.iter().map(|v| v.lower).collect::<Vec<_>>()),
+                ("upper", q.iter().map(|v| v.upper).collect()),
+            ] {
+                let c = sheet_cols.len();
+                sheet_cols.push(column_of(&format!("{label} {pct}% {side}"), comment, Designation::Y, values));
+                dotted.push(plots.len());
+                plots.push(GraphPlot {
+                    x: gx,
+                    y: c,
+                    kind: PlotKind::Line,
+                    label: format!("{label} {pct}% {side}"),
+                    line_of: Some(main),
+                });
+            }
+        }
+        notes.push(format!(
+            "The graph draws the percentile lives against {name} from {} to {} with the other covariates at their means, \
+             their {pct} % intervals dotted.",
+            num(lo),
+            num(hi)
+        ));
+        graph = Some(XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Log10,
+            x_title: name,
+            y_title: format!("Percentile life of {}", column_label(tc)),
+            look: super::dist::Look { dotted, ..Default::default() },
+        });
+    }
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() })
 }
 
 pub(super) fn run_cox(
@@ -733,14 +815,20 @@ pub(super) fn run_cox(
         ));
     }
     if spec.ph_test {
-        let test = fit.ph_test();
+        let test = fit.ph_test_with(spec.ph_transform);
+        let scale = match spec.ph_transform {
+            calc::cox::PhTransform::Rank => "the rank of the failure time",
+            calc::cox::PhTransform::Km => "1 - the Kaplan-Meier estimate before the failure time",
+            calc::cox::PhTransform::Identity => "the failure time",
+            calc::cox::PhTransform::Log => "the log of the failure time",
+        };
         let each: Vec<String> = xcs
             .iter()
             .zip(&test.per_covariate)
             .map(|(c, (stat, p))| format!("{} chi-square {} (Prob {})", column_label(c), num(*stat), num(*p)))
             .collect();
         notes.push(format!(
-            "Proportional hazards (Grambsch-Therneau, scaled Schoenfeld residuals against the rank of the failure time): {}; global chi-square {} ({k} df, Prob {}).",
+            "Proportional hazards (Grambsch-Therneau, scaled Schoenfeld residuals against {scale}): {}; global chi-square {} ({k} df, Prob {}).",
             each.join("; "),
             num(test.global.0),
             num(test.global.1)
@@ -1261,6 +1349,29 @@ mod tests {
         // The dose coefficient is the log ratio of the medians.
         let coef = one.table.as_ref().unwrap().rows[1].1[0];
         assert!(((median(&one) / median(&zero)).ln() - coef).abs() < 1e-9);
+        // T504: several settings at once, each with its columns and note; a setting of the wrong length is refused.
+        let both = LifeRegressionSpec {
+            at: Some(vec![1.0]),
+            also_at: vec![vec![0.0]],
+            percentiles: vec![0.5],
+            ..Default::default()
+        };
+        let out2 = run(&mut p, both).unwrap();
+        let notes: Vec<&String> = out2.notes.iter().filter(|n| n.starts_with("Percentile life at")).collect();
+        assert_eq!(notes.len(), 2, "{:?}", out2.notes);
+        let ws = &p.workbook(book).unwrap().sheets[out2.new_sheet.unwrap()];
+        assert!(ws.columns.iter().any(|c| c.long_name == "Percentile life (2)"));
+        // T509: the percentile lives against the covariate, with dotted bands.
+        let drawn = LifeRegressionSpec { graph: true, percentiles: vec![0.1, 0.5], ..Default::default() };
+        let out3 = run(&mut p, drawn).unwrap();
+        let g = p.graph(out3.new_graph.expect("a graph")).unwrap();
+        assert_eq!(g.layers[0].plots.len(), 6, "a line and two bands per percentile");
+        assert_eq!(g.layers[0].y_axis.scale, ScaleKind::Log10);
+        let cols = super::super::dist::plot_columns(&p, out3.new_graph.unwrap());
+        assert_eq!(cols[0].1, "10 % life");
+        assert!(out3.notes.iter().any(|n| n.contains("against") && n.contains("dotted")), "{:?}", out3.notes);
+        let wrong = LifeRegressionSpec { also_at: vec![vec![1.0, 2.0]], ..Default::default() };
+        assert!(run(&mut p, wrong).is_err());
         let bad = LifeRegressionSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
         assert!(run(&mut p, bad).is_err());
         let bad = LifeRegressionSpec { percentiles: vec![1.0], ..Default::default() };
@@ -1293,8 +1404,13 @@ mod tests {
         assert_eq!(gc.len(), 2, "the curve at the means and at A = 1");
         // The proportional-hazards test (T458).
         let ph = CoxSpec { ph_test: true, graph: false, ..Default::default() };
-        let out = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(ph) }).unwrap();
+        let out =
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(ph.clone()) }).unwrap();
         assert!(out.notes.iter().any(|n| n.starts_with("Proportional hazards (Grambsch-Therneau")), "{:?}", out.notes);
+        // T503: the Kaplan-Meier time scale.
+        let km = CoxSpec { ph_transform: calc::cox::PhTransform::Km, ..ph };
+        let out = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(km) }).unwrap();
+        assert!(out.notes.iter().any(|n| n.contains("against 1 - the Kaplan-Meier estimate")), "{:?}", out.notes);
         let bad = CoxSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
         assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(bad) }).is_err());
     }

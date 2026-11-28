@@ -59,6 +59,18 @@ const AXIS_AUTO_COLOR: u16 = 0xFFF7;
 const AXIS_SHOWN_BIT: u8 = 0x40;
 const AXIS_FONT_AT: usize = 0x15;
 const AXIS_FLAGS_AT: usize = 0x26;
+/// The background colour of a legend's style block (T478, measured with `legend.fillcolor`).
+const LEGEND_FILL_AT: usize = 0x1A;
+/// The layer background (T477, measured with `layer.color`): 2 at `0xA7` for a filled layer, the colour code
+/// at `0x105`.
+const LAYER_FILL_AT: usize = 0xA7;
+const LAYER_FILL_CODE_AT: usize = 0x105;
+/// The rows a curve plots: the first and one past the last (u32 each, T476, measured in Origin 2016
+/// with `set %C -b 3` and `-e 8`, which stored 2 and 8).
+const CURVE_FIRST_ROW_AT: usize = 0x07;
+const CURVE_END_ROW_AT: usize = 0x0B;
+/// 3 in a curve that plots all rows of its data, 0 in one with a row range (T476).
+const CURVE_ALL_ROWS_AT: usize = 0x1E6;
 const AXIS_FORMAT_AT: usize = 0x25;
 /// Label type "date" in the low nibble of the format byte.
 const AXIS_DATE_LABELS: u8 = 3;
@@ -151,6 +163,13 @@ fn u16_at(b: &[u8], at: usize) -> u16 {
     }
 }
 
+fn u32_at(b: &[u8], at: usize) -> u32 {
+    match b.get(at..at + 4) {
+        Some(s) => u32::from_le_bytes([s[0], s[1], s[2], s[3]]),
+        None => 0,
+    }
+}
+
 fn f64_at(b: &[u8], at: usize) -> f64 {
     match b.get(at..at + 8) {
         Some(s) => f64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]),
@@ -227,6 +246,8 @@ fn build_layer(
         Palette { colors: (0..PALETTE.len()).map(palette_color).collect(), mode: PaletteMode::Cycle, list: None };
     let h = &layer.header;
     out.display.show_frame = u8_at(h, SHOW_FRAME_AT) & SHOW_FRAME_BIT != 0;
+    // T477: a filled layer (2 at 0xA7) has its background colour code at 0x105
+    out.background = (u8_at(h, LAYER_FILL_AT) == 2).then(|| color_code(h, LAYER_FILL_CODE_AT)).flatten();
 
     // Frame.
     let (l, t, r, b) = (
@@ -349,6 +370,8 @@ fn build_layer(
                 out.legend.text_color_follows_plot = a.header.get(ANN_COLOR_AT..ANN_COLOR_AT + 4) == Some(&COLOR_AUTO);
                 out.legend.text = custom_legend_text(&text);
                 out.legend.frame = legend_has_frame(a);
+                // T478: the background colour at 0x1A of the style block (none: no background)
+                out.legend.background = color_code(&a.block1, LEGEND_FILL_AT);
                 let (cx, cy) = annotation_center(a, page_units);
                 if frame_size.0 > 0.0 && frame_size.1 > 0.0 {
                     let x = (cx / PAGE_UNITS_PER_INCH * 72.0 - frame_pt.0) / frame_size.0;
@@ -533,8 +556,8 @@ fn tick_format(b: &[u8]) -> TickFormat {
     let fixed = kind & AXIS_FIXED_DECIMALS_BIT != 0;
     let decimals = u8_at(b, AXIS_FLAGS_AT) & 0x0F;
     if kind & 0x0F == AXIS_DATE_LABELS {
-        // dates in one of Origin's formats; the model has the patterns of `datetime`
-        return TickFormat::DateTime(sheaf_core::datetime::DatePattern::Mdy);
+        // dates in one of Origin's formats, numbered as the Date display list (T475)
+        return TickFormat::DateTime(super::tick_date_pattern(decimals));
     }
     match (kind >> 4) & 3 {
         1 => TickFormat::Scientific(if fixed { decimals } else { 0 }),
@@ -891,7 +914,10 @@ fn read_curve(
         x: column(x_set),
         y,
         y_error: None,
-        rows: None,
+        // T476: the rows plotted, first and one past the last (0x07, 0x0B); `read_opj_from` drops the
+        // range when it is all the rows of the Y data set
+        rows: (u8_at(r, CURVE_ALL_ROWS_AT) != 3)
+            .then(|| (u32_at(r, CURVE_FIRST_ROW_AT) as usize, u32_at(r, CURVE_END_ROW_AT) as usize)),
         kind,
         line: LineStyle {
             color: line_color,

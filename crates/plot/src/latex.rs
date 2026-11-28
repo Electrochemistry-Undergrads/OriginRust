@@ -5,15 +5,18 @@
 //! - Latin letters in italics, digits and signs upright; spaces are dropped, `\,` `\;` `\quad` give space;
 //! - `x^2`, `x_i`, `x_i^2` (one shared column), braces for longer scripts;
 //! - Greek letters, operators and arrows as their characters (`\alpha` α, `\pm` ±, `\infty` ∞, `\rightarrow` →);
-//! - `\frac{a}{b}` written `a/b` (parenthesised when longer than one item), `\sqrt{x}` √x, `\sqrt[n]{x}`;
+//! - `\sum`, `\prod`, `\bigcup` ... (at 140 %) and `\lim`, `\max`, `\min`, `\sup`, `\inf` with their scripts below and above them (the
+//!   markup `\lm(op,below,above)`, T481); `\int` keeps its scripts beside it;
+//! - `\frac{a}{b}` stacked (the markup `\fr(a,b)`: `a` over a bar over `b`, T480), `\sqrt{x}` √x, `\sqrt[n]{x}`;
 //! - `\bar`, `\dot`, `\tilde` as the markup accents, `\hat` and `\vec` as combining marks;
 //! - `\mathrm`, `\text`, `\operatorname` upright, `\mathbf` bold, `\mathit` italic; `\sin`, `\log` ... upright;
-//! - `\left`, `\right` and the `\big` sizes dropped, their delimiters kept; an unknown command is written by name.
+//! - `\left` ... `\right` delimiters as tall as what they enclose (`\dl(lr,body)`, T482); the `\big` sizes dropped,
+//!   their delimiters kept; an unknown command is written by name.
 //!
 //! A span is math when it holds a backslash, `^`, `_` or `{`, or starts with a letter and has no space at either end
 //! (`$x$`); other spans (`$5 and $10`) are left as they are. A `$` before `(` starts a substitution, not math; `\$`
-//! is a dollar sign. Not drawn as in LaTeX: stacked fractions, large operators with limits
-//! above and below, matrices and stretchy delimiters.
+//! is a dollar sign. Matrix environments (`matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`) become a grid of cells, `\mx(cols,cells...)`,
+//! inside stretchy delimiters (T483).
 
 use std::borrow::Cow;
 
@@ -122,6 +125,11 @@ fn symbol(name: &str) -> Option<&'static str> {
         "nabla" => "∇",
         "sum" => "∑",
         "prod" => "∏",
+        "coprod" => "∐",
+        "bigcup" => "⋃",
+        "bigcap" => "⋂",
+        "bigoplus" => "⨁",
+        "bigotimes" => "⨂",
         "int" => "∫",
         "oint" => "∮",
         "circ" | "degree" => "°",
@@ -176,6 +184,10 @@ struct Parser {
     at: usize,
     /// Inside `\mathrm{...}`: letters upright.
     upright: bool,
+    /// Open `\left` groups: a sequence inside one ends before `\right` (T482).
+    in_left: usize,
+    /// Open matrix environments: a sequence inside one ends before `&`, `\\` or `\end` (T483).
+    in_matrix: usize,
 }
 
 impl Parser {
@@ -246,6 +258,67 @@ impl Parser {
         self.chars[start..self.at].iter().collect()
     }
 
+    /// The delimiter after `\left` or `\right` as the letter of the markup escape `\dl` (T482): `p` round,
+    /// `b` square, `c` curly, `v` a bar, `a` angle, `n` none (`.` or anything else).
+    fn delimiter(&mut self) -> char {
+        self.skip_spaces();
+        let Some(&c) = self.chars.get(self.at) else { return 'n' };
+        self.at += 1;
+        let name = if c == '\\' { self.command() } else { c.to_string() };
+        match name.as_str() {
+            "(" | ")" => 'p',
+            "[" | "]" | "lbrack" | "rbrack" => 'b',
+            "{" | "}" | "lbrace" | "rbrace" => 'c',
+            "|" | "vert" | "lvert" | "rvert" => 'v',
+            "langle" | "rangle" | "<" | ">" => 'a',
+            _ => 'n',
+        }
+    }
+
+    /// The cells of a matrix environment up to and past its `\end{...}`, as markup, row by row (T483).
+    fn matrix_rows(&mut self) -> Vec<Vec<String>> {
+        self.in_matrix += 1;
+        let mut rows = vec![Vec::new()];
+        loop {
+            let cell = self.sequence(None);
+            rows.last_mut().expect("a row").push(cell.markup);
+            self.skip_spaces();
+            if self.chars.get(self.at) == Some(&'&') {
+                self.at += 1;
+            } else if self.at_word("\\\\") {
+                self.at += 2;
+                rows.push(Vec::new());
+            } else {
+                if self.at_word("\\end") {
+                    self.at += 4;
+                    self.raw_argument();
+                }
+                break;
+            }
+        }
+        self.in_matrix -= 1;
+        // a last row left empty by a closing `\\`
+        if rows.len() > 1 && rows.last().is_some_and(|r| r.iter().all(String::is_empty)) {
+            rows.pop();
+        }
+        rows
+    }
+
+    /// The text at the cursor is `word` (a command not followed by more letters).
+    fn at_word(&self, word: &str) -> bool {
+        let w: Vec<char> = word.chars().collect();
+        self.chars.get(self.at..self.at + w.len()) == Some(&w[..])
+            && !(w.last().is_some_and(|c| c.is_ascii_alphabetic())
+                && self.chars.get(self.at + w.len()).is_some_and(|c| c.is_ascii_alphabetic()))
+    }
+
+    /// The text at the cursor is `\right` (not the start of a longer command name).
+    fn at_right(&self) -> bool {
+        let word: Vec<char> = "\\right".chars().collect();
+        self.chars.get(self.at..self.at + word.len()) == Some(&word[..])
+            && !self.chars.get(self.at + word.len()).is_some_and(|c| c.is_ascii_alphabetic())
+    }
+
     /// One item: a letter, a sign, a group or a command with its arguments. `None` at the end or before `}`.
     fn atom(&mut self) -> Option<Atom> {
         self.skip_spaces();
@@ -265,9 +338,10 @@ impl Parser {
                 let name = self.command();
                 match name.as_str() {
                     "frac" | "dfrac" | "tfrac" => {
+                        // T480: a stacked fraction; a comma outside parentheses in a part would end it early
                         let (a, b) = (self.argument(), self.argument());
-                        let wrap = |x: Atom| if x.single { x.markup } else { format!("({})", x.markup) };
-                        Atom { markup: format!("{}/{}", wrap(a), wrap(b)), single: false, letter: None }
+                        let part = |x: Atom| escape_outer_commas(&x.markup);
+                        Atom { markup: format!("\\fr({},{})", part(a), part(b)), single: true, letter: None }
                     }
                     "sqrt" => {
                         self.skip_spaces();
@@ -298,8 +372,47 @@ impl Parser {
                     "text" | "textrm" => plain(self.raw_argument()),
                     "mathbf" | "textbf" | "bf" => plain(format!("\\b({})", self.argument().markup)),
                     "mathit" | "textit" => plain(format!("\\i({})", self.raw_argument())),
-                    "left" | "right" | "big" | "Big" | "bigg" | "Bigg" | "bigl" | "bigr" | "Bigl" | "Bigr"
-                    | "displaystyle" => {
+                    "begin" => {
+                        // T483: a matrix environment, its cells row by row inside delimiters of its kind
+                        let env = self.raw_argument();
+                        let kinds = match env.trim() {
+                            "pmatrix" => "pp",
+                            "bmatrix" => "bb",
+                            "Bmatrix" => "cc",
+                            "vmatrix" => "vv",
+                            "Vmatrix" => "vv",
+                            _ => "nn",
+                        };
+                        let rows = self.matrix_rows();
+                        let cols = rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+                        let mut cells = Vec::new();
+                        for row in &rows {
+                            for k in 0..cols {
+                                cells.push(escape_outer_commas(row.get(k).map_or("", String::as_str)));
+                            }
+                        }
+                        let grid = format!("\\mx({cols},{})", cells.join(","));
+                        if kinds == "nn" {
+                            plain(grid)
+                        } else {
+                            plain(format!("\\dl({kinds},{})", escape_outer_commas(&grid)))
+                        }
+                    }
+                    "left" => {
+                        // T482: a delimiter as tall as what it encloses, up to the matching `\right`
+                        let open = self.delimiter();
+                        self.in_left += 1;
+                        let body = self.sequence(None);
+                        self.in_left -= 1;
+                        let close = if self.at_right() {
+                            self.at += "\\right".len();
+                            self.delimiter()
+                        } else {
+                            'n'
+                        };
+                        plain(format!("\\dl({open}{close},{})", escape_outer_commas(&body.markup)))
+                    }
+                    "right" | "big" | "Big" | "bigg" | "Bigg" | "bigl" | "bigr" | "Bigl" | "Bigr" | "displaystyle" => {
                         return self.atom();
                     }
                     n if FUNCTIONS.contains(&n) => plain(n.to_string()),
@@ -330,6 +443,14 @@ impl Parser {
                 None => break,
                 Some(&c) if Some(c) == end => break,
                 _ => {}
+            }
+            if self.in_left > 0 && self.at_right() {
+                break;
+            }
+            if self.in_matrix > 0
+                && (self.chars.get(self.at) == Some(&'&') || self.at_word("\\\\") || self.at_word("\\end"))
+            {
+                break;
             }
             // A script with nothing before it (`$^{-1}$`) attaches to an empty base.
             let atom = if matches!(self.chars.get(self.at), Some('^' | '_')) {
@@ -363,6 +484,14 @@ impl Parser {
                 }
                 None => {
                     flush(&mut out, &mut letters);
+                    // T481: a large operator or a limit function takes its scripts below and above it
+                    if (sub.is_some() || sup.is_some())
+                        && let Some(op) = limit_operator(&atom.markup)
+                    {
+                        let part = |x: Option<String>| escape_outer_commas(&x.unwrap_or_default());
+                        out.push_str(&format!("\\lm({op},{},{})", part(sub), part(sup)));
+                        continue;
+                    }
                     out.push_str(&atom.markup);
                 }
             }
@@ -380,7 +509,37 @@ impl Parser {
 
 /// LaTeX math (without the `$`s) as label markup.
 pub fn to_markup(math: &str) -> String {
-    Parser { chars: math.chars().collect(), at: 0, upright: false }.sequence(None).markup
+    Parser { chars: math.chars().collect(), at: 0, upright: false, in_left: 0, in_matrix: 0 }.sequence(None).markup
+}
+
+/// The operator markup of an atom that takes its scripts below and above it (T481): the large operators
+/// (drawn at 140 %) and the limit functions; `None` for anything else (`\int` keeps its scripts beside it).
+fn limit_operator(markup: &str) -> Option<String> {
+    match markup {
+        "∑" | "∏" | "∐" | "⋃" | "⋂" | "⨁" | "⨂" => Some(format!("\\p140({markup})")),
+        "lim" | "max" | "min" | "sup" | "inf" => Some(markup.to_string()),
+        _ => None,
+    }
+}
+
+/// `text` with its commas outside parentheses written as `\(44)`, so that it can be one part of a
+/// two-part escape such as `\fr(num,den)` (T480).
+fn escape_outer_commas(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut nesting = 0usize;
+    for c in text.chars() {
+        match c {
+            '(' => nesting += 1,
+            ')' => nesting = nesting.saturating_sub(1),
+            _ => {}
+        }
+        if c == ',' && nesting == 0 {
+            out.push_str("\\(44)");
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -393,15 +552,25 @@ mod tests {
         assert_eq!(to_markup("E = mc^2"), r"\i(E)=\i(mc)\+(2)");
         assert_eq!(to_markup(r"x_i^{2n}"), r"\i(x)\=(\i(i),2\i(n))");
         assert_eq!(to_markup(r"\alpha + \beta \leq \infty"), "α+β≤∞");
-        assert_eq!(to_markup(r"\frac{1}{2}"), "1/2");
-        assert_eq!(to_markup(r"\frac{a+b}{c}"), r"(\i(a)+\i(b))/\i(c)");
+        assert_eq!(to_markup(r"\frac{1}{2}"), r"\fr(1,2)");
+        assert_eq!(to_markup(r"\frac{a+b}{c}"), r"\fr(\i(a)+\i(b),\i(c))");
+        assert_eq!(to_markup(r"\sum_{i=1}^{n} x_i"), r"\lm(\p140(∑),\i(i)=1,\i(n))\i(x)\-(\i(i))");
+        assert_eq!(to_markup(r"\lim_{x\to 0}"), r"\lm(lim,\i(x)→0,)");
+        assert_eq!(to_markup(r"\left(\frac{a}{b}\right)"), r"\dl(pp,\fr(\i(a),\i(b)))");
+        assert_eq!(to_markup(r"\left\{ x, y \right."), r"\dl(cn,\i(x)\(44)\i(y))");
+        assert_eq!(to_markup(r"\left[a\right|"), r"\dl(bv,\i(a))");
+        assert_eq!(to_markup(r"\begin{pmatrix} a & b \\ 1 & 0 \end{pmatrix}"), r"\dl(pp,\mx(2,\i(a),\i(b),1,0))");
+        assert_eq!(to_markup(r"\begin{matrix} x \\ y \\ \end{matrix}"), r"\mx(1,\i(x),\i(y))");
+        assert_eq!(to_markup(r"\begin{bmatrix} 1 & 2 \\ 3 \end{bmatrix}"), r"\dl(bb,\mx(2,1,2,3,))");
+        assert_eq!(to_markup(r"\int_0^1"), r"∫\=(0,1)", "an integral keeps its scripts beside it");
+        assert_eq!(to_markup(r"\frac{1,5}{2}"), r"\fr(1\(44)5,2)", "a comma of a part is not the separator");
         assert_eq!(to_markup(r"\sqrt{x}"), r"√\i(x)");
         assert_eq!(to_markup(r"\sqrt[3]{x+1}"), r"\+(3)√(\i(x)+1)");
         assert_eq!(to_markup(r"\bar{x}"), r"\ab(\i(x))");
         assert_eq!(to_markup(r"\mathrm{d}t"), r"d\i(t)");
         assert_eq!(to_markup(r"\text{rate}\,(\mathrm{s^{-1}})"), "rate\u{2009}(s\\+(-1))");
         assert_eq!(to_markup(r"\sin\theta"), "sinθ");
-        assert_eq!(to_markup(r"\left( x \right)"), r"(\i(x))");
+        assert_eq!(to_markup(r"\left( x \right)"), r"\dl(pp,\i(x))", "stretchy since T482");
         assert_eq!(to_markup(r"\mathbf{F}"), r"\b(\i(F))");
         assert_eq!(to_markup(r"\unknown"), "unknown");
     }

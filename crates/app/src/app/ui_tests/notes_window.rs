@@ -334,6 +334,9 @@ fn a_report_previews_its_links_and_exports_html_with_the_graph() {
     settle(&mut h);
     h.get_by_label("Peak: 7.5 mA");
     h.get_by_label("The run");
+    // The figure is the graph drawn (T459), named for screen readers.
+    let graph_name = project(&h).graphs().next().unwrap().name.clone();
+    assert!(h.query_by_label(&format!("Figure: {graph_name}")).is_some(), "the figure's picture");
     let dir = std::env::temp_dir().join(format!("sheaf-app-ui-report-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -419,6 +422,20 @@ fn the_operation_tree_lists_a_books_linked_analysis_and_switches_its_mode() {
     h.get_by_label("Smooth (Auto)");
     let book_name = project(&h).workbook(book).unwrap().name.clone();
     h.get_by_label(&format!("Input: [{book_name}]Sheet1!B"));
+    // Parameters... (T469): the smooth's points become 5 and it runs again.
+    h.state_mut().apply(Action::OperationParams(0), &ctx);
+    settle(&mut h);
+    {
+        let d = h.state_mut().op_params.as_mut().expect("the parameters window");
+        let npts = d.fields.iter_mut().find(|(p, _)| p.ends_with("npts")).expect("a points field");
+        npts.1 = serde_json::Value::from(5);
+    }
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().op_params.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Operation Parameters"));
+    let sheaf_core::analysis_link::LinkTool::Smooth(o) = &project(&h).analysis_links[0].tool else { panic!() };
+    assert_eq!(o.npts, 5);
 }
 
 #[test]
@@ -463,4 +480,59 @@ fn a_cell_formula_is_typed_shown_in_the_formula_bar_and_follows_its_input() {
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "7".into() }, &ctx);
     assert!(project(&h).cell_formula(b, 0).is_none());
     assert_eq!(cell(&h), "7");
+}
+
+#[test]
+fn a_matrix_book_takes_a_sticky_note() {
+    // T460: Window > Sticky Note on a matrix book shows the note's strip above the matrix.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut m = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("matrix", |p| m = p.add_matrix_book(""));
+    h.state_mut().apply(Action::Focus(m), &ctx);
+    settle(&mut h);
+    h.state_mut().apply(Action::AddStickyNote { window: m, sheet: false }, &ctx);
+    settle(&mut h);
+    assert!(project(&h).sticky_note(sheaf_core::sticky::NoteTarget::Window(m)).is_some());
+    h.get_by_label("Note");
+    h.get_by_label("Delete Note").click();
+    settle(&mut h);
+    assert!(project(&h).sticky_note(sheaf_core::sticky::NoteTarget::Window(m)).is_none());
+}
+
+#[test]
+fn a_pdf_table_is_imported_into_a_workbook_without_the_text_dialog() {
+    // T463: a small hand-written PDF with a 2 x 3 table, through File > Import.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pdf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("table.pdf");
+    let content = "BT /F1 10 Tf 72 700 Td (Time) Tj ET BT /F1 10 Tf 200 700 Td (Current) Tj ET\n\
+        BT /F1 10 Tf 72 685 Td (1) Tj ET BT /F1 10 Tf 200 685 Td (0.5) Tj ET\n\
+        BT /F1 10 Tf 72 670 Td (2) Tj ET BT /F1 10 Tf 200 670 Td (0.75) Tj ET\n";
+    let pdf = format!(
+        "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+         2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n\
+         4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n\
+         5 0 obj << /Length {} >> stream\n{content}endstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        content.len()
+    );
+    std::fs::write(&path, pdf).unwrap();
+    h.state_mut().apply(Action::Import(Some(path)), &ctx);
+    settle(&mut h);
+    assert!(h.state().import.is_none(), "no text import window for a PDF");
+    let book = project(&h).workbooks().last().expect("the PDF's workbook");
+    let sheet = &book.sheets[0];
+    assert_eq!(sheet.name, "Page1");
+    assert_eq!(sheet.columns.len(), 2);
+    let text = |c: usize| {
+        (0..3).map(|r| sheaf_core::indexed::level_text(&sheet.columns[c], r).unwrap_or_default()).collect::<Vec<_>>()
+    };
+    assert_eq!(text(0), ["Time", "1", "2"]);
+    assert_eq!(text(1), ["Current", "0.5", "0.75"]);
+    assert_eq!(book.source.as_ref().unwrap().importer, "pdf");
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -345,9 +345,6 @@ impl Writer {
         if let Stack::Waterfall { dx_percent, dy_percent } = layer.stack {
             waterfall_places(project, layer, dx_percent, dy_percent, &mut places, notes);
         }
-        if layer.background.is_some() {
-            notes.push("a layer background colour was not written (the companion file keeps it)".into());
-        }
         if !layer.background_style.is_default() {
             notes.push("the gradient and border of a layer's background were not written".into());
         }
@@ -409,9 +406,6 @@ impl Writer {
                 }
                 s
             });
-            if p.rows.is_some() {
-                notes.push("a plot's row range was not written; all rows of its columns are plotted".into());
-            }
             if p.symbol.every > 1 && p.kind.supports_skip_points() {
                 notes.push("Skip Points (symbols, drop lines, error bars and labels on every n-th point only) was not written; the companion file keeps it".into());
             }
@@ -510,6 +504,7 @@ impl Writer {
             link,
             offsets,
             x_offsets,
+            background: layer.background.map(|c| (code_of(c), nearest_position(c))),
         }));
 
         // annotations: titles, free text, legend
@@ -700,9 +695,6 @@ impl Writer {
                     (frame_pt.left + x * frame_pt.width, frame_pt.top + y * frame_pt.height)
                 }
             };
-            if layer.legend.background.is_some() {
-                notes.push("the legend background colour was not written".into());
-            }
             annotations.push(self.annotation_bytes(
                 AnnKind::Legend,
                 "Legend",
@@ -957,10 +949,20 @@ impl Writer {
                 }
             };
             let line_color = if kind == CurveKind::Scatter { p.symbol.color } else { p.line.color };
+            // T476: a row range is written as the rows of the Y data set that the curve plots
+            let used = match r.plot.rows {
+                Some((start, end)) => {
+                    let first = (start.min(u32::MAX as usize) as u32).max(r.y.first);
+                    let last = (end.min(u32::MAX as usize) as u32).min(r.y.last);
+                    if first < last { (first, last) } else { (r.y.first, r.y.first) }
+                }
+                None => (r.y.first, r.y.last),
+            };
             let spec = CurveSpec {
                 kind,
                 y_set: r.y.position,
-                used: (r.y.first, r.y.last),
+                used,
+                ranged: used != (r.y.first, r.y.last),
                 x_set: r.x,
                 first,
                 line: code_of(line_color),
@@ -1035,6 +1037,7 @@ impl Writer {
             kind: CurveKind::Error,
             y_set: err.position,
             used: (err.first, err.last),
+            ranged: false,
             x_set: r.y.position,
             first: false,
             line: Code::index(0),
@@ -1119,6 +1122,7 @@ impl Writer {
             color,
             extent: (unit_u16(text_extent.0), unit_u16(text_extent.1)),
             frame: legend.is_some_and(|legend| legend.frame),
+            fill: legend.and_then(|legend| legend.background).map(code_of),
             serial: self.next_serial().min(u32::from(u16::MAX)) as u16,
         };
         annotation(&spec)
@@ -1537,9 +1541,10 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
         TickFormat::Decimal(d) => decimals = Some(d.min(15)),
         TickFormat::Scientific(d) => (scientific, decimals) = (true, Some(d.min(15))),
         TickFormat::DateTime(pattern) => {
-            // Origin offers a fixed list of date formats; only month/day/year is in it
-            date_format = Some(0);
-            if pattern != sheaf_core::datetime::DatePattern::Mdy {
+            // Origin offers a fixed list of date formats, the Date display list (T475)
+            let index = crate::opj::tick_date_index(pattern);
+            date_format = Some(index.unwrap_or(0));
+            if index.is_none() {
                 notes.push(format!(
                     "the date format {} of tick labels has no counterpart in Origin's list; month/day/year was written",
                     pattern.label()

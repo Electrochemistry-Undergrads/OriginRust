@@ -167,6 +167,16 @@ pub struct PlotSpec {
     pub group: Option<String>,
     /// A cause-and-effect diagram's effect text (T375; default "Effect").
     pub effect: Option<String>,
+    /// A chord diagram from a flow matrix (T506): `group` the source names, `y` the target columns.
+    pub matrix: bool,
+    /// An UpSet plot's order and number of intersections (T507).
+    pub upset_sort: sheaf_core::graph::UpSetSort,
+    pub upset_limit: usize,
+    /// A network plot's directed arrows (T510).
+    pub directed: bool,
+    /// An UpSet plot coloured by degree (T511) or by set (T512).
+    pub upset_by_degree: bool,
+    pub upset_by_set: bool,
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
@@ -386,7 +396,15 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
         if sets.len() < 2 {
             bail!("an UpSet plot needs two or more set columns: -y A -y B ... (or columns of only 0 and 1)");
         }
-        project.plot_upset(&sets)?
+        let g = project.plot_upset(&sets)?;
+        // T507: the order and number of the intersections.
+        if let Some(pl) = project.graph_mut(g).and_then(|gr| gr.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
+            pl.sankey.upset_sort = a.upset_sort;
+            pl.sankey.upset_limit = a.upset_limit;
+            pl.sankey.upset_by_degree = a.upset_by_degree;
+            pl.sankey.upset_by_set = a.upset_by_set;
+        }
+        g
     } else if matches!(template_from(a.template.as_deref(), suggested)?, Template::Network | Template::Chord) {
         // A network plot (T383) or a chord diagram (T402): --group names the source and target columns (default:
         // the sheet's first two text columns), -y the weight column (default: none, every row counts 1).
@@ -394,28 +412,57 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
         let what = if template == Template::Chord { "a chord diagram" } else { "a network plot" };
         let book = pick_book(project, a.book.as_deref())?;
         let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
-        let ends: Vec<ColumnId> = match a.group.as_deref() {
-            Some(g) => {
-                let names: Vec<String> = g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
-                named_columns(project, book, sheet, &names)?
+        if a.matrix {
+            // T506: a flow matrix, sources down a text column and one numeric column per target.
+            if template != Template::Chord {
+                bail!("--matrix is for chord diagrams");
             }
-            None => project
-                .workbook(book)
-                .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
-                .unwrap_or_default(),
-        };
-        let [source, target, ..] = ends[..] else {
-            bail!("{what} needs a source and a target column: --group SOURCE,TARGET (or two text columns)")
-        };
-        let weight = match a.y.as_slice() {
-            [] => None,
-            [one] => Some(named_columns(project, book, sheet, std::slice::from_ref(one))?[0]),
-            _ => bail!("{what} takes one -y column (the weight of each row)"),
-        };
-        if template == Template::Chord {
-            project.plot_chord(source, target, weight)?
+            let columns = &project.workbook(book).expect("picked").sheets[sheet].columns;
+            let labels = match a.group.as_deref() {
+                Some(g) => named_columns(project, book, sheet, &[g.trim().to_string()])?[0],
+                None => columns
+                    .iter()
+                    .find(|c| !c.data.is_numeric())
+                    .map(|c| c.id)
+                    .ok_or_else(|| anyhow::anyhow!("--matrix needs a text column of source names (--group)"))?,
+            };
+            let flows: Vec<ColumnId> = if a.y.is_empty() {
+                columns.iter().filter(|c| c.data.is_numeric() && c.id != labels).map(|c| c.id).collect()
+            } else {
+                named_columns(project, book, sheet, &a.y)?
+            };
+            project.plot_chord_matrix(labels, &flows)?
         } else {
-            project.plot_network(source, target, weight)?
+            let ends: Vec<ColumnId> = match a.group.as_deref() {
+                Some(g) => {
+                    let names: Vec<String> =
+                        g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+                    named_columns(project, book, sheet, &names)?
+                }
+                None => project
+                    .workbook(book)
+                    .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default(),
+            };
+            let [source, target, ..] = ends[..] else {
+                bail!("{what} needs a source and a target column: --group SOURCE,TARGET (or two text columns)")
+            };
+            let weight = match a.y.as_slice() {
+                [] => None,
+                [one] => Some(named_columns(project, book, sheet, std::slice::from_ref(one))?[0]),
+                _ => bail!("{what} takes one -y column (the weight of each row)"),
+            };
+            if template == Template::Chord {
+                project.plot_chord(source, target, weight)?
+            } else {
+                let g = project.plot_network(source, target, weight)?;
+                // T510: arrows from source to target.
+                let first = project.graph_mut(g).and_then(|gr| gr.layers.first_mut()).and_then(|l| l.plots.first_mut());
+                if let Some(pl) = first {
+                    pl.sankey.directed = a.directed;
+                }
+                g
+            }
         }
     } else if template_from(a.template.as_deref(), suggested)? == Template::Alluvial {
         // An alluvial diagram (T381): --group names the stage columns (default: every text column of the

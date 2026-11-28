@@ -82,6 +82,12 @@ fn a_network_plot_takes_its_ends_and_an_optional_weight() {
     assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Network);
     assert_eq!(project.column(plot.y).unwrap().long_name, "Papers");
     assert_eq!(project.column(plot.sankey.target.unwrap()).unwrap().long_name, "To");
+    assert!(!plot.sankey.directed);
+    // T510: directed arrows, saved with the plot.
+    let (ok, e) = sheaf(&["plot", c, "-t", "network", "-y", "Papers", "--directed", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.directed);
     let (ok, e) = sheaf(&["plot", c, "-t", "network", "--group", "From", "-o", p]);
     assert!(!ok && e.contains("source and a target"), "{e}");
 }
@@ -124,6 +130,18 @@ fn a_chord_diagram_takes_its_ends_and_an_optional_weight() {
     assert_eq!(project.column(plot.sankey.source.unwrap()).unwrap().long_name, "From");
     let (ok, e) = sheaf(&["plot", c, "-t", "chord", "--group", "From", "-o", p]);
     assert!(!ok && e.contains("a chord diagram needs a source and a target"), "{e}");
+    // T506: a flow matrix, sources down the text column and one column per target.
+    let matrix = dir.join("matrix.csv");
+    std::fs::write(&matrix, "From,Ann,Bob\nAnn,0,3\nBob,1,0\nCy,2,0\n").unwrap();
+    let m = matrix.to_str().unwrap();
+    let (ok, e) = sheaf(&["plot", m, "-t", "chord", "--matrix", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let plot = &project.graphs().next().unwrap().layers[0].plots[0];
+    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
+    assert_eq!(project.numeric(plot.y).unwrap(), &[1.0, 2.0, 3.0], "Bob, Cy to Ann; Ann to Bob");
+    let (ok, e) = sheaf(&["plot", m, "-t", "network", "--matrix", "-o", p]);
+    assert!(!ok && e.contains("--matrix is for chord diagrams"), "{e}");
 }
 
 #[test]
@@ -144,6 +162,24 @@ fn an_upset_plot_takes_the_flag_columns_or_the_named_ones() {
     let names: Vec<&str> =
         plot.sankey.stages.iter().map(|id| project.column(*id).unwrap().long_name.as_str()).collect();
     assert_eq!(names, ["A", "B", "C"]);
+    // T507: the order and number of intersections are saved with the plot.
+    let (ok, e) =
+        sheaf(&["plot", c, "-t", "upset", "--upset-sort", "degree", "--upset-limit", "2", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let plot = &project.graphs().next().unwrap().layers[0].plots[0];
+    assert_eq!((plot.sankey.upset_sort, plot.sankey.upset_limit), (sheaf_core::graph::UpSetSort::Degree, 2));
+    assert!(!plot.sankey.upset_by_degree);
+    // T511: colours by degree, saved with the plot.
+    let (ok, e) = sheaf(&["plot", c, "-t", "upset", "--upset-color-degree", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.upset_by_degree);
+    // T512: colours by set.
+    let (ok, e) = sheaf(&["plot", c, "-t", "upset", "--upset-color-sets", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.upset_by_set);
     let (ok, e) = sheaf(&["plot", c, "-t", "upset", "-y", "A", "-o", p]);
     assert!(!ok && e.contains("two or more set columns"), "{e}");
 }

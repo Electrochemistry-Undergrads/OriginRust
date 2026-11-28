@@ -1403,7 +1403,8 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 "lognormal" => analysis::CapModel::Lognormal,
                 "weibull" => analysis::CapModel::Weibull,
                 "boxcox" | "box-cox" => analysis::CapModel::BoxCox,
-                other => bail!("--model takes normal, lognormal, weibull or boxcox, not {other:?}"),
+                "johnson" => analysis::CapModel::Johnson,
+                other => bail!("--model takes normal, lognormal, weibull, boxcox or johnson, not {other:?}"),
             };
             if lambda.is_some() && model != analysis::CapModel::BoxCox {
                 bail!("--lambda goes with --model boxcox");

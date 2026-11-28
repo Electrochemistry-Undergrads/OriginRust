@@ -1943,7 +1943,7 @@ Benneyan G chart variants, are not built.
 
 Origin 2027's Quality improvement apps add nonnormal process capability; Sheaf has no Origin 2016 capability window
 to copy, so this is Sheaf's own. Statistics > Process Capability... (`Tool::Capability`, `sheaf analyze capability
---y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox] [--lambda L]
+--y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox|johnson] [--lambda L]
 [--cpm-target T] [--confidence 95] [--no-graph]`): every chosen
 column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
 
@@ -1963,6 +1963,15 @@ column is a process of its own, in row order, missing values left out; at least 
   negative limit) is left out. Then the normal indices, within and overall, of the transformed values against the
   transformed limits; Mean and StdDev are on that scale, Fitted parameters 1 and 2 its mean and deviation. Observed
   parts per million are counted on the original values.
+- **Johnson** (T461; the window's "Johnson"): for `z = 0.25, 0.26, ..., 1.25` the sample quantiles (Hyndman-Fan type
+  5) at the normal probabilities of `-3z, -z, z, 3z` give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`,
+  and Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
+  asinh((x - epsilon)/lambda)`; below 1 the bounded SB, `gamma + eta ln((x - epsilon)/(epsilon + lambda - x))`; within
+  1e-3 of 1 the lognormal SL, `gamma + eta ln(x - epsilon)`. Of the fits that transform every value, the one whose
+  transformed values have the largest Anderson-Darling p-value (section 4) is kept; values and limits are transformed
+  (a limit outside the family's range is left out) and the normal indices, intervals and Cpm are those of the
+  transformed values. The note gives the family, z, parameters and the transformed values' p-value; at least 8 values
+  are needed.
 - **Cpm** (T419) with a target and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall deviation
   (on the Box-Cox scale for that model, the target transformed too); empty without a target or a limit and for the
   lognormal and Weibull models.
@@ -1985,8 +1994,10 @@ given lambda, lambda above 1, a lower limit of 0, subgroups; scipy's bounded max
 `boxcox_normmax`): the fitted lambda to 1e-6 (the likelihood is flat at its top), and at the reference's lambda the
 indices to 1e-9 (within values and parts per million 1e-6); the intervals against scipy (`tools/capability-ci-ref.py`,
 `crates/calc/tests/capability_ci_reference.rs`: five cases, levels 90 to 99 %, one limit, eight values, Box-Cox; the
-script also simulates the Pp interval's coverage) to 1e-9. Johnson transformations and intervals of the within
-indices (Cp, Cpk) and of Cpm are not built.
+script also simulates the Pp interval's coverage) to 1e-9. Johnson against numpy/scipy (`tools/capability-johnson-ref.py`, `crates/calc/tests/capability_johnson_reference.rs`:
+lognormal, bounded and heavy-tailed samples; the family and z exactly, parameters, p-value and indices to 1e-7; the
+script also asserts that each transformation makes its sample normal). Intervals of the within indices (Cp, Cpk) and
+of Cpm are not built.
 
 ## 37 Distribution Overview plot for right-censored data (T366, Origin 2026b; not measured)
 

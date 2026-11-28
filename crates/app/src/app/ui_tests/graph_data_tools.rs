@@ -55,6 +55,51 @@ fn scatter(h: &mut Harness<'static, SheafApp>) {
 }
 
 #[test]
+fn show_data_info_hides_the_report_without_stopping_the_reader() {
+    let mut h = start(vec![data_file("data-info")]);
+    let (book, graph) = window_ids(&h);
+    let history = h.state().doc.undo_label().map(str::to_owned);
+    let revision = h.state().doc.revision();
+    assert!(h.state().menu_context().show_data_info);
+    assert!(h.query_by_label("Row 1").is_none());
+
+    h.get_by_label("Tools toolbar: Data Reader").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Row 1").is_some());
+    assert!(h.query_by_label("X (A)").is_some());
+    assert!(h.query_by_label("Y (B)").is_some());
+
+    menu(&mut h, "View", "Show Data Info");
+    assert!(!h.state().menu_context().show_data_info);
+    assert!(h.query_by_label("Row 1").is_none());
+    assert_eq!(graph_ui(&h).tool(), GraphTool::Reader);
+    let at = point_pos(&h, 0, 1);
+    click_at(&mut h, at);
+    assert_eq!(graph_ui(&h).reader_point.unwrap().row, 1);
+    assert!(h.query_by_label("Row 2").is_none());
+
+    menu(&mut h, "View", "Show Data Info");
+    assert!(h.state().menu_context().show_data_info);
+    assert!(h.query_by_label("Row 2").is_some());
+    assert!(h.get_by_label("Data Info").query_by_label("4.5").is_some());
+    h.event(egui::Event::PointerMoved(at));
+    h.key_press(egui::Key::ArrowRight);
+    settle(&mut h);
+    assert!(h.query_by_label("Row 3").is_some());
+    assert!(h.get_by_label("Data Info").query_by_label("6.5").is_some());
+
+    h.get_by_label("Tools toolbar: Pointer").click();
+    settle(&mut h);
+    assert_eq!(h.state().graphs[&graph].tool(), GraphTool::Pointer);
+    assert!(h.query_by_label("Row 3").is_some());
+    h.state_mut().focus(book);
+    settle(&mut h);
+    assert!(h.query_by_label("Row 3").is_some());
+    assert_eq!(h.state().doc.undo_label(), history.as_deref());
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+#[test]
 fn the_three_data_menu_items_are_enabled_start_a_mode_and_name_it_in_the_status_bar() {
     let mut h = start(vec![data_file("gdt-menu")]);
     for (item, tool, words) in [

@@ -230,6 +230,7 @@ pub struct SheafApp {
     active: Option<WindowId>,
     books: HashMap<WindowId, BookUi>,
     graphs: HashMap<WindowId, GraphUi>,
+    data_info: crate::reader::DataInfo,
     /// Notes windows (T154).
     notes: HashMap<WindowId, crate::notes_view::NotesUi>,
     /// Matrix windows (T192).
@@ -479,6 +480,7 @@ impl SheafApp {
             active: None,
             books: HashMap::new(),
             graphs: HashMap::new(),
+            data_info: crate::reader::DataInfo::default(),
             notes: HashMap::new(),
             matrices: HashMap::new(),
             layouts: HashMap::new(),
@@ -1109,6 +1111,7 @@ impl SheafApp {
         self.known.clear();
         self.books.clear();
         self.graphs.clear();
+        self.data_info.clear();
         self.graph_props = None;
         self.error_bars = None;
         self.trendline = None;
@@ -3410,6 +3413,7 @@ impl SheafApp {
                 }
                 let state = self.graphs.entry(graph).or_default();
                 state.reader = tool == GraphTool::Reader;
+                state.reader_reports = state.reader;
                 state.text_tool = tool == GraphTool::Text;
                 state.slope_tool = tool == GraphTool::Slope;
                 state.slope_first = None;
@@ -3431,6 +3435,7 @@ impl SheafApp {
                 state.reader_point = None;
                 match tool {
                     GraphTool::Reader => {
+                        self.data_info.start(self.doc.project(), graph, state.active_layer);
                         self.say("Data Reader: click a data point; Left and Right step through the rows; Esc ends")
                     }
                     GraphTool::Text => self.say("Text: click where the text goes; Esc ends"),
@@ -3445,6 +3450,11 @@ impl SheafApp {
                     GraphTool::ScaleOut => self.say("Scale Out: click to step back to the previous axes; Esc ends"),
                     GraphTool::Pointer => {}
                 }
+            }
+            Action::ReadDataInfo { graph, point } => self.data_info.select(graph, point),
+            Action::ToggleDataInfo(graph) => {
+                let layer = self.graphs.get(&graph).map_or(0, |state| state.active_layer);
+                self.data_info.toggle(self.doc.project(), graph, layer);
             }
             Action::GraphView { graph, op } => {
                 let state = self.graphs.entry(graph).or_default();
@@ -7632,6 +7642,7 @@ impl SheafApp {
                 .and_then(|g| project.graph(g)?.layers.get(layer))
                 .filter(|l| l.coords.is_cartesian())
                 .map(|l| l.display.show_frame),
+            show_data_info: self.data_info.enabled,
             lock_position: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.lock_position).unwrap_or_default(),
             page_breaks: book
                 .and_then(|b| project.workbook(b))
@@ -9964,6 +9975,7 @@ impl eframe::App for SheafApp {
         }
 
         if !full {
+            self.data_info.show(ctx, self.doc.project());
             let data = panel_data(&self.doc, &self.logs, self.active, &self.path, &self.graph_props);
             self.panels.flyouts(ctx, &data, &mut actions);
         }

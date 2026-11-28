@@ -1141,6 +1141,13 @@ pub enum Action {
         graph: WindowId,
         tool: GraphTool,
     },
+    /// The Data Reader selected a point for the floating report.
+    ReadDataInfo {
+        graph: WindowId,
+        point: crate::reader::Point,
+    },
+    /// View > Show Data Info.
+    ToggleDataInfo(WindowId),
     /// View > Print View, Page View, Window View, Draft View: the graph window's mode (view state, no undo step).
     SetViewMode {
         graph: WindowId,

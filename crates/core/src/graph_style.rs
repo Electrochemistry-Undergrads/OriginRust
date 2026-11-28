@@ -941,6 +941,9 @@ pub struct SankeyStyle {
     /// A network plot (T510): draw the edges as arrows from source to target.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub directed: bool,
+    /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_degree: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).

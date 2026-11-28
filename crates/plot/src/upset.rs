@@ -36,6 +36,8 @@ pub(crate) struct UpSetData {
     pub names: Vec<String>,
     pub upset: UpSet,
     pub font: Font,
+    /// The colour of each intersection (T511: by degree from the palette; all dark otherwise).
+    pub colors: Vec<Color>,
 }
 
 /// Whether the text of a cell puts its row in the set.
@@ -68,7 +70,14 @@ impl UpSetData {
         let names = columns.iter().map(|c| c.display_name().to_string()).collect();
         let mut font = layer.x_axis.tick_font.clone();
         font.size_pt *= LABEL_SCALE;
-        Some(UpSetData { names, upset, font })
+        // T511: colours by degree, the palette's colour of each number of sets in turn.
+        let top = upset.intersections.iter().map(|i| i.sets.len()).max().unwrap_or(1);
+        let colors = upset
+            .intersections
+            .iter()
+            .map(|i| if s.upset_by_degree { layer.palette.color(i.sets.len() - 1, top) } else { DARK })
+            .collect();
+        Some(UpSetData { names, upset, font, colors })
     }
 }
 
@@ -138,7 +147,7 @@ pub(crate) fn draw_upset(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
         let cx = x_matrix + (k as f64 + 0.5) * col_w;
         let h = bars_h * c.count as f64 / max_count;
         let w = BAR_SHARE * col_w;
-        rect(out, (cx - w / 2.0, bars_bottom - h, w, h), DARK);
+        rect(out, (cx - w / 2.0, bars_bottom - h, w, h), ud.colors[k]);
         text::place(out, m, &c.count.to_string(), font, size, (cx, bars_bottom - h - 2.0), Anchor::Middle, 0.0);
     }
     // The dot matrix.
@@ -152,10 +161,10 @@ pub(crate) fn draw_upset(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
             let mut d = String::new();
             move_to(&mut d, cx, cy(first));
             line_to(&mut d, cx, cy(last));
-            out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(DARK, 2.0)) });
+            out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(ud.colors[k], 2.0)) });
         }
         for s in 0..sets {
-            dot(out, (cx, cy(s)), r, if c.sets.contains(&s) { DARK } else { LIGHT });
+            dot(out, (cx, cy(s)), r, if c.sets.contains(&s) { ud.colors[k] } else { LIGHT });
         }
     }
 }
@@ -190,5 +199,9 @@ mod tests {
         assert!(svg.contains(">3<") && svg.contains(">2<"), "set sizes and counts are written");
         assert_eq!(svg.matches("fill=\"#404040\"").count(), 2 + 3 + 4, "set bars, intersection bars, member dots");
         assert_eq!(svg.matches("fill=\"#D2D2D2\"").count(), 2, "non-member dots");
+        // T511: by degree, the intersections take palette colours; only the set bars stay dark.
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.upset_by_degree = true;
+        let coloured = crate::render_svg(&p, g).unwrap();
+        assert_eq!(coloured.matches("fill=\"#404040\"").count(), 2, "the set bars");
     }
 }

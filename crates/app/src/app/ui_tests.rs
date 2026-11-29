@@ -8652,9 +8652,13 @@ fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
 #[test]
 fn the_main_title_and_the_status_reference_follow_origins_pattern() {
     use std::path::Path;
-    assert_eq!(main_title(None, false, None), "Sheaf - UNTITLED");
-    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None), "Sheaf - C:/a/p.opj *");
-    assert_eq!(main_title(Some(Path::new("p.opj")), true, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(main_title(None, false, None, None), "Sheaf - UNTITLED");
+    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None, None), "Sheaf - C:/a/p.opj *");
+    assert_eq!(main_title(Some(Path::new("p.opj")), true, None, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(
+        main_title(Some(Path::new("p.opj")), false, Some("/Runs/June/"), Some("Book1".into())),
+        "Sheaf - p.opj - /Runs/June/ - [Book1]"
+    );
     let mut h = start(vec![data_file("status-ref")]);
     show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().active_reference(), "1: [Book1]sample!");

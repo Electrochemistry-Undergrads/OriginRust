@@ -40,6 +40,8 @@ pub(super) struct Look {
     pub y_min: Option<f64>,
     pub x_step: Option<f64>,
     pub y_step: Option<f64>,
+    /// Labeled X tick positions to use in place of the numeric ticks.
+    pub x_ticks: Vec<crate::graph::SpecialTick>,
     /// Draw the axes on all four sides (a closed box).
     pub box_frame: bool,
     /// The line and symbol colour of a plot, by index in `plots`.

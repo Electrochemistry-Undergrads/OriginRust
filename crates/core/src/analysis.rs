@@ -1604,6 +1604,10 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     l.x_axis.major_step = look.x_step.or(l.x_axis.major_step);
     l.y_axis.major_step = look.y_step.or(l.y_axis.major_step);
+    if !look.x_ticks.is_empty() {
+        l.x_axis.special_ticks.clone_from(&look.x_ticks);
+        l.x_axis.special_ticks_only = true;
+    }
     if look.no_legend {
         l.legend.visible = false;
     }

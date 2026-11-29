@@ -15,6 +15,6 @@ line with their position (`--label-hits`). Analysis graph plans now shift their 
 - `crates/core/src/analysis/manhattan.rs`: `groups_are_laid_end_to_end_and_p_becomes_minus_log10`.
 - `crates/cli/tests/analyze.rs`: the Manhattan test (`--gap`, `--label-hits`, a gap above 100 % refused).
 
-## Left
+## Follow-up
 
-- Group names at the group centres on the X axis (needs text tick labels on axes).
+- [T514](T514-manhattan-group-ticks.md) adds group names at the group centres on the X axis.

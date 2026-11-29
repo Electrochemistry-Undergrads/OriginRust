@@ -1,6 +1,8 @@
 # T98: Re-Import Directly and Re-Import...
 
-**Status:** done 2026-11-16 (Claude Windows "t30-origin", workbook-model.md 13l): `reimport` measured (values replaced, columns kept, user labels kept, graphs follow); both items read the source again keeping column ids. Left: stored import options, Selected Range Only.
+**Status:** both commands shipped 2026-11-16 (Claude Windows "t30-origin", workbook-model.md 13l).
+ASCII, CH Instruments and Excel reader options are saved and reused as of 2026-11-29, including by
+Auto Refresh. Editing reader options in Re-Import... and Selected Range Only remain open.
 **Size:** S. **Source:** greyed inventory package B12 (File > Import > Re-Import Directly (Ctrl+4) and
 Re-Import... with a workbook active).
 **Spec:** `docs/spec/workbook-model.md` (a new section).

@@ -10183,7 +10183,7 @@ pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::Imp
     }
 }
 
-/// Reads `path` again with `kind` (default options) and replaces the data of `book` with it, one undo
+/// Reads `path` again with `kind` and the saved options, and replaces the data of `book` in one undo
 /// step; the book's source becomes `path`.
 pub(crate) fn reimport_book(
     doc: &mut sheaf_core::Document,
@@ -10191,8 +10191,8 @@ pub(crate) fn reimport_book(
     path: &Path,
     kind: sheaf_io::ImportKind,
 ) -> Result<sheaf_core::reimport::ReimportReport, String> {
-    let fresh =
-        sheaf_io::import_file(path, kind, &Default::default(), &Default::default()).map_err(|e| e.to_string())?;
+    let source = doc.project().workbook(book).and_then(|b| b.source.as_ref()).ok_or("No original import source")?;
+    let fresh = sheaf_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
     doc.edit("Re-import", |p| {
         let r = p.replace_book_data(book, &fresh.workbook)?;
         if let Some(b) = p.workbook_mut(book) {

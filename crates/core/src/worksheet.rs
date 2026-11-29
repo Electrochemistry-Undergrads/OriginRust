@@ -444,6 +444,15 @@ pub struct ImportSource {
     pub path: String,
     /// Name of the importer that read the file, for example `chi` or `ascii`.
     pub importer: String,
+    /// Serialized reader settings. The importer owns their interpretation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<String>,
+}
+
+impl ImportSource {
+    pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
+        Self { path: path.into(), importer: importer.into(), options: None }
+    }
 }
 
 impl Workbook {
@@ -595,7 +604,7 @@ mod title_tests {
     fn a_graph_of_an_imported_book_is_titled_without_the_extension() {
         let mut b = Workbook::new(WindowId(1), "Book1");
         b.long_name = "data.csv".into();
-        b.source = Some(ImportSource { path: "C:/runs/data.csv".into(), importer: "ascii".into() });
+        b.source = Some(ImportSource::new("C:/runs/data.csv", "ascii"));
         assert_eq!(b.title_for_graph(), "data");
         // a title the user changed, or a book that was not imported, is used as it is
         b.long_name = "My data.csv run".into();

@@ -194,7 +194,7 @@ fn build(bytes: &[u8], path: &Path) -> Result<(OpjImport, Summary), IoError> {
             }
             wb.sheets.push(sheet);
         }
-        wb.source = Some(ImportSource { path: path.display().to_string(), importer: "opju".to_string() });
+        wb.source = Some(ImportSource::new(path.display().to_string(), "opju"));
         workbooks.push(wb);
     }
 

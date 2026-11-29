@@ -3701,6 +3701,19 @@ impl SheafApp {
                     });
                 }
             }
+            Action::MoveLayerScale { graph, layer, scale, revision, position } => {
+                if self.doc.revision() == revision && position.0.is_finite() && position.1.is_finite() {
+                    self.doc.apply("Move scale", |p| {
+                        if let Some(scale) = p
+                            .graph_mut(graph)
+                            .and_then(|g| g.layers.get_mut(layer))
+                            .and_then(|l| l.scales.get_mut(scale))
+                        {
+                            scale.position = Some(position);
+                        }
+                    });
+                }
+            }
             Action::Hint(text) => self.say(text),
             Action::ResizeShape { graph, layer, shape, before, after } => {
                 let dialogs = self.shape_dialog_shapes();

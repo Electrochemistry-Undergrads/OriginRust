@@ -1,7 +1,7 @@
 //! Graph > New Color Scale and the scale objects (T80).
 
 use super::*;
-use sheaf_core::layer_scale::LayerScale;
+use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
 
 fn scales(h: &Harness<'static, SheafApp>) -> Vec<LayerScale> {
     graph(h).layers[0].scales.clone()
@@ -51,6 +51,38 @@ fn the_menu_adds_a_scale_in_one_undo_step_that_a_click_selects_and_delete_remove
     assert_eq!(h.state().doc.undo_label(), Some("Delete scale"));
     menu(&mut h, "Edit", "Undo Delete scale");
     assert_eq!(scales(&h).len(), 1);
+}
+
+#[test]
+fn dragging_a_color_or_bubble_scale_moves_only_that_scale_in_one_undo_step() {
+    let mut h = start(vec![data_file("scale-drag")]);
+    let id = graph(&h).id;
+    map_colour(&mut h);
+    h.state_mut().doc.apply("Test: add both scales", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        l.plots[0].size_from = Some(l.plots[0].y);
+        l.scales = vec![LayerScale::new(LayerScaleKind::Color), LayerScale::new(LayerScaleKind::Bubble)];
+    });
+    settle(&mut h);
+    let original = scales(&h);
+    for scale in [0, 1] {
+        let kind = ObjectKind::Scale(scale);
+        let from = on(&h, 0, kind);
+        let to = from + egui::vec2(-82.0, -9.0);
+        drag(&mut h, from, to);
+        let moved = scales(&h);
+        assert!(moved[scale].position.is_some(), "dragged scale {scale}");
+        assert_eq!(moved[1 - scale], original[1 - scale]);
+        assert_eq!(graph_ui(&h).selected, Some((0, kind)));
+        assert!(on(&h, 0, kind).distance(to) < 1.0, "scale {scale} stayed under the pointer");
+        assert_eq!(h.state().doc.undo_label(), Some("Move scale"));
+        menu(&mut h, "Edit", "Undo Move scale");
+        assert_eq!(scales(&h), original);
+        assert!(on(&h, 0, kind).distance(from) < 1.0);
+        menu(&mut h, "Edit", "Redo Move scale");
+        assert_eq!(scales(&h), moved);
+        menu(&mut h, "Edit", "Undo Move scale");
+    }
 }
 
 #[test]

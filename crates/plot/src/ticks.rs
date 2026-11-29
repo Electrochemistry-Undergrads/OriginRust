@@ -390,6 +390,11 @@ fn resolve_axis_with_values(
     }
     r.reversed ^= axis.reverse;
     apply_break(axis, &mut r);
+    if axis.special_ticks_only && !axis.special_ticks.is_empty() {
+        r.major.clear();
+        r.minor.clear();
+        r.labels.clear();
+    }
     add_special_ticks(axis, &mut r);
     apply_label_formula(axis, &mut r, axis.tick_label_formula.trim(), false);
     if !axis.tick_prefix.is_empty() || !axis.tick_suffix.is_empty() {
@@ -1042,6 +1047,7 @@ mod tests {
             title_rotation_deg: None,
             title_offset_pt: (0.0, 0.0),
             special_ticks: Vec::new(),
+            special_ticks_only: false,
             tick_label_formula: String::new(),
             minor_tick_labels: false,
             tick_color: None,
@@ -1525,6 +1531,11 @@ mod feature_tests {
         let r = resolve_axis(&a, Some((0.0, 10.0)));
         assert_eq!(r.major, vec![0.0, 5.0, 10.0, 2.5, 7.0]);
         assert_eq!(r.labels, ["0", "5", "10", "low", "7"]);
+        a.special_ticks_only = true;
+        let r = resolve_axis(&a, Some((0.0, 10.0)));
+        assert_eq!(r.major, [2.5, 7.0]);
+        assert_eq!(r.labels, ["low", "7"]);
+        assert!(r.minor.is_empty());
         a.special_ticks.clear();
         a.tick_label_formula = "x*100".into();
         let r = resolve_axis(&a, Some((0.0, 10.0)));

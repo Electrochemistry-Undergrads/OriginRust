@@ -6,10 +6,10 @@ end, plot `-log10 p` per point as one scatter per group with a significance line
 Origin 2016, so the layout is Sheaf's own.
 **Size:** S. **Spec:** statistics 33.
 
-## Left
+## Follow-ups
 
-- Group names at the group centres on the X axis (alternating colours, labels of the hits and a gap between groups:
-  T505).
+- Alternating colours, hit labels and gaps between groups are in [T505](T505-manhattan-look.md).
+- Group names at the group centres on the X axis are in [T514](T514-manhattan-group-ticks.md).
 
 ## Tests
 

@@ -1530,6 +1530,9 @@ pub struct Axis {
     /// Extra ticks at chosen values, each with its own label (the Special Ticks tab of Origin).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub special_ticks: Vec<SpecialTick>,
+    /// Use the special tick positions in place of automatic major and minor ticks when the list has entries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub special_ticks_only: bool,
     /// An expression of `x` (the tick value) whose result is written as the tick label, for example
     /// `x*100` or `1/x`; empty means the value itself.
     #[serde(default, skip_serializing_if = "String::is_empty")]

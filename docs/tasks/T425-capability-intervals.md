@@ -7,8 +7,7 @@ Capability... and `sheaf analyze capability --confidence 95` give the confidence
 
 ## Left
 
-- Intervals of the within indices (Cp, Cpk: degrees of freedom of R bar / d2) and of Cpm; one-sided bounds; Johnson
-  transformations.
+- Intervals of the within indices and of Cpm are T522, Johnson transformations T461. One-sided bounds.
 
 ## Tests
 

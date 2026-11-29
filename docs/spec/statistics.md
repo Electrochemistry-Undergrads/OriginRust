@@ -2056,6 +2056,19 @@ column is a process of its own, in row order, missing values left out; at least 
   deviation, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`; Ppk by Bissell's
   approximation `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`. The columns Pp lower, Pp upper, Ppk lower and Ppk
   upper end the sheet; a note names the level.
+- **Within intervals** (T522; Sheaf's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
+  degrees of freedom `nu` in place of `n - 1` (`Cp sqrt(chi2(a/2, nu) / nu)` to `Cp sqrt(chi2(1 - a/2, nu) / nu)`, a
+  chi-square with non-integer `nu`; `Cpk -+ z sqrt(1 / 9n + Cpk^2 / 2 nu)`). `nu` gives the estimate the relative
+  variance of a sample deviation, `Var(s_hat) / sigma^2 = 1 / (2 nu)`: for `k` complete subgroups (R bar / d2) the
+  ranges are independent and `nu = k d2^2 / (2 d3^2)` (Patnaik; Duncan's `0.9 k (m - 1)` is its approximation); for
+  the moving ranges of two of `n` values (`r = n - 1`), neighbouring ranges share a value, their correlation is
+  `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1) = 0.2239` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
+  `0.60 (n - 1)`). Cpm with a target by Boyles's chi-square: `Cpm sqrt(chi2(p, nu) / nu)` with
+  `nu = n (1 + d^2)^2 / (1 + 2 d^2)`, `d = (mean - target) / s` (overall s). Columns Within DF, Cp lower, Cp upper, Cpk
+  lower, Cpk upper, Cpm lower and Cpm upper follow (empty for the percentile models, Cpm's without a target). Checked
+  against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/capability_cp_ci_reference.rs`: six cases,
+  moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
+  correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and

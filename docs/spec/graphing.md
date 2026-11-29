@@ -4435,10 +4435,19 @@ a line whose value is outside the axis range is not drawn; `span` keeps the ends
 (None, as the command line makes them, runs across the frame). Graph > Add Straight Line... opens the
 window; OK adds the line in one undo step; a click on the line or its label selects it (after axes
 and plots, which a line across the frame would otherwise hide), Delete removes it, a double click or
-Properties edits it ("Straight Line"). A line that is not Selectable lets clicks through. Moveable is
-stored but dragging a line is not built (shown disabled). `sheaf plot --vline X[,top|bottom|left|right]`
+Properties edits it ("Straight Line"). Clearing Selectable lets clicks through.
+`sheaf plot --vline X[,top|bottom|left|right]`
 and `--hline Y` add lines to the first layer. `.sheaf` keeps them; `.opj` leaves them out with a
 warning and the companion keeps them.
+
+OriginLab documents dragging with **Selectable** and **Moveable** checked and
+updating the position label from the new value. [OriginLab's straight-line guide](https://docs.originlab.com/origin-help/insert-axis-related-objects/)
+
+In Sheaf, drag either the line or its label with the Pointer. A vertical line
+moves in X, and a horizontal line moves in Y. The selection previews the move
+within the visible axis range using that axis's scale. Releasing sets the value
+and updates the label in one Undo step. Esc cancels the move. The line retains
+its original span along the other axis.
 
 ### 17.8 Drawn-shape clipboard audit (T125, documentation only)
 

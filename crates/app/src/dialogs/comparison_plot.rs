@@ -28,6 +28,13 @@ impl ComparisonPlotDialog {
         let mut open = true;
         let mut outcome = Outcome::Open;
         let title = doc.project().comparison_plot_title(self.book, self.sheet);
+        let factors: Vec<String> = doc
+            .project()
+            .workbook(self.book)
+            .and_then(|b| b.sheets.get(self.sheet))
+            .and_then(|s| s.comparison_source.as_ref())
+            .map(|src| src.set_names())
+            .unwrap_or_default();
         let undo = if title == "Significance Plot" { "Significance plot" } else { "Multiple comparisons plot" };
         egui::Window::new(title)
             .id(egui::Id::new("comparison_plot_dialog"))
@@ -36,6 +43,21 @@ impl ComparisonPlotDialog {
             .resizable(false)
             .show(ctx, |ui| {
                 egui::Grid::new("comparison_plot_grid").num_columns(2).spacing([14.0, 6.0]).show(ui, |ui| {
+                    // A two-way ANOVA: which factor's levels (or the cells) are the groups (T520).
+                    if !factors.is_empty() {
+                        let label = ui.label("Factor");
+                        let shown = factors.get(self.options.factor).cloned().unwrap_or_default();
+                        egui::ComboBox::from_id_salt("comparison_plot_factor")
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for (k, name) in factors.iter().enumerate() {
+                                    ui.selectable_value(&mut self.options.factor, k, name);
+                                }
+                            })
+                            .response
+                            .labelled_by(label.id);
+                        ui.end_row();
+                    }
                     let label = ui.label("Plot Type");
                     egui::ComboBox::from_id_salt("comparison_plot_type")
                         .selected_text(self.options.plot_type.label())

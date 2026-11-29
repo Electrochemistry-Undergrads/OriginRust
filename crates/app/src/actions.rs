@@ -1311,6 +1311,14 @@ pub enum Action {
         layer: usize,
         line: usize,
     },
+    /// Move a straight line along its axis after a pointer drag.
+    MoveStraightLine {
+        graph: WindowId,
+        layer: usize,
+        line: usize,
+        revision: u64,
+        value: f64,
+    },
     /// Writes a hint on the status bar.
     Hint(String),
     /// Resize a drawn object, if its original geometry still exists.

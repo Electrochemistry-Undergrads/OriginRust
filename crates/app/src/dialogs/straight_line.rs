@@ -171,9 +171,8 @@ impl StraightLineDialog {
                     ui.checkbox(&mut self.selectable, "Selectable");
                     ui.end_row();
                     ui.label("");
-                    // Dragging a line is not built (it waits for the drawn objects' drag code).
-                    ui.add_enabled(false, egui::Checkbox::new(&mut self.movable, "Moveable"))
-                        .on_disabled_hover_text("Dragging a straight line is not built yet");
+                    ui.checkbox(&mut self.movable, "Moveable")
+                        .on_hover_text("Drag the line along its axis when Selectable is also checked");
                     ui.end_row();
                     ui.label("Name");
                     ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(120.0));

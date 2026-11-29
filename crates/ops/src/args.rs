@@ -3935,6 +3935,10 @@ pub enum AnalyzeTool {
         /// Level of the percentile intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// The last two --y columns are the start and end of each failure window (as lifedist-interval) instead of
+        /// the time and censor columns.
+        #[arg(long)]
+        windows: bool,
     },
     /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
     /// of failing in each Turnbull interval and the survival after it.

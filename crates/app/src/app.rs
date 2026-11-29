@@ -5140,9 +5140,49 @@ impl SheafApp {
             None => p.plot_columns(template, &ys).inspect(|g| sheaf_plot::place_zoom_regions(p, *g)),
         });
         match made {
-            Ok(_) => self.say(format!("Plotted {} column(s)", ys.len())),
+            Ok(graph) => {
+                if template == Template::HistogramProbabilities {
+                    self.log_histogram_probabilities(graph);
+                }
+                self.say(format!("Plotted {} column(s)", ys.len()));
+            }
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
         }
+    }
+
+    /// Report the finite observations read by the new histogram (T85).
+    fn log_histogram_probabilities(&mut self, graph: WindowId) {
+        let project = self.doc.project();
+        let Some(plot) = project.graph(graph).and_then(|g| g.layers.first()).and_then(|l| l.plots.first()) else {
+            return;
+        };
+        let Some((book, sheet, column)) = project.locate(plot.y) else { return };
+        let Some(numbers) = column.numeric() else { return };
+        let (start, end) = sheaf_core::stack::row_range(plot, numbers.len());
+        let (start, end) = column.data_range.map_or((start, end), |r| r.clip(start, end));
+        let filters = project.plot_row_filters(plot);
+        let mask = column.active_mask().filter(|_| project.hide_masked);
+        let values: Vec<_> = (start..end)
+            .filter(|r| !mask.is_some_and(|m| m.contains(r)) && filters.iter().all(|f| f.passes(*r)))
+            .map(|r| numbers[r])
+            .filter(|v| v.is_finite())
+            .collect();
+        let stats = sheaf_calc::stats::row_stats(&values);
+        let number = |v: f64| if v.is_finite() { sheaf_core::format::format_general(v, 8) } else { "--".to_string() };
+        let lines = vec![
+            format!("Mean     {}", number(stats.mean)),
+            format!("SD       {}", number(stats.sd)),
+            format!("Maximum  {}", number(stats.max)),
+            format!("Minimum  {}", number(stats.min)),
+            format!("Size     {}", values.len()),
+        ];
+        let source = if book.sheets.len() == 1 {
+            format!("{} col({})", book.name, column.short_name)
+        } else {
+            format!("[{}]{}!col({})", book.name, sheet.name, column.short_name)
+        };
+        self.logs.result(format!("Histogram and Probabilities for {source}"), lines);
+        self.panels.reveal(PanelId::Results);
     }
 
     /// Plot > User Templates > a saved template: the selected Y columns in its look (T56,

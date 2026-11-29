@@ -11060,6 +11060,52 @@ fn plot_statistics_run_chart_makes_its_workbook_and_graph() {
     assert!(project(&h).workbooks().any(|b| b.name.starts_with("RunChart")));
 }
 
+#[test]
+fn histogram_probabilities_reports_the_observations_in_the_graph() {
+    let mut h = start(vec![data_file("histogram-probabilities-results")]);
+    let b = project(&h).workbooks().next().unwrap();
+    let (book, y) = (b.id, b.sheet().columns[1].id);
+    h.state_mut().doc.apply("Histogram source fixture", |p| {
+        let sheet = p.workbook_mut(book).unwrap().sheet_mut();
+        sheet.columns[0].data = ColumnData::numeric((1..=8).map(f64::from).collect());
+        let column = &mut sheet.columns[1];
+        column.data = ColumnData::numeric(vec![99.0, 2.0, 4.0, 6.0, 300.0, 700.0, f64::NAN, 900.0]);
+        column.data_range = Some(sheaf_core::data_range::DataRange { begin: 1, end: Some(6) });
+        column.mask.insert(4);
+        p.hide_masked = true;
+        p.set_row_filter(book, 0, "col(A) != 6").unwrap();
+    });
+    show_window(&mut h, "Book1 - sample.csv");
+    h.state_mut().books.entry(book).or_default().selected = vec![y];
+    settle(&mut h);
+    let graph_count = project(&h).graphs().count();
+    assert!(h.state().logs.results.is_empty());
+    let command = menus::Cmd::Plot(Template::HistogramProbabilities);
+    let mut listed = false;
+    for m in menus::bar(menus::WindowKind::Workbook) {
+        menus::walk(&m.entries, &mut |i| listed |= i.cmd.as_ref() == Some(&command));
+    }
+    assert!(listed, "Plot > Statistics lists Histogram + Probabilities");
+    let action = menus::resolve(&command, &h.state().menu_context()).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(graph.layers.len(), 2);
+    assert_eq!(graph.layers[0].plots[0].y, y);
+    let [report] = h.state().logs.results.as_slice() else { panic!("expected one histogram report") };
+    assert_eq!(report.title, "Histogram and Probabilities for Book1 col(B)");
+    assert_eq!(report.lines, ["Mean     4", "SD       2", "Maximum  6", "Minimum  2", "Size     3"]);
+    assert!(h.state().panels.is_shown(PanelId::Results));
+
+    menu(&mut h, "Edit", "Undo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count);
+    menu(&mut h, "Edit", "Redo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    assert_eq!(h.state().logs.results.len(), 1);
+}
+
 /// Plot > Statistics > Grouped Histogram... (T271) opens its window for the active sheet; OK makes the
 /// GroupedHist workbook and a graph with a histogram per group, one undo step.
 #[test]

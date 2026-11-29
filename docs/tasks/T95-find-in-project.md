@@ -1,6 +1,12 @@
 # T95: Find in Project
 
-**Status:** done 2026-11-16 (Claude Windows "t30-origin", workbook-model.md 13j): Origin's Find window, defaults and hits measured; Sheaf searches graph, book, sheet and column names and labels, data cells and graph text with the same switches, and goes to a hit. Left: Notes, folder info variables and Origin's double-click.
+**Status:** Find shipped 2026-11-16 (Claude Windows "t30-origin", workbook-model.md 13j). It searches
+graph, book, sheet and column names and labels, data cells and graph text. Folder info variables and
+Origin's double-click navigation remain open.
+
+T407 added Notes windows. On 2026-11-29, this brief added independent Notes metadata and Notes Content
+switches, Notes window comments and cell note hits. The switches follow the checked defaults in the
+Origin 2016 Find capture. A cell note result goes to its worksheet and selects the visible cell.
 
 Worksheet Comments added 2026-11-18. The archived Origin 2016 Select Metadata window shows Comments
 checked under Sheet. Sheaf searches the full multiline comment and opens its sheet from the result.

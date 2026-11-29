@@ -1223,6 +1223,13 @@ replaced by the plots' names, and text labels by their text. Clicking a hit brin
 its sheet, with the column selected); the window stays open and keeps its settings for the session.
 Double-clicking a hit in Origin was not measured.
 
+The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
+Sheaf's **Notes** switch searches window short names, long names and comments. **Notes Content**
+searches Notes window bodies, cell notes and sticky notes. Each matching cell note has its own range
+with the cell address, such as `[Book1]Sheet1!B3`. Activating it opens the worksheet and selects the
+cell when visible. Both switches start checked and respect Within. The documented content scope
+includes Notes windows and cell notes. [OriginLab's Find guide](https://docs.originlab.com/origin-help/finding-project/)
+
 The archived Origin 2016 Select Metadata capture has Sheet > Comments checked by default, as also
 documented under Sheet metadata in [Finding in Origin Project](https://docs.originlab.com/origin-help/finding-project/).
 Sheaf searches the full saved worksheet comment by default. Select... can turn Comments off while

@@ -5818,6 +5818,17 @@ impl SheafApp {
                     state.selected = vec![column];
                 }
             }
+            FindTarget::Cell { book, sheet, column, row } => {
+                self.apply(Action::SelectSheet { book, sheet }, ctx);
+                if let Some(sheet) = self.doc.project().workbook(book).and_then(|b| b.sheets.get(sheet))
+                    && let Some(col) = sheet.column_index(column)
+                    && !sheet.columns[col].hidden
+                    && sheet.row_shown(row)
+                    && sheet.note(column, row).is_some()
+                {
+                    self.books.entry(book).or_default().go_to(sheet, col, row);
+                }
+            }
         }
     }
 

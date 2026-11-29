@@ -7781,9 +7781,13 @@ unregistered, so Origin's own templates for them were not checked.
     percent reached at its right edge and rises at the bin edges, from the first bin edge to the last.
 - **Bins:** the curve takes the bins of its own plot's histogram settings. These are the same automatic
   bins as the histogram's until one of the two is changed (Sheaf does not tie them together).
-- **Not done:** the Results Log line "Histogram and Probabilities for ..." with Mean, SD, Maximum,
-  Minimum and Size. The right axis title ("Cumulative %" in Sheaf) and the exact start of Origin's step
-  line were not measured.
+- **Results Log (2026-11-28):** the desktop command adds a report headed by the source column and
+  reveals the Results Log. Origin 2016's capture shows Mean, SD, Maximum, Minimum and Size, also
+  listed in [OriginLab's histogram guide](https://docs.originlab.com/origin-help/create-histogram/).
+  Sheaf calculates these from the finite observations read by the histogram, respecting its row
+  range, the column's Begin/End range, active filters and Hide Masked Points. SD is the sample
+  standard deviation. The report remains in the session log through graph Undo and Redo.
+- The right axis title ("Cumulative %" in Sheaf) and the exact start of Origin's step line remain open.
 
 ## Legend order: right-click Bring to the front, Push to the back, front / back of data (T152, 2026-11-19, **not measured**)
 

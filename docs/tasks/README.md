@@ -348,6 +348,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
+| [T521](T521-flash-fill-arithmetic.md) | Flash Fill arithmetic from number examples | S | done 2026-11-29 (workbook-model 13r) |
 | [T520](T520-comparison-plot-twoway.md) | Multiple Comparisons Plot from the two-way ANOVA (one factor per plot) | S | done 2026-11-29 (statistics 23) |
 | [T519](T519-comparison-plot-ttests.md) | Multiple Comparisons Plot from the paired t-test and the one-sample Significance Plot | S | done 2026-11-29 (statistics 23) |
 | [T518](T518-turnbull-se.md) | Standard errors and confidence limits of the Turnbull estimate | S | done 2026-11-29 (statistics 53) |

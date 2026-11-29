@@ -316,6 +316,31 @@ fn flash_fill_fills_values_or_keeps_the_formula() {
 }
 
 #[test]
+fn flash_fill_finds_arithmetic_from_a_number_example() {
+    // T521: 2 and 3 typed as 5 is their sum; Keep Formula writes it as a number formula.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = sheaf_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let num = |v: Vec<f64>| sheaf_core::ColumnData::numeric(v);
+        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![2.0, 10.0, 1.5])).unwrap();
+        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![3.0, 4.0, 0.25])).unwrap();
+        out = p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![5.0])).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    h.get_by_label("Rule: col(A) + col(B)");
+    h.get_by_label("1.75");
+    h.get_by_label("Keep Formula").click();
+    settle(&mut h);
+    let c = project(&h).column(out).unwrap();
+    assert_eq!(c.numeric().unwrap(), [5.0, 14.0, 1.75]);
+    assert_eq!(c.formula.as_deref(), Some("col(A) + col(B)"));
+}
+
+#[test]
 fn project_browser_sets_units_on_ticked_columns_in_one_step() {
     // T433: View > Project Browser, columns only, tick two, set their Units.
     use sheaf_core::project_browser::{ItemKind, ItemRef, MetaField};

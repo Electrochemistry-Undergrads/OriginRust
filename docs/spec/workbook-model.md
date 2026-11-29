@@ -1529,6 +1529,19 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   `John Smith` -> `Smith, J.` gives `token(col(A)$, -1) + ", " + left(token(col(A)$, 1), 1) + "."` and
   `Mary Ann Lee` gives `Lee, M.`; a second example settles a choice (`a b` -> `b` with `c d e` -> `d` is word 2).
   The search gives up after 2000 steps; then, as when nothing fits, the message asks for another example.
+- **Arithmetic** (T521): when every example is a number, an arithmetic rule of the sources whose cells (in the example
+  rows) are all numbers may build them instead: for each pair of such sources in column order their sum, difference
+  (either way), product, ratio (either way) and mean, the first that fits; then, with two examples or more,
+  `a * x + b` of each source through the first two examples with different x (a and b written to 12 significant
+  digits; not a constant and not a copy). A result fits when it equals the example (to 1e-9 relative), or, when some
+  example is typed with decimals, once rounded half away from zero to the most decimals typed (`1` and `3` typed as
+  `0.33` is `round(col(A) / col(B), 2)`); whole-number examples are never rounded (`5` and `2` typed as `2` is not the
+  ratio). A text rule made of source pieces alone (no fixed text) still wins (`7` from a cell holding 7 is a copy,
+  `col(A)$`); a text rule that needs fixed text gives way to an arithmetic rule that fits (`2` and `3` typed as `5` is
+  `col(A) + col(B)`, not the fixed text `5`). One example of one source (`2` -> `4`) gives no arithmetic rule. The
+  formula is a number formula (`col(A) + col(B)`, `(col(A) + col(B)) / 2`, `1.8 * col(A) + 32`, `col(A) - 1.5`), the
+  values are written without binary noise (12 significant digits: `98.6`, not `98.60000000000001`), and a row whose
+  source is not a number stays empty.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
@@ -1537,9 +1550,9 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   column becomes text. Keep Formula sets the formula as the
   column's formula, recalculated automatically (Set Column Values' Auto). Either is one undo step ("Flash Fill");
   Cancel and Esc change nothing.
-- **Not done:** arithmetic on numbers and dates (results are built from text pieces only), substrings that are not
-  the first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and
-  a number result in Keep Formula (the formula gives text).
+- **Not done:** arithmetic on dates, of three or more columns, or mixed with text pieces; substrings that are not the
+  first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and a
+  number result in Keep Formula for a text rule (the formula gives text).
 
 ## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Sheaf's own, not measured)
 

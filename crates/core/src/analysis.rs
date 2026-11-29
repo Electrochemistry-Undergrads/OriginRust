@@ -60,7 +60,7 @@ pub use arima::{ArimaMethod, ArimaSeasonal};
 pub use binscatter::{BinError, BinScatterSpec};
 pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
-pub use capability::{CapModel, CapabilitySpec};
+pub use capability::{CapModel, CapabilitySpec, WithinSigma};
 pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};

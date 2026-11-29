@@ -1460,7 +1460,26 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graph: !no_graph,
             })),
         ),
-        AnalyzeTool::Capability { target, lsl, usl, subgroup, model, lambda, cpm_target, confidence, no_graph } => {
+        AnalyzeTool::Capability {
+            target,
+            lsl,
+            usl,
+            subgroup,
+            within,
+            model,
+            lambda,
+            cpm_target,
+            confidence,
+            no_graph,
+        } => {
+            let within = match within.to_ascii_lowercase().as_str() {
+                "ranges" | "range" | "rbar" => analysis::WithinSigma::Ranges,
+                "pooled" => analysis::WithinSigma::Pooled,
+                other => bail!("--within takes ranges or pooled, not {other:?}"),
+            };
+            if within == analysis::WithinSigma::Pooled && subgroup < 2 {
+                bail!("--within pooled needs --subgroup 2 or more");
+            }
             let model = match model.to_ascii_lowercase().as_str() {
                 "normal" => analysis::CapModel::Normal,
                 "lognormal" => analysis::CapModel::Lognormal,
@@ -1483,6 +1502,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     lambda,
                     target: cpm_target,
                     confidence: confidence / 100.0,
+                    within,
                 })),
             )
         }

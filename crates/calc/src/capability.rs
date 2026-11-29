@@ -176,6 +176,16 @@ pub fn johnson_fit(values: &[f64]) -> Option<JohnsonFit> {
     best
 }
 
+/// How the within standard deviation is estimated (T523).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WithinSigma {
+    /// R bar / d2 of complete subgroups, or the mean moving range of two over d2(2) for individual values.
+    #[default]
+    Ranges,
+    /// The pooled standard deviation of the subgroups over c4 (subgroups of 2 or more).
+    Pooled,
+}
+
 /// Choices beyond the model (T419).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CapOptions {
@@ -185,11 +195,13 @@ pub struct CapOptions {
     pub target: Option<f64>,
     /// The confidence level of the Pp and Ppk intervals (T425), 0.95 by default.
     pub confidence: f64,
+    /// The within standard deviation (T523).
+    pub within: WithinSigma,
 }
 
 impl Default for CapOptions {
     fn default() -> Self {
-        CapOptions { lambda: None, target: None, confidence: 0.95 }
+        CapOptions { lambda: None, target: None, confidence: 0.95, within: WithinSigma::Ranges }
     }
 }
 
@@ -253,7 +265,8 @@ pub struct Capability {
     /// The confidence interval of Ppk (T425).
     pub ppk_ci: (f64, f64),
     /// The degrees of freedom of the within sigma (T522; NaN for the lognormal and Weibull models): those of a
-    /// chi-square with the same relative variance (see [`within_df`]).
+    /// chi-square with the same relative variance (see [`within_df`]), or `sum (n_i - 1)` for the pooled deviation
+    /// (T523).
     pub within_df: f64,
     /// The confidence interval of Cp (T522; chi-square with [`Capability::within_df`] degrees of freedom).
     pub cp_ci: (f64, f64),
@@ -280,6 +293,8 @@ pub enum CapabilityError {
     BadConfidence,
     /// No Johnson transformation fits the values (T461).
     NoJohnson,
+    /// The pooled within deviation needs subgroups of 2 or more (T523).
+    PooledNeedsSubgroups,
 }
 
 impl std::fmt::Display for CapabilityError {
@@ -298,6 +313,9 @@ impl std::fmt::Display for CapabilityError {
             CapabilityError::BadConfidence => f.write_str("the confidence level must lie between 0 and 1"),
             CapabilityError::NoJohnson => {
                 f.write_str("no Johnson transformation fits these values (at least 8 distinct values are needed)")
+            }
+            CapabilityError::PooledNeedsSubgroups => {
+                f.write_str("the pooled within deviation needs subgroups of 2 or more values")
             }
         }
     }
@@ -415,6 +433,32 @@ pub fn within_sd(x: &[f64], n: usize) -> Option<f64> {
     Some(rbar / qc::d2(n.max(2))?)
 }
 
+/// The pooled within standard deviation (T523): the values cut into subgroups of `m` in row order (a short last one
+/// kept), `s_p = sqrt(sum over subgroups of sum (x - subgroup mean)^2 / d)` with `d = sum (n_i - 1)`, divided by
+/// `c4(d + 1)` so that it is unbiased for normal data. Returns the estimate and `d`; `None` when `d` is 0 or `m` is 1.
+pub fn pooled_sd(x: &[f64], m: usize) -> Option<(f64, f64)> {
+    if m < 2 {
+        return None;
+    }
+    let (mut ss, mut d) = (0.0, 0usize);
+    for g in x.chunks(m) {
+        let mean = g.iter().sum::<f64>() / g.len() as f64;
+        ss += g.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        d += g.len() - 1;
+    }
+    if d == 0 {
+        return None;
+    }
+    let df = d as f64;
+    Some(((ss / df).sqrt() / c4(df + 1.0), df))
+}
+
+/// The unbiasing constant c4 of a standard deviation from `n` values: `sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`.
+pub fn c4(n: f64) -> f64 {
+    use statrs::function::gamma::ln_gamma;
+    (2.0 / (n - 1.0)).sqrt() * (ln_gamma(n / 2.0) - ln_gamma((n - 1.0) / 2.0)).exp()
+}
+
 /// The degrees of freedom of the within sigma of `n` values (T522): `nu` such that the estimate's relative variance is
 /// that of a sample standard deviation with `nu` degrees of freedom, `Var(s_hat) / sigma^2 = 1 / (2 nu)`. For `k`
 /// complete subgroups of `m` the ranges are independent: `nu = k d2^2 / (2 d3^2)` (Patnaik; about Duncan's
@@ -471,6 +515,7 @@ fn normal_capability(
     observed: Ppm,
     target: Option<f64>,
     confidence: f64,
+    within: WithinSigma,
 ) -> Result<Capability, CapabilityError> {
     let n = x.len();
     let mean = x.iter().sum::<f64>() / n as f64;
@@ -479,7 +524,10 @@ fn normal_capability(
         return Err(CapabilityError::NoSpread);
     }
     let (lo, hi) = (lsl.unwrap_or(f64::NAN), usl.unwrap_or(f64::NAN));
-    let sd_within = within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?;
+    let (sd_within, pooled_df) = match within {
+        WithinSigma::Ranges => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
+        WithinSigma::Pooled => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
+    };
     if sd_within <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }
@@ -496,7 +544,7 @@ fn normal_capability(
     let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
     let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
     // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
-    let within_df = within_df(n, subgroup);
+    let within_df = if within == WithinSigma::Pooled { pooled_df } else { within_df(n, subgroup) };
     let cp_ci = chi_interval(cp, within_df, confidence);
     let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
         let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
@@ -572,6 +620,7 @@ pub fn capability_with(
 ) -> Result<Capability, CapabilityError> {
     let target = options.target.filter(|t| t.is_finite());
     let confidence = options.confidence;
+    let within = options.within;
     if !(confidence > 0.0 && confidence < 1.0) {
         return Err(CapabilityError::BadConfidence);
     }
@@ -608,7 +657,7 @@ pub fn capability_with(
     match model {
         CapModel::Normal => {
             let both = lsl.and(usl).and(target);
-            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence)
+            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence, within)
         }
         CapModel::BoxCox => {
             if x.iter().any(|v| *v <= 0.0) {
@@ -623,7 +672,7 @@ pub fn capability_with(
             let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence)?;
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
             c.params.push(lambda);
             c.lambda = lambda;
             Ok(c)
@@ -634,7 +683,7 @@ pub fn capability_with(
             let y: Vec<f64> = x.iter().map(|v| fit.transform(*v)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence)?;
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
             let code = match fit.family {
                 JohnsonFamily::Bounded => 0.0,
                 JohnsonFamily::Lognormal => 1.0,

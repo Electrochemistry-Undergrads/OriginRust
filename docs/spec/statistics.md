@@ -2467,6 +2467,12 @@ the left-censored times. A note counts the rows of each kind; percentiles and th
 against scipy (`tools/lifereg-interval-ref.py`, `crates/calc/tests/lifereg_interval_reference.rs`: 60 rows with
 exact, left-, interval- and right-censored windows and two covariates, three distributions): log-likelihood to 1e-8,
 coefficients and scale to 1e-6, standard errors 1e-4.
+
+**Text (factor) covariates** (T516; here and in Cox regression, section 52): a covariate column of text becomes one 0/1
+indicator column per level after the first (levels sorted, numbers by value), named `column: level` in the table, so
+each coefficient compares its level with the first; a missing cell leaves the row out, a column with one level or more
+than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
+fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

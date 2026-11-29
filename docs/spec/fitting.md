@@ -568,8 +568,16 @@ Sheaf's organizer (`dialogs/fit_organizer.rs`) is read-only over the built-in li
 Function Name, Category, Function Type Built-in, Function Model Explicit, Independent and Dependent
 Variables, Parameter Names, Function Form Expression, Function (the formula, or "computed by Sheaf" for the
 two the library computes in code), Peak Function (its category is Peak Functions) and Derived Parameters.
-Not done: File Name, Brief Description, References, the typeset Equation, Sample Curve, Hints, Parameter
-Settings, and Origin's New / Save of user functions (the Fitting Function Builder stays grey).
+
+**Sample Curve** opens a preview below the selected function's definition. Sheaf evaluates the
+built-in model with the same starting parameters and X range as Simulate Curve (13.1). The
+preview updates when another function is selected and leaves the project untouched. Origin
+shows a static illustration of the built-in function's shape in its lower preview panel.
+[OriginLab's Fitting Function Organizer guide](https://docs.originlab.com/origin-help/fitfunc-organizer/),
+[OriginLab's sample curve image FAQ](https://docs.originlab.com/quick-help/addsampleequationimage-for-udf/).
+
+File Name, Brief Description, References, the typeset Equation, Hints, Parameter Settings and
+New / Save of user functions in the Organizer remain open.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

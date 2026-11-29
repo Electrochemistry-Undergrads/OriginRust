@@ -198,6 +198,7 @@ pub use raster::{ColorDepth, RasterOptions, TiffCompression};
 pub use sheet::{
     SheetPages, render_sheet_emf_pages, render_sheet_pdf, render_sheet_raster, sheet_image_bytes, sheet_image_pdf,
     sheet_image_png, sheet_image_raster, sheet_image_size, sheet_image_svg, sheet_page_breaks, sheet_pages,
+    sheet_selection_image_bytes,
 };
 
 use sheaf_core::graph::ScaleKind;

@@ -1313,6 +1313,16 @@ implements the two file types documented by [Origin's expWks reference](https://
 Remaining export types are AI, CGM, DXF and WMF. Multi-sheet export and size,
 depth, quality, compression and overwrite controls are also open.
 
+### 13k.3 Export area (2026-11-29)
+
+**Export Area** starts at **Whole**. **Selection** exports the data cells selected when the
+dialog opened. The image shows the visible cells in worksheet order, including nonadjacent
+column selections, with their source formatting. Both areas support the same raster and
+vector formats. Origin documents Whole, Selection and Visible. Sheaf's selection layout uses
+the existing worksheet print metrics. Visible area and the effect of Origin's
+Begin/End settings remain open.
+[OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
+
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 
 File > Import > Re-Import Directly (Ctrl+4) and Re-Import... (workbook File menu; a graph's has none) are

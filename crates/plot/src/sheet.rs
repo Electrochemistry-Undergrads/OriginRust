@@ -8,11 +8,11 @@ use crate::{PlotError, Raster, Rect, emf, multipage, raster, svg};
 use sheaf_core::Color;
 use sheaf_core::graph::Font;
 use sheaf_core::page_setup::PageSetup;
-use sheaf_core::sheet_print::{Align, PrintOp, PrintStyle, SheetTable, print_area};
+use sheaf_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
 use sheaf_core::worksheet::Worksheet;
 
 mod image_formats;
-pub use image_formats::sheet_image_bytes;
+pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
 
 const FAMILY: &str = "Arial";
 
@@ -221,7 +221,7 @@ pub fn render_sheet_raster(
 /// without the column heads, the row numbers or grid lines, one picture for the whole sheet. Built from
 /// the printed table (one page holding every row and column) with those parts left out.
 pub fn sheet_image_svg(sheet: &Worksheet) -> Result<String, PlotError> {
-    Ok(svg::write_svg(&sheet_image_scene(sheet)?))
+    Ok(svg::write_svg(&sheet_image_scene(sheet, None)?))
 }
 
 /// The worksheet image as pixels, `pixels_per_point` 1 = 72 dpi (a layout page's worksheet item).
@@ -231,24 +231,37 @@ pub fn sheet_image_raster(sheet: &Worksheet, pixels_per_point: f64) -> Result<Ra
 
 /// The worksheet image's size in points.
 pub fn sheet_image_size(sheet: &Worksheet) -> Result<(f64, f64), PlotError> {
-    let s = sheet_image_scene(sheet)?;
+    let s = sheet_image_scene(sheet, None)?;
     Ok((s.width, s.height))
 }
 
-fn sheet_image_scene(sheet: &Worksheet) -> Result<Scene, PlotError> {
+fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>) -> Result<Scene, PlotError> {
     let fonts = SystemFonts::shared();
     let style = PrintStyle::default();
-    let table = SheetTable::with_image_metrics(sheet, style, &worksheet_line_height);
-    let pages = table.pages(1.0e9, 1.0e9);
-    let slot = pages.first().ok_or_else(|| PlotError::Size("the sheet has nothing to draw".into()))?;
+    let table = match selection {
+        Some(area) => SheetTable::with_selected_image_metrics(sheet, style, &worksheet_line_height, area),
+        None => SheetTable::with_image_metrics(sheet, style, &worksheet_line_height),
+    };
+    if selection.is_some() && (table.column_count() == 0 || table.row_count() == 0) {
+        return Err(PlotError::Size("the selection has no visible data cells".into()));
+    }
+    let slot = if selection.is_some() {
+        sheaf_core::sheet_print::PageSlot { number: 1, rows: 0..table.row_count(), cols: 0..table.column_count() }
+    } else {
+        table
+            .pages(1.0e9, 1.0e9)
+            .into_iter()
+            .next()
+            .ok_or_else(|| PlotError::Size("the sheet has nothing to draw".into()))?
+    };
     let (dx, dy) = table.heading_extent();
-    let fixed_rows = sheet.view.cell_measurements.row_height.is_some();
+    let full_rows = selection.is_some() || sheet.view.cell_measurements.row_height.is_some();
     let mut ops = Vec::new();
     let (mut w, mut h) = (0.0_f64, 0.0_f64);
-    for op in table.draw_page(slot, 1) {
+    for op in table.draw_page(&slot, 1) {
         match op {
             PrintOp::Line { y2, .. } => {
-                if fixed_rows {
+                if full_rows {
                     h = h.max(y2 - dy);
                 }
             }
@@ -273,8 +286,11 @@ fn sheet_image_scene(sheet: &Worksheet) -> Result<Scene, PlotError> {
 
 /// The worksheet image as PNG at `dpi` (the resolution is recorded in the file).
 pub fn sheet_image_png(sheet: &Worksheet, dpi: f64) -> Result<Vec<u8>, PlotError> {
-    let svg = sheet_image_svg(sheet)?;
-    let r = raster::rasterise(&svg, dpi / 72.0, SystemFonts::shared())?;
+    sheet_png_from_svg(&sheet_image_svg(sheet)?, dpi)
+}
+
+fn sheet_png_from_svg(svg: &str, dpi: f64) -> Result<Vec<u8>, PlotError> {
+    let r = raster::rasterise(svg, dpi / 72.0, SystemFonts::shared())?;
     raster::encode_png(&r, dpi)
 }
 

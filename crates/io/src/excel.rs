@@ -20,7 +20,6 @@ use calamine::{Cell, Data, Range, Reader, SheetType, SheetVisible, Sheets, Style
 use dates::{Converted, DateKind};
 use sheaf_core::datetime::{self, DateOrder, DatePattern, TimePattern};
 use sheaf_core::format::NumberFormat;
-use sheaf_core::worksheet::ImportSource;
 use sheaf_core::{ColumnData, WindowId, Workbook, Worksheet};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -579,7 +578,7 @@ fn read_workbook_unguarded(path: &Path, opts: &ExcelOptions) -> Result<ExcelImpo
         workbook.long_name = file_name;
     }
     workbook.sheets = sheets;
-    workbook.source = Some(ImportSource { path: path.display().to_string(), importer: "excel".to_string() });
+    workbook.source = Some(crate::source_with_options(path.display().to_string(), "excel", opts)?);
     Ok(ExcelImport { workbook, sheets: reports, warnings })
 }
 

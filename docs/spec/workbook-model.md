@@ -1317,13 +1317,18 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - The book kept its three columns: the file's fourth column was **not** added.
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
-Sheaf (`Project::replace_book_data`, app `reimport_book`): the book's source file (`Workbook::source`,
-importer ascii, chi or excel) is read again with that importer's default options (Origin reuses the
-import settings; Sheaf does not store them yet) and each column takes the new values and the labels the
-file gives, keeping its id, so graphs keep plotting it; extra columns of the file are reported and not
-added; a column the file no longer has is emptied (not measured). One undo step ("Re-import"). Re-Import...
-picks a file (starting at the source) and reads it the same way. A book made in Sheaf or opened from a
-project has no source and the items are refused. Not done: the stored import options, Selected Range Only.
+Sheaf replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
+continue to use them. The status line reports extra file columns and existing columns emptied when
+the file grows narrower. The whole operation is one undo step ("Re-import").
+
+Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
+the workbook source in `.sheaf`. Re-Import Directly and Auto Refresh reuse them, and older sources
+use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
+same settings to the chosen file. Origin documents reuse of saved options and an option-editing
+dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
+
+Both commands require an imported source. Editing the reader settings during Re-Import... and
+Selected Range Only for structure-only imports remain open.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

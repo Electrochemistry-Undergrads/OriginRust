@@ -150,7 +150,7 @@ pub fn read_rpc3(bytes: &[u8], file_name: &str) -> Result<Rpc3Import, IoError> {
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = vec![sheet];
-    workbook.source = Some(ImportSource { path: file_name.to_string(), importer: "rpc3".to_string() });
+    workbook.source = Some(ImportSource::new(file_name, "rpc3"));
     Ok(Rpc3Import { workbook, header, warnings })
 }
 

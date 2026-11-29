@@ -326,7 +326,7 @@ pub fn read_pzfx(text: &str, file_name: &str) -> Result<PzfxImport, IoError> {
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = sheets;
-    workbook.source = Some(ImportSource { path: file_name.to_string(), importer: "prism".to_string() });
+    workbook.source = Some(ImportSource::new(file_name, "prism"));
     Ok(PzfxImport { workbook, tables, warnings })
 }
 

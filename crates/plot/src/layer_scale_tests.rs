@@ -122,6 +122,31 @@ fn two_scales_stand_side_by_side() {
 }
 
 #[test]
+fn manual_scale_bounds_follow_the_layer_frame_without_shifting_its_side_slots() {
+    let (mut p, g) = graph(true, true);
+    add(&mut p, g, LayerScaleKind::Color);
+    add(&mut p, g, LayerScaleKind::Bubble);
+    let original_frame = frame(&p, g);
+    let positions = [(0.2, 0.05), (0.65, 0.3)];
+    for (scale, position) in p.graph_mut(g).unwrap().layers[0].scales.iter_mut().zip(positions) {
+        scale.position = Some(position);
+    }
+    assert_eq!(frame(&p, g), original_frame);
+    let check_anchor = |p: &Project, index, (x, y): (f64, f64)| {
+        let f = frame(p, g);
+        let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+        let scale = scene.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Scale(index)).unwrap();
+        assert!((scale.bounds.x - f.x - x * f.w).abs() < 0.002);
+        assert!((scale.bounds.y - f.y - y * f.h).abs() < 0.002);
+    };
+    for (index, position) in positions.into_iter().enumerate() {
+        check_anchor(&p, index, position);
+    }
+    p.graph_mut(g).unwrap().layers[0].scales.remove(0);
+    check_anchor(&p, 0, positions[1]);
+}
+
+#[test]
 fn a_click_on_the_scale_picks_it() {
     let (mut p, g) = graph(true, false);
     add(&mut p, g, LayerScaleKind::Color);

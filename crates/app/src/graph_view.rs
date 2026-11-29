@@ -277,6 +277,8 @@ pub struct GraphUi {
     title_drag: Option<TitleDrag>,
     /// A straight line being moved across its axis (T67).
     straight_line_drag: Option<StraightLineDrag>,
+    /// A color or bubble scale being moved (T80).
+    scale_drag: Option<ScaleDrag>,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -323,6 +325,16 @@ impl StraightLineDrag {
             self.shift = if line.vertical { (moved * f.w, 0.0) } else { (0.0, -moved * f.h) };
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct ScaleDrag {
+    layer: usize,
+    scale: usize,
+    revision: u64,
+    press: (f64, f64),
+    bounds: sheaf_plot::Rect,
+    shift: (f64, f64),
 }
 
 /// Handle coordinates identify which stored x and y each corner changes.
@@ -474,6 +486,7 @@ impl GraphUi {
         self.legend_drag = None;
         self.title_drag = None;
         self.straight_line_drag = None;
+        self.scale_drag = None;
     }
 
     /// Layers with an index-based shape selection, context menu or drag.
@@ -910,12 +923,14 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let moved_title = state.title_drag.filter(|d| kind == title_kind(d.y) && layer == d.layer);
         let moved_line =
             state.straight_line_drag.filter(|d| kind == ObjectKind::StraightLine(d.line) && layer == d.layer);
+        let moved_scale = state.scale_drag.filter(|d| kind == ObjectKind::Scale(d.scale) && layer == d.layer);
         let shift = moved
             .map(|d| d.delta)
             .or(moved_legend.map(|d| d.delta))
             .or(moved_title.map(|d| d.delta))
             .or(moved_shape.map(|d| d.delta))
             .or(moved_line.map(|d| d.shift))
+            .or(moved_scale.map(|d| d.shift))
             .or(state.multi_drag)
             .unwrap_or((0.0, 0.0));
         if let ObjectKind::Shape(index) = kind {
@@ -1452,12 +1467,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     }
 
-    let move_line = state.tool() == GraphTool::Pointer
+    let move_overlay = state.tool() == GraphTool::Pointer
         && state.resize_drag.is_none()
         && !state.cancelled_shape_gesture
         && !zoom_took_input
         && !ui.input(|i| i.key_pressed(egui::Key::Escape));
-    if move_line
+    if move_overlay
         && response.drag_started_by(egui::PointerButton::Primary)
         && let Some(pos) = ui.input(|i| i.pointer.press_origin())
         && let Hit::Object { layer, kind: ObjectKind::StraightLine(line) } = pick(pos)
@@ -1478,7 +1493,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         actions.push(Action::ActivateLayer { graph: graph_id, layer });
     }
     if let Some(mut d) = state.straight_line_drag.take()
-        && move_line
+        && move_overlay
         && d.revision == doc.revision()
         && let Some(s) = graph.layers.get(d.layer).and_then(|l| l.straight_lines.get(d.line))
         && let Some(geom) = t.geometry.get(d.layer)
@@ -1498,6 +1513,56 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             }
         } else if ui.input(|i| i.pointer.primary_down()) {
             state.straight_line_drag = Some(d);
+        }
+    }
+
+    if move_overlay
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::Scale(scale) } = pick(pos)
+        && let Some(object) = t
+            .scene
+            .layers
+            .iter()
+            .flat_map(|l| &l.objects)
+            .find(|o| o.layer == layer && o.kind == ObjectKind::Scale(scale))
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::Scale(scale)));
+        state.scale_drag = Some(ScaleDrag {
+            layer,
+            scale,
+            revision: doc.revision(),
+            press: to_page(pos),
+            bounds: object.bounds,
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.scale_drag.take()
+        && move_overlay
+        && d.revision == doc.revision()
+        && let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
+    {
+        let b = d.bounds;
+        if let Some(pos) = response.interact_pointer_pos() {
+            let at = to_page(pos);
+            let x = (b.x + (at.0 - d.press.0)).clamp(0.0, (t.scene.width - b.w).max(0.0));
+            let y = (b.y + (at.1 - d.press.1)).clamp(0.0, (t.scene.height - b.h).max(0.0));
+            d.shift = (x - b.x, y - b.y);
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            if d.shift != (0.0, 0.0) {
+                actions.push(Action::MoveLayerScale {
+                    graph: graph_id,
+                    layer: d.layer,
+                    scale: d.scale,
+                    revision: d.revision,
+                    position: ((b.x + d.shift.0 - f.x) / f.w, (b.y + d.shift.1 - f.y) / f.h),
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.scale_drag = Some(d);
         }
     }
 

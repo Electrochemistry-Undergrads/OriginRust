@@ -1,17 +1,39 @@
 //! Worksheet export uses the same raster and vector writers as graph export.
-use crate::{PlotError, RasterOptions, SystemFonts, emf, eps, psd, raster};
+use crate::{PlotError, RasterOptions, SystemFonts, emf, eps, psd, raster, svg};
 use sheaf_core::Worksheet;
+use sheaf_core::sheet_print::SheetImageSelection;
 
 /// The worksheet picture in a lowercase extension (without a dot), at `dpi` for raster formats.
 /// EPS and EMF use the worksheet scene at its original size. Additional rasters use
 /// the graph encoder defaults.
 pub fn sheet_image_bytes(sheet: &Worksheet, ext: &str, dpi: f64) -> Result<Vec<u8>, PlotError> {
+    image_bytes(sheet, None, ext, dpi)
+}
+
+/// A picture of the selected data cells, using the same encoders as the whole worksheet.
+pub fn sheet_selection_image_bytes(
+    sheet: &Worksheet,
+    selection: &SheetImageSelection,
+    ext: &str,
+    dpi: f64,
+) -> Result<Vec<u8>, PlotError> {
+    image_bytes(sheet, Some(selection), ext, dpi)
+}
+
+fn image_bytes(
+    sheet: &Worksheet,
+    selection: Option<&SheetImageSelection>,
+    ext: &str,
+    dpi: f64,
+) -> Result<Vec<u8>, PlotError> {
+    let scene = || super::sheet_image_scene(sheet, selection);
+    let svg = || scene().map(|scene| svg::write_svg(&scene));
     match ext {
-        "png" => super::sheet_image_png(sheet, dpi),
-        "pdf" => super::sheet_image_pdf(sheet),
-        "svg" => super::sheet_image_svg(sheet).map(String::into_bytes),
-        "eps" => Ok(eps::write_eps(&super::sheet_image_scene(sheet)?, 1.0).bytes),
-        "emf" => Ok(emf::write_emf(&super::sheet_image_scene(sheet)?, 1.0, SystemFonts::shared())),
+        "png" => super::sheet_png_from_svg(&svg()?, dpi),
+        "pdf" => raster::to_pdf(&svg()?, SystemFonts::shared()),
+        "svg" => svg().map(String::into_bytes),
+        "eps" => Ok(eps::write_eps(&scene()?, 1.0).bytes),
+        "emf" => Ok(emf::write_emf(&scene()?, 1.0, SystemFonts::shared())),
         e if raster::is_raster_ext(e) => {
             let max_side = match e {
                 "psd" => Some(psd::MAX_DIMENSION),
@@ -20,7 +42,7 @@ pub fn sheet_image_bytes(sheet: &Worksheet, ext: &str, dpi: f64) -> Result<Vec<u
                 "pcx" => Some(u32::from(u16::MAX - 1)),
                 _ => None,
             };
-            let svg = super::sheet_image_svg(sheet)?;
+            let svg = svg()?;
             let image = raster::rasterise_with_limit(&svg, dpi / 72.0, SystemFonts::shared(), max_side)?;
             raster::encode_raster(&image, e, dpi, &RasterOptions::default())
         }
@@ -141,6 +163,52 @@ mod tests {
             super::super::sheet_image_svg(&sheet).unwrap().as_bytes()
         );
         assert!(sheet_image_bytes(&sheet, "pdf", 0.).unwrap().starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn selected_worksheet_image_uses_visible_styled_cells_at_their_original_positions() {
+        use sheaf_core::Color;
+        use sheaf_core::cellformat::{CellFormat, FormatTarget};
+        use sheaf_core::rowfilter::RowFilter;
+
+        let mut sheet = sheet();
+        sheet.columns[0].data = ColumnData::numeric(vec![10.0, 20.0, 30.0]);
+        let mut hidden = Column::new(ColumnId(2), "B", Designation::Y, ColumnData::numeric(vec![40.0, 50.0, 60.0]));
+        hidden.hidden = true;
+        sheet.columns.push(hidden);
+        sheet.columns.push(Column::new(ColumnId(3), "C", Designation::Y, ColumnData::numeric(vec![70.0, 80.0, 90.0])));
+        sheet.columns.push(Column::new(
+            ColumnId(4),
+            "D",
+            Designation::Y,
+            ColumnData::numeric(vec![100.0, 110.0, 120.0]),
+        ));
+        sheet.apply_cell_format(
+            FormatTarget::cells(vec![ColumnId(1)], 2, Some(2)),
+            CellFormat { text_color: Some(Color::RED), ..Default::default() },
+        );
+        sheet.filter = Some(RowFilter { condition: "test".into(), enabled: true, keep: vec![true, false, true] });
+        let selection = SheetImageSelection { columns: [ColumnId(1), ColumnId(2), ColumnId(4)].into(), rows: 1..3 };
+        let svg = String::from_utf8(sheet_selection_image_bytes(&sheet, &selection, "svg", 96.0).unwrap()).unwrap();
+        assert!(
+            svg.lines().any(|line| line.to_ascii_lowercase().contains("#ff0000") && line.contains(">30</text>")),
+            "{svg}"
+        );
+        assert!(svg.contains(">120</text>"));
+        for omitted in [">20</text>", ">60</text>", ">90</text>", ">Current</text>"] {
+            assert!(!svg.contains(omitted), "{omitted}");
+        }
+        let png = sheet_selection_image_bytes(&sheet, &selection, "png", 96.0).unwrap();
+        let whole = sheet_image_bytes(&sheet, "png", 96.0).unwrap();
+        let extent = |png| {
+            let decoder = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+            (decoder.info().width, decoder.info().height)
+        };
+        let (width, height) = extent(png);
+        let (whole_width, whole_height) = extent(whole);
+        assert!(width < whole_width && height < whole_height);
+        let filtered = SheetImageSelection { rows: 1..2, ..selection };
+        assert!(sheet_selection_image_bytes(&sheet, &filtered, "png", 96.0).is_err());
     }
 
     #[test]

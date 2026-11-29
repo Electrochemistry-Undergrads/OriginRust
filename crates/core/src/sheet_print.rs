@@ -9,8 +9,10 @@ use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
 use crate::color::Color;
 use crate::column::{Column, DEFAULT_WIDTH, Designation};
 use crate::condformat::CellStyles;
+use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
 use crate::worksheet::Worksheet;
+use std::collections::HashSet;
 use std::ops::Range;
 
 mod row_heights;
@@ -106,6 +108,12 @@ pub fn head_name(sheet: &Worksheet, position: usize) -> String {
     }
 }
 
+/// Selected data cells for a worksheet picture, in original worksheet coordinates.
+pub struct SheetImageSelection {
+    pub columns: HashSet<ColumnId>,
+    pub rows: Range<usize>,
+}
+
 /// What a worksheet prints: its visible columns and the rows its filter lets show, with the label
 /// rows that have any text. Borrowed from the sheet; cell texts are made as pages are drawn.
 #[derive(Clone, Debug)]
@@ -139,7 +147,7 @@ impl<'a> SheetTable<'a> {
         style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
     ) -> Self {
-        Self::build(sheet, style, line_height, true)
+        Self::build(sheet, style, line_height, true, None)
     }
 
     /// Measure the data and label cells for a worksheet image, which omits the headings.
@@ -148,7 +156,17 @@ impl<'a> SheetTable<'a> {
         style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
     ) -> Self {
-        Self::build(sheet, style, line_height, false)
+        Self::build(sheet, style, line_height, false, None)
+    }
+
+    /// Measure only visible data cells in the supplied selection, using their original styles.
+    pub fn with_selected_image_metrics(
+        sheet: &'a Worksheet,
+        style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+        selection: &SheetImageSelection,
+    ) -> Self {
+        Self::build(sheet, style, line_height, false, Some(selection))
     }
 
     fn build(
@@ -156,6 +174,7 @@ impl<'a> SheetTable<'a> {
         mut style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
         heading_formats: bool,
+        selection: Option<&SheetImageSelection>,
     ) -> Self {
         let measurements = sheet.view.cell_measurements;
         let uniform_height = sheet
@@ -168,12 +187,24 @@ impl<'a> SheetTable<'a> {
         style.row_h *= scale;
         style.rownum_w *= scale;
         style.default_col_w *= scale;
-        let cols: Vec<usize> = (0..sheet.columns.len()).filter(|&i| !sheet.columns[i].hidden).collect();
+        let cols: Vec<usize> = sheet
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, column)| !column.hidden && selection.is_none_or(|area| area.columns.contains(&column.id)))
+            .map(|(i, _)| i)
+            .collect();
         let n = sheet.row_count();
-        let rows = sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect());
-        let mut labels = vec![LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula];
-        labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
-        labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        let rows = match selection {
+            Some(area) => (area.rows.start..area.rows.end.min(n)).filter(|&row| sheet.row_shown(row)).collect(),
+            None => sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect()),
+        };
+        let mut labels = Vec::new();
+        if selection.is_none() {
+            labels.extend([LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula]);
+            labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
+            labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        }
         let formats = sheet.format_index();
         let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
         let height = |st: ResolvedStyle<'_>| {

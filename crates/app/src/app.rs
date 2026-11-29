@@ -100,6 +100,7 @@ use crate::dialogs::text_object::TextDialog;
 use crate::dialogs::trendline::{Outcome as TrendlineOutcome, TrendlineDialog};
 use crate::dialogs::worksheet_color::WorksheetColorDialog;
 use crate::dialogs::worksheet_fonts::WorksheetFontsDialog;
+use crate::dialogs::worksheet_image::WorksheetImageDialog;
 use crate::graph_scale::{self, ScaleTool};
 use crate::graph_view::{self, GraphUi};
 use crate::grid::{self, BookUi, Sel};
@@ -307,6 +308,7 @@ pub struct SheafApp {
     anchor_graph: Option<WindowId>,
     export: Option<ExportDialog>,
     export_sheet: Option<SheetExportDialog>,
+    export_sheet_image: Option<WorksheetImageDialog>,
     export_excel: Option<ExcelExportDialog>,
     page_setup: Option<PageSetupDialog>,
     print_preview: Option<PrintPreview>,
@@ -542,6 +544,7 @@ impl SheafApp {
             anchor_graph: None,
             export: None,
             export_sheet: None,
+            export_sheet_image: None,
             export_excel: None,
             page_setup: None,
             print_preview: None,
@@ -1134,6 +1137,7 @@ impl SheafApp {
         self.set_values = None;
         self.export = None;
         self.export_sheet = None;
+        self.export_sheet_image = None;
         self.export_excel = None;
         self.page_setup = None;
         self.print_preview = None;
@@ -2566,7 +2570,12 @@ impl SheafApp {
                     self.say("Every column already uses all its rows");
                 }
             }
-            Action::ExportWorksheetImage(book) => self.export_worksheet_image(book),
+            Action::ExportWorksheetImage(book) => {
+                if let Some(workbook) = self.doc.project().workbook(book) {
+                    self.export_sheet_image =
+                        Some(WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder()));
+                }
+            }
             Action::Reimport { book, choose } => self.reimport(book, choose),
             Action::AutoRefresh { book } => {
                 self.auto_refresh =
@@ -7581,36 +7590,6 @@ impl SheafApp {
         }
     }
 
-    /// File > Export > Worksheet as Image (T97): the active sheet in the supported image formats.
-    fn export_worksheet_image(&mut self, book: WindowId) {
-        let Some(b) = self.doc.project().workbook(book) else { return };
-        let sheet = b.sheet();
-        let stem = if b.long_name.is_empty() { b.name.clone() } else { b.long_name.clone() };
-        let mut chooser = rfd::FileDialog::new()
-            .set_title("Export worksheet as image")
-            .add_filter("PNG image", &["png"])
-            .add_filter("JPEG image", &["jpg", "jpeg"])
-            .add_filter("TIFF image", &["tif", "tiff"])
-            .add_filter("Windows bitmap", &["bmp"])
-            .add_filter("GIF image", &["gif"])
-            .add_filter("Targa image", &["tga"])
-            .add_filter("PCX image", &["pcx"])
-            .add_filter("Photoshop document", &["psd"])
-            .add_filter("PDF", &["pdf"])
-            .add_filter("SVG", &["svg"])
-            .add_filter("Encapsulated PostScript", &["eps"])
-            .add_filter("Enhanced Metafile", &["emf"])
-            .set_file_name(format!("{stem}_{}.png", sheet.name));
-        if let Some(dir) = self.folder() {
-            chooser = chooser.set_directory(dir);
-        }
-        let Some(path) = chooser.save_file() else { return };
-        match write_worksheet_image(sheet, &path) {
-            Ok(path) => self.say(format!("Exported the sheet to {}", path.display())),
-            Err(e) => self.message = Some(("Could not export the sheet".to_string(), e)),
-        }
-    }
-
     fn export_data(&mut self, book: WindowId) {
         if self.doc.project().workbook(book).is_some() {
             // T247: the active sheet's selection, for Selected cells only.
@@ -8017,6 +7996,7 @@ impl SheafApp {
             || self.range_pick.is_some()
             || self.export.is_some()
             || self.export_sheet.is_some()
+            || self.export_sheet_image.is_some()
             || self.export_excel.is_some()
             || self.page_setup.is_some()
             || self.print_preview.is_some()
@@ -8798,6 +8778,17 @@ impl SheafApp {
                 }
                 ExportOutcome::Applied(_) => {}
                 ExportOutcome::Failed(e) => self.message = Some(("Could not export the worksheet".to_string(), e)),
+            }
+        }
+        if let Some(dialog) = &mut self.export_sheet_image {
+            match dialog.show(ctx, &self.doc) {
+                ExportOutcome::Open | ExportOutcome::Applied(_) => {}
+                ExportOutcome::Closed => self.export_sheet_image = None,
+                ExportOutcome::Saved(path) | ExportOutcome::SavedWithNotes(path, _) => {
+                    self.export_sheet_image = None;
+                    self.say(format!("Exported the sheet to {}", path.display()));
+                }
+                ExportOutcome::Failed(error) => self.message = Some(("Could not export the sheet".into(), error)),
             }
         }
         if let Some(d) = &mut self.export_excel {
@@ -10222,20 +10213,6 @@ pub(crate) fn reimport_book(
         Ok::<_, sheaf_core::project::ProjectError>(r)
     })
     .map_err(|e| e.to_string())
-}
-
-/// Writes the worksheet picture of File > Export > Worksheet as Image to `path`, the kind chosen by
-/// its extension (PNG at 300 dpi when there is none). Returns the path written.
-pub(crate) fn write_worksheet_image(sheet: &sheaf_core::Worksheet, path: &Path) -> Result<PathBuf, String> {
-    let mut path = path.to_path_buf();
-    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if ext.is_none() {
-        path.set_extension("png");
-    }
-    let bytes =
-        sheaf_plot::sheet_image_bytes(sheet, ext.as_deref().unwrap_or("png"), 300.0).map_err(|e| e.to_string())?;
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
 }
 
 #[cfg(test)]

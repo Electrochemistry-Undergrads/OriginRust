@@ -197,11 +197,14 @@ pub struct CapOptions {
     pub confidence: f64,
     /// The within standard deviation (T523).
     pub within: WithinSigma,
+    /// Lower confidence bounds only (T525): each interval's lower end is the one-sided bound at the level (the lower
+    /// end of the two-sided interval at `2 confidence - 1`), the upper end NaN. Needs a level above 0.5.
+    pub one_sided: bool,
 }
 
 impl Default for CapOptions {
     fn default() -> Self {
-        CapOptions { lambda: None, target: None, confidence: 0.95, within: WithinSigma::Ranges }
+        CapOptions { lambda: None, target: None, confidence: 0.95, within: WithinSigma::Ranges, one_sided: false }
     }
 }
 
@@ -289,7 +292,7 @@ pub enum CapabilityError {
     NotPositive,
     /// A given Box-Cox lambda that is not a finite number.
     BadLambda,
-    /// A confidence level outside (0, 1).
+    /// A confidence level outside (0, 1), or not above 0.5 for one-sided bounds.
     BadConfidence,
     /// No Johnson transformation fits the values (T461).
     NoJohnson,
@@ -310,7 +313,9 @@ impl std::fmt::Display for CapabilityError {
             CapabilityError::NoFit(e) => write!(f, "the distribution could not be fitted: {e}"),
             CapabilityError::NotPositive => f.write_str("the Box-Cox transformation needs every value above 0"),
             CapabilityError::BadLambda => f.write_str("the Box-Cox lambda must be a number"),
-            CapabilityError::BadConfidence => f.write_str("the confidence level must lie between 0 and 1"),
+            CapabilityError::BadConfidence => {
+                f.write_str("the confidence level must lie between 0 and 1 (above 0.5 for one-sided bounds)")
+            }
             CapabilityError::NoJohnson => {
                 f.write_str("no Johnson transformation fits these values (at least 8 distinct values are needed)")
             }
@@ -611,6 +616,30 @@ fn min_of(a: f64, b: f64) -> f64 {
 
 /// [`capability`] with a Box-Cox lambda and a Cpm target (T419).
 pub fn capability_with(
+    values: &[f64],
+    lsl: Option<f64>,
+    usl: Option<f64>,
+    subgroup: usize,
+    model: CapModel,
+    options: CapOptions,
+) -> Result<Capability, CapabilityError> {
+    if !options.one_sided {
+        return capability_two_sided(values, lsl, usl, subgroup, model, options);
+    }
+    // One-sided lower bounds at 1 - a are the lower ends of the two-sided intervals at 1 - 2a (T525).
+    if !(options.confidence > 0.5 && options.confidence < 1.0) {
+        return Err(CapabilityError::BadConfidence);
+    }
+    let two = CapOptions { confidence: 2.0 * options.confidence - 1.0, ..options };
+    let mut c = capability_two_sided(values, lsl, usl, subgroup, model, two)?;
+    for ci in [&mut c.pp_ci, &mut c.ppk_ci, &mut c.cp_ci, &mut c.cpk_ci, &mut c.cpm_ci] {
+        ci.1 = f64::NAN;
+    }
+    Ok(c)
+}
+
+/// [`capability_with`] with two-sided intervals.
+fn capability_two_sided(
     values: &[f64],
     lsl: Option<f64>,
     usl: Option<f64>,

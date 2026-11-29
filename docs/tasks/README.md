@@ -65,24 +65,24 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | Brief | Wave | Size | Scope and dependency |
 |---|---|---|---|
 | [T58](T58-graph-text-formatting.md) | 1, P0 | L | Renderer and graph Format toolbar/shared dispatch published in slices; selected-object font toolbar has all 24 Classic and custom RGB colours, and shared label/title/legend selection editor has installed-family/paired-script insertion plus all 24 Classic and custom RGB colours; documented prime escapes render through the shared text path (7.11); graph font/fill/line and shared text-editor Custom RGB wells share a private profile pool with worksheet controls (7.12); remaining native measurements, special escape aliases and named/project palettes stay open |
-| [T59](T59-worksheet-cell-formatting.md) | 1, P0 | L | Cell fonts, styles and colours, shared RGB wells, and Worksheet Properties fonts for Standard, Data, Column Labels, Long Name, Units, Comments, Column Header, Row Header and F(x)=. Text and fill colours cover Data, column labels and both headings. Standard sets data and label text and data fill. Data has Show Missing as Blank, View shares the worksheet corner switches, and Size sets row and column counts, header and body measurements, and the top gap (GUI 3). Left: other controls and vertical alignment pending a supported worksheet route. Worksheet text controls are B5 |
+| [T59](T59-worksheet-cell-formatting.md) | 1, P0 | L | Cell fonts, styles and colours, shared RGB wells, and Worksheet Properties fonts for Standard, Data, Column Labels, Long Name, Units, Comments, Column Header, Row Header and F(x)=. Text and fill colours cover Data, column labels and both headings. Standard sets data and label text and data fill. Data has Show Missing as Blank, View shares the worksheet corner switches, and Size sets row and column counts, header and body measurements, and the top gap. Miscellaneous has Auto Add Rows and Fit Sheet to Window (GUI 3). Left: other controls and vertical alignment pending a supported worksheet route. Worksheet text controls are B5 |
 | [T60](T60-merge-graphs-layer-management.md) | 2, P0 | L | Merge Graph Windows (dialog, CLI and MCP, manual/Auto preview, source filters and grouping, panel labels and letter/number/Roman enumeration, source graph names, extra grid layers, Common Scale), Layer Management (Arrange with Common Scale and extra grid layers, Size/Position, Link, Axes with independent facing-edge controls, Display colors, border dimensions, page Drawing Order and Scale Elements), Fit Page to Layers |
 | [T61](T61-layers-and-multi-y.md) | 2, P0 | L | Nine Add Layer kinds, insets, Delete Layer, Layer Properties, displaced Y axes and Move to Layer, 3Ys/4Ys templates and Multiple Y Axes (graphing 21). Hide Layer and Hide Other Layers (21.13–14), New Layer (Axes) preset dialog (21.15), layer-icon switches (21.16) and Layer Management Add with scale selection and linked parent (21.17). User Defined, Auto Offset and Custom Formula endpoint links in New Layer (Axes) (21.15). Stock multi-Y legend spacing and membership (21.12). Custom Formula and Discrete scales in Layer Management Add (21.17). Done 2026-11-24 |
 | [T62](T62-stack-offset-leftovers.md) | 2, P0 | M | Done 2026-11-15 (unmeasured Sheaf rules, graphing 13.15-13.17): Offset Grouped Data menu with Cumulative, Stacked Histograms, waterfall Y/Z colour mapping |
 | [T63](T63-greyed-items-with-code-2.md) | 3, parallel | M | Existing-feature wiring. F/G/J wired, H, A, B, I and K wired 2026-11-19 (workbook-model 13c, graphing "Step and spline line plots"). Group E wired by T182, with Origin 2016 differences measured (graphing 9.7a). C referred to B8/T14, D to B14 |
 | [T65](T65-graph-view-zoom-pan.md) | 4 (B1), P1 | M | Zoom In mode, Zoom Out, Whole Page and Zoom-Panning tool landed 2026-11-15; Standard toolbar zoom combo added 2026-11-18 (Scale In/Out and Zoom All: T69) |
-| [T66](T66-graph-view-modes.md) | 4 (B1), P1 | M | Partly done: four view modes, Layer Icons, Active Layer Only, Labels, Data, Active Layer Indicator, Frame and Full Screen (graphing 22). Four Show items and Show Data Info remain |
-| [T67](T67-add-straight-line.md) | 4 (B3), P1 | M | Done 2026-11-15: Add Straight Line (Origin's addline), dialog, CLI --vline/--hline; left: dragging (Moveable) |
+| [T66](T66-graph-view-modes.md) | 4 (B1), P1 | M | Done: four view modes, Show switches, the floating Data Info report and Full Screen (graphing 22) |
+| [T67](T67-add-straight-line.md) | 4 (B3), P1 | M | Add Straight Line (Origin's addline), dialog, CLI --vline/--hline; Moveable dragging with Undo added 2026-11-28 (graphing 17.7). Automatic label rounding remains open. |
 | [T70](T70-axis-center-fit-page-to-printer.md) | 4 (B3), P1 | S | Done 2026-11-15: axis Center, Fit Page To Printer, Format > Fit Page To Layers... opens its window |
 | [T71](T71-point-segments.md) | 4 (B4), P1 | S | Done 2026-11-15: Plot > Line + Symbol > 2 and 3 Point Segment (line connections 2 and 3) |
 | [T73](T73-change-xy-ungroup.md) | 4 (B3), P1 | S | Done 2026-11-15: plot right-click Change X, Change Y, Ungroup as Origin 2016 |
 | [T75](T75-scatter-central.md) | 4 (B4), P1 | S | Done 2026-11-16: Scatter Central (axes crossing in the middle, X axis offset) |
 | [T79](T79-column-scatter.md) | 4 (B4), P1 | S | Done 2026-11-16: Column Scatter |
 | [T82](T82-line-series.md) | 4 (B4), P1 | S | Done 2026-11-16: Line Series (one plot, k-point segments, helper sheet) |
-| [T85](T85-histogram-probabilities.md) | 4 (B4), P1 | S | Histogram + Probabilities; done 2026-11-19 (graphing "Histogram + Probabilities"); left: Results Log summary |
+| [T85](T85-histogram-probabilities.md) | 4 (B4), P1 | S | Histogram + Probabilities; graph shipped 2026-11-19 and Results Log summary 2026-11-28. Right axis title and exact step start remain open. |
 | [T76](T76-grouped-indexed-plots.md) | Plot > Column/Bar/Pie > Grouped Columns (indexed data), Plot > Statistics > Grouped Box Charts (B4 slice) | M | Done 2026-11-16 (`grouped-indexed`, graphing 14.28, Origin docs only, unmeasured); left: dialog, raw-data statistics, stacking, table tick labels, more than two groups |
 | [T83](T83-interval-and-pareto.md) | Plot > Statistics > Interval Plot and Pareto (B4 slice) | M | Done 2026-11-16 (`interval-pareto`, graphing 14.29, measured, matched by T316); left: dialogs, binned Pareto, groups, drop lines, count table |
-| [T80](T80-color-and-bubble-scale.md) | 4 (B3), P2 | M | Done 2026-11-16: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (layer scale objects, graphing 27); left: dragging, properties dialog, Map link |
+| [T80](T80-color-and-bubble-scale.md) | 4 (B3), P2 | M | New Color Scale and legend Add Color Scale / Add Bubble Scale shipped 2026-11-16. Pointer dragging with Undo added 2026-11-29 (graphing 27). Properties dialog and Map link remain open. |
 | [T78](T78-recent-lists.md) | 4 (B10), P1 | S | Done 2026-11-16: Most Recently Used lists in Plot, Worksheet, Analysis, Statistics menus and Recent Exports (File > Export and graph window) |
 | [T74](T74-fill-column-patterns.md) | Fill Column With: A set of Numbers, Date/Time values, Text & Numeric values (Origin patternN/D/T) | M | done 2026-11-16 (workbook-model 13c); left: Origin's window layout, text quoting |
 | [T84](T84-sampling-interval.md) | Set Sampling Interval and Show X Column (Origin colint/colshowx) | M | done 2026-11-16 (workbook-model 13d); label row added by T94; left: reading the interval from `.opj`, analysis tools |
@@ -98,16 +98,16 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T92](T92-worksheet-corner-menu.md) | Worksheet corner menu: label rows, column/row headers, grid lines | M | base done 2026-11-16; Column/Row Header switches added 2026-11-18 (workbook-model 13i); other label rows stay open |
 | [T93](T93-sheet-navigate.md) | Sheet tab Navigate... | S | sheet activation, Comments column and Apply Reorder (workbook-model 13h); Actions menu with multi-select (T180), to-new-book moves and Exclude from Plotting (T184) landed 2026-11-19, Move to another workbook (T191) 2026-11-20 |
 | [T94](T94-sampling-interval-row.md) | Sampling Interval label row (corner menu switch) | S | done 2026-11-18 (workbook-model 13i), read-only row with automatic visibility and saved per-sheet switch |
-| [T95](T95-find-in-project.md) | Find in Project (F3) | M | done 2026-11-16; worksheet Comments, Within, folder metadata and Folder result column added 2026-11-18 (workbook-model 13j); left: Notes, folder info variables and double-click parity |
+| [T95](T95-find-in-project.md) | Find in Project (F3) | M | Find shipped 2026-11-16. Worksheet Comments, Within, folder metadata and the Folder column added 2026-11-18. Separate Notes metadata and content switches and cell note hits added 2026-11-29 (workbook-model 13j). Folder info variables and double-click parity remain open. |
 | [T96](T96-wavelets.md) | Wavelets: Decompose, Reconstruction, Denoise, Smooth, Continuous Wavelet (B8 slice) | L | done 2026-11-16 (`wavelets`, Claude Windows); Origin measured (analysis-tools.md 19, fixtures `tools/origin-ref/t96/t96-origin.json`); all five items built; Continuous Wavelet reproduces Origin's `cwt` to 1e-14 (Origin's pseudo-frequency output, coefficient matrix and image plot are not built, no script route); open corners: `sqtwolog` threshold, denoise boundary samples, Smooth for non-power-of-two lengths |
-| [T97](T97-worksheet-as-image.md) | Export > Worksheet as Image... (Origin expWks) | S | active sheet export in PNG, PDF, SVG, JPEG, TIFF, BMP, GIF, TGA, PCX, PSD, EPS and EMF (workbook-model 13k); left: other vector types, multiple sheets, export controls and range-display measurement |
-| [T98](T98-reimport.md) | File > Import > Re-Import Directly, Re-Import... (Origin reimport) | S | done 2026-11-16 (workbook-model 13l); left: stored import options |
-| [T99](T99-batch-plotting.md) | Duplicate (Batch Plotting): With New Sheets/Books, With New Columns | M | done 2026-11-16 (graphing 28); left: Graph Short/Long Name fields |
-| [T100](T100-folder-view-windows.md) | Project Explorer View Windows, Window > Folders, folder Properties | M | done 2026-11-16 (workbook-model 13m); left: title path, folder dates |
+| [T97](T97-worksheet-as-image.md) | Export > Worksheet as Image... (Origin expWks) | S | Active sheet export in PNG, PDF, SVG, JPEG, TIFF, BMP, GIF, TGA, PCX, PSD, EPS and EMF. Whole and Selection added 2026-11-29 (workbook-model 13k). Visible area, other vectors, multiple sheets, export controls and Begin/End measurement remain open. |
+| [T98](T98-reimport.md) | File > Import > Re-Import Directly, Re-Import... (Origin reimport) | S | Commands shipped 2026-11-16. Saved ASCII, CH Instruments and Excel settings reused as of 2026-11-29 (workbook-model 13l). Editing options at re-import and Selected Range Only remain open. |
+| [T99](T99-batch-plotting.md) | Duplicate (Batch Plotting): With New Sheets/Books, With New Columns | M | Both workflows shipped 2026-11-16 (graphing 28). Graph Short/Long Name fields added 2026-11-29. Batch plotting with whole books remains open. |
+| [T100](T100-folder-view-windows.md) | Project Explorer View Windows, Window > Folders, folder Properties | M | Folder commands shipped 2026-11-16. The title follows the active subfolder as of 2026-11-29 (workbook-model 13m). Folder dates remain open. |
 | [T102](T102-graph-themes.md) | Save Format as Theme, Theme Organizer (graph themes) | M | done 2026-11-16 (graphing 29); left: legend themes, system themes |
 | [T103](T103-new-from-template.md) | File > New > From Template | S | done 2026-11-16 (graphing 24); left: workbook templates |
 | [T104](T104-system-templates.md) | Plot > System Templates... | S | done 2026-11-16 (graphing 24); left: Plot Setup... |
-| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer (browse the built-in fit functions) | S | done 2026-11-16 (fitting.md); left: user functions, sample curve |
+| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer (browse the built-in fit functions) | S | Built-in browsing shipped 2026-11-16. Sample Curve added 2026-11-29 (fitting.md). Organizer New / Save and the typeset equation remain open. |
 | [T106](T106-import-filters-manager.md) | Tools > Import Filters Manager (saved import themes) | S | done 2026-11-16 (import-ascii.md); left: filter switches, Customize Menu |
 | [T107](T107-vector-plots.md) | Plot > Specialized > Vector XYAM, Vector XYXY | M | plots, legend arrows, Vector tab styling and data selectors, and XYAM angle conventions and real-world magnitude (graphing 30) |
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |
@@ -248,6 +248,10 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T420](T420-pivot-by.md) | Time Series Pivot: a second grouping (hour, weekday, month) | S | done 2026-11-24 (statistics 32), not measured |
 | [T422](T422-all-regions.md) | Extract / Mask / Unmask Data in All Regions of a layer | S | done 2026-11-24 (graphing 17.12), not measured |
 | [T423](T423-formula-pick.md) | Set Column Values: pick column, cell or range references in the sheet | S | done 2026-11-24 (gui-look), not measured |
+| [T432](T432-named-blocks.md) | Named blocks of several columns in statistics (mean(Name)) | S | done 2026-11-24 (expression-language), not measured |
+| [T434](T434-name-manager.md) | Worksheet > Name Manager...: the names, what they stand for, Delete | S | done 2026-11-24 (expression-language), not measured |
+| [T441](T441-find-files-background.md) | Find in Project Files searches in the background with progress and Stop | S | done 2026-11-25 (gui-look), not measured |
+| [T449](T449-find-files-jump.md) | Find in Project Files: Open goes to the first hit | S | done 2026-11-25 (gui-look), not measured |
 | [T233](T233-batch-summary.md) | File > Batch Processing: Summary Sheet, Dataset Identifier, Delete Intermediate Books (a Batch Summary book stacking one sheet of every book) | S | done 2026-11-20 (workbook-model 13p), not measured; left: Origin's layout and identifier choices |
 | [T235](T235-batch-cli.md) | sheaf batch: Batch Processing without a window (template, summary, --summary-csv), core Project::batch_process shared with the window | S | done 2026-11-20 (workbook-model 13p); MCP: T238 |
 | [T238](T238-batch-mcp.md) | MCP batch_process: the shared batch run (books, summary, delete) on the session project, one undo step attached | S | done 2026-11-20 (mcp.md 5.1); left: read options |
@@ -331,6 +335,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T337](T337-opj-numfmt.md) | Numeric display formats read from and written to .opj (0x1E/0x1F, Numeric cells), measured in Origin 2016 | S | done 2026-11-21 |
 | [T343](T343-opj-sheet-longname.md) | Sheet long names read from and written to .opj (__LONGNAME annotation), measured in Origin 2016 | S | done 2026-11-21 |
 | [T345](T345-parity-recalc-links.md) | Stale parity row corrected: Recalculate links 15 tools, not 3 | S | done 2026-11-21 (docs only) |
+| [T350](T350-explorer-comments.md) | Project Explorer: Comments column (first line, sortable) | S | done 2026-11-25 |
 | [T311](T311-qqplot-measure.md) | Measure Q-Q Plot against Origin (expected values, y = x line ends, band) | S | done 2026-11-21 (statistics 16.2a) |
 | [T312](T312-import-nonnum.md) | Text import: text in a numeric column read as text, stop, new sheet or new columns (NonNum), as Origin 2016 | S | done 2026-11-21, measured |
 | [T313](T313-scatter-matrix-measure.md) | Measure Scatter Matrix against Origin (page, grid, tick labels, titles, symbols, tick step) | S | done 2026-11-21 (graphing 35) |
@@ -343,6 +348,30 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
+| [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
+| [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |
+| [T522](T522-capability-cp-intervals.md) | Confidence intervals of Cp, Cpk and Cpm | S | done 2026-11-29 (statistics 36) |
+| [T521](T521-flash-fill-arithmetic.md) | Flash Fill arithmetic from number examples | S | done 2026-11-29 (workbook-model 13r) |
+| [T520](T520-comparison-plot-twoway.md) | Multiple Comparisons Plot from the two-way ANOVA (one factor per plot) | S | done 2026-11-29 (statistics 23) |
+| [T519](T519-comparison-plot-ttests.md) | Multiple Comparisons Plot from the paired t-test and the one-sample Significance Plot | S | done 2026-11-29 (statistics 23) |
+| [T518](T518-turnbull-se.md) | Standard errors and confidence limits of the Turnbull estimate | S | done 2026-11-29 (statistics 53) |
+| [T517](T517-rpc3-import.md) | Import MTS RPC III time-history files | S | done 2026-11-28 (import-rpc3) |
+| [T516](T516-factor-covariates.md) | Text (factor) covariates in life data regression and Cox | S | done 2026-11-28 (statistics 48, 52) |
+| [T515](T515-lifereg-windows.md) | Life data regression with failure windows (arbitrary censoring) | S | done 2026-11-28 (statistics 48) |
+| [T513](T513-smoothing-auto.md) | Exponential smoothing: automatic model choice by AIC | S | done 2026-11-28 (statistics 42) |
+| [T461](T461-capability-johnson.md) | Process capability with a Johnson transformation | S | done 2026-11-28 (statistics 36) |
+| [T458](T458-cox-ph-test.md) | Cox proportional-hazards test (Grambsch-Therneau) | S | done 2026-11-25 (statistics 52) |
+| [T457](T457-cox-residuals.md) | Cox residuals (martingale, deviance, Schoenfeld) and survival at given covariates | S | done 2026-11-25 (statistics 52) |
+| [T452](T452-seasonal-auto.md) | ARIMA order search over the seasonal orders too | S | done 2026-11-25 (statistics 43) |
+| [T451](T451-cox-strata.md) | Stratified Cox regression with a survival curve per stratum | S | done 2026-11-25 (statistics 52) |
+| [T447](T447-prism-import.md) | Import GraphPad Prism XML files (.pzfx) | S | done 2026-11-25 (import-prism) |
+| [T446](T446-seasonal-arima.md) | Seasonal ARIMA(p,d,q)(P,D,Q)s by conditional least squares | S | done 2026-11-25 (statistics 43) |
+| [T445](T445-cox-efron.md) | Cox regression with Efron's tie handling | S | done 2026-11-25 (statistics 52) |
+| [T438](T438-interval-probability-plot.md) | Probability plot with Turnbull points for arbitrarily censored data | S | done 2026-11-24 (statistics 47) |
+| [T437](T437-lifereg-percentiles.md) | Life data regression: predicted percentile lives with intervals | S | done 2026-11-24 (statistics 48) |
+| [T429](T429-survival-frequency.md) | Frequency columns for the Kaplan-Meier estimator and Cox regression | S | done 2026-11-24 (statistics 49) |
+| [T428](T428-arima-se-auto.md) | ARIMA coefficient standard errors and order choice by AIC | S | done 2026-11-24 (statistics 43) |
+| [T427](T427-smoothing-intervals.md) | Exponential smoothing: damped trend and prediction intervals | S | done 2026-11-24 (statistics 42) |
 | [T425](T425-capability-intervals.md) | Confidence intervals of Pp and Ppk in Process Capability | S | done 2026-11-24 (statistics 36) |
 | [T424](T424-recent-writers-test.md) | Flaky gate: the recent-list writers test fits the lock wait under load | S | done 2026-11-24 |
 | [T419](T419-capability-boxcox.md) | Process capability with a Box-Cox transformation and the Cpm target index | S | done 2026-11-24 (statistics 36) |
@@ -457,6 +486,72 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T426](T426-faster-save.md) | Faster project save: data members deflated on several threads, same file (4.6 s -> 1.15 s on 76 MB) | S | done 2026-11-24 |
 | [T42](T42-window-switcher.md) | Window Switcher: Ctrl+Tab through child windows with previews | M | done 2026-11-15 (`window-switcher`, macOS) |
 | [T421](T421-sticky-notes.md) | Sticky Notes (Origin 2027): coloured, collapsible notes on graph windows, workbooks and sheets, found by Find in Project | S | done 2026-11-24 (notes-window.md "Sticky Notes") |
+| [T430](T430-flash-fill.md) | Column > Flash Fill (Origin 2026): a text rule from typed examples, filled as values or kept as a formula; expression `token(s, n)` | M | done 2026-11-24 (workbook-model 13r) |
+| [T433](T433-project-browser.md) | View > Project Browser (Origin 2025b): books, sheets, columns and graphs in one searchable list; preview, Go To, set Long Name/Units/Comments on many | S | done 2026-11-24 (workbook-model 13s) |
+| [T436](T436-latex-math.md) | LaTeX math in graph text, slice 1 (Origin 2023b): `$...$` spans become label markup (scripts, Greek, symbols, \frac as a/b, \sqrt) | S | done 2026-11-24 (graphing "LaTeX math in graph text") |
+| [T439](T439-linked-reports.md) | Linked reports (Origin 2019b): a Notes window with %(...)/$(...) links and ![caption](Graph) figures; Preview; export HTML or Markdown with PNGs | S | done 2026-11-25 (notes-window.md "Linked reports") |
+| [T442](T442-auto-refresh.md) | File > Import > Auto Refresh (Origin 2019b/2026): re-import the source every N s, only when changed, pausable | S | done 2026-11-25 (workbook-model 13t) |
+| [T443](T443-operation-tree.md) | Workbook operation tree in Object Manager (Origin 2027): linked analyses by result sheet, inputs/outputs, Recalculate, Auto/Manual, stop following | S | done 2026-11-25 (analysis-tools 23) |
+| [T444](T444-slicer-scope-extract.md) | Graph Slicer: layer scope and Extract to a new workbook (rest of T406) | S | done 2026-11-25 (graphing "Graph Slicer") |
+| [T448](T448-cell-formulas.md) | Cell formulas (=A1*10, ranges, other sheets) and the Formula Bar (Origin 2019/2021) | M | done 2026-11-25 (workbook-model 13u) |
+| [T450](T450-small-leftovers.md) | PageUp/PageDown step a Browser Graph or Time Series Explorer; sticky-note mark in Project Explorer | S | done 2026-11-25 (graphing, notes-window.md) |
+| [T453](T453-explorer-length.md) | Time Series Explorer: intervals of a set X length (rest of T416) | S | done 2026-11-25 (graphing "Time Series Explorer") |
+| [T455](T455-cell-fill-down.md) | Cell formulas: `$A$1` references and Fill Down on the Formula Bar (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
+| [T456](T456-browse-books.md) | Browser Graph across workbooks (rest of T410) | S | done 2026-11-25 (graphing "Browser Graph") |
+| [T459](T459-report-figures.md) | Report Preview draws its figures (rest of T439) | S | done 2026-11-25 (notes-window.md) |
+| [T460](T460-notes-matrices-layouts.md) | Sticky notes on matrix books and layout pages (rest of T421) | S | done 2026-11-25 (notes-window.md) |
+| [T462](T462-cell-formula-rows.md) | Formula cells move with their rows on insert, delete and sort (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
+| [T463](T463-pdf-tables.md) | Import PDF Tables (Origin 2021 App): text PDFs into one sheet per page, rows by baseline, columns by overlap; Sheaf's own reader | M | done 2026-11-25 (import-pdf.md) |
+| [T464](T464-excel-cell-formulas.md) | Excel per-cell formulas import as cell formulas (rest of T417, with T448) | S | done 2026-11-25 (import-excel.md) |
+| [T465](T465-repeat-last-plot.md) | Plot > Repeat Last Plot: the last Plot-menu command on the current selection | S | done 2026-11-25 (recent-lists.md) |
+| [T466](T466-browser-sort-edit.md) | Project Browser: sort by a column header, edit Long Name/Units/Comments in place (rest of T433) | S | done 2026-11-25 (workbook-model 13s) |
+| [T467](T467-slicer-plot-scope.md) | Graph Slicer plot scope (rest of T406/T444) | S | done 2026-11-25 (graphing "Graph Slicer") |
+| [T468](T468-flash-fill-parts.md) | Flash Fill reads the first/last 1-4 characters of words (rest of T430) | S | done 2026-11-25 (workbook-model 13r) |
+| [T469](T469-operation-params.md) | Operation tree: Parameters... edits a linked analysis' settings and runs it again (rest of T443) | S | done 2026-11-26 (analysis-tools 23) |
+| [T470](T470-opj-notes.md) | Notes windows read from and written to .opj files (name, text, folder) | S | done 2026-11-26 (opj-format 13.15) |
+| [T471](T471-opj-matrix-read.md) | Matrix books read from .opj files (sheets, size, numbers, X/Y range) | S | done 2026-11-26 (opj-format 13.16) |
+| [T472](T472-opj-matrix-write.md) | Matrix books written to .opj files (sheets, size, numbers, X/Y range) | S | done 2026-11-26 (opj-format 13.16) |
+| [T473](T473-opj-matrix-labels.md) | Z labels of matrix sheets read from and written to .opj files | S | done 2026-11-26 (opj-format 13.16) |
+| [T474](T474-opj-dates.md) | Date, time, month and day-of-week columns read from and written to .opj files | S | done 2026-11-26 (opj-format 4.3) |
+| [T475](T475-opj-date-ticks.md) | Date tick formats of graph axes read from and written to .opj files | S | done 2026-11-26 (opj-format 13.14) |
+| [T476](T476-opj-plot-rows.md) | Plot row ranges read from and written to .opj files | S | done 2026-11-26 (opj-format 10.5) |
+| [T477](T477-opj-layer-color.md) | Layer background colour read from and written to .opj files | S | done 2026-11-26 (opj-format 10.2) |
+| [T478](T478-opj-legend-fill.md) | Legend background colour read from and written to .opj files | S | done 2026-11-26 (opj-format 10.8) |
+| [T479](T479-freeform-region.md) | Freeform Region tool on graphs; its outline works with the region data entries | M | done 2026-11-26 (graphing 17.12) |
+| [T480](T480-latex-stacked-fractions.md) | LaTeX \frac in graph text drawn as a stacked fraction | S | done 2026-11-26 (graphing LaTeX math) |
+| [T481](T481-latex-limits.md) | LaTeX large operators and limits with their scripts below and above | S | done 2026-11-26 (graphing LaTeX math) |
+| [T482](T482-latex-delimiters.md) | Stretchy LaTeX delimiters (\left ... \right) in graph text | S | done 2026-11-26 (graphing LaTeX math) |
+| [T483](T483-latex-matrices.md) | LaTeX matrix environments in graph text (grid of cells in stretchy delimiters) | S | done 2026-11-26 (graphing LaTeX math) |
+| [T484](T484-title-tall-math.md) | Axis titles with tall math keep Origin's gap from the tick labels | S | done 2026-11-26 (graphing LaTeX math) |
+| [T485](T485-label-math.md) | LaTeX math in worksheet label rows drawn as styled runs | S | done 2026-11-26 (graphing LaTeX math) |
+| [T486](T486-browser-folders-matrices.md) | Project Browser lists folders and matrix books with their sheets | S | done 2026-11-26 (workbook-model 13s) |
+| [T487](T487-slicer-columns.md) | Graph Slicer with several slicer columns of one sheet | S | done 2026-11-26 (graphing Graph Slicer) |
+| [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
+| [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
+| [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T491](T491-cell-references-follow-rows.md) | Cell formula references follow inserted and deleted rows (ranges grow and shrink, #REF!) | S | done 2026-11-26 (workbook-model 13u) |
+| [T492](T492-pasted-formulas.md) | Pasted spreadsheet formulas (`=...` cells) become cell formulas | S | done 2026-11-26 (workbook-model 13u) |
+| [T493](T493-flash-fill-numbers.md) | Flash Fill keeps number and date columns as numbers and dates; dates read as shown | S | done 2026-11-27 (workbook-model 13r) |
+| [T494](T494-quantreg-standard-errors.md) | Quantile Regression standard errors and Prob>|t| (robust or iid kernel estimates) | S | done 2026-11-27 (statistics 29) |
+| [T495](T495-arima-exact-likelihood.md) | ARIMA by exact maximum likelihood (Kalman filter; checked against statsmodels) | M | done 2026-11-27 (statistics 43) |
+| [T496](T496-monte-carlo-correlations.md) | Monte Carlo Simulation: correlated inputs (Gaussian copula) and a histogram of the output | S | done 2026-11-27 (statistics 51) |
+| [T497](T497-adf-pvalues-kpss-auto.md) | Stationarity tests: ADF p-values, finite-sample critical values, automatic KPSS lags (as statsmodels) | S | done 2026-11-27 (statistics 41) |
+| [T498](T498-stl.md) | Seasonal Decomposition by STL (loess, robust passes; as statsmodels) | M | done 2026-11-27 (statistics 40) |
+| [T499](T499-excel-functions.md) | Excel cell formulas (import and paste) read IF, comparisons and more functions | S | done 2026-11-27 (import-excel, workbook-model 13u) |
+| [T500](T500-proportion-power-options.md) | Power of proportion tests: exact binomial, pooled two-proportion, unequal groups | S | done 2026-11-27 (statistics 12.1) |
+| [T501](T501-binned-scatter-bars.md) | Binned Scatter: error bars, a least-squares line, bins of a width (and the graph's columns fixed) | S | done 2026-11-27 (statistics 31) |
+| [T502](T502-forest-permutation-importance.md) | Random Forest permutation importance (Breiman's, out of bag) | S | done 2026-11-27 (statistics 44) |
+| [T503](T503-cox-ph-transforms.md) | Cox proportional-hazards test on the KM, identity or log time scale | S | done 2026-11-27 (statistics 52) |
+| [T504](T504-lifereg-settings.md) | Life Data Regression percentiles at several covariate settings | S | done 2026-11-27 (statistics 48) |
+| [T505](T505-manhattan-look.md) | Manhattan Plot: alternating colours, a gap between groups, labels of the hits | S | done 2026-11-27 (statistics 33) |
+| [T514](T514-manhattan-group-ticks.md) | Manhattan Plot: group names at the centres on the X axis | S | done 2026-11-28 (statistics 33) |
+| [T506](T506-chord-matrix.md) | Chord Diagram from a flow matrix (sources down, targets across) | S | done 2026-11-27 (graphing 14.34) |
+| [T507](T507-upset-sort-limit.md) | UpSet plot: order (size, degree, sets) and number of intersections | S | done 2026-11-27 (graphing 14.35) |
+| [T508](T508-marginal-shared-bins.md) | Grouped marginal histograms share their bins | S | done 2026-11-27 (graphing 32) |
+| [T509](T509-lifereg-graph.md) | Life Data Regression graph of percentile lives against a covariate | S | done 2026-11-27 (statistics 48) |
+| [T510](T510-network-directed.md) | Network plot with directed edges (arrows from source to target) | S | done 2026-11-27 (graphing 14.33) |
+| [T511](T511-upset-degree-colours.md) | UpSet plot coloured by degree | S | done 2026-11-27 (graphing 14.35) |
+| [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |
 | [T45](T45-hexbin-plot.md) | Hexbin plot: hexagonal bins coloured by count | M | done 2026-11-15 (`hexbin`, macOS) |

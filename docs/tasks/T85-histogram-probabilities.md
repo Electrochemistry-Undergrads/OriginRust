@@ -1,6 +1,6 @@
 # T85: Histogram + Probabilities (B4 slice)
 
-**Status:** done 2026-11-19 (Claude Windows "t30-origin", branch `hist-prob-2`, taking over the stale `hist-prob` claim of session fe4b37eb, which held only this brief); graphing "Histogram + Probabilities". Left: the Results Log summary (Mean, SD, Maximum, Minimum, Size), the right axis title and the exact start of the step line (not measured).
+**Status:** graph shipped 2026-11-19 (Claude Windows "t30-origin", branch `hist-prob-2`, taking over the stale `hist-prob` claim of session fe4b37eb, which held only this brief). The desktop Results Log summary followed 2026-11-28. See [Graphing](../spec/graphing.md#histogram--probabilities-plot--statistics-t85-2026-11-19-origin-2016-measured-in-the-t85-brief). The right axis title and the exact start of the step line remain open.
 **Size:** S-M. **Inventory:** Plot > Statistics > Histogram + Probabilities (1).
 
 ## Origin facts (measured 2026-11-16, Origin 2016, scratch `re-workspace/scratch/t85`)
@@ -13,7 +13,8 @@ makes a graph with **two layers** (lock icon: the data is made by the command):
   cumulative percentage of the same bins as a blue step line (flat across each bin at the percentage
   reached at its right edge, rising at the bin edges).
 - The Results Log gets "Histogram and Probabilities for Book1 col(B)" with Mean, SD, Maximum, Minimum,
-  Size. Not measured: the right axis title (hidden in the capture), the exact start of the step line.
+  and Size (`hp2-c.png`). The right axis title was hidden in the capture, and the exact start of the
+  step line remains unmeasured.
 
 ## Where
 

@@ -55,3 +55,27 @@ fn folder_properties_rename_and_keep_comments() {
     assert_eq!((f.name.as_str(), f.comments.as_str()), ("Runs", "first week"));
     assert_eq!(h.state().doc.undo_label(), Some("Folder properties"));
 }
+
+#[test]
+fn the_title_follows_the_active_subfolder_and_its_ancestors() {
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    assert_eq!(h.state().shown_title, "Sheaf - UNTITLED");
+    h.state_mut().apply(Action::NewFolder(Vec::new()), &ctx);
+    h.state_mut().apply(Action::NewFolder(vec![0]), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().shown_title, "Sheaf - UNTITLED * - /Folder1/Folder1/");
+
+    h.state_mut().apply(Action::RenameFolder(vec![0]), &ctx);
+    h.state_mut().rename.as_mut().unwrap().long_name = "Runs".into();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(h.state().shown_title, "Sheaf - UNTITLED * - /Runs/Folder1/");
+    assert_eq!(h.state().doc.undo_label(), Some("Rename folder"));
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().shown_title, "Sheaf - UNTITLED * - /Folder1/Folder1/");
+
+    click(&mut h, "UNTITLED");
+    assert_eq!(h.state().shown_title, "Sheaf - UNTITLED *");
+}

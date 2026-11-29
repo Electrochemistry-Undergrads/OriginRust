@@ -9,8 +9,10 @@ use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
 use crate::color::Color;
 use crate::column::{Column, DEFAULT_WIDTH, Designation};
 use crate::condformat::CellStyles;
+use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
 use crate::worksheet::Worksheet;
+use std::collections::HashSet;
 use std::ops::Range;
 
 mod row_heights;
@@ -106,6 +108,12 @@ pub fn head_name(sheet: &Worksheet, position: usize) -> String {
     }
 }
 
+/// Selected data cells for a worksheet picture, in original worksheet coordinates.
+pub struct SheetImageSelection {
+    pub columns: HashSet<ColumnId>,
+    pub rows: Range<usize>,
+}
+
 /// What a worksheet prints: its visible columns and the rows its filter lets show, with the label
 /// rows that have any text. Borrowed from the sheet; cell texts are made as pages are drawn.
 #[derive(Clone, Debug)]
@@ -139,7 +147,7 @@ impl<'a> SheetTable<'a> {
         style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
     ) -> Self {
-        Self::build(sheet, style, line_height, true)
+        Self::build(sheet, style, line_height, true, None)
     }
 
     /// Measure the data and label cells for a worksheet image, which omits the headings.
@@ -148,7 +156,17 @@ impl<'a> SheetTable<'a> {
         style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
     ) -> Self {
-        Self::build(sheet, style, line_height, false)
+        Self::build(sheet, style, line_height, false, None)
+    }
+
+    /// Measure only visible data cells in the supplied selection, using their original styles.
+    pub fn with_selected_image_metrics(
+        sheet: &'a Worksheet,
+        style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+        selection: &SheetImageSelection,
+    ) -> Self {
+        Self::build(sheet, style, line_height, false, Some(selection))
     }
 
     fn build(
@@ -156,19 +174,37 @@ impl<'a> SheetTable<'a> {
         mut style: PrintStyle,
         line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
         heading_formats: bool,
+        selection: Option<&SheetImageSelection>,
     ) -> Self {
         let measurements = sheet.view.cell_measurements;
-        let uniform_height = measurements.row_height.map(|p| (style.row_h * f64::from(p) / 100.0).max(0.75));
+        let uniform_height = sheet
+            .view
+            .fitted_cells
+            .row_height()
+            .map(|pixels| f64::from(pixels) * 0.75)
+            .or_else(|| measurements.row_height.map(|p| (style.row_h * f64::from(p) / 100.0).max(0.75)));
         let scale = f64::from(sheet.font_defaults.size_scale());
         style.row_h *= scale;
         style.rownum_w *= scale;
         style.default_col_w *= scale;
-        let cols: Vec<usize> = (0..sheet.columns.len()).filter(|&i| !sheet.columns[i].hidden).collect();
+        let cols: Vec<usize> = sheet
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, column)| !column.hidden && selection.is_none_or(|area| area.columns.contains(&column.id)))
+            .map(|(i, _)| i)
+            .collect();
         let n = sheet.row_count();
-        let rows = sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect());
-        let mut labels = vec![LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula];
-        labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
-        labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        let rows = match selection {
+            Some(area) => (area.rows.start..area.rows.end.min(n)).filter(|&row| sheet.row_shown(row)).collect(),
+            None => sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect()),
+        };
+        let mut labels = Vec::new();
+        if selection.is_none() {
+            labels.extend([LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula]);
+            labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
+            labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        }
         let formats = sheet.format_index();
         let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
         let height = |st: ResolvedStyle<'_>| {
@@ -282,10 +318,13 @@ impl<'a> SheetTable<'a> {
             self.sheet.view.cell_measurements.column_width.map_or(standard, |p| {
                 standard / f64::from(self.sheet.font_defaults.size_scale()) * f64::from(p) / 100.0
             });
+        let fitted = self.sheet.view.fitted_cells.column_width().map(|pixels| f64::from(pixels) * 0.75);
         self.cols
             .iter()
-            .map(|&c| self.sheet.columns[c].width.map_or(default_width, |width| f64::from(width) * k))
-            .map(|width| width.max(self.style.narrowest_col_w))
+            .map(|&c| match self.sheet.columns[c].width {
+                Some(width) => (f64::from(width) * k).max(self.style.narrowest_col_w),
+                None => fitted.unwrap_or_else(|| default_width.max(self.style.narrowest_col_w)),
+            })
             .collect()
     }
 
@@ -471,7 +510,8 @@ impl<'a> SheetTable<'a> {
             ));
         }
         // Body: row numbers and the cells as the sheet shows them.
-        let fixed_height = self.sheet.view.cell_measurements.row_height.is_some();
+        let fixed_height = self.sheet.view.cell_measurements.row_height.is_some()
+            || self.sheet.view.fitted_cells.row_height().is_some();
         for &r in &rows {
             let top = row_top(r);
             let height = self.row_heights.height(r);
@@ -696,6 +736,32 @@ mod tests {
         let ops = table.draw_page(slot, 1);
         assert!(ops.iter().any(|op| matches!(op, PrintOp::Text { text, .. } if text == "Height")));
         assert!(!ops.iter().any(|op| matches!(op, PrintOp::Text { text, .. } if text == "2.5")));
+    }
+
+    #[test]
+    fn saved_fitted_measurements_contract_image_and_pdf_geometry() {
+        use crate::sheet_view::FittedCells;
+
+        let mut sheet = Worksheet::new("Sheet1");
+        for i in 1..=8 {
+            sheet.columns.push(Column::new(ColumnId(i), "Data", Designation::Y, ColumnData::numeric(vec![2.5; 80])));
+        }
+        let style = PrintStyle::default();
+        assert!(SheetTable::new(&sheet, style).pages(300.0, 450.0).len() > 1);
+
+        // Turning off Fit leaves its last measurements in place.
+        sheet.view.fitted_cells = FittedCells::new(Some(2.75), Some(22.5));
+        let fitted = sheet.view.fitted_cells;
+        sheet.view = serde_json::from_str(&serde_json::to_string(&sheet.view).unwrap()).unwrap();
+        assert_eq!(sheet.view.fitted_cells, fitted);
+        assert_eq!(sheet.row_count(), 80);
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.column_widths(), [16.875; 8]);
+        assert_eq!(table.row_heights.height(0), 2.0625);
+        assert_eq!(table.pages(300.0, 450.0).len(), 1);
+        let image = SheetTable::with_image_metrics(&sheet, style, &|_, size| size);
+        assert_eq!(image.column_widths(), table.column_widths());
+        assert_eq!(image.row_heights.height(0), table.row_heights.height(0));
     }
 
     #[test]

@@ -45,6 +45,8 @@ fn layer_of_hit(hit: Hit) -> Option<usize> {
 
 /// A drag shorter than this (page points) draws nothing.
 const MIN_DRAWN_PT: f64 = 3.0;
+/// The distance in page points between two kept points of a Region outline being drawn (T479).
+const LASSO_STEP_PT: f64 = 2.0;
 
 /// Where the analysis lock of each layer goes (T186): beside the layer's icon, or beside the
 /// locked plot's first or last drawn point, as the page's Lock Position says. `None` for a layer
@@ -167,6 +169,12 @@ fn draw_preview(painter: &egui::Painter, s: &Shape, to_screen: &dyn Fn((f64, f64
         ShapeKind::Rectangle | ShapeKind::Image => {
             painter.rect_stroke(Rect::from_two_pos(a, b), 0.0, stroke, egui::StrokeKind::Middle);
         }
+        ShapeKind::Region => {
+            let pts: Vec<Pos2> = s.outline_points().into_iter().map(to_screen).collect();
+            if pts.len() >= 2 {
+                painter.add(egui::Shape::closed_line(pts, stroke));
+            }
+        }
         ShapeKind::Ellipse => {
             let (c, r) = (Rect::from_two_pos(a, b).center(), Rect::from_two_pos(a, b).size() / 2.0);
             let pts = (0..48)
@@ -224,6 +232,8 @@ pub struct GraphUi {
     pub gadget_rect: Option<Rect>,
     /// The Data Reader tool is on.
     pub reader: bool,
+    /// The toolbar's Data Reader updates the floating report. Analysis point pickers use the cursor alone.
+    pub reader_reports: bool,
     /// The data point the Data Reader pinned with a click.
     pub reader_point: Option<reader::Point>,
     /// The Text tool is on: the next click on the page places a label.
@@ -252,6 +262,8 @@ pub struct GraphUi {
     data: data_tools::State,
     /// An object being drawn.
     drawing: Option<Drawing>,
+    /// The points of a Region outline being drawn (T479), fractions of the layer frame.
+    lasso: Vec<(f64, f64)>,
     /// A drawn object being moved.
     shape_drag: Option<ShapeDrag>,
     resize_drag: Option<ResizeDrag>,
@@ -263,6 +275,10 @@ pub struct GraphUi {
     legend_drag: Option<LegendDrag>,
     /// An axis title being dragged (T335).
     title_drag: Option<TitleDrag>,
+    /// A straight line being moved across its axis (T67).
+    straight_line_drag: Option<StraightLineDrag>,
+    /// A color or bubble scale being moved (T80).
+    scale_drag: Option<ScaleDrag>,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -280,6 +296,45 @@ struct ShapeDrag {
     layer: usize,
     shape: usize,
     delta: (f64, f64),
+}
+
+#[derive(Clone, Copy)]
+struct StraightLineDrag {
+    layer: usize,
+    line: usize,
+    revision: u64,
+    press: (f64, f64),
+    value: f64,
+    shift: (f64, f64),
+}
+
+impl StraightLineDrag {
+    fn update(&mut self, line: &sheaf_core::straight_line::StraightLine, geom: &LayerGeometry, at: (f64, f64)) {
+        let f = geom.frame;
+        let (axis, delta) =
+            if line.vertical { (&geom.x, (at.0 - self.press.0) / f.w) } else { (&geom.y, (self.press.1 - at.1) / f.h) };
+        let start = axis.to_unit(line.value);
+        if !start.is_finite() || !delta.is_finite() {
+            return;
+        }
+        let end = (start + delta).clamp(0.0, 1.0);
+        let value = if end == start { line.value } else { axis.from_unit(end) };
+        let moved = axis.to_unit(value) - start;
+        if value.is_finite() && moved.is_finite() {
+            self.value = value;
+            self.shift = if line.vertical { (moved * f.w, 0.0) } else { (0.0, -moved * f.h) };
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ScaleDrag {
+    layer: usize,
+    scale: usize,
+    revision: u64,
+    press: (f64, f64),
+    bounds: sheaf_plot::Rect,
+    shift: (f64, f64),
 }
 
 /// Handle coordinates identify which stored x and y each corner changes.
@@ -430,6 +485,8 @@ impl GraphUi {
         self.label_drag = None;
         self.legend_drag = None;
         self.title_drag = None;
+        self.straight_line_drag = None;
+        self.scale_drag = None;
     }
 
     /// Layers with an index-based shape selection, context menu or drag.
@@ -707,8 +764,31 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             ui.label(e.caption());
             ui.label("Intervals");
             let mut n = e.intervals;
-            if ui.add(egui::DragValue::new(&mut n).range(2..=1000)).changed() && n != e.intervals {
+            let count = egui::DragValue::new(&mut n).range(2..=1000);
+            if ui.add_enabled(e.length.is_none(), count).changed() && n != e.intervals {
                 actions.push(Action::ExplorerIntervals { graph: graph_id, intervals: n });
+            }
+            // Intervals of a set X length (T453), a tenth of the X extent to start with.
+            let span = graph.layers.first().and_then(|l| Some(l.x_axis.max? - l.x_axis.min?)).unwrap_or(0.0);
+            let mut by_length = e.length.is_some();
+            if ui.add_enabled(span > 0.0, egui::Checkbox::new(&mut by_length, "By length")).changed() {
+                actions.push(Action::ExplorerLength { graph: graph_id, length: by_length.then_some(span / 10.0) });
+            }
+            // T488: the detail's Y axis fits each interval
+            let mut rescale = e.rescale_y;
+            if ui
+                .checkbox(&mut rescale, "Rescale Y")
+                .on_hover_text("Fit the detail's Y axis to each interval")
+                .changed()
+            {
+                actions.push(Action::ExplorerRescaleY { graph: graph_id, on: rescale });
+            }
+            if let Some(len) = e.length {
+                let mut l = len;
+                let field = egui::DragValue::new(&mut l).speed(span / 200.0).range(span / 1000.0..=span);
+                if ui.add(field).changed() && l != len {
+                    actions.push(Action::ExplorerLength { graph: graph_id, length: Some(l) });
+                }
             }
         });
         if let Some(t) = state.explorer_play {
@@ -777,8 +857,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let scale = f64::from(scale_key) / 50.0;
         let stretched = mode.fills_window().then(|| view_modes::resized(doc.project(), graph_id, page_size));
         let project = stretched.as_ref().unwrap_or(doc.project());
-        let drawn = sheaf_plot::graph_scene(project, graph_id).and_then(|scene| {
-            let raster = view_modes::raster(mode, &scene, scale)?;
+        let drawn = sheaf_plot::graph_screen_scene(project, graph_id).and_then(|mut scene| {
+            let raster = view_modes::raster(mode, &mut scene, scale, graph.page.style.grid)?;
             Ok((scene, raster, sheaf_plot::layout_geometry(project, graph_id)?))
         });
         match drawn {
@@ -841,11 +921,16 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let moved_shape = state.shape_drag.filter(|d| kind == ObjectKind::Shape(d.shape) && layer == d.layer);
         let title_kind = |y: bool| if y { ObjectKind::YTitle } else { ObjectKind::XTitle };
         let moved_title = state.title_drag.filter(|d| kind == title_kind(d.y) && layer == d.layer);
+        let moved_line =
+            state.straight_line_drag.filter(|d| kind == ObjectKind::StraightLine(d.line) && layer == d.layer);
+        let moved_scale = state.scale_drag.filter(|d| kind == ObjectKind::Scale(d.scale) && layer == d.layer);
         let shift = moved
             .map(|d| d.delta)
             .or(moved_legend.map(|d| d.delta))
             .or(moved_title.map(|d| d.delta))
             .or(moved_shape.map(|d| d.delta))
+            .or(moved_line.map(|d| d.shift))
+            .or(moved_scale.map(|d| d.shift))
             .or(state.multi_drag)
             .unwrap_or((0.0, 0.0));
         if let ObjectKind::Shape(index) = kind {
@@ -908,7 +993,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         let hover =
             response.hover_pos().and_then(|p| reader::nearest(doc.project(), graph_id, &t.geometry, &to_screen, p));
-        if response.clicked() && hover.is_some() {
+        let previous = state.reader_point;
+        let clicked = response.clicked() && hover.is_some();
+        if clicked {
             state.reader_point = hover;
         }
         if let Some(p) = state.reader_point
@@ -922,6 +1009,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             }
         }
         if let Some(p) = state.reader_point {
+            if state.reader_reports && (clicked || previous != Some(p)) {
+                actions.push(Action::ReadDataInfo { graph: graph_id, point: p });
+            }
             reader::draw(&painter, doc.project(), graph_id, &t.geometry, &to_screen, p, true);
         }
         if let Some(p) = hover.filter(|h| Some(*h) != state.reader_point) {
@@ -929,6 +1019,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             state.reader = false;
+            state.reader_reports = false;
             state.reader_point = None;
         }
     }
@@ -1186,6 +1277,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             state.shape_tool = None;
             state.drawing = None;
+            state.lasso.clear();
         }
         if response.drag_started()
             && let Some(pos) = ui.input(|i| i.pointer.press_origin())
@@ -1194,6 +1286,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             if let Some(f) = t.geometry.get(layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0) {
                 let (px, py) = to_page(pos);
                 state.drawing = Some(Drawing { layer, kind, from: ((px - f.x) / f.w, (py - f.y) / f.h) });
+                state.lasso = vec![((px - f.x) / f.w, (py - f.y) / f.h)];
                 actions.push(Action::ActivateLayer { graph: graph_id, layer });
             }
         }
@@ -1203,21 +1296,47 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         {
             let (px, py) = to_page(pos);
             let mut to = ((px - f.x) / f.w, (py - f.y) / f.h);
-            if ui.input(|i| i.modifiers.shift) {
-                to = shape::constrain(d.kind, d.from, to, (f.w, f.h));
-            }
-            let mut preview = Shape::new(d.kind, d.from, to);
-            preview.color = sheaf_core::Color::BLACK;
-            draw_preview(&painter, &preview, &|(x, y)| to_screen((f.x + x * f.w, f.y + y * f.h)));
-            if response.drag_stopped() {
-                state.drawing = None;
-                // A click without a drag draws nothing and leaves the tool on.
-                if ((to.0 - d.from.0) * f.w).hypot((to.1 - d.from.1) * f.h) >= MIN_DRAWN_PT {
-                    let index = graph.layers.get(d.layer).map_or(0, |l| l.shapes.len());
-                    state.shape_tool = None;
-                    state.also.clear();
-                    state.selected = Some((d.layer, ObjectKind::Shape(index)));
-                    actions.push(Action::AddShape { graph: graph_id, layer: d.layer, shape: preview });
+            if d.kind == ShapeKind::Region {
+                // T479: the outline follows the pointer; a point is kept every LASSO_STEP_PT page points
+                let last = state.lasso.last().copied().unwrap_or(d.from);
+                if ((to.0 - last.0) * f.w).hypot((to.1 - last.1) * f.h) >= LASSO_STEP_PT {
+                    state.lasso.push(to);
+                }
+                let screen: Vec<Pos2> =
+                    state.lasso.iter().map(|&(x, y)| to_screen((f.x + x * f.w, f.y + y * f.h))).collect();
+                if screen.len() >= 2 {
+                    painter.add(egui::Shape::closed_line(screen, Stroke::new(1.0_f32, Color32::from_rgb(0, 90, 200))));
+                }
+                if response.drag_stopped() {
+                    state.drawing = None;
+                    let points = std::mem::take(&mut state.lasso);
+                    let size = Shape::region(&points).map(|s| ((s.x2 - s.x1) * f.w).hypot((s.y2 - s.y1) * f.h));
+                    // A click or a scribble too small to hold anything draws nothing and leaves the tool on.
+                    if let Some(shape) = Shape::region(&points).filter(|_| size.is_some_and(|z| z >= MIN_DRAWN_PT)) {
+                        let index = graph.layers.get(d.layer).map_or(0, |l| l.shapes.len());
+                        state.shape_tool = None;
+                        state.also.clear();
+                        state.selected = Some((d.layer, ObjectKind::Shape(index)));
+                        actions.push(Action::AddShape { graph: graph_id, layer: d.layer, shape });
+                    }
+                }
+            } else {
+                if ui.input(|i| i.modifiers.shift) {
+                    to = shape::constrain(d.kind, d.from, to, (f.w, f.h));
+                }
+                let mut preview = Shape::new(d.kind, d.from, to);
+                preview.color = sheaf_core::Color::BLACK;
+                draw_preview(&painter, &preview, &|(x, y)| to_screen((f.x + x * f.w, f.y + y * f.h)));
+                if response.drag_stopped() {
+                    state.drawing = None;
+                    // A click without a drag draws nothing and leaves the tool on.
+                    if ((to.0 - d.from.0) * f.w).hypot((to.1 - d.from.1) * f.h) >= MIN_DRAWN_PT {
+                        let index = graph.layers.get(d.layer).map_or(0, |l| l.shapes.len());
+                        state.shape_tool = None;
+                        state.also.clear();
+                        state.selected = Some((d.layer, ObjectKind::Shape(index)));
+                        actions.push(Action::AddShape { graph: graph_id, layer: d.layer, shape: preview });
+                    }
                 }
             }
         }
@@ -1345,6 +1464,105 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     dy: d.delta.1,
                 });
             }
+        }
+    }
+
+    let move_overlay = state.tool() == GraphTool::Pointer
+        && state.resize_drag.is_none()
+        && !state.cancelled_shape_gesture
+        && !zoom_took_input
+        && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    if move_overlay
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::StraightLine(line) } = pick(pos)
+        && let Some(s) = graph.layers.get(layer).and_then(|l| l.straight_lines.get(line))
+        && s.selectable
+        && s.movable
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::StraightLine(line)));
+        state.straight_line_drag = Some(StraightLineDrag {
+            layer,
+            line,
+            revision: doc.revision(),
+            press: to_page(pos),
+            value: s.value,
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.straight_line_drag.take()
+        && move_overlay
+        && d.revision == doc.revision()
+        && let Some(s) = graph.layers.get(d.layer).and_then(|l| l.straight_lines.get(d.line))
+        && let Some(geom) = t.geometry.get(d.layer)
+    {
+        if let Some(pos) = response.interact_pointer_pos() {
+            d.update(s, geom, to_page(pos));
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            if d.value != s.value {
+                actions.push(Action::MoveStraightLine {
+                    graph: graph_id,
+                    layer: d.layer,
+                    line: d.line,
+                    revision: d.revision,
+                    value: d.value,
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.straight_line_drag = Some(d);
+        }
+    }
+
+    if move_overlay
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::Scale(scale) } = pick(pos)
+        && let Some(object) = t
+            .scene
+            .layers
+            .iter()
+            .flat_map(|l| &l.objects)
+            .find(|o| o.layer == layer && o.kind == ObjectKind::Scale(scale))
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::Scale(scale)));
+        state.scale_drag = Some(ScaleDrag {
+            layer,
+            scale,
+            revision: doc.revision(),
+            press: to_page(pos),
+            bounds: object.bounds,
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.scale_drag.take()
+        && move_overlay
+        && d.revision == doc.revision()
+        && let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
+    {
+        let b = d.bounds;
+        if let Some(pos) = response.interact_pointer_pos() {
+            let at = to_page(pos);
+            let x = (b.x + (at.0 - d.press.0)).clamp(0.0, (t.scene.width - b.w).max(0.0));
+            let y = (b.y + (at.1 - d.press.1)).clamp(0.0, (t.scene.height - b.h).max(0.0));
+            d.shift = (x - b.x, y - b.y);
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            if d.shift != (0.0, 0.0) {
+                actions.push(Action::MoveLayerScale {
+                    graph: graph_id,
+                    layer: d.layer,
+                    scale: d.scale,
+                    revision: d.revision,
+                    position: ((b.x + d.shift.0 - f.x) / f.w, (b.y + d.shift.1 - f.y) / f.h),
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.scale_drag = Some(d);
         }
     }
 
@@ -1480,6 +1698,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     }
 
     // Layer icons: after the page, so that they get the clicks on them.
+    if graph.page.style.axis_layer_icons
+        && let Some(layer) = view_modes::axis_layer_icons(ui, &painter, &t.scene, graph_id, &to_screen)
+    {
+        state.active_layer = layer;
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
     let mut icon_menu = None;
     // Plot Details > Miscellaneous can hide the icons.
     let shown_icons = if doc.project().graph(graph_id).is_some_and(|g| g.page.style.layer_icons) { layers } else { 0 };
@@ -1759,7 +1983,11 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         view_mode: Default::default(),
         layer_icons: true,
         active_layer_indicator: false,
+        axis_layer_icons: false,
+        page_grid: Default::default(),
+        master_items_on_screen: None,
         show_frame: None,
+        show_data_info: false,
         lock_position: Default::default(),
         page_breaks: false,
         activate_by_icon_only: false,
@@ -1887,20 +2115,16 @@ fn menu_for(
             }
             ObjectKind::Label(k) => menus::graph_label_menu(layer, k),
             ObjectKind::Shape(k) => {
-                let region = graph.layers.get(layer).and_then(|l| l.shapes.get(k)).is_some_and(|s| {
-                    matches!(s.kind, sheaf_core::shape::ShapeKind::Rectangle | sheaf_core::shape::ShapeKind::Ellipse)
-                });
-                let regions = graph.layers.get(layer).map_or(0, |l| {
-                    l.shapes
-                        .iter()
-                        .filter(|s| {
-                            matches!(
-                                s.kind,
-                                sheaf_core::shape::ShapeKind::Rectangle | sheaf_core::shape::ShapeKind::Ellipse
-                            )
-                        })
-                        .count()
-                });
+                // a rectangle, an ellipse or a freeform Region marks a region (T479)
+                let region = graph
+                    .layers
+                    .get(layer)
+                    .and_then(|l| l.shapes.get(k))
+                    .is_some_and(|s| sheaf_plot::region::is_region(s.kind));
+                let regions = graph
+                    .layers
+                    .get(layer)
+                    .map_or(0, |l| l.shapes.iter().filter(|s| sheaf_plot::region::is_region(s.kind)).count());
                 menus::graph_shape_menu(layer, k, region, regions)
             }
             ObjectKind::Slope(k) => menus::graph_slope_menu(layer, k),

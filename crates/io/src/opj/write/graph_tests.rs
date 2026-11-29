@@ -130,6 +130,23 @@ fn read(bytes: &[u8]) -> OpjImport {
     read_opj_from(Cursor::new(bytes.to_vec()), Path::new("g.opj")).unwrap()
 }
 
+#[test]
+fn a_matrix_book_in_front_of_the_workbook_keeps_the_plots_on_their_columns() {
+    // T472: a matrix sheet's data set takes a place in the data-set list, in window order.
+    let mut p = source();
+    let m = p.add_matrix_book("");
+    let at = p.windows.iter().position(|w| w.id() == m).unwrap();
+    let w = p.windows.remove(at);
+    p.windows.insert(0, w);
+    graph_with(&mut p, Template::Line, &[(0, 1), (0, 2)], |_| {});
+    let (imp, _) = round_trip(&p);
+    assert_eq!(imp.matrices.len(), 1);
+    let plots = &imp.graphs[0].layers[0].plots;
+    let names: Vec<String> = plots.iter().map(|pl| name_of(&imp, pl.y)).collect();
+    assert_eq!(names, ["B", "C"]);
+    assert_eq!(name_of(&imp, plots[0].x.unwrap()), "A");
+}
+
 fn round_trip(p: &Project) -> (OpjImport, Vec<String>) {
     let out = write_named(p, "g", TIME).unwrap();
     (read(&out.bytes), out.warnings)
@@ -416,6 +433,95 @@ fn error_bars_text_x_and_two_layers() {
 }
 
 #[test]
+fn date_tick_formats_of_origins_list_are_written_and_read_back() {
+    // T475: Origin's date tick formats are the Date display list, numbered in the low nibble of 0x26.
+    use sheaf_core::datetime::DatePattern as D;
+    for (pattern, number) in [
+        (D::Mdy, 1),
+        (D::LongDate, 2),
+        (D::MonthDay, 3),
+        (D::MonthDayNum, 4),
+        (D::DayOnly, 5),
+        (D::WeekdayShort, 6),
+        (D::WeekdayLetter, 7),
+        (D::YearOnly, 8),
+        (D::Year2, 9),
+        (D::Yymmdd, 12),
+    ] {
+        let mut p = source();
+        graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+            g.layers[0].x_axis.tick_format = TickFormat::DateTime(pattern)
+        });
+        assert_eq!(crate::opj::tick_date_index(pattern), Some(number - 1));
+        let (imp, warnings) = round_trip(&p);
+        assert!(warnings.iter().all(|w| !w.contains("date format")), "{pattern:?}: {warnings:?}");
+        assert_eq!(imp.graphs[0].layers[0].x_axis.tick_format, TickFormat::DateTime(pattern), "{pattern:?}");
+    }
+    // a pattern past the 4 bits (Origin's 17, "Nov") is written as month/day/year with a warning
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+        g.layers[0].x_axis.tick_format = TickFormat::DateTime(D::MonthShort)
+    });
+    let (imp, warnings) = round_trip(&p);
+    assert!(warnings.iter().any(|w| w.contains("date format")), "{warnings:?}");
+    assert_eq!(imp.graphs[0].layers[0].x_axis.tick_format, TickFormat::DateTime(D::Mdy));
+}
+
+/// Writes `sheaf-date-ticks.opj` (graphs with day-of-month and yymmdd date tick labels) into
+/// `SHEAF_OPJ_TICKS_DIR`, so Origin can be asked for `layer.x.label.numFormat` (T475).
+#[test]
+#[ignore]
+fn write_date_ticks_project_for_origin() {
+    use sheaf_core::datetime::DatePattern as D;
+    let Ok(dir) = std::env::var("SHEAF_OPJ_TICKS_DIR") else { return };
+    let mut p = source();
+    for pattern in [D::DayOnly, D::Yymmdd] {
+        graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+            g.layers[0].x_axis.tick_format = TickFormat::DateTime(pattern)
+        });
+    }
+    std::fs::write(std::path::Path::new(&dir).join("sheaf-date-ticks.opj"), write_named(&p, "t", TIME).unwrap().bytes)
+        .unwrap();
+}
+
+/// Three graphs whose legends are framed with a yellow background, unframed with an RGB background, and
+/// framed with none (T478).
+fn legend_fills() -> Project {
+    let mut p = source();
+    for (frame, fill) in [(true, Some(Color::rgb(255, 255, 0))), (false, Some(Color::rgb(17, 131, 213))), (true, None)]
+    {
+        graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+            g.layers[0].legend.frame = frame;
+            g.layers[0].legend.background = fill;
+        });
+    }
+    p
+}
+
+#[test]
+fn a_legend_background_colour_is_written_and_read_back() {
+    // T478: the colour slot at 0x1A of the legend's style block (`legend.fillcolor` in Origin 2016).
+    let (imp, warnings) = round_trip(&legend_fills());
+    assert!(warnings.iter().all(|w| !w.contains("legend background")), "{warnings:?}");
+    let read: Vec<(bool, Option<Color>)> =
+        imp.graphs.iter().map(|g| (g.layers[0].legend.frame, g.layers[0].legend.background)).collect();
+    assert_eq!(read, [(true, Some(Color::rgb(255, 255, 0))), (false, Some(Color::rgb(17, 131, 213))), (true, None)]);
+}
+
+/// Writes `sheaf-legend-fill.opj` (the graphs of `legend_fills`) into `SHEAF_OPJ_LEGEND_DIR`, so Origin can be
+/// asked `legend.fillcolor` and draw them (T478).
+#[test]
+#[ignore]
+fn write_legend_fill_project_for_origin() {
+    let Ok(dir) = std::env::var("SHEAF_OPJ_LEGEND_DIR") else { return };
+    std::fs::write(
+        std::path::Path::new(&dir).join("sheaf-legend-fill.opj"),
+        write_named(&legend_fills(), "f", TIME).unwrap().bytes,
+    )
+    .unwrap();
+}
+
+#[test]
 fn what_the_file_cannot_hold_is_named() {
     let mut p = source();
     let other = Column::new(ColumnId(999_999), "Z", Designation::Y, nums(vec![1.0]));
@@ -452,7 +558,6 @@ fn what_the_file_cannot_hold_is_named() {
     for needle in [
         "Graph 'Odd'",
         "page background",
-        "row range",
         "hidden plot",
         "every n-th point",
         "not a worksheet column",
@@ -461,14 +566,43 @@ fn what_the_file_cannot_hold_is_named() {
         "minor tick length",
         "grid lines",
         "font family",
-        "legend background",
         "nearest listed colour",
         "'Courier New'",
     ] {
         assert!(all.contains(needle), "{needle}: {all}");
     }
-    // the written graph still reads back, with the plots that could be written
+    // the written graph still reads back, with the plots that could be written; the row range is kept (T476)
     assert_eq!(imp.graphs[0].layers[0].plots.len(), 1);
+    assert_eq!(imp.graphs[0].layers[0].plots[0].rows, Some((2, 5)));
+    // the legend background is written since T478
+    assert_eq!(imp.graphs[0].layers[0].legend.background, Some(Color::rgb(250, 250, 250)));
+}
+
+#[test]
+fn a_plot_row_range_is_written_and_read_back() {
+    // T476, measured in Origin 2016: `set %C -b 3` and `-e 8` stored 2 and 8 at 0x07 and 0x0B of the curve.
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1), (0, 2), (0, 3)], |g| {
+        g.layers[0].plots[0].rows = Some((2, 8));
+        g.layers[0].plots[1].rows = Some((0, 11));
+        g.layers[0].plots[2].rows = Some((9, 40));
+    });
+    let (imp, warnings) = round_trip(&p);
+    assert!(warnings.iter().all(|w| !w.contains("row range")), "{warnings:?}");
+    let rows: Vec<Option<(usize, usize)>> = imp.graphs[0].layers[0].plots.iter().map(|pl| pl.rows).collect();
+    assert_eq!(rows, [Some((2, 8)), None, Some((9, 11))], "all rows read as no range; a range past the data is cut");
+}
+
+/// Writes `sheaf-plot-rows.opj` (a plot of rows 3 to 8) into `SHEAF_OPJ_ROWS_DIR`, so Origin can be asked
+/// `get %C -b` and `-e` (T476).
+#[test]
+#[ignore]
+fn write_plot_rows_project_for_origin() {
+    let Ok(dir) = std::env::var("SHEAF_OPJ_ROWS_DIR") else { return };
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| g.layers[0].plots[0].rows = Some((2, 8)));
+    std::fs::write(std::path::Path::new(&dir).join("sheaf-plot-rows.opj"), write_named(&p, "r", TIME).unwrap().bytes)
+        .unwrap();
 }
 
 #[test]
@@ -500,6 +634,58 @@ fn a_graph_without_plots_and_a_second_graph_read_back_in_order() {
     assert_eq!(proj.workbooks().count(), 1);
     assert_eq!(proj.graphs().count(), 2);
     assert_eq!(proj.graphs().nth(1).unwrap().layers[0].plots.len(), 1);
+}
+
+#[test]
+fn axis_layer_icons_survive_a_bare_opj_round_trip_per_graph() {
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| g.page.style.axis_layer_icons = true);
+    graph_with(&mut p, Template::Line, &[(0, 1)], |_| {});
+    let (imp, warnings) = round_trip(&p);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(imp.graphs[0].page.style.axis_layer_icons);
+    assert!(!imp.graphs[1].page.style.axis_layer_icons);
+}
+
+#[test]
+fn graph_grids_survive_a_bare_opj_round_trip_per_graph() {
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| g.page.style.grid = PageGrid::Object);
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+        g.page.style.grid = PageGrid::Layer;
+        g.page.style.axis_layer_icons = true;
+    });
+    graph_with(&mut p, Template::Line, &[(0, 1)], |_| {});
+    let (imp, warnings) = round_trip(&p);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(imp.graphs[0].page.style.grid, PageGrid::Object);
+    assert!(!imp.graphs[0].page.style.axis_layer_icons);
+    assert_eq!(imp.graphs[1].page.style.grid, PageGrid::Layer);
+    assert!(imp.graphs[1].page.style.axis_layer_icons);
+    assert_eq!(imp.graphs[2].page.style.grid, PageGrid::Off);
+}
+
+#[test]
+fn graph_master_items_flags_survive_a_bare_opj_round_trip_per_graph() {
+    let mut p = source();
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+        g.page.style.master_items_on_screen = true;
+        g.page.style.grid = PageGrid::Layer;
+    });
+    graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
+        g.page.style.master_items_on_screen = true;
+        g.page.style.use_master_items = false;
+    });
+    graph_with(&mut p, Template::Line, &[(0, 1)], |_| {});
+    let (imp, warnings) = round_trip(&p);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(imp.graphs[0].page.style.master_items_on_screen);
+    assert!(imp.graphs[0].page.style.use_master_items);
+    assert_eq!(imp.graphs[0].page.style.grid, PageGrid::Layer);
+    assert!(imp.graphs[1].page.style.master_items_on_screen);
+    assert!(!imp.graphs[1].page.style.use_master_items);
+    assert!(!imp.graphs[2].page.style.master_items_on_screen);
+    assert!(imp.graphs[2].page.style.use_master_items);
 }
 
 #[test]

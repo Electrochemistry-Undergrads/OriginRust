@@ -455,7 +455,23 @@ Two-Sample Variance Test, with no standard deviation box). `z` is the `1 - alpha
   (the note gives the power of 2).
 - Checked against scipy (`tools/power-rate-ref.py`, `crates/calc/tests/power_rate_reference.rs`: 64 cases of the four
   tests, both kinds of test, alpha 0.01 to 0.1, sizes 2 to 1000, powers to 1e-9 and sample sizes exactly; the variance
-  powers are also confirmed by simulating the tests). Exact binomial powers and unequal group sizes are not built.
+  powers are also confirmed by simulating the tests).
+- **Options** (T500; `--exact`, `--pooled`, `--ratio R`; the window's Method, Standard error and "Group 2 size / group
+  1 size" rows, shown for the tests they belong to, refused for the others):
+  - *Exact one-proportion test*: the power of the binomial test of section 21, `sum_x P(x | n, p)` over the counts it
+    rejects at `alpha`: two-sided every count whose p-value (the probability under `p0` of the counts no more likely
+    than it, within a relative 1e-7) is at most `alpha`; one-sided the tail in the direction of the effect. The power
+    is not monotone in `n`, so the sample size is the first `n` from 2 that reaches the wanted power (searched up to
+    20 000).
+  - *Pooled two-proportion test*: the standard error under the null from `pbar = (n1 p1 + n2 p2) / (n1 + n2)`, `se0 =
+    sqrt(pbar qbar (1/n1 + 1/n2))`, with the unpooled `se1 = sqrt(p1 q1 / n1 + p2 q2 / n2)` under the alternative:
+    power `Phi((|d| - z se0) / se1) [+ Phi((-|d| - z se0) / se1)]`.
+  - *Unequal groups* (two proportions or variances): `n2 = R n1` (not rounded); the sizes are the first group's, and
+    the smallest is the one whose second group has 2; the F test takes `n1 - 1` and `n2 - 1` df.
+  - Checked against scipy's `binomtest` rejection regions (five cases, both tails, and the first `n` reaching 0.8) to
+    1e-10 and statsmodels 0.15's `power_proportions_2indep` (four cases, ratios 0.5 to 2, both kinds of test) to 1e-12
+    (`exact_pooled_and_unequal_proportion_powers_match_scipy_and_statsmodels`, `re-workspace/scratch/t480/power_ref.py`,
+    local only).
 
 ## 13 2D frequency counts and binning
 
@@ -1461,8 +1477,8 @@ with Bracket" and "Exclude n.s. in Group". [W:app/paired-comparison-plot] None o
 that the documents do not say is Sheaf's choice, **unmeasured**.
 
 **Made from.** The report sheet of a one-way ANOVA with a means comparison (any method, Dunnett included) and of a
-two-sample t-test (equal or unequal variances). Two-way ANOVA, the paired t-test and the one-sample "Significance
-Plot" are left. The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
+two-sample t-test (equal or unequal variances), of a paired t-test and of a one-sample t-test (T519; see "Paired and
+one-sample" below), and of a two-way ANOVA with a means comparison (T520; see "Two-way ANOVA" below). The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
 saved with the project). The report sheet also stores the groups `(i, j)` of each row of the means comparison **by
 group index**, the analysis' alpha and, for the Holm methods, the step-down kind (only stored data; the report and the
 ANOVA are unchanged). The p-value of a pair is read from the report sheet: the "Prob" column of the means comparison or
@@ -1526,11 +1542,35 @@ without them (serde defaults).
   warning names them ("layer N has K significance brackets that an Origin project file written here cannot hold") and
   the `.opj.sheaf` companion keeps them.
 
-**Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button at the right of the sheet tab
-strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
+**Paired and one-sample** (T519, Origin 2027's Multiple Comparisons Plot from a paired t-test and Significance Plot
+from a one-sample t-test; the drawing is Sheaf's, unmeasured).
+- Paired t-test: the two groups are the rows where both columns have a number, kept in step (so the plot shows the
+  pairs the test used); one bracket with the report's "Prob", as for the two-sample test. The Scatter type also joins
+  the two points of each pair with a grey 0.75 pt line (columns "Pair position" and "Pair value", one segment per pair
+  split by a missing row), drawn as a third plot after the mean and the points.
+- One-sample t-test: every tested column is a group (one row of the report each). Each group gets a mark of its own
+  (`SignificanceBracket` with `group_a == group_b`): the label alone, centred over the group one level step above its
+  top, without a line; its p is the row's "Prob", significant as the row's "Reject" says. A dashed black 1 pt line at
+  the hypothesized mean runs across all groups (columns "Reference X" from 0.4 to N + 0.6, clear of the group positions
+  so it does not count as a group top, and "Hypothesized mean"). The graph's long name is "Significance Plot", the
+  report sheet's button and the dialog read "Significance Plot...", the undo step "Significance plot", and the CLI
+  prints "significance plot GraphN written to ...". One column gives one mark.
+
+**Two-way ANOVA** (T520; the choice of one factor per plot is Sheaf's, unmeasured). The report sheet keeps, for each
+factor (A, B, and with the interaction the cells "a / b", in the order of the report's comparison table), its groups
+(the numbers of each level, pooled over the other factor; of each cell), the groups `(i, j)` of each of its comparison
+rows and the row its rows start at (`ComparisonSource::sets`). The plot shows one of them: the dialog's **Factor** list
+(the two factor names, then both joined by "*" for the cells, such as "Dose*Strain"; default the first), `--factor a|b|cells` on `sheaf analyze anova2 ... --comparison-plot`
+(`--factor` on any other analysis, or `cells` with `--no-interaction`, is refused), `factor` in the layer's settings.
+The brackets read that factor's rows of "Prob" and "Significant" exactly as for the one-way ANOVA; the Y title takes
+the data column's unit (indexed data) or the unit all raw columns share. A factor without a comparison (cells without
+numbers, or the cells of a model without the interaction) is refused with a message.
+
+**Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button (for a one-sample t-test
+"Significance Plot...") at the right of the sheet tab strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
 The dialog has Plot Type, Error Bar (greyed for box and violin), Label (Asterisks or P-values), Significant only and
-its Threshold. `sheaf analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (two-sample
-only) with `--plot-type bar|box|violin|scatter`, `--error-bar sd|sem|ci95`, `--labels asterisks|p-values`,
+its Threshold. `sheaf analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (every
+`--test`) with `--plot-type bar|box|violin|scatter`, `--error-bar sd|sem|ci95`, `--labels asterisks|p-values`,
 `--all-pairs`, `--threshold`; the graph also stays in a project saved with `--save`. MCP: the same option names in
 `analyze` for `anova` and `ttest` (`comparison_plot` is a path inside the allowed folders); the reply has
 `comparison_plot: {graph, file}`.
@@ -1539,10 +1579,13 @@ Tests: `crates/core/tests/comparison_plot.rs` (labels at the boundaries, p-value
 and Bonferroni, significant-only and threshold, SD/SEM/CI95 against hand values, the t-test's single bracket, settings
 round trip, Holm adjusted p against hand values, the three-group Holm example, decisions equal to the "Significant"
 column for Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe, Holm-Bonferroni, Holm-Sidak and Dunnett at two alphas,
-groups named alike or with " - " by index, the refused ambiguous fallback), `crates/plot/src/brackets.rs` (stacking, axis,
+groups named alike or with " - " by index, the refused ambiguous fallback, the paired pairs and their lines, the
+one-sample marks, reference line and significant-only, each factor of a two-way ANOVA with its rows),
+`crates/plot/src/brackets.rs` (stacking, axis, a one-sample
+mark drawn as a label alone,
 log axis inside the extended range, fixed maximum band and title, 15 pairs with p-value labels clear of every line,
-unchanged drawing), `crates/cli/tests/analyze.rs` (SVG,
-refusals), `crates/mcp` (bridge), the `.opj` warning, and the app test `comparison_plot`.
+unchanged drawing), `crates/cli/tests/analyze.rs` (SVG, paired and one-sample, two-way `--factor`,
+refusals), `crates/mcp` (bridge), the `.opj` warning, and the app tests `comparison_plot` (one-sample and two-way reports too).
 
 ## 24 Partial correlation coefficient (T81, measured against Origin 2016)
 
@@ -1810,13 +1853,27 @@ vertex has the smaller loss, so the answer is the exact optimum. Checked against
 20 fits (one and two independent variables, no intercept, 500 points) to 1e-9: `crates/calc/tests/scipy_quantreg.rs`,
 made by `tools/quantreg-ref.py`. Rows with a missing X or Y (and masked or filtered rows) are left out. The pseudo
 R-square is Koenker and Machado's `1 - V(tau) / V0(tau)`, `V0` the loss of the intercept-only model (the tau sample
-quantile); it is left blank without an intercept. No standard errors or confidence limits are computed.
+quantile); it is left blank without an intercept.
+
+**Standard errors** (T494; statsmodels' `QuantReg` and Stata 12's `qreg` formulas applied to the exact
+coefficients). With the residuals `e` (a residual within 1e-9 of the largest `|y|` counts as 0), the density of the
+residuals at 0 is `f = sum K(e_i / h) / (n h)` with the Epanechnikov kernel `K(u) = 3/4 (1 - u^2)` on `|u| <= 1` and
+the bandwidth `h = min(sd(y), IQR(e) / 1.34) (Phi^-1(tau + hs) - Phi^-1(tau - hs))`; `sd` divides by n, the quartiles
+interpolate at `(n - 1) p`, and `hs` is Hall and Sheather's `n^(-1/3) z_0.975^(2/3) (1.5 phi(z_tau)^2 /
+(2 z_tau^2 + 1))^(1/3)`. Robust (the default): `V = (X'X)^-1 X'DX (X'X)^-1`, `D` holding `(tau / f)^2` for a
+positive residual and `((1 - tau) / f)^2` otherwise; iid: `V = tau (1 - tau) / f^2 (X'X)^-1`. SE is the root of V's
+diagonal; Prob>|t| is two-sided for `t = b / SE` on `n - p` degrees of freedom. When `tau +- hs` leaves (0, 1) (few
+points at an extreme quantile: 20 points at 0.9) or `f` is 0 the errors are blank, with a note. Checked against those
+formulas evaluated in Python at the same coefficients (`standard_errors_match_statsmodels_formulas`, from
+`re-workspace/scratch/t480/qr_se.py`, local only). A median fit need not be unique; another optimal vertex (scipy's,
+statsmodels' iterated fit) gives other errors. No confidence limits or tests between quantiles.
 
 **The tool** (`Tool::QuantReg`, Statistics > Quantile Regression..., `sheaf analyze quantreg --y X1[,X2..],Y`): the
 chosen columns are the independent variables and, last, the dependent variable. Options: the quantiles (default
 0.1, 0.25, 0.5, 0.75, 0.9; `--quantiles`), Fit an intercept (default on; `--no-intercept`) and the graph (default
-on; `--no-graph`). The result sheet `QuantRegN` has one row per quantile: N, Intercept, one coefficient per
-independent column (named by the column), Sum of check losses and Pseudo R-square. With one independent column it
+on; `--no-graph`) and Standard errors (Robust, iid or None; `--se robust|iid|none`, T494). The result sheet
+`QuantRegN` has one row per quantile: N, Intercept, one coefficient per independent column (named by the column),
+each followed by `<name> SE` and `<name> Prob>|t|` (unless None), Sum of check losses and Pseudo R-square. With one independent column it
 also holds the data used and two points of each fitted line, and a new graph shows the data as symbols with one line
 per quantile. A notes line per quantile writes the fitted equation.
 
@@ -1849,15 +1906,23 @@ segments start and the penalty used.
 ## 31 Binned scatter (T356, Origin 2027 feature; not measured)
 
 Origin 2027 adds binned scatter plots; Origin 2016 has none, so this is Sheaf's own. Statistics > Descriptive
-Statistics > Binned Scatter... (`Tool::BinScatter`, `sheaf analyze binscatter --y COL [--bins N] [--equal-width]
-[--no-graph]`, `sheaf_calc::binned_scatter`): every chosen column is binned against its X column (or the row
+Statistics > Binned Scatter... (`Tool::BinScatter`, `sheaf analyze binscatter --y COL [--bins N] [--equal-width |
+--width W] [--error none|sd|se|ci] [--fit] [--no-graph]`, `sheaf_calc::binned_scatter`): every chosen column is binned against its X column (or the row
 number); rows with a missing X or Y are left out. Bins of equal counts (default, 10 bins): the points in X order are
 cut into N groups whose sizes differ by at most one, the first `count % N` holding one more; a bin's X range is its
 smallest and largest X. Bins of equal width: N intervals from the smallest to the largest X (the last includes its
 right edge), empty bins left out. Each bin gives X from, X to, X mean, N, Y mean, Y SD (n - 1; blank for one point)
 and Y SE (`SD / sqrt N`). The result sheet `BinScatterN` has one row per bin ("<column>, bin k"), then, with the
 graph, the data and the bin means; a new graph shows the data as symbols and the bin means as line and symbols at
-the bins' mean X. Error bars on the means are not drawn.
+the bins' mean X (before T501 the graph's plots pointed at the label and table columns instead of the data).
+
+- **Bins of a width** (T501; `--width W`, the window's "Width"): bins `[k W, (k + 1) W)` with edges at multiples of
+  `W`, from the bin of the smallest X to that of the largest, empty bins left out; more than 10 000 bins are refused.
+- **Error bars** (T501; `--error sd|se|ci`, the window's Error bars): the bin means get Y error bars of the SD, the
+  SE or the 95 % confidence half-width `t(0.975, N - 1) SE` (blank for one point), from a Y-error column "SD|SE|95%
+  CI half-width of the bin means of <column>" on the sheet.
+- **Line** (T501; `--fit`, "Least-squares line of the data"): the least-squares line `Y = a + b X` of all the points
+  (not of the bin means), drawn over the bins' X range in the colour of the data, with a note giving it.
 
 ## 32 Time series pivot (T358, Origin 2025 feature; not measured)
 
@@ -1891,15 +1956,26 @@ counts the groups.
 ## 33 Manhattan plot (T362, Origin 2017 app; not measured)
 
 Origin's Manhattan Plot app (2017 Pro) is not part of Origin 2016, so this is Sheaf's own. Statistics > Manhattan
-Plot... (`Tool::Manhattan`, `sheaf analyze manhattan --y GROUP,POS,P [--threshold 5e-8] [--no-graph]`): the chosen
+Plot... (`Tool::Manhattan`, `sheaf analyze manhattan --y GROUP,POS,P [--threshold 5e-8] [--palette] [--gap PCT]
+[--label-hits] [--no-graph]`): the chosen
 columns are the group (chromosome; numbers or text), the position and the p-value; with two chosen columns
 (position, p-value) the group is the sheet's X column for them. Rows with a missing group or position, or a p outside
 (0, 1], are left out. Numeric groups are sorted, text groups keep the order they first appear; each group's positions
-are moved by the sum of the largest positions of the groups before it (no gap), and Y is `-log10 p`. The result sheet
+are moved by the sum of the largest positions of the groups before it, plus a gap per group before it (T505;
+`--gap`, the window's "Gap between groups (%)": that percent of the summed group spans; default 0), and Y is
+`-log10 p`. The result sheet
 `ManhattanN` has one row per group (N, Offset, Smallest p, Largest -log10 p, Above the line) and, per group, the
-cumulative positions and `-log10 p`; a new graph draws each group as its own scatter (so groups take the colour list
-in turn) and the significance line at `-log10(threshold)` (default 5e-8) across the data. Alternating two colours,
-group labels at the group centres and point labels for the top hits are not built.
+cumulative positions and `-log10 p`; a new graph draws each group as its own scatter and the significance line at
+`-log10(threshold)` (default 5e-8) across the data. The groups alternate between a dark blue (31, 64, 145) and a
+mid grey (140, 140, 140) (T505; `--palette` or unticking "Two alternating colours" gives each group the next colour
+of the list instead). With `--label-hits` ("Label the points at or above the line") each point at or above the line
+is labelled at its right with its position in its group, from a "Hit label" column of the sheet.
+
+The X axis places the group name at the midpoint of the group's plotted cumulative positions (T514).
+Groups with a shared midpoint are named on the same tick. The graph keeps these positions and names
+in the Special Ticks list with automatic ticks suppressed while the list has entries.
+Origin's Manhattan Plot app uses its chromosome input for the labels by default. The midpoint rule
+describes Sheaf's placement. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
 
 ## 34 Autocorrelation (T363, Origin 2024b Time Series Analysis app; not measured)
 
@@ -1943,7 +2019,7 @@ Benneyan G chart variants, are not built.
 
 Origin 2027's Quality improvement apps add nonnormal process capability; Sheaf has no Origin 2016 capability window
 to copy, so this is Sheaf's own. Statistics > Process Capability... (`Tool::Capability`, `sheaf analyze capability
---y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox] [--lambda L]
+--y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox|johnson] [--lambda L]
 [--cpm-target T] [--confidence 95] [--no-graph]`): every chosen
 column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
 
@@ -1963,6 +2039,15 @@ column is a process of its own, in row order, missing values left out; at least 
   negative limit) is left out. Then the normal indices, within and overall, of the transformed values against the
   transformed limits; Mean and StdDev are on that scale, Fitted parameters 1 and 2 its mean and deviation. Observed
   parts per million are counted on the original values.
+- **Johnson** (T461; the window's "Johnson"): for `z = 0.25, 0.26, ..., 1.25` the sample quantiles (Hyndman-Fan type
+  5) at the normal probabilities of `-3z, -z, z, 3z` give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`,
+  and Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
+  asinh((x - epsilon)/lambda)`; below 1 the bounded SB, `gamma + eta ln((x - epsilon)/(epsilon + lambda - x))`; within
+  1e-3 of 1 the lognormal SL, `gamma + eta ln(x - epsilon)`. Of the fits that transform every value, the one whose
+  transformed values have the largest Anderson-Darling p-value (section 4) is kept; values and limits are transformed
+  (a limit outside the family's range is left out) and the normal indices, intervals and Cpm are those of the
+  transformed values. The note gives the family, z, parameters and the transformed values' p-value; at least 8 values
+  are needed.
 - **Cpm** (T419) with a target and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall deviation
   (on the Box-Cox scale for that model, the target transformed too); empty without a target or a limit and for the
   lognormal and Weibull models.
@@ -1971,6 +2056,28 @@ column is a process of its own, in row order, missing values left out; at least 
   deviation, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`; Ppk by Bissell's
   approximation `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`. The columns Pp lower, Pp upper, Ppk lower and Ppk
   upper end the sheet; a note names the level.
+- **Within intervals** (T522; Sheaf's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
+  degrees of freedom `nu` in place of `n - 1` (`Cp sqrt(chi2(a/2, nu) / nu)` to `Cp sqrt(chi2(1 - a/2, nu) / nu)`, a
+  chi-square with non-integer `nu`; `Cpk -+ z sqrt(1 / 9n + Cpk^2 / 2 nu)`). `nu` gives the estimate the relative
+  variance of a sample deviation, `Var(s_hat) / sigma^2 = 1 / (2 nu)`: for `k` complete subgroups (R bar / d2) the
+  ranges are independent and `nu = k d2^2 / (2 d3^2)` (Patnaik; Duncan's `0.9 k (m - 1)` is its approximation); for
+  the moving ranges of two of `n` values (`r = n - 1`), neighbouring ranges share a value, their correlation is
+  `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1) = 0.2239` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
+  `0.60 (n - 1)`). Cpm with a target by Boyles's chi-square: `Cpm sqrt(chi2(p, nu) / nu)` with
+  `nu = n (1 + d^2)^2 / (1 + 2 d^2)`, `d = (mean - target) / s` (overall s). Columns Within DF, Cp lower, Cp upper, Cpk
+  lower, Cpk upper, Cpm lower and Cpm upper follow (empty for the percentile models, Cpm's without a target). Checked
+  against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/capability_cp_ci_reference.rs`: six cases,
+  moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
+  correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
+- **Pooled within deviation** (T523; Minitab's default for subgroups, Sheaf's choice of option, unmeasured): the
+  window's "Within sigma: R bar / d2 | Pooled SD" (Pooled SD only with subgroups of 2 or more) and `--within pooled`
+  (refused with `--subgroup 1`). The values are cut into subgroups of m in row order, a short last one kept;
+  `s_p = sqrt(sum of squares about each subgroup's mean / d)`, `d = sum (n_i - 1)`, and the within sigma is
+  `s_p / c4(d + 1)` (`c4(n) = sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`, unbiased for normal data). Cp, CPL, CPU,
+  Cpk, the expected within PPM and the within intervals use it, with `d` degrees of freedom (Within DF); the notes say
+  "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
+  `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
+  limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
@@ -1985,8 +2092,10 @@ given lambda, lambda above 1, a lower limit of 0, subgroups; scipy's bounded max
 `boxcox_normmax`): the fitted lambda to 1e-6 (the likelihood is flat at its top), and at the reference's lambda the
 indices to 1e-9 (within values and parts per million 1e-6); the intervals against scipy (`tools/capability-ci-ref.py`,
 `crates/calc/tests/capability_ci_reference.rs`: five cases, levels 90 to 99 %, one limit, eight values, Box-Cox; the
-script also simulates the Pp interval's coverage) to 1e-9. Johnson transformations and intervals of the within
-indices (Cp, Cpk) and of Cpm are not built.
+script also simulates the Pp interval's coverage) to 1e-9. Johnson against numpy/scipy (`tools/capability-johnson-ref.py`, `crates/calc/tests/capability_johnson_reference.rs`:
+lognormal, bounded and heavy-tailed samples; the family and z exactly, parameters, p-value and indices to 1e-7; the
+script also asserts that each transformation makes its sample normal). Intervals of the within indices (Cp, Cpk) and
+of Cpm are not built.
 
 ## 37 Distribution Overview plot for right-censored data (T366, Origin 2026b; not measured)
 
@@ -2062,7 +2171,7 @@ no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the classical
 method (statsmodels' `seasonal_decompose` without trend extrapolation). Statistics > Seasonal Decomposition...
 (`Tool::Decompose`, `sheaf analyze decompose --y COL[,COL..] [--period 12] [--model additive|multiplicative]
-[--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a missing value
+[--stl [--stl-seasonal 7] [--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a missing value
 is refused), with at least two full periods; the multiplicative model needs values above 0. With period `m` the trend
 is the centred moving average of `m` points (odd `m`) or of `m + 1` points with half weights at the ends (even `m`),
 empty for the first and last `floor(m / 2)` rows. The detrended values `y - trend` (or `y / trend`) are averaged per
@@ -2072,40 +2181,66 @@ The residual is `y - trend - seasonal` (or `y / (trend seasonal)`).
 The result sheet `DecomposeN` has one row per series and position (Position, Seasonal index) and, per series, the X,
 the data, Trend, Seasonal and Residual columns; three new graphs per series draw the data with the trend, the seasonal
 part and the residuals. Checked against numpy (`tools/decompose-ref.py`, `crates/calc/tests/decompose_reference.rs`)
-to 1e-10. STL (loess) decomposition, trend extrapolation to the ends and stationarity tests are not built.
+to 1e-10.
+
+**STL** (T498; the window's "STL (loess), seasonal smoother" with Robust, `--stl [--stl-seasonal ns] [--robust]`;
+`sheaf_calc::stl`): Cleveland, Cleveland, McRae and Terpenning's (1990) seasonal-trend decomposition by loess, as
+statsmodels' `STL` runs their Fortran `stl`, all smoothers of degree 1 at every point. The seasonal smoother's length
+`ns` is odd and at least 3 (7 by default); the trend's `nt` is the smallest odd integer at least `1.5 m / (1 - 1.5 /
+ns)` and the low-pass filter's `nl` the smallest odd integer above `m`. Each inner pass (5; 2 when robust) smooths
+every cycle-subseries of the detrended series by loess of length `ns`, extends it by one estimated point at each end,
+takes moving averages of lengths `m`, `m` and 3 and a loess of length `nl` of the result as the low-pass part, and
+keeps the difference as the seasonal part; the trend is the loess of length `nt` of `y - seasonal`. A loess estimate
+weights the points of its window by the tricube of their distance over the distance to the window's farther end
+(widened by `floor((len - n) / 2)` for a window longer than the series) and fits a line unless the points are too
+close together. Robust: 15 outer passes, each giving the next the weights `(1 - (r / 6 MAD)^2)^2` of the residuals
+(1 below 0.001 of `6 MAD`, 0 above 0.999 of it), which multiply the loess weights. The seasonal part changes from
+cycle to cycle; the table's Seasonal index is its mean at each position, every row has a trend, the residual is `y -
+trend - seasonal`, and a robust run adds a Robustness weight column. STL is additive: the multiplicative model is
+refused with it (decompose the logarithm). Checked against statsmodels 0.15 (quarterly and monthly series, the monthly
+one with two outliers robustly, seasonal and trend at five points each to 1e-9: `stl_matches_statsmodels`,
+`re-workspace/scratch/t480/stl_ref.py`, local only). Not built: smoother degrees other than 1, jumps (every point is
+fitted), trend extrapolation of the classical method.
 
 ## 41 Stationarity tests, ADF and KPSS (T372, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the conventions
 of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Stationarity Tests (ADF, KPSS)...
 (`Tool::Stationarity`, `sheaf analyze stationarity --y COL[,COL..] [--adf-terms constant|trend|none] [--adf-lags P]
-[--kpss-null level|trend] [--kpss-lags L]`): every chosen column is a series of its own, in row order, complete in the
-chosen rows.
+[--kpss-null level|trend] [--kpss-lags L | --kpss-auto]`): every chosen column is a series of its own, in row order,
+complete in the chosen rows.
 
 - **ADF**: the least-squares regression of `dy_t` on `y_{t-1}`, `p` lagged differences and the chosen deterministic
   terms (a constant; a constant and time counted from 1 in the regression sample; or neither); the statistic is the t
   value of the `y_{t-1}` coefficient. Without `--adf-lags`, the orders `0..=maxlag` (`maxlag = ceil(12 (n/100)^(1/4))`,
   at most `n/2 - k - 1`) are fitted on one common sample and the smallest AIC (`-2 lnL + 2k`) wins; the chosen order is
-  then fitted on all the points it allows. Critical values at 1, 5 and 10 % are MacKinnon's (2010) asymptotic ones:
-  -3.43035, -2.86154, -2.56677 (constant); -3.95877, -3.41049, -3.12705 (trend); -2.56574, -1.94100, -1.61682
-  (none). No p-value is computed.
+  then fitted on all the points it allows. Critical values at 1, 5 and 10 % are MacKinnon's (2010) finite-sample ones
+  for the regression's `T` points, `b0 + b1/T + b2/T^2 + b3/T^3` (T497; asymptotically -3.43035, -2.86154, -2.56677
+  for a constant, -3.95877, -3.41049, -3.12705 with a trend, -2.56574, -1.94100, -1.61682 for none; before T497 these
+  asymptotic values were shown). Prob (T497) is MacKinnon's (1994) approximate p-value: `Phi(c0 + c1 tau + c2 tau^2
+  [+ c3 tau^3])` with his small-tau coefficients up to `tau*` (-1.61 constant, -2.89 trend, -1.04 none) and his
+  large-tau ones above, 0 below his smallest tau and 1 above his largest. Both as statsmodels' `adfuller` gives them.
+  The 5 % decision in the notes still compares the statistic with the 5 % critical value.
 - **KPSS**: the residuals of `y` on a constant (level) or a constant and time (trend), `eta = sum S_t^2 / (n^2 s^2)`
   with partial sums `S_t` and the Bartlett-weighted long-run variance on `l = ceil(12 (n/100)^(1/4))` lags unless
-  given. The probability is interpolated linearly in Kwiatkowski et al.'s (1992) table (level 0.347, 0.463, 0.574,
+  given; with `--kpss-auto` (the window's KPSS lags "Automatic (Hobijn)", T497) `l` is Hobijn et al.'s (1998) rule as
+  statsmodels' `nlags="auto"`: with `c = floor(n^(2/9))`, `g_i = 2 sum_t e_t e_{t-i} / n`, `s0 = sum e^2 / n + sum_{i<=c}
+  g_i` and `s1 = sum_{i<=c} i g_i`, `l = floor(1.1447 (s1/s0)^(2/3) n^(1/3))`, at most `n - 1`. The probability is interpolated linearly in Kwiatkowski et al.'s (1992) table (level 0.347, 0.463, 0.574,
   0.739; trend 0.119, 0.146, 0.176, 0.216 at 10, 5, 2.5, 1 %) and held at 0.1 and 0.01 beyond it.
 
 The result sheet `StationarityN` has an ADF and a KPSS row per column (Statistic, Lags, Points, Critical 1%, 5%, 10%,
 Prob); the notes give the 5 % decisions. The statistics, lag choices and table probabilities are checked against numpy
-(`tools/stationarity-ref.py`, `crates/calc/tests/stationarity_reference.rs`) to 1e-9; the published critical values
-are quoted, not checked here (neither statsmodels nor the tables are available locally). ADF p-values (MacKinnon's
-response surfaces), finite-sample critical values, the Phillips-Perron test and automatic KPSS bandwidths are not built.
+(`tools/stationarity-ref.py`, `crates/calc/tests/stationarity_reference.rs`) to 1e-9; the ADF p-values (seven taus,
+three term choices, to 1e-10), finite-sample critical values (to 1e-12), and the automatic KPSS lags and statistics
+against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`,
+`re-workspace/scratch/t480/stat_ref.py`, local only). The Phillips-Perron test is not built.
 
 ## 42 Exponential smoothing forecast (T374, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the classical
 recursions and statsmodels' "legacy-heuristic" initial states. Statistics > Exponential Smoothing Forecast...
-(`Tool::ExpSmooth`, `sheaf analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative] [--period
-12] [--constants a[,b[,g]]] [--horizon 10] [--no-graph]`): every chosen column is a series of its own, in row order,
+(`Tool::ExpSmooth`, `sheaf analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative|auto] [--period
+12] [--constants a[,b[,g]]] [--horizon 10] [--damped] [--phi P] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows (simple needs 2 values, Holt 3, Holt-Winters two periods; multiplicative needs values
 above 0).
 
@@ -2117,19 +2252,41 @@ above 0).
 - The forecast `h` steps on is `l + h b (+ s)` (or `(l + h b) s`) with the season of that step.
 - Without `--constants` the constants are fitted on `[0, 1]` by least squares of the one-step errors (Nelder-Mead
   kept inside the box, from a grid of starts and once more from the best).
+- **Damped trend** (T427; Holt and Holt-Winters; the window's "Damped trend"): the trend enters as `phi b`, so the
+  one-step forecast is `l + phi b (+ s)`, `l' = a (y - s) + (1 - a)(l + phi b)`, `b' = beta (l' - l) + (1 - beta) phi
+  b`, `s' = gamma (y - l - phi b) + (1 - gamma) s`, and `h` steps on `l + (phi + ... + phi^h) b (+ s)`. `phi` is given
+  (`--phi`, in (0, 1]) or fitted with the free constants in [0.8, 0.98] (`--damped`); the sheet's Phi (damping)
+  column shows it.
+- **Automatic model** (T513; `--model auto`, the window's "Choose the model by AIC"): simple, Holt and damped Holt, and
+  with a period of 2 or more additive, damped additive and (values above 0) multiplicative Holt-Winters are fitted
+  and the one with the smallest `AIC = n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants plus the damping
+  factor; models the series is too short for are passed over. A note lists every model tried with its AIC and the main
+  note names the choice.
+- **Prediction intervals** (T427; `--confidence`, 95 % by default): written as `l' = l + phi b + a e`, `b' = phi b + a
+  beta e`, `s' = s + gamma e` (`e` the one-step error) the recursions are the additive-error state space models,
+  whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)`, `c_j = a (1 + beta (phi + ... + phi^j)) +
+  gamma [m divides j]`, with `sigma^2 = SSE / n`; the limits are the forecast `-+ z(1 - a/2) sigma_h`. The
+  multiplicative season has no closed form: its limit columns stay empty.
 
 The result sheet `ForecastN` has one row per column (Alpha, Beta, Gamma, SSE, RMSE, Final level, Final trend) and,
-per column, the X, the data, the one-step forecasts, the residuals, the forecast X (the last X step continued) and the
-forecasts; a new graph per column draws the data, the one-step forecasts and the forecasts. At fixed constants the
+per column, the X, the data, the one-step forecasts, the residuals, the forecast X (the last X step continued), the
+forecasts and the Lower and Upper limits (`Lower 95%`); a new graph per column draws the data, the one-step forecasts,
+the forecasts and the two limits. At fixed constants the
 fitted values, SSE, final states and forecasts are checked against numpy, and the fitted SSE against scipy's best
 (L-BFGS-B from many starts and Powell), in `tools/expsmooth-ref.py` and `crates/calc/tests/expsmooth_reference.rs`.
-Prediction intervals, damped trends, the ETS state-space likelihood and ARIMA are not built.
+Damping and intervals against numpy/scipy (`tools/expsmooth-pi-ref.py`, `crates/calc/tests/expsmooth_pi_reference.rs`:
+five cases at fixed constants to 1e-9, where the script confirms each interval variance by simulating the model
+forward 200 000 times; fitted damping no worse than scipy's L-BFGS-B best). The ETS likelihood,
+multiplicative-error models and intervals for the multiplicative season are not built (the automatic choice uses the
+SSE-based AIC above, not an ETS likelihood).
 
 ## 43 ARIMA forecast (T376, Origin 2024b Time Series Analysis app; not measured)
 
 Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own. Statistics > ARIMA
 Forecast... (`Tool::Arima`, `sheaf analyze arima --y COL[,COL..] [--p 1] [--d 0] [--q 0] [--no-constant] [--horizon
-10] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen
+10] [--confidence 95] [--auto [--max-p 3] [--max-q 3]] [--sp P] [--sd D] [--sq Q] [--period s] [--method css|ml]
+[--no-graph]`): every
+chosen column is a series of its own, in row order, complete in the chosen
 rows. The series is differenced `d` times to `w`; with mean `mu` (the constant; a drift when `d = 1`) the model is
 `w_t - mu = sum phi_i (w_{t-i} - mu) + e_t + sum theta_j e_{t-j}`. The conditional sum of squares (errors before `t =
 p` taken as 0, summed from `t = p`) is minimized by Nelder-Mead from `mu = mean(w)`, `phi = theta = 0`, restarted from
@@ -2138,13 +2295,49 @@ summed errors and `AIC = m ln(2 pi sigma^2) + m + 2 (k + 1)`. The one-step predi
 the first `d + p` rows). Forecasts set future errors to 0 and undo the differences; the bands are `forecast -+ z sigma
 sqrt(sum_{j<h} psi_j^2)` with the psi weights of `phi(B) (1 - B)^d y = theta(B) e`.
 
-The result sheet `ARIMAN` has one row per coefficient (Mean or Constant (drift), AR i, MA j) and the sum of squares,
-sigma^2 and AIC per column, then per column the X, data, one-step predictions, residuals, forecast X (the last X step
+- **Coefficient standard errors** (T428): the Gauss-Newton covariance `sigma^2 (J'J)^-1`, `J` the exact derivatives
+  of the summed conditional errors with respect to the coefficients (the error recursion differentiated); `z = b /
+  SE` with normal two-sided probabilities (empty when `J'J` is singular).
+- **Seasonal ARIMA(p,d,q)(P,D,Q)s** (T446; the window's "Seasonal P, D, Q, period"): the series is also differenced
+  `D` times at lag `s`, and the AR and MA polynomials are the products `(1 - sum phi_i B^i)(1 - sum Phi_j B^(js))`
+  and `(1 + sum theta_i B^i)(1 + sum Theta_j B^(js))` written out lag by lag; the errors before the full AR
+  polynomial's last lag `p + P s` are 0 and `sigma^2`, AIC and the one-step predictions follow from them as above
+  (the first `d + D s + p + P s` predictions are empty). Forecasts undo the seasonal, then the ordinary differences;
+  the bands use the psi weights of the full AR polynomial times `(1 - B)^d (1 - B^s)^D`. The coefficient rows add
+  Seasonal AR j and Seasonal MA j; their standard errors take `J` by central differences. A seasonal order with a
+  period below 2 is refused. With `--auto` the given seasonal `P` and `Q` are maxima too (T452): every `P' <= P`,
+  `Q' <= Q` with the given `D` joins the AIC search of `p` and `q`.
+- **Exact maximum likelihood** (T495; `--method ml`, the window's Method "Exact maximum likelihood"; conditional
+  sum of squares stays the default): the differenced series minus `mu` in Harvey's state-space form (state length
+  `r = max(p', q' + 1)` for the full AR and MA lags), started at its stationary covariance (`P = T P T' + R R'` by
+  doubling) and run through the Kalman filter; `-2 ln L = n ln(2 pi sigma^2) + sum ln F_t + n` over all `n`
+  differenced values, `sigma^2 = sum v_t^2 / F_t / n` concentrated out, minimized by Nelder-Mead from the CSS fit (its
+  lag coefficients from 0 when that fit is not stationary; a non-stationary AR part has no likelihood, an
+  invertible MA part is not imposed). `AIC = -2 ln L + 2 (k + 1)`; Sum of squares is `sum v_t^2`. The residuals
+  are the innovations (one-step prediction errors) of every differenced value, so only the first `d + D s` predictions
+  are empty; the forecasts come from the filtered state (the bands from the psi weights, as for CSS); the standard
+  errors from the inverse Hessian of `-ln L` by central differences (statsmodels' `cov_type="approx"`, not its OPG
+  default). Checked against statsmodels 0.15's `ARIMA` (state space, on the differenced series) for ARMA(1,1) with a
+  mean, ARIMA(0,1,1) and (1,0,0)(1,0,0)4 with a mean: log-likelihood and AIC to 1e-6, coefficients and forecasts to
+  1e-4, sigma^2 to 1e-4 relative, standard errors to 0.2 % (`exact_likelihood_matches_statsmodels`,
+  `re-workspace/scratch/t480/arima_ml.py`, local only). With `--auto` every order is fitted by the method chosen.
+  The table adds a Log-likelihood row (the conditional one, `-(m ln(2 pi sigma^2) + m) / 2`, for CSS).
+- **Order by AIC** (T428; `--auto`, the window's "Choose p and q by AIC, up to"): every `p <= P`, `q <= Q` with the
+  given `d` and constant is fitted and the smallest AIC kept; each AIC sums its own `n - d - p` errors; orders too long
+  for the series are passed over. The note names the chosen order and the search.
+
+The result sheet `ARIMAN` has one row per coefficient (Mean or Constant (drift), AR i, MA j) with Value, Standard
+error, z and Prob>|z|, and the sum of squares, sigma^2 and AIC per column, then per column the X, data, one-step predictions, residuals, forecast X (the last X step
 continued), forecasts and lower and upper band; a new graph per column draws the data, predictions, forecasts and
 bands. At given parameters the errors, forecasts and standard errors are checked against numpy, and the fitted sum
 of squares against scipy's minimum (Nelder-Mead, BFGS), in `tools/arima-ref.py` and `crates/calc/tests/arima_reference.rs`.
-Exact (Kalman) maximum likelihood, coefficient standard errors, seasonal ARIMA and automatic order choice are not
-built.
+Standard errors and order choice against numpy/scipy (`tools/arima-se-ref.py`, `crates/calc/tests/arima_se_reference.rs`:
+five models at given coefficients against complex-step derivatives to 1e-9; the AIC winner over p, q <= 2 of two
+simulated series, chosen with scipy's fits and a clear margin). Seasonal ARIMA against numpy/scipy
+(`tools/sarima-ref.py`, `crates/calc/tests/sarima_reference.rs`: monthly (1,0,0)(1,1,0)12, airline (0,1,1)(0,1,1)12 and
+quarterly (1,0,1)(1,0,0)4 with a mean; errors, forecasts and bands at given coefficients to 1e-9, standard errors
+against the complex step to 1e-6, the fitted sum of squares no worse than scipy's). Not built: stationarity and
+invertibility constraints on CSS fits, exact likelihood with the integrated part in the state (diffuse start).
 
 ## 44 Random forest (T377, Origin 2026b Pro app; not measured)
 
@@ -2166,13 +2359,18 @@ Y and Label column of the sheet.
   = (s >> 11) / 2^53`, from the seed; the same seed gives the same forest.
 - Out-of-bag predictions use the trees that did not see a row; the out-of-bag error is the share misclassified or the
   mean squared error. Importance is each predictor's total impurity decrease, scaled to sum to 1.
+- **Permutation importance** (T502, Breiman's): for every tree with out-of-bag rows, its error on them (share
+  misclassified, or mean squared error) and its error with one predictor's values shuffled among those rows (a
+  Fisher-Yates shuffle from a stream of its own seeded from the forest's seed, so the trees and every other result
+  stay as they were); the predictor's permutation importance is the mean over those trees of the increase. Not
+  scaled; a useless predictor can come out slightly below 0; blank without bootstrap.
 
-The result sheet `RandomForestN` has one row per predictor (Importance), then the row numbers, the response, the
+The result sheet `RandomForestN` has one row per predictor (Importance, Permutation importance), then the row numbers, the response, the
 out-of-bag and whole-forest predictions, and for classes a confusion matrix of the out-of-bag predictions (actual
 classes down, predicted across); a new graph draws the importance as columns. Single trees and whole seeded forests
 agree exactly with an independent Python implementation of these rules (`tools/forest-ref.py`,
-`crates/calc/tests/forest_reference.rs`; scikit-learn is not available here). Permutation importance, class weights,
-probability outputs, prediction of new rows and saved models are not built.
+`crates/calc/tests/forest_reference.rs`; scikit-learn is not available here). Class weights, probability outputs,
+prediction of new rows and saved models are not built.
 
 ## 45 Two-level factorial designs and effects (T380, base of Origin 2027's split-plot designs; not measured)
 
@@ -2265,17 +2463,23 @@ likelihood is maximized by Nelder-Mead on `(ln shape, ln scale)`, `(mu, ln sigma
 right-censored fit (section 37) of a pseudo sample (exact times, interval midpoints, left times halved) and restarted
 until it stops improving; with only exact and right-censored rows it gives section 37's fit. The result sheet
 `LifeIntervalN` has one row (N, Exact, Right-, Left- and Interval-censored counts, Parameter 1 and 2, Log-likelihood,
-AIC, Mean, Median); a new graph draws the fitted distribution function and survival in percent. Checked against scipy
+AIC, Mean, Median); a new graph draws the fitted distribution function and survival in percent, and (T438) a second
+graph is the probability plot: the Turnbull estimate (section 53) as percent failed at the upper end of each interval
+that holds probability (finite, above 0 for the positive distributions, the last one with nothing left out), on the
+fitted distribution's probability axis as in section 37 (Weibull axis and log time for Weibull and exponential,
+probability axis and log time for lognormal, probability axis for normal), with the fitted line; the sheet gets the
+columns Turnbull upper end, Percent failed (Turnbull), Line time and Fitted percent failed. Checked against scipy
 (`tools/interval-censor-ref.py`, `crates/calc/tests/interval_censor_reference.rs`: the log-likelihood at scipy's
 optimum to 1e-10, Sheaf's maximum no lower, parameters to 1e-5; scipy's own `fit(CensoredData)` agrees to 1e-3).
-Nonparametric (Turnbull) estimates are section 53, frequency columns section 49 and life-data regression section 48;
-probability plots with interval data are not built.
+Nonparametric (Turnbull) estimates are section 53 (and the probability plot's points, T438), frequency columns
+section 49 and life-data regression section 48.
 
 ## 48 Life data regression (T391, Origin 2026b; not measured)
 
 Origin 2026b's regression with life data is not part of Origin 2016, so this is Sheaf's own: accelerated failure time
 models. Statistics > Survival Analysis > Life Data Regression... (`Tool::LifeRegression`, `sheaf analyze lifereg --y
-COV[,COV..],TIME,CENSOR [--distribution weibull|lognormal|exponential] [--censor 1]`): the chosen columns are numeric
+COV[,COV..],TIME,CENSOR [--distribution weibull|lognormal|exponential] [--censor 1] [--percentiles 10,50,90] [--at
+V[,V..]] [--confidence 95]`): the chosen columns are numeric
 covariates, then the time (above 0) and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The model is `ln T = b0 + b1 x1 +
 ... + sigma W` with `W` the standard smallest extreme value (Weibull, shape `1 / sigma`), the standard normal
@@ -2286,11 +2490,42 @@ censored time `ln G(z)`, `z = (ln t - x'b) / sigma`, so without covariates the f
 failures' log times. Standard errors come from the inverse of the observed information, z = b / SE with normal
 two-sided probabilities, and the scale's error by the delta method. The result sheet `LifeRegN` has one row per term
 (Intercept, each covariate, Scale (sigma)) with Coefficient, Standard error, z and Prob>|z|; the notes give the
-log-likelihood, AIC and, for the Weibull, the shape. Checked against numpy/scipy (`tools/lifereg-ref.py`,
+log-likelihood, AIC and, for the Weibull, the shape. **Percentiles** (T437): at the covariate means (or the values of
+`--at`, the window's "at covariates") the `p` percentile life `exp(x'b + sigma w_p)` (`w_p = ln(-ln(1 - p))` for
+Weibull and exponential, the normal quantile for lognormal) with the interval `exp(log -+ z se)`, `se^2 = g' C g`, `C`
+the inverse observed information of `(b, ln sigma)` and `g = (1, x, sigma w_p)`; the sheet gets Percent, Percentile
+life, Lower and Upper columns (10, 50 and 90 % by default) and a note lists them. Several settings (T504): `--at` then
+`--also-at V,V..` for each further setting (the window's "at covariates" takes settings separated by `;`, the first
+replacing the means); each setting gets its own four columns, suffixed " (1)", " (2)" ..., and its own note; a
+setting without one value per covariate is refused. **Graph** (T509; `--graph`, the window's "Graph of the percentile
+lives against the first covariate"; off by default): the percentile lives of every chosen percentile at 41 values of the
+first covariate from its smallest to its largest value in the rows used, the other covariates at their means, as lines
+with their intervals as dotted lines of the same colour, on a log10 Y axis; the sheet gets the covariate grid and, per
+percentile, `p % life` and its lower and upper columns, and a note gives the range. Checked against numpy/scipy (`tools/lifereg-ref.py`,
 `crates/calc/tests/lifereg_reference.rs`: 60 rows, two covariates, three distributions) to 1e-7 (standard errors
-1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression, text (factor) covariates and prediction
-of percentiles are not built.
+1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression and text (factor) covariates are below (T515, T516).
 
+
+**Failure windows** (T515; `--windows`, the window's "Failure windows: start and end columns instead of time and
+censor"): the last two chosen columns (before the frequency) are the start and end of each failure window, read as
+in section 47 (equal: exact; empty end: right-censored; empty start, or a start of 0: left-censored; otherwise
+interval-censored). Left-censored rows add `ln F(z)`, interval-censored rows `ln(G(z_a) - G(z_b))` (from the nearer
+tail), both with analytic gradients; the start is the least-squares line of exact times, interval midpoints and half
+the left-censored times. A note counts the rows of each kind; percentiles and the graph work as above. Checked
+against scipy (`tools/lifereg-interval-ref.py`, `crates/calc/tests/lifereg_interval_reference.rs`: 60 rows with
+exact, left-, interval- and right-censored windows and two covariates, three distributions): log-likelihood to 1e-8,
+coefficients and scale to 1e-6, standard errors 1e-4.
+
+**Text (factor) covariates** (T516; here and in Cox regression, section 52): a covariate column of text becomes one 0/1
+indicator column per level after the first (levels sorted, numbers by value), named `column: level` in the table, so
+each coefficient compares its level with the first; a missing cell leaves the row out, a column with one level or more
+than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
+fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
+**Reference levels** (T524): "Reference levels of text covariates" (both dialogs; comma-separated) and `--reference
+LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate with one of the named levels (the
+first named one it has) is compared against it, its other levels in the usual order; a named level that no text
+covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
+hand-made indicators against the chosen level.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section
@@ -2300,7 +2535,9 @@ the last chosen column holds how many units each row stands for. A row of freque
 of it (the fits, counts, plotting positions and graphs are those of the written-out rows); a frequency of 0 leaves
 the row out, a missing, negative or fractional one is refused, and the frequencies may add up to at most 1,000,000
 rows. Checked by fitting the same data written out row by row (`crates/core/src/analysis/lifedist.rs`,
-`crates/cli/tests/analyze.rs`).
+`crates/cli/tests/analyze.rs`). T429 adds the same frequency column to the Kaplan-Meier estimator (section 20; after
+the optional group column, `analyze kaplan-meier --frequency`) and Cox regression (section 52, `analyze cox
+--frequency`); the Turnbull estimate (section 53) has it from the start.
 
 ## 50 qPCR relative quantification and standard curves (T397, Origin 2027 Pro assay apps; not measured)
 
@@ -2328,7 +2565,9 @@ outlier wells and Western blot densitometry are not built.
 ## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Sheaf's own, not measured)
 
 Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-carlo FILE --y Y --input NAME=DIST(...) [--input ...]
---formula EXPR [--samples N] [--seed S] [--lsl L] [--usl U]`; `Tool::MonteCarlo`, `sheaf_calc::montecarlo`):
+--formula EXPR [--samples N] [--seed S] [--lsl L] [--usl U] [--optimize NAME=LOW:HIGH ...] [--aim T]
+[--correlation A,B=R ...] [--no-graph]`;
+`Tool::MonteCarlo`, `sheaf_calc::montecarlo`):
 
 - **Inputs**, one per line in the window: `name = normal(mean, sd)`, `uniform(low, high)`, `lognormal(mu, sigma)`
   (of `ln x`), `triangular(low, mode, high)` or `constant(value)`; `#` starts a comment. Names are letters, digits
@@ -2343,14 +2582,42 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
   constant); notes with the number of draws and seed, the specification (share of draws outside, Cp =
   (USL - LSL)/6s with both limits, Cpk = min(USL - mean, mean - LSL)/3s or the one-sided form) and the input the
   output follows most.
-- Not built: optimizing controllable inputs against tolerances (the last step of Origin's workflow),
-  correlated inputs, histograms of the output.
+- **Optimization** (T490, the last step of Origin's workflow; Sheaf's own): Optimize centres of, `name = low:high`
+  for up to 4 inputs (`,` or `;` between them). Each input's centre (the mean of a normal, the middle of a uniform,
+  the mode of a triangular, the median `e^mu` of a lognormal, a constant's value) moves within its range, the
+  distribution keeping its shape (a lognormal is scaled), with the same random numbers throughout (common random
+  numbers), so the search sees no sampling noise. Goals: Highest Cpk (needs a limit; the score is `-Cpk`) or Mean at
+  target, least spread (the mean squared deviation `(mean - T)^2 + s^2`). The search uses the first 20 000 draws:
+  a grid (9 points a side for one or two controls, 5 for three, 3 for four), then a compass search from its best
+  point halving its steps to 1e-5 of each range; a setting whose output cannot be scored (no spread, a formula
+  error) scores worst, and none scoring is refused. The settings found are rounded to about 1e-4 of their range and
+  run with all draws: table rows Output at the optimum and `name at the optimum = dist(...)` (the moved
+  distribution, its draws' summary and rank correlation there); a note with the ranges, the settings and Cpk (and
+  the share outside) or the mean, SD and mean squared deviation, each with its value before; a note for a setting
+  at a bound of its range; sheet columns `name at optimum` and Output at optimum. Refused: an unknown or repeated
+  control, an empty range, a lognormal range reaching 0, more than 4 controls, Highest Cpk without a limit.
+- **Correlated inputs** (T496; the window's Correlations `a, b = r; ...`, CLI `--correlation a,b=r`): a Gaussian
+  copula. Each row's uniforms turn into normal scores `Phi^-1(u)`, are mixed by the Cholesky factor of the
+  correlation matrix (pairs not given are 0) and turn back into uniforms `Phi(z')` before each input's inverse
+  distribution function: every input keeps its own distribution, the normal scores correlate by `r` and the ranks by
+  about `6 / pi asin(r / 2)`. An input correlated with no other keeps exactly its draws without correlations (so a
+  seed gives the same draws as before). Refused: an unknown name, a pair given twice or with itself, `|r| >= 1`, and
+  correlations that cannot hold together (the matrix is not positive definite). A note gives each pair with the rank
+  correlation of its draws. The optimization keeps the correlated draws.
+- **Histogram** (T496; on by default, `--no-graph`, the window's "Histogram of the output"): a column graph of the
+  output's counts in about `sqrt(n)` equal bins (5 to 50) over its range, with the output at the optimum counted on
+  the same bins as a second plot and the specification limits as vertical lines; the sheet gains Bin center, Count,
+  Count at optimum and `LSL X`/`LSL`, `USL X`/`USL` columns.
+- Not built: tolerances (input spreads) as controls, correlations other than through normal scores (rank
+  correlations as given, Iman-Conover).
 
 ## 52 Cox proportional hazards (T408, Origin 2026b; not measured)
 
 Origin 2026b's reliability and survival tools add Cox regression, which Origin 2016 does not have, so this is
 Sheaf's own. Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `sheaf analyze cox --y
-COV[,COV..],TIME,CENSOR [--censor 1] [--confidence 95] [--no-graph]`, `sheaf_calc::cox`): the chosen columns are
+COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
+[--residuals] [--ph-test] [--no-graph]`,
+`sheaf_calc::cox`): the chosen columns are
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`
 maximizes Breslow's partial likelihood (tied failure times share one risk set) by Newton's method from 0, halving a
@@ -2362,14 +2629,40 @@ per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lo
 name), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
 graph plots. The notes give the cases, events, log-likelihoods and the three tests. Checked against numpy/scipy
 (`tools/cox-ref.py`, `crates/calc/tests/cox_reference.rs`: 70 rows with ties, three covariates and one) to 1e-8.
-Efron ties, strata, time-varying covariates, text (factor) covariates, residuals and the proportional-hazards check
-are not built.
+**Efron's ties** (T445; `--ties efron`, the window's "Tied times"): at a time with `d` tied failures the `l`-th of them
+(`l = 0..d-1`) sees the risk-set sums minus `l/d` of the tied failures' own sums, in the likelihood, gradient and
+information alike; the baseline hazard increment is `sum_l 1 / (S - (l/d) S_D)`; without ties it equals Breslow's.
+Checked with the same data against an independent numpy/scipy Efron fit (two more cases in `tools/cox-ref.py`) to
+1e-8. **Strata** (T451; `--strata`, the window's "A strata column follows the censor column"): a stratum column (numbers
+or text) after the censor column; the risk sets are taken within each stratum, the partial likelihood, gradient and
+information are summed over the strata with shared coefficients, and each stratum gets its own baseline: the sheet has
+a Time (s) and Survival at the means (s) pair and the graph a curve per stratum, strata in the order of their labels.
+A row without a stratum is left out; a note names the strata. Checked against numpy/scipy (two stratified cases, three
+age bands, both tie rules, every stratum's curve) to 1e-8. **Residuals and predictions** (T457): with `--residuals`
+(the window's "Martingale, deviance and Schoenfeld residuals") the sheet adds per case (with its source Row and time)
+the martingale residual `d - H0(t) exp(x'b)` (`H0` the stratum's baseline cumulative hazard at `x = 0` up to and
+including `t`, Breslow's or Efron's increments) and the deviance residual `sign(M) sqrt(-2 (M + d ln(d - M)))`, and per
+failure (Failure row, Failure time) the Schoenfeld residual of each covariate, `x` minus the risk-set mean of `x` at its
+time (Efron: the mean of the `d` stepped means of its tie group). `--at` (the window's "Also the survival at
+covariates") adds the survival curve at those covariate values, the curve at the means raised to `exp((x - mean)'b)`,
+per stratum. Residuals checked against numpy for the six reference cases to 1e-6. **Proportional-hazards test** (T458;
+`--ph-test`, the window's "Test proportional hazards"): Grambsch and Therneau's test on the scaled Schoenfeld residuals
+against `g`, the rank of each failure time among the failures (ties share their mean rank): with `U = sum (g - mean g)
+r` over the `d` failures, `V` the coefficients' covariance and `S = sum (g - mean g)^2`, each covariate has `d (V U)_j^2
+/ (V_jj S)` on 1 df and all together `d U'VU / S` on `p` df; a note lists them. Checked against numpy/scipy for the six
+reference cases to 1e-6. **Time scales** (T503, R's `cox.zph` transforms; `--ph-transform rank|km|identity|log`, the
+window's "against rank / KM / time / log time"): `g` may instead be one minus the left-continuous Kaplan-Meier
+estimate of all the cases (strata pooled, covariates ignored) just before the failure time (R's default), the failure
+time itself, or its logarithm; the statistics are the same formulas with that `g`, and the note names the scale. Rank
+stays the default. The KM scale checked by hand on a small case (`the_ph_test_takes_rs_time_transforms`; R is not
+available here). Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 
 Origin 2026b's reliability tools estimate the failure distribution of arbitrarily censored data without a model; not
 in Origin 2016, so this is Sheaf's own. Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary
-Censoring)... (`Tool::Turnbull`, `sheaf analyze turnbull --y START,END [--frequency] [--no-graph]`,
+Censoring)... (`Tool::Turnbull`, `sheaf analyze turnbull --y START,END [--frequency] [--no-graph] [--confidence P]
+[--band]`,
 `sheaf_calc::turnbull`): the rows are read as in section 47 (equal = exact `[t, t]`, empty end = right-censored
 `(t, inf)`, empty start = left-censored `(-inf, t]`, otherwise `(start, end]`), with an optional frequency column last
 (section 49). The estimate puts its mass on the Turnbull intervals: a left end of some row followed, in the sorted ends,
@@ -2384,8 +2677,22 @@ probability falls in an interval, not where in it). The notes give the counts by
 the log-likelihood and the iterations. Checked against numpy/scipy (`tools/turnbull-ref.py`,
 `crates/calc/tests/turnbull_reference.rs`: a 12-row case with every kind of row and 80 rows of inspections, watched
 units and irregular windows; intervals from the definition pair by pair, probabilities from a dense iteration, the
-maximum confirmed by SLSQP): intervals exactly, log-likelihood to 1e-9, probabilities to 1e-6. Standard errors and
-confidence bands, probability plots with interval data and the comparison of groups are not built.
+maximum confirmed by SLSQP): intervals exactly, log-likelihood to 1e-9, probabilities to 1e-6. Comparing groups is
+not built (probability plots with interval data are section 47's, T438).
+
+**Standard errors and limits** (T518): the intervals left with no probability (mean of `[row covers it] / P(row)`
+below `1 - 1e-6`, or probability below 1e-10) are held at zero, the last interval that keeps probability is one minus
+the others, and the covariance of the others is the inverse of the observed information `sum w d d' / P(row)^2` (`d`
+the derivative of `P(row)` in them). Probability SE comes from it (0 for an interval held at zero), Survival SE by the
+delta method (0 once no probability is left); with exact and right-censored rows only it is Greenwood's. The
+`Survival P% LCL` and `UCL` columns (level from the dialog's "Confidence level (%)" or `--confidence`, default 95) are
+the survival plus and minus `z` standard errors, clipped to 0..1; "Confidence limits on the graph" (`--band`) adds the
+limits, dotted, to the graph (columns `P% UCL` and `P% LCL` after Time and Survival). A note says how the standard
+errors were made and how many intervals were held at zero; with a singular information (an estimate that is not
+unique) or more than 1500 intervals holding probability the SE and limit columns are missing and a note says why.
+Checked against numpy/scipy (the same two cases): the covariance as `Z (Z' I Z)^-1 Z'` with `Z` an orthonormal basis
+of the directions that keep the sum at 1 (`scipy.linalg.null_space`), its reduced information confirmed by finite
+differences of the log-likelihood; standard errors to 1e-5.
 
 ## 5 Where results go (ADR 0005)
 

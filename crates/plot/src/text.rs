@@ -90,10 +90,119 @@ pub(crate) fn segments_width(m: &dyn TextMeasurer, segments: &[Segment], font: &
             Segment::Text(r) => m.width(&r.text, &run_font(font, r), size * r.scale),
             Segment::Pair { sub, sup } => segments_width(m, sub, font, size).max(segments_width(m, sup, font, size)),
             Segment::Accent { content, .. } => segments_width(m, content, font, size),
+            Segment::Fraction { num, den, scale, .. } => {
+                segments_width(m, num, font, size).max(segments_width(m, den, font, size))
+                    + 2.0 * FRACTION_PAD * scale * size
+            }
+            Segment::Matrix { cols, cells, scale } => {
+                matrix_columns(m, *cols, cells, font, size).iter().sum::<f64>()
+                    + (*cols as f64 - 1.0).max(0.0) * MATRIX_GAP * scale * size
+            }
+            Segment::Delimited { left, right, body, scale, .. } => {
+                segments_width(m, body, font, size) + (delimiter_width(*left) + delimiter_width(*right)) * scale * size
+            }
+            Segment::Limits { op, below, above } => segments_width(m, op, font, size)
+                .max(segments_width(m, below, font, size))
+                .max(segments_width(m, above, font, size)),
             Segment::LineGap(_) | Segment::Tab => 0.0,
         })
         .sum()
 }
+
+/// The gap between two matrix columns in units of the text size (T483).
+const MATRIX_GAP: f64 = 0.8;
+
+/// The width of each column of a matrix: its widest cell.
+fn matrix_columns(m: &dyn TextMeasurer, cols: usize, cells: &[Vec<Segment>], font: &Font, size: f64) -> Vec<f64> {
+    let mut widths = vec![0.0_f64; cols.max(1)];
+    for (k, cell) in cells.iter().enumerate() {
+        let w = segments_width(m, cell, font, size);
+        widths[k % cols.max(1)] = widths[k % cols.max(1)].max(w);
+    }
+    widths
+}
+
+/// The width of a stretchy delimiter (T482) in units of the text size; none for `n`.
+fn delimiter_width(kind: char) -> f64 {
+    match kind {
+        'n' => 0.0,
+        'v' => 0.25,
+        _ => 0.36,
+    }
+}
+
+/// How far a stretchy delimiter reaches beyond the ink of what it encloses, and its line width, in units of the
+/// text size (T482).
+const DELIMITER_OVERSHOOT: f64 = 0.06;
+const DELIMITER_STROKE: f64 = 0.06;
+
+/// The lowest ink of `segments` below the baseline, in units of the label's size (negative below it).
+fn ink_bottom(segments: &[Segment]) -> f64 {
+    segments
+        .iter()
+        .map(|segment| match segment {
+            Segment::Text(run) => run.rise - DESCENT * run.scale,
+            Segment::Pair { sub, sup } => ink_bottom(sub).min(ink_bottom(sup)),
+            Segment::Accent { content, .. } => ink_bottom(content),
+            Segment::Fraction { den, bar_rise, .. } => ink_bottom(den).min(*bar_rise),
+            Segment::Limits { op, below, .. } => ink_bottom(op).min(ink_bottom(below)),
+            Segment::Delimited { body, scale, .. } => ink_bottom(body) - DELIMITER_OVERSHOOT * scale,
+            Segment::Matrix { cells, .. } => cells.iter().map(|c| ink_bottom(c)).fold(f64::INFINITY, f64::min),
+            Segment::LineGap(_) | Segment::Tab => f64::INFINITY,
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// The path of a stretchy delimiter (T482) from `top` to `bottom` (page offsets below the baseline, y down) in a
+/// box `width` wide; `at` turns local (along, down) offsets into page points.
+fn delimiter_item(
+    kind: char,
+    open: bool,
+    (top, bottom): (f64, f64),
+    width: f64,
+    stroke: f64,
+    color: Color,
+    at: impl Fn(f64, f64) -> (f64, f64),
+) -> Option<Item> {
+    let h = bottom - top;
+    let mid = top + h / 2.0;
+    // the shape of an opening delimiter as (fraction of the width, page offset down); a closing one is mirrored
+    let points: Vec<(f64, f64)> = match kind {
+        'p' => (0..=16)
+            .map(|k| {
+                let t = f64::from(k) / 16.0;
+                (0.8 - 0.55 * (std::f64::consts::PI * t).sin(), top + h * t)
+            })
+            .collect(),
+        'b' => vec![(0.8, top), (0.3, top), (0.3, bottom), (0.8, bottom)],
+        'c' => vec![
+            (0.8, top),
+            (0.5, top + 0.08 * h),
+            (0.5, mid - 0.06 * h),
+            (0.2, mid),
+            (0.5, mid + 0.06 * h),
+            (0.5, bottom - 0.08 * h),
+            (0.8, bottom),
+        ],
+        'v' => vec![(0.5, top), (0.5, bottom)],
+        'a' => vec![(0.75, top), (0.25, mid), (0.75, bottom)],
+        _ => return None,
+    };
+    let mut d = String::new();
+    for (i, (u, v)) in points.into_iter().enumerate() {
+        let u = if open { u } else { 1.0 - u };
+        let (x, y) = at(u * width, v);
+        if i == 0 {
+            move_to(&mut d, x, y);
+        } else {
+            line_to(&mut d, x, y);
+        }
+    }
+    Some(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, stroke)) })
+}
+
+/// Space on each side of a stacked fraction's bar beyond its longer part, in units of the text size (T480).
+const FRACTION_PAD: f64 = 0.08;
 
 fn ink_top(segments: &[Segment]) -> f64 {
     segments
@@ -104,6 +213,10 @@ fn ink_top(segments: &[Segment]) -> f64 {
             Segment::Accent { kind, content, scale, .. } => {
                 ink_top(content) + scale * (ACCENT_GAP + accent_height(*kind))
             }
+            Segment::Fraction { num, bar_rise, .. } => ink_top(num).max(*bar_rise),
+            Segment::Limits { op, above, .. } => ink_top(op).max(ink_top(above)),
+            Segment::Delimited { body, scale, .. } => ink_top(body) + DELIMITER_OVERSHOOT * scale,
+            Segment::Matrix { cells, .. } => cells.iter().map(|c| ink_top(c)).fold(f64::NEG_INFINITY, f64::max),
             Segment::LineGap(_) | Segment::Tab => f64::NEG_INFINITY,
         })
         .fold(f64::NEG_INFINITY, f64::max)
@@ -111,7 +224,24 @@ fn ink_top(segments: &[Segment]) -> f64 {
 
 enum Ink<'a> {
     Glyphs(&'a Run),
-    Accent { kind: Accent, rise: f64, width: f64, em: f64, color: Color },
+    /// A stretchy delimiter (T482): its kind, whether it opens, its top and bottom (in units of the label's size
+    /// above the baseline), its box width and line width in points and its colour.
+    Delimiter {
+        kind: char,
+        open: bool,
+        top: f64,
+        bottom: f64,
+        width: f64,
+        stroke: f64,
+        color: Color,
+    },
+    Accent {
+        kind: Accent,
+        rise: f64,
+        width: f64,
+        em: f64,
+        color: Color,
+    },
 }
 
 /// Visits glyph runs and accents at local horizontal offsets. Both script branches begin at the same column;
@@ -148,9 +278,83 @@ fn visit_ink(
                 }
                 cursor += width;
             }
+            Segment::Matrix { cols, cells, scale } => {
+                // T483: each cell centred in its column
+                let widths = matrix_columns(m, *cols, cells, font, size);
+                let gap = MATRIX_GAP * scale * size;
+                for (k, cell) in cells.iter().enumerate() {
+                    let c = k % (*cols).max(1);
+                    let start = cursor + widths[..c].iter().sum::<f64>() + c as f64 * gap;
+                    let w = segments_width(m, cell, font, size);
+                    visit_ink(cell, m, font, size, start + (widths[c] - w) / 2.0, visit);
+                }
+                cursor += widths.iter().sum::<f64>() + (widths.len() as f64 - 1.0).max(0.0) * gap;
+            }
+            Segment::Delimited { left, right, body, scale, color } => {
+                // T482: the delimiters span the body's ink and a little more
+                let top = ink_top(body).max(ASCENT * scale) + DELIMITER_OVERSHOOT * scale;
+                let bottom = ink_bottom(body).min(-DESCENT * scale) - DELIMITER_OVERSHOOT * scale;
+                let color = color.unwrap_or(font.color);
+                let stroke = DELIMITER_STROKE * scale * size;
+                let (lw, rw) = (delimiter_width(*left) * scale * size, delimiter_width(*right) * scale * size);
+                visit(Ink::Delimiter { kind: *left, open: true, top, bottom, width: lw, stroke, color }, cursor);
+                visit_ink(body, m, font, size, cursor + lw, visit);
+                let body_width = segments_width(m, body, font, size);
+                visit(
+                    Ink::Delimiter { kind: *right, open: false, top, bottom, width: rw, stroke, color },
+                    cursor + lw + body_width,
+                );
+                cursor += lw + body_width + rw;
+            }
+            Segment::Limits { op, below, above } => {
+                // T481: the operator and its limits centred over one column
+                let widths = [op, below, above].map(|s| segments_width(m, s, font, size));
+                let width = widths.iter().copied().fold(0.0, f64::max);
+                for (part, w) in [op, below, above].into_iter().zip(widths) {
+                    visit_ink(part, m, font, size, cursor + (width - w) / 2.0, visit);
+                }
+                cursor += width;
+            }
+            Segment::Fraction { num, den, scale, color, bar_rise } => {
+                // T480: both parts centred over one column, the bar across it
+                let (wn, wd) = (segments_width(m, num, font, size), segments_width(m, den, font, size));
+                let width = wn.max(wd) + 2.0 * FRACTION_PAD * scale * size;
+                visit_ink(num, m, font, size, cursor + (width - wn) / 2.0, visit);
+                visit_ink(den, m, font, size, cursor + (width - wd) / 2.0, visit);
+                visit(
+                    Ink::Accent {
+                        kind: Accent::Bar,
+                        rise: bar_rise * size,
+                        width,
+                        em: scale * size,
+                        color: color.unwrap_or(font.color),
+                    },
+                    cursor,
+                );
+                cursor += width;
+            }
             Segment::LineGap(_) | Segment::Tab => {}
         }
     }
+}
+
+/// The room a title's text takes above and below its baseline, in units of its size (T484): a letter's ascent
+/// and descent, or more where a stacked fraction, limits, stretchy delimiters or a matrix reach further. Scripts
+/// and accents do not count, so ordinary titles keep the place measured in Origin.
+pub(crate) fn tall_extent(text: &str) -> (f64, f64) {
+    let segments = markup::segments(text, &|_| None);
+    let (mut top, mut bottom) = (ASCENT, -DESCENT);
+    for s in &segments {
+        if matches!(
+            s,
+            Segment::Fraction { .. } | Segment::Limits { .. } | Segment::Delimited { .. } | Segment::Matrix { .. }
+        ) {
+            let one = std::slice::from_ref(s);
+            top = top.max(ink_top(one));
+            bottom = bottom.min(ink_bottom(one));
+        }
+    }
+    (top, -bottom)
 }
 
 /// Width in points of marked-up `text` at `size` (the font's own size is not used).
@@ -349,6 +553,18 @@ pub(crate) fn place_segments(
                     let dy = vertical - rise;
                     (x + dx * cos + dy * sin, y - dx * sin + dy * cos)
                 }));
+                return;
+            }
+            Ink::Delimiter { kind, open, top, bottom, width, stroke, color } => {
+                let place = |along: f64, down: f64| {
+                    let dx = cursor + along;
+                    (x + dx * cos + down * sin, y - dx * sin + down * cos)
+                };
+                if let Some(item) =
+                    delimiter_item(kind, open, (-top * size, -bottom * size), width, stroke, color, place)
+                {
+                    items.push(item);
+                }
                 return;
             }
         };

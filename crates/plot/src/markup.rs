@@ -3,7 +3,12 @@
 //! `\f:Name(..)` font switch, `\x(hhhh)` a character by its code, `\v(..)` literal text,
 //! `\h(..)` protected substitution text, `\u(..)` underline, `\s(..)` strikethrough
 //! and `\cN(..)` indexed or RGB text color.
-//! `\=(sub,sup)` places paired scripts in one shared column. `\ab(..)`, `\ad(..)`, and
+//! `\=(sub,sup)` places paired scripts in one shared column. `\fr(num,den)` stacks a fraction: the
+//! numerator over a bar over the denominator, centred in one column (Sheaf's own escape, T480; LaTeX
+//! `\frac` in `$...$` math becomes it). `\lm(op,below,above)` centres `below` under and `above` over `op` (T481,
+//! LaTeX large operators and limits). `\dl(lr,body)` encloses `body` in delimiters as tall as it is, `l` and `r`
+//! one of `p` ( ), `b` [ ], `c` { }, `v` |, `a` ⟨ ⟩ or `n` none (T482, LaTeX `\left` ... `\right`). `\mx(cols,cells...)`
+//! lays out the comma-separated cells row by row in `cols` centred columns (T483, LaTeX matrix environments). `\ab(..)`, `\ad(..)`, and
 //! `\at(..)` draw a bar, dot, or tilde above a span.
 //! `\sc` adds a conditional space, optionally before a parenthesized span.
 //! Escapes nest. A backslash
@@ -12,6 +17,99 @@
 
 use crate::fonts::{SystemFonts, TextMeasurer};
 use sheaf_core::Color;
+
+/// A stacked fraction (T480, Sheaf's own layout): its numerator and denominator at this size of the
+/// surrounding text, the numerator's baseline raised and the denominator's lowered by these fractions of
+/// the surrounding size, and the bar at this height (about the middle of a lower-case letter).
+pub const FRACTION_SCALE: f64 = 0.7;
+pub const FRACTION_NUM_RISE: f64 = 0.55;
+pub const FRACTION_DEN_DROP: f64 = 0.36;
+pub const FRACTION_BAR_RISE: f64 = 0.28;
+
+/// A matrix (T483): the least distance between two rows' baselines, in units of the surrounding size; the
+/// block of rows is centred about the fraction bar's height.
+pub const MATRIX_PITCH: f64 = 1.25;
+/// The least clear space between the ink of two matrix rows, in units of the surrounding size (T483).
+const MATRIX_ROW_GAP: f64 = 0.25;
+
+/// Moves every glyph and bar of `segments` up by `d` (units of the label's size).
+fn shift(segments: &mut [Segment], d: f64) {
+    for segment in segments {
+        match segment {
+            Segment::Text(run) => run.rise += d,
+            Segment::Pair { sub, sup } => {
+                shift(sub, d);
+                shift(sup, d);
+            }
+            Segment::Accent { content, .. } => shift(content, d),
+            Segment::Fraction { num, den, bar_rise, .. } => {
+                shift(num, d);
+                shift(den, d);
+                *bar_rise += d;
+            }
+            Segment::Limits { op, below, above } => {
+                shift(op, d);
+                shift(below, d);
+                shift(above, d);
+            }
+            Segment::Delimited { body, .. } => shift(body, d),
+            Segment::Matrix { cells, .. } => cells.iter_mut().for_each(|c| shift(c, d)),
+            Segment::LineGap(_) | Segment::Tab => {}
+        }
+    }
+}
+
+/// Limits of a large operator (T481): at this size of the surrounding text, this gap (in units of the
+/// surrounding size) from the operator's ink, which is reckoned with these ascent and descent of a glyph.
+pub const LIMIT_SCALE: f64 = 0.7;
+pub const LIMIT_GAP: f64 = 0.08;
+const LIMIT_ASCENT: f64 = 0.72;
+const LIMIT_DESCENT: f64 = 0.21;
+
+/// The glyph runs of `segments`, nested ones included.
+fn collect_runs(segments: &[Segment], out: &mut Vec<Run>) {
+    for segment in segments {
+        match segment {
+            Segment::Text(run) => out.push(run.clone()),
+            Segment::Pair { sub, sup } => {
+                collect_runs(sub, out);
+                collect_runs(sup, out);
+            }
+            Segment::Accent { content, .. } => collect_runs(content, out),
+            Segment::Fraction { num, den, .. } => {
+                collect_runs(num, out);
+                collect_runs(den, out);
+            }
+            Segment::Delimited { body, .. } => collect_runs(body, out),
+            Segment::Matrix { cells, .. } => cells.iter().for_each(|c| collect_runs(c, out)),
+            Segment::Limits { op, below, above } => {
+                collect_runs(op, out);
+                collect_runs(below, out);
+                collect_runs(above, out);
+            }
+            Segment::LineGap(_) | Segment::Tab => {}
+        }
+    }
+}
+
+/// The text before and after the first comma that is not inside parentheses (all of it and nothing
+/// when there is none).
+fn split_outer_comma(body: &[char]) -> (&[char], &[char]) {
+    let mut nesting = 0usize;
+    let comma = body.iter().position(|&c| match c {
+        '(' => {
+            nesting += 1;
+            false
+        }
+        ')' => {
+            nesting = nesting.saturating_sub(1);
+            false
+        }
+        ',' => nesting == 0,
+        _ => false,
+    });
+    comma.map_or((body, &body[body.len()..]), |at| (&body[..at], &body[at + 1..]))
+}
 
 /// Scale of superscript and subscript text relative to its surroundings.
 pub const SCRIPT_SCALE: f64 = 0.65;
@@ -74,6 +172,38 @@ pub(crate) enum Segment {
         scale: f64,
         color: Option<Color>,
     },
+    /// A stacked fraction (T480): numerator and denominator with their rise already applied, the size of
+    /// the surrounding text (for the bar), the bar's colour and its rise in units of the label's size.
+    Fraction {
+        num: Vec<Segment>,
+        den: Vec<Segment>,
+        scale: f64,
+        color: Option<Color>,
+        bar_rise: f64,
+    },
+    /// An operator with limits below and above it (T481), all three centred over one column; the limits
+    /// have their rise already applied.
+    Limits {
+        op: Vec<Segment>,
+        below: Vec<Segment>,
+        above: Vec<Segment>,
+    },
+    /// A body between two delimiters drawn as tall as it is (T482): the kinds (`p`, `b`, `c`, `v`, `a`, `n`),
+    /// the size of the surrounding text and the colour of the delimiters.
+    Delimited {
+        left: char,
+        right: char,
+        body: Vec<Segment>,
+        scale: f64,
+        color: Option<Color>,
+    },
+    /// A grid of cells (T483), row by row, `cols` to a row, each row's rise already applied; the size of the
+    /// surrounding text for the gaps.
+    Matrix {
+        cols: usize,
+        cells: Vec<Vec<Segment>>,
+        scale: f64,
+    },
     LineGap(u32),
     /// Consumed by the legend row before it places any glyphs.
     Tab,
@@ -98,6 +228,65 @@ pub fn parse(text: &str) -> Vec<Run> {
                     flatten(sup, out);
                 }
                 Segment::Accent { content, .. } => flatten(content, out),
+                Segment::Matrix { cols, cells, .. } => {
+                    for (k, cell) in cells.iter().cloned().enumerate() {
+                        if k > 0 {
+                            let sep = if k % cols.max(1) == 0 { "; " } else { ", " };
+                            if let Some(last) = out.last().cloned() {
+                                out.push(Run { text: sep.into(), ..last });
+                            }
+                        }
+                        flatten(cell, out);
+                    }
+                }
+                Segment::Delimited { left, right, body, .. } => {
+                    let style = out.last().cloned();
+                    let glyph = |kind: char, open: bool| match (kind, open) {
+                        ('p', true) => "(",
+                        ('p', false) => ")",
+                        ('b', true) => "[",
+                        ('b', false) => "]",
+                        ('c', true) => "{",
+                        ('c', false) => "}",
+                        ('v', _) => "|",
+                        ('a', true) => "⟨",
+                        ('a', false) => "⟩",
+                        _ => "",
+                    };
+                    let mut inner = Vec::new();
+                    flatten(body, &mut inner);
+                    let base = style.or_else(|| inner.first().cloned());
+                    let push = |text: &str, out: &mut Vec<Run>| {
+                        if let Some(b) = base.clone().filter(|_| !text.is_empty()) {
+                            out.push(Run { text: text.into(), ..b });
+                        }
+                    };
+                    push(glyph(left, true), out);
+                    out.extend(inner);
+                    push(glyph(right, false), out);
+                }
+                Segment::Limits { op, below, above } => {
+                    flatten(op, out);
+                    if !below.is_empty() || !above.is_empty() {
+                        let style = out.last().cloned();
+                        let mut sub = Vec::new();
+                        flatten(below, &mut sub);
+                        let mut sup = Vec::new();
+                        flatten(above, &mut sup);
+                        if let Some(last) = style {
+                            out.push(Run { text: "_".into(), ..last });
+                        }
+                        out.extend(sub);
+                        out.extend(sup);
+                    }
+                }
+                Segment::Fraction { num, den, .. } => {
+                    flatten(num, out);
+                    if let Some(last) = out.last().cloned() {
+                        out.push(Run { text: "/".into(), ..last });
+                    }
+                    flatten(den, out);
+                }
                 Segment::LineGap(_) | Segment::Tab => {}
             }
         }
@@ -160,7 +349,8 @@ struct ParseOptions<'a> {
 }
 
 fn parse_segments(text: &str, options: &ParseOptions<'_>) -> Vec<Segment> {
-    let chars: Vec<char> = text.chars().collect();
+    // LaTeX math in `$...$` (T436) becomes markup first.
+    let chars: Vec<char> = crate::latex::expand(text).chars().collect();
     let mut pos = 0;
     let mut out = ParsedText { legend_tabs: options.legend_tabs, ..ParsedText::default() };
     let base = Style {
@@ -253,6 +443,14 @@ enum Escape {
     Styled(Style),
     /// A shared column containing subscript, then superscript, separated by the first outer comma.
     Pair,
+    /// A stacked fraction, numerator then denominator, separated by the first outer comma (T480).
+    Fraction,
+    /// An operator with its limits below and above, separated by the outer commas (T481).
+    Limits,
+    /// Two delimiter letters, a comma and the enclosed text (T482).
+    Delimited,
+    /// The number of columns and the cells, separated by outer commas (T483).
+    Matrix,
     /// A decorated span with one accent over its contents.
     Accent(Accent),
     /// `\v(..)` or `\h(..)`: the enclosed text is taken literally.
@@ -281,6 +479,18 @@ fn escape_at(chars: &[char], pos: usize, st: &Style, options: &ParseOptions<'_>)
     };
     if let Some(kind) = accent {
         return Some((Escape::Accent(kind), pos + 4));
+    }
+    if chars.get(pos + 1..pos + 4) == Some(&['f', 'r', '(']) {
+        return Some((Escape::Fraction, pos + 4));
+    }
+    if chars.get(pos + 1..pos + 4) == Some(&['l', 'm', '(']) {
+        return Some((Escape::Limits, pos + 4));
+    }
+    if chars.get(pos + 1..pos + 4) == Some(&['d', 'l', '(']) {
+        return Some((Escape::Delimited, pos + 4));
+    }
+    if chars.get(pos + 1..pos + 4) == Some(&['m', 'x', '(']) {
+        return Some((Escape::Matrix, pos + 4));
     }
     if code == '(' {
         return Some((Escape::Decimal, pos + 2));
@@ -500,6 +710,123 @@ fn parse_seq(
                     let content = inner.segments;
                     if !content.is_empty() {
                         out.span(Segment::Accent { kind, content, scale: st.scale, color: st.color });
+                    }
+                }
+                Escape::Matrix => {
+                    let body: Vec<char> = take_enclosed(chars, pos).chars().collect();
+                    let (count, mut rest) = split_outer_comma(&body);
+                    let cols: usize =
+                        count.iter().collect::<String>().trim().parse().ok().filter(|&c| c > 0).unwrap_or(1).min(64);
+                    let mut texts: Vec<&[char]> = Vec::new();
+                    while !rest.is_empty() {
+                        let (cell, tail) = split_outer_comma(rest);
+                        texts.push(cell);
+                        if tail.is_empty() && cell.len() + 1 > rest.len() {
+                            break;
+                        }
+                        rest = tail;
+                    }
+                    let rows = texts.len().div_ceil(cols).max(1);
+                    let mut cells = Vec::new();
+                    for text in &texts {
+                        let mut cell = ParsedText::default();
+                        parse_seq(text, &mut 0, st.clone(), false, depth + 1, &mut cell, options);
+                        cells.push(cell.segments);
+                    }
+                    while cells.len() < rows * cols {
+                        cells.push(Vec::new());
+                    }
+                    // each row's ink above and below its baseline (a letter's at least)
+                    let extent = |row: usize| {
+                        let mut runs = Vec::new();
+                        cells[row * cols..(row + 1) * cols].iter().for_each(|c| collect_runs(c, &mut runs));
+                        let top = runs
+                            .iter()
+                            .map(|r| r.rise + LIMIT_ASCENT * r.scale)
+                            .fold(st.rise + LIMIT_ASCENT * st.scale, f64::max);
+                        let bottom = runs
+                            .iter()
+                            .map(|r| r.rise - LIMIT_DESCENT * r.scale)
+                            .fold(st.rise - LIMIT_DESCENT * st.scale, f64::min);
+                        (top - st.rise, bottom - st.rise)
+                    };
+                    // baselines MATRIX_PITCH apart, further when tall cells would come closer than MATRIX_ROW_GAP
+                    let extents: Vec<(f64, f64)> = (0..rows).map(extent).collect();
+                    let mut baselines = vec![0.0];
+                    for r in 1..rows {
+                        let previous = baselines[r - 1];
+                        let clear = -extents[r - 1].1 + MATRIX_ROW_GAP * st.scale + extents[r].0;
+                        baselines.push(previous - clear.max(MATRIX_PITCH * st.scale));
+                    }
+                    // the block centred about the height of a fraction bar
+                    let top = extents[0].0;
+                    let bottom = baselines[rows - 1] + extents[rows - 1].1;
+                    let lift = FRACTION_BAR_RISE * st.scale - (top + bottom) / 2.0;
+                    for (k, cell) in cells.iter_mut().enumerate() {
+                        shift(cell, baselines[k / cols] + lift);
+                    }
+                    out.span(Segment::Matrix { cols, cells, scale: st.scale });
+                }
+                Escape::Delimited => {
+                    let body: Vec<char> = take_enclosed(chars, pos).chars().collect();
+                    let (kinds, rest) = split_outer_comma(&body);
+                    let kind = |k: Option<&char>| k.copied().filter(|c| "pbcvan".contains(*c)).unwrap_or('n');
+                    let mut inner = ParsedText::default();
+                    parse_seq(rest, &mut 0, st.clone(), false, depth + 1, &mut inner, options);
+                    out.span(Segment::Delimited {
+                        left: kind(kinds.first()),
+                        right: kind(kinds.get(1)),
+                        body: inner.segments,
+                        scale: st.scale,
+                        color: st.color,
+                    });
+                }
+                Escape::Limits => {
+                    let body: Vec<char> = take_enclosed(chars, pos).chars().collect();
+                    let (op_chars, rest) = split_outer_comma(&body);
+                    let (below_chars, above_chars) = split_outer_comma(rest);
+                    let mut op_out = ParsedText::default();
+                    parse_seq(op_chars, &mut 0, st.clone(), false, depth + 1, &mut op_out, options);
+                    let op = op_out.segments;
+                    // the operator's ink from its runs, in units of the label's size
+                    let mut runs = Vec::new();
+                    collect_runs(&op, &mut runs);
+                    let top = runs.iter().map(|r| r.rise + LIMIT_ASCENT * r.scale).fold(st.rise, f64::max);
+                    let bottom = runs.iter().map(|r| r.rise - LIMIT_DESCENT * r.scale).fold(st.rise, f64::min);
+                    let scale = st.scale * LIMIT_SCALE;
+                    let branch = |chars: &[char], rise: f64| {
+                        let inner = Style { scale, rise, ..st.clone() };
+                        let mut out = ParsedText::default();
+                        parse_seq(chars, &mut 0, inner, false, depth + 1, &mut out, options);
+                        out.segments
+                    };
+                    let gap = LIMIT_GAP * st.scale;
+                    let below = branch(below_chars, bottom - gap - LIMIT_ASCENT * scale);
+                    let above = branch(above_chars, top + gap + LIMIT_DESCENT * scale);
+                    if !op.is_empty() || !below.is_empty() || !above.is_empty() {
+                        out.span(Segment::Limits { op, below, above });
+                    }
+                }
+                Escape::Fraction => {
+                    let body: Vec<char> = take_enclosed(chars, pos).chars().collect();
+                    let (top, bottom) = split_outer_comma(&body);
+                    let branch = |chars: &[char], rise: f64| {
+                        let inner =
+                            Style { scale: st.scale * FRACTION_SCALE, rise: st.rise + rise * st.scale, ..st.clone() };
+                        let mut out = ParsedText::default();
+                        parse_seq(chars, &mut 0, inner, false, depth + 1, &mut out, options);
+                        out.segments
+                    };
+                    let num = branch(top, FRACTION_NUM_RISE);
+                    let den = branch(bottom, -FRACTION_DEN_DROP);
+                    if !num.is_empty() || !den.is_empty() {
+                        out.span(Segment::Fraction {
+                            num,
+                            den,
+                            scale: st.scale,
+                            color: st.color,
+                            bar_rise: st.rise + FRACTION_BAR_RISE * st.scale,
+                        });
                     }
                 }
                 Escape::Pair => {

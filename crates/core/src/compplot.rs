@@ -1,5 +1,7 @@
 //! Multiple Comparisons Plot (T64, Origin 2027): a graph of the groups of a one-way ANOVA with a means comparison, or
-//! of a two-sample t-test, with significance brackets between the compared groups. What it draws is written down in
+//! of a two-sample or paired t-test (T519), with significance brackets between the compared groups; and the
+//! Significance Plot of a one-sample t-test (T519), each column's mark over its group and a dashed line at the
+//! hypothesized mean. What it draws is written down in
 //! `docs/spec/statistics.md`, section "Multiple comparisons plot (T64)".
 //!
 //! The report sheet of the two tests carries a [`ComparisonSource`], a copy of the groups' numbers as the test used
@@ -19,6 +21,22 @@ use crate::{Color, ColumnId, Project, WindowId, Worksheet};
 pub enum ComparisonKind {
     OneWayAnova,
     TwoSampleTTest,
+    /// The two groups are the rows where both columns have a number, in step (T519).
+    PairedTTest,
+    /// Every tested column is a group, compared with the hypothesized mean (T519).
+    OneSampleTTest,
+    /// The levels of each factor, and the cells, are sets of groups of their own ([`ComparisonSource::sets`], T520).
+    TwoWayAnova,
+}
+
+/// One factor of a two-way ANOVA (or its cells) as the plot sees it (T520): its groups, the groups `(i, j)` of each
+/// of its rows of the means comparison, and where those rows start in the report's comparison table.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ComparisonSet {
+    pub name: String,
+    pub groups: Vec<ComparisonGroup>,
+    pub pairs: Vec<(usize, usize)>,
+    pub first_row: usize,
 }
 
 /// One group of a report: its name and the numbers the test used (missing values already left out).
@@ -56,6 +74,28 @@ pub struct ComparisonSource {
     /// The unit all groups share (empty when they differ).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub units: String,
+    /// The hypothesized mean of a one-sample t-test (T519).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_mean: Option<f64>,
+    /// The factors of a two-way ANOVA (A, B, then the cells with an interaction), each with its groups (T520).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sets: Vec<ComparisonSet>,
+}
+
+impl ComparisonSource {
+    /// The names of the sets of groups a plot can be made of: the factors of a two-way ANOVA, else none (one set).
+    pub fn set_names(&self) -> Vec<String> {
+        self.sets.iter().map(|s| s.name.clone()).collect()
+    }
+
+    /// The groups the plot shows: those of set `factor` for a two-way ANOVA, else all of them.
+    pub fn groups_of(&self, factor: usize) -> Result<&[ComparisonGroup], String> {
+        if self.kind == ComparisonKind::TwoWayAnova {
+            self.sets.get(factor).map(|s| s.groups.as_slice()).ok_or_else(|| "The ANOVA has no such factor".to_string())
+        } else {
+            Ok(&self.groups)
+        }
+    }
 }
 
 /// What the groups are drawn as.
@@ -256,6 +296,13 @@ pub struct ComparisonPlotOptions {
     /// Every compared pair of the report, shown or not.
     #[serde(default)]
     pub pairs: Vec<ComparisonPair>,
+    /// Which factor of a two-way ANOVA the plot shows (0: A, 1: B, 2: the cells; T520).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub factor: usize,
+}
+
+fn is_zero(v: &usize) -> bool {
+    *v == 0
 }
 
 fn yes() -> bool {
@@ -276,6 +323,7 @@ impl Default for ComparisonPlotOptions {
             threshold: 0.05,
             alpha: 0.05,
             pairs: Vec::new(),
+            factor: 0,
         }
     }
 }
@@ -341,14 +389,59 @@ pub fn error_value(values: &[f64], kind: ComparisonErrorBar) -> f64 {
 /// Holm: the report lists the plain pairwise p-values and judges them by the step-down; the p of each pair returned
 /// here is the adjusted p derived from the report's raw p ([`holm_adjust`]), matching its step-down decisions.
 pub fn read_pairs(sheet: &Worksheet) -> Result<Vec<ComparisonPair>, String> {
+    read_pairs_of(sheet, 0)
+}
+
+/// [`read_pairs`] of one factor of a two-way ANOVA (`factor` 0: A, 1: B, 2: the cells; ignored for the other tests).
+pub fn read_pairs_of(sheet: &Worksheet, factor: usize) -> Result<Vec<ComparisonPair>, String> {
     let src = sheet.comparison_source.as_ref().ok_or("This sheet is not the report of a one-way ANOVA or t-test")?;
     let numeric_after = |name: &str, from: usize| {
         sheet.columns.iter().skip(from).find(|c| c.long_name == name).and_then(Column::numeric).map(<[f64]>::to_vec)
     };
     match src.kind {
-        ComparisonKind::TwoSampleTTest => {
+        ComparisonKind::TwoSampleTTest | ComparisonKind::PairedTTest => {
             let p = numeric_after("Prob", 0).and_then(|v| v.first().copied()).ok_or("The report has no Prob column")?;
             Ok(vec![ComparisonPair::new(0, 1, p, Some(p < src.alpha))])
+        }
+        ComparisonKind::TwoWayAnova => {
+            let set = src.sets.get(factor).ok_or("The ANOVA has no such factor")?;
+            let at = sheet
+                .columns
+                .iter()
+                .position(|c| c.long_name.ends_with(" comparison"))
+                .ok_or("The ANOVA has no means comparison")?;
+            let p = numeric_after("Prob", at + 1).ok_or("The means comparison has no Prob column")?;
+            let sig = numeric_after("Significant", at + 1);
+            let n = set.groups.len();
+            let rows = set.first_row..set.first_row + set.pairs.len();
+            if rows.end > p.len() || set.pairs.iter().any(|&(i, j)| i >= n || j >= n) {
+                return Err("The report's means comparison does not match its factors".into());
+            }
+            Ok(set
+                .pairs
+                .iter()
+                .zip(rows)
+                .map(|(&(i, j), r)| {
+                    let significant = sig.as_ref().and_then(|s| s.get(r)).map(|v| *v != 0.0).or(Some(p[r] < src.alpha));
+                    ComparisonPair::new(i, j, p[r], significant)
+                })
+                .collect())
+        }
+        ComparisonKind::OneSampleTTest => {
+            // One row per tested column; the mark of a group is a "pair" of the group with itself.
+            let p = numeric_after("Prob", 0).ok_or("The report has no Prob column")?;
+            if p.len() != src.groups.len() {
+                return Err("The report's rows do not match its columns".into());
+            }
+            let reject = numeric_after("Reject", 0);
+            Ok(p.iter()
+                .enumerate()
+                .map(|(i, &pi)| {
+                    let significant =
+                        reject.as_ref().and_then(|r| r.get(i)).map(|v| *v != 0.0).or(Some(pi < src.alpha));
+                    ComparisonPair::new(i, i, pi, significant)
+                })
+                .collect())
         }
         ComparisonKind::OneWayAnova => {
             let at = sheet
@@ -397,6 +490,17 @@ fn pair_by_name(src: &ComparisonSource, label: &str) -> Result<(usize, usize), S
 }
 
 impl Project {
+    /// The name of the plot a report sheet makes: "Significance Plot" for a one-sample t-test (T519), else "Multiple
+    /// Comparisons Plot".
+    pub fn comparison_plot_title(&self, book: WindowId, sheet: usize) -> &'static str {
+        let one_sample = self
+            .workbook(book)
+            .and_then(|b| b.sheets.get(sheet))
+            .and_then(|s| s.comparison_source.as_ref())
+            .is_some_and(|src| src.kind == ComparisonKind::OneSampleTTest);
+        if one_sample { "Significance Plot" } else { "Multiple Comparisons Plot" }
+    }
+
     /// Whether the sheet is the report of a test a multiple comparisons plot can be made from.
     pub fn can_comparison_plot(&self, book: WindowId, sheet: usize) -> bool {
         self.workbook(book)
@@ -417,13 +521,20 @@ impl Project {
         }
         let report =
             self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or("The report sheet no longer exists")?;
-        let pairs = read_pairs(report)?;
+        let pairs = read_pairs_of(report, options.factor)?;
         let src = report.comparison_source.clone().expect("read_pairs checked it");
         let options = ComparisonPlotOptions { pairs, alpha: src.alpha, ..options.clone() };
-        let groups = &src.groups;
+        let groups = src.groups_of(options.factor)?;
+        if options.pairs.is_empty() || groups.iter().any(|g| g.values.is_empty()) {
+            return Err("This factor has no means comparison to plot (a cell without numbers?)".into());
+        }
         let n = groups.len();
-        if n < 2 {
+        let one_sample = src.kind == ComparisonKind::OneSampleTTest;
+        if n < 2 && !one_sample {
             return Err("A comparison needs at least two groups".into());
+        }
+        if n == 0 {
+            return Err("The report has no groups".into());
         }
 
         // The data of the graph, on a sheet of its own.
@@ -471,6 +582,27 @@ impl Project {
             let y = add(self, &mut ws, Designation::Y, ColumnData::numeric(ys), "Value", &units);
             points = Some((x, y));
         }
+        // A paired test's scatter joins the two numbers of each pair (T519): one segment per pair, split by gaps.
+        let mut pair_lines: Option<(ColumnId, ColumnId)> = None;
+        if options.plot_type == ComparisonPlotType::Scatter && src.kind == ComparisonKind::PairedTTest && n == 2 {
+            let (mut xs, mut ys) = (Vec::new(), Vec::new());
+            for (k, (a, b)) in groups[0].values.iter().zip(&groups[1].values).enumerate() {
+                xs.extend([jittered(0, k), jittered(1, k), f64::NAN]);
+                ys.extend([*a, *b, f64::NAN]);
+            }
+            let x = add(self, &mut ws, Designation::X, ColumnData::numeric(xs), "Pair position", "");
+            let y = add(self, &mut ws, Designation::Y, ColumnData::numeric(ys), "Pair value", &units);
+            pair_lines = Some((x, y));
+        }
+        // The hypothesized mean of a one-sample test, across every group (T519). Its ends stand clear of the group
+        // positions so that the brackets' group tops do not count it.
+        let mut reference: Option<(ColumnId, ColumnId)> = None;
+        if let (true, Some(mu)) = (one_sample, src.test_mean) {
+            let x =
+                add(self, &mut ws, Designation::X, ColumnData::numeric(vec![0.4, n as f64 + 0.6]), "Reference X", "");
+            let y = add(self, &mut ws, Designation::Y, ColumnData::numeric(vec![mu, mu]), "Hypothesized mean", &units);
+            reference = Some((x, y));
+        }
         let b = self.workbook_mut(book).expect("checked above");
         b.sheets.push(ws);
 
@@ -496,8 +628,13 @@ impl Project {
                 self.add_plot_xy(graph, 0, Some(x), y, None).map_err(|e| e.to_string())?;
             }
         }
+        // Extra plots after the groups' own, styled below by position.
+        let first_extra = self.graph(graph).expect("just added").layers[0].plots.len();
+        for (x, y) in pair_lines.into_iter().chain(reference) {
+            self.add_plot_xy(graph, 0, Some(x), y, None).map_err(|e| e.to_string())?;
+        }
         let g = self.graph_mut(graph).expect("just added");
-        g.long_name = "Multiple Comparisons Plot".to_string();
+        g.long_name = if one_sample { "Significance Plot" } else { "Multiple Comparisons Plot" }.to_string();
         let l = &mut g.layers[0];
         match options.plot_type {
             ComparisonPlotType::Bar => l.plots[0].kind = PlotKind::Column,
@@ -509,7 +646,27 @@ impl Project {
                 }
             }
         }
+        for p in &mut l.plots[first_extra..] {
+            p.kind = PlotKind::Line;
+        }
         l.apply_palette();
+        let mut extra = first_extra;
+        if pair_lines.is_some() {
+            let p = &mut l.plots[extra];
+            p.line.color = Color::rgb(150, 150, 150);
+            p.line.width_pt = 0.75;
+            p.auto_color = false;
+            p.label = Some("Pairs".to_string());
+            extra += 1;
+        }
+        if reference.is_some() {
+            let p = &mut l.plots[extra];
+            p.line.color = Color::BLACK;
+            p.line.width_pt = 1.0;
+            p.line.dash = crate::graph::Dash::Dash;
+            p.auto_color = false;
+            p.label = Some("Hypothesized mean".to_string());
+        }
         if options.plot_type == ComparisonPlotType::Scatter {
             // The mean stands first (it makes the X axis a category axis) and is drawn in black over nothing; the
             // raw points are the second plot.

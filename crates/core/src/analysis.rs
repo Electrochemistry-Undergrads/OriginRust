@@ -56,20 +56,21 @@ pub use sheaf_fit::multipeak::{FitBaseline, PeakShape};
 
 pub use acf::AcfSpec;
 pub use arima::ArimaSpec;
-pub use binscatter::BinScatterSpec;
+pub use arima::{ArimaMethod, ArimaSeasonal};
+pub use binscatter::{BinError, BinScatterSpec};
 pub use calc::binscatter::BinRule;
 pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
-pub use capability::{CapModel, CapabilitySpec};
+pub use capability::{CapModel, CapabilitySpec, WithinSigma};
 pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
-pub use decompose::{DecomposeModel, DecomposeSpec};
+pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
-pub use expsmooth::{ExpSmoothSpec, SmoothModel};
+pub use expsmooth::{Damping, ExpSmoothSpec, SmoothModel};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
-pub use montecarlo::{MONTE_CARLO_MAX, MonteCarloSpec};
+pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
 pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
@@ -77,9 +78,14 @@ pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use roc::RocSpec;
 pub use sheaf_calc::Family as DistFamily;
 pub use sheaf_calc::PlotScores;
+pub use sheaf_calc::cox::PhTransform;
 /// What [`Tool::MixtureDesign`] makes (T386).
 pub use sheaf_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
-pub use sheaf_calc::montecarlo::{InputDist, parse_input as parse_monte_carlo_input};
+pub use sheaf_calc::montecarlo::{
+    InputDist, McControl, McGoal, parse_controls as parse_monte_carlo_controls,
+    parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
+};
+pub use sheaf_calc::quantreg::SeKind as QuantRegSe;
 pub use sheaf_calc::{AverageMethod, AverageOptions, CommonX, XRange};
 pub use sheaf_calc::{CwtWavelet, Wavelet, WaveletExtension};
 pub use sheaf_fit::simulate::Spacing as SimulateSpacing;
@@ -1598,6 +1604,10 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     l.x_axis.major_step = look.x_step.or(l.x_axis.major_step);
     l.y_axis.major_step = look.y_step.or(l.y_axis.major_step);
+    if !look.x_ticks.is_empty() {
+        l.x_axis.special_ticks.clone_from(&look.x_ticks);
+        l.x_axis.special_ticks_only = true;
+    }
     if look.no_legend {
         l.legend.visible = false;
     }
@@ -1951,20 +1961,45 @@ fn comparison_source(
         Tool::TTest(TTestSpec { kind: TTestKind::TwoSample { .. }, alpha, .. }) => {
             (ComparisonKind::TwoSampleTTest, *alpha, None)
         }
+        Tool::TTest(TTestSpec { kind: TTestKind::Paired { .. }, alpha, .. }) => {
+            (ComparisonKind::PairedTTest, *alpha, None)
+        }
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { .. }, alpha, .. }) => {
+            (ComparisonKind::OneSampleTTest, *alpha, None)
+        }
         _ => return None,
+    };
+    let test_mean = match tool {
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { mean }, .. }) => Some(*mean),
+        _ => None,
     };
     let units = match inputs.first() {
         Some(f) if inputs.iter().all(|i| i.units == f.units) => f.units.clone(),
         _ => String::new(),
     };
-    let groups = inputs
-        .iter()
-        .map(|i| ComparisonGroup {
-            name: i.name.clone(),
-            values: i.ys().iter().copied().filter(|v| v.is_finite()).collect(),
-        })
-        .collect();
-    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down })
+    let groups = if kind == ComparisonKind::PairedTTest && inputs.len() == 2 {
+        // The pairs the test used: the rows where both columns have a number, kept in step.
+        let (a, b): (Vec<f64>, Vec<f64>) = inputs[0]
+            .ys()
+            .iter()
+            .zip(inputs[1].ys())
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .map(|(x, y)| (*x, *y))
+            .unzip();
+        vec![
+            ComparisonGroup { name: inputs[0].name.clone(), values: a },
+            ComparisonGroup { name: inputs[1].name.clone(), values: b },
+        ]
+    } else {
+        inputs
+            .iter()
+            .map(|i| ComparisonGroup {
+                name: i.name.clone(),
+                values: i.ys().iter().copied().filter(|v| v.is_finite()).collect(),
+            })
+            .collect()
+    };
+    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down, test_mean, sets: Vec::new() })
 }
 
 /// A sheet name that the workbook does not use yet: `prefix` followed by the smallest free number.
@@ -2478,8 +2513,10 @@ impl Project {
     fn xy_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
         let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
-        for p in &plan.plots {
-            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], None).expect("the graph and the new columns exist");
+        for (k, p) in plan.plots.iter().enumerate() {
+            // T501: a plot's Y error bars from a column of the sheet.
+            let err = plan.look.y_errors.iter().find(|(i, _)| *i == k).map(|(_, c)| ids[*c]);
+            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], err).expect("the graph and the new columns exist");
         }
         if let Some(g) = self.graph_mut(graph) {
             if let Some(l) = g.layers.first_mut() {
@@ -2683,6 +2720,8 @@ impl Project {
         // Plots of a new graph: indices into `on_sheet` of the X and the Y column.
         let mut graph_plots: Vec<(usize, usize)> = Vec::new();
         let mut comparison_pairs: Vec<(usize, usize)> = Vec::new();
+        // The two-way ANOVA builds its own source of the Multiple Comparisons Plot (T520).
+        let mut two_way_source: Option<crate::compplot::ComparisonSource> = None;
         // A graph of scatter and line plots (probability plots).
         let mut xy_graph: Option<dist::XyGraph> = None;
         // Further graphs of the same tool (loading plot, biplot).
@@ -2692,7 +2731,8 @@ impl Project {
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
-                let out = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                let (out, source) = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                two_way_source = source;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -2824,6 +2864,7 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                xy_graph = out.graph;
             }
             Tool::MixtureDesign(spec) => {
                 let out = doe::run_mixture(spec)?;
@@ -2884,6 +2925,7 @@ impl Project {
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
+                xy_graph = out.graph;
             }
             Tool::Turnbull(spec) => {
                 let out = lifedist::run_turnbull(spec, sheet, &request.columns, request.rows)?;
@@ -2898,6 +2940,7 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::LifeDist(spec) => {
                 let out = lifedist::run(spec, sheet, &request.columns, request.rows)?;
@@ -4250,7 +4293,7 @@ impl Project {
 
         // Everything was computed; now change the project.
         let count = request.columns.len();
-        let comparison_source = comparison_source(&request.tool, &inputs, comparison_pairs);
+        let comparison_source = two_way_source.or_else(|| comparison_source(&request.tool, &inputs, comparison_pairs));
         drop(inputs);
         let mut new_columns = Vec::with_capacity(beside.len());
         let mut added_names: Vec<String> = Vec::new();

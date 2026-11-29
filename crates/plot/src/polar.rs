@@ -117,6 +117,7 @@ pub(crate) fn angle_axis(axis: &Axis, unit: AngleUnit) -> ResolvedAxis {
         axis_breaks: Vec::new(),
         additional_line: None,
         special_ticks: Vec::new(),
+        special_ticks_only: false,
         tick_label_source: TickLabelSource::Numbers,
         tick_label_divisor: 1.0,
         tick_format: sheaf_core::graph::TickFormat::Auto,

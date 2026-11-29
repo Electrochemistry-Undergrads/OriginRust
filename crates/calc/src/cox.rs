@@ -9,6 +9,28 @@
 //! cumulative hazard is Breslow's `H0(t) = sum over failure times <= t of d / sum_{risk set} exp(x'b)`, and the survival
 //! at the covariate means is `exp(-H0(t) exp(mean x'b))`. Checked against an independent numpy/scipy fit in
 //! `crates/calc/tests/cox_reference.rs` (made by `tools/cox-ref.py`).
+//!
+//! **Efron's ties** (T445): at a time with `d` tied failures `D` the risk-set sum `S` is replaced, for `l = 0..d-1`, by
+//! `S - (l/d) sum_{j in D} exp(x_j'b)` (and likewise in the gradient and information sums), so the tied failures leave
+//! the risk set gradually; the baseline hazard increment is `sum_l 1 / (S - (l/d) sum_D exp(x'b))`. Without ties the
+//! two rules agree.
+//!
+//! **Strata** (T451): with a stratum for each case the risk sets are taken within each stratum only; the partial
+//! log-likelihood, its gradient and information are the sums over the strata, the coefficients are shared, and each
+//! stratum has its own baseline (a survival curve at the covariate means per stratum).
+//!
+//! **Residuals and predictions** (T457): the martingale residual of case `i` is `d_i - H0(t_i) exp(x_i'b)` with its
+//! stratum's baseline cumulative hazard (at `x = 0`) up to and including `t_i`; the deviance residual is `sign(M)
+//! sqrt(-2 (M + d ln(d - M)))`; the Schoenfeld residual of a failure is `x_i` minus the risk-set mean of `x` at its
+//! time (Efron: the mean of the `d` stepped means of its tie group). The survival at covariates `x` is the curve at
+//! the means raised to `exp((x - mean)'b)`.
+//!
+//! **Proportional-hazards test** (T458): Grambsch and Therneau's test on the scaled Schoenfeld residuals against `g`,
+//! the rank of the failure time among the failures (ties share their mean rank). With `U = sum (g_k - mean g) r_k`
+//! over the `d` failures, `V` the covariance of `b` and `S = sum (g_k - mean g)^2`: covariate `j` has `d (V U)_j^2 /
+//! (V_jj S)` on 1 degree of freedom, all together `d U' V U / S` on `p`. Other time scales `g` (T503, R's `cox.zph`
+//! transforms): `km`, one minus the left-continuous Kaplan-Meier estimate of all the cases (strata pooled, no
+//! covariates) just before the failure time; `identity`, the time itself; `log`, its logarithm.
 
 use crate::stability::invert;
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
@@ -31,9 +53,114 @@ pub struct Cox {
     pub score: (f64, f64),
     pub n: usize,
     pub events: usize,
-    /// Distinct failure times and the survival at the covariate means just after each.
+    /// Distinct failure times and the survival at the covariate means just after each (the first stratum's).
     pub times: Vec<f64>,
     pub survival: Vec<f64>,
+    /// The `(times, survival)` curve of each stratum, in stratum order (one curve without strata; T451).
+    pub curves: Vec<(Vec<f64>, Vec<f64>)>,
+    /// The covariate means the curves are drawn at (T457).
+    pub means: Vec<f64>,
+    /// Per case, in input order: martingale and deviance residuals (T457).
+    pub martingale: Vec<f64>,
+    pub deviance: Vec<f64>,
+    /// Per failure, in time order within strata: the case index and its Schoenfeld residuals (one per covariate).
+    pub schoenfeld: Vec<(usize, Vec<f64>)>,
+    /// The failure time of each Schoenfeld residual (T458).
+    pub schoenfeld_times: Vec<f64>,
+    /// The covariance of the coefficients, the inverse information (T458).
+    pub cov: Vec<Vec<f64>>,
+    /// The Kaplan-Meier estimate of all the cases just before each Schoenfeld residual's failure time (T503).
+    pub km_before: Vec<f64>,
+}
+
+/// The time scale of the proportional-hazards test (T503).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PhTransform {
+    /// The rank of the failure time among the failures (ties share their mean rank).
+    #[default]
+    Rank,
+    /// One minus the left-continuous Kaplan-Meier estimate (R's default).
+    Km,
+    /// The failure time.
+    Identity,
+    /// The logarithm of the failure time.
+    Log,
+}
+
+/// The proportional-hazards test (T458): `(chi-square, p)` per covariate and for all of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PhTest {
+    pub per_covariate: Vec<(f64, f64)>,
+    pub global: (f64, f64),
+}
+
+impl Cox {
+    /// Grambsch and Therneau's proportional-hazards test against the rank of the failure times (T458).
+    pub fn ph_test(&self) -> PhTest {
+        self.ph_test_with(PhTransform::Rank)
+    }
+
+    /// The time scale `g` of each Schoenfeld residual under `transform` (T503).
+    pub fn ph_times(&self, transform: PhTransform) -> Vec<f64> {
+        let d = self.schoenfeld.len();
+        match transform {
+            PhTransform::Km => self.km_before.iter().map(|s| 1.0 - s).collect(),
+            PhTransform::Identity => self.schoenfeld_times.clone(),
+            PhTransform::Log => self.schoenfeld_times.iter().map(|t| t.ln()).collect(),
+            PhTransform::Rank => {
+                let mut idx: Vec<usize> = (0..d).collect();
+                idx.sort_by(|&a, &b| self.schoenfeld_times[a].total_cmp(&self.schoenfeld_times[b]));
+                let mut g = vec![0.0; d];
+                let mut k = 0;
+                while k < d {
+                    let mut end = k;
+                    while end < d && self.schoenfeld_times[idx[end]] == self.schoenfeld_times[idx[k]] {
+                        end += 1;
+                    }
+                    let rank = (k + end + 1) as f64 / 2.0;
+                    for &i in &idx[k..end] {
+                        g[i] = rank;
+                    }
+                    k = end;
+                }
+                g
+            }
+        }
+    }
+
+    /// [`Cox::ph_test`] on the time scale `transform` (T503).
+    pub fn ph_test_with(&self, transform: PhTransform) -> PhTest {
+        let p = self.coefficients.len();
+        let d = self.schoenfeld.len();
+        let g = self.ph_times(transform);
+        let mean = g.iter().sum::<f64>() / d as f64;
+        let s: f64 = g.iter().map(|v| (v - mean).powi(2)).sum();
+        let mut u = vec![0.0; p];
+        for ((_, r), gk) in self.schoenfeld.iter().zip(&g) {
+            for j in 0..p {
+                u[j] += (gk - mean) * r[j];
+            }
+        }
+        let vu: Vec<f64> = (0..p).map(|i| (0..p).map(|j| self.cov[i][j] * u[j]).sum()).collect();
+        let df = d as f64;
+        let chi = |stat: f64, k: usize| ChiSquared::new(k as f64).map_or(f64::NAN, |c| c.sf(stat.max(0.0)));
+        let per_covariate = (0..p)
+            .map(|j| {
+                let stat = df * vu[j] * vu[j] / (self.cov[j][j] * s);
+                (stat, chi(stat, 1))
+            })
+            .collect();
+        let global = df * u.iter().zip(&vu).map(|(a, b)| a * b).sum::<f64>() / s;
+        PhTest { per_covariate, global: (global, chi(global, p)) }
+    }
+
+    /// The survival curve of each stratum at covariates `x` (T457): the curve at the means to the power `exp((x -
+    /// mean)'b)`.
+    pub fn survival_at(&self, x: &[f64]) -> Vec<(Vec<f64>, Vec<f64>)> {
+        let shift: f64 = x.iter().zip(&self.means).zip(&self.coefficients).map(|((a, m), b)| (a - m) * b).sum();
+        let power = shift.exp();
+        self.curves.iter().map(|(t, s)| (t.clone(), s.iter().map(|v| v.powf(power)).collect())).collect()
+    }
 }
 
 /// Why the model could not be fitted.
@@ -64,6 +191,16 @@ impl std::fmt::Display for CoxError {
 
 impl std::error::Error for CoxError {}
 
+/// How tied failure times enter the partial likelihood (T445).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Ties {
+    /// Every tied failure sees the whole risk set.
+    #[default]
+    Breslow,
+    /// The tied failures leave the risk set in equal steps.
+    Efron,
+}
+
 /// The partial log-likelihood, its gradient and the information matrix at `b`; `order` sorts the cases by time and
 /// `start[k]` is the first sorted index whose time equals that of sorted case `k` (the start of its risk set).
 fn evaluate(
@@ -72,6 +209,7 @@ fn evaluate(
     order: &[usize],
     start: &[usize],
     b: &[f64],
+    ties: Ties,
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let n = order.len();
     let p = b.len();
@@ -94,29 +232,96 @@ fn evaluate(
     let mut ll = 0.0;
     let mut grad = vec![0.0; p];
     let mut info = vec![vec![0.0; p]; p];
-    for k in 0..n {
-        let c = order[k];
-        if !failed[c] {
-            continue;
+    let mut k = 0;
+    while k < n {
+        // The cases tied at this time: k..end, the risk set from k on.
+        let mut end = k;
+        while end < n && start[end] == start[k] {
+            end += 1;
         }
-        let r = start[k];
-        let row = &x[c];
-        let eta: f64 = row.iter().zip(b).map(|(a, cc)| a * cc).sum();
-        ll += eta - s0[r].ln();
-        let mean: Vec<f64> = (0..p).map(|i| s1[r][i] / s0[r]).collect();
+        let tied: Vec<usize> = order[k..end].iter().copied().filter(|&c| failed[c]).collect();
+        let d = tied.len();
+        if d > 0 {
+            // The failures' own sums, taken out of the risk set in steps of 1/d under Efron's rule.
+            let (mut a0, mut a1, mut a2) = (0.0, vec![0.0; p], vec![vec![0.0; p]; p]);
+            for &c in &tied {
+                let row = &x[c];
+                let eta: f64 = row.iter().zip(b).map(|(a, cc)| a * cc).sum();
+                let w = eta.exp();
+                ll += eta;
+                a0 += w;
+                for i in 0..p {
+                    grad[i] += row[i];
+                    a1[i] += w * row[i];
+                    for j in 0..p {
+                        a2[i][j] += w * row[i] * row[j];
+                    }
+                }
+            }
+            for l in 0..d {
+                let f = if ties == Ties::Efron { l as f64 / d as f64 } else { 0.0 };
+                let den = s0[k] - f * a0;
+                ll -= den.ln();
+                let mean: Vec<f64> = (0..p).map(|i| (s1[k][i] - f * a1[i]) / den).collect();
+                for i in 0..p {
+                    grad[i] -= mean[i];
+                    for j in 0..p {
+                        info[i][j] += (s2[k][i][j] - f * a2[i][j]) / den - mean[i] * mean[j];
+                    }
+                }
+            }
+        }
+        k = end;
+    }
+    (ll, grad, info)
+}
+
+/// Fits the Cox model to times `t` with covariate rows `x`; `failed[i]` is false for a censored case. Breslow ties.
+pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Result<Cox, CoxError> {
+    cox_with(x, t, failed, confidence, Ties::Breslow)
+}
+
+/// [`cox`] with the tie rule `ties` (T445).
+pub fn cox_with(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64, ties: Ties) -> Result<Cox, CoxError> {
+    cox_stratified(x, t, failed, &vec![0; t.len()], confidence, ties)
+}
+
+/// The sums of [`evaluate`] over the strata.
+fn evaluate_all(
+    x: &[Vec<f64>],
+    failed: &[bool],
+    groups: &[(Vec<usize>, Vec<usize>)],
+    b: &[f64],
+    ties: Ties,
+) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    let p = b.len();
+    let (mut ll, mut grad, mut info) = (0.0, vec![0.0; p], vec![vec![0.0; p]; p]);
+    for (order, start) in groups {
+        let (l, g, h) = evaluate(x, failed, order, start, b, ties);
+        ll += l;
         for i in 0..p {
-            grad[i] += row[i] - mean[i];
+            grad[i] += g[i];
             for j in 0..p {
-                info[i][j] += s2[r][i][j] / s0[r] - mean[i] * mean[j];
+                info[i][j] += h[i][j];
             }
         }
     }
     (ll, grad, info)
 }
 
-/// Fits the Cox model to times `t` with covariate rows `x`; `failed[i]` is false for a censored case.
-pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Result<Cox, CoxError> {
+/// [`cox_with`] with a stratum number for each case (T451): risk sets within strata, one baseline per stratum.
+pub fn cox_stratified(
+    x: &[Vec<f64>],
+    t: &[f64],
+    failed: &[bool],
+    strata: &[usize],
+    confidence: f64,
+    ties: Ties,
+) -> Result<Cox, CoxError> {
     let n = t.len();
+    if strata.len() != n {
+        return Err(CoxError::Ragged);
+    }
     if x.len() != n || failed.len() != n || x.iter().any(|r| r.len() != x.first().map_or(0, Vec::len)) {
         return Err(CoxError::Ragged);
     }
@@ -134,14 +339,22 @@ pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Resul
     if events <= p {
         return Err(CoxError::TooFewEvents(events));
     }
-    let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| t[a].total_cmp(&t[b]).then(a.cmp(&b)));
-    let mut start = vec![0; n];
-    for k in 1..n {
-        start[k] = if t[order[k]] == t[order[k - 1]] { start[k - 1] } else { k };
-    }
+    // The cases of each stratum sorted by time, and the start of each case's tie group within its stratum.
+    let count = strata.iter().copied().max().map_or(0, |m| m + 1);
+    let groups: Vec<(Vec<usize>, Vec<usize>)> = (0..count)
+        .map(|s| {
+            let mut order: Vec<usize> = (0..n).filter(|&c| strata[c] == s).collect();
+            order.sort_by(|&a, &b| t[a].total_cmp(&t[b]).then(a.cmp(&b)));
+            let mut start = vec![0; order.len()];
+            for k in 1..order.len() {
+                start[k] = if t[order[k]] == t[order[k - 1]] { start[k - 1] } else { k };
+            }
+            (order, start)
+        })
+        .filter(|(order, _)| !order.is_empty())
+        .collect();
     let zero = vec![0.0; p];
-    let (ll0, g0, i0) = evaluate(x, failed, &order, &start, &zero);
+    let (ll0, g0, i0) = evaluate_all(x, failed, &groups, &zero, ties);
     let mut b = zero.clone();
     let (mut ll, mut g, mut info) = (ll0, g0.clone(), i0.clone());
     for _ in 0..100 {
@@ -151,7 +364,7 @@ pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Resul
         let mut moved = false;
         for _ in 0..40 {
             let cand: Vec<f64> = b.iter().zip(&step).map(|(a, d)| a + scale * d).collect();
-            let (lc, gc, ic) = evaluate(x, failed, &order, &start, &cand);
+            let (lc, gc, ic) = evaluate_all(x, failed, &groups, &cand, ties);
             if lc.is_finite() && lc >= ll - 1e-12 * ll.abs().max(1.0) {
                 moved = lc > ll + 1e-15 * ll.abs().max(1.0);
                 b = cand;
@@ -187,32 +400,89 @@ pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Resul
     let wald: f64 = (0..p).map(|i| (0..p).map(|j| b[i] * info[i][j] * b[j]).sum::<f64>()).sum();
     let inv0 = invert(&i0).ok_or(CoxError::NoConvergence)?;
     let score: f64 = (0..p).map(|i| (0..p).map(|j| g0[i] * inv0[i][j] * g0[j]).sum::<f64>()).sum();
-    // Breslow baseline at the covariate means.
+    // The baseline at the covariate means (Breslow's or Efron's increments).
     let means: Vec<f64> = (0..p).map(|i| x.iter().map(|r| r[i]).sum::<f64>() / n as f64).collect();
     let eta_mean: f64 = means.iter().zip(&b).map(|(a, c)| a * c).sum();
-    let mut times = Vec::new();
-    let mut survival = Vec::new();
-    let mut h0 = 0.0;
-    let mut k = 0;
-    while k < n {
-        let tk = t[order[k]];
-        let mut end = k;
-        let mut d = 0usize;
-        while end < n && t[order[end]] == tk {
-            if failed[order[end]] {
-                d += 1;
+    let weight = |c: usize| x[c].iter().zip(&b).map(|(a, cc)| a * cc).sum::<f64>().exp();
+    let mut curves = Vec::new();
+    let mut martingale = vec![0.0; n];
+    let mut schoenfeld = Vec::new();
+    for (order, _) in &groups {
+        let m = order.len();
+        let (mut times, mut survival) = (Vec::new(), Vec::new());
+        let mut h0 = 0.0;
+        let mut k = 0;
+        while k < m {
+            let tk = t[order[k]];
+            let mut end = k;
+            let mut d = 0usize;
+            let mut tied = 0.0;
+            let mut tied_x = vec![0.0; p];
+            while end < m && t[order[end]] == tk {
+                if failed[order[end]] {
+                    d += 1;
+                    let w = weight(order[end]);
+                    tied += w;
+                    for (a, v) in tied_x.iter_mut().zip(&x[order[end]]) {
+                        *a += w * v;
+                    }
+                }
+                end += 1;
             }
-            end += 1;
+            if d > 0 {
+                let risk: f64 = order[k..].iter().map(|&c| weight(c)).sum();
+                let mut risk_x = vec![0.0; p];
+                for &c in &order[k..] {
+                    let w = weight(c);
+                    for (a, v) in risk_x.iter_mut().zip(&x[c]) {
+                        *a += w * v;
+                    }
+                }
+                h0 += match ties {
+                    Ties::Breslow => d as f64 / risk,
+                    Ties::Efron => (0..d).map(|l| 1.0 / (risk - l as f64 / d as f64 * tied)).sum(),
+                };
+                // The risk-set mean of x at this time (Efron: the mean of the stepped means).
+                let mean_x: Vec<f64> = (0..p)
+                    .map(|i| match ties {
+                        Ties::Breslow => risk_x[i] / risk,
+                        Ties::Efron => {
+                            (0..d)
+                                .map(|l| {
+                                    let f = l as f64 / d as f64;
+                                    (risk_x[i] - f * tied_x[i]) / (risk - f * tied)
+                                })
+                                .sum::<f64>()
+                                / d as f64
+                        }
+                    })
+                    .collect();
+                for &c in &order[k..end] {
+                    if failed[c] {
+                        schoenfeld.push((c, x[c].iter().zip(&mean_x).map(|(a, mu)| a - mu).collect()));
+                    }
+                }
+                times.push(tk);
+                survival.push((-h0 * eta_mean.exp()).exp());
+            }
+            // Every case at this time has the cumulative hazard up to and including it.
+            for &c in &order[k..end] {
+                martingale[c] = f64::from(u8::from(failed[c])) - h0 * weight(c);
+            }
+            k = end;
         }
-        if d > 0 {
-            let risk: f64 =
-                order[k..].iter().map(|&c| x[c].iter().zip(&b).map(|(a, cc)| a * cc).sum::<f64>().exp()).sum();
-            h0 += d as f64 / risk;
-            times.push(tk);
-            survival.push((-h0 * eta_mean.exp()).exp());
-        }
-        k = end;
+        curves.push((times, survival));
     }
+    let deviance: Vec<f64> = martingale
+        .iter()
+        .zip(failed)
+        .map(|(mr, f)| {
+            let d = f64::from(u8::from(*f));
+            let inner = if *f { mr + d * (d - mr).ln() } else { *mr };
+            mr.signum() * (-2.0 * inner).max(0.0).sqrt()
+        })
+        .collect();
+    let (times, survival) = curves.first().cloned().unwrap_or_default();
     Ok(Cox {
         hazard_ratio: b.iter().map(|v| v.exp()).collect(),
         hr_low: b.iter().zip(&se).map(|(c, s)| (c - zq * s).exp()).collect(),
@@ -230,12 +500,59 @@ pub fn cox(x: &[Vec<f64>], t: &[f64], failed: &[bool], confidence: f64) -> Resul
         events,
         times,
         survival,
+        curves,
+        means,
+        martingale,
+        deviance,
+        km_before: {
+            // T503: the Kaplan-Meier estimate of all the cases just before each failure's time.
+            let km = |at: f64| -> f64 {
+                let mut times: Vec<f64> =
+                    t.iter().zip(failed).filter(|(ti, f)| **f && **ti < at).map(|(ti, _)| *ti).collect();
+                times.sort_by(f64::total_cmp);
+                times.dedup();
+                times
+                    .iter()
+                    .map(|&tau| {
+                        let at_risk = t.iter().filter(|ti| **ti >= tau).count() as f64;
+                        let died = t.iter().zip(failed).filter(|(ti, f)| **f && **ti == tau).count() as f64;
+                        1.0 - died / at_risk
+                    })
+                    .product()
+            };
+            schoenfeld.iter().map(|(c, _)| km(t[*c])).collect()
+        },
+        schoenfeld_times: schoenfeld.iter().map(|(c, _)| t[*c]).collect(),
+        schoenfeld,
+        cov,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ph_test_takes_rs_time_transforms() {
+        // T503: failures at 1, 2, 3 and 5; the Kaplan-Meier estimate just before them is 1, 5/6, 4/6 and 4/9
+        // (6 at risk at 1, 5 at 2, 3 at 3, 1 at 5).
+        let x = vec![vec![0.5], vec![1.2], vec![0.3], vec![2.0], vec![0.7], vec![1.5]];
+        let t = [1.0, 2.0, 2.0, 3.0, 4.0, 5.0];
+        let failed = [true, true, false, true, false, true];
+        let m = cox(&x, &t, &failed, 0.95).unwrap();
+        assert_eq!(m.schoenfeld_times, [1.0, 2.0, 3.0, 5.0]);
+        let km = m.ph_times(PhTransform::Km);
+        for (g, want) in km.iter().zip([0.0, 1.0 / 6.0, 1.0 / 3.0, 5.0 / 9.0]) {
+            assert!((g - want).abs() < 1e-12, "{km:?}");
+        }
+        assert_eq!(m.ph_times(PhTransform::Identity), [1.0, 2.0, 3.0, 5.0]);
+        assert_eq!(m.ph_times(PhTransform::Rank), [1.0, 2.0, 3.0, 4.0]);
+        assert!((m.ph_times(PhTransform::Log)[3] - 5f64.ln()).abs() < 1e-15);
+        // Rank stays the default; the scales give their own statistics.
+        assert_eq!(m.ph_test_with(PhTransform::Rank), m.ph_test());
+        let (a, b) = (m.ph_test_with(PhTransform::Km).global, m.ph_test_with(PhTransform::Identity).global);
+        assert!(a.0.is_finite() && b.0.is_finite() && a.0 != b.0, "{a:?} {b:?}");
+    }
 
     #[test]
     fn a_binary_covariate_without_ties_matches_the_hand_likelihood() {
@@ -256,6 +573,76 @@ mod tests {
         assert!((c.hazard_ratio[0] - c.coefficients[0].exp()).abs() < 1e-15);
         assert_eq!(c.times.len(), 6);
         assert!(c.survival.windows(2).all(|w| w[1] < w[0]));
+    }
+
+    #[test]
+    fn efron_equals_breslow_without_ties_and_differs_with_them() {
+        let t = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+        let x: Vec<Vec<f64>> = [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0].iter().map(|v| vec![*v]).collect();
+        let failed = [true, true, true, false, true, true, true];
+        let a = cox_with(&x, &t, &failed, 0.95, Ties::Breslow).unwrap();
+        let b = cox_with(&x, &t, &failed, 0.95, Ties::Efron).unwrap();
+        assert!(
+            (a.coefficients[0] - b.coefficients[0]).abs() < 1e-12
+                && (a.log_likelihood - b.log_likelihood).abs() < 1e-12
+        );
+        assert!((a.survival[2] - b.survival[2]).abs() < 1e-12);
+        // Two failures at the same time: Efron's likelihood is higher at b = 0 (its denominators are smaller).
+        let tied = [1.0, 1.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+        let a = cox_with(&x, &tied, &failed, 0.95, Ties::Breslow).unwrap();
+        let b = cox_with(&x, &tied, &failed, 0.95, Ties::Efron).unwrap();
+        assert!(b.log_likelihood_null > a.log_likelihood_null);
+        // By hand at b = 0: risk sets 7, 5, 4, 2, 1 (the censored 4 leaves no failure); Efron's pair: 7 and 6.
+        let breslow0 = -(2.0 * 7f64.ln() + 5f64.ln() + 3f64.ln() + 2f64.ln() + 1f64.ln());
+        let efron0 = -(7f64.ln() + 6f64.ln() + 5f64.ln() + 3f64.ln() + 2f64.ln() + 1f64.ln());
+        assert!((a.log_likelihood_null - breslow0).abs() < 1e-12, "{}", a.log_likelihood_null);
+        assert!((b.log_likelihood_null - efron0).abs() < 1e-12, "{}", b.log_likelihood_null);
+    }
+
+    #[test]
+    fn one_stratum_is_the_plain_model_and_strata_split_the_risk_sets() {
+        let t = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+        let x: Vec<Vec<f64>> = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0].iter().map(|v| vec![*v]).collect();
+        let failed = [true, true, true, false, true, true, true, true];
+        let plain = cox_with(&x, &t, &failed, 0.95, Ties::Breslow).unwrap();
+        let one = cox_stratified(&x, &t, &failed, &[0; 8], 0.95, Ties::Breslow).unwrap();
+        assert_eq!(plain, one);
+        assert_eq!(plain.curves.len(), 1);
+        // Two strata: at b = 0 each failure's risk set counts only its own stratum.
+        let strata = [0, 0, 0, 0, 1, 1, 1, 1];
+        let s = cox_stratified(&x, &t, &failed, &strata, 0.95, Ties::Breslow).unwrap();
+        // Stratum 0 failures at 1, 2, 3 with risk sets 4, 3, 2; stratum 1 at 5, 6, 7, 8 with 4, 3, 2, 1.
+        let null = -(4f64.ln() + 3f64.ln() + 2f64.ln() + 4f64.ln() + 3f64.ln() + 2f64.ln() + 1f64.ln());
+        assert!((s.log_likelihood_null - null).abs() < 1e-12, "{}", s.log_likelihood_null);
+        assert_eq!(s.curves.len(), 2);
+        assert_eq!(s.curves[1].0, [5.0, 6.0, 7.0, 8.0]);
+        assert!(cox_stratified(&x, &t, &failed, &[0; 3], 0.95, Ties::Breslow).is_err());
+    }
+
+    #[test]
+    fn residuals_sum_as_they_should_and_curves_follow_the_covariates() {
+        let t = [1.0, 2.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+        let x: Vec<Vec<f64>> = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0].iter().map(|v| vec![*v]).collect();
+        let failed = [true, true, true, false, true, true, false, true];
+        for ties in [Ties::Breslow, Ties::Efron] {
+            let c = cox_with(&x, &t, &failed, 0.95, ties).unwrap();
+            // At the maximum the Schoenfeld residuals sum to the score, 0.
+            let s: f64 = c.schoenfeld.iter().map(|(_, r)| r[0]).sum();
+            assert!(s.abs() < 1e-8, "{ties:?}: {s}");
+            assert_eq!(c.schoenfeld.len(), c.events);
+            // With Breslow's baseline the martingale residuals sum to 0 (each increment is d / risk).
+            if ties == Ties::Breslow {
+                let m: f64 = c.martingale.iter().sum();
+                assert!(m.abs() < 1e-12, "{m}");
+            }
+            assert!(c.deviance.iter().zip(&c.martingale).all(|(d, m)| d.signum() == m.signum() || *m == 0.0));
+        }
+        let c = cox(&x, &t, &failed, 0.95).unwrap();
+        // At the means the curve is the curve; at x = 1 it is the means' curve to exp((1 - mean) b).
+        assert_eq!(c.survival_at(&c.means.clone())[0].1, c.survival);
+        let one = c.survival_at(&[1.0]);
+        let power = ((1.0 - c.means[0]) * c.coefficients[0]).exp();
+        assert!((one[0].1[2] - c.survival[2].powf(power)).abs() < 1e-15);
     }
 
     #[test]

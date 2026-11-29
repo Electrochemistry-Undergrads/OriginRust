@@ -35,7 +35,7 @@ use sheaf_core::clipboard::CopyPart;
 use sheaf_core::data_range::RangeEnd;
 use sheaf_core::fill_pattern::QuickFill;
 use sheaf_core::format_clip::{AxisPart, GraphPart, LegendPart};
-use sheaf_core::graph::{LockPosition, PlotKind, Stack};
+use sheaf_core::graph::{LockPosition, PageGrid, PlotKind, Stack};
 use sheaf_core::sheetops::{MaskOp, MoveTo};
 use sheaf_core::template::Template;
 use sheaf_core::{ColumnId, Designation, WindowId};
@@ -45,6 +45,7 @@ use std::sync::OnceLock;
 /// Tooltip of an item that Sheaf does not have.
 pub const NOT_YET: &str = "Not available in Sheaf yet";
 const NEED_BOOK: &str = "Activate a workbook window first";
+const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
 pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
 pub const NO_CUMULATIVE: &str = "Cumulative needs a line, scatter or line + symbol plot in the layer";
 const NEED_GRAPH: &str = "Activate a graph window first";
@@ -176,6 +177,8 @@ pub enum Cmd {
     ManageTemplates,
     /// File > Batch Processing... (T165).
     BatchProcessing,
+    /// Worksheet > Name Manager... (T434).
+    NameManager,
     /// A data cell's Define Name... (T396).
     DefineName {
         column: ColumnId,
@@ -341,12 +344,18 @@ pub enum Cmd {
     FindInSheets,
     /// Edit > Find in Project (F3, T95).
     FindInProject,
+    /// View > Project Browser (T433).
+    ProjectBrowser,
+    /// File > Import > PDF Tables... (T463).
+    ImportPdf,
     /// File > Find in Project Files... (T361).
     FindInProjectFiles,
     /// File > Export > Worksheet as Image... (T97).
     ExportWorksheetImage,
     /// File > Import > Re-Import Directly (false) and Re-Import... (true, choose the file) (T98).
     Reimport(bool),
+    /// File > Import > Auto Refresh... (T442).
+    AutoRefresh,
     /// Window > Duplicate (Batch Plotting) > with New Sheets/Books (false) or New Columns (true) (T99).
     BatchPlot(bool),
     /// Graph > Add Function Graph... (T119).
@@ -355,6 +364,10 @@ pub enum Cmd {
     GraphSlicer,
     /// Graph > Browser Graph... (T410).
     BrowserGraph,
+    /// Plot > Repeat Last Plot (T465): the most recent Plot-menu command on the current selection.
+    RepeatLastPlot,
+    /// Graph > Next Dataset (true) / Previous Dataset (T450): step a browser or an explorer.
+    BrowseStep(bool),
     /// View > View Windows (T100).
     ViewWindows(sheaf_core::project::ViewWindows),
     /// An axis's Save Format as Theme... (T102).
@@ -500,6 +513,8 @@ pub enum Cmd {
     Refresh,
     SetAs(Designation),
     SetColumnValues,
+    /// Column > Flash Fill... (T430).
+    FlashFill,
     /// Column > Set Multiple Columns Values... (Ctrl+Shift+Q): two or more selected columns.
     SetMultipleColumnsValues,
     Recalculate,
@@ -645,7 +660,12 @@ pub enum Cmd {
     /// View > Show > Layer Icons.
     ToggleLayerIcons,
     ToggleActiveLayerIndicator,
+    ToggleAxisLayerIcons,
+    ToggleMasterItemsOnScreen,
+    ToggleObjectGrid,
+    ToggleLayerGrid,
     ToggleLayerFrame,
+    ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
     LockPosition(sheaf_core::graph::LockPosition),
     /// The layer icon menu's Set Active Layer By Layer Icon Only (T183).
@@ -797,6 +817,8 @@ pub enum Cmd {
     Autosave,
     /// View > Status Bar: show or hide the status bar.
     ToggleStatusBar,
+    /// View > Formula Bar (T448).
+    ToggleFormulaBar,
     /// Tools > AI Assistants (MCP): a tick item for the endpoint of `sheaf-mcp --attach`.
     ToggleAiLink,
     /// File > Close: close (hide) the active window, as its title bar's close button does.
@@ -965,8 +987,13 @@ pub struct MenuContext<'a> {
     pub layer_icons: bool,
     /// Whether View > Show > Active Layer Indicator is checked for this graph.
     pub active_layer_indicator: bool,
+    pub axis_layer_icons: bool,
+    pub page_grid: PageGrid,
+    /// Whether the active graph shows its shared annotations. None disables the command.
+    pub master_items_on_screen: Option<bool>,
     /// The active Cartesian layer's plot frame. None disables the command.
     pub show_frame: Option<bool>,
+    pub show_data_info: bool,
     /// The active graph's Lock Position (the tick of Data > Lock Position, T186).
     pub lock_position: sheaf_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
@@ -1316,6 +1343,7 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
                     item("&Multiple ASCII...", Cmd::ImportMultiple),
                     item("Comma &Delimited (CSV)...", Cmd::ImportCsv),
                     item("&Excel (XLS, XLSX, XLSM)...", Cmd::ImportExcel),
+                    item("&PDF Tables...", Cmd::ImportPdf),
                 ],
                 vec![item("Image...", Cmd::ImportImage), item("Binary 2D Array...", Cmd::ImportBinary2d)],
                 // Origin's graph File menu has no Re-Import items.
@@ -1326,6 +1354,7 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
                         sep(),
                         keyed("Re-Import Directly", ctrl(Key::Num4), Cmd::Reimport(false)),
                         item("Re-Import...", Cmd::Reimport(true)),
+                        item("Auto Refresh...", Cmd::AutoRefresh),
                     ]
                 },
                 vec![sub(
@@ -1463,6 +1492,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
     v.push(grey_keyed("Code Builder", alt(Key::Num4)));
     v.push(grey_keyed("Quick Help", alt(Key::Num5)));
     v.push(keyed("Project Explorer", alt(Key::Num1), Cmd::Panel(PanelId::Explorer)));
+    v.push(item("Pro&ject Browser", Cmd::ProjectBrowser));
     if kind == WindowKind::Graph {
         v.push(keyed("Object Manager", alt(Key::Num8), Cmd::Panel(PanelId::Objects)));
     }
@@ -1478,6 +1508,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
         WindowKind::Workbook => {
             v.push(sep());
             v.push(keyed("&Freeze/Unfreeze Panes", ctrl_shift(Key::F), Cmd::FreezePanes));
+            v.push(item("For&mula Bar", Cmd::ToggleFormulaBar));
             v.push(grey("Actively Update Plots"));
             v.push(item(
                 "Page Break Preview Lines",
@@ -1500,16 +1531,20 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
             let mut show = vec![
                 item("Layer Icons", Cmd::ToggleLayerIcons),
                 item("Active Layer Indicator", Cmd::ToggleActiveLayerIndicator),
+                item("Axis Layer Icons", Cmd::ToggleAxisLayerIcons),
+                sep(),
+                item("Object Grid", Cmd::ToggleObjectGrid),
+                item("Layer Grid", Cmd::ToggleLayerGrid),
+                sep(),
             ];
-            show.extend(greys(&["Axis Layer Icons", "-", "Object Grid", "Layer Grid", "-"]));
             show.push(item("Frame", Cmd::ToggleLayerFrame));
             show.push(item("Labels", Cmd::ToggleShowLabels));
             show.push(item("Data", Cmd::ToggleShowData));
             show.push(keyed("Active Layer Only", ctrl_alt(Key::D), Cmd::ToggleActiveLayerOnly));
             show.push(sep());
-            show.push(grey("Master Items on Screen"));
+            show.push(item("Master Items on Screen", Cmd::ToggleMasterItemsOnScreen));
             v.push(sub("Show", show));
-            v.push(grey("Show Data Info"));
+            v.push(item("Show Data Info", Cmd::ToggleDataInfo));
             v.push(keyed("Full Screen", ctrl_shift(Key::J), Cmd::FullScreen));
         }
         WindowKind::None | WindowKind::Matrix | WindowKind::Layout => {}
@@ -1795,6 +1830,7 @@ fn plot_menu() -> Vec<Entry> {
         ),
         sep(),
         mru_submenu("Most Recently Used", MruMenu::Plot),
+        item("Repeat Last Pl&ot", Cmd::RepeatLastPlot),
     ]
 }
 
@@ -1819,6 +1855,7 @@ fn column_menu() -> Vec<Entry> {
         keyed("Set Multiple Columns Values...", ctrl_shift(Key::Q), Cmd::SetMultipleColumnsValues),
         // Origin has this as a toolbar button and in the column's right-click menu.
         item("Re&calculate", Cmd::Recalculate),
+        item("Flash Fill...", Cmd::FlashFill),
         sub(
             "Fill Column With",
             vec![
@@ -1920,6 +1957,7 @@ fn worksheet_menu() -> Vec<Entry> {
         ),
         item("Sort Columns by Label...", Cmd::SortByLabel),
         sep(),
+        item("Name Manager...", Cmd::NameManager),
         cond_format_menu(),
         item("Clear Worksheet...", Cmd::ClearWorksheet),
         item("Split Columns...", Cmd::Reshape(ReshapeKind::Split)),
@@ -2269,6 +2307,8 @@ fn graph_menu() -> Vec<Entry> {
         item("Merge Graph Windows...", Cmd::MergeGraphs),
         item("Grap&h Slicer...", Cmd::GraphSlicer),
         item("Bro&wser Graph...", Cmd::BrowserGraph),
+        keyed("Next &Dataset", plain_key(Key::PageDown), Cmd::BrowseStep(true)),
+        keyed("Pre&vious Dataset", plain_key(Key::PageUp), Cmd::BrowseStep(false)),
         sep(),
         keyed("Rescale to Show All", ctrl(Key::R), Cmd::Rescale),
         sub(
@@ -2507,7 +2547,9 @@ fn window_menu(kind: WindowKind) -> Vec<Entry> {
             item("Stic&ky Note on Book", Cmd::StickyNote(false)),
             item("Sticky &Note on Sheet", Cmd::StickyNote(true)),
         ]),
-        WindowKind::None | WindowKind::Matrix | WindowKind::Layout => {}
+        // T460: matrix books and layout pages take a note too.
+        WindowKind::Matrix | WindowKind::Layout => v.push(item("Stic&ky Note", Cmd::StickyNote(false))),
+        WindowKind::None => {}
     }
     v.extend([
         sep(),
@@ -3454,6 +3496,15 @@ fn parse(label: &str) -> (String, Option<char>) {
 
 /// The action a command runs now, or the reason it cannot run.
 pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
+    // Plot > Repeat Last Plot (T465): the first entry of the Plot menu's Most Recently Used list.
+    if *cmd == Cmd::RepeatLastPlot {
+        let key = c.recent_commands.get(&MruMenu::Plot.list_name()).and_then(|v| v.first()).ok_or(NO_PLOT_YET)?;
+        let last = mru::find(bar(c.kind), MruMenu::Plot, key).and_then(|i| i.cmd.as_ref()).ok_or(NO_PLOT_YET)?;
+        if *last == Cmd::RepeatLastPlot {
+            return Err(NO_PLOT_YET);
+        }
+        return resolve(last, c);
+    }
     let book = c.book.ok_or(NEED_BOOK);
     let one = || match c.selected {
         [one] => Ok(*one),
@@ -3631,6 +3682,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::InsertCellGraph { column, row } => Action::PickCellGraph { column: *column, row: *row },
         Cmd::DefineName { column, row } => Action::DefineName { column: *column, row: *row },
+        Cmd::NameManager => Action::NameManager(book?),
         Cmd::RemoveCellGraph { column, row } => Action::SetCellGraph { column: *column, row: *row, graph: None },
         Cmd::InsertCellSparkline { column, row } => Action::PickCellSparkline { column: *column, row: *row },
         Cmd::InsertCellImage { column, row } => Action::PickCellImage { column: *column, row: *row },
@@ -3653,12 +3705,14 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::ImportMultiple => Action::ImportPick(ImportPick::Multiple),
         Cmd::ImportCsv => Action::ImportPick(ImportPick::Csv),
         Cmd::ImportWizard => Action::ImportWizard,
+        Cmd::ImportPdf => Action::ImportPick(ImportPick::Pdf),
         Cmd::ImportExcel => Action::ImportPick(ImportPick::Excel),
         Cmd::GoToCell => Action::GoToCell(book?),
         Cmd::Power(kind) => Action::Power(*kind),
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
         Cmd::FindInSheets => Action::FindInSheets(book?),
         Cmd::FindInProject => Action::FindInProject,
+        Cmd::ProjectBrowser => Action::ProjectBrowser,
         Cmd::FindInProjectFiles => Action::FindInProjectFiles,
         Cmd::ReplaceInSheets => Action::ReplaceInSheets(book?),
         Cmd::ExportGraph => Action::ExportGraph(c.graph.ok_or(NEED_GRAPH)?),
@@ -3681,10 +3735,18 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddFunctionGraph => Action::AddFunctionGraph { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::GraphSlicer => Action::GraphSlicer { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::BrowserGraph => Action::BrowserGraph { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
+        // Handled above, before the match.
+        Cmd::RepeatLastPlot => return Err(NO_PLOT_YET),
+        Cmd::BrowseStep(next) => Action::BrowseStep { graph: c.graph.ok_or(NEED_GRAPH)?, next: *next },
         Cmd::Reimport(choose) => {
             let book = book?;
             c.imported.then_some(()).ok_or(NOT_IMPORTED)?;
             Action::Reimport { book, choose: *choose }
+        }
+        Cmd::AutoRefresh => {
+            let book = book?;
+            c.imported.then_some(()).ok_or(NOT_IMPORTED)?;
+            Action::AutoRefresh { book }
         }
         Cmd::Print => Action::Print(
             c.graph.or(c.book).or(c.active.filter(|_| c.kind == WindowKind::Layout)).ok_or(NEED_PRINTABLE)?,
@@ -3784,6 +3846,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::SetColumnValues => {
             book?;
             Action::SetColumnValues(one()?)
+        }
+        Cmd::FlashFill => {
+            book?;
+            Action::FlashFill(one()?)
         }
         Cmd::SetMultipleColumnsValues => {
             book?;
@@ -4085,11 +4151,32 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             switch: crate::actions::PageSwitch::ActiveLayerIndicator,
             on: !c.active_layer_indicator,
         },
+        Cmd::ToggleAxisLayerIcons => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::AxisLayerIcons,
+            on: !c.axis_layer_icons,
+        },
+        Cmd::ToggleMasterItemsOnScreen => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::MasterItemsOnScreen,
+            on: !c.master_items_on_screen.ok_or("Enable Use Master Items and supply a Master page")?,
+        },
+        Cmd::ToggleObjectGrid => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::ObjectGrid,
+            on: c.page_grid != PageGrid::Object,
+        },
+        Cmd::ToggleLayerGrid => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::LayerGrid,
+            on: c.page_grid != PageGrid::Layer,
+        },
         Cmd::ToggleLayerFrame => Action::SetLayerFrame {
             graph: c.graph.ok_or(NEED_GRAPH)?,
             layer: c.layer,
             on: !c.show_frame.ok_or("Activate a Cartesian layer first")?,
         },
+        Cmd::ToggleDataInfo => Action::ToggleDataInfo(c.graph.ok_or(NEED_GRAPH)?),
         Cmd::LockPosition(position) => {
             Action::SetLockPosition { graph: c.graph.ok_or(NEED_GRAPH)?, position: *position }
         }
@@ -4188,6 +4275,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Toolbars => Action::Toolbars,
         Cmd::Autosave => Action::Autosave,
         Cmd::ToggleStatusBar => Action::ToggleStatusBar,
+        Cmd::ToggleFormulaBar => Action::ToggleFormulaBar,
         Cmd::ToggleAiLink => Action::ToggleAiLink,
         Cmd::CloseWindow => Action::HideWindow(c.active.ok_or(NEED_WINDOW)?),
         Cmd::DuplicateWindow => Action::DuplicateWindow(c.active.ok_or(NEED_WINDOW)?),
@@ -4435,7 +4523,22 @@ fn show_entries(
                 if matches!(it.cmd, Some(Cmd::ToggleActiveLayerIndicator)) && c.active_layer_indicator {
                     tick(ui, &response);
                 }
+                if matches!(it.cmd, Some(Cmd::ToggleAxisLayerIcons)) && c.axis_layer_icons {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleMasterItemsOnScreen)) && c.master_items_on_screen == Some(true) {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleObjectGrid)) && c.page_grid == PageGrid::Object {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleLayerGrid)) && c.page_grid == PageGrid::Layer {
+                    tick(ui, &response);
+                }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerFrame)) && c.show_frame == Some(true) {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleDataInfo)) && c.show_data_info {
                     tick(ui, &response);
                 }
                 if let Some(Cmd::LockPosition(position)) = &it.cmd
@@ -4852,7 +4955,11 @@ mod tests {
             view_mode: Default::default(),
             layer_icons: true,
             active_layer_indicator: false,
+            axis_layer_icons: false,
+            page_grid: PageGrid::Off,
+            master_items_on_screen: None,
             show_frame: None,
+            show_data_info: false,
             lock_position: Default::default(),
             page_breaks: false,
             activate_by_icon_only: false,

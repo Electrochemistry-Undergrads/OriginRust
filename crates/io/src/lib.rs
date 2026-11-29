@@ -17,11 +17,14 @@ pub mod graph_themes;
 pub mod image_import;
 pub mod opj;
 pub mod opju;
+pub mod pdf_tables;
 pub mod peak_themes;
 pub mod pptx;
 pub mod project_file;
+pub mod pzfx;
 pub mod recent;
 pub mod recovery;
+pub mod rpc3;
 pub mod save;
 mod text;
 pub mod themes;
@@ -134,7 +137,10 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
         let mut warnings = std::mem::take(&mut import.warnings);
         warnings.insert(
             0,
-            format!("Imported from an Origin {} project. Workbooks and basic graphs are read.", import.version),
+            format!(
+                "Imported from an Origin {} project. Workbooks, matrices, Notes windows and basic graphs are read.",
+                import.version
+            ),
         );
         warnings.splice(1..1, extra);
         Ok(OpenedProject {
@@ -176,7 +182,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"` or `"excel"`.
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447) or `"rpc3"` (T517).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -198,6 +204,38 @@ pub fn import_file(
     ascii_opts: &ascii::AsciiOptions,
 ) -> Result<Imported, IoError> {
     import_file_with_excel(path, kind, chi_opts, ascii_opts, &excel::ExcelOptions::default())
+}
+
+/// Reads a replacement file with the settings saved by the workbook's importer.
+/// Old sources without settings use the reader defaults.
+pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
+    let (mut chi, mut ascii, mut excel) =
+        (chi::ChiOptions::default(), ascii::AsciiOptions::default(), excel::ExcelOptions::default());
+    if let Some(options) = source.options.as_deref() {
+        match source.importer.as_str() {
+            "chi" => serde_json::from_str(options).map(|saved| chi = saved),
+            "ascii" => serde_json::from_str(options).map(|saved| ascii = saved),
+            "excel" => serde_json::from_str(options).map(|saved| excel = saved),
+            _ => Ok(()),
+        }
+        .map_err(|e| {
+            IoError::InvalidOption(format!("saved {} settings for '{}': {e}", source.importer, source.path))
+        })?;
+    }
+    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+}
+
+fn source_with_options<T: serde::Serialize>(
+    path: String,
+    importer: &str,
+    options: &T,
+) -> Result<ImportSource, IoError> {
+    let mut source = ImportSource::new(path, importer);
+    source.options =
+        Some(serde_json::to_string(options).map_err(|e| {
+            IoError::InvalidOption(format!("cannot save {importer} settings for '{}': {e}", source.path))
+        })?);
+    Ok(source)
 }
 
 /// [`import_file`] with the options for Excel workbooks.
@@ -226,9 +264,56 @@ pub fn import_file_with_excel(
     // A CH Instruments binary file is recognised by its first bytes, whatever its extension.
     if kind != ImportKind::Ascii && chi_bin::looks_like_chi_bin(&bytes) {
         let r = chi_bin::parse_chi_bin(&bytes, &stem, chi_opts).map_err(|e| name_file(e, &shown))?;
-        return Ok(finish_chi(r, shown, path));
+        return finish_chi(r, shown, path, chi_opts);
+    }
+    // A PDF: the tables of its pages (T463).
+    if kind == ImportKind::Auto && pdf_tables::looks_like_pdf(&bytes) {
+        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
+        let r = pdf_tables::read_pdf(&bytes, &file_name).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource::new(shown, "pdf"));
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "pdf",
+            suggested_template: Template::Line,
+            meta: vec![("Pages".to_string(), format!("{} read, {} with text", r.pages.0, r.pages.1))],
+            warnings: r.warnings,
+        });
+    }
+    // An MTS RPC III time-history file (T517), recognised by its first record.
+    if kind == ImportKind::Auto && rpc3::looks_like_rpc3(&bytes) {
+        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
+        let r = rpc3::read_rpc3(&bytes, &file_name).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource::new(shown, "rpc3"));
+        let channels = workbook.sheets[0].columns.len() - 1;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "rpc3",
+            suggested_template: Template::Line,
+            meta: vec![("Channels".to_string(), channels.to_string())],
+            warnings: r.warnings,
+        });
     }
     let text = decode_text(&bytes, path)?;
+    // A GraphPad Prism XML file (T447).
+    if kind == ImportKind::Auto && pzfx::looks_like_pzfx(&text) {
+        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
+        let r = pzfx::read_pzfx(&text, &file_name).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource::new(shown, "prism"));
+        let tables: Vec<String> = r.tables.iter().map(|(kind, name)| format!("{name} ({kind})")).collect();
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "prism",
+            suggested_template: Template::Line,
+            meta: vec![("Tables".to_string(), tables.join(", "))],
+            warnings: r.warnings,
+        });
+    }
     let use_chi = match kind {
         ImportKind::Auto => chi::looks_like_chi(&text),
         ImportKind::Chi => true,
@@ -236,12 +321,12 @@ pub fn import_file_with_excel(
     };
     if use_chi {
         let r = chi::parse_chi(&text, &stem, chi_opts).map_err(|e| name_file(e, &shown))?;
-        return Ok(finish_chi(r, shown, path));
+        return finish_chi(r, shown, path, chi_opts);
     }
     let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
     let r = ascii::parse_ascii_named(&text, &file_name, ascii_opts).map_err(|e| name_file(e, &shown))?;
     let mut workbook = r.workbook;
-    workbook.source = Some(ImportSource { path: shown, importer: "ascii".to_string() });
+    workbook.source = Some(source_with_options(shown, "ascii", ascii_opts)?);
     let mut warnings = r.warnings;
     if excel::is_excel_file(path) {
         warnings
@@ -258,7 +343,7 @@ pub fn import_file_with_excel(
 }
 
 /// Wraps the result of either CH Instruments reader (text or binary).
-fn finish_chi(r: chi::ChiImport, shown: String, path: &Path) -> Imported {
+fn finish_chi(r: chi::ChiImport, shown: String, path: &Path, opts: &chi::ChiOptions) -> Result<Imported, IoError> {
     let cv = r.scans > 0 || r.technique.to_ascii_lowercase().contains("cyclic voltammetry");
     let mut workbook = r.workbook;
     // Origin reads these text files with its ASCII import, which keeps the extension in the book's
@@ -266,15 +351,15 @@ fn finish_chi(r: chi::ChiImport, shown: String, path: &Path) -> Imported {
     if let Some(name) = path.file_name() {
         workbook.long_name = name.to_string_lossy().into_owned();
     }
-    workbook.source = Some(ImportSource { path: shown, importer: "chi".to_string() });
-    Imported {
+    workbook.source = Some(source_with_options(shown, "chi", opts)?);
+    Ok(Imported {
         path: path.to_path_buf(),
         workbook,
         format: "chi",
         suggested_template: if cv { Template::CyclicVoltammetry } else { Template::Line },
         meta: r.meta,
         warnings: r.warnings,
-    }
+    })
 }
 
 /// Parsers only know the file stem; messages shown to the user carry the full path.
@@ -326,6 +411,33 @@ mod tests {
         let e = import_file(&dir.join("nope.txt"), ImportKind::Auto, &chi, &ascii).unwrap_err();
         assert!(matches!(e, IoError::Io { .. }));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn repeated_chi_import_uses_the_saved_current_and_column_options() {
+        let dir = temp("chi-reimport");
+        let path = dir.join("current.txt");
+        std::fs::write(&path, "Cyclic Voltammetry\n\nPotential/V, Current/A\n\n0, 1e-5\n0.5, 2e-5\n1, 3e-5\n").unwrap();
+        let opts = chi::ChiOptions { invert_current: true, add_milliamp: false, ..Default::default() };
+        let original = import_file(&path, ImportKind::Chi, &opts, &Default::default()).unwrap();
+        std::fs::write(&path, "Cyclic Voltammetry\n\nPotential/V, Current/A\n\n0, 4e-5\n0.5, 5e-5\n1, 6e-5\n").unwrap();
+        let again = import_file_again(&path, ImportKind::Chi, original.workbook.source.as_ref().unwrap()).unwrap();
+        let columns = &again.workbook.sheet().columns;
+        assert_eq!(columns.len(), 2);
+        assert_eq!(columns[1].numeric().unwrap(), [-4e-5, -5e-5, -6e-5]);
+    }
+
+    #[test]
+    fn repeated_excel_import_uses_the_saved_sheet_and_row_options() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/excel/basic.xlsx");
+        let opts =
+            excel::ExcelOptions { sheets: vec![excel::SheetRef::Index(2)], max_rows: Some(1), ..Default::default() };
+        let original = excel::read_workbook(&path, &opts).unwrap();
+        let again = import_file_again(&path, ImportKind::Auto, original.workbook.source.as_ref().unwrap()).unwrap();
+        assert_eq!(again.format, "excel");
+        assert_eq!(again.workbook.sheets.len(), 1);
+        assert_eq!(again.workbook.sheet().name, original.workbook.sheet().name);
+        assert_eq!(again.workbook.sheet().row_count(), 1);
     }
 
     #[test]

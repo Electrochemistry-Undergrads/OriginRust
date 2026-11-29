@@ -52,13 +52,18 @@ pub struct OpjImport {
     pub warnings: Vec<String>,
     /// The Comments (Window Properties) of the windows, by window name (T283).
     pub comments: Vec<(String, String)>,
+    /// The Notes windows in file order, as name and text (lines separated by `\n`); Origin's results
+    /// log is left out (T470).
+    pub notes: Vec<(String, String)>,
+    /// The matrix books in file order, each with its sheets (T471). Ids are placeholders.
+    pub matrices: Vec<sheaf_core::matrix::MatrixBook>,
 }
 
 /// A folder of the project explorer as the file lists it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpjFolder {
     pub name: String,
-    /// Names of the windows in this folder (workbooks and graphs that were imported).
+    /// Names of the windows in this folder (workbooks, graphs and Notes windows that were imported).
     pub windows: Vec<String>,
     pub folders: Vec<OpjFolder>,
 }
@@ -122,6 +127,25 @@ impl OpjImport {
             let id = project.adopt_graph(graph);
             by_name.insert(file_name, id);
         }
+        // T471: matrix books keep their names, long names and sheets.
+        for book in self.matrices {
+            let (name, active) = (book.name.clone(), book.active_sheet);
+            let id = project.adopt_matrix_book(&book.long_name, book.sheets);
+            if let Some(b) = project.matrix_book_mut(id) {
+                b.name = name.clone();
+                b.active_sheet = active.min(b.sheets.len().saturating_sub(1));
+            }
+            by_name.insert(name, id);
+        }
+        // T470: Notes windows keep their names and text.
+        for (name, text) in self.notes {
+            let id = project.add_notes();
+            if let Some(n) = project.notes_mut(id) {
+                n.name = name.clone();
+                n.text = text;
+            }
+            by_name.insert(name, id);
+        }
         project.root.folders = self.folders.iter().map(|f| f.to_core(&by_name)).collect();
         for (name, text) in &self.comments {
             if let Some(id) = by_name.get(name) {
@@ -172,6 +196,9 @@ fn column_sampling(record: &[u8]) -> Option<sheaf_core::sampling::SamplingInterv
 fn column_display(record: &[u8]) -> Option<sheaf_core::format::NumberFormat> {
     use sheaf_core::format::NumberFormat as F;
     let (value_type, digits) = (*record.get(0x1E)?, *record.get(0x1F)?);
+    if let Some(f) = date_time_display(value_type, digits) {
+        return Some(f);
+    }
     if value_type & 0x0F != 0 {
         return None;
     }
@@ -187,6 +214,87 @@ fn column_display(record: &[u8]) -> Option<sheaf_core::format::NumberFormat> {
         (2, _, Some(n)) => Some(F::EngineeringSig(n)),
         (2, None, None) => Some(F::EngineeringAuto),
         (3, Some(d), _) => Some(F::DecimalGrouped(d)),
+        _ => None,
+    }
+}
+
+/// Origin's Date display list in the order of `wks.colN.subformat` 1 to 20 (workbook-model.md, measured
+/// 2026-11-13) as Sheaf formats.
+pub(crate) const DATE_SUBFORMATS: [sheaf_core::format::NumberFormat; 20] = {
+    use sheaf_core::datetime::{DatePattern as D, TimePattern as T};
+    use sheaf_core::format::NumberFormat as F;
+    [
+        F::Date(D::Mdy),
+        F::Date(D::LongDate),
+        F::Date(D::MonthDay),
+        F::Date(D::MonthDayNum),
+        F::Date(D::DayOnly),
+        F::Date(D::WeekdayShort),
+        F::Date(D::WeekdayLetter),
+        F::Date(D::YearOnly),
+        F::Date(D::Year2),
+        F::DateTime(D::Mdy, T::Hm),
+        F::DateTime(D::Mdy, T::Hms),
+        F::Date(D::Yymmdd),
+        F::DateTime(D::Yymmdd, T::Hm),
+        F::DateTime(D::Yymmdd, T::Hms),
+        F::DateTime(D::Yymmdd, T::Hhmm),
+        F::DateTime(D::Yymmdd, T::Hhmmss),
+        F::Date(D::MonthShort),
+        F::Date(D::MonthLetter),
+        F::Date(D::Quarter),
+        F::Date(D::MdyDash),
+    ]
+};
+
+/// The date pattern of Origin's date tick-label format `index` (`layer.x.label.numFormat` minus 1, the low
+/// nibble of byte `0x26` of a tick label block): the same list as the Date subformats (T475; opj-format.md
+/// 13.14 saw numbers 1 to 13 drawn as that list). A format with a time of day gives its date part;
+/// month/day/year for anything else.
+pub(crate) fn tick_date_pattern(index: u8) -> sheaf_core::datetime::DatePattern {
+    use sheaf_core::format::NumberFormat as F;
+    match DATE_SUBFORMATS.get(usize::from(index)) {
+        Some(F::Date(p) | F::DateTime(p, _)) => *p,
+        _ => sheaf_core::datetime::DatePattern::Mdy,
+    }
+}
+
+/// The date tick-label format number (minus 1) of a date pattern, when Origin's list has it within
+/// the 4 bits that hold it (T475).
+pub(crate) fn tick_date_index(p: sheaf_core::datetime::DatePattern) -> Option<u8> {
+    use sheaf_core::format::NumberFormat as F;
+    DATE_SUBFORMATS.iter().position(|f| *f == F::Date(p)).filter(|&i| i < 16).map(|i| i as u8)
+}
+
+/// The name styles of Origin's Month and Day of Week displays in the order of their subformats 1 to 3.
+const NAME_STYLES: [sheaf_core::format::NameStyle; 3] =
+    [sheaf_core::format::NameStyle::Short, sheaf_core::format::NameStyle::Full, sheaf_core::format::NameStyle::Letter];
+
+/// A Date, Time, Month or Day of Week column's display from the value-type byte (`0x1E`: 3 Date, 2 Time,
+/// 4 Month, 5 Day of Week in the low nibble) and the next byte (`0x1F`: the subformat minus 1), as
+/// Origin 2016 writes them (T474, measured: `wks.colN.format` 4, 3, 5, 6 with every subformat).
+fn date_time_display(value_type: u8, index: u8) -> Option<sheaf_core::format::NumberFormat> {
+    use sheaf_core::format::NumberFormat as F;
+    let i = usize::from(index);
+    match value_type & 0x0F {
+        0x03 => DATE_SUBFORMATS.get(i).copied(),
+        0x02 => sheaf_core::datetime::TimePattern::ALL.get(i).map(|t| F::Time(*t)),
+        0x04 => NAME_STYLES.get(i).map(|s| F::Month(*s)),
+        0x05 => NAME_STYLES.get(i).map(|s| F::Weekday(*s)),
+        _ => None,
+    }
+}
+
+/// The value-type and subformat bytes of a Date, Time, Month or Day of Week display (T474); `None` for
+/// a display that Origin's lists do not have (such as `dd.MM.yyyy`).
+pub(crate) fn date_time_code(f: sheaf_core::format::NumberFormat) -> Option<(u8, u8)> {
+    use sheaf_core::format::NumberFormat as F;
+    let at = |list: &[F]| list.iter().position(|x| *x == f).map(|i| i as u8);
+    match f {
+        F::Date(_) | F::DateTime(..) => at(&DATE_SUBFORMATS).map(|i| (0x03, i)),
+        F::Time(t) => sheaf_core::datetime::TimePattern::ALL.iter().position(|x| *x == t).map(|i| (0x02, i as u8)),
+        F::Month(s) => NAME_STYLES.iter().position(|x| *x == s).map(|i| (0x04, i as u8)),
+        F::Weekday(s) => NAME_STYLES.iter().position(|x| *x == s).map(|i| (0x05, i as u8)),
         _ => None,
     }
 }
@@ -264,7 +372,8 @@ pub fn read_opj_from<R: Read + Seek>(reader: R, path: &Path) -> Result<OpjImport
     if let Some(problem) = &tail.problem {
         warnings.push(format!("The folder tree could not be read ({problem}); every window is in the root folder."));
     }
-    let folders = tail.root.as_ref().map_or_else(Vec::new, |root| folder_list(&root.folders, &windows));
+    let folders = tail.root.as_ref().map_or_else(Vec::new, |root| folder_list(&root.folders, &windows, &tail.notes));
+    let notes: Vec<(String, String)> = tail.notes.iter().flatten().map(|n| (n.name.clone(), n.text.clone())).collect();
 
     let mut b = Builder {
         f,
@@ -278,11 +387,21 @@ pub fn read_opj_from<R: Read + Seek>(reader: R, path: &Path) -> Result<OpjImport
         column_of_set: HashMap::new(),
     };
     let mut workbooks = b.workbooks(&windows).map_err(from_frame)?;
-    let graphs: Vec<sheaf_core::graph::Graph> = windows
+    let (matrices, matrix_sets) = b.matrices(&windows).map_err(from_frame)?;
+    let mut graphs: Vec<sheaf_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))
         .map(|w| graph::build(w, &b.column_of_set, &mut b.warnings))
         .collect();
+    // T476: a plot keeps a row range only when it is not all the rows of its Y data set
+    let set_of: HashMap<ColumnId, usize> = b.column_of_set.iter().map(|(s, c)| (*c, *s)).collect();
+    for plot in graphs.iter_mut().flat_map(|g| g.layers.iter_mut()).flat_map(|l| l.plots.iter_mut()) {
+        let used = set_of.get(&plot.y).and_then(|s| b.sets.get(*s)).map(|s| (s.used.0 as usize, s.used.1 as usize));
+        plot.rows = match (plot.rows, used) {
+            (Some((first, end)), Some(used)) if first < end && (first, end) != used => Some((first, end)),
+            _ => None,
+        };
+    }
     if version_before_9(&version) {
         // Said for every such file: graphs the reader misses would otherwise go unmentioned.
         b.warnings.push(format!(
@@ -290,7 +409,7 @@ pub fn read_opj_from<R: Read + Seek>(reader: R, path: &Path) -> Result<OpjImport
              verified (only 9.x projects were checked), so a graph may be missing or drawn wrong."
         ));
     }
-    if workbooks.is_empty() && !b.sets.is_empty() {
+    if workbooks.is_empty() && b.sets.len() > matrix_sets {
         b.warnings.push(
             "No workbook could be matched to its columns; the columns were grouped by their stored names, \
              so sheet names, long names, units, comments and column roles are missing."
@@ -298,17 +417,17 @@ pub fn read_opj_from<R: Read + Seek>(reader: R, path: &Path) -> Result<OpjImport
         );
         workbooks = b.fallback().map_err(from_frame)?;
     }
-    let source = ImportSource { path: path.display().to_string(), importer: "opj".to_string() };
+    let source = ImportSource::new(path.display().to_string(), "opj");
     for w in &mut workbooks {
         w.source = Some(source.clone());
     }
-    b.finish_warnings(windows.len() - graphs.len(), workbooks.len());
-    if workbooks.is_empty() {
-        b.warnings.push("The project holds no workbook data (only graphs, matrices or empty workbooks).".to_string());
+    b.finish_warnings(windows.len() - graphs.len() - matrices.len(), workbooks.len());
+    if workbooks.is_empty() && matrices.is_empty() {
+        b.warnings.push("The project holds no workbook data (only graphs or empty workbooks).".to_string());
     }
     let comments =
         windows.iter().filter(|w| !w.comments.is_empty()).map(|w| (w.name.clone(), w.comments.clone())).collect();
-    Ok(OpjImport { workbooks, graphs, version, signature, folders, warnings: b.warnings, comments })
+    Ok(OpjImport { workbooks, graphs, version, signature, folders, warnings: b.warnings, comments, notes, matrices })
 }
 
 /// The version number stored in the header block, as `9.3`.
@@ -383,6 +502,102 @@ impl<R: Read + Seek> Builder<R> {
         }
     }
 
+    /// The matrix books (T471, measured in Origin 2016): a window whose first layer has the flag byte
+    /// `0xDE`, one sheet per layer, the size in the layer header (columns at `0x2B`, rows at `0x52`), the
+    /// numbers row by row in the data set named after the window (`MBook1`, then `MBook1@2`, ...), the X
+    /// and Y range in annotations named `X1`, `X2`, `Y1` and `Y2` (as text; Origin's 1 to 10 when there are
+    /// none), and the Z labels in the note of the sheet's one column record (T473). Returns the books and
+    /// how many data sets they took.
+    fn matrices(
+        &mut self,
+        windows: &[window::Window],
+    ) -> Result<(Vec<sheaf_core::matrix::MatrixBook>, usize), FrameError> {
+        use sheaf_core::matrix::{DEFAULT_RANGE, MAX_CELLS, MatrixBook, MatrixSheet};
+        let by_name: HashMap<String, usize> =
+            self.sets.iter().enumerate().map(|(i, s)| (s.name.to_lowercase(), i)).collect();
+        let mut books = Vec::new();
+        let mut used = 0;
+        for w in windows.iter().filter(|w| is_matrix(w)) {
+            let mut book = MatrixBook::new(WindowId(0), w.name.clone(), 0);
+            book.long_name = w.label.clone();
+            book.sheets.clear();
+            for (k, layer) in w.layers.iter().enumerate() {
+                let u16_at = |at: usize| {
+                    layer.header.get(at..at + 2).map_or(0, |b| usize::from(u16::from_le_bytes([b[0], b[1]])))
+                };
+                let (cols, rows) = (u16_at(MATRIX_COLS_AT), u16_at(MATRIX_ROWS_AT));
+                let name = if layer.name.is_empty() { format!("MSheet{}", k + 1) } else { layer.name.clone() };
+                if rows == 0 || cols == 0 || rows * cols > MAX_CELLS {
+                    self.warnings.push(format!(
+                        "Matrix sheet '{}' of '{}' has no size that can be read; it was left out.",
+                        name, w.name
+                    ));
+                    continue;
+                }
+                let coordinate = |key: &str| {
+                    layer.annotations.iter().find(|a| graph::annotation_name(a) == key).and_then(|a| {
+                        strings::decode_cp1252(strings::c_bytes(&a.block1))
+                            .trim()
+                            .parse::<f64>()
+                            .ok()
+                            .filter(|v| v.is_finite())
+                    })
+                };
+                let x = (coordinate("X1").unwrap_or(DEFAULT_RANGE.0), coordinate("X2").unwrap_or(DEFAULT_RANGE.1));
+                let y = (coordinate("Y1").unwrap_or(DEFAULT_RANGE.0), coordinate("Y2").unwrap_or(DEFAULT_RANGE.1));
+                let set_name = if k == 0 { w.name.clone() } else { format!("{}@{}", w.name, k + 1) };
+                let mut values = vec![f64::NAN; rows * cols];
+                if let Some(&set) = by_name.get(&set_name.to_lowercase()) {
+                    used += 1;
+                    let info = self.sets[set].clone();
+                    let bytes = self.f.read_extent(info.data)?;
+                    match dataset::decode(&info, &bytes).map(|d| d.data) {
+                        Ok(sheaf_core::ColumnData::Numeric(v)) => {
+                            if v.len() != rows * cols {
+                                self.warnings.push(format!(
+                                    "Matrix sheet '{}' of '{}' stores {} number(s) for its {rows} x {cols} cells; the cells may be misplaced.",
+                                    name,
+                                    w.name,
+                                    v.len()
+                                ));
+                            }
+                            for (slot, x) in values.iter_mut().zip(v.iter()) {
+                                *slot = *x;
+                            }
+                        }
+                        Ok(_) => self.warnings.push(format!(
+                            "Matrix sheet '{}' of '{}' holds text, which a matrix cannot; its cells are empty.",
+                            name, w.name
+                        )),
+                        Err(reason) => self.warnings.push(format!(
+                            "Matrix sheet '{}' of '{}' could not be read ({reason}); its cells are empty.",
+                            name, w.name
+                        )),
+                    }
+                }
+                match MatrixSheet::from_values(name, 0, rows, cols, values, x, y) {
+                    Ok(mut sheet) => {
+                        // T473: the Z labels are the note of the sheet's column record, as for a column.
+                        if let Some(rec) = layer.columns.first() {
+                            let (long_name, units, comments) = strings::column_labels(&rec.note);
+                            sheet.z = sheaf_core::matrix::MatrixLabel {
+                                long_name,
+                                units,
+                                comments: comments.replace("\r\n", "\n"),
+                            };
+                        }
+                        book.sheets.push(sheet)
+                    }
+                    Err(e) => self.warnings.push(format!("A matrix sheet of '{}' was left out: {e}.", w.name)),
+                }
+            }
+            if !book.sheets.is_empty() {
+                books.push(book);
+            }
+        }
+        Ok((books, used))
+    }
+
     fn workbooks(&mut self, windows: &[window::Window]) -> Result<Vec<Workbook>, FrameError> {
         // Every prefix before an underscore of a data-set name is a possible window name.
         let mut prefixes: HashSet<&str> = HashSet::new();
@@ -437,7 +652,10 @@ impl<R: Read + Seek> Builder<R> {
                         col.format = f;
                     }
                     self.apply_formula(&mut col, layer, rec, &short);
-                    if is_time_type(rec.value_type) {
+                    // T474: a date or time column with a display Sheaf knows shows its dates
+                    let shown =
+                        rec.record.len() > 0x1F && date_time_display(rec.record[0x1E], rec.record[0x1F]).is_some();
+                    if is_time_type(rec.value_type) && !shown {
                         self.counts.time_columns += 1;
                     }
                     sheet.columns.push(col);
@@ -520,7 +738,7 @@ impl<R: Read + Seek> Builder<R> {
         let skipped_windows = windows.saturating_sub(books);
         if skipped_windows > 0 && books > 0 {
             self.warnings.push(format!(
-                "{skipped_windows} window(s) that are not workbooks or graphs (matrices, notes, layouts) were not imported."
+                "{skipped_windows} window(s) that are not workbooks or graphs (matrices, layouts) were not imported."
             ));
         }
         for (reason, n) in std::mem::take(&mut self.skipped) {
@@ -547,6 +765,17 @@ impl<R: Read + Seek> Builder<R> {
             ));
         }
     }
+}
+
+/// The flag byte (offset `0x02` of a layer header) of a matrix sheet (opj-format.md 10.0).
+const MATRIX_LAYER: u8 = 0xDE;
+/// Offsets in the layer header of a matrix sheet of its number of columns and rows (u16, T471).
+const MATRIX_COLS_AT: usize = 0x2B;
+const MATRIX_ROWS_AT: usize = 0x52;
+
+/// A matrix window: its first layer has the matrix flag byte (opj-format.md 10.0, T471).
+fn is_matrix(w: &window::Window) -> bool {
+    w.layers.first().is_some_and(|l| l.header.get(2) == Some(&MATRIX_LAYER))
 }
 
 /// Offset in a column record of the number that ties the column to the recalculation records.
@@ -591,14 +820,20 @@ fn split_formula(text: &str) -> (&str, Option<std::ops::Range<usize>>, bool) {
     }
 }
 
-/// The folders of the tree with window positions turned into window names.
-fn folder_list(folders: &[tree::TreeFolder], windows: &[window::Window]) -> Vec<OpjFolder> {
+/// The folders of the tree with window positions turned into window names, the Notes windows after
+/// the others.
+fn folder_list(
+    folders: &[tree::TreeFolder],
+    windows: &[window::Window],
+    notes: &[Option<tree::TreeNote>],
+) -> Vec<OpjFolder> {
     folders
         .iter()
-        .map(|f| OpjFolder {
-            name: f.name.clone(),
-            windows: f.windows.iter().filter_map(|&i| windows.get(i)).map(|w| w.name.clone()).collect(),
-            folders: folder_list(&f.folders, windows),
+        .map(|f| {
+            let mut names: Vec<String> =
+                f.windows.iter().filter_map(|&i| windows.get(i)).map(|w| w.name.clone()).collect();
+            names.extend(f.notes.iter().filter_map(|&i| notes.get(i)?.as_ref()).map(|n| n.name.clone()));
+            OpjFolder { name: f.name.clone(), windows: names, folders: folder_list(&f.folders, windows, notes) }
         })
         .collect()
 }

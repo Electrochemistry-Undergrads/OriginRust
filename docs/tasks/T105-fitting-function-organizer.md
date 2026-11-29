@@ -1,6 +1,9 @@
 # T105: Fitting Function Organizer
 
-**Status:** done 2026-11-16 (Claude Windows "t30-origin", fitting.md "Fitting Function Organizer"): Origin's organizer measured; Sheaf's browses the built-in library by category with each function's definition, read-only. Left: user functions (Builder, New/Save), typeset equation, sample curve.
+**Status:** Built-in function browsing shipped 2026-11-16 (Claude Windows "t30-origin",
+fitting.md "Fitting Function Organizer"). Sample Curve added 2026-11-29. It previews the
+selected built-in with the existing Simulate Curve defaults. Organizer New / Save and
+the typeset equation remain open.
 **Size:** S. **Source:** greyed inventory package B13 (Tools > Fitting Function Organizer... (F9)).
 **Spec:** `docs/spec/fitting.md` (a new section).
 

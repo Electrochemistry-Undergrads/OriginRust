@@ -242,7 +242,7 @@ workbooks. For graph layers public documentation lists axis ranges and ticks at 
 | `0x11` | u8 | role: 0 = Y, 3 = X, 5 = Z, 6 = X error, 2 = Y error, 4 = label, 7 = Group, 8 = Subject (LabTalk `wks.col.type` 8 and 9; measured in Origin 2016 on 2026-11-21, T330, which also writes the Y type word 0x6121 for them and makes them belong to the X column; Origin read both back from a file Sheaf wrote); 1 and other values = disregard [pub][obs]. Value 1 occurs often and was mapped to "disregard" without a second source [inf]. Value 96 appears in graph curves, never in workbooks |
 | `0x12` | 12 bytes | short name, NUL padded. Cut at 11 characters in some files (`Independent1` appeared as `Independent`); the data-set name is the full name and is preferred |
 | `0x1E` | u8 | value type (9 plain numeric, 0, 0x10, 0x08 numeric, `0x02` time, `0x03`/`0x33` date, `0x31` text, ...) [pub][obs] |
-| `0x1F` | u8 | display precision: `>= 0x80` significant digits, else decimals offset by 3 [pub], 0 for the default digits. Measured in Origin 2016 on 2026-11-21 (T337, `re-workspace/scratch/t337`): a Numeric-format column has `0x1E` = display in the high nibble (0x00 Decimal:1000, 0x10 Scientific, 0x20 Engineering, 0x30 Decimal:1,000) over a low nibble 0, and `0x1F` = places + 3 (3 places 06, 0 places 03) or `0x80 | n` (n significant digits); the column then has the type word 0x6001 (0x5001 for X) in the column record and the data-set header, with 8-byte double cells (Origin's default Text & Numeric is 0x6121 with 10-byte cells). The reader maps these to `NumberFormat`; the writer writes an X or Y column of numbers with a numeric display this way, and Origin read Decimal 3, Scientific 2, Significant 4, Engineering default and Decimal:1,000 with 1 back from a file Sheaf wrote [obs] |
+| `0x1F` | u8 | display precision: `>= 0x80` significant digits, else decimals offset by 3 [pub], 0 for the default digits. Measured in Origin 2016 on 2026-11-21 (T337, `re-workspace/scratch/t337`): a Numeric-format column has `0x1E` = display in the high nibble (0x00 Decimal:1000, 0x10 Scientific, 0x20 Engineering, 0x30 Decimal:1,000) over a low nibble 0, and `0x1F` = places + 3 (3 places 06, 0 places 03) or `0x80 | n` (n significant digits); the column then has the type word 0x6001 (0x5001 for X) in the column record and the data-set header, with 8-byte double cells (Origin's default Text & Numeric is 0x6121 with 10-byte cells). The reader maps these to `NumberFormat`; the writer writes an X or Y column of numbers with a numeric display this way, and Origin read Decimal 3, Scientific 2, Significant 4, Engineering default and Decimal:1,000 with 1 back from a file Sheaf wrote [obs]. **Date, Time, Month and Day of Week columns** (T474, measured 2026-11-26 with `wks.colN.format` 4, 3, 5, 6 and every `subformat`, `re-workspace/scratch/t474/d1.opj`): `0x1E` is 3 (Date), 2 (Time), 4 (Month) or 5 (Day of Week) and `0x1F` the subformat minus 1 (Date 0-19, Time 0-16, Month and Day of Week 0-2); the cells are Origin's Numeric doubles (type word 0x6001, 0x5001 for X), the day numbers that Sheaf uses too. The reader maps them onto Sheaf's Date, DateTime, Time, Month and Weekday formats in the order of workbook-model.md's lists; the writer writes them back, and Origin showed `11/11/2026`, `Wednesday, November 11, 2026`, `11/11/2026 13:45:10`, `11-11-2026`, `13:45`, `13:45:10.00`, `Nov`, `N`, `Mon`, `M` for a file Sheaf wrote. A Sheaf date pattern that Origin's list lacks (`dd.MM.yyyy`, `yyyy-MM-dd`, ...) keeps its numbers with a warning [obs] |
 | `0x4A` | u16 | column width in tenths of characters [pub]: `wks.col2.width=14` stored 140 and Origin's default is 67 (`wks.col.width` reads 7) (measured in Origin 2016 on 2026-11-21, T334); the reader takes a width other than the default as the column's own, the writer writes it, and Origin read 14 and 20 back from a file Sheaf wrote [obs] |
 | `0x23` | u16 | the column this one belongs to (its X); 0 for an X column, a sheet without X, and a column with a sampling interval [obs, T303] |
 | `0x33` | u16 | 1 in most columns; 0xFFFF for a column with a sampling interval in a sheet that has an X column; 0 in a sheet without X [obs, T303] |
@@ -319,7 +319,8 @@ files).
   One entry was seen in a small file (a name of 6 letters with value 0). The public docs describe the same
   loop, whose entries are project-wide parameters.
 - **Notes.** Each note window has a header block (80 bytes), a name block (NUL-terminated, `ResultsLog`
-  is the results log window that every project has), and a text block. Then an empty block.
+  is the results log window that every project has), and a text block. Then an empty block. The Notes
+  windows of the project come first, the results log last; section 13.15 has the fields [orig].
 - **Project tree.** The project name and the folders (names as NUL-terminated strings), each with the positions of its
   windows, and per folder a 32-byte record with two timestamps as doubles; layout in section 13.5 and, for
   nesting, section 13.11 [obs][orig].
@@ -444,6 +445,9 @@ source states it [inf].
 |---|---|---|
 | `0x23` | u16 | page width in 1/600 inch (6432 for a 10.72 inch wide page) |
 | `0x25` | u16 | page height in 1/600 inch |
+| `0x34` | u8 | the page alignment grid uses `0x02` for Object Grid, `0x04` for Layer Grid and zero for off. The two bits replace each other when switching grids. Bit `0x80` shows Master Items on Screen. Sheaf reads and writes these three bits (graphing 22.12–22.14) [obs, T66]. |
+| `0x69` | u8 | bit `0x80` shows Axis Layer Icons (graphing 22.11). Origin 2016 saved `0x93` on and `0x13` off in Graph1, with the byte on the second graph unchanged [obs, T66]. |
+| `0x72` | u8 | bit `0x80` enables Use Master Items. Clearing just this bit in a private copy removed the shared master text from the window and export after reopening, with the screen bit at `0x34` still set (graphing 22.14) [obs, T66]. |
 
 The page units were found by exporting a graph at Origin's default 300 dots per inch: a page of
 6432 units came out 3216 pixels wide.
@@ -458,6 +462,7 @@ The page units were found by exporting a graph at Origin's default 300 dots per 
 | `0x3A`, `0x42`, `0x4A` | 3 x f64 | Y axis start, end and major step |
 | `0x62`, `0x63` | u8, u8 | Y minor ticks, Y scale type |
 | `0x71` | 4 x u16 | layer frame: left, top, right, bottom, in the page units of 10.1 |
+| `0xA7`, `0xA8`, `0x105` | u8, u8, 4 bytes | layer background (T477, measured 2026-11-26 in Origin 2016 with `layer.color`, `re-workspace/scratch/t477`): `0xA7` is 2 for a filled layer and 1 without; `0xA8` the position of the colour (or of the nearest one) in Origin's list (red 1, yellow 6, orange 14 for `color(255,128,0)`); `0x105` the colour code as in 10.5 (a list position and three zeros, or red, green, blue and 1), `FC FF FF FF` without. The reader takes the code of a filled layer; the writer writes all three, and Origin's `layer.color` gave 2 (red) and the RGB code of `(17, 131, 213)` for a file Sheaf wrote |
 | `0x8A` | u8, bit `0x08` | Show Frame. Toggling one layer in Origin 2016 changed its byte from `0x01` to `0x09` with axes visible and from `0x03` to `0x0B` with axes hidden. Toggling off cleared the bit. Sheaf reads and writes this bit independently of the axis blocks. Origin reopened a Sheaf-written project with the frame on for the selected layer and removed the exported frame edges when toggled off (T66). |
 
 LabTalk numbers scale types from 1 (`layer.x.type`: 1 linear, 2 log10), the file from 0. The ranges
@@ -521,6 +526,7 @@ The column records of a graph layer are its curves (515 bytes, the same size as 
 | offset | size | meaning |
 |---|---|---|
 | `0x04` | u16 | position (1-based) of the Y data set in the data-set list |
+| `0x07`, `0x0B` | u32, u32 | the rows the curve plots: the first and one past the last, 0-based (T476, measured 2026-11-26 in Origin 2016, `re-workspace/scratch/t476/r1.opj`: all 21 rows of GSrc gave 0 and 21, `set %C -b 3` and `-e 8` gave 2 and 8, and so did `plotxy` of `[GSrc]1!(1,2)[3:8]`). A curve of all rows has 3 at `0x1E6`, one with a row range 0; Origin read the range of a file Sheaf wrote back with `get %C -b` and `-e` (3 and 8) only once `0x1E6` was 0. The reader keeps a range when `0x1E6` is not 3 and the rows differ from the Y data set's used range (`0x1D`, `0x21` of its header); the writer writes the plot's rows cut to the used range |
 | `0x06` | u8 | plot group membership: bit `0x20` on the first plot of a group, bit `0x10` on the others; the other bits (`0x01`, `0x02`, `0x08`) vary between files and are not used (13.13; seen in Origin's own files as `0x21` then `0x11` for a group of line plots, `0x20` then `0x10` for two, and `0x0B`, `0x03`, `0x01`, `0x00` outside a group; graphing.md 14.7) |
 | `0x0F` | u8 | line colour as a position in the colour list (10.6); 0 when automatic |
 | `0x11` | u8 | line connection: 0 none, 1 and above a line (values 1 to 8 all drew straight lines through 8 points; the other kinds were not told apart) |
@@ -568,7 +574,12 @@ have `0x1A` and `0x2A` set to none, `0x32` = 0 and header byte `0x29` = 1: no fr
 legend without a frame (graph_tables `ANN_LEGEND_*` with the fields cleared as in `glayout.rs`) has the text object's
 colours. The reader takes `0x2A` = `FC FF FF FF` as "no frame" and anything else as a frame, which fits every case
 seen. The other frame kinds of the Frame tab (shadow, marble and so on) were not produced and their bytes are unknown,
-so they read as a plain frame and are written as one. The background colour is not read or written.
+so they read as a plain frame and are written as one. **Background colour (T478, measured 2026-11-26):**
+`legend.fillcolor=color(yellow)` changed only `0x1A` of the style block (17 to 6), so `0x1A` is the legend's background colour
+(the code of 10.5, `FC FF FF FF` for none). The reader takes it (Origin's own white legends read as a white background); the
+writer writes Sheaf's background or none, framed or not. Origin read `legend.fillcolor` 7 (yellow), the RGB code of
+`(17, 131, 213)` and -4 (none) back from a file Sheaf wrote and drew a framed yellow box, an unframed blue box and a framed
+empty box (`re-workspace/scratch/t477/png478`).
 A legend in a file with no legend object keeps Sheaf's template default (no frame, graphing.md 6.4).
 
 Origin 2016 saved **Text Color Follows Plot** with legend header byte `0x33` set to `F7` and
@@ -715,7 +726,8 @@ windows:     { window header, { layer header, empty block (no annotations),
                an empty block (end of the layer list) } per workbook
              an empty block
 parameters:  the line "\0\n"
-notes:       an empty block, the results log note, an empty block
+notes:       an empty block, { header (80), name, text } per Notes window (13.15), the results log note,
+             an empty block
 tree:        the folder tree (13.5)
 records:     eight attribute records (13.6)       the file ends after the last one
 ```
@@ -824,7 +836,8 @@ line                 the number 2
 block of 36 bytes    47 11 11 11 01, then zeros
 block of 28 bytes    4D 11 11 11 01, then zeros
 block of 4 bytes     the number of windows listed (every written window, in file order)
-per window:  empty block, block of 8 bytes (u32 0, u32 index of the window), empty block
+per window:  empty block, block of 8 bytes (u32 kind, u32 index), empty block; the kind is 0 for a window
+             (index in the window list) and 0x00100000 for a Notes window (index in the notes list, 13.15)
 block of 4 bytes     the number of sub-folders: 0
 empty block
 block of 8 bytes     00 10 00 00 08 00 00 00        (closes the tree)
@@ -965,8 +978,8 @@ titles; line, scatter, line and symbol and column plots with colour, width, dash
 shape, size and open or filled; Y error bars; free text with size and rotation; the legend with its
 place, frame and text; categories from a text X column. Named in a warning, not written: page background
 colour, fonts other than Origin's default, text colours outside Origin's list (the nearest listed colour
-is used), grid colour, width and dash (Origin's default grid style appears), legend background colour, a
-plot's row range, symbols on every n-th point only, hidden plots, plots whose data are not columns of a
+is used), grid colour, width and dash (Origin's default grid style appears), legend background colour,
+symbols on every n-th point only (a plot's row range is written since T476, 10.5), hidden plots, plots whose data are not columns of a
 workbook, axis ranges that follow the data in a way other than Origin's own (the limits for the current
 data are written), and graphs with no layer (not written at all). Section 13.12 adds what was written later:
 stack offsets, the right Y layer of a double-Y graph with its legend, the gap of column bars, axis sides and
@@ -1351,10 +1364,14 @@ axis is not written (warning).
 1 texts of a column, 2 tick-indexed texts, 3 dates (LabTalk `layer.x.label.type` 4), 4 months, 5 days of the week; for dates the low
 nibble of byte `0x26` holds Origin's format number minus 1 (`layer.x.label.numFormat`). Pictures of date data showed: 1 `M/D/YYYY`,
 2 long text (`Tuesday, October 27, 2026`), 3 `Oct 27`, 4 `10/27`, 5 `27`, 6 `Tue`, 7 `T`, 8 `2026`, 9 `26`, 10 `M/D/YYYY hh:mm`,
-11 `M/D/YYYY hh:mm:ss`, 12 `yymmdd`, 13 `yymmdd hh:mm`. The model's `DatePattern::Mdy` is number 1 and is written; the other patterns
-(day first, dashes, dots, ISO, `dd-MMM-yyyy`) are not in the list and are written as number 1 with a warning. Times of day alone were not
+11 `M/D/YYYY hh:mm:ss`, 12 `yymmdd`, 13 `yymmdd hh:mm`: the list of the Date column display (workbook-model.md, T474). Since T475
+(2026-11-26) the writer writes the number of each pattern that list has within the 4 bits (month/day/year 1, the long date 2, `Oct 27` 3,
+`10/27` 4, day 5, weekday 6, its letter 7, year 8, two-digit year 9, `yymmdd` 12; Origin reported `numFormat` 5 and 12 for graphs Sheaf
+wrote with the day and `yymmdd` patterns) and the reader maps every number through the same list (a format with a time of day gives its
+date part); the other patterns (day first, dashes, dots, ISO, `dd-MMM-yyyy`, and the list's 17 to 20, past the 4 bits) are written as
+number 1 with a warning. Times of day alone were not
 found (type 6 and above showed no labels with date data). Verified with `gx-dates.opj`: `layer.x.label.type` 4, `numFormat` 1,
-and the picture shows `11/1/2025` style labels. The reader turns the date type into `DateTime(Mdy)` whatever the format number.
+and the picture shows `11/1/2025` style labels.
 
 **Window places.** The window header rectangle (left, top, right, bottom as i16 at `0x1B`) and the state bits of byte `0x32`
 (1 minimised, 2 maximised) are written from `Project::window_places` (screen points taken as workspace pixels; the cascade as before when
@@ -1373,3 +1390,80 @@ does not read places: an Origin project can list hundreds of windows, and every 
   records) is what the writer already does.
 - Hidden end tick label: twenty property names (`layer.x.label.hideEnd`, `.hideFirst`, `.hideLast`, `.endLabel`, ...) changed no byte;
   Origin's own Vertical 2 Panel template differs from a plain graph in many axis bytes, none identified as this flag.
+
+### 13.15 Notes windows [orig]
+
+Code: reader `tree.rs` (`skip_to_tree`, `folder`), `mod.rs` (`OpjImport::notes`); writer `write/tail.rs` (`note_header`, `tail`) and
+`write/mod.rs` (`notes_window`, `folder_tree`). Found on 2026-11-26 (T470) with `tools/origin-ref/opj-make-from-lines.ps1`: `win -n n MyNotes`
+and `win -n n Second` in a new project (`re-workspace/scratch/t470/n2.opj`), then a file the writer made, loaded in Origin 2016 and saved
+again (`rt.opj`).
+
+Each Notes window is three blocks in the notes list, after the window list and the parameters, in front of the results log:
+
+```
+block of 80 bytes   0x00 left, 0x04 top, 0x08 right, 0x0C bottom (i32; Origin cascades new windows by 26: 26, 26, 551, 266,
+                    then 52, 52, 577, 292, ...), 0x10 00 C0 CF 54, 0x18 the state (1; 3 on the window that was active),
+                    0x20 and 0x28 the Julian days of creation and change (f64), the rest zero
+block               the name, NUL terminated
+block               the text in Windows-1252, lines separated by CR LF, NUL terminated (a single NUL when empty)
+```
+
+The results log closes the list with an 80-byte header of zeros. A folder lists a Notes window with the kind word `0x00100000` and its
+index in the notes list (the results log counts); Origin listed the root folder of `n2.opj` as notes 0, notes 1, window 0, and kept the
+order of a loaded file, adding new windows at the end.
+
+The reader opens every Notes window but the results log as a Sheaf Notes window (name and text, CR LF read as a line break) in its
+folder. The writer writes Sheaf's Notes windows with the header above (state 1, both times the save time), lists them in their folders
+in front of the other windows, and warns for a long name or comments, whose place in the file was not found (LabTalk could not set them
+on a hidden Notes window). Verified: Origin loaded the written `sheaf-notes.opj` (`exist(Notes1)` and `exist(Diary)` gave 9, a Notes
+window), and saved it again with both texts byte for byte (`first line` CR LF `second line`) and `Diary` still in folder `Sub`.
+LabTalk `text$` could not set the text of a Notes window in the hidden Origin used here, so the text was checked through that round trip.
+
+### 13.16 Matrix books (reading) [orig]
+
+Code: reader `mod.rs` (`is_matrix`, `Builder::matrices`, `OpjImport::matrices`). Found on 2026-11-26 (T471) with
+`tools/origin-ref/opj-make-from-lines.ps1` (`re-workspace/scratch/t471`): `win -n m MXA`, `wks.ncols=4`, `wks.nrows=3`, a cell set
+through `range ra=[MXA]1!1; ra[1,1]=1`, `msetvalue im:=[MXA]1!1 formula:="i*100+j"` (`mj.opj`, with a second book `MXB` of two
+sheets and the long name `LongMXB`); `win -t matrix` with `matrix -ps XY 0.5 10 2.5 20` (`m1.opj`); Origin's sample window
+`Samples/Matrix Conversion and Gridding/2D Gaussian.ogm` added with `doc -a` (`mh.opj`). `m2w` turned `MXA` into XYZ columns,
+which gave the coordinates Origin uses.
+
+- **Which windows.** A matrix book is a window of the window list whose first layer has the flag byte `0xDE` at `0x02`
+  (section 10.0); each layer is a matrix sheet, named after `Pd` at `0xD0` (`MSheet1`, or `Data` for the sample).
+- **Size.** The layer header holds the number of columns at `0x2B` (and again at `0x151`) and of rows at `0x52`, as u16.
+  The window header holds no size (`0x24`/`0x26` read 4 and 3 for a 10 x 10 matrix).
+- **Numbers.** The data set named after the window (`MXA`; `MXB@2` for the second sheet, as for workbook sheets) holds
+  rows x columns numbers row by row, the first row (`i = 1`) first: `MXA` of `i*100+j` stored 101, 102, 103, 104, 201, ...
+  The type word was `0x6001` (8-byte doubles); Origin's missing value marks empty cells. A matrix that was never filled has
+  no data set; its cells are empty.
+- **Coordinates.** A sheet whose X or Y range differs from the default has annotations named `X1`, `X2`, `Y1` and `Y2` in its
+  layer, the number as text in their first block (`0.5`, `2.5`, `10`, `20` for `matrix -ps XY 0.5 10 2.5 20`; `11`, `20`, `1`,
+  `10` in the sample). `X1` is the X of the first column, `Y1` the Y of the first row. Without them the range is 1 to 10
+  whatever the size (`m2w` of the 4 x 3 `MXA` gave X 1, 4, 7, 10 and Y 1, 5.5, 10). The layer header's doubles at `0x0F`/`0x17`
+  and `0x3A`/`0x42` are 0 to the number of columns and 0 to the number of rows, not the coordinates.
+- **Long name and comments** are in the window label as for any window (section 4.2).
+
+- **Z labels (T473).** The long name, units and comments of the cell values (`range r=1!1; r.lname$=...; r.unit$=...;
+  r.comment$=...`) are the note of the sheet's one column record, `long CR LF units CR LF comments` and a NUL, as for a workbook
+  column (`re-workspace/scratch/t471/ml.opj`). The X and Y labels were not found: LabTalk had no property for them on a hidden
+  matrix, and Origin's sample matrices hold none.
+
+The reader opens each matrix book as a Sheaf matrix book with its name, long name and sheets (size, numbers, X and Y range,
+Z labels); the X and Y labels, the display formats and the palette are not read. A sheet whose data set holds another count
+than rows x columns gets a warning. Over the 1183 `.opj` files of `re-workspace` (13 matrix books, all saved by Origin 9.3)
+no such warning came up.
+
+**Writing (T472).** Code: writer `write/mod.rs` (`matrix_book`), `write/layout.rs` (`matrix_window_header`, `matrix_layer_header`,
+`matrix_dataset_header`, `matrix_column_record`). Each matrix book is written in its place in the window list: the window header
+with the fixed bytes of Origin's `MXA` window (state byte `0x54`), per sheet a layer header with the fixed bytes of Origin's
+`MSheet1` layer and the size (columns at `0x2B` and `0x151`, rows at `0x52`; the columns and rows in view, at most 4 and 8, as
+doubles at `0x17` and `0x42`), the annotations `X1`, `X2`, `Y1`, `Y2` (the same header as a formula annotation, the number as
+text) when the range is not 1 to 10, one column record that points at the sheet's data set (no short name, type `0x6001`,
+`0x60` at `0x39`, last = the number of cells), an empty note, and the five empty blocks. The data set is named after the book
+(`@2` and on for later sheets), type `0x6001`, 8-byte cells, `0x94` at `0x3E`, `CA 51` at `0x71`, the missing value in the
+sampling fields, the numbers row by row (the missing value for an empty cell), and an empty mask. Its place in the data-set list
+follows the window order, so the plots of graphs keep their columns. The Z labels go into the column record's note (T473);
+the X and Y labels are not written (a warning says so). Origin read the Z labels of a written file back with `r.lname$`,
+`r.unit$` and `r.comment$` (`Height`, `nm`, `scan 1`). Verified: Origin loaded the written `sheaf-matrix.opj` (`re-workspace/scratch/t471`): `exist()` gave 5 (matrix) for
+both books, `r[2,3]` read 203 and the empty cell Origin's missing value, the second sheet's `r2[2,2]` 4, `page.nlayers` 2; `m2w`
+of the first sheet gave X 0.5, 1.1667, 1.8333, 2.5 and Y 10, 15, 20, the range written.

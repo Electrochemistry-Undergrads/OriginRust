@@ -176,3 +176,53 @@ fn folder_comments_are_searchable_and_the_hit_activates_its_folder() {
     assert!(has_label(&h, "Found: 0"));
     assert_eq!(project(&h), &before);
 }
+
+#[test]
+fn notes_filters_are_independent_and_a_cell_note_hit_selects_its_cell() {
+    let mut h = start(vec![data_file("find-project-notes")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let column = column_id(&h, "B");
+    let sheet = project(&h).workbook(book).unwrap().sheet().name.clone();
+    let note = h.state_mut().doc.apply("Notes fixture", |p| {
+        let note = p.add_notes();
+        let window = p.notes_mut(note).unwrap();
+        window.long_name = "Calibration log".into();
+        window.text = "First run\nCalibration finished".into();
+        p.workbook_mut(book).unwrap().sheet_mut().set_note(column, 2, "Ran calibration twice");
+        note
+    });
+    h.key_press(egui::Key::F3);
+    settle(&mut h);
+    h.state_mut().find_project.as_mut().unwrap().spec.text = "calibration".into();
+    settle(&mut h);
+    let find = By::new().role(egui::accesskit::Role::Button).label("Find");
+    h.get(find.clone()).click();
+    settle(&mut h);
+    assert!(has_label(&h, "Found: 3"));
+
+    click(&mut h, "Notes Content");
+    h.get(find.clone()).click();
+    settle(&mut h);
+    let hits = h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!((hits[0].element, hits[0].attribute), ("Notes", "Long Name"));
+
+    h.get(By::new().role(egui::accesskit::Role::CheckBox).label("Notes")).click();
+    settle(&mut h);
+    click(&mut h, "Notes Content");
+    h.get(find).click();
+    settle(&mut h);
+    let hits = h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap();
+    assert_eq!(hits.len(), 2);
+    let cell = hits.iter().find(|hit| hit.element == "Cell").unwrap();
+    assert_eq!(cell.range, format!("[Book1]{sheet}!B3"));
+    assert_eq!(cell.attribute, "Note");
+    let cell_range = cell.range.clone();
+    let note_range = hits.iter().find(|hit| hit.element == "Notes").unwrap().range.clone();
+    click(&mut h, &cell_range);
+    assert_eq!(h.state().active, Some(book));
+    assert_eq!(h.state().books[&book].active_cell(), Some((1, 2)));
+    click(&mut h, &note_range);
+    assert_eq!(h.state().active, Some(note));
+}

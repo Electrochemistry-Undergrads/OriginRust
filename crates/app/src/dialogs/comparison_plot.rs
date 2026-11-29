@@ -1,5 +1,6 @@
 //! Multiple Comparisons Plot... (T64): the options of the plot made from the report sheet of a one-way ANOVA with a
-//! means comparison or of a two-sample t-test. OK makes the graph as one undo step.
+//! means comparison or of a two-sample or paired t-test, and the Significance Plot of a one-sample t-test (T519). OK
+//! makes the graph as one undo step.
 
 use eframe::egui;
 use sheaf_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
@@ -26,13 +27,37 @@ impl ComparisonPlotDialog {
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
         let mut open = true;
         let mut outcome = Outcome::Open;
-        egui::Window::new("Multiple Comparisons Plot")
+        let title = doc.project().comparison_plot_title(self.book, self.sheet);
+        let factors: Vec<String> = doc
+            .project()
+            .workbook(self.book)
+            .and_then(|b| b.sheets.get(self.sheet))
+            .and_then(|s| s.comparison_source.as_ref())
+            .map(|src| src.set_names())
+            .unwrap_or_default();
+        let undo = if title == "Significance Plot" { "Significance plot" } else { "Multiple comparisons plot" };
+        egui::Window::new(title)
             .id(egui::Id::new("comparison_plot_dialog"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
                 egui::Grid::new("comparison_plot_grid").num_columns(2).spacing([14.0, 6.0]).show(ui, |ui| {
+                    // A two-way ANOVA: which factor's levels (or the cells) are the groups (T520).
+                    if !factors.is_empty() {
+                        let label = ui.label("Factor");
+                        let shown = factors.get(self.options.factor).cloned().unwrap_or_default();
+                        egui::ComboBox::from_id_salt("comparison_plot_factor")
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for (k, name) in factors.iter().enumerate() {
+                                    ui.selectable_value(&mut self.options.factor, k, name);
+                                }
+                            })
+                            .response
+                            .labelled_by(label.id);
+                        ui.end_row();
+                    }
                     let label = ui.label("Plot Type");
                     egui::ComboBox::from_id_salt("comparison_plot_type")
                         .selected_text(self.options.plot_type.label())
@@ -85,7 +110,7 @@ impl ComparisonPlotDialog {
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
                         let (book, sheet, options) = (self.book, self.sheet, self.options.clone());
-                        match doc.edit("Multiple comparisons plot", |p| p.comparison_plot(book, sheet, &options)) {
+                        match doc.edit(undo, |p| p.comparison_plot(book, sheet, &options)) {
                             Ok(graph) => outcome = Outcome::Created(graph),
                             Err(e) => self.error = Some(e),
                         }

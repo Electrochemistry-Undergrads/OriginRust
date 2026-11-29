@@ -382,6 +382,30 @@ pub enum LayerDrawingOrder {
     LayerByLayer,
 }
 
+/// The alignment grid shown while editing a graph page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageGrid {
+    #[default]
+    Off,
+    Object,
+    Layer,
+}
+
+fn read_page_grid<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<PageGrid, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StoredGrid {
+        Mode(PageGrid),
+        ObjectToggle(bool),
+    }
+    Ok(match StoredGrid::deserialize(deserializer)? {
+        StoredGrid::Mode(grid) => grid,
+        StoredGrid::ObjectToggle(true) => PageGrid::Object,
+        StoredGrid::ObjectToggle(false) => PageGrid::Off,
+    })
+}
+
 /// The settings of the page beyond its size and colour.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PageStyle {
@@ -394,6 +418,18 @@ pub struct PageStyle {
     /// Highlight the active layer's axes in the graph window.
     #[serde(default, skip_serializing_if = "is_false")]
     pub active_layer_indicator: bool,
+    /// Show the owning layer number alongside each axis in the graph window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub axis_layer_icons: bool,
+    /// The page's object or layer alignment grid in the graph window.
+    #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
+    pub grid: PageGrid,
+    /// Include the project's Master page annotations in this page's output.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub use_master_items: bool,
+    /// Also display the master annotations in the graph window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub master_items_on_screen: bool,
     /// Data > Lock Position (T186).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lock_position: LockPosition,
@@ -433,6 +469,10 @@ impl Default for PageStyle {
             border: None,
             layer_icons: true,
             active_layer_indicator: false,
+            axis_layer_icons: false,
+            grid: PageGrid::Off,
+            use_master_items: true,
+            master_items_on_screen: false,
             lock_position: LockPosition::LayerIcon,
             title_display: TitleDisplay::Both,
             comments: String::new(),
@@ -475,11 +515,23 @@ mod tests {
     }
 
     #[test]
+    fn the_legacy_object_grid_flag_restores_the_page_grid() {
+        let shown: PageStyle = serde_json::from_str(r#"{"object_grid":true}"#).unwrap();
+        let hidden: PageStyle = serde_json::from_str(r#"{"object_grid":false}"#).unwrap();
+        assert_eq!(shown.grid, PageGrid::Object);
+        assert_eq!(hidden, PageStyle::default());
+    }
+
+    #[test]
     fn the_new_page_and_fill_settings_round_trip() {
         let page = PageStyle {
             border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
             layer_icons: false,
             active_layer_indicator: true,
+            axis_layer_icons: true,
+            grid: PageGrid::Layer,
+            use_master_items: false,
+            master_items_on_screen: true,
             lock_position: LockPosition::LastPoint,
             title_display: TitleDisplay::LongName,
             comments: "notes".into(),
@@ -881,6 +933,31 @@ pub struct SankeyStyle {
     /// or 1 when the Y column is not numeric (counts).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ColumnId>,
+    /// An UpSet plot (T507): the order of its intersections, and how many it shows (the largest; 0: up to 40).
+    #[serde(default, skip_serializing_if = "is_size_sort")]
+    pub upset_sort: sheaf_calc::upset::UpSetSort,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub upset_limit: usize,
+    /// A network plot (T510): draw the edges as arrows from source to target.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub directed: bool,
+    /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_degree: bool,
+    /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_set: bool,
+}
+
+/// The order of an UpSet plot's intersections (T507).
+pub use sheaf_calc::upset::UpSetSort;
+
+fn is_size_sort(s: &sheaf_calc::upset::UpSetSort) -> bool {
+    *s == sheaf_calc::upset::UpSetSort::Size
+}
+
+fn is_zero_usize(v: &usize) -> bool {
+    *v == 0
 }
 
 impl SankeyStyle {

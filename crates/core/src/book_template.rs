@@ -342,7 +342,7 @@ mod tests {
         b.sheets[0].name = "Raw".into();
         b.sheets[0].frozen = crate::worksheet::Frozen { rows: 1, columns: 0 };
         b.sheets.push(Worksheet::new("Summary"));
-        b.source = Some(crate::worksheet::ImportSource { path: "x.csv".into(), importer: "ascii".into() });
+        b.source = Some(crate::worksheet::ImportSource::new("x.csv", "ascii"));
         (p, book)
     }
 

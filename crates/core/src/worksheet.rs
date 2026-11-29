@@ -100,6 +100,9 @@ pub struct Worksheet {
     /// Linked cells (Paste Link, T211, ADR 0014), at most one link per cell.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_links: Vec<crate::cell_links::CellLink>,
+    /// Cell formulas (T448).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_formulas: Vec<crate::cell_formula::CellFormula>,
     /// The sheet's sticky note (T421).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sticky: Option<crate::sticky::StickyNote>,
@@ -240,6 +243,7 @@ impl Worksheet {
             cell_images: Vec::new(),
             cell_arrows: Vec::new(),
             cell_links: Vec::new(),
+            cell_formulas: Vec::new(),
             sticky: None,
         }
     }
@@ -430,6 +434,9 @@ pub struct Workbook {
     /// The workbook's sticky note (T421).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sticky: Option<crate::sticky::StickyNote>,
+    /// File > Import > Auto Refresh (T442): re-import the source on a timer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh: Option<crate::auto_refresh::AutoRefresh>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -437,6 +444,15 @@ pub struct ImportSource {
     pub path: String,
     /// Name of the importer that read the file, for example `chi` or `ascii`.
     pub importer: String,
+    /// Serialized reader settings. The importer owns their interpretation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<String>,
+}
+
+impl ImportSource {
+    pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
+        Self { path: path.into(), importer: importer.into(), options: None }
+    }
 }
 
 impl Workbook {
@@ -495,6 +511,7 @@ impl Workbook {
             source: None,
             names: Vec::new(),
             sticky: None,
+            refresh: None,
         }
     }
 
@@ -587,7 +604,7 @@ mod title_tests {
     fn a_graph_of_an_imported_book_is_titled_without_the_extension() {
         let mut b = Workbook::new(WindowId(1), "Book1");
         b.long_name = "data.csv".into();
-        b.source = Some(ImportSource { path: "C:/runs/data.csv".into(), importer: "ascii".into() });
+        b.source = Some(ImportSource::new("C:/runs/data.csv", "ascii"));
         assert_eq!(b.title_for_graph(), "data");
         // a title the user changed, or a book that was not imported, is used as it is
         b.long_name = "My data.csv run".into();

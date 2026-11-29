@@ -5,11 +5,11 @@ use super::analysis::AnalysisKind;
 use eframe::egui;
 use sheaf_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapModel, CapabilitySpec, ChangeKind, ChangePenalty,
-    ChangePointSpec, CoxSpec, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec,
-    ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec,
-    LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod,
-    PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec,
-    SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
+    ChangePointSpec, CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec,
+    FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec,
+    LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy,
+    PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec,
+    RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
     TimePivotSpec, Tool, TurnbullSpec,
 };
 
@@ -47,6 +47,13 @@ pub struct MultiOptions {
     mc_inputs: Option<String>,
     mc_lsl: String,
     mc_usl: String,
+    /// The optimisation (T490): the controls as typed (`name = low:high, ...`; empty: none), and whether the
+    /// output aims at the target as typed instead of the highest Cpk.
+    mc_controls: String,
+    mc_aim: bool,
+    mc_target: String,
+    /// Correlations of input pairs as typed (`a, b = r; ...`, T496).
+    mc_correlations: String,
     mixture_totals: Option<String>,
     mixture_lower: Option<String>,
     factorial: FactorialEffectsSpec,
@@ -59,7 +66,14 @@ pub struct MultiOptions {
     life_any: LifeDistArbitrarySpec,
     turnbull: TurnbullSpec,
     life_reg: LifeRegressionSpec,
+    /// The percent list and covariate values of the life-data regression's percentiles, as typed (T437).
+    life_reg_percentiles: String,
+    life_reg_at: String,
     cox: CoxSpec,
+    /// The Cox window's covariate values for an extra survival curve, as typed (T457).
+    cox_at: String,
+    /// Reference levels of text covariates, comma-separated (T524), for Cox and Life Data Regression.
+    reference_levels: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -124,13 +138,48 @@ impl MultiOptions {
                 if self.cox.censor.trim().is_empty() {
                     return Err("give the censoring value".to_string());
                 }
-                Ok(Tool::Cox(self.cox.clone()))
+                let mut spec = self.cox.clone();
+                spec.reference = levels_of(&self.reference_levels);
+                spec.at = if self.cox_at.trim().is_empty() {
+                    None
+                } else {
+                    Some(
+                        self.cox_at
+                            .split([',', ' ', ';'])
+                            .filter(|v| !v.trim().is_empty())
+                            .map(|v| v.trim().parse::<f64>().map_err(|_| format!("'{}' is not a number", v.trim())))
+                            .collect::<Result<Vec<f64>, String>>()?,
+                    )
+                };
+                Ok(Tool::Cox(spec))
             }
             AnalysisKind::LifeRegression => {
                 if self.life_reg.censor.trim().is_empty() {
                     return Err("give the censoring value".to_string());
                 }
-                Ok(Tool::LifeRegression(self.life_reg.clone()))
+                let numbers = |text: &str, what: &str| -> Result<Vec<f64>, String> {
+                    text.split([',', ' ', ';'])
+                        .filter(|t| !t.trim().is_empty())
+                        .map(|t| t.trim().parse::<f64>().map_err(|_| format!("{what}: '{}' is not a number", t.trim())))
+                        .collect()
+                };
+                let mut spec = self.life_reg.clone();
+                spec.reference = levels_of(&self.reference_levels);
+                if !self.life_reg_percentiles.trim().is_empty() {
+                    spec.percentiles =
+                        numbers(&self.life_reg_percentiles, "percentiles")?.iter().map(|p| p / 100.0).collect();
+                }
+                // T504: several settings separated by ';' (the first one replaces the means).
+                let mut sets = self
+                    .life_reg_at
+                    .split(';')
+                    .filter(|t| !t.trim().is_empty())
+                    .map(|t| numbers(t, "covariate values"))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter();
+                spec.at = sets.next();
+                spec.also_at = sets.collect();
+                Ok(Tool::LifeRegression(spec))
             }
             AnalysisKind::LifeDist => {
                 if self.life.censor.trim().is_empty() {
@@ -192,6 +241,19 @@ impl MultiOptions {
                 };
                 spec.lsl = limit(&self.mc_lsl, "lower specification limit")?;
                 spec.usl = limit(&self.mc_usl, "upper specification limit")?;
+                spec.optimize = sheaf_core::analysis::parse_monte_carlo_controls(&self.mc_controls)?;
+                let names: Vec<&str> = spec.inputs.iter().map(|(n, _)| n.as_str()).collect();
+                spec.correlations =
+                    sheaf_core::analysis::parse_monte_carlo_correlations(&self.mc_correlations, &names)?
+                        .into_iter()
+                        .map(|(i, j, r)| (names[i].to_string(), names[j].to_string(), r))
+                        .collect();
+                spec.goal = if self.mc_aim {
+                    let t = limit(&self.mc_target, "target")?.ok_or("give the target the output aims at")?;
+                    sheaf_core::analysis::McGoal::Target(t)
+                } else {
+                    sheaf_core::analysis::McGoal::Capability
+                };
                 Ok(Tool::MonteCarlo(spec))
             }
             AnalysisKind::FactorialEffects => Ok(Tool::FactorialEffects(self.factorial)),
@@ -205,7 +267,7 @@ impl MultiOptions {
             }
             AnalysisKind::Arima => {
                 let s = &self.arima;
-                if s.p + s.q == 0 && !s.constant {
+                if s.auto.is_none() && s.p + s.q + s.seasonal.p + s.seasonal.q == 0 && !s.constant {
                     return Err("the model has nothing to fit: give p, q or a constant".to_string());
                 }
                 Ok(Tool::Arima(*s))
@@ -236,9 +298,13 @@ impl MultiOptions {
                 Ok(Tool::Manhattan(self.manhattan))
             }
             AnalysisKind::BinScatter => {
-                let (BinRule::EqualWidth(n) | BinRule::EqualCount(n)) = self.binscatter.rule;
-                if n == 0 {
+                if let BinRule::EqualWidth(0) | BinRule::EqualCount(0) = self.binscatter.rule {
                     return Err("the number of bins must be at least 1".to_string());
+                }
+                if let BinRule::Width(w) = self.binscatter.rule
+                    && (w.is_nan() || w <= 0.0)
+                {
+                    return Err("the bin width must be above 0".to_string());
                 }
                 Ok(Tool::BinScatter(self.binscatter))
             }
@@ -334,8 +400,17 @@ impl MultiOptions {
                 let s = &mut self.quantreg;
                 ui.checkbox(&mut s.intercept, "Fit an intercept");
                 ui.checkbox(&mut s.graph, "Graph of the data and the fitted lines (one independent column)");
+                // T494: how the standard errors are estimated.
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::QuantRegSe;
+                    ui.label("Standard errors");
+                    ui.radio_value(&mut s.se, Some(QuantRegSe::Robust), "Robust");
+                    ui.radio_value(&mut s.se, Some(QuantRegSe::Iid), "iid");
+                    ui.radio_value(&mut s.se, None, "None");
+                });
                 ui.weak(
-                    "The exact solution of each quantile (the sum of check losses is as small as it can be); no standard errors.",
+                    "The exact solution of each quantile (the sum of check losses is as small as it can be), with kernel \
+                     standard errors as statsmodels and Stata compute them.",
                 );
             }
             AnalysisKind::Qpcr => {
@@ -378,7 +453,38 @@ impl MultiOptions {
                         s.confidence = pct / 100.0;
                     }
                 });
+                ui.checkbox(&mut s.strata, "A strata column follows the censor column");
+                ui.checkbox(&mut s.residuals, "Martingale, deviance and Schoenfeld residuals");
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::PhTransform;
+                    ui.checkbox(&mut s.ph_test, "Test proportional hazards (Grambsch-Therneau) against");
+                    // T503: the time scale of the test.
+                    ui.add_enabled_ui(s.ph_test, |ui| {
+                        ui.radio_value(&mut s.ph_transform, PhTransform::Rank, "rank");
+                        ui.radio_value(&mut s.ph_transform, PhTransform::Km, "KM");
+                        ui.radio_value(&mut s.ph_transform, PhTransform::Identity, "time");
+                        ui.radio_value(&mut s.ph_transform, PhTransform::Log, "log time");
+                    });
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Also the survival at covariates");
+                    ui.add(egui::TextEdit::singleline(&mut self.cox_at).hint_text("values").desired_width(120.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Reference levels of text covariates");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.reference_levels)
+                            .hint_text("first level")
+                            .desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Tied times");
+                    ui.radio_value(&mut s.efron, false, "Breslow");
+                    ui.radio_value(&mut s.efron, true, "Efron");
+                });
                 ui.checkbox(&mut s.graph, "Survival at the covariate means");
+                ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
             }
             AnalysisKind::LifeRegression => {
                 ui.label("The chosen columns are the covariates, then the time and the censor column.");
@@ -397,12 +503,52 @@ impl MultiOptions {
                         ui.radio_value(&mut s.dist, d, name);
                     }
                 });
+                ui.checkbox(&mut s.windows, "Failure windows: start and end columns instead of time and censor");
+                ui.horizontal(|ui| {
+                    ui.label("Reference levels of text covariates");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.reference_levels)
+                            .hint_text("first level")
+                            .desired_width(120.0),
+                    );
+                });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
+                ui.horizontal(|ui| {
+                    ui.label("Percentile lives (%)");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.life_reg_percentiles)
+                            .hint_text("10 50 90")
+                            .desired_width(100.0),
+                    );
+                    ui.label("at covariates");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.life_reg_at)
+                            .hint_text("their means; or 1 2; 3 4")
+                            .desired_width(140.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Percentile interval level");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %")).changed() {
+                        s.confidence = pct / 100.0;
+                    }
+                });
+                // T509: the percentile lives against the first covariate.
+                ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against the first covariate");
             }
             AnalysisKind::Turnbull => {
                 ui.label("The chosen columns are the start and the end of each failure window: equal for an exact failure, an empty end if it was still working, an empty start if it failed before the end.");
                 let s = &mut self.turnbull;
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level (%)");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(1.0..=99.99)).changed() {
+                        s.confidence = pct / 100.0;
+                    }
+                });
                 ui.checkbox(&mut s.graph, "Survival graph");
+                ui.add_enabled(s.graph, egui::Checkbox::new(&mut s.band, "Confidence limits on the graph"));
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
             }
             AnalysisKind::LifeDistArbitrary => {
@@ -496,6 +642,7 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, CapModel::Lognormal, "Lognormal");
                     ui.radio_value(&mut s.model, CapModel::Weibull, "Weibull");
                     ui.radio_value(&mut s.model, CapModel::BoxCox, "Box-Cox");
+                    ui.radio_value(&mut s.model, CapModel::Johnson, "Johnson");
                 });
                 if s.model == CapModel::BoxCox {
                     ui.horizontal(|ui| {
@@ -510,7 +657,7 @@ impl MultiOptions {
                 } else {
                     s.lambda = None;
                 }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox) {
+                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
                     ui.horizontal(|ui| {
                         ui.label("Confidence level of the Pp and Ppk intervals");
                         let mut pct = s.confidence * 100.0;
@@ -532,10 +679,21 @@ impl MultiOptions {
                         }
                     });
                 }
-                if matches!(s.model, CapModel::Normal | CapModel::BoxCox) {
+                if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
                     ui.horizontal(|ui| {
                         ui.label("Subgroup size (1: moving ranges)");
                         ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));
+                    });
+                    // T523: the within deviation from the subgroup ranges or pooled (subgroups of 2 or more).
+                    if s.subgroup < 2 {
+                        s.within = sheaf_core::analysis::WithinSigma::Ranges;
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label("Within sigma");
+                        ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Ranges, "R bar / d2");
+                        ui.add_enabled_ui(s.subgroup >= 2, |ui| {
+                            ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Pooled, "Pooled SD");
+                        });
                     });
                 }
                 ui.checkbox(&mut s.graph, "Histogram with the fitted curve and the limits");
@@ -597,6 +755,39 @@ impl MultiOptions {
                     ui.add(egui::TextEdit::singleline(&mut self.mc_lsl).desired_width(70.0).hint_text("none"));
                     ui.label("upper");
                     ui.add(egui::TextEdit::singleline(&mut self.mc_usl).desired_width(70.0).hint_text("none"));
+                });
+                // T496: correlated inputs and the histogram of the output.
+                ui.horizontal(|ui| {
+                    ui.label("Correlations");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.mc_correlations)
+                            .desired_width(260.0)
+                            .hint_text("none, or a, b = 0.5; ...")
+                            .code_editor(),
+                    );
+                });
+                ui.checkbox(&mut self.monte_carlo.graph, "Histogram of the output");
+                // T490: move controllable inputs' centres within ranges to the best setting.
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label("Optimize centres of");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.mc_controls)
+                            .desired_width(260.0)
+                            .hint_text("none, or name = low:high, ...")
+                            .code_editor(),
+                    );
+                });
+                ui.add_enabled_ui(!self.mc_controls.trim().is_empty(), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Goal");
+                        ui.radio_value(&mut self.mc_aim, false, "Highest Cpk");
+                        ui.radio_value(&mut self.mc_aim, true, "Mean at target, least spread:");
+                        ui.add_enabled(
+                            self.mc_aim,
+                            egui::TextEdit::singleline(&mut self.mc_target).desired_width(70.0),
+                        );
+                    });
                 });
             }
             AnalysisKind::MixtureDesign => {
@@ -721,7 +912,36 @@ impl MultiOptions {
                     ui.label("MA order q");
                     ui.add(egui::DragValue::new(&mut s.q).range(0..=20));
                 });
+                ui.horizontal(|ui| {
+                    let mut auto = s.auto.is_some();
+                    if ui.checkbox(&mut auto, "Choose p and q by AIC, up to").changed() {
+                        s.auto = auto.then_some((3, 3));
+                    }
+                    if let Some((mp, mq)) = &mut s.auto {
+                        ui.label("p");
+                        ui.add(egui::DragValue::new(mp).range(0..=10));
+                        ui.label("q");
+                        ui.add(egui::DragValue::new(mq).range(0..=10));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Seasonal P");
+                    ui.add(egui::DragValue::new(&mut s.seasonal.p).range(0..=5));
+                    ui.label("D");
+                    ui.add(egui::DragValue::new(&mut s.seasonal.d).range(0..=2));
+                    ui.label("Q");
+                    ui.add(egui::DragValue::new(&mut s.seasonal.q).range(0..=5));
+                    ui.label("period");
+                    ui.add(egui::DragValue::new(&mut s.seasonal.period).range(0..=10_000));
+                });
                 ui.checkbox(&mut s.constant, "Constant (mean of the differenced series)");
+                // T495: how the coefficients are estimated.
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::ArimaMethod;
+                    ui.label("Method");
+                    ui.radio_value(&mut s.method, ArimaMethod::Css, "Conditional sum of squares");
+                    ui.radio_value(&mut s.method, ArimaMethod::Ml, "Exact maximum likelihood");
+                });
                 ui.horizontal(|ui| {
                     ui.label("Steps to forecast");
                     ui.add(egui::DragValue::new(&mut s.horizon).range(0..=100_000));
@@ -743,6 +963,7 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, SmoothModel::WintersAdditive, "Holt-Winters additive");
                     ui.radio_value(&mut s.model, SmoothModel::WintersMultiplicative, "Holt-Winters multiplicative");
                 });
+                ui.checkbox(&mut s.auto, "Choose the model by AIC (the period below for Holt-Winters; 0 for none)");
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {
                         ui.label("Period (points per season)");
@@ -764,6 +985,32 @@ impl MultiOptions {
                 ui.horizontal(|ui| {
                     ui.label("Steps to forecast");
                     ui.add(egui::DragValue::new(&mut s.horizon).range(1..=100_000));
+                });
+                if s.model == SmoothModel::Simple {
+                    s.damping = Damping::None;
+                } else {
+                    ui.horizontal(|ui| {
+                        let mut damped = s.damping != Damping::None;
+                        if ui.checkbox(&mut damped, "Damped trend").changed() {
+                            s.damping = if damped { Damping::Fitted } else { Damping::None };
+                        }
+                        if damped {
+                            let mut given = matches!(s.damping, Damping::Given(_));
+                            if ui.checkbox(&mut given, "Damping factor (else fitted)").changed() {
+                                s.damping = if given { Damping::Given(0.9) } else { Damping::Fitted };
+                            }
+                            if let Damping::Given(p) = &mut s.damping {
+                                ui.add(egui::DragValue::new(p).speed(0.01).range(0.01..=1.0));
+                            }
+                        }
+                    });
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Prediction interval level");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %")).changed() {
+                        s.confidence = pct / 100.0;
+                    }
                 });
                 ui.checkbox(&mut s.graph, "Graph of the data, one-step forecasts and forecasts");
             }
@@ -791,9 +1038,16 @@ impl MultiOptions {
                     ui.radio_value(&mut s.kpss_null, KpssNull::Trend, "Trend stationary");
                 });
                 ui.horizontal(|ui| {
-                    let mut auto = s.kpss_lags.is_none();
-                    if ui.checkbox(&mut auto, "KPSS lags from the length").changed() {
-                        s.kpss_lags = if auto { None } else { Some(4) };
+                    // T497: the length rule, Hobijn et al.'s automatic rule, or a fixed number.
+                    ui.label("KPSS lags");
+                    if ui.radio(s.kpss_lags.is_none() && !s.kpss_auto, "From the length").clicked() {
+                        (s.kpss_lags, s.kpss_auto) = (None, false);
+                    }
+                    if ui.radio(s.kpss_lags.is_none() && s.kpss_auto, "Automatic (Hobijn)").clicked() {
+                        (s.kpss_lags, s.kpss_auto) = (None, true);
+                    }
+                    if ui.radio(s.kpss_lags.is_some(), "Fixed").clicked() && s.kpss_lags.is_none() {
+                        s.kpss_lags = Some(4);
                     }
                     if let Some(l) = &mut s.kpss_lags {
                         ui.add(egui::DragValue::new(l).range(0..=1000));
@@ -811,6 +1065,20 @@ impl MultiOptions {
                     ui.label("Model");
                     ui.radio_value(&mut s.model, DecomposeModel::Additive, "Additive");
                     ui.radio_value(&mut s.model, DecomposeModel::Multiplicative, "Multiplicative");
+                });
+                // T498: STL (loess) instead of moving averages.
+                ui.horizontal(|ui| {
+                    let mut on = s.stl.is_some();
+                    if ui.checkbox(&mut on, "STL (loess), seasonal smoother").changed() {
+                        s.stl = on.then(sheaf_core::analysis::StlOptions::default);
+                    }
+                    if let Some(o) = &mut s.stl {
+                        ui.add(egui::DragValue::new(&mut o.seasonal).range(3..=999));
+                        if o.seasonal.is_multiple_of(2) {
+                            o.seasonal += 1;
+                        }
+                        ui.checkbox(&mut o.robust, "Robust");
+                    }
                 });
                 ui.checkbox(&mut s.graph, "Data with trend, seasonal and residual graphs");
             }
@@ -844,6 +1112,13 @@ impl MultiOptions {
                     ui.add(egui::DragValue::new(&mut s.threshold).speed(1e-9).range(1e-300..=0.999_999));
                 });
                 ui.checkbox(&mut s.graph, "Manhattan graph (one scatter per group and the line)");
+                // T505: the look of the groups.
+                ui.checkbox(&mut s.alternate, "Two alternating colours for the groups");
+                ui.horizontal(|ui| {
+                    ui.label("Gap between groups (%)");
+                    ui.add(egui::DragValue::new(&mut s.gap_percent).speed(0.5).range(0.0..=100.0));
+                });
+                ui.checkbox(&mut s.label_hits, "Label the points at or above the line with their position");
             }
             AnalysisKind::TimePivot => {
                 ui.label(
@@ -909,21 +1184,42 @@ impl MultiOptions {
             AnalysisKind::BinScatter => {
                 ui.label("Every chosen column is binned against its X column (or the row number).");
                 let s = &mut self.binscatter;
-                let (mut n, mut width) = match s.rule {
-                    BinRule::EqualWidth(n) => (n, true),
-                    BinRule::EqualCount(n) => (n, false),
+                // 0 equal counts, 1 equal width, 2 a given width (T501).
+                let (mut n, mut how, mut w) = match s.rule {
+                    BinRule::EqualCount(n) => (n, 0, 1.0),
+                    BinRule::EqualWidth(n) => (n, 1, 1.0),
+                    BinRule::Width(w) => (10, 2, w),
                 };
                 ui.horizontal(|ui| {
-                    ui.label("Number of bins");
-                    ui.add(egui::DragValue::new(&mut n).range(1..=100_000));
+                    ui.label("Bins of");
+                    ui.radio_value(&mut how, 0, "Equal counts");
+                    ui.radio_value(&mut how, 1, "Equal width");
+                    ui.radio_value(&mut how, 2, "Width");
                 });
                 ui.horizontal(|ui| {
-                    ui.label("Bins of");
-                    ui.radio_value(&mut width, false, "Equal counts");
-                    ui.radio_value(&mut width, true, "Equal width");
+                    if how == 2 {
+                        ui.label("Bin width");
+                        ui.add(egui::DragValue::new(&mut w).speed(0.1).range(1e-12..=1e12));
+                    } else {
+                        ui.label("Number of bins");
+                        ui.add(egui::DragValue::new(&mut n).range(1..=100_000));
+                    }
                 });
-                s.rule = if width { BinRule::EqualWidth(n) } else { BinRule::EqualCount(n) };
+                s.rule = match how {
+                    0 => BinRule::EqualCount(n),
+                    1 => BinRule::EqualWidth(n),
+                    _ => BinRule::Width(w),
+                };
                 ui.checkbox(&mut s.graph, "Graph of the data with the bin means");
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::BinError;
+                    ui.label("Error bars");
+                    ui.radio_value(&mut s.error, BinError::None, "None");
+                    ui.radio_value(&mut s.error, BinError::Sd, "SD");
+                    ui.radio_value(&mut s.error, BinError::Se, "SE");
+                    ui.radio_value(&mut s.error, BinError::Ci95, "95% CI");
+                });
+                ui.checkbox(&mut s.fit, "Least-squares line of the data");
             }
             AnalysisKind::ChangePoint => {
                 ui.label("Every chosen column is a series of its own, in row order.");
@@ -1007,11 +1303,50 @@ impl MultiOptions {
                 ui.checkbox(&mut s.tarone_ware, "Tarone-Ware");
                 ui.checkbox(&mut s.curve, "Survival curves (new graph, censored cases marked)");
                 ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.band, "Add confidence limits to the graph"));
+                ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.weak(
                     "Product-limit estimate with Greenwood standard errors. Quartile limits come from the linear                      limits of the curve; the mean is cut off at the largest time.",
                 );
             }
             _ => unreachable!("only the multivariate tools come here"),
         }
+    }
+}
+
+/// Comma-separated level names (T524), empty ones left out.
+fn levels_of(text: &str) -> Vec<String> {
+    text.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sheaf_core::analysis::{McControl, McGoal};
+
+    #[test]
+    fn the_monte_carlo_window_reads_controls_and_the_goal() {
+        let mut o = MultiOptions::default();
+        let spec = |o: &MultiOptions| match o.tool(AnalysisKind::MonteCarlo) {
+            Ok(Tool::MonteCarlo(s)) => Ok(s),
+            Ok(_) => unreachable!(),
+            Err(e) => Err(e),
+        };
+        assert!(spec(&o).unwrap().optimize.is_empty(), "no optimisation to start with");
+        o.mc_controls = "a = 9:11, b = 1.5:2.5".into();
+        let s = spec(&o).unwrap();
+        assert_eq!(s.optimize[1], McControl { name: "b".into(), low: 1.5, high: 2.5 });
+        assert_eq!(s.goal, McGoal::Capability);
+        o.mc_aim = true;
+        assert!(spec(&o).unwrap_err().contains("target"));
+        o.mc_target = "20".into();
+        assert_eq!(spec(&o).unwrap().goal, McGoal::Target(20.0));
+        o.mc_controls = "a = 9".into();
+        assert!(spec(&o).unwrap_err().contains("low:high"));
+        // T496: correlations by input name.
+        o.mc_controls.clear();
+        o.mc_correlations = "a, b = 0.6".into();
+        assert_eq!(spec(&o).unwrap().correlations, [("a".to_string(), "b".to_string(), 0.6)]);
+        o.mc_correlations = "a, z = 0.6".into();
+        assert!(spec(&o).unwrap_err().contains("z is not one of the inputs"));
     }
 }

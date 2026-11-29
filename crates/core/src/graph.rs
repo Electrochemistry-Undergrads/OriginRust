@@ -23,7 +23,7 @@ pub struct Graph {
     pub layers: Vec<Layer>,
     /// Graph > Graph Slicer (T406): the rows the plots from one sheet show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slicer: Option<crate::slicer::GraphSlicer>,
+    pub slicer: Option<Box<crate::slicer::GraphSlicer>>,
     /// Graph > Browser Graph (T410): the datasets one plot steps through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser: Option<crate::browser::GraphBrowser>,
@@ -109,6 +109,9 @@ impl Graph {
     pub fn remap_columns(&mut self, f: &dyn Fn(ColumnId) -> ColumnId) {
         if let Some(s) = &mut self.slicer {
             s.column = f(s.column);
+            for m in &mut s.more {
+                m.column = f(m.column);
+            }
         }
         self.remap_browser(f);
         for layer in &mut self.layers {
@@ -1527,6 +1530,9 @@ pub struct Axis {
     /// Extra ticks at chosen values, each with its own label (the Special Ticks tab of Origin).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub special_ticks: Vec<SpecialTick>,
+    /// Use the special tick positions in place of automatic major and minor ticks when the list has entries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub special_ticks_only: bool,
     /// An expression of `x` (the tick value) whose result is written as the tick label, for example
     /// `x*100` or `1/x`; empty means the value itself.
     #[serde(default, skip_serializing_if = "String::is_empty")]

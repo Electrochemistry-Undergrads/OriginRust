@@ -285,6 +285,8 @@ pub enum ImportPick {
     Csv,
     /// Excel workbooks (File > Import > Excel).
     Excel,
+    /// PDF files (File > Import > PDF Tables, T463).
+    Pdf,
 }
 
 /// A change to a sticky note from its strip (T421).
@@ -492,6 +494,13 @@ pub enum Action {
         page: (f64, f64),
         png: std::sync::Arc<Vec<u8>>,
     },
+    /// Worksheet > Name Manager... of this workbook (T434).
+    NameManager(WindowId),
+    /// Deletes a name of a workbook, one undo step (T434).
+    DeleteName {
+        book: WindowId,
+        name: String,
+    },
     /// A data cell's Define Name...: its window (T396).
     DefineName {
         column: ColumnId,
@@ -502,6 +511,8 @@ pub enum Action {
         column: ColumnId,
         row: usize,
         last: usize,
+        /// The last column of a block of several columns (T432).
+        last_column: Option<ColumnId>,
         name: String,
     },
     /// Draw an arrow across a data cell (`Some(double)`) or take it out (T205), one undo step.
@@ -676,6 +687,24 @@ pub enum Action {
     SwapColumns(ColumnId, ColumnId),
     /// Edit > Find in Project (F3): open the Find window.
     FindInProject,
+    /// View > Project Browser: open it (T433).
+    ProjectBrowser,
+    /// The operation tree (T443): switch an analysis link to Auto or Manual, or stop it (None).
+    SetAnalysisMode {
+        index: usize,
+        mode: sheaf_core::column::RecalcMode,
+    },
+    /// The operation tree's Parameters...: edit operation `index`'s settings (T469).
+    OperationParams(usize),
+    /// Open the sheet of a column and select the column (T443).
+    GoToColumn(sheaf_core::ColumnId),
+    /// A Notes window's Export Report...: ask where, then write it (T439).
+    ExportReport(WindowId),
+    /// Write Notes window `notes`'s report to `path` (T439).
+    ExportReportTo {
+        notes: WindowId,
+        path: std::path::PathBuf,
+    },
     /// File > Find in Project Files... (T361).
     FindInProjectFiles,
     /// File > Export > Worksheet as Image...: save the active sheet as a picture.
@@ -727,6 +756,11 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
+    /// Graph > Next / Previous Dataset (T450): the browser's next or previous dataset, else the explorer's interval.
+    BrowseStep {
+        graph: WindowId,
+        next: bool,
+    },
     /// The browser bar above a graph: show dataset `to` (T410).
     BrowseGraph {
         graph: WindowId,
@@ -736,6 +770,16 @@ pub enum Action {
     ExploreInterval {
         graph: WindowId,
         to: usize,
+    },
+    /// The explorer bar: intervals of X length `length`, or equal parts with `None` (T453).
+    ExplorerLength {
+        graph: WindowId,
+        length: Option<f64>,
+    },
+    /// The explorer bar: the detail layer's Y axis fits each interval, or keeps the whole range (T488).
+    ExplorerRescaleY {
+        graph: WindowId,
+        on: bool,
     },
     /// The explorer bar: split the series into `intervals` (T416).
     ExplorerIntervals {
@@ -751,6 +795,10 @@ pub enum Action {
     Reimport {
         book: WindowId,
         choose: bool,
+    },
+    /// File > Import > Auto Refresh...: open its window for the workbook (T442).
+    AutoRefresh {
+        book: WindowId,
     },
     /// The column header's Copy Columns to...: open its window for these columns.
     CopyColumnsTo(Vec<ColumnId>),
@@ -797,6 +845,8 @@ pub enum Action {
     },
     ColumnProperties(ColumnId),
     SetColumnValues(ColumnId),
+    /// Column > Flash Fill...: work out the column's rule from its typed examples and show it (T430).
+    FlashFill(ColumnId),
     /// The Set Values window for several columns of one sheet at once (Ctrl+Shift+Q).
     SetMultipleColumnsValues(Vec<ColumnId>),
     /// Recalculate these columns now. Columns without a recalculating formula are skipped.
@@ -948,6 +998,13 @@ pub enum Action {
     FormatCellsDialog(WindowId),
     /// Format > Worksheet (F4): worksheet-wide Data font defaults.
     WorksheetFontsDialog(WindowId),
+    /// Worksheet dimensions derived from the current workbook viewport.
+    UpdateWorksheetViewport {
+        book: WindowId,
+        sheet: usize,
+        minimum_rows: usize,
+        fitted: Option<sheaf_core::sheet_view::FittedCells>,
+    },
     /// Cell menu > Add Note... / Edit Note...: the note editor for the single selected cell.
     NoteDialog(WindowId),
     /// Cell menu > Delete Note: removes the note of the single selected cell.
@@ -1084,6 +1141,13 @@ pub enum Action {
         graph: WindowId,
         tool: GraphTool,
     },
+    /// The Data Reader selected a point for the floating report.
+    ReadDataInfo {
+        graph: WindowId,
+        point: crate::reader::Point,
+    },
+    /// View > Show Data Info.
+    ToggleDataInfo(WindowId),
     /// View > Print View, Page View, Window View, Draft View: the graph window's mode (view state, no undo step).
     SetViewMode {
         graph: WindowId,
@@ -1246,6 +1310,22 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
         line: usize,
+    },
+    /// Move a straight line along its axis after a pointer drag.
+    MoveStraightLine {
+        graph: WindowId,
+        layer: usize,
+        line: usize,
+        revision: u64,
+        value: f64,
+    },
+    /// Reposition a color or bubble scale after a pointer drag.
+    MoveLayerScale {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+        revision: u64,
+        position: (f64, f64),
     },
     /// Writes a hint on the status bar.
     Hint(String),
@@ -1524,6 +1604,13 @@ pub enum Action {
     Autosave,
     /// View > Status Bar: show or hide the status bar.
     ToggleStatusBar,
+    /// The Formula Bar's Fill Down: copy the cell's formula down the sheet (T455).
+    FillFormulaDown {
+        column: ColumnId,
+        row: usize,
+    },
+    /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
+    ToggleFormulaBar,
     /// Tools > AI Assistants (MCP): turn the endpoint of `sheaf-mcp --attach` on or off.
     ToggleAiLink,
     Quit,
@@ -1535,4 +1622,8 @@ pub enum PageSwitch {
     ActivateByIconOnly,
     IconDoubleClickPlotSetup,
     ActiveLayerIndicator,
+    AxisLayerIcons,
+    ObjectGrid,
+    LayerGrid,
+    MasterItemsOnScreen,
 }

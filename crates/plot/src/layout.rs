@@ -34,7 +34,37 @@ use std::borrow::Cow;
 
 /// Builds the scene of a graph.
 pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasurer) -> Result<Scene, PlotError> {
-    let styled = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?.scaled_layer_elements();
+    let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    Ok(build_scene_with_master(project, g, project.master_graph_for(g), m))
+}
+
+pub(crate) fn build_scene_with_master(
+    project: &Project,
+    graph: &Graph,
+    master: Option<&Graph>,
+    m: &dyn TextMeasurer,
+) -> Scene {
+    let mut scene = build_graph_scene(project, graph, m);
+    if let (Some(master), Some(first)) = (master, scene.layers.first_mut()) {
+        // The annotations keep their physical positions when the receiving page is resized.
+        let shared = build_graph_scene(project, master, m);
+        let mut items = Vec::new();
+        for layer in shared.layers {
+            let annotations = layer.objects.into_iter().filter(|object| {
+                matches!(object.kind, ObjectKind::Label(_) | ObjectKind::Shape(_)) && object.list == ItemList::Overlay
+            });
+            for object in annotations {
+                items.extend_from_slice(&layer.overlay[object.items]);
+            }
+        }
+        // The first unclipped draw pass puts the shared annotations below the graph.
+        first.grid.splice(..0, items);
+    }
+    scene
+}
+
+fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> Scene {
+    let styled = graph.scaled_layer_elements();
     let g = styled.as_ref();
     let pds: Vec<LayerData> = data::collect_graph(project, g);
     let geoms = graph_geometry(project, g, &pds, m);
@@ -125,7 +155,7 @@ pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasur
         let rect = Rect { x: inset, y: inset, w: g.page.width_pt - 2.0 * inset, h: g.page.height_pt - 2.0 * inset };
         last.overlay.push(Item::Rect { rect, fill: None, stroke: Some(fill::border_stroke(border)) });
     }
-    Ok(Scene { width: g.page.width_pt, height: g.page.height_pt, background: g.page.background, layers })
+    Scene { width: g.page.width_pt, height: g.page.height_pt, background: g.page.background, layers }
 }
 
 /// Smallest distance in points kept between any label or title and the page edge.
@@ -393,6 +423,21 @@ pub(crate) fn resolve_dim(
     resolved
 }
 
+/// The smallest and largest Y of `plots` at an X from `x0` to `x1` (the row number for a plot without X), or
+/// `None` without any (T488).
+fn interval_y_extent(plots: &[data::PlotData], x0: f64, x1: f64) -> Option<(f64, f64)> {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in plots {
+        for (r, &y) in p.y.iter().enumerate() {
+            let x = p.x.as_ref().map_or((r + 1) as f64, |xs| xs.get(r).copied().unwrap_or(f64::NAN));
+            if y.is_finite() && x >= x0 && x <= x1 && p.filters.iter().all(|f| f.passes(r)) {
+                (lo, hi) = (lo.min(y), hi.max(y));
+            }
+        }
+    }
+    (hi >= lo).then_some(if hi > lo { (lo, hi) } else { (lo - 0.5, hi + 0.5) })
+}
+
 fn group_geometry(
     project: &Project,
     g: &Graph,
@@ -483,7 +528,16 @@ fn group_geometry(
                 };
                 let (x0, x1) = span(&root_x, r.x1, r.x2);
                 // Frame fractions run down from the top; axis units run up from the bottom.
-                let (y0, y1) = span(&root_y, 1.0 - r.y1, 1.0 - r.y2);
+                let (mut y0, mut y1) = span(&root_y, 1.0 - r.y1, 1.0 - r.y2);
+                // T488: a Time Series Explorer with Rescale Y fits the detail's Y axis to the interval's data
+                if g.explorer.is_some_and(|e| e.rescale_y)
+                    && let Some((lo, hi)) = interval_y_extent(&pds[i].plots, x0, x1)
+                {
+                    let (a, b, _) = sheaf_core::autorange::linear_range(lo, hi, l.y_axis.rescale_margin_pct);
+                    if b > a && a.is_finite() && b.is_finite() {
+                        (y0, y1) = (a, b);
+                    }
+                }
                 if x1 > x0 && y1 > y0 && [x0, x1, y0, y1].iter().all(|v| v.is_finite()) {
                     let fixed = |a: &Axis, lo: f64, hi: f64| Axis { min: Some(lo), max: Some(hi), ..a.clone() };
                     return (own(i, Dim::X, &fixed(&l.x_axis, x0, x1)), own(i, Dim::Y, &fixed(&l.y_axis, y0, y1)));
@@ -2026,11 +2080,13 @@ fn draw_x_title(
     }
     let title = resolved_title(project, axis, pds, false);
     let size = axis.title_font.size_pt;
+    // T484: tall math in the title keeps the gap from its own ink
+    let (ascent, descent) = text::tall_extent(&title);
     let baseline = if axis.side == AxisSide::Opposite {
         // The text's bottom edge (baseline plus descent) faces the labels below it.
-        labels_edge - 0.6 * size - DESCENT * size
+        labels_edge - 0.6 * size - descent * size
     } else {
-        labels_edge + 0.6 * size + ASCENT * size
+        labels_edge + 0.6 * size + ascent * size
     };
     let (pos, angle) = turned_title(axis, (f.x + f.w / 2.0, baseline), 0.0);
     place(out, &title, font, pos, angle);
@@ -2054,12 +2110,13 @@ fn draw_y_title(
     }
     let title = resolved_title(project, axis, pds, true);
     let size = axis.title_font.size_pt;
+    let (ascent, descent) = text::tall_extent(&title);
     let x = if axis.side == AxisSide::Opposite {
         // The tops of the letters (the ascent side) face the labels on the left.
-        labels_edge + 0.6 * size + ASCENT * size
+        labels_edge + 0.6 * size + ascent * size
     } else {
         // The text's bottom edge (baseline plus descent) faces the axis.
-        labels_edge - 0.6 * size - DESCENT * size
+        labels_edge - 0.6 * size - descent * size
     };
     let (pos, angle) = turned_title(axis, (x, f.y + f.h / 2.0), 90.0);
     place(out, &title, font, pos, angle);

@@ -55,11 +55,38 @@ pub struct LifeRegressionSpec {
     pub censor: String,
     /// The last chosen column holds each row's frequency (count) (T394).
     pub frequency: bool,
+    /// Fractions failed whose percentile life is predicted (T437); empty for none.
+    pub percentiles: Vec<f64>,
+    /// The covariate values of the prediction, one per covariate; `None`: the covariate means.
+    pub at: Option<Vec<f64>>,
+    /// Further covariate settings to predict at, each one value per covariate (T504).
+    pub also_at: Vec<Vec<f64>>,
+    /// A graph of the percentile lives against the first covariate over its range, the others at their means (T509).
+    pub graph: bool,
+    /// The level of the percentile intervals.
+    pub confidence: f64,
+    /// The last two columns (before the frequency) are the start and end of each failure window, as for
+    /// [`Tool::LifeDistArbitrary`], instead of the time and censor columns (T515).
+    pub windows: bool,
+    /// Reference (baseline) levels of the text covariates (T524): a text covariate with one of these levels is
+    /// compared against it instead of its first level.
+    pub reference: Vec<String>,
 }
 
 impl Default for LifeRegressionSpec {
     fn default() -> Self {
-        LifeRegressionSpec { dist: LifeDist::Weibull, censor: "1".into(), frequency: false }
+        LifeRegressionSpec {
+            dist: LifeDist::Weibull,
+            censor: "1".into(),
+            frequency: false,
+            percentiles: vec![0.1, 0.5, 0.9],
+            at: None,
+            also_at: Vec::new(),
+            graph: false,
+            confidence: 0.95,
+            windows: false,
+            reference: Vec::new(),
+        }
     }
 }
 
@@ -72,11 +99,39 @@ pub struct CoxSpec {
     pub confidence: f64,
     /// Make the graph of the survival at the covariate means.
     pub graph: bool,
+    /// The last chosen column holds each row's frequency (count) (T429).
+    pub frequency: bool,
+    /// Efron's handling of tied failure times instead of Breslow's (T445).
+    pub efron: bool,
+    /// A stratum column follows the censor column (T451): risk sets and baselines within strata.
+    pub strata: bool,
+    /// Also draw the survival at these covariate values, one per covariate (T457).
+    pub at: Option<Vec<f64>>,
+    /// Write the martingale, deviance and Schoenfeld residuals (T457).
+    pub residuals: bool,
+    /// Test the proportional-hazards assumption (T458).
+    pub ph_test: bool,
+    /// The time scale of that test (T503): rank (default), Kaplan-Meier, identity or log.
+    pub ph_transform: calc::cox::PhTransform,
+    /// Reference (baseline) levels of the text covariates (T524), as for [`LifeRegressionSpec::reference`].
+    pub reference: Vec<String>,
 }
 
 impl Default for CoxSpec {
     fn default() -> Self {
-        CoxSpec { censor: "1".into(), confidence: 0.95, graph: true }
+        CoxSpec {
+            censor: "1".into(),
+            confidence: 0.95,
+            graph: true,
+            frequency: false,
+            efron: false,
+            strata: false,
+            at: None,
+            residuals: false,
+            ph_test: false,
+            ph_transform: calc::cox::PhTransform::Rank,
+            reference: Vec::new(),
+        }
     }
 }
 
@@ -88,17 +143,95 @@ pub struct TurnbullSpec {
     pub graph: bool,
     /// The last chosen column holds each row's frequency (count).
     pub frequency: bool,
+    /// The level of the survival's confidence limits, between 0 and 1 (T518).
+    pub confidence: f64,
+    /// Draw the confidence limits on the survival graph (T518).
+    pub band: bool,
 }
 
 impl Default for TurnbullSpec {
     fn default() -> Self {
-        TurnbullSpec { graph: true, frequency: false }
+        TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false }
     }
+}
+
+/// The design columns and, for each text covariate, its label and reference level.
+type Design = (Vec<String>, Vec<Vec<f64>>, Vec<(String, String)>);
+
+/// The covariate columns as design columns (T516): a numeric column as itself, a text column as one 0/1 column per
+/// level after the first (levels sorted, numbers by value), named "label: level". A level named in `reference`
+/// (T524) comes first instead, so it is the baseline; a name that is no level of any text covariate is refused. A
+/// missing cell is missing in every one of its columns. Returns the names, the values (column by column, `n` rows) and
+/// each text covariate's baseline.
+fn design(sheet: &Worksheet, xcs: &[&Column], n: usize, reference: &[String]) -> Result<Design, AnalysisError> {
+    let (mut names, mut values, mut baselines) = (Vec::new(), Vec::new(), Vec::new());
+    let wanted: Vec<&str> = reference.iter().map(|r| r.trim()).filter(|r| !r.is_empty()).collect();
+    let mut used = vec![false; wanted.len()];
+    for c in xcs {
+        if let Some(v) = sheet.values_of(c) {
+            names.push(column_label(c));
+            values.push(v.into_owned());
+            continue;
+        }
+        let cells: Vec<Option<String>> = (0..n).map(|r| super::survival::group_cell(c, r)).collect();
+        let mut levels: Vec<String> = cells.iter().flatten().cloned().collect();
+        levels.sort();
+        levels.dedup();
+        if levels.iter().all(|l| l.parse::<f64>().is_ok()) {
+            levels.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+        }
+        if let Some(k) = wanted.iter().position(|w| levels.iter().any(|l| l == w)) {
+            used[k] = true;
+            let at = levels.iter().position(|l| l == wanted[k]).expect("found above");
+            let level = levels.remove(at);
+            levels.insert(0, level);
+        }
+        if levels.len() < 2 {
+            return Err(AnalysisError::BadOption(format!(
+                "the covariate {} has fewer than two levels",
+                column_label(c)
+            )));
+        }
+        if levels.len() > 50 {
+            return Err(AnalysisError::BadOption(format!(
+                "the covariate {} has more than 50 levels; choose a column with fewer",
+                column_label(c)
+            )));
+        }
+        baselines.push((column_label(c), levels[0].clone()));
+        for level in &levels[1..] {
+            names.push(format!("{}: {level}", column_label(c)));
+            values.push(
+                cells
+                    .iter()
+                    .map(|cell| match cell {
+                        Some(l) => f64::from(u8::from(l == level)),
+                        None => f64::NAN,
+                    })
+                    .collect(),
+            );
+        }
+    }
+    if let Some(k) = used.iter().position(|u| !u) {
+        return Err(AnalysisError::BadOption(format!(
+            "the reference level {:?} is not a level of any text covariate",
+            wanted[k]
+        )));
+    }
+    Ok((names, values, baselines))
+}
+
+/// A note naming each text covariate's baseline (T524), if there is any text covariate.
+fn baseline_note(baselines: &[(String, String)]) -> Option<String> {
+    (!baselines.is_empty()).then(|| {
+        let each: Vec<String> = baselines.iter().map(|(c, l)| format!("{c} against {l}")).collect();
+        format!("Text covariates as indicators: {}.", each.join(", "))
+    })
 }
 
 /// The chosen columns without the frequency column, and the frequencies by row when the last chosen column holds them
 /// (T394; `None`: every row counts once).
-fn split_frequency<'a>(
+pub(super) fn split_frequency<'a>(
     sheet: &Worksheet,
     columns: &'a [ColumnId],
     on: bool,
@@ -115,7 +248,7 @@ fn split_frequency<'a>(
 }
 
 /// How many times row `r` counts: once without frequencies; a missing, negative or fractional frequency is refused.
-fn count_of(counts: &Option<Vec<f64>>, r: usize) -> Result<usize, AnalysisError> {
+pub(super) fn count_of(counts: &Option<Vec<f64>>, r: usize) -> Result<usize, AnalysisError> {
     let Some(v) = counts else { return Ok(1) };
     let c = v.get(r).copied().unwrap_or(f64::NAN);
     if c >= 0.0 && c.fract() == 0.0 && c <= 1e6 {
@@ -129,7 +262,7 @@ fn count_of(counts: &Option<Vec<f64>>, r: usize) -> Result<usize, AnalysisError>
 }
 
 /// The frequencies may not add up to more than a million rows.
-fn check_total(n: usize) -> Result<(), AnalysisError> {
+pub(super) fn check_total(n: usize) -> Result<(), AnalysisError> {
     if n > 1_000_000 {
         return Err(AnalysisError::BadOption("the frequencies add up to more than 1,000,000 rows".into()));
     }
@@ -354,14 +487,16 @@ pub(super) fn run_regression(
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
     let censor = spec.censor.trim();
-    if censor.is_empty() {
+    if censor.is_empty() && !spec.windows {
         return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
     }
     let (columns, counts) = split_frequency(sheet, columns, spec.frequency)?;
     if columns.len() < 3 {
-        return Err(AnalysisError::BadOption(
-            "life-data regression takes the covariate column(s), then the time and the censor column (and the frequency last)".into(),
-        ));
+        return Err(AnalysisError::BadOption(if spec.windows {
+            "life-data regression with failure windows takes the covariate column(s), then the start and the end of each window (and the frequency last)".into()
+        } else {
+            "life-data regression takes the covariate column(s), then the time and the censor column (and the frequency last)".into()
+        }));
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
@@ -371,17 +506,37 @@ pub(super) fn run_regression(
     let xcs: Vec<&Column> = columns[..k].iter().map(|id| column(*id)).collect::<Result<_, _>>()?;
     let tc = column(columns[k])?;
     let cc = column(columns[k + 1])?;
-    let x_all: Vec<Vec<f64>> = xcs.iter().map(|c| read(c)).collect::<Result<_, _>>()?;
     let t_all = read(tc)?;
-    let n = x_all.iter().map(Vec::len).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
+    let n = xcs.iter().map(|c| c.data.len()).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
     if n == 0 {
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
+    // Text covariates become indicator columns (T516).
+    let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference)?;
+    let k = names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
-    let (mut x, mut t, mut failed) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut x, mut t, mut failed, mut obs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // With failure windows the "censor" column is the end of each window (T515).
+    let ends = if spec.windows { read(cc)? } else { Vec::new() };
     for r in first..=last {
         let row: Vec<f64> = x_all.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect();
+        if spec.windows {
+            let a = t_all.get(r).copied().unwrap_or(f64::NAN);
+            let b = ends.get(r).copied().unwrap_or(f64::NAN);
+            if (a.is_nan() && b.is_nan()) || row.iter().any(|v| !v.is_finite()) {
+                continue;
+            }
+            let Some(o) = Obs::from_columns(a, b) else {
+                return Err(AnalysisError::BadOption(format!("row {}: the start {a} is after the end {b}", r + 1)));
+            };
+            for _ in 0..count_of(&counts, r)? {
+                x.push(row.clone());
+                obs.push(o);
+            }
+            check_total(obs.len())?;
+            continue;
+        }
         let v = t_all.get(r).copied().unwrap_or(f64::NAN);
         if !v.is_finite() || row.iter().any(|a| !a.is_finite()) || cell_left_out(sheet, cc, r) {
             continue;
@@ -394,17 +549,33 @@ pub(super) fn run_regression(
         }
         check_total(t.len())?;
     }
-    let fit = calc::lifereg::life_regression(&x, &t, &failed, spec.dist)
-        .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    if spec.percentiles.iter().any(|p| !(*p > 0.0 && *p < 1.0)) {
+        return Err(AnalysisError::BadOption("the percentiles must lie between 0 and 100 percent".into()));
+    }
+    if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
+        return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
+    }
+    if let Some(at) = spec.at.iter().chain(&spec.also_at).find(|at| at.len() != k) {
+        return Err(AnalysisError::BadOption(format!(
+            "give one value per covariate for the percentiles ({k}, got {})",
+            at.len()
+        )));
+    }
+    let fit = if spec.windows {
+        calc::lifereg::life_regression_arbitrary(&x, &obs, spec.dist)
+    } else {
+        calc::lifereg::life_regression(&x, &t, &failed, spec.dist)
+    }
+    .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let mut table = ResultTable::new(&["Coefficient", "Standard error", "z", "Prob>|z|"]);
     table.push_row(
         "Intercept".into(),
         vec![fit.coefficients[0], fit.se[0], fit.z[0], fit.p[0]],
         vec![String::new(); 4],
     );
-    for (i, c) in xcs.iter().enumerate() {
+    for (i, name) in names.iter().enumerate() {
         table.push_row(
-            column_label(c),
+            name.clone(),
             vec![fit.coefficients[i + 1], fit.se[i + 1], fit.z[i + 1], fit.p[i + 1]],
             vec![String::new(); 4],
         );
@@ -421,6 +592,7 @@ pub(super) fn run_regression(
         num(fit.log_likelihood),
         num(2.0 * free as f64 - 2.0 * fit.log_likelihood)
     )];
+    notes.extend(baseline_note(&baselines));
     notes.push(match spec.dist {
         LifeDist::Weibull => format!(
             "Coefficients act on log time (exp(b) multiplies the life); Weibull shape = 1 / scale = {}.",
@@ -431,6 +603,14 @@ pub(super) fn run_regression(
         }
         _ => "Coefficients act on log time (exp(b) multiplies the median life).".into(),
     });
+    if spec.windows {
+        let [exact, right, left, interval] = censoring_counts(&obs);
+        notes.push(format!(
+            "Failure windows from {} to {}: {exact} exact, {right} right-, {left} left-, {interval} interval-censored rows.",
+            column_label(tc),
+            column_label(cc)
+        ));
+    }
     let mut sheet_cols = vec![SheetColumn {
         designation: Designation::Label,
         long_name: "Term".into(),
@@ -441,7 +621,119 @@ pub(super) fn run_regression(
     for (i, h) in table.headers.iter().enumerate() {
         sheet_cols.push(column_of(h, "", Designation::Y, table.rows.iter().map(|(_, v)| v[i]).collect()));
     }
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph: None, more_graphs: Vec::new() })
+    // At the given covariates, else at their means over the rows used (T437), then at each further setting (T504).
+    let first = spec
+        .at
+        .clone()
+        .unwrap_or_else(|| (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect());
+    let settings: Vec<(Vec<f64>, bool)> =
+        std::iter::once((first, spec.at.is_some())).chain(spec.also_at.iter().map(|a| (a.clone(), true))).collect();
+    let several = settings.len() > 1;
+    for (s, (at, given)) in settings.into_iter().enumerate() {
+        if spec.percentiles.is_empty() {
+            break;
+        }
+        let suffix = if several { format!(" ({})", s + 1) } else { String::new() };
+        let pct = num(100.0 * spec.confidence);
+        let q: Vec<calc::lifereg::Percentile> =
+            spec.percentiles.iter().map(|p| fit.percentile(&at, *p, spec.confidence)).collect();
+        let place: Vec<String> = names.iter().zip(&at).map(|(c, v)| format!("{c} = {}", num(*v))).collect();
+        let place = if place.is_empty() { "no covariates".to_string() } else { place.join(", ") };
+        let comment = format!("Percentile life at {place} ({})", if given { "given" } else { "the covariate means" });
+        sheet_cols.push(column_of(
+            &format!("Percent{suffix}"),
+            &comment,
+            Designation::X,
+            q.iter().map(|v| 100.0 * v.p).collect(),
+        ));
+        sheet_cols.push(column_of(
+            &format!("Percentile life{suffix}"),
+            &comment,
+            Designation::Y,
+            q.iter().map(|v| v.estimate).collect(),
+        ));
+        sheet_cols.push(column_of(
+            &format!("Lower {pct}%{suffix}"),
+            &comment,
+            Designation::Y,
+            q.iter().map(|v| v.lower).collect(),
+        ));
+        sheet_cols.push(column_of(
+            &format!("Upper {pct}%{suffix}"),
+            &comment,
+            Designation::Y,
+            q.iter().map(|v| v.upper).collect(),
+        ));
+        let list: Vec<String> = q
+            .iter()
+            .map(|v| format!("{} %: {} ({} to {})", num(100.0 * v.p), num(v.estimate), num(v.lower), num(v.upper)))
+            .collect();
+        notes.push(format!(
+            "Percentile life at {place} ({}), {pct} % intervals from the delta method on log time: {}.",
+            if given { "given" } else { "the covariate means" },
+            list.join("; ")
+        ));
+    }
+    // T509: the percentile lives against the first covariate, the others at their means.
+    let mut graph = None;
+    if spec.graph && k > 0 && !spec.percentiles.is_empty() {
+        let means: Vec<f64> = (0..k).map(|j| x.iter().map(|r| r[j]).sum::<f64>() / x.len() as f64).collect();
+        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[0]), h.max(r[0])));
+        let steps = 40;
+        let grid: Vec<f64> = (0..=steps).map(|i| lo + (hi - lo) * f64::from(i) / f64::from(steps)).collect();
+        let name = names[0].clone();
+        let comment = "Percentile life against the first covariate (the others at their means)";
+        let gx = sheet_cols.len();
+        sheet_cols.push(column_of(&name, comment, Designation::X, grid.clone()));
+        let pct = num(100.0 * spec.confidence);
+        let mut plots = Vec::new();
+        let mut dotted = Vec::new();
+        for p in &spec.percentiles {
+            let q: Vec<calc::lifereg::Percentile> = grid
+                .iter()
+                .map(|v| {
+                    let mut at = means.clone();
+                    at[0] = *v;
+                    fit.percentile(&at, *p, spec.confidence)
+                })
+                .collect();
+            let label = format!("{} % life", num(100.0 * p));
+            let y = sheet_cols.len();
+            sheet_cols.push(column_of(&label, comment, Designation::Y, q.iter().map(|v| v.estimate).collect()));
+            let main = plots.len();
+            plots.push(GraphPlot { x: gx, y, kind: PlotKind::Line, label: label.clone(), line_of: None });
+            for (side, values) in [
+                ("lower", q.iter().map(|v| v.lower).collect::<Vec<_>>()),
+                ("upper", q.iter().map(|v| v.upper).collect()),
+            ] {
+                let c = sheet_cols.len();
+                sheet_cols.push(column_of(&format!("{label} {pct}% {side}"), comment, Designation::Y, values));
+                dotted.push(plots.len());
+                plots.push(GraphPlot {
+                    x: gx,
+                    y: c,
+                    kind: PlotKind::Line,
+                    label: format!("{label} {pct}% {side}"),
+                    line_of: Some(main),
+                });
+            }
+        }
+        notes.push(format!(
+            "The graph draws the percentile lives against {name} from {} to {} with the other covariates at their means, \
+             their {pct} % intervals dotted.",
+            num(lo),
+            num(hi)
+        ));
+        graph = Some(XyGraph {
+            plots,
+            x_scale: ScaleKind::Linear,
+            y_scale: ScaleKind::Log10,
+            x_title: name,
+            y_title: format!("Percentile life of {}", column_label(tc)),
+            look: super::dist::Look { dotted, ..Default::default() },
+        });
+    }
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() })
 }
 
 pub(super) fn run_cox(
@@ -454,28 +746,49 @@ pub(super) fn run_cox(
     if censor.is_empty() {
         return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
     }
-    if columns.len() < 3 {
+    let (columns, counts) = split_frequency(sheet, columns, spec.frequency)?;
+    let extra = 2 + usize::from(spec.strata);
+    if columns.len() < extra + 1 {
         return Err(AnalysisError::BadOption(
-            "Cox regression takes the covariate column(s), then the time and the censor column".into(),
+            "Cox regression takes the covariate column(s), then the time and the censor column (then the strata, and the frequency last)"
+                .into(),
         ));
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
         sheet.values_of(c).map(|v| v.into_owned()).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
     };
-    let k = columns.len() - 2;
+    let k = columns.len() - extra;
+    let sc = if spec.strata { Some(column(columns[k + 2])?) } else { None };
+    // The number of design columns (text covariates count once per level after the first, T516).
+    let width = {
+        let n = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.data.len()).max().unwrap_or(0);
+        let xcs: Vec<&Column> = columns[..k].iter().filter_map(|id| sheet.column(*id)).collect();
+        design(sheet, &xcs, n, &spec.reference).map(|(names, _, _)| names.len()).unwrap_or(k)
+    };
+    if let Some(at) = &spec.at
+        && at.len() != width
+    {
+        return Err(AnalysisError::BadOption(format!(
+            "give one value per covariate for the survival curve ({width}, got {})",
+            at.len()
+        )));
+    }
     let xcs: Vec<&Column> = columns[..k].iter().map(|id| column(*id)).collect::<Result<_, _>>()?;
     let tc = column(columns[k])?;
     let cc = column(columns[k + 1])?;
-    let x_all: Vec<Vec<f64>> = xcs.iter().map(|c| read(c)).collect::<Result<_, _>>()?;
     let t_all = read(tc)?;
-    let n = x_all.iter().map(Vec::len).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
+    let n = xcs.iter().map(|c| c.data.len()).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
     if n == 0 {
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
+    // Text covariates become indicator columns (T516).
+    let (cov_names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference)?;
+    let k = cov_names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
-    let (mut x, mut t, mut failed) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut x, mut t, mut failed, mut labels) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut source_rows = Vec::new();
     for r in first..=last {
         let row: Vec<f64> = x_all.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect();
         let v = t_all.get(r).copied().unwrap_or(f64::NAN);
@@ -483,18 +796,42 @@ pub(super) fn run_cox(
             continue;
         }
         let Some(is_censored) = cell_equals(cc, r, censor, censor_number) else { continue };
-        x.push(row);
-        t.push(v);
-        failed.push(!is_censored);
+        // A row without a stratum (or a masked one) is left out.
+        let label = match sc {
+            Some(s) if cell_left_out(sheet, s, r) => continue,
+            Some(s) => match super::survival::group_cell(s, r) {
+                Some(l) => l,
+                None => continue,
+            },
+            None => String::new(),
+        };
+        for _ in 0..count_of(&counts, r)? {
+            x.push(row.clone());
+            t.push(v);
+            failed.push(!is_censored);
+            labels.push(label.clone());
+            source_rows.push((r + 1) as f64);
+        }
+        check_total(t.len())?;
     }
-    let fit = calc::cox::cox(&x, &t, &failed, spec.confidence).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    // Strata in the order of their labels (numbers by value, otherwise as text).
+    let mut names: Vec<String> = labels.clone();
+    names.sort();
+    names.dedup();
+    if names.iter().all(|l| l.parse::<f64>().is_ok()) {
+        names.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+    }
+    let strata: Vec<usize> = labels.iter().map(|l| names.iter().position(|n| n == l).unwrap_or(0)).collect();
+    let ties = if spec.efron { calc::cox::Ties::Efron } else { calc::cox::Ties::Breslow };
+    let fit = calc::cox::cox_stratified(&x, &t, &failed, &strata, spec.confidence, ties)
+        .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let pct = num(100.0 * spec.confidence);
     let low = format!("HR lower {pct}%");
     let high = format!("HR upper {pct}%");
     let mut table = ResultTable::new(&["Coefficient", "Standard error", "z", "Prob>|z|", "Hazard ratio", &low, &high]);
-    for (i, c) in xcs.iter().enumerate() {
+    for (i, name) in cov_names.iter().enumerate() {
         table.push_row(
-            column_label(c),
+            name.clone(),
             vec![
                 fit.coefficients[i],
                 fit.se[i],
@@ -507,9 +844,10 @@ pub(super) fn run_cox(
             vec![String::new(); 7],
         );
     }
-    let notes = vec![
+    let mut notes = vec![
         format!(
-            "Cox proportional hazards (Breslow ties) of {} on {k} covariate(s): {} cases, {} events; log-likelihood {} (null {}).",
+            "Cox proportional hazards ({} ties) of {} on {k} covariate(s): {} cases, {} events; log-likelihood {} (null {}).",
+            if spec.efron { "Efron" } else { "Breslow" },
             column_label(tc),
             fit.n,
             fit.events,
@@ -526,6 +864,7 @@ pub(super) fn run_cox(
             num(fit.score.1)
         ),
     ];
+    notes.extend(baseline_note(&baselines));
     let mut sheet_cols = vec![SheetColumn {
         designation: Designation::Label,
         long_name: "Covariate".into(),
@@ -536,26 +875,129 @@ pub(super) fn run_cox(
     for (i, h) in table.headers.iter().enumerate() {
         sheet_cols.push(column_of(h, "", Designation::Y, table.rows.iter().map(|(_, v)| v[i]).collect()));
     }
-    let shift = sheet_cols.len();
-    // The survival at the covariate means as steps: flat until each failure time, then down.
-    let (mut sx, mut sy) = (vec![0.0], vec![1.0]);
-    let mut prev = 1.0;
-    for (tk, s) in fit.times.iter().zip(&fit.survival) {
-        sx.extend([*tk, *tk]);
-        sy.extend([prev, *s]);
-        prev = *s;
+    if let Some(s) = sc {
+        notes.push(format!(
+            "Stratified by {} ({} strata: {}): risk sets and baselines within each stratum, shared coefficients.",
+            column_label(s),
+            names.len(),
+            names.join(", ")
+        ));
     }
-    let comment = "Baseline survival at the covariate means (Breslow)";
-    sheet_cols.push(column_of("Time", comment, Designation::X, sx));
-    sheet_cols.push(column_of("Survival at the means", comment, Designation::Y, sy));
+    let shift = sheet_cols.len();
+    // The survival at the covariate means as steps: flat until each failure time, then down; a curve per stratum.
+    let mut plots = Vec::new();
+    for (i, (times, survival)) in fit.curves.iter().enumerate() {
+        let (mut sx, mut sy) = (vec![0.0], vec![1.0]);
+        let mut prev = 1.0;
+        for (tk, s) in times.iter().zip(survival) {
+            sx.extend([*tk, *tk]);
+            sy.extend([prev, *s]);
+            prev = *s;
+        }
+        let comment = if spec.efron {
+            "Baseline survival at the covariate means (Efron)"
+        } else {
+            "Baseline survival at the covariate means (Breslow)"
+        };
+        let x0 = sheet_cols.len() - shift;
+        let (time_name, surv_name, label) = match sc {
+            Some(_) => {
+                let n = names.get(i).cloned().unwrap_or_default();
+                (format!("Time ({n})"), format!("Survival at the means ({n})"), format!("Stratum {n}"))
+            }
+            None => {
+                ("Time".to_string(), "Survival at the means".to_string(), "Survival at the covariate means".to_string())
+            }
+        };
+        sheet_cols.push(column_of(&time_name, comment, Designation::X, sx));
+        sheet_cols.push(column_of(&surv_name, comment, Designation::Y, sy));
+        plots.push(GraphPlot { x: x0, y: x0 + 1, kind: PlotKind::Line, label, line_of: None });
+    }
+    // The survival at the given covariates (T457), a curve per stratum beside the ones at the means.
+    if let Some(at) = &spec.at {
+        let place: Vec<String> = cov_names.iter().zip(at).map(|(c, v)| format!("{c} = {}", num(*v))).collect();
+        let place = place.join(", ");
+        for (i, (times, survival)) in fit.survival_at(at).iter().enumerate() {
+            let (mut sx, mut sy) = (vec![0.0], vec![1.0]);
+            let mut prev = 1.0;
+            for (tk, s) in times.iter().zip(survival) {
+                sx.extend([*tk, *tk]);
+                sy.extend([prev, *s]);
+                prev = *s;
+            }
+            let tail = match sc {
+                Some(_) => format!(" ({})", names.get(i).cloned().unwrap_or_default()),
+                None => String::new(),
+            };
+            let comment = format!("Survival at {place}");
+            let x0 = sheet_cols.len() - shift;
+            sheet_cols.push(column_of(&format!("Time at the values{tail}"), &comment, Designation::X, sx));
+            sheet_cols.push(column_of(&format!("Survival at the values{tail}"), &comment, Designation::Y, sy));
+            plots.push(GraphPlot {
+                x: x0,
+                y: x0 + 1,
+                kind: PlotKind::Line,
+                label: format!("{place}{tail}"),
+                line_of: None,
+            });
+        }
+        notes.push(format!(
+            "The graph adds the survival at {place}: the curve at the means to the power exp((x - mean)'b)."
+        ));
+    }
+    if spec.ph_test {
+        let test = fit.ph_test_with(spec.ph_transform);
+        let scale = match spec.ph_transform {
+            calc::cox::PhTransform::Rank => "the rank of the failure time",
+            calc::cox::PhTransform::Km => "1 - the Kaplan-Meier estimate before the failure time",
+            calc::cox::PhTransform::Identity => "the failure time",
+            calc::cox::PhTransform::Log => "the log of the failure time",
+        };
+        let each: Vec<String> = cov_names
+            .iter()
+            .zip(&test.per_covariate)
+            .map(|(c, (stat, p))| format!("{c} chi-square {} (Prob {})", num(*stat), num(*p)))
+            .collect();
+        notes.push(format!(
+            "Proportional hazards (Grambsch-Therneau, scaled Schoenfeld residuals against {scale}): {}; global chi-square {} ({k} df, Prob {}).",
+            each.join("; "),
+            num(test.global.0),
+            num(test.global.1)
+        ));
+    }
+    // Residuals (T457): per case and per failure, on the sheet.
+    if spec.residuals {
+        let comment = "Cox residuals";
+        sheet_cols.push(column_of("Row", comment, Designation::X, source_rows.clone()));
+        sheet_cols.push(column_of("Case time", comment, Designation::Y, t.clone()));
+        sheet_cols.push(column_of("Martingale residual", comment, Designation::Y, fit.martingale.clone()));
+        sheet_cols.push(column_of("Deviance residual", comment, Designation::Y, fit.deviance.clone()));
+        sheet_cols.push(column_of(
+            "Failure row",
+            "Schoenfeld residuals",
+            Designation::X,
+            fit.schoenfeld.iter().map(|(c, _)| source_rows[*c]).collect(),
+        ));
+        sheet_cols.push(column_of(
+            "Failure time",
+            "Schoenfeld residuals",
+            Designation::Y,
+            fit.schoenfeld.iter().map(|(c, _)| t[*c]).collect(),
+        ));
+        for (j, c) in cov_names.iter().enumerate() {
+            sheet_cols.push(column_of(
+                &format!("Schoenfeld {c}"),
+                "Schoenfeld residuals",
+                Designation::Y,
+                fit.schoenfeld.iter().map(|(_, r)| r[j]).collect(),
+            ));
+        }
+        notes.push(
+            "Residuals: martingale d - H0(t) exp(x'b), deviance sign(M) sqrt(-2 (M + d ln(d - M))) per case; Schoenfeld x - the risk-set mean of x per failure.".to_string(),
+        );
+    }
     let graph = spec.graph.then(|| XyGraph {
-        plots: vec![GraphPlot {
-            x: 0,
-            y: 1,
-            kind: PlotKind::Line,
-            label: "Survival at the covariate means".into(),
-            line_of: None,
-        }],
+        plots,
         x_scale: ScaleKind::Linear,
         y_scale: ScaleKind::Linear,
         x_title: column_label(tc),
@@ -631,13 +1073,30 @@ pub(super) fn run_turnbull(
     columns: &[ColumnId],
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
+    if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
+        return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
+    }
     let (columns, counts) = split_frequency(sheet, columns, spec.frequency)?;
     let (obs, label) =
         failure_windows(sheet, columns, &counts, rows, "the nonparametric analysis with arbitrary censoring")?;
     let fit = calc::turnbull::turnbull(&obs).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let [exact, right, left, interval] = censoring_counts(&obs);
     let finite = |v: f64| if v.is_finite() { v } else { f64::NAN };
-    let mut table = ResultTable::new(&["Lower", "Upper", "Probability", "Survival", "Cumulative failure"]);
+    let pct = num(100.0 * spec.confidence);
+    let (lcl, ucl) = fit.survival_limits(spec.confidence);
+    let lcl_name = format!("Survival {pct}% LCL");
+    let ucl_name = format!("Survival {pct}% UCL");
+    let mut table = ResultTable::new(&[
+        "Lower",
+        "Upper",
+        "Probability",
+        "Probability SE",
+        "Survival",
+        "Survival SE",
+        &lcl_name,
+        &ucl_name,
+        "Cumulative failure",
+    ]);
     for j in 0..fit.probability.len() {
         let (lo, hi) = (fit.lower[j], fit.upper[j]);
         let name = if fit.lower_closed[j] && lo == hi {
@@ -649,8 +1108,18 @@ pub(super) fn run_turnbull(
         };
         table.push_row(
             name,
-            vec![finite(lo), finite(hi), fit.probability[j], fit.survival[j], 1.0 - fit.survival[j]],
-            vec![String::new(); 5],
+            vec![
+                finite(lo),
+                finite(hi),
+                fit.probability[j],
+                fit.probability_se[j],
+                fit.survival[j],
+                fit.survival_se[j],
+                lcl[j],
+                ucl[j],
+                1.0 - fit.survival[j],
+            ],
+            vec![String::new(); 9],
         );
     }
     let mut notes = vec![
@@ -663,6 +1132,17 @@ pub(super) fn run_turnbull(
         ),
         "The estimate gives the probability of failing in each interval, not where inside it; the graph draws the survival straight across each interval.".into(),
     ];
+    match &fit.se_unavailable {
+        Some(why) => notes.push(format!("Standard errors: {why}.")),
+        None => notes.push(format!(
+            "Standard errors from the observed information of the likelihood in the probabilities{}; the survival's by the delta method, its {pct}% limits the survival plus and minus z standard errors, clipped to 0..1.",
+            if fit.held_at_zero > 0 {
+                format!(" ({} intervals with no probability held at zero)", fit.held_at_zero)
+            } else {
+                String::new()
+            }
+        )),
+    }
     if !fit.converged {
         notes.push(format!(
             "The iteration stopped after {} steps before the Kuhn-Tucker condition held to 1e-12; the probabilities are close, not exact.",
@@ -684,36 +1164,51 @@ pub(super) fn run_turnbull(
     if spec.graph {
         // Flat between the intervals, straight across each; the curve starts at 0 (or the first time below it).
         let lowest = fit.lower.iter().chain(&fit.upper).copied().filter(|v| v.is_finite()).fold(0.0, f64::min);
-        let (mut gx, mut gy) = (vec![lowest], vec![1.0]);
-        let mut prev = 1.0;
+        let (mut gx, mut gy, mut gl, mut gu) = (vec![lowest], vec![1.0], vec![1.0], vec![1.0]);
+        let mut prev = (1.0, 1.0, 1.0);
         for j in 0..fit.probability.len() {
             if fit.lower[j].is_finite() {
                 gx.push(fit.lower[j]);
-                gy.push(prev);
+                gy.push(prev.0);
+                gl.push(prev.1);
+                gu.push(prev.2);
             }
             if !fit.upper[j].is_finite() {
                 break;
             }
+            prev = (fit.survival[j], lcl[j], ucl[j]);
             gx.push(fit.upper[j]);
-            gy.push(fit.survival[j]);
-            prev = fit.survival[j];
+            gy.push(prev.0);
+            gl.push(prev.1);
+            gu.push(prev.2);
         }
         let comment = format!("Turnbull survival of {label}");
         sheet_cols.push(column_of("Time", &comment, Designation::X, gx));
         sheet_cols.push(column_of("Survival", &comment, Designation::Y, gy));
+        let mut plots =
+            vec![GraphPlot { x: 0, y: 1, kind: PlotKind::Line, label: "Turnbull survival".into(), line_of: None }];
+        let mut dotted = Vec::new();
+        if spec.band && fit.se_unavailable.is_none() {
+            sheet_cols.push(column_of(&format!("{pct}% UCL"), &comment, Designation::Y, gu));
+            sheet_cols.push(column_of(&format!("{pct}% LCL"), &comment, Designation::Y, gl));
+            for (k, what) in ["upper", "lower"].into_iter().enumerate() {
+                plots.push(GraphPlot {
+                    x: 0,
+                    y: 2 + k,
+                    kind: PlotKind::Line,
+                    label: format!("{pct}% {what} limit"),
+                    line_of: Some(0),
+                });
+                dotted.push(plots.len() - 1);
+            }
+        }
         graph = Some(XyGraph {
-            plots: vec![GraphPlot {
-                x: 0,
-                y: 1,
-                kind: PlotKind::Line,
-                label: "Turnbull survival".into(),
-                line_of: None,
-            }],
+            plots,
             x_scale: ScaleKind::Linear,
             y_scale: ScaleKind::Linear,
             x_title: "Time".into(),
             y_title: "Survival probability".into(),
-            look: Default::default(),
+            look: super::dist::Look { dotted, ..Default::default() },
         });
     }
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
@@ -763,7 +1258,7 @@ pub(super) fn run_arbitrary(
     );
     let names = spec.dist.param_names();
     let params: Vec<String> = names.iter().zip(&fit.params).map(|(n, v)| format!("{n} {}", num(*v))).collect();
-    let notes = vec![
+    let mut notes = vec![
         format!(
             "{} fit to {} rows ({exact} exact, {right} right-, {left} left-, {interval} interval-censored): {}; log-likelihood {}, mean {}, median {}.",
             spec.dist.name(),
@@ -788,6 +1283,7 @@ pub(super) fn run_arbitrary(
     let shift = sheet_cols.len();
     let mut on_sheet = Vec::new();
     let mut graph = None;
+    let mut more_graphs = Vec::new();
     if spec.graph {
         let times: Vec<f64> = obs
             .iter()
@@ -830,9 +1326,76 @@ pub(super) fn run_arbitrary(
             y_title: "Percent".into(),
             look: Default::default(),
         });
+        // Probability plot (T438): the Turnbull estimate's percent failed at the upper end of each interval that holds
+        // probability, on the fitted distribution's probability axis, with the fitted line.
+        let tb = calc::turnbull::turnbull(&obs).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+        let (px, py): (Vec<f64>, Vec<f64>) = tb
+            .upper
+            .iter()
+            .zip(&tb.survival)
+            .zip(&tb.probability)
+            .filter(|((u, s), p)| {
+                u.is_finite() && **p > 1e-9 && **s > 1e-12 && (spec.dist == LifeDist::Normal || **u > 0.0)
+            })
+            .map(|((u, s), _)| (*u, 100.0 * (1.0 - s)))
+            .unzip();
+        let normal = spec.dist == LifeDist::Normal;
+        let positive: Vec<f64> = times.iter().copied().filter(|t| *t > 0.0).collect();
+        let (a, b) = if normal {
+            (fit.quantile(0.001), fit.quantile(0.999))
+        } else {
+            let lo = positive.iter().copied().fold(f64::INFINITY, f64::min);
+            let hi = positive.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            (lo * 0.5, hi * 1.1)
+        };
+        let line: (Vec<f64>, Vec<f64>) = (0..=200)
+            .map(|i| {
+                let f = f64::from(i) / 200.0;
+                if normal { a + (b - a) * f } else { a * (b / a).powf(f) }
+            })
+            .map(|t| (t, 100.0 * fit.cdf(t)))
+            .filter(|(_, p)| (0.001..=99.999).contains(p))
+            .unzip();
+        let comment = format!("Probability plot of {label}");
+        let x1 = on_sheet.len();
+        on_sheet.push(column_of("Turnbull upper end", &comment, Designation::X, px));
+        on_sheet.push(column_of("Percent failed (Turnbull)", &comment, Designation::Y, py));
+        on_sheet.push(column_of("Line time", &comment, Designation::X, line.0));
+        on_sheet.push(column_of("Fitted percent failed", &comment, Designation::Y, line.1));
+        let (x_scale, y_scale) = match spec.dist {
+            LifeDist::Weibull | LifeDist::Exponential => (ScaleKind::Log10, ScaleKind::Weibull),
+            LifeDist::Lognormal => (ScaleKind::Log10, ScaleKind::Probability),
+            LifeDist::Normal => (ScaleKind::Linear, ScaleKind::Probability),
+        };
+        more_graphs.push(XyGraph {
+            plots: vec![
+                GraphPlot {
+                    x: x1,
+                    y: x1 + 1,
+                    kind: PlotKind::Scatter,
+                    label: "Turnbull estimate".into(),
+                    line_of: None,
+                },
+                GraphPlot {
+                    x: x1 + 2,
+                    y: x1 + 3,
+                    kind: PlotKind::Line,
+                    label: format!("Fitted {}", spec.dist.name()),
+                    line_of: None,
+                },
+            ],
+            x_scale,
+            y_scale,
+            x_title: "Time".into(),
+            y_title: "Percent failed".into(),
+            look: Default::default(),
+        });
+        notes.push(
+            "Probability plot: the Turnbull estimate's percent failed at the upper end of each interval holding probability, with the fitted line.".into(),
+        );
     }
     sheet_cols.extend(on_sheet);
-    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs }.shift_graphs(shift))
 }
 
 #[cfg(test)]
@@ -940,6 +1503,271 @@ mod tests {
         let two =
             Request { columns: cols[..1].to_vec(), rows: RowRange::All, tool: Tool::Turnbull(Default::default()) };
         assert!(p.analyze(&two).is_err());
+    }
+
+    #[test]
+    fn a_turnbull_estimate_has_standard_errors_and_limits() {
+        let mut p = Project::new();
+        let book = p.add_workbook("tbse");
+        let nan = f64::NAN;
+        let start = vec![nan, 10.0, 20.0, 5.0, 30.0, 12.0, 8.0];
+        let end = vec![10.0, 20.0, 30.0, 5.0, nan, 18.0, 15.0];
+        let cols: Vec<ColumnId> = [start, end]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = TurnbullSpec { band: true, confidence: 0.9, ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Turnbull(spec) }).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert_eq!(t.headers[6], "Survival 90% LCL");
+        for (_, v) in &t.rows {
+            // The limits hold the survival and lie in 0..1.
+            assert!(v[3].is_finite() && v[5].is_finite(), "{t:?}");
+            assert!(v[6] <= v[4] && v[4] <= v[7] && v[6] >= 0.0 && v[7] <= 1.0, "{v:?}");
+        }
+        assert!(out.notes.iter().any(|n| n.contains("observed information")), "{:?}", out.notes);
+        let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        assert_eq!(gc.len(), 3, "{gc:?}");
+        let bad = TurnbullSpec { confidence: 1.0, ..Default::default() };
+        assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Turnbull(bad) }).is_err());
+    }
+
+    #[test]
+    fn life_regression_percentiles_at_the_means_and_at_given_values() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrp");
+        let x: Vec<f64> = (0..20).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> =
+            (0..20).map(|i| (2.0 - 0.8 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.3).sin()).exp()).collect();
+        let c: Vec<f64> = (0..20).map(|i| f64::from(u8::from(i % 7 == 3))).collect();
+        let cols: Vec<ColumnId> = [x, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let run = |p: &mut Project, spec: LifeRegressionSpec| {
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::LifeRegression(spec) })
+        };
+        let out = run(&mut p, LifeRegressionSpec::default()).unwrap();
+        assert!(out.notes[2].contains("the covariate means") && out.notes[2].contains("50 %"), "{:?}", out.notes);
+        let spec = LifeRegressionSpec { at: Some(vec![1.0]), percentiles: vec![0.5], ..Default::default() };
+        let one = run(&mut p, spec).unwrap();
+        let spec = LifeRegressionSpec { at: Some(vec![0.0]), percentiles: vec![0.5], ..Default::default() };
+        let zero = run(&mut p, spec).unwrap();
+        let median = |o: &Report| {
+            let s = &p.workbook(book).unwrap().sheets[o.new_sheet.unwrap()];
+            s.columns.iter().find(|c| c.long_name == "Percentile life").unwrap().numeric().unwrap()[0]
+        };
+        // The dose coefficient is the log ratio of the medians.
+        let coef = one.table.as_ref().unwrap().rows[1].1[0];
+        assert!(((median(&one) / median(&zero)).ln() - coef).abs() < 1e-9);
+        // T504: several settings at once, each with its columns and note; a setting of the wrong length is refused.
+        let both = LifeRegressionSpec {
+            at: Some(vec![1.0]),
+            also_at: vec![vec![0.0]],
+            percentiles: vec![0.5],
+            ..Default::default()
+        };
+        let out2 = run(&mut p, both).unwrap();
+        let notes: Vec<&String> = out2.notes.iter().filter(|n| n.starts_with("Percentile life at")).collect();
+        assert_eq!(notes.len(), 2, "{:?}", out2.notes);
+        let ws = &p.workbook(book).unwrap().sheets[out2.new_sheet.unwrap()];
+        assert!(ws.columns.iter().any(|c| c.long_name == "Percentile life (2)"));
+        // T509: the percentile lives against the covariate, with dotted bands.
+        let drawn = LifeRegressionSpec { graph: true, percentiles: vec![0.1, 0.5], ..Default::default() };
+        let out3 = run(&mut p, drawn).unwrap();
+        let g = p.graph(out3.new_graph.expect("a graph")).unwrap();
+        assert_eq!(g.layers[0].plots.len(), 6, "a line and two bands per percentile");
+        assert_eq!(g.layers[0].y_axis.scale, ScaleKind::Log10);
+        let cols = super::super::dist::plot_columns(&p, out3.new_graph.unwrap());
+        assert_eq!(cols[0].1, "10 % life");
+        assert!(out3.notes.iter().any(|n| n.contains("against") && n.contains("dotted")), "{:?}", out3.notes);
+        let wrong = LifeRegressionSpec { also_at: vec![vec![1.0, 2.0]], ..Default::default() };
+        assert!(run(&mut p, wrong).is_err());
+        let bad = LifeRegressionSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
+        assert!(run(&mut p, bad).is_err());
+        let bad = LifeRegressionSpec { percentiles: vec![1.0], ..Default::default() };
+        assert!(run(&mut p, bad).is_err());
+    }
+
+    #[test]
+    fn cox_residuals_and_a_curve_at_given_values() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxres");
+        let x: Vec<f64> = (0..30).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> = (0..30).map(|i| (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2))).collect();
+        let c: Vec<f64> = (0..30).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let cols: Vec<ColumnId> = [x, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = CoxSpec { at: Some(vec![1.0]), residuals: true, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        let s = &p.workbook(book).unwrap().sheets[out.new_sheet.unwrap()];
+        let col = |name: &str| s.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
+        let m = col("Martingale residual");
+        assert_eq!(m.len(), 30);
+        assert!(m.iter().sum::<f64>().abs() < 1e-9, "Breslow martingale residuals sum to 0");
+        let sch: Vec<f64> =
+            s.columns.iter().find(|c| c.long_name.starts_with("Schoenfeld ")).unwrap().numeric().unwrap().to_vec();
+        assert!(sch.iter().sum::<f64>().abs() < 1e-7 && sch.len() == 27, "{}", sch.len());
+        assert_eq!(col("Row")[0], 1.0);
+        let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        assert_eq!(gc.len(), 2, "the curve at the means and at A = 1");
+        // The proportional-hazards test (T458).
+        let ph = CoxSpec { ph_test: true, graph: false, ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(ph.clone()) }).unwrap();
+        assert!(out.notes.iter().any(|n| n.starts_with("Proportional hazards (Grambsch-Therneau")), "{:?}", out.notes);
+        // T503: the Kaplan-Meier time scale.
+        let km = CoxSpec { ph_transform: calc::cox::PhTransform::Km, ..ph };
+        let out = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Cox(km) }).unwrap();
+        assert!(out.notes.iter().any(|n| n.contains("against 1 - the Kaplan-Meier estimate")), "{:?}", out.notes);
+        let bad = CoxSpec { at: Some(vec![1.0, 2.0]), ..Default::default() };
+        assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(bad) }).is_err());
+    }
+
+    #[test]
+    fn a_stratified_cox_model_draws_a_curve_per_stratum() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxstrata");
+        let x: Vec<f64> = (0..24).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> = (0..24).map(|i| (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(i % 2))).collect();
+        let c: Vec<f64> = (0..24).map(|i| if i % 9 == 4 { 1.0 } else { 0.0 }).collect();
+        let s: Vec<f64> = (0..24).map(|i| f64::from(i / 8)).collect();
+        let cols: Vec<ColumnId> = [x, t, c, s]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = CoxSpec { strata: true, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        assert!(out.notes[2].contains("3 strata: 0, 1, 2"), "{:?}", out.notes);
+        let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        let names: Vec<&str> = gc.iter().map(|c| c.1.as_str()).collect();
+        assert_eq!(names, ["Survival at the means (0)", "Survival at the means (1)", "Survival at the means (2)"]);
+    }
+
+    #[test]
+    fn life_regression_with_failure_windows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrw");
+        let nan = f64::NAN;
+        // A covariate that shortens life; windows of 2 hours, a few exact, left- and right-censored rows.
+        let x: Vec<f64> = (0..24).map(|i| f64::from(i % 2)).collect();
+        let life: Vec<f64> =
+            (0..24).map(|i| (2.0 - 0.6 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        for (i, t) in life.iter().enumerate() {
+            if i < 4 {
+                a.push(*t);
+                b.push(*t);
+            } else if *t > 9.0 {
+                a.push(9.0);
+                b.push(nan);
+            } else if *t <= 2.0 {
+                a.push(nan);
+                b.push(2.0);
+            } else {
+                let hi = 2.0 * (t / 2.0).ceil();
+                a.push(hi - 2.0);
+                b.push(hi);
+            }
+        }
+        let cols: Vec<ColumnId> = [x, a, b]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = LifeRegressionSpec { windows: true, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert!(t.rows[1].1[0] < -0.3, "the covariate shortens life: {:?}", t.rows[1]);
+        assert!(out.notes.iter().any(|n| n.contains("4 exact")), "{:?}", out.notes);
+    }
+
+    #[test]
+    fn text_covariates_become_indicator_columns() {
+        let mut p = Project::new();
+        let book = p.add_workbook("factor");
+        let groups = ["low", "mid", "high"];
+        let g: Vec<String> = (0..36).map(|i| groups[i % 3].to_string()).collect();
+        let t: Vec<f64> =
+            (0..36).map(|i| (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (f64::from(i as u8) * 1.9).sin()).exp()).collect();
+        let c: Vec<f64> = (0..36).map(|i| if i % 7 == 3 { 1.0 } else { 0.0 }).collect();
+        // The same groups as hand-made indicators against "high" (the first level in sorted order).
+        let low: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 0))).collect();
+        let mid: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 1))).collect();
+        let gc = p.add_column(book, 0, Designation::Y, ColumnData::text(g)).unwrap();
+        let add = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let (tc, cc, lc, mc) = (add(&mut p, t), add(&mut p, c), add(&mut p, low), add(&mut p, mid));
+        let values =
+            |o: &Report| format!("{:?}", o.table.as_ref().unwrap().rows.iter().map(|r| &r.1).collect::<Vec<_>>());
+        let names = |o: &Report| o.table.as_ref().unwrap().rows.iter().map(|r| r.0.clone()).collect::<Vec<_>>();
+        let lr = |cols: Vec<ColumnId>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::LifeRegression(LifeRegressionSpec { percentiles: Vec::new(), ..Default::default() }),
+        };
+        let a = p.analyze(&lr(vec![gc, tc, cc])).unwrap();
+        let b = p.analyze(&lr(vec![lc, mc, tc, cc])).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a)[1..3], ["A: low".to_string(), "A: mid".to_string()]);
+        let cox = |cols: Vec<ColumnId>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::Cox(CoxSpec { graph: false, ..Default::default() }),
+        };
+        let a = p.analyze(&cox(vec![gc, tc, cc])).unwrap();
+        let b = p.analyze(&cox(vec![lc, mc, tc, cc])).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a), ["A: low", "A: mid"]);
+        assert!(a.notes.iter().any(|n| n.contains("A against high")), "{:?}", a.notes);
+
+        // T524: "mid" as the reference level gives the indicators of high and low against it.
+        let high: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 2))).collect();
+        let low: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 0))).collect();
+        let (hc, lc2) = (add(&mut p, high), add(&mut p, low));
+        let reference = vec!["mid".to_string()];
+        let lr_ref = |cols: Vec<ColumnId>, reference: Vec<String>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::LifeRegression(LifeRegressionSpec { percentiles: Vec::new(), reference, ..Default::default() }),
+        };
+        let a = p.analyze(&lr_ref(vec![gc, tc, cc], reference.clone())).unwrap();
+        let b = p.analyze(&lr_ref(vec![hc, lc2, tc, cc], Vec::new())).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a)[1..3], ["A: high".to_string(), "A: low".to_string()]);
+        assert!(a.notes.iter().any(|n| n.contains("A against mid")), "{:?}", a.notes);
+        let cox_ref = Request {
+            columns: vec![gc, tc, cc],
+            rows: RowRange::All,
+            tool: Tool::Cox(CoxSpec { graph: false, reference: reference.clone(), ..Default::default() }),
+        };
+        let a = p.analyze(&cox_ref).unwrap();
+        assert_eq!(names(&a), ["A: high", "A: low"]);
+        // A level no text covariate has is refused.
+        let err = p.analyze(&lr_ref(vec![gc, tc, cc], vec!["medium".into()])).unwrap_err();
+        assert!(err.to_string().contains("medium"), "{err}");
+    }
+
+    #[test]
+    fn a_cox_frequency_counts_a_row_as_often_as_copies_of_it() {
+        let mut p = Project::new();
+        let book = p.add_workbook("coxfreq");
+        let x = vec![0.0, 1.0, 0.0, 1.0, 1.0, 0.0];
+        let t = vec![2.0, 5.0, 7.0, 3.0, 6.0, 4.0];
+        let c = vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+        let f = vec![2.0, 1.0, 1.0, 3.0, 1.0, 1.0];
+        let expand = |v: &[f64]| -> Vec<f64> { v.iter().zip(&f).flat_map(|(a, n)| vec![*a; *n as usize]).collect() };
+        let mut add = |v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let weighted = vec![add(x.clone()), add(t.clone()), add(c.clone()), add(f.clone())];
+        let copies = vec![add(expand(&x)), add(expand(&t)), add(expand(&c))];
+        let spec = CoxSpec { graph: false, frequency: true, ..Default::default() };
+        let a = p.analyze(&Request { columns: weighted, rows: RowRange::All, tool: Tool::Cox(spec) }).unwrap();
+        let plain = CoxSpec { graph: false, ..Default::default() };
+        let b = p.analyze(&Request { columns: copies, rows: RowRange::All, tool: Tool::Cox(plain) }).unwrap();
+        let values = |o: &Report| o.table.as_ref().unwrap().rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();
+        assert_eq!(values(&a), values(&b));
+        assert!(a.notes[0].contains("9 cases"), "{:?}", a.notes);
     }
 
     #[test]

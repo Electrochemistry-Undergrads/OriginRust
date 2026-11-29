@@ -9,7 +9,7 @@ with standard errors and z tests. Not measured in Origin.
 ## Left
 
 - Cox proportional hazards is T408.
-- Interval-censored regression, factor covariates, predicted percentiles and residual plots.
+- Predicted percentiles are T437, interval-censored regression T515, factor covariates T516. Residual plots.
 
 ## Tests
 

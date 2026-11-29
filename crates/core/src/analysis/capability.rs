@@ -9,7 +9,7 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-pub use calc::capability::CapModel;
+pub use calc::capability::{CapModel, WithinSigma};
 use calc::capability::{CapOptions, capability_with, fitted_cdf};
 
 /// What [`Tool::Capability`] does.
@@ -27,6 +27,8 @@ pub struct CapabilitySpec {
     pub target: Option<f64>,
     /// The confidence level of the Pp and Ppk intervals (T425).
     pub confidence: f64,
+    /// The within standard deviation: subgroup ranges (moving ranges for 1) or the pooled deviation (T523).
+    pub within: WithinSigma,
 }
 
 impl Default for CapabilitySpec {
@@ -40,11 +42,12 @@ impl Default for CapabilitySpec {
             lambda: None,
             target: None,
             confidence: 0.95,
+            within: WithinSigma::Ranges,
         }
     }
 }
 
-const HEADERS: [&str; 27] = [
+const HEADERS: [&str; 34] = [
     "N",
     "Mean",
     "StdDev (overall)",
@@ -72,6 +75,13 @@ const HEADERS: [&str; 27] = [
     "Pp upper",
     "Ppk lower",
     "Ppk upper",
+    "Within DF",
+    "Cp lower",
+    "Cp upper",
+    "Cpk lower",
+    "Cpk upper",
+    "Cpm lower",
+    "Cpm upper",
 ];
 
 fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f64>) -> SheetColumn {
@@ -90,7 +100,8 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
     let mut on_sheet = Vec::new();
     let mut graphs = Vec::new();
     for input in inputs {
-        let options = CapOptions { lambda: spec.lambda, target: spec.target, confidence: spec.confidence };
+        let options =
+            CapOptions { lambda: spec.lambda, target: spec.target, confidence: spec.confidence, within: spec.within };
         let c = capability_with(input.ys(), spec.lsl, spec.usl, spec.subgroup, spec.model, options)
             .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
         let values = vec![
@@ -121,6 +132,13 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             c.pp_ci.1,
             c.ppk_ci.0,
             c.ppk_ci.1,
+            c.within_df,
+            c.cp_ci.0,
+            c.cp_ci.1,
+            c.cpk_ci.0,
+            c.cpk_ci.1,
+            c.cpm_ci.0,
+            c.cpm_ci.1,
         ];
         let mut units = vec![String::new(); values.len()];
         for u in &mut units[1..4] {
@@ -134,7 +152,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 c.n,
                 num(c.mean),
                 num(c.sd_within),
-                if spec.subgroup == 1 {
+                if spec.within == WithinSigma::Pooled {
+                    format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
+                } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
                 } else {
                     format!("R bar / d2 of subgroups of {}", spec.subgroup)
@@ -152,7 +172,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 if spec.lambda.is_some() { "given" } else { "maximum likelihood" },
                 num(c.mean),
                 num(c.sd_within),
-                if spec.subgroup == 1 {
+                if spec.within == WithinSigma::Pooled {
+                    format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
+                } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
                 } else {
                     format!("R bar / d2 of subgroups of {}", spec.subgroup)
@@ -162,6 +184,28 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 num(c.ppk),
                 num(c.expected_overall.total)
             ),
+            CapModel::Johnson => {
+                let f = c.johnson.expect("a Johnson fit");
+                format!(
+                    "{}: {} values, Johnson {} (z {}): gamma {}, eta {}, epsilon {}{}; transformed values' Anderson-Darling p {}; on that scale Cpk {}, Ppk {}; expected {} PPM outside (overall).",
+                    input.label,
+                    c.n,
+                    f.family.name(),
+                    num(f.z),
+                    num(f.gamma),
+                    num(f.eta),
+                    num(f.epsilon),
+                    if f.family == calc::capability::JohnsonFamily::Lognormal {
+                        String::new()
+                    } else {
+                        format!(", lambda {}", num(f.lambda))
+                    },
+                    num(f.ad_p),
+                    num(c.cpk),
+                    num(c.ppk),
+                    num(c.expected_overall.total)
+                )
+            }
             model => format!(
                 "{}: {} values, {} fit ({}, {}); percentile method Pp {}, Ppk {}; expected {} PPM outside.",
                 input.label,
@@ -200,7 +244,7 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             // The fitted density scaled to counts, n w f(x), with f from a central difference of the CDF.
             let a = spec.lsl.map_or(lo, |l| l.min(lo)) - w;
             let b = spec.usl.map_or(hi, |u| u.max(hi)) + w;
-            let a = if spec.model == CapModel::Normal { a } else { a.max(0.0) };
+            let a = if matches!(spec.model, CapModel::Normal | CapModel::Johnson) { a } else { a.max(0.0) };
             let h = w * 1e-3;
             let xs: Vec<f64> = (0..=200).map(|i| a + (b - a) * f64::from(i) / 200.0).collect();
             let ys: Vec<f64> = xs
@@ -248,16 +292,31 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
         CapModel::BoxCox => {
             "Box-Cox: the values and limits are transformed by (x^lambda - 1) / lambda (ln x for lambda 0) and Cp, Cpk, Pp and Ppk are the normal ones on that scale (a limit at or below 0 without a transform is left out).".to_string()
         }
+        CapModel::Johnson => {
+            "Johnson: of Slifker and Shapiro's percentile fits (SB, SL, SU) at z = 0.25 to 1.25, the one whose transformed values are most normal by Anderson-Darling; values and limits are transformed and Cp, Cpk, Pp and Ppk are the normal ones on that scale (a limit outside the family's range is left out).".to_string()
+        }
         CapModel::Normal => {
             "Cp = (USL - LSL) / 6 s, CPL = (mean - LSL) / 3 s, CPU = (USL - mean) / 3 s with the within s; Pp, PPL, PPU and Ppk the same with the overall s.".to_string()
         }
         _ => "Percentile method: Pp = (USL - LSL) / (x99.865 - x0.135), PPL = (median - LSL) / (median - x0.135), PPU = (USL - median) / (x99.865 - median); within indices are not defined.".to_string(),
     });
-    if matches!(spec.model, CapModel::Normal | CapModel::BoxCox) {
+    if matches!(spec.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
         notes.push(format!(
-            "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation{}.",
+            "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation; Cp and Cpk the same with the within s and its degrees of freedom ({}){}{}.",
             num(100.0 * spec.confidence),
-            if spec.model == CapModel::BoxCox { ", on the Box-Cox scale" } else { "" }
+            if spec.within == WithinSigma::Pooled {
+                "pooled: sum (n_i - 1)"
+            } else if spec.subgroup == 1 {
+                "moving ranges: r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho)), r = n - 1 ranges"
+            } else {
+                "k complete subgroups: k d2^2 / (2 d3^2)"
+            },
+            if spec.target.is_some() { "; Cpm by Boyles's chi-square" } else { "" },
+            match spec.model {
+                CapModel::BoxCox => ", on the Box-Cox scale",
+                CapModel::Johnson => ", on the Johnson scale",
+                _ => "",
+            }
         ));
     }
     if spec.target.is_some() {
@@ -297,6 +356,26 @@ mod tests {
     }
 
     #[test]
+    fn johnson_capability_names_the_family_and_draws_the_curve() {
+        let mut p = Project::new();
+        let book = p.add_workbook("johnson");
+        let mut s: u64 = 5;
+        let v: Vec<f64> = (0..120)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let u = ((s >> 11) as f64 + 0.5) / (1u64 << 53) as f64;
+                u * u
+            })
+            .collect();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let spec = CapabilitySpec { usl: Some(0.9), model: CapModel::Johnson, ..Default::default() };
+        let out = p.analyze(&request(vec![y], spec)).unwrap();
+        assert!(out.notes[0].contains("Johnson S"), "{:?}", out.notes);
+        let cols = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        assert_eq!(cols[1].1, "Fitted Johnson");
+    }
+
+    #[test]
     fn normal_and_weibull_capability_with_a_histogram() {
         let mut p = Project::new();
         let book = p.add_workbook("cap");
@@ -331,6 +410,24 @@ mod tests {
         assert!(out.new_graph.is_none());
         assert!(p.analyze(&request(vec![y], CapabilitySpec::default())).is_err(), "no limits");
 
+        // T523: the pooled within deviation of subgroups of 2 (10, 12 | 11, 13 | 12, 14): each subgroup's SS is 2,
+        // so s_p = sqrt(6 / 3) with 3 degrees of freedom, over c4(4).
+        let spec = CapabilitySpec {
+            lsl: Some(5.0),
+            usl: Some(20.0),
+            subgroup: 2,
+            within: WithinSigma::Pooled,
+            graph: false,
+            ..Default::default()
+        };
+        let out = p.analyze(&request(vec![y], spec)).unwrap();
+        let r = &out.table.as_ref().unwrap().rows[0].1;
+        assert!((r[3] - 2f64.sqrt() / calc::capability::c4(4.0)).abs() < 1e-12, "{r:?}");
+        assert_eq!(r[27], 3.0, "the within degrees of freedom");
+        assert!(out.notes[0].contains("pooled deviation of subgroups of 2"), "{:?}", out.notes);
+        let one = CapabilitySpec { subgroup: 1, ..spec };
+        assert!(p.analyze(&request(vec![y], one)).is_err(), "pooled needs subgroups");
+
         // Box-Cox with lambda 1 and a target: the normal indices, and Cpm.
         let spec = CapabilitySpec {
             lsl: Some(5.0),
@@ -349,5 +446,9 @@ mod tests {
         let r = &t.rows[0].1;
         assert!(r[23] < r[8] && r[8] < r[24] && r[25] < r[11] && r[11] < r[26], "the intervals hold Pp and Ppk: {r:?}");
         assert!(out.notes.iter().any(|n| n.starts_with("95 % intervals")), "{:?}", out.notes);
+        // T522: the within indices' intervals hold them; the within degrees of freedom are about 0.6 (n - 1).
+        assert!(r[28] < r[4] && r[4] < r[29] && r[30] < r[7] && r[7] < r[31], "the intervals hold Cp and Cpk: {r:?}");
+        assert!(r[32] < r[21] && r[21] < r[33], "the interval holds Cpm: {r:?}");
+        assert!(r[27] > 0.5 * (r[0] - 1.0) && r[27] < 0.7 * (r[0] - 1.0), "within df {}", r[27]);
     }
 }

@@ -17,9 +17,10 @@ const HEAD_FILL: Color32 = Color32::from_rgb(240, 240, 243);
 const GRID: Color32 = Color32::from_rgb(222, 222, 226);
 
 /// The columns of the window list, in order.
-const COLUMNS: [&str; 4] = ["Name", "Long Name", "Short Name", "Type"];
+/// T350: Origin's Explorer also lists the window's Comments.
+const COLUMNS: [&str; 5] = ["Name", "Long Name", "Short Name", "Type", "Comments"];
 /// Share of the list width each column takes.
-const SHARES: [f32; 4] = [0.24, 0.27, 0.27, 0.22];
+const SHARES: [f32; 5] = [0.2, 0.21, 0.17, 0.14, 0.28];
 
 pub struct ExplorerState {
     /// The selected folder, as indices into the `folders` of each level; empty is the root.
@@ -152,6 +153,21 @@ pub fn folder_at<'a>(root: &'a Folder, path: &[usize]) -> Option<&'a Folder> {
         f = f.folders.get(*i)?;
     }
     Some(f)
+}
+
+/// The active subfolder path as the main window title shows it, such as `/Runs/June/`.
+pub fn relative_folder_path(root: &Folder, path: &[usize]) -> Option<String> {
+    if path.is_empty() {
+        return None;
+    }
+    let mut folder = root;
+    let mut name = String::from("/");
+    for &index in path {
+        folder = folder.folders.get(index)?;
+        name.push_str(&folder.name);
+        name.push('/');
+    }
+    Some(name)
 }
 
 pub fn folder_at_mut<'a>(root: &'a mut Folder, path: &[usize]) -> Option<&'a mut Folder> {
@@ -309,7 +325,16 @@ fn natural(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// The text of one cell of the window list.
+/// The text of one cell of the window list, the Comments column (4) included: the first line of the
+/// window's comments (T350).
+pub fn cell_text(project: &Project, w: &Window, column: usize) -> String {
+    if column == 4 {
+        return project.window_comments(w.id()).lines().next().unwrap_or("").to_string();
+    }
+    cell(w, column)
+}
+
+/// The text of one cell of the window list (the columns that the window itself holds).
 pub fn cell(w: &Window, column: usize) -> String {
     let long = match w {
         Window::Workbook(b) => &b.long_name,
@@ -336,7 +361,8 @@ fn sorted(project: &Project, mut ids: Vec<WindowId>, sort: (usize, bool)) -> Vec
         let (Some(wa), Some(wb)) = (project.window(*a), project.window(*b)) else {
             return Ordering::Equal;
         };
-        let o = natural(&cell(wa, sort.0), &cell(wb, sort.0)).then_with(|| natural(wa.name(), wb.name()));
+        let o = natural(&cell_text(project, wa, sort.0), &cell_text(project, wb, sort.0))
+            .then_with(|| natural(wa.name(), wb.name()));
         if sort.1 { o } else { o.reverse() }
     });
     ids
@@ -488,11 +514,11 @@ fn paint_folder(painter: &egui::Painter, r: Rect) {
 
 fn list(ui: &mut egui::Ui, st: &mut ExplorerState, data: &PanelData, actions: &mut Vec<Action>) {
     let width = ui.available_width();
-    let mut edges = [0.0_f32; 5];
-    for i in 0..4 {
+    let mut edges = [0.0_f32; 6];
+    for i in 0..5 {
         edges[i + 1] = edges[i] + SHARES[i] * width;
     }
-    edges[4] = width;
+    edges[5] = width;
     // T288: the search box, and whether it looks in the subfolders too.
     ui.horizontal(|ui| {
         let edit = egui::TextEdit::singleline(&mut st.search)
@@ -562,7 +588,7 @@ fn row(
     st: &mut ExplorerState,
     data: &PanelData,
     w: &Window,
-    edges: &[f32; 5],
+    edges: &[f32; 6],
     shown: &[WindowId],
     actions: &mut Vec<Action>,
 ) {
@@ -570,7 +596,7 @@ fn row(
     let graph = matches!(w, Window::Graph(_));
     let active = data.active == Some(id);
     let selected = st.is_picked(id);
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(edges[4], ROW_H), Sense::click_and_drag());
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(edges[5], ROW_H), Sense::click_and_drag());
     let title = w.title();
     response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, &title));
     // T249: the window's Comments as the row's tooltip; while searching the subfolders, the folder
@@ -582,6 +608,18 @@ fn row(
         let line = format!("In {}", folder.unwrap_or_default());
         tip = if tip.is_empty() { line } else { format!("{tip}\n{line}") };
     }
+    // Sticky notes (T450): the window's note, or its first sheet note, marks the row and joins the tooltip.
+    let note = match w {
+        Window::Graph(g) => g.sticky.as_ref(),
+        Window::Workbook(b) => b.sticky.as_ref().or_else(|| b.sheets.iter().find_map(|s| s.sticky.as_ref())),
+        Window::Matrix(m) => m.sticky.as_ref(),
+        Window::Layout(l) => l.sticky.as_ref(),
+        _ => None,
+    };
+    if let Some(n) = note {
+        let line = format!("Note: {}", n.first_line());
+        tip = if tip.is_empty() { line } else { format!("{tip}\n{line}") };
+    }
     let response = if tip.is_empty() { response } else { response.on_hover_text(tip) };
     if selected {
         ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(204, 228, 247));
@@ -591,7 +629,7 @@ fn row(
     if active {
         st.bold.push(id);
     }
-    for c in 0..4 {
+    for c in 0..5 {
         let cell_rect = Rect::from_min_max(
             Pos2::new(rect.min.x + edges[c], rect.min.y),
             Pos2::new(rect.min.x + edges[c + 1], rect.max.y),
@@ -600,9 +638,20 @@ fn row(
         if c == 0 {
             let icon = Rect::from_min_size(Pos2::new(x, rect.center().y - 7.0), Vec2::splat(14.0));
             workspace::paint_window_icon(ui.painter(), icon, graph);
+            if let Some(n) = note {
+                let c = n.color.rgb();
+                let dot = Rect::from_min_size(icon.right_bottom() - Vec2::splat(6.0), Vec2::splat(7.0));
+                ui.painter().rect_filled(dot, 1.0, Color32::from_rgb(c.r, c.g, c.b));
+                ui.painter().rect_stroke(
+                    dot,
+                    1.0,
+                    egui::Stroke::new(1.0_f32, Color32::from_gray(90)),
+                    egui::StrokeKind::Inside,
+                );
+            }
             x += 18.0;
         }
-        let text = cell(w, c);
+        let text = cell_text(data.project, w, c);
         let painter = ui.painter().with_clip_rect(cell_rect);
         let at = Pos2::new(x, rect.center().y);
         painter.text(at, Align2::LEFT_CENTER, &text, FontId::proportional(12.0), Color32::BLACK);
@@ -766,12 +815,18 @@ mod tests {
     }
 
     #[test]
-    fn the_list_cells_hold_name_long_name_short_name_and_type() {
-        let (p, a, _) = project();
-        let w = p.window(a).unwrap();
-        assert_eq!(
-            COLUMNS.iter().enumerate().map(|(i, _)| cell(w, i)).collect::<Vec<_>>(),
-            ["Book1", "alpha", "Book1", "Workbook"]
-        );
+    fn the_list_cells_hold_name_long_name_short_name_type_and_comments() {
+        let (mut p, a, b) = project();
+        let cells = |p: &Project, id| {
+            let w = p.window(id).unwrap();
+            COLUMNS.iter().enumerate().map(|(i, _)| cell_text(p, w, i)).collect::<Vec<_>>()
+        };
+        assert_eq!(cells(&p, a), ["Book1", "alpha", "Book1", "Workbook", ""]);
+        // T350: the first line of the window's comments, and the list sorts by it.
+        p.set_window_comments(a, "zeta run\nsecond line");
+        p.set_window_comments(b, "alpha run");
+        assert_eq!(cells(&p, a)[4], "zeta run");
+        assert_eq!(sorted(&p, vec![a, b], (4, true)), [b, a]);
+        assert_eq!(sorted(&p, vec![a, b], (4, false)), [a, b]);
     }
 }

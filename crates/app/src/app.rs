@@ -100,6 +100,7 @@ use crate::dialogs::text_object::TextDialog;
 use crate::dialogs::trendline::{Outcome as TrendlineOutcome, TrendlineDialog};
 use crate::dialogs::worksheet_color::WorksheetColorDialog;
 use crate::dialogs::worksheet_fonts::WorksheetFontsDialog;
+use crate::dialogs::worksheet_image::WorksheetImageDialog;
 use crate::graph_scale::{self, ScaleTool};
 use crate::graph_view::{self, GraphUi};
 use crate::grid::{self, BookUi, Sel};
@@ -117,7 +118,7 @@ use sheaf_core::clipboard::CopyOptions;
 /// Copy Page's size factor: the picture is this fraction of the page size. Origin's option is
 /// 40 % up to 2021a and 100 % from 2021b, so 40 % is the 2016 default (graphing.md 9.6).
 const COPY_PAGE_SIZE_FACTOR: f64 = 0.4;
-use sheaf_core::graph::{LabelForm, TickLabelSource};
+use sheaf_core::graph::{LabelForm, PageGrid, TickLabelSource};
 use sheaf_core::project::{Folder, Window};
 use sheaf_core::template::Template;
 use sheaf_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
@@ -218,6 +219,10 @@ struct SheetNameDialog {
 pub struct SheafApp {
     doc: Document,
     path: Option<PathBuf>,
+    /// Find in Project Files' Open (T449): the file and the search, to go to its first hit once it has opened.
+    jump_after_open: Option<(PathBuf, crate::project_find::FindSpec)>,
+    /// The search to run on the project just opened (T449), done on the next frame.
+    jump_now: Option<crate::project_find::FindSpec>,
     /// The Origin file the project was imported from; saving over it first keeps a `.bak` copy.
     foreign_source: Option<PathBuf>,
     workspace: Workspace,
@@ -226,6 +231,7 @@ pub struct SheafApp {
     active: Option<WindowId>,
     books: HashMap<WindowId, BookUi>,
     graphs: HashMap<WindowId, GraphUi>,
+    data_info: crate::reader::DataInfo,
     /// Notes windows (T154).
     notes: HashMap<WindowId, crate::notes_view::NotesUi>,
     /// Matrix windows (T192).
@@ -302,6 +308,7 @@ pub struct SheafApp {
     anchor_graph: Option<WindowId>,
     export: Option<ExportDialog>,
     export_sheet: Option<SheetExportDialog>,
+    export_sheet_image: Option<WorksheetImageDialog>,
     export_excel: Option<ExcelExportDialog>,
     page_setup: Option<PageSetupDialog>,
     print_preview: Option<PrintPreview>,
@@ -319,6 +326,8 @@ pub struct SheafApp {
     send_ppt: Option<crate::dialogs::send_ppt::SendPptDialog>,
     /// A data cell's Define Name... (T396).
     name_cell: Option<crate::dialogs::name_cell::NameCellDialog>,
+    /// Worksheet > Name Manager... (T434).
+    name_manager: Option<crate::dialogs::name_cell::NameManager>,
     /// A data cell's Insert Sparklines... (T200).
     cell_sparkline_picker: Option<crate::dialogs::cell_sparkline::CellSparklinePicker>,
     /// Batch Peak Analysis Using Theme... (T169).
@@ -344,6 +353,17 @@ pub struct SheafApp {
     function_graph: Option<crate::dialogs::function_graph::FunctionGraphDialog>,
     pub(crate) graph_slicer: Option<crate::dialogs::graph_slicer::GraphSlicerDialog>,
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
+    pub(crate) flash_fill: Option<crate::dialogs::flash_fill::FlashFillDialog>,
+    pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
+    pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
+    pub(crate) auto_refresh: Option<crate::dialogs::auto_refresh::AutoRefreshDialog>,
+    /// The Formula Bar of each workbook (T448).
+    formula_bars: HashMap<WindowId, crate::formula_bar::FormulaBar>,
+    /// View > Formula Bar is on (off to start with).
+    pub(crate) show_formula_bar: bool,
+    /// Auto Refresh (T442): per workbook, when its next check is due (seconds of the UI clock) and the source
+    /// file's modification time at the last read.
+    refresh_clock: HashMap<WindowId, (f64, Option<std::time::SystemTime>)>,
     /// The open function window is File > New > Function Plot's: OK makes the graph (T213).
     function_graph_new: bool,
     /// The Audit Log window is open (T131).
@@ -454,12 +474,15 @@ impl SheafApp {
         let mut app = SheafApp {
             doc: Document::default(),
             path: None,
+            jump_after_open: None,
+            jump_now: None,
             foreign_source: None,
             workspace: Workspace::default(),
             known: HashSet::new(),
             active: None,
             books: HashMap::new(),
             graphs: HashMap::new(),
+            data_info: crate::reader::DataInfo::default(),
             notes: HashMap::new(),
             matrices: HashMap::new(),
             layouts: HashMap::new(),
@@ -521,6 +544,7 @@ impl SheafApp {
             anchor_graph: None,
             export: None,
             export_sheet: None,
+            export_sheet_image: None,
             export_excel: None,
             page_setup: None,
             print_preview: None,
@@ -532,6 +556,7 @@ impl SheafApp {
             graph_sheet_picker: None,
             send_ppt: None,
             name_cell: None,
+            name_manager: None,
             cell_sparkline_picker: None,
             batch_peaks: None,
             fill_pattern: None,
@@ -547,6 +572,13 @@ impl SheafApp {
             function_graph: None,
             graph_slicer: None,
             browser_graph: None,
+            flash_fill: None,
+            project_browser: None,
+            op_params: None,
+            auto_refresh: None,
+            formula_bars: HashMap::new(),
+            show_formula_bar: false,
+            refresh_clock: HashMap::new(),
             function_graph_new: false,
             audit_log: false,
             fit_builder: None,
@@ -808,6 +840,11 @@ impl SheafApp {
         }
         // Excel workbooks have their own import window and are not graphed on their own.
         let (workbooks, paths) = split_excel(paths);
+        // PDFs (T463) are read at once, without the text import window, and not graphed.
+        let (pdfs, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| is_pdf(p));
+        if !pdfs.is_empty() {
+            self.import_now(pdfs, false);
+        }
         if ask {
             if !workbooks.is_empty() {
                 self.import_excel = Some(self.excel_dialog(workbooks));
@@ -818,27 +855,31 @@ impl SheafApp {
             return;
         }
         for (files, plot) in [(paths, true), (workbooks, false)] {
-            if files.is_empty() {
-                continue;
+            if !files.is_empty() {
+                self.import_now(files, plot);
             }
-            let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
-            let mut items = Vec::new();
-            let mut errors = Vec::new();
-            for p in &files {
-                match sheaf_io::import_file(p, sheaf_io::ImportKind::Auto, &chi, &ascii) {
-                    Ok(i) => items.push(i),
-                    Err(e) => errors.push(e.to_string()),
-                }
-            }
-            self.finish_import(ImportRequest {
-                items,
-                errors,
-                plot,
-                template: None,
-                mode: ImportMode::NewBook,
-                place: PlaceOptions::default(),
-            });
         }
+    }
+
+    /// Imports `files` with the default settings into new workbooks, graphing them when `plot`.
+    fn import_now(&mut self, files: Vec<PathBuf>, plot: bool) {
+        let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for p in &files {
+            match sheaf_io::import_file(p, sheaf_io::ImportKind::Auto, &chi, &ascii) {
+                Ok(i) => items.push(i),
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
+        self.finish_import(ImportRequest {
+            items,
+            errors,
+            plot,
+            template: None,
+            mode: ImportMode::NewBook,
+            place: PlaceOptions::default(),
+        });
     }
 
     /// Opens a `.sheaf` project or imports an Origin `.opj` project, replacing the current one.
@@ -983,6 +1024,12 @@ impl SheafApp {
     fn load_project(&mut self, path: PathBuf) -> bool {
         match sheaf_io::open_project(&path) {
             Ok(opened) => {
+                // Opened from Find in Project Files (T449): its search runs on this project next.
+                if let Some((p, spec)) = self.jump_after_open.take()
+                    && p == path
+                {
+                    self.jump_now = Some(spec);
+                }
                 self.note_project(&path);
                 self.doc.replace(opened.project);
                 self.reset_views();
@@ -1067,6 +1114,7 @@ impl SheafApp {
         self.known.clear();
         self.books.clear();
         self.graphs.clear();
+        self.data_info.clear();
         self.graph_props = None;
         self.error_bars = None;
         self.trendline = None;
@@ -1089,6 +1137,7 @@ impl SheafApp {
         self.set_values = None;
         self.export = None;
         self.export_sheet = None;
+        self.export_sheet_image = None;
         self.export_excel = None;
         self.page_setup = None;
         self.print_preview = None;
@@ -2277,15 +2326,24 @@ impl SheafApp {
                 });
             }
             Action::DefineName { column, row } => {
-                // Several selected cells of this column only: they are named together (a named range, T400).
-                let (first, last) = self.selected_rows_of(column, row).unwrap_or((row, row));
-                let current = self.doc.project().name_of_range(column, first, last).map(str::to_string);
-                self.name_cell =
-                    Some(crate::dialogs::name_cell::NameCellDialog::new(column, first, last, current.as_deref()));
+                // Several selected cells of this column: a named range (T400); of several columns: a block (T432).
+                let (from, to, first, last) = self.selected_block_of(column, row).unwrap_or((column, column, row, row));
+                let current = self.doc.project().name_of_block(from, to, first, last).map(str::to_string);
+                let mut d = crate::dialogs::name_cell::NameCellDialog::new(from, first, last, current.as_deref());
+                d.last_column = (to != from).then_some(to);
+                self.name_cell = Some(d);
             }
-            Action::SetCellName { column, row, last, name } => {
+            Action::NameManager(book) => self.name_manager = Some(crate::dialogs::name_cell::NameManager { book }),
+            Action::DeleteName { book, name } => {
+                let label = format!("Delete Name {name}");
+                if self.doc.apply(&label, |p| p.delete_name(book, &name)) {
+                    self.say(format!("The name {name} was deleted"));
+                }
+            }
+            Action::SetCellName { column, row, last, last_column, name } => {
                 let label = format!("Define Name {name}");
-                match self.doc.edit(&label, |p| p.define_range(&name, column, row, last)) {
+                let to = last_column.unwrap_or(column);
+                match self.doc.edit(&label, |p| p.define_block(&name, column, to, row, last)) {
                     Ok(_) => {
                         self.name_cell = None;
                         self.say(format!("Formulas of this workbook can read {name}"));
@@ -2512,8 +2570,17 @@ impl SheafApp {
                     self.say("Every column already uses all its rows");
                 }
             }
-            Action::ExportWorksheetImage(book) => self.export_worksheet_image(book),
+            Action::ExportWorksheetImage(book) => {
+                if let Some(workbook) = self.doc.project().workbook(book) {
+                    self.export_sheet_image =
+                        Some(WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder()));
+                }
+            }
             Action::Reimport { book, choose } => self.reimport(book, choose),
+            Action::AutoRefresh { book } => {
+                self.auto_refresh =
+                    self.doc.project().workbook(book).and_then(crate::dialogs::auto_refresh::AutoRefreshDialog::new);
+            }
             Action::SaveAxisTheme { .. } | Action::SaveLegendTheme { .. } => {
                 let Some(dir) = self.startup.graph_themes_dir.clone() else {
                     self.warn("Sheaf has no settings folder for graph themes");
@@ -2584,6 +2651,23 @@ impl SheafApp {
                     None => self.warn("The layer has no plot to browse"),
                 }
             }
+            Action::BrowseStep { graph, next } => {
+                let g = self.doc.project().graph(graph);
+                let step = |current: usize, n: usize| {
+                    if next { (current + 1 < n).then_some(current + 1) } else { current.checked_sub(1) }
+                };
+                if let Some(b) = g.and_then(|g| g.browser.as_ref()) {
+                    if let Some(to) = step(b.current, b.items.len()) {
+                        self.apply(Action::BrowseGraph { graph, to }, ctx);
+                    }
+                } else if let Some(e) = g.and_then(|g| g.explorer) {
+                    if let Some(to) = step(e.current, e.intervals) {
+                        self.apply(Action::ExploreInterval { graph, to }, ctx);
+                    }
+                } else {
+                    self.warn("The graph has no browser or explorer to step: see Graph > Browser Graph...");
+                }
+            }
             Action::BrowseGraph { graph, to } => {
                 // Steps one after another make one undo step.
                 let token = 0x7410_0000_0000 + graph.0;
@@ -2595,6 +2679,19 @@ impl SheafApp {
                 // Steps one after another (Play included) make one undo step.
                 let token = 0x7416_0000_0000 + graph.0;
                 if let Err(e) = self.doc.apply_merging("Explore Interval", token, |p| p.explore_interval(graph, to)) {
+                    self.warn(e.to_string());
+                }
+            }
+            Action::ExplorerLength { graph, length } => {
+                let token = 0x7453_0000_0000 + graph.0;
+                if let Err(e) =
+                    self.doc.apply_merging("Explorer Intervals", token, |p| p.set_explorer_length(graph, length))
+                {
+                    self.warn(e.to_string());
+                }
+            }
+            Action::ExplorerRescaleY { graph, on } => {
+                if let Err(e) = self.doc.edit("Explorer Rescale Y", |p| p.set_explorer_rescale_y(graph, on)) {
                     self.warn(e.to_string());
                 }
             }
@@ -2668,6 +2765,56 @@ impl SheafApp {
             Action::FindInProjectFiles => {
                 let folder = self.path.as_deref().and_then(|p| p.parent()).map(std::path::Path::to_path_buf);
                 self.find_files = Some(crate::dialogs::find_files::FindFilesDialog::new(folder.as_deref()));
+            }
+            Action::SetAnalysisMode { index, mode } => {
+                let label = match mode {
+                    sheaf_core::column::RecalcMode::None => "Stop Following",
+                    _ => "Recalculate Mode",
+                };
+                if let Err(e) = self.doc.edit(label, |p| p.set_analysis_mode(index, mode)) {
+                    self.warn(e.to_string());
+                }
+            }
+            Action::OperationParams(index) => {
+                let link = self.doc.project().analysis_links.get(index);
+                self.op_params = link.and_then(|l| {
+                    crate::dialogs::op_params::OpParamsDialog::new(
+                        index,
+                        sheaf_core::operations::tool_name(&l.tool),
+                        &l.tool,
+                    )
+                });
+            }
+            Action::GoToColumn(column) => {
+                if let Some(t) = crate::dialogs::project_browser::target(
+                    self.doc.project(),
+                    sheaf_core::project_browser::ItemRef::Column(column),
+                ) {
+                    self.go_to_found(t, ctx);
+                }
+            }
+            Action::ExportReport(notes) => {
+                let name = self.doc.project().notes_window(notes).map_or_else(|| "report".into(), |n| n.name.clone());
+                let mut chooser = rfd::FileDialog::new()
+                    .set_title("Export Report")
+                    .add_filter("Web page (*.html)", &["html", "htm"])
+                    .add_filter("Markdown (*.md)", &["md", "markdown"])
+                    .set_file_name(format!("{name}.html"));
+                if let Some(dir) = self.folder() {
+                    chooser = chooser.set_directory(dir);
+                }
+                if let Some(path) = chooser.save_file() {
+                    self.apply(Action::ExportReportTo { notes, path }, ctx);
+                }
+            }
+            Action::ExportReportTo { notes, path } => {
+                match crate::notes_view::export_report(self.doc.project(), notes, &path) {
+                    Ok(n) => self.say(format!("Exported the report to {} with {n} figure(s)", path.display())),
+                    Err(e) => self.warn(format!("Could not export the report: {e}")),
+                }
+            }
+            Action::ProjectBrowser => {
+                self.project_browser.get_or_insert_with(Default::default);
             }
             Action::FindInProject => {
                 self.find_project = Some(crate::dialogs::find_project::FindProjectDialog::new(self.find_spec.clone()));
@@ -2783,13 +2930,26 @@ impl SheafApp {
             Action::SetCell { column, .. } if self.doc.project().column(column).is_some_and(|c| c.is_locked()) => {
                 self.warn("That column is calculated from a formula; change the formula in Set Column Values");
             }
+            // A text starting with `=` makes a cell formula (T448).
+            Action::SetCell { column, row, text } if text.trim_start().starts_with('=') && text.trim().len() > 1 => {
+                let formula = text.trim_start()[1..].to_string();
+                let done = self.doc.edit("Cell Formula", |p| {
+                    p.drop_cell_link(column, row);
+                    p.set_cell_formula(column, row, &formula)
+                });
+                if let Err(e) = done {
+                    self.warn(format!("That cell formula cannot be read: {e}"));
+                }
+            }
             Action::SetCell { column, row, text } => {
                 let beyond_end = self.doc.project().column(column).is_none_or(|c| row >= c.len());
                 if !(beyond_end && text.trim().is_empty()) {
                     let mut understood = true;
                     self.doc.apply("Edit cell", |p| {
-                        // Typing into a linked cell replaces its value and ends the link (T211).
+                        // Typing into a linked cell replaces its value and ends the link (T211), and the formula of a
+                        // formula cell (T448).
                         p.drop_cell_link(column, row);
+                        p.drop_cell_formula(column, row);
                         if let Some(c) = p.column_mut(column) {
                             understood = c.set_cell_text(row, &text);
                         }
@@ -2833,6 +2993,13 @@ impl SheafApp {
             Action::ColumnProperties(column) => {
                 self.column_props = ColumnPropsDialog::new(self.doc.project(), column);
             }
+            Action::FlashFill(column) => match self.doc.project().flash_fill(column) {
+                Ok(fill) => {
+                    self.flash_fill =
+                        Some(crate::dialogs::flash_fill::FlashFillDialog::new(self.doc.project(), column, fill));
+                }
+                Err(e) => self.warn(e.to_string()),
+            },
             Action::SetColumnValues(column) => {
                 self.set_values = SetValuesDialog::new(self.doc.project(), column);
             }
@@ -3069,7 +3236,42 @@ impl SheafApp {
                 }
             }
             Action::WorksheetFontsDialog(book) => {
-                self.worksheet_fonts = WorksheetFontsDialog::new(&self.doc, book);
+                self.worksheet_fonts = WorksheetFontsDialog::new(&self.doc, book, self.books.get(&book));
+            }
+            Action::UpdateWorksheetViewport { book, sheet, minimum_rows, fitted } => {
+                // The grid retries after Properties closes, keeping its draft on the same revision.
+                if self.worksheet_fonts.is_some() {
+                    return;
+                }
+                let Some(worksheet) = self
+                    .doc
+                    .project()
+                    .workbook(book)
+                    .filter(|workbook| workbook.active_sheet == sheet)
+                    .and_then(|workbook| workbook.sheets.get(sheet))
+                else {
+                    return;
+                };
+                let grow = worksheet.view.automatic_rows() && minimum_rows > grid::shown_rows(worksheet);
+                let fitted = fitted.filter(|_| worksheet.view.fit_sheet_to_window);
+                if grow || fitted.is_some() {
+                    self.doc.adjust_view(|project| {
+                        let worksheet = &mut project.workbook_mut(book).unwrap().sheets[sheet];
+                        if grow {
+                            worksheet.view.allocated_rows = Some(minimum_rows);
+                            worksheet.view.auto_add_rows = Some(true);
+                        }
+                        if let Some(cells) = fitted {
+                            worksheet.view.fitted_cells = cells;
+                            if cells.column_width().is_some() {
+                                for column in worksheet.columns.iter_mut().filter(|column| !column.hidden) {
+                                    column.width = None;
+                                }
+                            }
+                        }
+                    });
+                    ctx.request_repaint();
+                }
             }
             Action::FormatCellsDialog(book) => match self.format_target(book) {
                 Ok(target) => self.cell_format = CellFormatDialog::new(&self.doc, book, target),
@@ -3220,6 +3422,7 @@ impl SheafApp {
                 }
                 let state = self.graphs.entry(graph).or_default();
                 state.reader = tool == GraphTool::Reader;
+                state.reader_reports = state.reader;
                 state.text_tool = tool == GraphTool::Text;
                 state.slope_tool = tool == GraphTool::Slope;
                 state.slope_first = None;
@@ -3241,6 +3444,7 @@ impl SheafApp {
                 state.reader_point = None;
                 match tool {
                     GraphTool::Reader => {
+                        self.data_info.start(self.doc.project(), graph, state.active_layer);
                         self.say("Data Reader: click a data point; Left and Right step through the rows; Esc ends")
                     }
                     GraphTool::Text => self.say("Text: click where the text goes; Esc ends"),
@@ -3255,6 +3459,11 @@ impl SheafApp {
                     GraphTool::ScaleOut => self.say("Scale Out: click to step back to the previous axes; Esc ends"),
                     GraphTool::Pointer => {}
                 }
+            }
+            Action::ReadDataInfo { graph, point } => self.data_info.select(graph, point),
+            Action::ToggleDataInfo(graph) => {
+                let layer = self.graphs.get(&graph).map_or(0, |state| state.active_layer);
+                self.data_info.toggle(self.doc.project(), graph, layer);
             }
             Action::GraphView { graph, op } => {
                 let state = self.graphs.entry(graph).or_default();
@@ -3307,6 +3516,10 @@ impl SheafApp {
                     PageSwitch::ActivateByIconOnly => "Set Active Layer By Layer Icon Only",
                     PageSwitch::IconDoubleClickPlotSetup => "Double click to open Plot Setup",
                     PageSwitch::ActiveLayerIndicator => "Show Active Layer Indicator",
+                    PageSwitch::AxisLayerIcons => "Show Axis Layer Icons",
+                    PageSwitch::ObjectGrid => "Show Object Grid",
+                    PageSwitch::LayerGrid => "Show Layer Grid",
+                    PageSwitch::MasterItemsOnScreen => "Show Master Items on Screen",
                 };
                 self.doc.apply(label, |p| {
                     if let Some(g) = p.graph_mut(graph) {
@@ -3314,6 +3527,14 @@ impl SheafApp {
                             PageSwitch::ActivateByIconOnly => g.page.style.activate_by_icon_only = on,
                             PageSwitch::IconDoubleClickPlotSetup => g.page.style.icon_double_click_plot_setup = on,
                             PageSwitch::ActiveLayerIndicator => g.page.style.active_layer_indicator = on,
+                            PageSwitch::AxisLayerIcons => g.page.style.axis_layer_icons = on,
+                            PageSwitch::ObjectGrid => {
+                                g.page.style.grid = if on { PageGrid::Object } else { PageGrid::Off }
+                            }
+                            PageSwitch::LayerGrid => {
+                                g.page.style.grid = if on { PageGrid::Layer } else { PageGrid::Off }
+                            }
+                            PageSwitch::MasterItemsOnScreen => g.page.style.master_items_on_screen = on,
                         }
                     }
                 });
@@ -3473,6 +3694,34 @@ impl SheafApp {
             }
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
+            }
+            Action::MoveStraightLine { graph, layer, line, revision, value } => {
+                if self.doc.revision() == revision && value.is_finite() {
+                    self.doc.apply("Move straight line", |p| {
+                        if let Some(s) = p
+                            .graph_mut(graph)
+                            .and_then(|g| g.layers.get_mut(layer))
+                            .and_then(|l| l.straight_lines.get_mut(line))
+                            && s.selectable
+                            && s.movable
+                        {
+                            s.value = value;
+                        }
+                    });
+                }
+            }
+            Action::MoveLayerScale { graph, layer, scale, revision, position } => {
+                if self.doc.revision() == revision && position.0.is_finite() && position.1.is_finite() {
+                    self.doc.apply("Move scale", |p| {
+                        if let Some(scale) = p
+                            .graph_mut(graph)
+                            .and_then(|g| g.layers.get_mut(layer))
+                            .and_then(|l| l.scales.get_mut(scale))
+                        {
+                            scale.position = Some(position);
+                        }
+                    });
+                }
             }
             Action::Hint(text) => self.say(text),
             Action::ResizeShape { graph, layer, shape, before, after } => {
@@ -4121,6 +4370,18 @@ impl SheafApp {
                 self.autosave_dialog = Some(AutosaveDialog::new(self.autosave.settings, self.autosave.has_session()));
             }
             Action::ToggleStatusBar => self.status_bar_hidden = !self.status_bar_hidden,
+            Action::ToggleFormulaBar => self.show_formula_bar = !self.show_formula_bar,
+            Action::FillFormulaDown { column, row } => {
+                let last = self.doc.project().locate(column).map_or(0, |(_, s, _)| s.row_count()).saturating_sub(1);
+                if last <= row {
+                    self.say("There are no rows with data below this cell to fill".to_string());
+                } else {
+                    match self.doc.edit("Fill Down", |p| p.fill_cell_formula_down(column, row, last)) {
+                        Ok(n) => self.say(format!("Filled the formula into {n} cell(s) below")),
+                        Err(e) => self.warn(e.to_string()),
+                    }
+                }
+            }
             Action::ToggleAiLink => self.set_link(!self.live.active()),
             Action::Quit => {
                 if self.doc.dirty {
@@ -4396,6 +4657,9 @@ impl SheafApp {
                                 "; {} value(s) are not numbers and were left empty",
                                 report.not_numbers
                             ));
+                        }
+                        if report.formulas > 0 {
+                            status.push_str(&format!("; {} cell formula(s)", report.formulas));
                         }
                         self.say(status);
                         // The pasted block becomes the selection.
@@ -4722,6 +4986,18 @@ impl SheafApp {
                     .unwrap_or_default();
             }
             let weight = columns.iter().rev().copied().find(|id| project.numeric(*id).is_some());
+            // T506: one text column and two or more numeric ones selected make a chord diagram of a flow matrix.
+            let selected_text: Vec<ColumnId> = columns.iter().copied().filter(is_text).collect();
+            let selected_numbers: Vec<ColumnId> =
+                columns.iter().copied().filter(|id| project.numeric(*id).is_some()).collect();
+            if template == Template::Chord && selected_text.len() == 1 && selected_numbers.len() >= 2 {
+                let (labels, flows) = (selected_text[0], selected_numbers);
+                match self.doc.edit("Plot columns", |p| p.plot_chord_matrix(labels, &flows)) {
+                    Ok(_) => self.say(template.label().to_string()),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+                return;
+            }
             let made = match ends[..] {
                 [source, target, ..] if template == Template::Chord => {
                     self.doc.edit("Plot columns", |p| p.plot_chord(source, target, weight))
@@ -4886,9 +5162,49 @@ impl SheafApp {
             None => p.plot_columns(template, &ys).inspect(|g| sheaf_plot::place_zoom_regions(p, *g)),
         });
         match made {
-            Ok(_) => self.say(format!("Plotted {} column(s)", ys.len())),
+            Ok(graph) => {
+                if template == Template::HistogramProbabilities {
+                    self.log_histogram_probabilities(graph);
+                }
+                self.say(format!("Plotted {} column(s)", ys.len()));
+            }
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
         }
+    }
+
+    /// Report the finite observations read by the new histogram (T85).
+    fn log_histogram_probabilities(&mut self, graph: WindowId) {
+        let project = self.doc.project();
+        let Some(plot) = project.graph(graph).and_then(|g| g.layers.first()).and_then(|l| l.plots.first()) else {
+            return;
+        };
+        let Some((book, sheet, column)) = project.locate(plot.y) else { return };
+        let Some(numbers) = column.numeric() else { return };
+        let (start, end) = sheaf_core::stack::row_range(plot, numbers.len());
+        let (start, end) = column.data_range.map_or((start, end), |r| r.clip(start, end));
+        let filters = project.plot_row_filters(plot);
+        let mask = column.active_mask().filter(|_| project.hide_masked);
+        let values: Vec<_> = (start..end)
+            .filter(|r| !mask.is_some_and(|m| m.contains(r)) && filters.iter().all(|f| f.passes(*r)))
+            .map(|r| numbers[r])
+            .filter(|v| v.is_finite())
+            .collect();
+        let stats = sheaf_calc::stats::row_stats(&values);
+        let number = |v: f64| if v.is_finite() { sheaf_core::format::format_general(v, 8) } else { "--".to_string() };
+        let lines = vec![
+            format!("Mean     {}", number(stats.mean)),
+            format!("SD       {}", number(stats.sd)),
+            format!("Maximum  {}", number(stats.max)),
+            format!("Minimum  {}", number(stats.min)),
+            format!("Size     {}", values.len()),
+        ];
+        let source = if book.sheets.len() == 1 {
+            format!("{} col({})", book.name, column.short_name)
+        } else {
+            format!("[{}]{}!col({})", book.name, sheet.name, column.short_name)
+        };
+        self.logs.result(format!("Histogram and Probabilities for {source}"), lines);
+        self.panels.reveal(PanelId::Results);
     }
 
     /// Plot > User Templates > a saved template: the selected Y columns in its look (T56,
@@ -5140,14 +5456,136 @@ impl SheafApp {
     }
 
     /// Graph > Add Function Graph... (T119): OK adds the curve; an expression error keeps the window open.
+    fn show_auto_refresh(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::auto_refresh::RefreshOutcome;
+        let Some(d) = &mut self.auto_refresh else { return };
+        match d.show(ctx) {
+            RefreshOutcome::Open => {}
+            RefreshOutcome::Closed => self.auto_refresh = None,
+            RefreshOutcome::Set { book, refresh } => {
+                self.auto_refresh = None;
+                // A new setting starts its timer afresh.
+                self.refresh_clock.remove(&book);
+                match self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, refresh)) {
+                    Ok(()) => self.say(match refresh {
+                        Some(r) if r.paused => "Auto refresh is paused".to_string(),
+                        Some(r) => format!("The workbook re-imports its file every {} s", r.every_seconds),
+                        None => "Auto refresh stopped".to_string(),
+                    }),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
+        }
+    }
+
+    /// Auto Refresh (T442) at `now` (seconds of the UI clock): re-imports each refreshing workbook whose check is
+    /// due, when its file changed (or always, as set). A failed read pauses the book's refresh. Returns the
+    /// seconds until the next check, when any book refreshes.
+    pub(crate) fn run_auto_refresh(&mut self, now: f64) -> Option<f64> {
+        let books = self.doc.project().refreshing_books();
+        self.refresh_clock.retain(|id, _| books.iter().any(|(b, _)| b == id));
+        let modified = |project: &sheaf_core::Project, book: WindowId| {
+            let path = project.workbook(book)?.source.as_ref()?.path.clone();
+            std::fs::metadata(path).and_then(|m| m.modified()).ok()
+        };
+        let mut due = Vec::new();
+        for &(book, r) in &books {
+            let every = f64::from(r.every_seconds);
+            let mtime = modified(self.doc.project(), book);
+            let clock = self.refresh_clock.entry(book).or_insert((now + every, mtime));
+            if now >= clock.0 {
+                clock.0 = now + every;
+                if !r.only_when_changed || mtime != clock.1 {
+                    clock.1 = mtime;
+                    due.push((book, r));
+                }
+            }
+        }
+        for (book, r) in due {
+            let Some(b) = self.doc.project().workbook(book) else { continue };
+            let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else { continue };
+            match reimport_book(&mut self.doc, book, Path::new(&source.path), kind) {
+                Ok(rep) => self.say(format!("Auto refresh: re-imported {} ({} row(s))", source.path, rep.rows)),
+                Err(e) => {
+                    let paused = Some(sheaf_core::auto_refresh::AutoRefresh { paused: true, ..r });
+                    let _ = self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, paused));
+                    self.warn(format!("Auto refresh paused: could not read {}: {e}", source.path));
+                }
+            }
+        }
+        self.refresh_clock.values().map(|c| c.0 - now).reduce(f64::min)
+    }
+
+    fn show_op_params(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::op_params::ParamsOutcome;
+        let Some(d) = &mut self.op_params else { return };
+        match d.show(ctx) {
+            ParamsOutcome::Open => {}
+            ParamsOutcome::Closed => self.op_params = None,
+            ParamsOutcome::Apply { index, tool } => {
+                match self.doc.edit("Operation Parameters", |p| p.set_operation_tool(index, *tool)) {
+                    Ok(()) => {
+                        self.op_params = None;
+                        self.say("The operation ran again with its new settings".to_string());
+                    }
+                    Err(e) => {
+                        if let Some(d) = &mut self.op_params {
+                            d.error = Some(e.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn show_project_browser(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::project_browser::BrowserOutcome;
+        let Some(d) = &mut self.project_browser else { return };
+        match d.show(ctx, self.doc.project()) {
+            BrowserOutcome::Open => {}
+            BrowserOutcome::Closed => self.project_browser = None,
+            // The browser stays open, as Find in Project does.
+            BrowserOutcome::GoTo(target) => self.go_to_found(target, ctx),
+            BrowserOutcome::Set { items, field, value } => {
+                let label = format!("Set {}", field.name());
+                let n = self.doc.apply(&label, |p| p.set_metadata(&items, field, &value));
+                self.say(format!("Set the {} of {n} item(s)", field.name()));
+            }
+        }
+    }
+
+    fn show_flash_fill(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::flash_fill::FlashOutcome;
+        let Some(d) = &mut self.flash_fill else { return };
+        match d.show(ctx) {
+            FlashOutcome::Open => {}
+            FlashOutcome::Closed => self.flash_fill = None,
+            FlashOutcome::Fill { column, fill } => {
+                self.flash_fill = None;
+                match self.doc.edit("Flash Fill", |p| p.apply_flash_fill(column, &fill)) {
+                    Ok(()) => self.say("Flash Fill filled the column".to_string()),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
+            FlashOutcome::Formula { column, formula } => {
+                self.flash_fill = None;
+                let mode = sheaf_core::column::RecalcMode::Auto;
+                match self.doc.edit("Flash Fill", |p| p.set_column_values_with(column, &formula, None, mode)) {
+                    Ok(()) => self.say(format!("Flash Fill set the formula {formula}")),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
+        }
+    }
+
     fn show_browser_graph(&mut self, ctx: &egui::Context) {
         use crate::dialogs::browser_graph::BrowserOutcome;
         let Some(d) = &mut self.browser_graph else { return };
         match d.show(ctx) {
             BrowserOutcome::Open => {}
             BrowserOutcome::Closed => self.browser_graph = None,
-            BrowserOutcome::Apply { graph, layer, plot, by } => {
-                match self.doc.edit("Browser Graph", |p| p.set_graph_browser(graph, layer, plot, by)) {
+            BrowserOutcome::Apply { graph, layer, plot, by, all } => {
+                match self.doc.edit("Browser Graph", |p| p.set_graph_browser_all(graph, layer, plot, by, all)) {
                     Ok(n) => {
                         self.browser_graph = None;
                         self.say(format!("The graph browses {n} datasets"));
@@ -5171,11 +5609,24 @@ impl SheafApp {
         match d.show(ctx, self.doc.project()) {
             SlicerOutcome::Open => {}
             SlicerOutcome::Closed => self.graph_slicer = None,
-            SlicerOutcome::Apply { graph, column, values } => {
-                match self.doc.edit("Graph Slicer", |p| p.set_graph_slicer(graph, column, values)) {
-                    Ok(()) => {
+            SlicerOutcome::Apply { graph, columns, layer, plot, extract } => {
+                let label = if extract { "Extract Slice" } else { "Graph Slicer" };
+                let done = self.doc.edit(label, |p| {
+                    p.set_graph_slicer_columns(graph, columns)?;
+                    p.set_graph_slicer_layer(graph, layer)?;
+                    p.set_graph_slicer_plot(graph, plot)?;
+                    if extract { p.extract_slice(graph).map(Some) } else { Ok(None) }
+                });
+                match done {
+                    Ok(book) => {
                         self.graph_slicer = None;
-                        self.say("Sliced the graph".to_string());
+                        match book {
+                            Some(b) => {
+                                self.apply(Action::Focus(b), ctx);
+                                self.say("Copied the rows the slicer shows to a new workbook".to_string());
+                            }
+                            None => self.say("Sliced the graph".to_string()),
+                        }
                     }
                     Err(e) => self.warn(e.to_string()),
                 }
@@ -5328,11 +5779,13 @@ impl SheafApp {
                 self.batch_plot = None;
                 return;
             }
-            BatchOutcome::Sheets { graph, sheets, by } => {
-                self.doc.edit("Duplicate (batch plotting)", |p| p.batch_plot_sheets(graph, &sheets, by))
-            }
-            BatchOutcome::Columns { graph, columns, associated_x } => {
-                self.doc.edit("Duplicate (batch plotting)", |p| p.batch_plot_columns(graph, &columns, associated_x))
+            BatchOutcome::Sheets { graph, sheets, by, names } => self.doc.edit("Duplicate (batch plotting)", |p| {
+                p.batch_plot_sheets(graph, &sheets, by).inspect(|ids| names.apply(p, ids))
+            }),
+            BatchOutcome::Columns { graph, columns, associated_x, names } => {
+                self.doc.edit("Duplicate (batch plotting)", |p| {
+                    p.batch_plot_columns(graph, &columns, associated_x).inspect(|ids| names.apply(p, ids))
+                })
             }
         };
         self.batch_plot = None;
@@ -5347,43 +5800,57 @@ impl SheafApp {
         }
     }
 
+    /// Activates what a Find in Project hit or a Project Browser row leads to: its folder, window, sheet or column.
+    fn go_to_found(&mut self, target: crate::project_find::FindTarget, ctx: &egui::Context) {
+        use crate::project_find::FindTarget;
+        if let Some(window) = target.window_id() {
+            let project = self.doc.project();
+            if project.window(window).is_none() {
+                return;
+            }
+            if explorer::shown_windows(project, &self.panels.explorer.folder)
+                .is_some_and(|shown| !shown.contains(&window))
+            {
+                let folder = explorer::home(&project.root, window);
+                self.apply(Action::GoToFolder(folder), ctx);
+            }
+            self.apply(Action::Focus(window), ctx);
+        }
+        match target {
+            FindTarget::Folder(path) => self.apply(Action::GoToFolder(path), ctx),
+            FindTarget::Window(_) => {}
+            FindTarget::Sheet { book, sheet } => self.apply(Action::SelectSheet { book, sheet }, ctx),
+            FindTarget::Column { book, sheet, column } => {
+                self.apply(Action::SelectSheet { book, sheet }, ctx);
+                if let Some(state) = self.books.get_mut(&book) {
+                    state.sel = Sel::Columns;
+                    state.selected = vec![column];
+                }
+            }
+            FindTarget::Cell { book, sheet, column, row } => {
+                self.apply(Action::SelectSheet { book, sheet }, ctx);
+                if let Some(sheet) = self.doc.project().workbook(book).and_then(|b| b.sheets.get(sheet))
+                    && let Some(col) = sheet.column_index(column)
+                    && !sheet.columns[col].hidden
+                    && sheet.row_shown(row)
+                    && sheet.note(column, row).is_some()
+                {
+                    self.books.entry(book).or_default().go_to(sheet, col, row);
+                }
+            }
+        }
+    }
+
     /// Find in Project stays open when a hit activates its folder, window, sheet or column.
     fn show_find_project(&mut self, ctx: &egui::Context) {
         use crate::dialogs::find_project::FindProjectOutcome;
-        use crate::project_find::FindTarget;
         let Some(d) = &mut self.find_project else { return };
         let outcome = d.show(ctx, self.doc.project(), &self.panels.explorer.folder);
         self.find_spec = d.spec.clone();
         match outcome {
             FindProjectOutcome::Open => {}
             FindProjectOutcome::Closed => self.find_project = None,
-            FindProjectOutcome::Go(target) => {
-                if let Some(window) = target.window_id() {
-                    let project = self.doc.project();
-                    if project.window(window).is_none() {
-                        return;
-                    }
-                    if explorer::shown_windows(project, &self.panels.explorer.folder)
-                        .is_some_and(|shown| !shown.contains(&window))
-                    {
-                        let folder = explorer::home(&project.root, window);
-                        self.apply(Action::GoToFolder(folder), ctx);
-                    }
-                    self.apply(Action::Focus(window), ctx);
-                }
-                match target {
-                    FindTarget::Folder(path) => self.apply(Action::GoToFolder(path), ctx),
-                    FindTarget::Window(_) => {}
-                    FindTarget::Sheet { book, sheet } => self.apply(Action::SelectSheet { book, sheet }, ctx),
-                    FindTarget::Column { book, sheet, column } => {
-                        self.apply(Action::SelectSheet { book, sheet }, ctx);
-                        if let Some(state) = self.books.get_mut(&book) {
-                            state.sel = Sel::Columns;
-                            state.selected = vec![column];
-                        }
-                    }
-                }
-            }
+            FindProjectOutcome::Go(target) => self.go_to_found(target, ctx),
         }
     }
 
@@ -5740,6 +6207,28 @@ impl SheafApp {
         }
     }
 
+    /// Worksheet > Name Manager... (T434).
+    fn show_name_manager(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::name_cell::NameManagerOutcome;
+        let Some(m) = &mut self.name_manager else { return };
+        let Some(w) = self.doc.project().workbook(m.book) else {
+            self.name_manager = None;
+            return;
+        };
+        let names: Vec<(String, String)> = w
+            .names
+            .iter()
+            .map(|n| (n.name.clone(), w.name_reference(n).unwrap_or_else(|| "(its column is gone)".to_string())))
+            .collect();
+        let title = w.name.clone();
+        let book = m.book;
+        match m.show(ctx, &title, &names) {
+            NameManagerOutcome::Open => {}
+            NameManagerOutcome::Closed => self.name_manager = None,
+            NameManagerOutcome::Delete(name) => self.apply(Action::DeleteName { book, name }, ctx),
+        }
+    }
+
     /// A data cell's Define Name... (T396).
     fn show_name_cell(&mut self, ctx: &egui::Context) {
         use crate::dialogs::name_cell::NameCellOutcome;
@@ -5748,22 +6237,28 @@ impl SheafApp {
             NameCellOutcome::Open => {}
             NameCellOutcome::Closed => self.name_cell = None,
             NameCellOutcome::Define(name) => {
-                let (column, row, last) = (d.column, d.row, d.last);
-                self.apply(Action::SetCellName { column, row, last, name }, ctx);
+                let (column, row, last, last_column) = (d.column, d.row, d.last, d.last_column);
+                self.apply(Action::SetCellName { column, row, last, last_column, name }, ctx);
             }
         }
     }
 
     /// The first and last selected rows when the selection is several cells of `column` alone and holds
     /// `row` (T400).
-    fn selected_rows_of(&self, column: ColumnId, row: usize) -> Option<(usize, usize)> {
+    fn selected_block_of(&self, column: ColumnId, row: usize) -> Option<(ColumnId, ColumnId, usize, usize)> {
+        // T432: the selected block of cells when it holds this cell and is more than one cell: its first and last
+        // columns and rows.
         let project = self.doc.project();
         let (book, _, _) = project.locate(column)?;
         let sheet = book.sheets.get(book.active_sheet)?;
         let index = sheet.column_index(column)?;
         let target = self.books.get(&book.id)?.target(sheet)?;
         let rows = target.rows;
-        (target.columns == [index] && rows.contains(&row) && rows.len() > 1).then(|| (rows.start, rows.end - 1))
+        let (lo, hi) = (*target.columns.iter().min()?, *target.columns.iter().max()?);
+        let contiguous = target.columns.len() == hi - lo + 1;
+        let inside = contiguous && (lo..=hi).contains(&index) && rows.contains(&row);
+        let more = rows.len() > 1 || hi > lo;
+        (inside && more).then(|| (sheet.columns[lo].id, sheet.columns[hi].id, rows.start, rows.end - 1))
     }
 
     /// Send Graphs to PowerPoint... (T232): the window, then the file picker and the file.
@@ -6821,12 +7316,24 @@ impl SheafApp {
 
     /// File > Find in Project Files... (T361): Open closes the window and opens the chosen project.
     fn find_files_frame(&mut self, ctx: &egui::Context) {
+        // The project opened from the window (T449): go to its first hit, as Find in Project's Go does.
+        if let Some(spec) = self.jump_now.take() {
+            let spec = crate::project_find::FindSpec { within: crate::project_find::FindScope::EntireProject, ..spec };
+            let hits = crate::project_find::find_in_project(self.doc.project(), &spec, &[]);
+            if let Some(first) = hits.first() {
+                let (n, what) = (hits.len(), format!("{} {} {}", first.element, first.attribute, first.range));
+                self.go_to_found(first.target.clone(), ctx);
+                self.say(format!("{n} hit(s) for \"{}\"; the first: {what}", spec.text));
+            }
+        }
         let Some(d) = &mut self.find_files else { return };
         match d.show(ctx) {
             crate::dialogs::find_files::FindFilesOutcome::Open => {}
             crate::dialogs::find_files::FindFilesOutcome::Closed => self.find_files = None,
             crate::dialogs::find_files::FindFilesOutcome::OpenFile(path) => {
+                let spec = self.find_files.as_ref().map(|d| d.spec.clone());
                 self.find_files = None;
+                self.jump_after_open = spec.map(|s| (path.clone(), s));
                 self.open_picked(path);
             }
         }
@@ -7083,36 +7590,6 @@ impl SheafApp {
         }
     }
 
-    /// File > Export > Worksheet as Image (T97): the active sheet in the supported image formats.
-    fn export_worksheet_image(&mut self, book: WindowId) {
-        let Some(b) = self.doc.project().workbook(book) else { return };
-        let sheet = b.sheet();
-        let stem = if b.long_name.is_empty() { b.name.clone() } else { b.long_name.clone() };
-        let mut chooser = rfd::FileDialog::new()
-            .set_title("Export worksheet as image")
-            .add_filter("PNG image", &["png"])
-            .add_filter("JPEG image", &["jpg", "jpeg"])
-            .add_filter("TIFF image", &["tif", "tiff"])
-            .add_filter("Windows bitmap", &["bmp"])
-            .add_filter("GIF image", &["gif"])
-            .add_filter("Targa image", &["tga"])
-            .add_filter("PCX image", &["pcx"])
-            .add_filter("Photoshop document", &["psd"])
-            .add_filter("PDF", &["pdf"])
-            .add_filter("SVG", &["svg"])
-            .add_filter("Encapsulated PostScript", &["eps"])
-            .add_filter("Enhanced Metafile", &["emf"])
-            .set_file_name(format!("{stem}_{}.png", sheet.name));
-        if let Some(dir) = self.folder() {
-            chooser = chooser.set_directory(dir);
-        }
-        let Some(path) = chooser.save_file() else { return };
-        match write_worksheet_image(sheet, &path) {
-            Ok(path) => self.say(format!("Exported the sheet to {}", path.display())),
-            Err(e) => self.message = Some(("Could not export the sheet".to_string(), e)),
-        }
-    }
-
     fn export_data(&mut self, book: WindowId) {
         if self.doc.project().workbook(book).is_some() {
             // T247: the active sheet's selection, for Selected cells only.
@@ -7215,10 +7692,17 @@ impl SheafApp {
             active_layer_indicator: graph
                 .and_then(|g| project.graph(g))
                 .is_some_and(|g| g.page.style.active_layer_indicator),
+            axis_layer_icons: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.axis_layer_icons),
+            page_grid: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.grid).unwrap_or_default(),
+            master_items_on_screen: graph.and_then(|id| {
+                let g = project.graph(id)?;
+                project.master_graph_for(g).map(|_| g.page.style.master_items_on_screen)
+            }),
             show_frame: graph
                 .and_then(|g| project.graph(g)?.layers.get(layer))
                 .filter(|l| l.coords.is_cartesian())
                 .map(|l| l.display.show_frame),
+            show_data_info: self.data_info.enabled,
             lock_position: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.lock_position).unwrap_or_default(),
             page_breaks: book
                 .and_then(|b| project.workbook(b))
@@ -7512,6 +7996,7 @@ impl SheafApp {
             || self.range_pick.is_some()
             || self.export.is_some()
             || self.export_sheet.is_some()
+            || self.export_sheet_image.is_some()
             || self.export_excel.is_some()
             || self.page_setup.is_some()
             || self.print_preview.is_some()
@@ -7650,6 +8135,8 @@ impl SheafApp {
             let mut chooser = rfd::FileDialog::new().set_title("Import data files");
             chooser = if pick == ImportPick::Excel {
                 chooser.set_title("Import Excel workbooks").add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
+            } else if pick == ImportPick::Pdf {
+                chooser.set_title("Import PDF tables").add_filter("PDF files", &["pdf"])
             } else {
                 chooser.add_filter("Data files", &["txt", "csv", "tsv", "dat", "asc", "prn", "bin"])
             };
@@ -7659,10 +8146,15 @@ impl SheafApp {
             }
             match pick {
                 ImportPick::Single => chooser.pick_file().map(|f| vec![f]),
-                ImportPick::Multiple | ImportPick::Csv | ImportPick::Excel => chooser.pick_files(),
+                ImportPick::Multiple | ImportPick::Csv | ImportPick::Excel | ImportPick::Pdf => chooser.pick_files(),
             }
         });
         if let Some(files) = files {
+            // PDFs (T463) are read at once.
+            let (pdfs, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| is_pdf(p));
+            if !pdfs.is_empty() {
+                self.import_now(pdfs, false);
+            }
             // An Excel workbook chosen with an ASCII item still goes to the Excel window.
             let (workbooks, files) = split_excel(files);
             if !workbooks.is_empty() {
@@ -8288,6 +8780,17 @@ impl SheafApp {
                 ExportOutcome::Failed(e) => self.message = Some(("Could not export the worksheet".to_string(), e)),
             }
         }
+        if let Some(dialog) = &mut self.export_sheet_image {
+            match dialog.show(ctx, &self.doc) {
+                ExportOutcome::Open | ExportOutcome::Applied(_) => {}
+                ExportOutcome::Closed => self.export_sheet_image = None,
+                ExportOutcome::Saved(path) | ExportOutcome::SavedWithNotes(path, _) => {
+                    self.export_sheet_image = None;
+                    self.say(format!("Exported the sheet to {}", path.display()));
+                }
+                ExportOutcome::Failed(error) => self.message = Some(("Could not export the sheet".into(), error)),
+            }
+        }
         if let Some(d) = &mut self.export_excel {
             let book = d.book;
             match d.show(ctx, &self.doc) {
@@ -8365,6 +8868,7 @@ impl SheafApp {
         self.show_graph_sheet_picker(ctx);
         self.show_send_ppt(ctx);
         self.show_name_cell(ctx);
+        self.show_name_manager(ctx);
         self.show_cell_sparkline_picker(ctx);
         self.show_batch_peaks(ctx);
         self.show_fill_pattern(ctx);
@@ -8379,6 +8883,14 @@ impl SheafApp {
         self.show_function_graph(ctx);
         self.show_graph_slicer(ctx);
         self.show_browser_graph(ctx);
+        self.show_flash_fill(ctx);
+        self.show_project_browser(ctx);
+        self.show_op_params(ctx);
+        self.show_auto_refresh(ctx);
+        let now = ctx.input(|i| i.time);
+        if let Some(wait) = self.run_auto_refresh(now) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait.max(0.5)));
+        }
         self.show_audit_log(ctx);
         self.show_fit_builder(ctx);
         self.show_sample_projects(ctx);
@@ -9465,6 +9977,8 @@ impl eframe::App for SheafApp {
                 } else {
                     let doc = &self.doc;
                     let books = &mut self.books;
+                    let formula_bars = &mut self.formula_bars;
+                    let show_formula_bar = self.show_formula_bar;
                     let graphs = &mut self.graphs;
                     let notes = &mut self.notes;
                     let matrices = &mut self.matrices;
@@ -9487,6 +10001,11 @@ impl eframe::App for SheafApp {
                             crate::sticky_view::strip(ui, doc, NoteTarget::Window(id), "Book note", actions);
                             let sheet = b.active_sheet;
                             crate::sticky_view::strip(ui, doc, NoteTarget::Sheet(id, sheet), "Sheet note", actions);
+                            // The Formula Bar (T448), when View > Formula Bar is on.
+                            if show_formula_bar {
+                                let bar = formula_bars.entry(id).or_default();
+                                crate::formula_bar::show(ui, doc, id, books.get(&id), bar, actions);
+                            }
                             // The grid fills its ui's whole rectangle: give it only the room below the notes.
                             let rest = ui.available_rect_before_wrap();
                             ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
@@ -9504,10 +10023,21 @@ impl eframe::App for SheafApp {
                         // T192 slice 1 ports the matrix model, files, plots and command line; the
                         // matrix window itself comes with the next slice.
                         Some(Window::Matrix(_)) => {
-                            crate::matrix_view::show(ui, doc, id, matrices.entry(id).or_default(), actions);
+                            // Sticky note (T460), then the matrix below it.
+                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            crate::sticky_view::strip(ui, doc, target, "Note", actions);
+                            let rest = ui.available_rect_before_wrap();
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
+                                crate::matrix_view::show(ui, doc, id, matrices.entry(id).or_default(), actions);
+                            });
                         }
                         Some(Window::Layout(_)) => {
-                            crate::layout_view::show(ui, doc, id, layouts.entry(id).or_default(), actions);
+                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            crate::sticky_view::strip(ui, doc, target, "Note", actions);
+                            let rest = ui.available_rect_before_wrap();
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
+                                crate::layout_view::show(ui, doc, id, layouts.entry(id).or_default(), actions);
+                            });
                         }
                         None => {}
                     };
@@ -9517,6 +10047,7 @@ impl eframe::App for SheafApp {
         }
 
         if !full {
+            self.data_info.show(ctx, self.doc.project());
             let data = panel_data(&self.doc, &self.logs, self.active, &self.path, &self.graph_props);
             self.panels.flyouts(ctx, &data, &mut actions);
         }
@@ -9546,9 +10077,11 @@ impl eframe::App for SheafApp {
             Some(_) => {}
         }
 
+        let folder_path = explorer::relative_folder_path(&self.doc.project().root, &self.panels.explorer.folder);
         let title = main_title(
             self.path.as_deref(),
             self.doc.dirty,
+            folder_path.as_deref(),
             self.active
                 .filter(|id| self.workspace.mode(*id) == Some(crate::workspace::Mode::Maximised))
                 .and_then(|id| self.doc.project().window(id))
@@ -9567,15 +10100,23 @@ impl eframe::App for SheafApp {
     }
 }
 
-/// The title of the main window as Origin writes it: `<App> - <path> *`, and `- [Window]` when
-/// a child window is maximised. The star marks unsaved changes.
-fn main_title(path: Option<&Path>, dirty: bool, maximised: Option<String>) -> String {
+/// The main window title includes the project path, the active subfolder and any maximised child.
+/// The star marks unsaved changes.
+fn main_title(path: Option<&Path>, dirty: bool, folder: Option<&str>, maximised: Option<String>) -> String {
     let star = if dirty { " *" } else { "" };
-    let path = path.map_or_else(|| "UNTITLED".to_string(), |p| p.display().to_string());
-    match maximised {
-        Some(w) => format!("{APP_NAME} - {path}{star} - [{w}{star}]"),
-        None => format!("{APP_NAME} - {path}{star}"),
+    let path = path.map_or_else(|| "UNTITLED".into(), Path::to_string_lossy);
+    let mut title = format!("{APP_NAME} - {path}{star}");
+    if let Some(folder) = folder {
+        title.push_str(" - ");
+        title.push_str(folder);
     }
+    if let Some(window) = maximised {
+        title.push_str(" - [");
+        title.push_str(&window);
+        title.push_str(star);
+        title.push(']');
+    }
+    title
 }
 
 /// What the side panels read, borrowed from the parts of the application that they need (so that
@@ -9640,16 +10181,21 @@ fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<cr
 
 /// The importer a book's source file is read again with (Re-Import, T98); `None` for a book not
 /// imported from a data file (made in Sheaf, or opened from a project).
+/// A PDF file, by its extension (T463).
+pub(crate) fn is_pdf(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
 pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::ImportKind> {
     match book.source.as_ref()?.importer.as_str() {
         "ascii" => Some(sheaf_io::ImportKind::Ascii),
         "chi" => Some(sheaf_io::ImportKind::Chi),
-        "excel" => Some(sheaf_io::ImportKind::Auto),
+        "excel" | "pdf" => Some(sheaf_io::ImportKind::Auto),
         _ => None,
     }
 }
 
-/// Reads `path` again with `kind` (default options) and replaces the data of `book` with it, one undo
+/// Reads `path` again with `kind` and the saved options, and replaces the data of `book` in one undo
 /// step; the book's source becomes `path`.
 pub(crate) fn reimport_book(
     doc: &mut sheaf_core::Document,
@@ -9657,8 +10203,8 @@ pub(crate) fn reimport_book(
     path: &Path,
     kind: sheaf_io::ImportKind,
 ) -> Result<sheaf_core::reimport::ReimportReport, String> {
-    let fresh =
-        sheaf_io::import_file(path, kind, &Default::default(), &Default::default()).map_err(|e| e.to_string())?;
+    let source = doc.project().workbook(book).and_then(|b| b.source.as_ref()).ok_or("No original import source")?;
+    let fresh = sheaf_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
     doc.edit("Re-import", |p| {
         let r = p.replace_book_data(book, &fresh.workbook)?;
         if let Some(b) = p.workbook_mut(book) {
@@ -9667,20 +10213,6 @@ pub(crate) fn reimport_book(
         Ok::<_, sheaf_core::project::ProjectError>(r)
     })
     .map_err(|e| e.to_string())
-}
-
-/// Writes the worksheet picture of File > Export > Worksheet as Image to `path`, the kind chosen by
-/// its extension (PNG at 300 dpi when there is none). Returns the path written.
-pub(crate) fn write_worksheet_image(sheet: &sheaf_core::Worksheet, path: &Path) -> Result<PathBuf, String> {
-    let mut path = path.to_path_buf();
-    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if ext.is_none() {
-        path.set_extension("png");
-    }
-    let bytes =
-        sheaf_plot::sheet_image_bytes(sheet, ext.as_deref().unwrap_or("png"), 300.0).map_err(|e| e.to_string())?;
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
 }
 
 #[cfg(test)]

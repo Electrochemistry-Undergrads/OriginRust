@@ -138,6 +138,7 @@ pub(crate) fn scale_axis(axis: &Axis, percent: bool) -> ResolvedAxis {
         axis_breaks: Vec::new(),
         additional_line: None,
         special_ticks: Vec::new(),
+        special_ticks_only: false,
         reverse: false,
         ..axis.clone()
     };

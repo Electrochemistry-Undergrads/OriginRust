@@ -17,6 +17,13 @@
 //!   log-likelihood `(lambda - 1) sum ln x - n/2 ln(variance of y with divisor n)` over [-5, 5]; then the normal
 //!   indices of the transformed values against the transformed limits. A limit at or below 0 that has no transform is
 //!   left out.
+//! - **Johnson** (T461): for each `z` of 0.25, 0.26, ..., 1.25 the sample quantiles at the normal probabilities of
+//!   `-3z, -z, z, 3z` (Hyndman-Fan type 5) give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`, and
+//!   Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
+//!   asinh((x - epsilon)/lambda)`, below 1 the bounded SB, `gamma + eta ln((x - epsilon)/(epsilon + lambda - x))`, within
+//!   1e-3 of 1 the lognormal SL, `gamma + eta ln(x - epsilon)`. Of the fits that transform every value, the one whose
+//!   transformed values have the largest Anderson-Darling normality p-value is kept; values and limits are transformed
+//!   (a limit outside the family's range is left out) and the normal indices are those of the transformed values.
 //! - **Cpm** (T419) with a target `T` and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall
 //!   deviation, on the Box-Cox scale for that model; not defined for the lognormal and Weibull models.
 //!
@@ -40,6 +47,143 @@ pub enum CapModel {
     Weibull,
     /// Normal after a Box-Cox transformation (T419).
     BoxCox,
+    /// Normal after a Johnson transformation (T461).
+    Johnson,
+}
+
+/// A family of Johnson's system (T461).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JohnsonFamily {
+    /// SB, bounded on `(epsilon, epsilon + lambda)`.
+    Bounded,
+    /// SL, bounded below by `epsilon`.
+    Lognormal,
+    /// SU, unbounded.
+    Unbounded,
+}
+
+impl JohnsonFamily {
+    pub fn name(self) -> &'static str {
+        match self {
+            JohnsonFamily::Bounded => "SB",
+            JohnsonFamily::Lognormal => "SL",
+            JohnsonFamily::Unbounded => "SU",
+        }
+    }
+}
+
+/// A Johnson transformation chosen by [`johnson_fit`] (T461).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JohnsonFit {
+    pub family: JohnsonFamily,
+    pub gamma: f64,
+    pub eta: f64,
+    pub epsilon: f64,
+    /// 1 for SL, which has none.
+    pub lambda: f64,
+    /// The `z` of the percentile fit.
+    pub z: f64,
+    /// The Anderson-Darling p-value of the transformed values.
+    pub ad_p: f64,
+}
+
+impl JohnsonFit {
+    /// The transformed value, NaN outside the family's range.
+    pub fn transform(&self, x: f64) -> f64 {
+        let (g, e, eps, l) = (self.gamma, self.eta, self.epsilon, self.lambda);
+        match self.family {
+            JohnsonFamily::Unbounded => g + e * ((x - eps) / l).asinh(),
+            JohnsonFamily::Bounded if x > eps && x < eps + l => g + e * ((x - eps) / (eps + l - x)).ln(),
+            JohnsonFamily::Lognormal if x > eps => g + e * (x - eps).ln(),
+            _ => f64::NAN,
+        }
+    }
+}
+
+/// The Hyndman-Fan type 5 quantile of sorted values: position `n p + 0.5`, clamped to the ends.
+fn quantile5(sorted: &[f64], p: f64) -> f64 {
+    let n = sorted.len();
+    let h = n as f64 * p + 0.5;
+    if h <= 1.0 {
+        return sorted[0];
+    }
+    if h >= n as f64 {
+        return sorted[n - 1];
+    }
+    let lo = h.floor();
+    let i = lo as usize - 1;
+    sorted[i] + (h - lo) * (sorted[i + 1] - sorted[i])
+}
+
+/// Slifker and Shapiro's percentile fit at `z` (without the p-value), `None` when the quantiles do not allow one.
+fn johnson_at(sorted: &[f64], z: f64) -> Option<JohnsonFit> {
+    let q = |k: f64| quantile5(sorted, normal().cdf(k * z));
+    let (x3m, x1m, x1, x3) = (q(-3.0), q(-1.0), q(1.0), q(3.0));
+    let (m, n, p) = (x3 - x1, x1m - x3m, x1 - x1m);
+    if !(m > 0.0 && n > 0.0 && p > 0.0) {
+        return None;
+    }
+    let qr = m * n / (p * p);
+    let mid = (x1 + x1m) / 2.0;
+    let fit = if (qr - 1.0).abs() <= 1e-3 {
+        let mp = m / p;
+        let eta = 2.0 * z / mp.ln();
+        let gamma = eta * ((mp - 1.0) / (p * mp.sqrt())).ln();
+        let epsilon = mid - p / 2.0 * (mp + 1.0) / (mp - 1.0);
+        JohnsonFit { family: JohnsonFamily::Lognormal, gamma, eta, epsilon, lambda: 1.0, z, ad_p: f64::NAN }
+    } else if qr > 1.0 {
+        let (mp, np) = (m / p, n / p);
+        let eta = 2.0 * z / ((mp + np) / 2.0).acosh();
+        let gamma = eta * ((np - mp) / (2.0 * (mp * np - 1.0).sqrt())).asinh();
+        let lambda = 2.0 * p * (mp * np - 1.0).sqrt() / ((mp + np - 2.0) * (mp + np + 2.0).sqrt());
+        let epsilon = mid + p * (np - mp) / (2.0 * (mp + np - 2.0));
+        JohnsonFit { family: JohnsonFamily::Unbounded, gamma, eta, epsilon, lambda, z, ad_p: f64::NAN }
+    } else {
+        let (pm, pn) = (p / m, p / n);
+        let both = (1.0 + pm) * (1.0 + pn);
+        let eta = z / (0.5 * both.sqrt()).acosh();
+        let gamma = eta * ((pn - pm) * (both - 4.0).sqrt() / (2.0 * (pm * pn - 1.0))).asinh();
+        let lambda = p * ((both - 2.0).powi(2) - 4.0).sqrt() / (pm * pn - 1.0);
+        let epsilon = mid - lambda / 2.0 + p * (pn - pm) / (2.0 * (pm * pn - 1.0));
+        JohnsonFit { family: JohnsonFamily::Bounded, gamma, eta, epsilon, lambda, z, ad_p: f64::NAN }
+    };
+    [fit.gamma, fit.eta, fit.epsilon, fit.lambda].iter().all(|v| v.is_finite()).then_some(fit)
+}
+
+/// The Johnson transformation of `values` (T461): of the percentile fits at `z = 0.25, 0.26, ..., 1.25` that transform
+/// every value, the one whose transformed values are most normal by the Anderson-Darling p-value. `None` with fewer
+/// than 8 values or no usable fit.
+pub fn johnson_fit(values: &[f64]) -> Option<JohnsonFit> {
+    let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    sorted.sort_by(f64::total_cmp);
+    if sorted.len() < 8 {
+        return None;
+    }
+    let mut best: Option<JohnsonFit> = None;
+    for i in 0..=100 {
+        let z = 0.25 + f64::from(i) * 0.01;
+        let Some(mut fit) = johnson_at(&sorted, z) else { continue };
+        let y: Vec<f64> = sorted.iter().map(|v| fit.transform(*v)).collect();
+        if y.iter().any(|v| !v.is_finite()) {
+            continue;
+        }
+        let Some(ad) = crate::normality::anderson_darling(&y) else { continue };
+        fit.ad_p = ad.p;
+        if best.is_none_or(|b| fit.ad_p > b.ad_p) {
+            best = Some(fit);
+        }
+    }
+    best
+}
+
+/// How the within standard deviation is estimated (T523).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WithinSigma {
+    /// R bar / d2 of complete subgroups, or the mean moving range of two over d2(2) for individual values.
+    #[default]
+    Ranges,
+    /// The pooled standard deviation of the subgroups over c4 (subgroups of 2 or more).
+    Pooled,
 }
 
 /// Choices beyond the model (T419).
@@ -51,11 +195,13 @@ pub struct CapOptions {
     pub target: Option<f64>,
     /// The confidence level of the Pp and Ppk intervals (T425), 0.95 by default.
     pub confidence: f64,
+    /// The within standard deviation (T523).
+    pub within: WithinSigma,
 }
 
 impl Default for CapOptions {
     fn default() -> Self {
-        CapOptions { lambda: None, target: None, confidence: 0.95 }
+        CapOptions { lambda: None, target: None, confidence: 0.95, within: WithinSigma::Ranges }
     }
 }
 
@@ -66,6 +212,7 @@ impl CapModel {
             CapModel::Lognormal => "lognormal",
             CapModel::Weibull => "Weibull",
             CapModel::BoxCox => "Box-Cox",
+            CapModel::Johnson => "Johnson",
         }
     }
 }
@@ -111,10 +258,22 @@ pub struct Capability {
     pub cpm: f64,
     /// The Box-Cox lambda (NaN for the other models).
     pub lambda: f64,
+    /// The Johnson transformation (T461; `None` for the other models).
+    pub johnson: Option<JohnsonFit>,
     /// The confidence interval of Pp (T425; NaN where Pp is, and for the lognormal and Weibull models).
     pub pp_ci: (f64, f64),
     /// The confidence interval of Ppk (T425).
     pub ppk_ci: (f64, f64),
+    /// The degrees of freedom of the within sigma (T522; NaN for the lognormal and Weibull models): those of a
+    /// chi-square with the same relative variance (see [`within_df`]), or `sum (n_i - 1)` for the pooled deviation
+    /// (T523).
+    pub within_df: f64,
+    /// The confidence interval of Cp (T522; chi-square with [`Capability::within_df`] degrees of freedom).
+    pub cp_ci: (f64, f64),
+    /// The confidence interval of Cpk (T522; Bissell's with the within degrees of freedom).
+    pub cpk_ci: (f64, f64),
+    /// The confidence interval of Cpm (T522; Boyles's chi-square, NaN without Cpm).
+    pub cpm_ci: (f64, f64),
 }
 
 /// Why the capability could not be computed.
@@ -132,6 +291,10 @@ pub enum CapabilityError {
     BadLambda,
     /// A confidence level outside (0, 1).
     BadConfidence,
+    /// No Johnson transformation fits the values (T461).
+    NoJohnson,
+    /// The pooled within deviation needs subgroups of 2 or more (T523).
+    PooledNeedsSubgroups,
 }
 
 impl std::fmt::Display for CapabilityError {
@@ -148,6 +311,12 @@ impl std::fmt::Display for CapabilityError {
             CapabilityError::NotPositive => f.write_str("the Box-Cox transformation needs every value above 0"),
             CapabilityError::BadLambda => f.write_str("the Box-Cox lambda must be a number"),
             CapabilityError::BadConfidence => f.write_str("the confidence level must lie between 0 and 1"),
+            CapabilityError::NoJohnson => {
+                f.write_str("no Johnson transformation fits these values (at least 8 distinct values are needed)")
+            }
+            CapabilityError::PooledNeedsSubgroups => {
+                f.write_str("the pooled within deviation needs subgroups of 2 or more values")
+            }
         }
     }
 }
@@ -164,6 +333,31 @@ pub fn fitted_cdf(model: CapModel, params: &[f64], x: f64) -> f64 {
             Normal::new(params[0], params[1]).map_or(f64::NAN, |d| d.cdf(boxcox(x, params[2])))
         }
         CapModel::BoxCox => 0.0,
+        // params: transformed mean and sd, then family (0 SB, 1 SL, 2 SU), gamma, eta, epsilon, lambda.
+        CapModel::Johnson => {
+            let family = match params.get(2).copied().unwrap_or(2.0) as u8 {
+                0 => JohnsonFamily::Bounded,
+                1 => JohnsonFamily::Lognormal,
+                _ => JohnsonFamily::Unbounded,
+            };
+            let fit = JohnsonFit {
+                family,
+                gamma: params[3],
+                eta: params[4],
+                epsilon: params[5],
+                lambda: params[6],
+                z: f64::NAN,
+                ad_p: f64::NAN,
+            };
+            let y = fit.transform(x);
+            if y.is_finite() {
+                Normal::new(params[0], params[1]).map_or(f64::NAN, |d| d.cdf(y))
+            } else if family == JohnsonFamily::Bounded && x >= params[5] + params[6] {
+                1.0
+            } else {
+                0.0
+            }
+        }
     }
 }
 
@@ -239,6 +433,68 @@ pub fn within_sd(x: &[f64], n: usize) -> Option<f64> {
     Some(rbar / qc::d2(n.max(2))?)
 }
 
+/// The pooled within standard deviation (T523): the values cut into subgroups of `m` in row order (a short last one
+/// kept), `s_p = sqrt(sum over subgroups of sum (x - subgroup mean)^2 / d)` with `d = sum (n_i - 1)`, divided by
+/// `c4(d + 1)` so that it is unbiased for normal data. Returns the estimate and `d`; `None` when `d` is 0 or `m` is 1.
+pub fn pooled_sd(x: &[f64], m: usize) -> Option<(f64, f64)> {
+    if m < 2 {
+        return None;
+    }
+    let (mut ss, mut d) = (0.0, 0usize);
+    for g in x.chunks(m) {
+        let mean = g.iter().sum::<f64>() / g.len() as f64;
+        ss += g.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        d += g.len() - 1;
+    }
+    if d == 0 {
+        return None;
+    }
+    let df = d as f64;
+    Some(((ss / df).sqrt() / c4(df + 1.0), df))
+}
+
+/// The unbiasing constant c4 of a standard deviation from `n` values: `sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`.
+pub fn c4(n: f64) -> f64 {
+    use statrs::function::gamma::ln_gamma;
+    (2.0 / (n - 1.0)).sqrt() * (ln_gamma(n / 2.0) - ln_gamma((n - 1.0) / 2.0)).exp()
+}
+
+/// The degrees of freedom of the within sigma of `n` values (T522): `nu` such that the estimate's relative variance is
+/// that of a sample standard deviation with `nu` degrees of freedom, `Var(s_hat) / sigma^2 = 1 / (2 nu)`. For `k`
+/// complete subgroups of `m` the ranges are independent: `nu = k d2^2 / (2 d3^2)` (Patnaik; about Duncan's
+/// `0.9 k (m - 1)`). For the moving ranges of two of `n` values (`r = n - 1` of them) neighbours share a value: the
+/// correlation of `|Z1|` and `|Z2|` for normals of correlation -1/2 is `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1)`, so
+/// `Var(MR bar) = d3^2 sigma^2 (r + 2 (r - 1) rho) / r^2` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
+/// `0.60 (n - 1)`). NaN when there is no range.
+pub fn within_df(n: usize, subgroup: usize) -> f64 {
+    let m = subgroup.max(2);
+    let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return f64::NAN };
+    let ratio = d2 * d2 / (2.0 * d3 * d3);
+    if subgroup == 1 {
+        let r = n.saturating_sub(1) as f64;
+        if r < 1.0 {
+            return f64::NAN;
+        }
+        let pi = std::f64::consts::PI;
+        let rho = (3f64.sqrt() / 2.0 + pi / 12.0 - 1.0) / (pi / 2.0 - 1.0);
+        r * r * ratio / (r + 2.0 * (r - 1.0) * rho)
+    } else {
+        let k = (n / subgroup) as f64;
+        if k < 1.0 { f64::NAN } else { k * ratio }
+    }
+}
+
+/// The chi-square interval `index * sqrt(chi2(p, nu) / nu)` at both ends.
+fn chi_interval(index: f64, nu: f64, confidence: f64) -> (f64, f64) {
+    let a = 1.0 - confidence;
+    match ChiSquared::new(nu) {
+        Ok(chi) if index.is_finite() => {
+            (index * (chi.inverse_cdf(a / 2.0) / nu).sqrt(), index * (chi.inverse_cdf(1.0 - a / 2.0) / nu).sqrt())
+        }
+        _ => (f64::NAN, f64::NAN),
+    }
+}
+
 /// The capability of the finite `values` (in row order) against the limits.
 pub fn capability(
     values: &[f64],
@@ -259,6 +515,7 @@ fn normal_capability(
     observed: Ppm,
     target: Option<f64>,
     confidence: f64,
+    within: WithinSigma,
 ) -> Result<Capability, CapabilityError> {
     let n = x.len();
     let mean = x.iter().sum::<f64>() / n as f64;
@@ -267,7 +524,10 @@ fn normal_capability(
         return Err(CapabilityError::NoSpread);
     }
     let (lo, hi) = (lsl.unwrap_or(f64::NAN), usl.unwrap_or(f64::NAN));
-    let sd_within = within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?;
+    let (sd_within, pooled_df) = match within {
+        WithinSigma::Ranges => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
+        WithinSigma::Pooled => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
+    };
     if sd_within <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }
@@ -283,6 +543,24 @@ fn normal_capability(
     };
     let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
     let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
+    // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
+    let within_df = if within == WithinSigma::Pooled { pooled_df } else { within_df(n, subgroup) };
+    let cp_ci = chi_interval(cp, within_df, confidence);
+    let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
+        let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
+            * (1.0 / (9.0 * n as f64) + cpk * cpk / (2.0 * within_df)).sqrt();
+        (cpk - half, cpk + half)
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let cpm_ci = match target {
+        Some(t) if cpm.is_finite() => {
+            let d2 = ((mean - t) / sd_overall).powi(2);
+            let nu = n as f64 * (1.0 + d2).powi(2) / (1.0 + 2.0 * d2);
+            chi_interval(cpm, nu, confidence)
+        }
+        _ => (f64::NAN, f64::NAN),
+    };
     Ok(Capability {
         n,
         mean,
@@ -302,8 +580,13 @@ fn normal_capability(
         expected_within: tails(sd_within),
         cpm,
         lambda: f64::NAN,
+        johnson: None,
         pp_ci,
         ppk_ci,
+        within_df,
+        cp_ci,
+        cpk_ci,
+        cpm_ci,
     })
 }
 
@@ -337,6 +620,7 @@ pub fn capability_with(
 ) -> Result<Capability, CapabilityError> {
     let target = options.target.filter(|t| t.is_finite());
     let confidence = options.confidence;
+    let within = options.within;
     if !(confidence > 0.0 && confidence < 1.0) {
         return Err(CapabilityError::BadConfidence);
     }
@@ -373,7 +657,7 @@ pub fn capability_with(
     match model {
         CapModel::Normal => {
             let both = lsl.and(usl).and(target);
-            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence)
+            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence, within)
         }
         CapModel::BoxCox => {
             if x.iter().any(|v| *v <= 0.0) {
@@ -388,9 +672,25 @@ pub fn capability_with(
             let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence)?;
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
             c.params.push(lambda);
             c.lambda = lambda;
+            Ok(c)
+        }
+        CapModel::Johnson => {
+            let fit = johnson_fit(&x).ok_or(CapabilityError::NoJohnson)?;
+            let t = |v: f64| Some(fit.transform(v)).filter(|y| y.is_finite());
+            let y: Vec<f64> = x.iter().map(|v| fit.transform(*v)).collect();
+            let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
+            let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
+            let code = match fit.family {
+                JohnsonFamily::Bounded => 0.0,
+                JohnsonFamily::Lognormal => 1.0,
+                JohnsonFamily::Unbounded => 2.0,
+            };
+            c.params.extend([code, fit.gamma, fit.eta, fit.epsilon, fit.lambda]);
+            c.johnson = Some(fit);
             Ok(c)
         }
         CapModel::Lognormal | CapModel::Weibull => {
@@ -423,8 +723,13 @@ pub fn capability_with(
                 expected_within: nan_ppm,
                 cpm: f64::NAN,
                 lambda: f64::NAN,
+                johnson: None,
                 pp_ci: (f64::NAN, f64::NAN),
                 ppk_ci: (f64::NAN, f64::NAN),
+                within_df: f64::NAN,
+                cp_ci: (f64::NAN, f64::NAN),
+                cpk_ci: (f64::NAN, f64::NAN),
+                cpm_ci: (f64::NAN, f64::NAN),
             })
         }
     }
@@ -509,6 +814,45 @@ mod tests {
         assert_eq!(
             capability_with(&x, None, Some(20.0), 1, CapModel::Normal, bad),
             Err(CapabilityError::BadConfidence)
+        );
+    }
+
+    /// Uniforms from the generator the reference scripts use.
+    fn uniforms(n: usize, seed: u64) -> Vec<f64> {
+        let mut s = seed;
+        (0..n)
+            .map(|_| {
+                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((s >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_johnson_transformation_makes_skewed_and_bounded_data_normal() {
+        let nrm = normal();
+        // Lognormal, a bounded (squared uniform) and a heavy-tailed sample.
+        let logn: Vec<f64> = uniforms(150, 3).iter().map(|u| (0.6 * nrm.inverse_cdf(*u)).exp()).collect();
+        let bounded: Vec<f64> = uniforms(150, 5).iter().map(|u| u * u).collect();
+        let heavy: Vec<f64> = uniforms(150, 7).iter().map(|u| (2.0 * nrm.inverse_cdf(*u)).sinh()).collect();
+        for (name, x) in [("lognormal", &logn), ("bounded", &bounded), ("heavy", &heavy)] {
+            let before = crate::normality::anderson_darling(x).unwrap().p;
+            let fit = johnson_fit(x).unwrap();
+            assert!(fit.ad_p > 0.2 && fit.ad_p > before, "{name}: {fit:?} (before {before})");
+            // The transformation keeps the order of the values.
+            let mut s = x.clone();
+            s.sort_by(f64::total_cmp);
+            let y: Vec<f64> = s.iter().map(|v| fit.transform(*v)).collect();
+            assert!(y.windows(2).all(|w| w[1] >= w[0]), "{name}: increasing");
+        }
+        assert_eq!(johnson_fit(&heavy).unwrap().family, JohnsonFamily::Unbounded, "a sinh-normal sample is SU");
+        assert_eq!(johnson_fit(&bounded).unwrap().family, JohnsonFamily::Bounded, "a bounded sample is SB");
+        // Capability on the Johnson scale: a limit beyond the SB range is left out.
+        let c = capability(&bounded, Some(-1.0), Some(0.9), 1, CapModel::Johnson).unwrap();
+        assert!(c.ppl.is_nan() && c.ppk == c.ppu && c.johnson.is_some(), "{c:?}");
+        assert_eq!(
+            capability(&[1.0, 2.0, 3.0], Some(0.0), None, 1, CapModel::Johnson),
+            Err(CapabilityError::NoJohnson)
         );
     }
 

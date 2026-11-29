@@ -69,14 +69,22 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
             }
             (plot, "anova")
         }
-        AnalyzeTool::Ttest { plot, test, .. } => {
-            if plot.comparison_plot.is_some() && *test != TTestKindArg::TwoSample {
-                bail!("--comparison-plot is made for the two-sample t-test (--test two-sample)");
+        // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
+        AnalyzeTool::Ttest { plot, .. } => (plot, "t-test"),
+        AnalyzeTool::Anova2 { plot, comparison, no_interaction, .. } => {
+            if plot.comparison_plot.is_some() && comparison_of(*comparison).is_none() {
+                bail!("--comparison-plot needs a means comparison: choose --comparison other than none");
             }
-            (plot, "t-test")
+            if plot.factor == ComparisonFactorArg::Cells && *no_interaction {
+                bail!("--factor cells needs the interaction (leave out --no-interaction)");
+            }
+            (plot, "two-way ANOVA")
         }
         _ => return Ok(None),
     };
+    if plot.factor != ComparisonFactorArg::A && !matches!(tool, AnalyzeTool::Anova2 { .. }) {
+        bail!("--factor chooses a factor of the two-way ANOVA (anova2)");
+    }
     let Some(path) = &plot.comparison_plot else { return Ok(None) };
     if !(plot.threshold > 0.0 && plot.threshold <= 1.0) {
         bail!("--threshold must lie between 0 and 1, not {}", plot.threshold);
@@ -105,6 +113,11 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
         threshold: plot.threshold,
         alpha: 0.05,
         pairs: Vec::new(),
+        factor: match plot.factor {
+            ComparisonFactorArg::A => 0,
+            ComparisonFactorArg::B => 1,
+            ComparisonFactorArg::Cells => 2,
+        },
     };
     Ok(Some(crate::analyze::ComparisonPlotRequest { path: path.clone(), options }))
 }
@@ -978,7 +991,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Power { .. } | AnalyzeTool::Acceptance { .. } => {
             unreachable!("handled before the data file is read")
         }
-        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha } => {
+        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha, .. } => {
             no_x_range(&target, "the two-way ANOVA")?;
             let layout = if raw {
                 if levels_a.len() != target.y.len() || levels_b.len() != target.y.len() {
@@ -1317,22 +1330,103 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::QpcrCurve { target, no_graph } => {
             (target, Job::Tool(Tool::QpcrCurve(analysis::QpcrCurveSpec { graph: !no_graph })))
         }
-        AnalyzeTool::Cox { target, censor, confidence, no_graph } => (
+        AnalyzeTool::Cox {
             target,
-            Job::Tool(Tool::Cox(analysis::CoxSpec { censor, confidence: confidence / 100.0, graph: !no_graph })),
-        ),
-        AnalyzeTool::Lifereg { target, distribution, censor, frequency } => {
+            censor,
+            confidence,
+            ties,
+            strata,
+            at,
+            residuals,
+            ph_test,
+            ph_transform,
+            frequency,
+            no_graph,
+            reference,
+        } => {
+            let efron = match ties.to_ascii_lowercase().as_str() {
+                "breslow" => false,
+                "efron" => true,
+                other => bail!("--ties takes breslow or efron, not {other:?}"),
+            };
+            (
+                target,
+                Job::Tool(Tool::Cox(analysis::CoxSpec {
+                    censor,
+                    confidence: confidence / 100.0,
+                    graph: !no_graph,
+                    frequency,
+                    efron,
+                    strata,
+                    at,
+                    residuals,
+                    ph_test,
+                    ph_transform: match ph_transform.as_str() {
+                        "km" => analysis::PhTransform::Km,
+                        "identity" => analysis::PhTransform::Identity,
+                        "log" => analysis::PhTransform::Log,
+                        _ => analysis::PhTransform::Rank,
+                    },
+                    reference,
+                })),
+            )
+        }
+        AnalyzeTool::Lifereg {
+            target,
+            distribution,
+            censor,
+            frequency,
+            percentiles,
+            at,
+            also_at,
+            graph,
+            confidence,
+            windows,
+            reference,
+        } => {
+            let mut more = Vec::new();
+            for text in &also_at {
+                let v: Vec<f64> = text
+                    .split(',')
+                    .map(|t| {
+                        t.trim()
+                            .parse::<f64>()
+                            .map_err(|_| anyhow::anyhow!("--also-at: '{}' is not a number", t.trim()))
+                    })
+                    .collect::<Result<_, _>>()?;
+                more.push(v);
+            }
             let dist = match distribution.to_ascii_lowercase().as_str() {
                 "weibull" => analysis::LifeDist::Weibull,
                 "lognormal" => analysis::LifeDist::Lognormal,
                 "exponential" => analysis::LifeDist::Exponential,
                 other => bail!("--distribution takes weibull, lognormal or exponential, not {other:?}"),
             };
-            (target, Job::Tool(Tool::LifeRegression(analysis::LifeRegressionSpec { dist, censor, frequency })))
+            (
+                target,
+                Job::Tool(Tool::LifeRegression(analysis::LifeRegressionSpec {
+                    dist,
+                    censor,
+                    frequency,
+                    percentiles: percentiles.iter().map(|p| p / 100.0).collect(),
+                    at,
+                    also_at: more,
+                    graph,
+                    confidence: confidence / 100.0,
+                    windows,
+                    reference,
+                })),
+            )
         }
-        AnalyzeTool::Turnbull { target, no_graph, frequency } => {
-            (target, Job::Tool(Tool::Turnbull(analysis::TurnbullSpec { graph: !no_graph, frequency })))
-        }
+        AnalyzeTool::Turnbull { target, no_graph, frequency, confidence, band } => (
+            target,
+            Job::Tool(Tool::Turnbull(analysis::TurnbullSpec {
+                graph: !no_graph,
+                frequency,
+                confidence: confidence / 100.0,
+                band,
+            })),
+        ),
         AnalyzeTool::LifedistInterval { target, distribution, no_graph, frequency } => {
             let dist = match distribution.to_ascii_lowercase().as_str() {
                 "weibull" => analysis::LifeDist::Weibull,
@@ -1370,13 +1464,33 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graph: !no_graph,
             })),
         ),
-        AnalyzeTool::Capability { target, lsl, usl, subgroup, model, lambda, cpm_target, confidence, no_graph } => {
+        AnalyzeTool::Capability {
+            target,
+            lsl,
+            usl,
+            subgroup,
+            within,
+            model,
+            lambda,
+            cpm_target,
+            confidence,
+            no_graph,
+        } => {
+            let within = match within.to_ascii_lowercase().as_str() {
+                "ranges" | "range" | "rbar" => analysis::WithinSigma::Ranges,
+                "pooled" => analysis::WithinSigma::Pooled,
+                other => bail!("--within takes ranges or pooled, not {other:?}"),
+            };
+            if within == analysis::WithinSigma::Pooled && subgroup < 2 {
+                bail!("--within pooled needs --subgroup 2 or more");
+            }
             let model = match model.to_ascii_lowercase().as_str() {
                 "normal" => analysis::CapModel::Normal,
                 "lognormal" => analysis::CapModel::Lognormal,
                 "weibull" => analysis::CapModel::Weibull,
                 "boxcox" | "box-cox" => analysis::CapModel::BoxCox,
-                other => bail!("--model takes normal, lognormal, weibull or boxcox, not {other:?}"),
+                "johnson" => analysis::CapModel::Johnson,
+                other => bail!("--model takes normal, lognormal, weibull, boxcox or johnson, not {other:?}"),
             };
             if lambda.is_some() && model != analysis::CapModel::BoxCox {
                 bail!("--lambda goes with --model boxcox");
@@ -1392,6 +1506,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     lambda,
                     target: cpm_target,
                     confidence: confidence / 100.0,
+                    within,
                 })),
             )
         }
@@ -1423,10 +1538,33 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::MonteCarlo { target, inputs, formula, samples, seed, lsl, usl } => {
+        AnalyzeTool::MonteCarlo {
+            target,
+            inputs,
+            formula,
+            samples,
+            seed,
+            lsl,
+            usl,
+            optimize,
+            aim,
+            correlations,
+            no_graph,
+        } => {
             let mut parsed = Vec::new();
             for text in &inputs {
                 parsed.push(analysis::parse_monte_carlo_input(text).map_err(anyhow::Error::msg)?);
+            }
+            let mut controls = Vec::new();
+            for text in &optimize {
+                controls.extend(analysis::parse_monte_carlo_controls(text).map_err(anyhow::Error::msg)?);
+            }
+            let names: Vec<&str> = parsed.iter().map(|(n, _)| n.as_str()).collect();
+            let mut pairs = Vec::new();
+            for text in &correlations {
+                for (i, j, r) in analysis::parse_monte_carlo_correlations(text, &names).map_err(anyhow::Error::msg)? {
+                    pairs.push((names[i].to_string(), names[j].to_string(), r));
+                }
             }
             (
                 target,
@@ -1437,6 +1575,10 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     seed,
                     lsl,
                     usl,
+                    optimize: controls,
+                    goal: aim.map_or(analysis::McGoal::Capability, analysis::McGoal::Target),
+                    correlations: pairs,
+                    graph: !no_graph,
                 })),
             )
         }
@@ -1526,7 +1668,24 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Arima { target, p, d, q, no_constant, horizon, confidence, no_graph } => (
+        AnalyzeTool::Arima {
+            target,
+            p,
+            d,
+            q,
+            no_constant,
+            horizon,
+            confidence,
+            auto,
+            max_p,
+            max_q,
+            sp,
+            sd,
+            sq,
+            period,
+            method,
+            no_graph,
+        } => (
             target,
             Job::Tool(Tool::Arima(analysis::ArimaSpec {
                 p,
@@ -1536,15 +1695,19 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 horizon,
                 confidence: confidence / 100.0,
                 graph: !no_graph,
+                auto: auto.then_some((max_p, max_q)),
+                seasonal: analysis::ArimaSeasonal { p: sp, d: sd, q: sq, period },
+                method: if method == "ml" { analysis::ArimaMethod::Ml } else { analysis::ArimaMethod::Css },
             })),
         ),
-        AnalyzeTool::Forecast { target, model, period, constants, horizon, no_graph } => {
+        AnalyzeTool::Forecast { target, model, period, constants, horizon, damped, phi, confidence, no_graph } => {
+            let auto = model.eq_ignore_ascii_case("auto");
             let model = match model.to_ascii_lowercase().as_str() {
                 "simple" => analysis::SmoothModel::Simple,
-                "holt" => analysis::SmoothModel::Holt,
+                "holt" | "auto" => analysis::SmoothModel::Holt,
                 "additive" => analysis::SmoothModel::WintersAdditive,
                 "multiplicative" => analysis::SmoothModel::WintersMultiplicative,
-                other => bail!("--model takes simple, holt, additive or multiplicative, not {other:?}"),
+                other => bail!("--model takes simple, holt, additive, multiplicative or auto, not {other:?}"),
             };
             let constants = match constants {
                 None => None,
@@ -1570,10 +1733,17 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     constants,
                     horizon,
                     graph: !no_graph,
+                    damping: match (damped, phi) {
+                        (_, Some(p)) => analysis::Damping::Given(p),
+                        (true, None) => analysis::Damping::Fitted,
+                        (false, None) => analysis::Damping::None,
+                    },
+                    confidence: confidence / 100.0,
+                    auto,
                 })),
             )
         }
-        AnalyzeTool::Stationarity { target, adf_terms, adf_lags, kpss_null, kpss_lags } => {
+        AnalyzeTool::Stationarity { target, adf_terms, adf_lags, kpss_null, kpss_lags, kpss_auto } => {
             let adf_terms = match adf_terms.to_ascii_lowercase().as_str() {
                 "constant" => analysis::AdfTerms::Constant,
                 "trend" => analysis::AdfTerms::Trend,
@@ -1587,16 +1757,23 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (
                 target,
-                Job::Tool(Tool::Stationarity(analysis::StationaritySpec { adf_terms, adf_lags, kpss_null, kpss_lags })),
+                Job::Tool(Tool::Stationarity(analysis::StationaritySpec {
+                    adf_terms,
+                    adf_lags,
+                    kpss_null,
+                    kpss_lags,
+                    kpss_auto,
+                })),
             )
         }
-        AnalyzeTool::Decompose { target, period, model, no_graph } => {
+        AnalyzeTool::Decompose { target, period, model, stl, stl_seasonal, robust, no_graph } => {
             let model = match model.to_ascii_lowercase().as_str() {
                 "additive" => analysis::DecomposeModel::Additive,
                 "multiplicative" => analysis::DecomposeModel::Multiplicative,
                 other => bail!("--model takes additive or multiplicative, not {other:?}"),
             };
-            (target, Job::Tool(Tool::Decompose(analysis::DecomposeSpec { period, model, graph: !no_graph })))
+            let stl = stl.then_some(analysis::StlOptions { seasonal: stl_seasonal, robust });
+            (target, Job::Tool(Tool::Decompose(analysis::DecomposeSpec { period, model, graph: !no_graph, stl })))
         }
         AnalyzeTool::Acf { target, lags, confidence, no_graph } => (
             target,
@@ -1606,9 +1783,16 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graph: !no_graph,
             })),
         ),
-        AnalyzeTool::Manhattan { target, threshold, no_graph } => {
-            (target, Job::Tool(Tool::Manhattan(analysis::ManhattanSpec { threshold, graph: !no_graph })))
-        }
+        AnalyzeTool::Manhattan { target, threshold, palette, gap, label_hits, no_graph } => (
+            target,
+            Job::Tool(Tool::Manhattan(analysis::ManhattanSpec {
+                threshold,
+                graph: !no_graph,
+                alternate: !palette,
+                gap_percent: gap,
+                label_hits,
+            })),
+        ),
         AnalyzeTool::Timepivot { target, period, stat, every, fiscal_start, by } => {
             let by = match by.as_deref().map(|b| b.trim().to_ascii_lowercase()) {
                 None => None,
@@ -1641,13 +1825,22 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             };
             (target, Job::Tool(Tool::TimePivot(analysis::TimePivotSpec { period, stat, every, fiscal_start, by })))
         }
-        AnalyzeTool::Binscatter { target, bins, equal_width, no_graph } => {
+        AnalyzeTool::Binscatter { target, bins, equal_width, width, error, fit, no_graph } => {
             if bins == 0 {
                 bail!("--bins must be at least 1");
             }
-            let rule =
-                if equal_width { analysis::BinRule::EqualWidth(bins) } else { analysis::BinRule::EqualCount(bins) };
-            (target, Job::Tool(Tool::BinScatter(analysis::BinScatterSpec { rule, graph: !no_graph })))
+            let rule = match width {
+                Some(w) => analysis::BinRule::Width(w),
+                None if equal_width => analysis::BinRule::EqualWidth(bins),
+                None => analysis::BinRule::EqualCount(bins),
+            };
+            let error = match error.as_str() {
+                "sd" => analysis::BinError::Sd,
+                "se" => analysis::BinError::Se,
+                "ci" => analysis::BinError::Ci95,
+                _ => analysis::BinError::None,
+            };
+            (target, Job::Tool(Tool::BinScatter(analysis::BinScatterSpec { rule, graph: !no_graph, error, fit })))
         }
         AnalyzeTool::Changepoint { target, change, penalty, min_segment, no_graph } => {
             let kind = match change.trim().to_ascii_lowercase().as_str() {
@@ -1676,9 +1869,18 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Quantreg { target, quantiles, no_intercept, no_graph } => (
+        AnalyzeTool::Quantreg { target, quantiles, no_intercept, no_graph, se } => (
             target,
-            Job::Tool(Tool::QuantReg(analysis::QuantRegSpec { quantiles, intercept: !no_intercept, graph: !no_graph })),
+            Job::Tool(Tool::QuantReg(analysis::QuantRegSpec {
+                quantiles,
+                intercept: !no_intercept,
+                graph: !no_graph,
+                se: match se.as_str() {
+                    "iid" => Some(analysis::QuantRegSe::Iid),
+                    "none" => None,
+                    _ => Some(analysis::QuantRegSe::Robust),
+                },
+            })),
         ),
         AnalyzeTool::Kmeans { target, clusters, max_passes, no_anova, no_membership, no_graph } => (
             target,
@@ -1701,6 +1903,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             breslow,
             tarone_ware,
             band,
+            frequency,
             no_graph,
         } => (
             target,
@@ -1714,6 +1917,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 tarone_ware,
                 curve: !no_graph,
                 band,
+                frequency,
             })),
         ),
         AnalyzeTool::GraphSummary { target, groups, level, arrangement } => {
@@ -1760,7 +1964,23 @@ fn whole_sheet_only(target: &TargetArgs, tool: &str) -> Result<()> {
 
 /// The power tool's request (`analyze power`) and where `--export` writes the table. Needs no data.
 pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf>)> {
-    let AnalyzeTool::Power { test, sizes, powers, mean1, mean2, sd, levels, css, alpha, one_sided, export } = a else {
+    let AnalyzeTool::Power {
+        test,
+        sizes,
+        powers,
+        mean1,
+        mean2,
+        sd,
+        levels,
+        css,
+        alpha,
+        one_sided,
+        ratio,
+        pooled,
+        exact,
+        export,
+    } = a
+    else {
         unreachable!("called for the power tool only");
     };
     if sizes.is_empty() == powers.is_empty() {
@@ -1789,6 +2009,9 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
         sd,
         levels,
         css,
+        ratio,
+        pooled,
+        exact,
     };
     Ok((spec, export))
 }

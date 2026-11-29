@@ -711,7 +711,17 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   data length. With no explicit count, sheets use automatic spare rows.
   The grid includes any data extending beyond the allocation. Row and
   column reductions use the existing deletion paths.
-  Project saves preserve the allocation.
+  Project saves preserve the allocation. Optional `view.auto_add_rows`
+  controls whether a larger viewport increases the allocation. New
+  sheets start automatic, and older explicit counts stay fixed until
+  Auto Add Rows is selected. Automatic viewport growth is a view
+  adjustment and leaves the data and undo history intact.
+- **Fit Sheet to Window (T59).** The worksheet stores the Miscellaneous
+  switch and the last fitted body row height and column width. The grid
+  gives displayed rows and columns equal shares of the space left by the
+  headers and labels. Turning Fit off keeps those sizes. Subsequent
+  explicit Size measurements replace them, and the worksheet image and
+  PDF paths use the saved sizes.
 - **Header measurements (T59).** Sparse `view.header_measurements`
   stores the worksheet's explicit column heading height and row heading
   width in grid percentages. Automatic measurements use the worksheet's
@@ -1213,6 +1223,13 @@ replaced by the plots' names, and text labels by their text. Clicking a hit brin
 its sheet, with the column selected); the window stays open and keeps its settings for the session.
 Double-clicking a hit in Origin was not measured.
 
+The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
+Sheaf's **Notes** switch searches window short names, long names and comments. **Notes Content**
+searches Notes window bodies, cell notes and sticky notes. Each matching cell note has its own range
+with the cell address, such as `[Book1]Sheet1!B3`. Activating it opens the worksheet and selects the
+cell when visible. Both switches start checked and respect Within. The documented content scope
+includes Notes windows and cell notes. [OriginLab's Find guide](https://docs.originlab.com/origin-help/finding-project/)
+
 The archived Origin 2016 Select Metadata capture has Sheet > Comments checked by default, as also
 documented under Sheet metadata in [Finding in Origin Project](https://docs.originlab.com/origin-help/finding-project/).
 Sheaf searches the full saved worksheet comment by default. Select... can turn Comments off while
@@ -1296,6 +1313,16 @@ implements the two file types documented by [Origin's expWks reference](https://
 Remaining export types are AI, CGM, DXF and WMF. Multi-sheet export and size,
 depth, quality, compression and overwrite controls are also open.
 
+### 13k.3 Export area (2026-11-29)
+
+**Export Area** starts at **Whole**. **Selection** exports the data cells selected when the
+dialog opened. The image shows the visible cells in worksheet order, including nonadjacent
+column selections, with their source formatting. Both areas support the same raster and
+vector formats. Origin documents Whole, Selection and Visible. Sheaf's selection layout uses
+the existing worksheet print metrics. Visible area and the effect of Origin's
+Begin/End settings remain open.
+[OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
+
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 
 File > Import > Re-Import Directly (Ctrl+4) and Re-Import... (workbook File menu; a graph's has none) are
@@ -1307,13 +1334,18 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - The book kept its three columns: the file's fourth column was **not** added.
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
-Sheaf (`Project::replace_book_data`, app `reimport_book`): the book's source file (`Workbook::source`,
-importer ascii, chi or excel) is read again with that importer's default options (Origin reuses the
-import settings; Sheaf does not store them yet) and each column takes the new values and the labels the
-file gives, keeping its id, so graphs keep plotting it; extra columns of the file are reported and not
-added; a column the file no longer has is emptied (not measured). One undo step ("Re-import"). Re-Import...
-picks a file (starting at the source) and reads it the same way. A book made in Sheaf or opened from a
-project has no source and the items are refused. Not done: the stored import options, Selected Range Only.
+Sheaf replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
+continue to use them. The status line reports extra file columns and existing columns emptied when
+the file grows narrower. The whole operation is one undo step ("Re-import").
+
+Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
+the workbook source in `.sheaf`. Re-Import Directly and Auto Refresh reuse them, and older sources
+use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
+same settings to the chosen file. Origin documents reuse of saved options and an option-editing
+dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
+
+Both commands require an imported source. Editing the reader settings during Re-Import... and
+Selected Range Only for structure-only imports remain open.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 
@@ -1337,9 +1369,14 @@ Sheaf: `Project::view_windows` (saved in `.sheaf`, one undo step to change) with
 Folder (default) and Active Folder and Subfolders (the third as the inventory names it; Origin's root
 menu showed two). The workspace draws only the shown windows and the Window menu lists only them; when
 the folder changes and the active window is not shown, the folder's most recent window comes forward.
-Window > Folders lists the folders as Origin. A folder's Properties... edits its Name (not the root's) and
-Comments (`Folder::comments`) and shows Type, Contains and Location, one undo step. Not done: the main
-title's folder path, Size/Created/Modified, Previous/Next, User Tree, Restricted in Viewer.
+Window > Folders lists the folders as Origin. The main window title adds the active subfolder path
+after the project name and unsaved marker, such as ` - /Sub/`. Nested paths include each ancestor
+below the root. Selecting the root removes the folder suffix. The title updates when a folder is
+selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorials/origin-gui/)
+
+A folder's Properties... edits its Name (not the root's) and Comments (`Folder::comments`) and
+shows Type, Contains and Location, one undo step. Size/Created/Modified, Previous/Next, User Tree
+and Restricted in Viewer remain open.
 
 ## 13n. Pivot Table (T124, 2026-11-17; measured against Origin 2016 in T276, 2026-11-21)
 
@@ -1497,6 +1534,147 @@ name) puts the new column right after that column in each sheet that has one; ot
 T418: "Only the ticked sheets" lists every sheet of every workbook ("Book1 / Sheet1"), starting with this workbook's
 sheets ticked; OK adds the column to the ticked ones only (`AcrossScope::Sheets`), in book and sheet order. With none
 ticked the window says there are no sheets to add the column to.
+
+## 13r. Column > Flash Fill (T430, 2026-11-24; Origin 2026's Flash Fill and Smart Formula, Sheaf's own, not measured)
+
+Origin 2026 infers a text rule from an example, previews it, and fills static values or keeps a calculation. Origin
+2016 has no Flash Fill.
+
+- **Examples and sources:** the column's non-empty cells are the examples; the sources are the columns to its left
+  that hold any text or number, read as text: a number as its digits, a date or time as the sheet shows it in its
+  column's format (T493; before, a date was read as its day number).
+- **Rules:** a rule joins pieces: fixed text, a whole source cell, a word of one (a run of letters and digits,
+  counted from the start or the end) or its first or last one to four characters (T468: `Jo` of `John`, `17` of
+  `2017`, written `left(token(...), n)` and `right(token(...), n)`), each as is, upper case or lower case. One rule
+  must build every example. The search tries longer pieces first, then prefers a cell to a word, a word to an
+  initial and an initial to fixed text, and a word counted from the nearer end (from the start when equal). So
+  `John Smith` -> `Smith, J.` gives `token(col(A)$, -1) + ", " + left(token(col(A)$, 1), 1) + "."` and
+  `Mary Ann Lee` gives `Lee, M.`; a second example settles a choice (`a b` -> `b` with `c d e` -> `d` is word 2).
+  The search gives up after 2000 steps; then, as when nothing fits, the message asks for another example.
+- **Arithmetic** (T521): when every example is a number, an arithmetic rule of the sources whose cells (in the example
+  rows) are all numbers may build them instead: for each pair of such sources in column order their sum, difference
+  (either way), product, ratio (either way) and mean, the first that fits; then, with two examples or more,
+  `a * x + b` of each source through the first two examples with different x (a and b written to 12 significant
+  digits; not a constant and not a copy). A result fits when it equals the example (to 1e-9 relative), or, when some
+  example is typed with decimals, once rounded half away from zero to the most decimals typed (`1` and `3` typed as
+  `0.33` is `round(col(A) / col(B), 2)`); whole-number examples are never rounded (`5` and `2` typed as `2` is not the
+  ratio). A text rule made of source pieces alone (no fixed text) still wins (`7` from a cell holding 7 is a copy,
+  `col(A)$`); a text rule that needs fixed text gives way to an arithmetic rule that fits (`2` and `3` typed as `5` is
+  `col(A) + col(B)`, not the fixed text `5`). One example of one source (`2` -> `4`) gives no arithmetic rule. The
+  formula is a number formula (`col(A) + col(B)`, `(col(A) + col(B)) / 2`, `1.8 * col(A) + 32`, `col(A) - 1.5`), the
+  values are written without binary noise (12 significant digits: `98.6`, not `98.60000000000001`), and a row whose
+  source is not a number stays empty.
+- **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
+  `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
+  the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
+  result reads as a number (a date or time in a date column) as if typed into it (T493: `2017` from `run 2017 a`
+  stays a number, `1999-12-31` stays a date); a Text & Numeric column takes each result as typed; otherwise the
+  column becomes text. Keep Formula sets the formula as the
+  column's formula, recalculated automatically (Set Column Values' Auto). Either is one undo step ("Flash Fill");
+  Cancel and Esc change nothing.
+- **Not done:** arithmetic on dates, of three or more columns, or mixed with text pieces; substrings that are not the
+  first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and a
+  number result in Keep Formula for a text rule (the formula gives text).
+
+## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Sheaf's own, not measured)
+
+Origin 2025b added a Project Browser that searches a project-wide list of sheets, columns, graphs and folders,
+previews matches and edits the metadata of several at once. Origin 2016 has none.
+
+- **The list:** every workbook, then its sheets, each followed by its columns, in project order, then every graph.
+  Columns: a tick, Kind, Name (short name), Where (`[Book1]` for a sheet, `[Book1]Sheet1` for a column), Long
+  Name, Units, Comments (first line). At most 500 rows are drawn; the count above the list says how many match.
+- **Search and Show:** the search (ignoring case, as you type) keeps the rows where any of Name, Where, Long Name,
+  Units or Comments holds it (and Folder, T486); Show keeps one kind (All, Book, Sheet, Column, Graph, Matrix, Matrix Sheet). Tick All Shown ticks the rows
+  the list shows; Clear Ticks unticks every row.
+- **Preview and Go To:** clicking a name makes it the previewed item: a column's row count and first 5 values, a
+  sheet's columns and rows, a book's sheets, a graph's layers and plots. Go To, or a double click on a name, opens
+  the item as a Find in Project hit does (its folder, window, sheet and column); the browser stays open.
+- **Set:** Set [Long Name | Units | Comments] to [text], Apply to n Ticked: n counts the ticked items that have the
+  field (columns have all three, sheets a Long Name and Comments, books and graphs a Long Name). One undo step,
+  "Set Units" etc.
+- **Sorting (T466):** a click on a column header sorts the list by that column, ignoring case and keeping project
+  order among equal entries (a triangle marks it); a second click reverses it.
+- **Editing in place (T466):** a double click on a Long Name, Units or Comments cell of an item that has the field
+  opens a text box with the whole text; Enter writes it (one undo step, "Set Units" etc.), leaving the box otherwise
+  changes nothing.
+- **Folders and matrices (T486, 2026-11-26):** a Folder column after Where gives the project folder of the item's
+  window (`Raw/Day 2`; empty in the root folder), searched like the others and sortable. Every matrix book follows the
+  graphs, each followed by its sheets (`[MBook1]` in Where); Show has Matrix and Matrix Sheet. A matrix book has a Long
+  Name; a matrix sheet's Long Name, Units and Comments are those of its values (the Z labels), so they are set and
+  edited like a column's. The preview says a matrix book's sheets and a sheet's rows x columns; Go To opens the book.
+- **Not done:** other metadata, and a picture preview of a graph.
+
+## 13t. File > Import > Auto Refresh (T442, 2026-11-25; Origin 2019b Data Connectors / 2026 periodic refresh, Sheaf's own, not measured)
+
+Origin keeps a linked source in a workbook and reloads it on a configurable, pausable timer. Origin 2016 has only
+Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
+
+- **The window "Auto Refresh"** (File > Import, on an imported workbook, below Re-Import...): the source file; Check
+  every [N] seconds (5 to 86400; 60 for a book without a refresh); Only when the file has changed (on); Paused (off);
+  OK, Stop Refreshing (when the book refreshes), Cancel. OK and Stop Refreshing are one undo step ("Auto Refresh").
+  A book that was not imported is refused (the command is greyed, as Re-Import is).
+- **The timer:** each refreshing, unpaused book is checked N seconds after the setting is made or the window opens,
+  then every N seconds. With "only when changed" the file is read again only when its modification time differs
+  from the last read; otherwise every time. A read is Re-Import Directly (values replaced, labels kept, graphs
+  follow) and one "Re-import" undo step; the status line says what was read.
+- **Failure:** a file that cannot be read pauses the book's refresh (an "Auto Refresh" step) with a message, so a
+  missing file is not tried again until the user unpauses it.
+- **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.sheaf` file; the timer runs while the
+  project is open.
+
+## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
+
+Origin 2019 calculates individual cells alongside column formulas and Origin 2021 edits their expressions in a
+Formula Bar. Origin 2016 has neither.
+
+- **Entering:** a cell typed (or set from the Formula Bar) as `=` and an expression keeps a cell formula; the
+  expression is checked first, and one that cannot be read is refused with a message (the cell keeps what it had).
+  It is one undo step, "Cell Formula". A cell link on the cell ends (T211).
+- **The expression:** a column formula (expression-language.md) in which a spreadsheet reference names a cell:
+  `B3` is column B (short name, capital letters) row 3, `A1:A5` rows 1 to 5 of A, `Sheet2!B3` a cell of another
+  sheet of the workbook. A reference needs the sheet to have that column, is not inside quotes and is not followed by
+  `(` (so `LOG10(x)` stays a call). `sum(...)` is the total of its range, as in a spreadsheet (`total`; in column
+  formulas `sum` is Origin's running sum). The value is the first row's result of the formula read in the cell's
+  sheet; a text result makes a text cell.
+- **Recalculation:** inside every edit's undo step, right after the cell links, every cell formula of the project is
+  worked out again; formulas that read formula cells settle in up to ten passes. A formula that fails leaves its cell
+  empty.
+- **Typing over:** typing a value into a formula cell drops the formula; the value typed stays.
+- **`$` and Fill Down (T455):** `$A$1`, `A$1` and `$A1` name the same cell as `A1` (a `$` after `)`, before
+  anything but a capital letter or digit, or in quotes is not a marker, so `col(A)$` and `$(...)` keep their
+  meaning). The Formula Bar has Fill Down when the current cell has a formula: the formula goes to every cell below
+  it down to the sheet's last row with data, each copy's row numbers moved by its distance except those with `$`
+  before the row (`A1*$A$1` in row 1 becomes `A3*$A$1` in row 3); a reference to a column the sheet does not have
+  is left as typed. One undo step, "Fill Down".
+- **The Formula Bar:** View > Formula Bar (on a workbook) shows or hides it for every workbook; it is off to start
+  with (Sheaf's choice, so the grid keeps its place). It is a strip above each workbook's grid (below its sticky
+  notes): the current cell's name (`B1`, when exactly one cell is selected), `fx`, and a text box with `=` and the
+  cell's formula, or the cell as shown. Enter writes the text as if typed into the cell; leaving the box otherwise,
+  or Esc, changes nothing.
+- **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.sheaf` file.
+- **Moving rows (T462):** inserting, deleting and sorting rows move a formula cell with its row (as cell notes move);
+  a deleted row's formula goes with it.
+- **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
+  cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
+  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the
+  comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
+  INT and MOD keep Sheaf's meaning, truncation and the dividend's sign); one that cannot be read is pasted as its text,
+  as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
+  `=IF(A1>1, 2, 3)` pastes as one cell.
+  The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed
+  over does; all formulas are worked out once after the paste, so a pasted formula reads cells pasted with it. The
+  status line counts the cell formulas. Pasting takes the text as it is: references are not moved for where it lands.
+- **References follow rows (T491, as a spreadsheet does):** inserting or deleting rows of some columns (whole rows or
+  cells shifted) rewrites every formula of the sheet whose references name those columns of this sheet (plain `B3`
+  or `ThisSheet!B3`): a reference at or below the insertion moves down by the rows inserted, one below deleted rows
+  moves up; a range (`A2:A5`) grows when rows are inserted after its first row and up to its last, and shrinks by its
+  deleted rows; a reference to a deleted cell, or a range all of whose rows were deleted, becomes `#REF!`, so the
+  formula no longer runs and its cell is empty. `$` keeps its place in the text but does not hold the reference (it
+  only matters in Fill Down). Sorting rewrites no reference.
+- **Not done:** references from other sheets that follow this sheet's rows, references that follow moved columns,
+  filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
+  formulas in `.opj` files.
 
 ## 14. Suggested Rust data model (P0)
 

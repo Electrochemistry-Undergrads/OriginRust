@@ -5726,6 +5726,14 @@ fn find_in_project_files_lists_the_matching_projects_and_opens_one() {
     }
     settle(&mut h);
     click(&mut h, "Find All");
+    // T441: the search runs on its own thread; frames take its results in.
+    let start = std::time::Instant::now();
+    while h.state().find_files.as_ref().unwrap().running.is_some() {
+        assert!(start.elapsed() < std::time::Duration::from_secs(60), "the search ends");
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    settle(&mut h);
     let found: Vec<String> = h
         .state()
         .find_files
@@ -5742,6 +5750,11 @@ fn find_in_project_files_lists_the_matching_projects_and_opens_one() {
     assert!(h.state().find_files.is_none());
     let books: Vec<String> = project(&h).workbooks().map(|b| b.long_name.clone()).collect();
     assert_eq!(books, ["Cyclic voltammetry run"], "the found project is open");
+    // T449: the first hit is gone to: the book whose long name matched is the active window.
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    assert_eq!(h.state().active, Some(book));
+    assert!(h.state().status.contains("hit(s) for \"voltammetry\""), "{}", h.state().status);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -5914,7 +5927,8 @@ fn the_survival_menu_fits_a_cox_model() {
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - c.csv");
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Cox Proportional Hazards..."]);
-    assert!(h.state().analysis.is_some() && has_label(&h, "Hazard-ratio confidence"));
+    assert!(h.state().analysis.is_some() && has_label(&h, "Hazard-ratio confidence") && has_label(&h, "Tied times"));
+    assert!(has_label(&h, "Reference levels of text covariates"), "T524");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, hr) = result_column(&h, "Hazard ratio");
@@ -5938,12 +5952,18 @@ fn the_survival_menu_runs_a_life_data_regression() {
     show_window(&mut h, "Book1 - lr.csv");
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Life Data Regression..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Censoring value"));
+    assert!(has_label(&h, "Reference levels of text covariates"), "T524");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, coef) = result_column(&h, "Coefficient");
     assert!(sheet.starts_with("LifeReg"), "{sheet}");
     assert!((coef[1] + 0.8).abs() < 0.2, "the dose shortens life: {coef:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Life data regression"));
+    // The default percentiles at the covariate means (T437).
+    let (_, pct) = result_column(&h, "Percent");
+    let (_, life) = result_column(&h, "Percentile life");
+    assert_eq!(pct, [10.0, 50.0, 90.0]);
+    assert!(life[0] < life[1] && life[1] < life[2], "{life:?}");
 }
 
 /// Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary Censoring)... (T409): start and end columns
@@ -5956,11 +5976,15 @@ fn the_survival_menu_makes_a_turnbull_estimate() {
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Nonparametric Analysis (Arbitrary Censoring)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Survival graph"));
+    assert!(has_label(&h, "Confidence limits on the graph"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, p) = result_column(&h, "Probability");
     assert!(sheet.starts_with("Turnbull"), "{sheet}");
     assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-9, "{p:?}");
+    // Standard errors of the survival (T518).
+    let (_, se) = result_column(&h, "Survival SE");
+    assert!(se.len() == p.len() && se.iter().all(|v| v.is_finite() && *v >= 0.0), "{se:?}");
     assert_eq!(project(&h).graphs().count(), graphs_before + 1);
     assert_eq!(h.state().doc.undo_label(), Some("Nonparametric analysis (arbitrary censoring)"));
 }
@@ -5981,7 +6005,10 @@ fn the_survival_menu_fits_arbitrarily_censored_data() {
     let (sheet, interval) = result_column(&h, "Interval-censored");
     assert!(sheet.starts_with("LifeInterval"), "{sheet}");
     assert_eq!(interval, [4.0]);
-    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    // The fitted curves and the probability plot with the Turnbull points (T438).
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    let (_, pct) = result_column(&h, "Percent failed (Turnbull)");
+    assert!(!pct.is_empty() && pct.windows(2).all(|w| w[0] <= w[1]), "{pct:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Distribution analysis (arbitrary censoring)"));
 }
 
@@ -6080,6 +6107,9 @@ fn the_statistics_menu_computes_box_cox_capability() {
     let (_, ppk) = result_column(&h, "Ppk");
     let (_, low) = result_column(&h, "Ppk lower");
     let (_, high) = result_column(&h, "Ppk upper");
+    // T522: the within indices have intervals too.
+    let (_, cpk_low) = result_column(&h, "Cpk lower");
+    assert!(cpk_low.iter().all(|v| v.is_finite()), "{cpk_low:?}");
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
 }
 
@@ -6212,13 +6242,15 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     show_window(&mut h, "Book1 - ts.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "ARIMA Forecast..."]);
-    assert!(h.state().analysis.is_some() && has_label(&h, "AR order p"));
+    assert!(h.state().analysis.is_some() && has_label(&h, "AR order p") && has_label(&h, "Seasonal P"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
     let (sheet, values) = result_column(&h, "Value");
     assert!(sheet.starts_with("ARIMA"), "{sheet}");
-    assert_eq!(values.len(), 5, "mean, AR 1, SS, sigma^2, AIC");
+    assert_eq!(values.len(), 6, "mean, AR 1, SS, sigma^2, AIC, log-likelihood (T495)");
     assert!((values[0] - 10.0).abs() < 1.0, "{values:?}");
+    let (_, se) = result_column(&h, "Standard error");
+    assert!(se[0] > 0.0 && se[1] > 0.0 && se[2].is_nan(), "{se:?}");
     let (_, forecast) = result_column(&h, "Forecast");
     assert_eq!(forecast.len(), 10);
     assert_eq!(project(&h).graphs().count(), graphs_before + 1);
@@ -6245,6 +6277,9 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     assert!(sheet.starts_with("Forecast"), "{sheet}");
     assert_eq!(forecast.len(), 10);
     assert!((forecast[9] - (5.0 + 0.5 * 29.0)).abs() < 1.0, "the trend goes on: {forecast:?}");
+    let (_, lower) = result_column(&h, "Lower 95%");
+    let (_, upper) = result_column(&h, "Upper 95%");
+    assert!(lower[9] < forecast[9] && forecast[9] < upper[9], "{lower:?} {upper:?}");
     assert_eq!(project(&h).graphs().count(), graphs_before + 1);
     assert_eq!(h.state().doc.undo_label(), Some("Exponential smoothing forecast"));
 }
@@ -6268,7 +6303,8 @@ fn the_statistics_menu_runs_stationarity_tests() {
     assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
     let (sheet, crit) = result_column(&h, "Critical 5%");
     assert!(sheet.starts_with("Stationarity"), "{sheet}");
-    assert_eq!(crit, [-2.86154, 0.463]);
+    // T497: MacKinnon's finite-sample 5 % value for the regression's points (a little below the asymptotic -2.86154).
+    assert!(crit[0] < -2.86154 && crit[0] > -2.9 && crit[1] == 0.463, "{crit:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
 }
 
@@ -8404,9 +8440,10 @@ fn define_name_on_a_cell_lets_formulas_read_it() {
     settle(&mut h);
     assert!(h.state().name_cell.is_some(), "the window opened");
     // A reserved name is refused and the window says why.
-    h.state_mut().apply(Action::SetCellName { column: b, row: 1, last: 1, name: "j".into() }, &ctx);
+    h.state_mut().apply(Action::SetCellName { column: b, row: 1, last: 1, last_column: None, name: "j".into() }, &ctx);
     assert!(h.state().name_cell.as_ref().unwrap().problem.is_some());
-    h.state_mut().apply(Action::SetCellName { column: b, row: 1, last: 1, name: "Rate".into() }, &ctx);
+    h.state_mut()
+        .apply(Action::SetCellName { column: b, row: 1, last: 1, last_column: None, name: "Rate".into() }, &ctx);
     settle(&mut h);
     assert!(h.state().name_cell.is_none(), "OK closes");
     assert_eq!(project(&h).name_of_cell(b, 1), Some("Rate"));
@@ -8441,11 +8478,31 @@ fn define_name_on_selected_cells_of_a_column_names_the_range() {
     // The sample's B is 2.5, 4.5, 6.5, 8.5: the mean of rows 2 to 4 is 6.5.
     h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "mean(Upper)", Some(0..1))).unwrap();
     assert_eq!(project(&h).numeric(c).unwrap()[0], 6.5);
-    // A selection over two columns names only the clicked cell.
-    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (1, 1), (2, 3));
-    h.state_mut().apply(Action::DefineName { column: b, row: 2 }, &ctx);
+    // T432: a selection over two columns names the block (A and B, rows 1 to 2).
+    let a = column_id(&h, "A");
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (0, 0), (1, 1));
+    h.state_mut().apply(Action::DefineName { column: b, row: 1 }, &ctx);
     let d = h.state().name_cell.as_ref().unwrap();
-    assert_eq!((d.row, d.last), (2, 2));
+    assert_eq!((d.column, d.last_column, d.row, d.last), (a, Some(b), 0, 1));
+    let (column, row, last, last_column) = (d.column, d.row, d.last, d.last_column);
+    h.state_mut().apply(Action::SetCellName { column, row, last, last_column, name: "Corner".into() }, &ctx);
+    assert_eq!(project(&h).name_of_block(a, b, 0, 1), Some("Corner"));
+    // The sample's A is 1, 2, 3, 4 and B 2.5, 4.5, ...: the block's total is 1 + 2 + 2.5 + 4.5.
+    h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "total(Corner)", Some(0..1))).unwrap();
+    assert_eq!(project(&h).numeric(c).unwrap()[0], 10.0);
+    // T434: the Name Manager lists both names and deletes one.
+    menu_path(&mut h, &["Worksheet", "Name Manager..."]);
+    assert!(h.state().name_manager.is_some());
+    let sheet_name = sheet.name.clone();
+    assert!(has_label(&h, &format!("{sheet_name}!B2:B4")), "the range");
+    assert!(has_label(&h, &format!("{sheet_name}!A1:B2")), "the block");
+    // The names are listed in the order they were defined: Upper, then Corner.
+    h.query_all_by_label("Delete").next().expect("a Delete button per name").click();
+    settle(&mut h);
+    assert!(project(&h).name_of_range(b, 1, 3).is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Delete Name Upper"));
+    click(&mut h, "Close");
+    assert!(h.state().name_manager.is_none());
 }
 
 #[test]
@@ -8600,9 +8657,13 @@ fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
 #[test]
 fn the_main_title_and_the_status_reference_follow_origins_pattern() {
     use std::path::Path;
-    assert_eq!(main_title(None, false, None), "Sheaf - UNTITLED");
-    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None), "Sheaf - C:/a/p.opj *");
-    assert_eq!(main_title(Some(Path::new("p.opj")), true, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(main_title(None, false, None, None), "Sheaf - UNTITLED");
+    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None, None), "Sheaf - C:/a/p.opj *");
+    assert_eq!(main_title(Some(Path::new("p.opj")), true, None, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(
+        main_title(Some(Path::new("p.opj")), false, Some("/Runs/June/"), Some("Book1".into())),
+        "Sheaf - p.opj - /Runs/June/ - [Book1]"
+    );
     let mut h = start(vec![data_file("status-ref")]);
     show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().active_reference(), "1: [Book1]sample!");
@@ -8928,6 +8989,24 @@ fn reverse_order_and_the_custom_sort_windows_work_and_undo() {
     let names: String =
         project(&h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.short_name.clone()).collect();
     assert_eq!(names, "BCA", "long names alpha, down, t");
+}
+
+#[test]
+fn a_label_with_latex_math_shows_its_letters_and_scripts() {
+    // T485: Origin 2023b renders LaTeX in column labels; the label row shows the math as styled runs
+    let mut h = start(vec![data_file("labelmath")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = project(&h).workbooks().next().unwrap().sheet().column_by_name("up").unwrap().id;
+    h.state_mut().doc.apply("Name", |p| {
+        let c = p.column_mut(b).unwrap();
+        c.long_name = r"Rate $\alpha_1$".into();
+        c.units = r"$\mu$m".into();
+    });
+    settle(&mut h);
+    assert!(h.query_by_label("Rate α1").is_some(), "the math drawn as its characters");
+    assert!(h.query_by_label("μm").is_some());
+    assert!(h.query_by_label(r"Rate $\alpha_1$").is_none(), "not the raw text");
+    assert!(crate::grid::has_math(r"$\frac{a}{b}$") && !crate::grid::has_math("Costs $5 and $10"));
 }
 
 #[test]
@@ -9731,6 +9810,78 @@ fn double_clicking_a_drawn_object_opens_its_properties() {
     click(&mut h, "OK");
     assert!(shapes(&h)[0].fill.is_some());
     assert_eq!(h.state().doc.undo_label(), Some("Edit drawn object"));
+}
+
+/// Presses at the first point, moves through the others and lets go at the last.
+fn drag_through(h: &mut Harness<'static, SheafApp>, points: &[egui::Pos2]) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(points[0]));
+    h.step();
+    h.event(button(points[0], true));
+    h.step();
+    for p in &points[1..] {
+        h.event(egui::Event::PointerMoved(*p));
+        h.step();
+    }
+    h.event(button(*points.last().unwrap(), false));
+    h.step();
+    settle(h);
+}
+
+#[test]
+fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
+    // T479: y = x for x = 0..10 on axes 0..10; a lasso around the lower left half of the diagonal
+    let mut text = String::from("x,y\n");
+    for k in 0..=10 {
+        text.push_str(&format!("{k},{k}\n"));
+    }
+    let data = csv_file("lasso", "diag", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - diag");
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Axes", |p| {
+        let l = &mut p.graph_mut(gid).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        l.legend.visible = false;
+    });
+    settle(&mut h);
+    bar_button!(h, "Tools", "Region").click();
+    settle(&mut h);
+    assert_eq!(graph_ui(&h).shape_tool, Some(sheaf_core::shape::ShapeKind::Region));
+    // a triangle from just left of the top left corner, down the left edge, along the bottom to the right
+    let mut path = Vec::new();
+    for k in 0..=10 {
+        path.push(frame_point(&h, -0.02, -0.02 + 1.04 * f64::from(k) / 10.0));
+    }
+    for k in 1..=10 {
+        path.push(frame_point(&h, -0.02 + 1.04 * f64::from(k) / 10.0, 1.02));
+    }
+    for k in 1..10 {
+        let t = f64::from(k) / 10.0;
+        path.push(frame_point(&h, 1.02 - 1.04 * t, 1.02 - 1.04 * t));
+    }
+    drag_through(&mut h, &path);
+    let s = shapes(&h);
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].kind, sheaf_core::shape::ShapeKind::Region);
+    assert!(s[0].outline.len() >= 10, "{}", s[0].outline.len());
+    assert!(graph_ui(&h).shape_tool.is_none(), "the tool returns to the Pointer");
+    assert_eq!(h.state().doc.undo_label(), Some("Add drawn object"));
+    let books = project(&h).workbooks().count();
+    pause(&mut h);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Extract Data in Region");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    let book = project(&h).workbooks().last().unwrap();
+    // the points below the diagonal edge; (5, 5) lies on that edge, so either way
+    let got = book.sheet().columns[0].numeric().unwrap().to_vec();
+    assert!(got.starts_with(&[0.0, 1.0, 2.0, 3.0, 4.0]) && got.iter().all(|v| *v <= 5.0), "{got:?}");
 }
 
 /// An arrow (object 0) and a rectangle (object 1), drawn with the tools.
@@ -10920,6 +11071,52 @@ fn plot_statistics_run_chart_makes_its_workbook_and_graph() {
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers[0].straight_lines.len(), 1, "the reference line");
     assert!(project(&h).workbooks().any(|b| b.name.starts_with("RunChart")));
+}
+
+#[test]
+fn histogram_probabilities_reports_the_observations_in_the_graph() {
+    let mut h = start(vec![data_file("histogram-probabilities-results")]);
+    let b = project(&h).workbooks().next().unwrap();
+    let (book, y) = (b.id, b.sheet().columns[1].id);
+    h.state_mut().doc.apply("Histogram source fixture", |p| {
+        let sheet = p.workbook_mut(book).unwrap().sheet_mut();
+        sheet.columns[0].data = ColumnData::numeric((1..=8).map(f64::from).collect());
+        let column = &mut sheet.columns[1];
+        column.data = ColumnData::numeric(vec![99.0, 2.0, 4.0, 6.0, 300.0, 700.0, f64::NAN, 900.0]);
+        column.data_range = Some(sheaf_core::data_range::DataRange { begin: 1, end: Some(6) });
+        column.mask.insert(4);
+        p.hide_masked = true;
+        p.set_row_filter(book, 0, "col(A) != 6").unwrap();
+    });
+    show_window(&mut h, "Book1 - sample.csv");
+    h.state_mut().books.entry(book).or_default().selected = vec![y];
+    settle(&mut h);
+    let graph_count = project(&h).graphs().count();
+    assert!(h.state().logs.results.is_empty());
+    let command = menus::Cmd::Plot(Template::HistogramProbabilities);
+    let mut listed = false;
+    for m in menus::bar(menus::WindowKind::Workbook) {
+        menus::walk(&m.entries, &mut |i| listed |= i.cmd.as_ref() == Some(&command));
+    }
+    assert!(listed, "Plot > Statistics lists Histogram + Probabilities");
+    let action = menus::resolve(&command, &h.state().menu_context()).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(graph.layers.len(), 2);
+    assert_eq!(graph.layers[0].plots[0].y, y);
+    let [report] = h.state().logs.results.as_slice() else { panic!("expected one histogram report") };
+    assert_eq!(report.title, "Histogram and Probabilities for Book1 col(B)");
+    assert_eq!(report.lines, ["Mean     4", "SD       2", "Maximum  6", "Minimum  2", "Size     3"]);
+    assert!(h.state().panels.is_shown(PanelId::Results));
+
+    menu(&mut h, "Edit", "Undo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count);
+    menu(&mut h, "Edit", "Redo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    assert_eq!(h.state().logs.results.len(), 1);
 }
 
 /// Plot > Statistics > Grouped Histogram... (T271) opens its window for the active sheet; OK makes the

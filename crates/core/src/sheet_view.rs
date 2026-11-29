@@ -7,6 +7,7 @@
 
 use crate::{Column, Worksheet};
 use serde::{Deserialize, Serialize};
+use std::num::NonZeroU32;
 
 /// One switch of the corner menu that Sheaf has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +104,42 @@ impl CellMeasurements {
     }
 }
 
+/// The last fitted body sizes, in sixty-fourths of a logical grid pixel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FittedCells {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    row: Option<NonZeroU32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    column: Option<NonZeroU32>,
+}
+
+impl FittedCells {
+    pub fn new(row_height: Option<f32>, column_width: Option<f32>) -> Self {
+        let measure = |size: f32| NonZeroU32::new((size * 64.0).floor() as u32);
+        Self { row: row_height.and_then(measure), column: column_width.and_then(measure) }
+    }
+
+    pub fn row_height(self) -> Option<f32> {
+        self.row.map(|size| size.get() as f32 / 64.0)
+    }
+
+    pub fn column_width(self) -> Option<f32> {
+        self.column.map(|size| size.get() as f32 / 64.0)
+    }
+
+    pub fn clear_row_height(&mut self) {
+        self.row = None;
+    }
+
+    pub fn clear_column_width(&mut self) {
+        self.column = None;
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// The sheet's display choices. Sampling Interval is automatic until toggled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SheetView {
@@ -142,6 +179,13 @@ pub struct SheetView {
     /// The row capacity chosen in Worksheet Properties. Data can extend beyond it (T59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allocated_rows: Option<usize>,
+    /// An explicit Miscellaneous tab setting. Older fixed allocations stay fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_add_rows: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fit_sheet_to_window: bool,
+    #[serde(default, skip_serializing_if = "FittedCells::is_default")]
+    pub fitted_cells: FittedCells,
     #[serde(default, skip_serializing_if = "HeaderMeasurements::is_default")]
     pub header_measurements: HeaderMeasurements,
     #[serde(default, skip_serializing_if = "CellMeasurements::is_default")]
@@ -166,6 +210,9 @@ impl Default for SheetView {
             categories: false,
             show_missing_as_blank: None,
             allocated_rows: None,
+            auto_add_rows: None,
+            fit_sheet_to_window: false,
+            fitted_cells: FittedCells::default(),
             header_measurements: HeaderMeasurements::default(),
             cell_measurements: CellMeasurements::default(),
         }
@@ -175,6 +222,10 @@ impl Default for SheetView {
 impl SheetView {
     pub fn is_default(&self) -> bool {
         *self == SheetView::default()
+    }
+
+    pub fn automatic_rows(&self) -> bool {
+        self.auto_add_rows.unwrap_or(self.allocated_rows.is_none())
     }
 
     /// The presented value of a data cell. Literal text survives a missing-value display change.
@@ -253,6 +304,18 @@ mod tests {
         assert_eq!(saved.view.header_measurements, sheet.view.header_measurements);
         assert!(saved.view.row_header && saved.view.column_header);
         assert_eq!(SheetTable::new(&saved, PrintStyle::default()).heading_extent(), print_extent);
+    }
+
+    #[test]
+    fn auto_add_rows_defaults_respect_existing_allocations() {
+        let mut view: SheetView = serde_json::from_str("{}").unwrap();
+        assert!(view.automatic_rows());
+        view.allocated_rows = Some(3);
+        assert!(!view.automatic_rows());
+        view.auto_add_rows = Some(true);
+        let saved: SheetView = serde_json::from_str(&serde_json::to_string(&view).unwrap()).unwrap();
+        assert!(saved.automatic_rows());
+        assert_eq!(saved.allocated_rows, Some(3));
     }
 
     #[test]

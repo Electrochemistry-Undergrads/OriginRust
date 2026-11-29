@@ -3,15 +3,66 @@
 //! windows. The copies are `Project::batch_plot_sheets` / `batch_plot_columns`; rules in
 //! `docs/spec/graphing.md`, "Batch plotting".
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use sheaf_core::batch_plot::MatchBy;
+use sheaf_core::project::clean_window_name;
 use sheaf_core::{ColumnId, Designation, Project, WindowId};
 
 pub enum BatchOutcome {
     Open,
     Closed,
-    Sheets { graph: WindowId, sheets: Vec<(WindowId, usize)>, by: MatchBy },
-    Columns { graph: WindowId, columns: Vec<ColumnId>, associated_x: bool },
+    Sheets { graph: WindowId, sheets: Vec<(WindowId, usize)>, by: MatchBy, names: GraphNames },
+    Columns { graph: WindowId, columns: Vec<ColumnId>, associated_x: bool, names: GraphNames },
+}
+
+#[derive(Default)]
+pub struct GraphNames {
+    short: String,
+    long: String,
+}
+
+impl GraphNames {
+    /// Names only the freshly created graphs, after their plots point at the replacement data.
+    pub fn apply(&self, project: &mut Project, ids: &[WindowId]) {
+        for &id in ids {
+            let Some(graph) = project.graph(id) else { continue };
+            let expand = |pattern: &str| {
+                let pattern = pattern.trim();
+                if pattern.is_empty() || pattern.eq_ignore_ascii_case("<auto>") {
+                    return None;
+                }
+                let name = sheaf_plot::substitute_plot_names(project, graph, pattern).trim().to_string();
+                (!name.is_empty()).then_some(name)
+            };
+            let short = expand(&self.short).map(|name| short_name(project, id, &name));
+            let long = expand(&self.long);
+            if let Some(graph) = project.graph_mut(id) {
+                if let Some(short) = short {
+                    graph.name = short;
+                }
+                if let Some(long) = long {
+                    graph.long_name = long;
+                }
+            }
+        }
+    }
+}
+
+fn short_name(project: &Project, id: WindowId, wanted: &str) -> String {
+    let base = clean_window_name(wanted);
+    let available = |name: &str| project.window_by_name(name).is_none_or(|w| w.id() == id);
+    if available(&base) {
+        return base;
+    }
+    (1usize..)
+        .map(|n| {
+            let suffix = n.to_string();
+            // The project short-name limit is 13 ASCII characters, including the suffix.
+            let prefix = &base[..base.len().min(13usize.saturating_sub(suffix.len()))];
+            format!("{prefix}{suffix}")
+        })
+        .find(|name| available(name))
+        .expect("the project cannot exhaust the name sequence")
 }
 
 pub struct BatchPlotDialog {
@@ -24,6 +75,7 @@ pub struct BatchPlotDialog {
     pub column_items: Vec<(ColumnId, String, bool)>,
     by: MatchBy,
     associated_x: bool,
+    names: GraphNames,
 }
 
 impl BatchPlotDialog {
@@ -58,6 +110,7 @@ impl BatchPlotDialog {
             column_items,
             by: MatchBy::ColumnIndex,
             associated_x: true,
+            names: GraphNames::default(),
         })
     }
 
@@ -99,7 +152,15 @@ impl BatchPlotDialog {
                         });
                     });
                 }
-                ui.label(RichText::new("Each copy is named \"<graph> - Copy\".").weak());
+                egui::Grid::new("batch_graph_names").show(ui, |ui| {
+                    for (label, name) in [("Graph Short Name", &mut self.names.short), ("Graph Long Name", &mut self.names.long)] {
+                        let label = ui.label(label);
+                        ui.add(egui::TextEdit::singleline(name).desired_width(190.0).hint_text("<auto>"))
+                            .labelled_by(label.id)
+                            .on_hover_text("Enter text or combine it with plot names such as %(1,@WS) for the sheet and %(1,@LS) for the column.");
+                        ui.end_row();
+                    }
+                });
                 let any = if self.columns {
                     self.column_items.iter().any(|c| c.2)
                 } else {
@@ -112,12 +173,14 @@ impl BatchPlotDialog {
                                 graph: self.graph,
                                 columns: self.column_items.iter().filter(|c| c.2).map(|c| c.0).collect(),
                                 associated_x: self.associated_x,
+                                names: std::mem::take(&mut self.names),
                             }
                         } else {
                             BatchOutcome::Sheets {
                                 graph: self.graph,
                                 sheets: self.sheet_items.iter().filter(|s| s.2).map(|s| s.0).collect(),
                                 by: self.by,
+                                names: std::mem::take(&mut self.names),
                             }
                         };
                     }

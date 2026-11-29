@@ -1180,12 +1180,14 @@ fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
     })
 }
 
+/// The two-way ANOVA's report, and with a means comparison the groups of each factor (and of the cells) for the
+/// Multiple Comparisons Plot (T520).
 pub(super) fn two_way_anova(
     spec: &TwoWayAnovaSpec,
     sheet: &Worksheet,
     columns: &[ColumnId],
     rows: RowRange,
-) -> Result<Output, AnalysisError> {
+) -> Result<(Output, Option<crate::compplot::ComparisonSource>), AnalysisError> {
     check_alpha(spec.alpha)?;
     if spec.comparison.is_some_and(MeansComparison::is_holm) {
         return Err(AnalysisError::BadOption(
@@ -1279,6 +1281,14 @@ pub(super) fn two_way_anova(
     }
     let r = calc::anova_two_way(&a, &b, &y, spec.interaction).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let name_ab = format!("{name_a}*{name_b}");
+    let units = match &spec.layout {
+        TwoWayLayout::Indexed => column(columns[2])?.units.clone(),
+        TwoWayLayout::Raw { .. } => {
+            let all: Vec<String> = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.units.clone()).collect();
+            if all.iter().all(|u| *u == all[0]) { all[0].clone() } else { String::new() }
+        }
+    };
+    let mut source = None;
     let cell_name = |i: usize| format!("{} / {}", levels_a[i / levels_b.len()], levels_b[i % levels_b.len()]);
 
     // Descriptive statistics of the levels, the cells and all the data, in one table.
@@ -1374,17 +1384,50 @@ pub(super) fn two_way_anova(
         };
         let mut label = Vec::new();
         let mut all = Vec::new();
-        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>| {
+        let mut sets = Vec::new();
+        // The numbers of each group of a factor: those whose index (by `key`) is the group's.
+        let groups_of = |names: &[String], key: &dyn Fn(usize) -> usize| -> Vec<crate::compplot::ComparisonGroup> {
+            names
+                .iter()
+                .enumerate()
+                .map(|(g, name)| crate::compplot::ComparisonGroup {
+                    name: name.clone(),
+                    values: (0..y.len()).filter(|&k| key(k) == g).map(|k| y[k]).collect(),
+                })
+                .collect()
+        };
+        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>, key: &dyn Fn(usize) -> usize| {
+            sets.push(crate::compplot::ComparisonSet {
+                name: factor.to_string(),
+                groups: groups_of(names, key),
+                pairs: list.iter().map(|c| (c.i, c.j)).collect(),
+                first_row: all.len(),
+            });
             for c in list {
                 label.push(format!("{factor}: {} - {}", names[c.j], names[c.i]));
                 all.push(c);
             }
         };
-        add(&levels_a, &name_a, r.compare_a(method, spec.alpha));
-        add(&levels_b, &name_b, r.compare_b(method, spec.alpha));
+        add(&levels_a, &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
+        add(&levels_b, &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
         if spec.interaction {
             let cells: Vec<String> = (0..r.cells.len()).map(cell_name).collect();
-            add(&cells, &name_ab, r.compare_cells(method, spec.alpha));
+            let nb = levels_b.len();
+            add(&cells, &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
+        }
+        // Sets keep their places (0: A, 1: B, 2: cells); one whose comparison is empty (cells without numbers) is
+        // refused when it is chosen.
+        if !sets.is_empty() {
+            source = Some(crate::compplot::ComparisonSource {
+                kind: crate::compplot::ComparisonKind::TwoWayAnova,
+                groups: Vec::new(),
+                pairs: Vec::new(),
+                alpha: spec.alpha,
+                step_down: None,
+                units: units.clone(),
+                test_mean: None,
+                sets,
+            });
         }
         let c = |f: fn(&calc::Comparison) -> f64| all.iter().map(f).collect::<Vec<f64>>();
         on_sheet.push(label_column(&format!("{} comparison", method.label()), label.clone()));
@@ -1405,7 +1448,7 @@ pub(super) fn two_way_anova(
             ));
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+    Ok((Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() }, source))
 }
 
 // ----- Mann-Whitney, signed rank, Kruskal-Wallis ---------------------------------------------------------

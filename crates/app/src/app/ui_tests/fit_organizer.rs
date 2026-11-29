@@ -17,3 +17,25 @@ fn f9_opens_the_organizer_and_a_function_shows_its_definition() {
     settle(&mut h);
     assert!(h.state().fit_organizer.is_none());
 }
+
+#[test]
+fn sample_curve_follows_the_selected_function_without_editing_the_project() {
+    let mut h = start(vec![data_file("fit-organizer-preview")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let revision = h.state().doc.revision();
+    h.key_press(egui::Key::F9);
+    settle(&mut h);
+    click(&mut h, "Peak Functions");
+    // Wait for the category to finish expanding before locating its rows.
+    pause(&mut h);
+    click(&mut h, "Gauss");
+    assert_eq!(h.state().fit_organizer.as_ref().unwrap().selected.as_deref(), Some("Gauss"));
+    assert!(h.state().fit_organizer.as_ref().unwrap().preview_for_test().is_none());
+    pause(&mut h);
+    click(&mut h, "Sample Curve");
+    assert_eq!(h.state().fit_organizer.as_ref().unwrap().preview_for_test(), Some(("Gauss", 200)));
+    pause(&mut h);
+    click(&mut h, "GaussAmp");
+    assert_eq!(h.state().fit_organizer.as_ref().unwrap().preview_for_test(), Some(("GaussAmp", 200)));
+    assert_eq!(h.state().doc.revision(), revision);
+}

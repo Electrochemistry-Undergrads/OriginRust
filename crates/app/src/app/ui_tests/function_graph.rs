@@ -94,12 +94,67 @@ fn graph_slicer_shows_the_ticked_values_in_one_undo_step() {
     assert_eq!(h.state().doc.undo_label(), Some("Graph Slicer"));
     let s = project(&h).graph(graph).unwrap().slicer.clone().expect("a slicer");
     assert_eq!(s.values, ["a", "c"]);
+    // Extract (T444): the shown rows go to a new workbook, which becomes active.
+    let books = project(&h).workbooks().count();
+    h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
+    settle(&mut h);
+    h.get_by_label("Extract").click();
+    settle(&mut h);
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Extract Slice"));
+    let new_book = project(&h).workbooks().last().unwrap();
+    assert_eq!(new_book.sheets[0].row_count(), 3, "a, a, c");
     // Remove Slicer clears it.
     h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
     settle(&mut h);
     h.get_by_label("Remove Slicer").click();
     settle(&mut h);
     assert!(project(&h).graph(graph).unwrap().slicer.is_none());
+}
+
+#[test]
+fn graph_slicer_takes_a_second_slicer_column() {
+    // T487: group a/b and site x/y; Add Slicer Column, untick site x: group a at site y shows
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| sheaf_core::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        p.add_column(b, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "a"])).unwrap();
+        p.add_column(b, 0, sheaf_core::Designation::Y, text(&["x", "y", "y", "y"])).unwrap();
+        let y = p
+            .add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
+            .unwrap();
+        graph = p.plot_columns(sheaf_core::template::Template::Line, &[y]).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
+    settle(&mut h);
+    h.state_mut().graph_slicer.as_mut().unwrap().values[1].1 = false; // group b
+    h.get_by_label("Add Slicer Column").click();
+    settle(&mut h);
+    {
+        let d = h.state_mut().graph_slicer.as_mut().unwrap();
+        assert_eq!(d.more.len(), 1, "the next column of the sheet");
+        let names: Vec<&str> = d.more[0].1.iter().map(|v| v.0.as_str()).collect();
+        assert_eq!(names, ["x", "y"]);
+        d.more[0].1[0].1 = false; // site x
+    }
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    let s = project(&h).graph(graph).unwrap().slicer.clone().expect("a slicer");
+    assert_eq!(
+        (s.values.clone(), s.more.len(), s.more[0].values.clone()),
+        (vec!["a".to_string()], 1, vec!["y".to_string()])
+    );
+    assert_eq!((0..4).map(|r| s.filter.passes(r)).collect::<Vec<_>>(), [false, true, false, true]);
+    // reopening shows the second column with its ticks
+    h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
+    settle(&mut h);
+    let d = h.state().graph_slicer.as_ref().unwrap();
+    assert_eq!(d.more.len(), 1);
+    assert_eq!(d.more[0].1.iter().filter(|v| v.1).count(), 1);
 }
 
 #[test]
@@ -167,6 +222,16 @@ fn time_series_explorer_steps_and_plays_from_the_bar() {
     h.get_by_label("Pause").click();
     settle(&mut h);
     assert!(h.query_by_label("Play").is_some(), "paused");
+    // By length (T453): a tenth of the X extent to start with (49 / 10 over rows 1..50).
+    h.get_by_label("By length").click();
+    settle(&mut h);
+    let e = project(&h).graph(graph).unwrap().explorer.unwrap();
+    assert!((e.length.unwrap() - 4.9).abs() < 1e-9 && e.intervals == 10, "{e:?}");
+    // Rescale Y (T488): one undo step
+    h.get_by_label("Rescale Y").click();
+    settle(&mut h);
+    assert!(project(&h).graph(graph).unwrap().explorer.unwrap().rescale_y);
+    assert_eq!(h.state().doc.undo_label(), Some("Explorer Rescale Y"));
 }
 
 #[test]
@@ -210,4 +275,171 @@ fn sticky_notes_pin_to_a_sheet_take_text_and_collapse() {
     h.get_by_label("Delete Note").click();
     settle(&mut h);
     assert!(project(&h).sticky_note(target).is_none());
+}
+
+#[test]
+fn flash_fill_fills_values_or_keeps_the_formula() {
+    // T430: Column > Flash Fill... from one typed example.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let (mut out, mut out2) = (sheaf_core::ColumnId(0), sheaf_core::ColumnId(0));
+    h.state_mut().doc.apply("data", |p| {
+        // Two books of names, each with one example beside them.
+        for k in 0..2 {
+            let b = p.add_workbook("");
+            let names = ["John Smith", "Grace Hopper", "Alan Turing"].iter().map(|s| s.to_string()).collect();
+            p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::text(names)).unwrap();
+            let ex = sheaf_core::ColumnData::text(vec!["Smith, J.".into()]);
+            let c = p.add_column(b, 0, sheaf_core::Designation::Y, ex).unwrap();
+            if k == 0 { out = c } else { out2 = c }
+        }
+    });
+    settle(&mut h);
+    let cell = |h: &Harness<'static, SheafApp>, c, r| {
+        sheaf_core::indexed::level_text(project(h).column(c).unwrap(), r).unwrap_or_default()
+    };
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    h.get_by_label("Hopper, G.");
+    h.get_by_label("Fill Values").click();
+    settle(&mut h);
+    assert!(h.state().flash_fill.is_none());
+    assert_eq!(cell(&h, out, 2), "Turing, A.");
+    assert_eq!(h.state().doc.undo_label(), Some("Flash Fill"));
+    // Keep Formula: the column follows its source.
+    h.state_mut().apply(Action::FlashFill(out2), &ctx);
+    settle(&mut h);
+    h.get_by_label("Keep Formula").click();
+    settle(&mut h);
+    assert_eq!(cell(&h, out2, 1), "Hopper, G.");
+    assert!(project(&h).column(out2).unwrap().formula.as_deref().is_some_and(|f| f.starts_with("token(")));
+}
+
+#[test]
+fn flash_fill_finds_arithmetic_from_a_number_example() {
+    // T521: 2 and 3 typed as 5 is their sum; Keep Formula writes it as a number formula.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut out = sheaf_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        let num = |v: Vec<f64>| sheaf_core::ColumnData::numeric(v);
+        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![2.0, 10.0, 1.5])).unwrap();
+        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![3.0, 4.0, 0.25])).unwrap();
+        out = p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![5.0])).unwrap();
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::FlashFill(out), &ctx);
+    settle(&mut h);
+    h.get_by_label("Rule: col(A) + col(B)");
+    h.get_by_label("1.75");
+    h.get_by_label("Keep Formula").click();
+    settle(&mut h);
+    let c = project(&h).column(out).unwrap();
+    assert_eq!(c.numeric().unwrap(), [5.0, 14.0, 1.75]);
+    assert_eq!(c.formula.as_deref(), Some("col(A) + col(B)"));
+}
+
+#[test]
+fn project_browser_sets_units_on_ticked_columns_in_one_step() {
+    // T433: View > Project Browser, columns only, tick two, set their Units.
+    use sheaf_core::project_browser::{ItemKind, ItemRef, MetaField};
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut ys = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for _ in 0..3 {
+            ys.push(
+                p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap(),
+            );
+        }
+    });
+    settle(&mut h);
+    h.state_mut().apply(Action::ProjectBrowser, &ctx);
+    settle(&mut h);
+    {
+        let d = h.state_mut().project_browser.as_mut().expect("the browser");
+        d.kind = Some(ItemKind::Column);
+        d.ticked.extend([ItemRef::Column(ys[0]), ItemRef::Column(ys[2])]);
+        d.field = MetaField::Units;
+        d.value = "mA".into();
+    }
+    settle(&mut h);
+    h.get_by_label("Apply to 2 Ticked").click();
+    settle(&mut h);
+    let units: Vec<String> = ys.iter().map(|c| project(&h).column(*c).unwrap().units.clone()).collect();
+    assert_eq!(units, ["mA", "", "mA"]);
+    assert_eq!(h.state().doc.undo_label(), Some("Set Units"));
+    assert!(h.state().project_browser.is_some(), "the browser stays open");
+}
+
+#[test]
+fn page_down_and_page_up_step_a_browser_graph() {
+    // T450: Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) on the active graph.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut graph = sheaf_core::WindowId(0);
+    let mut ys = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        for k in 0..3 {
+            let v = vec![k as f64, k as f64 + 1.0];
+            ys.push(p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap());
+        }
+        graph = p.plot_columns(sheaf_core::template::Template::Line, &[ys[0]]).unwrap();
+        p.set_graph_browser(graph, 0, 0, sheaf_core::browser::BrowseBy::Columns).unwrap();
+    });
+    h.state_mut().apply(Action::Focus(graph), &ctx);
+    settle(&mut h);
+    let y = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().layers[0].plots[0].y;
+    h.key_press(egui::Key::PageDown);
+    settle(&mut h);
+    assert_eq!(y(&h), ys[1]);
+    h.key_press(egui::Key::PageDown);
+    settle(&mut h);
+    h.key_press(egui::Key::PageDown);
+    settle(&mut h);
+    assert_eq!(y(&h), ys[2], "the last dataset stays");
+    h.key_press(egui::Key::PageUp);
+    settle(&mut h);
+    assert_eq!(y(&h), ys[1]);
+    // On a Time Series Explorer the same command steps the interval.
+    let mut ts = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("explorer", |p| {
+        ts = p.plot_columns(sheaf_core::template::Template::TimeSeriesExplorer, &[ys[0]]).unwrap();
+    });
+    h.state_mut().apply(Action::BrowseStep { graph: ts, next: true }, &ctx);
+    assert_eq!(project(&h).graph(ts).unwrap().explorer.unwrap().current, 1);
+}
+
+#[test]
+fn project_browser_edits_units_in_place() {
+    // T466: a double click on a column's Units cell edits it; Enter writes it as one undo step.
+    use sheaf_core::project_browser::ItemKind;
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut col = sheaf_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let b = p.add_workbook("");
+        col = p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
+        p.column_mut(col).unwrap().units = "mV".into();
+    });
+    h.state_mut().apply(Action::ProjectBrowser, &ctx);
+    h.state_mut().project_browser.as_mut().unwrap().kind = Some(ItemKind::Column);
+    settle(&mut h);
+    // The grid's Units row shows mV too: the browser's cell is the last one.
+    let at = h.query_all_by_label("mV").last().expect("the browser's Units cell").rect().center();
+    double_click_at(&mut h, at);
+    settle(&mut h);
+    let editing = h.state().project_browser.as_ref().unwrap().editing.clone();
+    assert!(editing.is_some_and(|(_, f, t)| f == sheaf_core::project_browser::MetaField::Units && t == "mV"));
+    // The edit box has the keyboard: type at its end and press Enter.
+    h.key_press(egui::Key::End);
+    h.event(egui::Event::Text("V".into()));
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert_eq!(project(&h).column(col).unwrap().units, "mVV");
+    assert_eq!(h.state().doc.undo_label(), Some("Set Units"));
 }

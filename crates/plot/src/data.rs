@@ -561,9 +561,13 @@ pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a sheaf_core::graph::
     let mut all: Vec<LayerData> = g.layers.iter().map(|layer| collect(project, layer)).collect();
     // Graph Slicer (T406): the plots from the slicer's sheet show only its rows.
     if g.slicer.is_some() {
-        for pd in all.iter_mut().flat_map(|d| d.plots.iter_mut()) {
-            if let Some(f) = g.slicer_filter_for(project, pd.plot.y) {
-                pd.filters.push(f);
+        for (li, d) in all.iter_mut().enumerate() {
+            for pd in &mut d.plots {
+                // The plot's index in its layer (hidden plots count), for a plot scope (T467).
+                let index = g.layers[li].plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(usize::MAX);
+                if let Some(f) = g.slicer_filter_in(project, li, index, pd.plot.y) {
+                    pd.filters.push(f);
+                }
             }
         }
     }

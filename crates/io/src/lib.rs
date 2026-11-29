@@ -24,6 +24,7 @@ pub mod project_file;
 pub mod pzfx;
 pub mod recent;
 pub mod recovery;
+pub mod rpc3;
 pub mod save;
 mod text;
 pub mod themes;
@@ -181,7 +182,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"` or `"prism"` (T447).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447) or `"rpc3"` (T517).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -245,6 +246,22 @@ pub fn import_file_with_excel(
             format: "pdf",
             suggested_template: Template::Line,
             meta: vec![("Pages".to_string(), format!("{} read, {} with text", r.pages.0, r.pages.1))],
+            warnings: r.warnings,
+        });
+    }
+    // An MTS RPC III time-history file (T517), recognised by its first record.
+    if kind == ImportKind::Auto && rpc3::looks_like_rpc3(&bytes) {
+        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
+        let r = rpc3::read_rpc3(&bytes, &file_name).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource { path: shown, importer: "rpc3".to_string() });
+        let channels = workbook.sheets[0].columns.len() - 1;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "rpc3",
+            suggested_template: Template::Line,
+            meta: vec![("Channels".to_string(), channels.to_string())],
             warnings: r.warnings,
         });
     }

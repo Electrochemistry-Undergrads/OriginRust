@@ -9,8 +9,8 @@ interval (probability, survival, cumulative failure) and a survival graph. Not m
 
 ## Left
 
-- Standard errors and confidence bands, probability plots with interval data, comparing groups (interval-censored
-  log-rank tests).
+- Standard errors and limits are T518, probability plots with interval data T438. Comparing groups
+  (interval-censored log-rank tests).
 
 ## Tests
 

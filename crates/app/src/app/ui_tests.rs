@@ -5974,11 +5974,15 @@ fn the_survival_menu_makes_a_turnbull_estimate() {
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Nonparametric Analysis (Arbitrary Censoring)..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Survival graph"));
+    assert!(has_label(&h, "Confidence limits on the graph"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, p) = result_column(&h, "Probability");
     assert!(sheet.starts_with("Turnbull"), "{sheet}");
     assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-9, "{p:?}");
+    // Standard errors of the survival (T518).
+    let (_, se) = result_column(&h, "Survival SE");
+    assert!(se.len() == p.len() && se.iter().all(|v| v.is_finite() && *v >= 0.0), "{se:?}");
     assert_eq!(project(&h).graphs().count(), graphs_before + 1);
     assert_eq!(h.state().doc.undo_label(), Some("Nonparametric analysis (arbitrary censoring)"));
 }

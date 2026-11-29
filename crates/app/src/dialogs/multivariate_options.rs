@@ -520,7 +520,15 @@ impl MultiOptions {
             AnalysisKind::Turnbull => {
                 ui.label("The chosen columns are the start and the end of each failure window: equal for an exact failure, an empty end if it was still working, an empty start if it failed before the end.");
                 let s = &mut self.turnbull;
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level (%)");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(1.0..=99.99)).changed() {
+                        s.confidence = pct / 100.0;
+                    }
+                });
                 ui.checkbox(&mut s.graph, "Survival graph");
+                ui.add_enabled(s.graph, egui::Checkbox::new(&mut s.band, "Confidence limits on the graph"));
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
             }
             AnalysisKind::LifeDistArbitrary => {

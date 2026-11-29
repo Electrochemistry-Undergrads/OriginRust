@@ -4253,7 +4253,7 @@ impl AnalysisDialog {
                 "One row per coefficient (with standard error, z and probability) and the scale in a new sheet"
             }
             AnalysisKind::Turnbull => {
-                "One row per Turnbull interval (probability, survival and cumulative failure) in a new sheet, and the survival graph"
+                "One row per Turnbull interval (probability, survival with standard errors and limits, cumulative failure) in a new sheet, and the survival graph"
             }
             AnalysisKind::LifeDistArbitrary => {
                 "The row counts by censoring, fitted parameters, log-likelihood, mean and median in a new sheet, and the fitted CDF and survival graph"

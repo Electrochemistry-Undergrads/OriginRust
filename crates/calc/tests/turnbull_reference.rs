@@ -1,6 +1,7 @@
 //! Turnbull's estimate against an independent numpy/scipy computation, made by `tools/turnbull-ref.py` (T409; none
 //! of these numbers come from Origin). The intervals must match exactly, the log-likelihood to 1e-9 and the
-//! probabilities and survival to 1e-6 (the self-consistency iteration converges slowly along flat directions).
+//! probabilities and survival to 1e-6 (the self-consistency iteration converges slowly along flat directions), and
+//! the standard errors of the probabilities and the survival (T518) to 1e-5.
 
 #[path = "fixtures/turnbull_reference.rs"]
 mod fixtures;
@@ -33,6 +34,20 @@ fn turnbull_matches_numpy_and_scipy() {
                 c.probability
             );
             assert!((t.survival[j] - c.survival[j]).abs() < 1e-6, "{} s{j}", c.name);
+            assert!(
+                (t.probability_se[j] - c.probability_se[j]).abs() < 1e-5,
+                "{} se p{j}: {:?} vs {:?}",
+                c.name,
+                t.probability_se,
+                c.probability_se
+            );
+            assert!(
+                (t.survival_se[j] - c.survival_se[j]).abs() < 1e-5,
+                "{} se s{j}: {:?} vs {:?}",
+                c.name,
+                t.survival_se,
+                c.survival_se
+            );
         }
     }
 }

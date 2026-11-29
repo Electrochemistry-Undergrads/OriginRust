@@ -141,14 +141,14 @@ impl ResizeCells {
                 && sheet.view.header_measurements.column_height != Some(0)
             {
                 let style = ResolvedStyle { bold: true, ..sheet.column_header_style() };
-                measure.size(ctx, head_name(sheet, position), &style).x
+                measure.size(ctx, &head_name(sheet, position), &style).x
             } else {
                 0.0
             };
             let mut width: f32 = 0.0;
             for label in &labels {
                 let style = formats.resolve_label(sheet, column.id, &grid::label_kind(label));
-                width = width.max(measure.size(ctx, grid::label_text(column, label), &style).x);
+                width = width.max(measure.size(ctx, &grid::label_text(column, label), &style).x);
             }
             for row in rows.start..used_end.min(column.len()) {
                 if column.data_range.is_some_and(|range| !range.contains(row)) {
@@ -156,7 +156,7 @@ impl ResizeCells {
                 }
                 let text = sheet.view.data_text(column, row, true);
                 let style = formats.resolve(sheet, column.id, row);
-                let size = measure.size(ctx, text, &style);
+                let size = measure.size(ctx, &text, &style);
                 width = width.max(size.x);
                 let height = &mut heights[row - rows.start];
                 *height = height.max(size.y + 2.0);
@@ -191,12 +191,12 @@ struct TextMeasure<'a> {
 }
 
 impl<'a> TextMeasure<'a> {
-    fn size(&mut self, ctx: &egui::Context, text: String, style: &ResolvedStyle<'a>) -> Vec2 {
+    fn size(&mut self, ctx: &egui::Context, text: &str, style: &ResolvedStyle<'a>) -> Vec2 {
         if text.is_empty() {
             return Vec2::ZERO;
         }
         if style.rich_text {
-            let job = grid::rich_cell_layout(ctx, &text, Color32::BLACK, style);
+            let job = grid::rich_cell_layout(ctx, text, Color32::BLACK, style);
             return ctx.fonts_mut(|fonts| fonts.layout_job(job).size());
         }
         let face = self
@@ -205,7 +205,15 @@ impl<'a> TextMeasure<'a> {
             .or_insert_with(|| crate::worksheet_fonts::cell_font(ctx, style));
         let size = style.size_pt.map_or(12.0, |pt| clamp_cell_pt(pt) * 4.0 / 3.0);
         let id = FontId::new(size, face.family.clone());
-        let mut dimensions = ctx.fonts_mut(|fonts| fonts.layout_no_wrap(text, id, Color32::BLACK).size());
+        let mut dimensions = ctx.fonts_mut(|fonts| {
+            let line_height = fonts.row_height(&id);
+            // Keep only glyph metrics for plain text, even when every worksheet cell is unique.
+            text.split('\n').fold(Vec2::ZERO, |size, line| {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                let width = line.chars().map(|ch| fonts.glyph_width(&id, ch)).sum();
+                Vec2::new(size.x.max(width), size.y + line_height)
+            })
+        });
         if face.synthetic_bold {
             dimensions.x += 0.6;
         }

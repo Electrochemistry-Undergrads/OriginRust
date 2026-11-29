@@ -72,6 +72,7 @@ pub struct WorksheetFontsDialog {
     shown_size: SheetSize,
     viewport_rows: usize,
     resize_cells: ResizeCells,
+    resize_requested: bool,
     category: usize,
     fonts: Vec<String>,
     font_search: String,
@@ -142,6 +143,7 @@ impl WorksheetFontsDialog {
             shown_size: size,
             viewport_rows: grid.map_or(1, |grid| grid.viewport_min_rows(doc.generation(), sheet)),
             resize_cells: ResizeCells::new(grid.and_then(|grid| grid.target(worksheet))),
+            resize_requested: false,
             category: DATA,
             fonts,
             font_search: String::new(),
@@ -337,7 +339,13 @@ impl WorksheetFontsDialog {
 
     fn resize_to_content(&mut self, ctx: &egui::Context, doc: &mut Document) {
         let sheet = &doc.project().workbook(self.book).unwrap().sheets[self.sheet];
-        let Some(plan) = self.resize_cells.plan(ctx, sheet).filter(|plan| plan.changed(sheet)) else {
+        let plan = self.resize_cells.plan(ctx, sheet);
+        // The next pass can measure any worksheet faces just registered by the first pass.
+        if ctx.will_discard() {
+            return;
+        }
+        self.resize_requested = false;
+        let Some(plan) = plan.filter(|plan| plan.changed(sheet)) else {
             return;
         };
         doc.apply("Resize Cells to Fit Content", |project| {
@@ -541,7 +549,8 @@ impl WorksheetFontsDialog {
         if !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             return false;
         }
-        if resize {
+        self.resize_requested |= resize;
+        if self.resize_requested {
             self.resize_to_content(ctx, doc);
         }
         match pressed {

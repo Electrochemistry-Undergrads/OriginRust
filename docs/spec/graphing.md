@@ -6958,10 +6958,19 @@ only; Book1 with two sheets of A (X), B, C, and Graph1 a line plot of Sheet1's B
 
 Sheaf (`sheaf_core::batch_plot`, window `dialogs/batch_plot.rs`): the same two windows with tick boxes
 (several sheets or columns at once, one copy each), Match Plot Columns by Column Index, Short Name or Long
-Name, Use Associated X; each copy is `<long name or name> - Copy` and its axes rescale without asking
-(Origin's default answer). One undo step for all the copies. The graph page's right-click menu has the same
-submenu with Duplicate (a plain copy, as Window > Duplicate) first. Not done: the Graph Short/Long Name
-fields (Sheaf names the copies itself), books as a whole.
+Name, and Use Associated X. The axes rescale without asking (Origin's default answer). One undo step
+covers all the copies. The graph page's right-click menu has the same submenu with Duplicate (a plain
+copy, as Window > Duplicate) first. Batch plotting with whole books remains open.
+
+**Graph Short Name and Graph Long Name (2026-11-29).** Both windows accept literal names and
+Sheaf's plot metadata substitutions, evaluated after each copy maps its plots to the new data.
+For example, `Run%(1,@LS)` uses the first plotted column's short name, and `%(1,@WS) - %(1,@LA)`
+uses its worksheet and column display names. `%(n, …)` counts the plots from one. `%(2.1, …)`
+refers to the first plot of layer 2. See [OriginLab's Batch Plotting guide](https://docs.originlab.com/origin-help/graphing-batch-plotting/)
+and [plot metadata notation](https://docs.originlab.com/labtalk/ref/options-substitution-notation/).
+
+Blank or `<auto>` uses the measured defaults for these windows (`Graph<n>` and `<graph> - Copy`).
+Sheaf applies its short-name rules and adds a number to resolve case-insensitive collisions.
 
 ## 29. Graph themes: Save Format as Theme and Theme Organizer (T102, measured 2026-11-16, Origin 2016)
 

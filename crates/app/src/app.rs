@@ -5757,11 +5757,13 @@ impl SheafApp {
                 self.batch_plot = None;
                 return;
             }
-            BatchOutcome::Sheets { graph, sheets, by } => {
-                self.doc.edit("Duplicate (batch plotting)", |p| p.batch_plot_sheets(graph, &sheets, by))
-            }
-            BatchOutcome::Columns { graph, columns, associated_x } => {
-                self.doc.edit("Duplicate (batch plotting)", |p| p.batch_plot_columns(graph, &columns, associated_x))
+            BatchOutcome::Sheets { graph, sheets, by, names } => self.doc.edit("Duplicate (batch plotting)", |p| {
+                p.batch_plot_sheets(graph, &sheets, by).inspect(|ids| names.apply(p, ids))
+            }),
+            BatchOutcome::Columns { graph, columns, associated_x, names } => {
+                self.doc.edit("Duplicate (batch plotting)", |p| {
+                    p.batch_plot_columns(graph, &columns, associated_x).inspect(|ids| names.apply(p, ids))
+                })
             }
         };
         self.batch_plot = None;

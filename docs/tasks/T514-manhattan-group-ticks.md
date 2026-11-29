@@ -1,7 +1,7 @@
 # T514: Manhattan group names on the X axis
 
-**Source:** the remaining group labels in [T362](T362-manhattan-plot.md) and
-[T505](T505-manhattan-look.md). **Spec:** statistics 33.
+This follows [T362](T362-manhattan-plot.md) and [T505](T505-manhattan-look.md).
+The graph behavior is specified in [statistics 33](../spec/statistics.md#33-manhattan-plot-t362-origin-2017-app-not-measured).
 
 The X axis of a new Manhattan plot labels each group at the midpoint of
 the positions actually plotted for it, after the cumulative offset and

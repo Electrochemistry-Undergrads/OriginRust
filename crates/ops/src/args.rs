@@ -1380,9 +1380,9 @@ pub enum BracketLabelsArg {
 #[derive(Args, Debug, Clone)]
 pub struct ComparisonPlotArgs {
     /// Also draw the multiple comparisons plot of the report to this figure file (.png, .svg or .pdf): the groups
-    /// with significance brackets between the compared pairs (one-way ANOVA, two-sample and paired t-test), or for
-    /// a one-sample t-test the significance plot, each column's mark over it and a dashed line at the hypothesized
-    /// mean. The graph stays in the project (--save).
+    /// with significance brackets between the compared pairs (one-way and two-way ANOVA, two-sample and paired
+    /// t-test), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
+    /// hypothesized mean. The graph stays in the project (--save).
     #[arg(long, value_name = "OUT")]
     pub comparison_plot: Option<PathBuf>,
     /// The plot's groups: bar (means), box, violin or scatter (raw points).
@@ -1400,6 +1400,17 @@ pub struct ComparisonPlotArgs {
     /// The p-value below which a pair counts as significant.
     #[arg(long, default_value_t = 0.05)]
     pub threshold: f64,
+    /// Two-way ANOVA: the groups of the plot, the levels of factor a, of factor b, or the cells (with the
+    /// interaction).
+    #[arg(long, value_enum, default_value_t = ComparisonFactorArg::A)]
+    pub factor: ComparisonFactorArg,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ComparisonFactorArg {
+    A,
+    B,
+    Cells,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -3010,6 +3021,8 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
     },
     /// Three-way ANOVA of indexed data: --y FACTOR_A,FACTOR_B,FACTOR_C,DATA names four columns, the first
     /// three holding the levels (text or numbers) of each row. Type III sums of squares as Origin's. The

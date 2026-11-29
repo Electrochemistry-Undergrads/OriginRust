@@ -1478,7 +1478,7 @@ that the documents do not say is Sheaf's choice, **unmeasured**.
 
 **Made from.** The report sheet of a one-way ANOVA with a means comparison (any method, Dunnett included) and of a
 two-sample t-test (equal or unequal variances), of a paired t-test and of a one-sample t-test (T519; see "Paired and
-one-sample" below). Two-way ANOVA is left. The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
+one-sample" below), and of a two-way ANOVA with a means comparison (T520; see "Two-way ANOVA" below). The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
 saved with the project). The report sheet also stores the groups `(i, j)` of each row of the means comparison **by
 group index**, the analysis' alpha and, for the Holm methods, the step-down kind (only stored data; the report and the
 ANOVA are unchanged). The p-value of a pair is read from the report sheet: the "Prob" column of the means comparison or
@@ -1556,6 +1556,16 @@ from a one-sample t-test; the drawing is Sheaf's, unmeasured).
   report sheet's button and the dialog read "Significance Plot...", the undo step "Significance plot", and the CLI
   prints "significance plot GraphN written to ...". One column gives one mark.
 
+**Two-way ANOVA** (T520; the choice of one factor per plot is Sheaf's, unmeasured). The report sheet keeps, for each
+factor (A, B, and with the interaction the cells "a / b", in the order of the report's comparison table), its groups
+(the numbers of each level, pooled over the other factor; of each cell), the groups `(i, j)` of each of its comparison
+rows and the row its rows start at (`ComparisonSource::sets`). The plot shows one of them: the dialog's **Factor** list
+(the two factor names, then both joined by "*" for the cells, such as "Dose*Strain"; default the first), `--factor a|b|cells` on `sheaf analyze anova2 ... --comparison-plot`
+(`--factor` on any other analysis, or `cells` with `--no-interaction`, is refused), `factor` in the layer's settings.
+The brackets read that factor's rows of "Prob" and "Significant" exactly as for the one-way ANOVA; the Y title takes
+the data column's unit (indexed data) or the unit all raw columns share. A factor without a comparison (cells without
+numbers, or the cells of a model without the interaction) is refused with a message.
+
 **Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button (for a one-sample t-test
 "Significance Plot...") at the right of the sheet tab strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
 The dialog has Plot Type, Error Bar (greyed for box and violin), Label (Asterisks or P-values), Significant only and
@@ -1570,11 +1580,12 @@ and Bonferroni, significant-only and threshold, SD/SEM/CI95 against hand values,
 round trip, Holm adjusted p against hand values, the three-group Holm example, decisions equal to the "Significant"
 column for Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe, Holm-Bonferroni, Holm-Sidak and Dunnett at two alphas,
 groups named alike or with " - " by index, the refused ambiguous fallback, the paired pairs and their lines, the
-one-sample marks, reference line and significant-only), `crates/plot/src/brackets.rs` (stacking, axis, a one-sample
+one-sample marks, reference line and significant-only, each factor of a two-way ANOVA with its rows),
+`crates/plot/src/brackets.rs` (stacking, axis, a one-sample
 mark drawn as a label alone,
 log axis inside the extended range, fixed maximum band and title, 15 pairs with p-value labels clear of every line,
-unchanged drawing), `crates/cli/tests/analyze.rs` (SVG, paired and one-sample,
-refusals), `crates/mcp` (bridge), the `.opj` warning, and the app tests `comparison_plot` (one-sample report too).
+unchanged drawing), `crates/cli/tests/analyze.rs` (SVG, paired and one-sample, two-way `--factor`,
+refusals), `crates/mcp` (bridge), the `.opj` warning, and the app tests `comparison_plot` (one-sample and two-way reports too).
 
 ## 24 Partial correlation coefficient (T81, measured against Origin 2016)
 

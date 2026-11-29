@@ -2439,6 +2439,74 @@ fn anova_comparison_plot_writes_an_svg_with_brackets_and_labels() {
     assert!(svg.matches(">p ").count() + svg.matches("p = ").count() + svg.matches("p &lt; ").count() >= 6, "{svg}");
 }
 
+/// The two-way ANOVA's multiple comparisons plot of one factor (T520).
+#[test]
+fn anova2_comparison_plot_of_a_chosen_factor() {
+    let dir = scratch("comparison-anova2");
+    let data = dir.join("design.csv");
+    let mut text = String::from(
+        "dose,strain,y
+",
+    );
+    for (i, dose) in ["0", "10", "20"].iter().enumerate() {
+        for (j, strain) in ["wild", "mutant"].iter().enumerate() {
+            for k in 0..3 {
+                let v = 5.0 + 4.0 * i as f64 + 0.8 * j as f64 + [0.3, -0.2, 0.1][k] * (1.0 + i as f64);
+                text.push_str(&format!(
+                    "{dose},{strain},{v}
+"
+                ));
+            }
+        }
+    }
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("b.svg");
+    let file = data.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "anova2",
+        file,
+        "--y",
+        "dose,strain,y",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "b",
+        "--all-pairs",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("multiple comparisons plot"), "{stdout}");
+    let svg = std::fs::read_to_string(&out).unwrap();
+    assert!(svg.contains(">wild<") && svg.contains(">mutant<"), "{svg}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "anova2",
+        file,
+        "--y",
+        "dose,strain,y",
+        "--no-interaction",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "cells",
+    ]);
+    assert!(!ok && stderr.contains("interaction"), "{stderr}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        file,
+        "--y",
+        "y",
+        "--test",
+        "one-sample",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "b",
+    ]);
+    assert!(!ok && stderr.contains("anova2"), "{stderr}");
+}
+
 #[test]
 fn ttest_comparison_plot_and_the_refusals() {
     let dir = scratch("comparison-ttest");

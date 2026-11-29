@@ -1,7 +1,10 @@
 //! Worksheet Properties: formatting defaults and display choices (T59).
+mod resize_cells;
+
 use super::cell_format::optional_color;
 use super::frame::{DialogButton, ok_cancel_apply};
 use eframe::egui;
+use resize_cells::ResizeCells;
 use sheaf_core::cellformat::{CategoryColors, LabelColors, LabelKind};
 use sheaf_core::color::Color;
 use sheaf_core::sheet_fonts::ColumnLabelFont;
@@ -68,6 +71,7 @@ pub struct WorksheetFontsDialog {
     base_size: SheetSize,
     shown_size: SheetSize,
     viewport_rows: usize,
+    resize_cells: ResizeCells,
     category: usize,
     fonts: Vec<String>,
     font_search: String,
@@ -137,6 +141,7 @@ impl WorksheetFontsDialog {
             base_size: size,
             shown_size: size,
             viewport_rows: grid.map_or(1, |grid| grid.viewport_min_rows(doc.generation(), sheet)),
+            resize_cells: ResizeCells::new(grid.and_then(|grid| grid.target(worksheet))),
             category: DATA,
             fonts,
             font_search: String::new(),
@@ -227,6 +232,9 @@ impl WorksheetFontsDialog {
             }
             let sheet = &mut p.workbook_mut(self.book).unwrap().sheets[self.sheet];
             sheet.view = view;
+            if view.fit_sheet_to_window && !self.base_view.fit_sheet_to_window {
+                sheet.row_sizes = Default::default();
+            }
             sheet.view.auto_add_rows = auto_add_rows;
             sheet.view.header_measurements.top_gap_pt = headers.top_gap_pt;
             if self.shown_size.rows != self.base_size.rows {
@@ -280,6 +288,7 @@ impl WorksheetFontsDialog {
             if cells.row_height != previous_cells.row_height {
                 sheet.view.cell_measurements.row_height = cells.row_height;
                 sheet.view.fitted_cells.clear_row_height();
+                sheet.row_sizes = Default::default();
             }
             if cells.column_width != previous_cells.column_width {
                 sheet.view.cell_measurements.column_width = cells.column_width;
@@ -326,7 +335,25 @@ impl WorksheetFontsDialog {
         ui.checkbox(&mut view.page_breaks, "Page Break Preview Lines");
     }
 
-    fn show_miscellaneous(&mut self, ui: &mut egui::Ui) {
+    fn resize_to_content(&mut self, ctx: &egui::Context, doc: &mut Document) {
+        let sheet = &doc.project().workbook(self.book).unwrap().sheets[self.sheet];
+        let Some(plan) = self.resize_cells.plan(ctx, sheet).filter(|plan| plan.changed(sheet)) else {
+            return;
+        };
+        doc.apply("Resize Cells to Fit Content", |project| {
+            plan.apply(&mut project.workbook_mut(self.book).unwrap().sheets[self.sheet]);
+        });
+        if self.base_view.fit_sheet_to_window {
+            self.base_view.fit_sheet_to_window = false;
+            self.shown_view.fit_sheet_to_window = false;
+        }
+        let sheet = &doc.project().workbook(self.book).unwrap().sheets[self.sheet];
+        self.base_view.fitted_cells = sheet.view.fitted_cells;
+        self.shown_view.fitted_cells = sheet.view.fitted_cells;
+        self.revision = doc.revision();
+    }
+
+    fn show_miscellaneous(&mut self, ui: &mut egui::Ui, sheet: &Worksheet) -> bool {
         let mut automatic = self.shown_view.automatic_rows();
         if ui.checkbox(&mut automatic, "Auto Add Rows").changed() {
             self.shown_view.auto_add_rows = if automatic == self.base_view.automatic_rows() {
@@ -336,6 +363,7 @@ impl WorksheetFontsDialog {
             };
         }
         ui.checkbox(&mut self.shown_view.fit_sheet_to_window, "Fit Sheet to Window");
+        self.resize_cells.show(ui, sheet)
     }
 
     fn show_size(&mut self, ui: &mut egui::Ui, sheet: &Worksheet) {
@@ -473,6 +501,7 @@ impl WorksheetFontsDialog {
         let mut open = true;
         let mut pressed = None;
         let mut rows_locked = false;
+        let mut resize = false;
         egui::Window::new("Worksheet Properties")
             .id(egui::Id::new("worksheet_fonts"))
             .open(&mut open)
@@ -494,7 +523,7 @@ impl WorksheetFontsDialog {
                     PropertiesTab::Format => self.show_format(ui),
                     PropertiesTab::View => self.show_view(ui),
                     PropertiesTab::Size => self.show_size(ui, sheet),
-                    PropertiesTab::Miscellaneous => self.show_miscellaneous(ui),
+                    PropertiesTab::Miscellaneous => resize = self.show_miscellaneous(ui, sheet),
                 }
                 rows_locked = self.rows_locked(sheet);
                 if rows_locked {
@@ -511,6 +540,9 @@ impl WorksheetFontsDialog {
             });
         if !open || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             return false;
+        }
+        if resize {
+            self.resize_to_content(ctx, doc);
         }
         match pressed {
             Some(DialogButton::Ok) if rows_locked => true,

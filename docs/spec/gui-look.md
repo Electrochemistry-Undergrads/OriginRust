@@ -1077,6 +1077,22 @@ The stored sizes also drive worksheet image and PDF geometry.
 Scroll remains available on an axis if a long sheet reaches the
 one-pixel minimum on that axis.
 
+**Worksheet Properties Resize Cells (T59).** The Origin 2016 Miscellaneous tab
+has an expandable Resize Cells group with four optional bounds and a
+Resize Selection only checkbox. The action measures the contents of the
+targeted cells. Origin documents the minimum width for empty cells, the
+maximum width for filled cells and -1 for automatic row height.
+[Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
+
+Sheaf measures the displayed text and its cell font. A whole-sheet resize
+also accounts for visible headings and labels when sizing columns. Width
+bounds use worksheet characters and height bounds use lines. The action
+sets the touched column widths and body row heights in one Undo step.
+With Resize Selection only selected, a cell block supplies the content
+and the rows and columns to size. The worksheet image and PDF use the
+saved geometry. The action takes over from Fit Sheet to Window if that
+switch is active.
+
 Origin's **cell** dialog is separate: its Cell Range identifies the selected A1 in the probe.
 The visible Text tab has Rich Text, Allow Enter, Wrap Text, Float, Disable Editing, Ellipsis,
 Dynamic Merge, per-cell numeric display/precision selectors and a Font selector. In this new book,

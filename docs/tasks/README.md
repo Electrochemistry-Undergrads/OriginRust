@@ -107,7 +107,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T102](T102-graph-themes.md) | Save Format as Theme, Theme Organizer (graph themes) | M | done 2026-11-16 (graphing 29); left: legend themes, system themes |
 | [T103](T103-new-from-template.md) | File > New > From Template | S | done 2026-11-16 (graphing 24); left: workbook templates |
 | [T104](T104-system-templates.md) | Plot > System Templates... | S | done 2026-11-16 (graphing 24); left: Plot Setup... |
-| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer (browse the built-in fit functions) | S | done 2026-11-16 (fitting.md); left: user functions, sample curve |
+| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer (browse the built-in fit functions) | S | Built-in browsing shipped 2026-11-16. Sample Curve added 2026-11-29 (fitting.md). Organizer New / Save and the typeset equation remain open. |
 | [T106](T106-import-filters-manager.md) | Tools > Import Filters Manager (saved import themes) | S | done 2026-11-16 (import-ascii.md); left: filter switches, Customize Menu |
 | [T107](T107-vector-plots.md) | Plot > Specialized > Vector XYAM, Vector XYXY | M | plots, legend arrows, Vector tab styling and data selectors, and XYAM angle conventions and real-world magnitude (graphing 30) |
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |

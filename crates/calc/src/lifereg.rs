@@ -10,6 +10,10 @@
 //! information; the scale's from the delta method. Checked against scipy in `crates/calc/tests/lifereg_reference.rs`
 //! (made by `tools/lifereg-ref.py`).
 //!
+//! **Arbitrary censoring** (T515): rows may also be left-censored (failed before `t`: `ln F(z)`) or interval-censored
+//! (failed between `a` and `b`: `ln(G(z_a) - G(z_b))`), with analytic gradients; the start is the least-squares line of
+//! the uncensored-like log times (exact times, interval midpoints, half the left-censored times).
+//!
 //! **Percentiles** (T437): at covariates `x` the `p` percentile life is `exp(x'b + sigma w_p)`, `w_p = ln(-ln(1 - p))`
 //! (smallest extreme value) or the normal quantile (lognormal); its interval is `exp(log percentile -+ z se)` with `se^2
 //! = g' C g`, `C` the covariance of `(b, ln sigma)` and `g = (1, x, sigma w_p)` (no last term for the exponential).
@@ -118,10 +122,35 @@ fn terms(dist: LifeDist, z: f64) -> (f64, f64, f64, f64) {
     }
 }
 
+/// The density and survival function of the standardized error, `g(z)` and `G(z)`, and `F(z) = 1 - G(z)` computed
+/// directly.
+fn dens_surv(dist: LifeDist, z: f64) -> (f64, f64, f64) {
+    match dist {
+        LifeDist::Lognormal => {
+            let n = std_normal();
+            (n.pdf(z), n.sf(z), n.cdf(z))
+        }
+        _ => {
+            let ez = z.exp();
+            ((z - ez).exp(), (-ez).exp(), -(-ez).exp_m1())
+        }
+    }
+}
+
+/// A row beyond exact and right-censored (T515): left-censored at its time, or failed between its time and `b`
+/// (the log of the upper end).
+#[derive(Clone, Copy, PartialEq)]
+enum Extra {
+    None,
+    Left,
+    Interval(f64),
+}
+
 struct Data<'a> {
     x: &'a [Vec<f64>],
     lt: Vec<f64>,
-    failed: &'a [bool],
+    failed: Vec<bool>,
+    extra: Vec<Extra>,
     dist: LifeDist,
 }
 
@@ -136,9 +165,39 @@ impl Data<'_> {
         let (ls, s) = if self.sigma_free() { (theta[k], theta[k].exp()) } else { (0.0, 1.0) };
         let mut ll = 0.0;
         let mut g = vec![0.0; theta.len()];
-        for ((row, lt), failed) in self.x.iter().zip(&self.lt).zip(self.failed) {
+        for (((row, lt), failed), extra) in self.x.iter().zip(&self.lt).zip(&self.failed).zip(&self.extra) {
             let eta = theta[0] + row.iter().zip(&theta[1..k]).map(|(a, b)| a * b).sum::<f64>();
             let z = (lt - eta) / s;
+            // Left- and interval-censored rows (T515): `d` is minus the derivative of the term along z, the d ln s
+            // part is written out.
+            if *extra != Extra::None {
+                let (d, dls) = match *extra {
+                    Extra::Left => {
+                        let (gz, _, fz) = dens_surv(self.dist, z);
+                        ll += fz.max(f64::MIN_POSITIVE).ln();
+                        let d = gz / fz.max(f64::MIN_POSITIVE);
+                        (d, -d * z)
+                    }
+                    Extra::Interval(lb) => {
+                        let zb = (lb - eta) / s;
+                        let (ga, sa, fa) = dens_surv(self.dist, z);
+                        let (gb, sb, fb) = dens_surv(self.dist, zb);
+                        // The difference from the nearer tail keeps its digits.
+                        let diff = if fa > 0.5 { sa - sb } else { fb - fa }.max(f64::MIN_POSITIVE);
+                        ll += diff.ln();
+                        ((gb - ga) / diff, (ga * z - gb * zb) / diff)
+                    }
+                    Extra::None => unreachable!(),
+                };
+                g[0] -= d / s;
+                for (j, a) in row.iter().enumerate() {
+                    g[j + 1] -= d * a / s;
+                }
+                if self.sigma_free() {
+                    g[k] += dls;
+                }
+                continue;
+            }
             let (lg, lsv, dlg, dls) = terms(self.dist, z);
             let d = if *failed {
                 ll += -ls - lt + lg;
@@ -199,23 +258,76 @@ pub fn life_regression(
     if let Some(r) = (0..n).find(|&r| t[r] <= 0.0) {
         return Err(LifeRegError::NotPositive(r));
     }
+    let lt: Vec<f64> = t.iter().map(|v| v.ln()).collect();
+    let data = Data { x, lt: lt.clone(), failed: failed.to_vec(), extra: vec![Extra::None; n], dist };
+    fit(data, &lt, failed)
+}
+
+/// [`life_regression`] with arbitrarily censored rows (T515): exact, right-, left- and interval-censored, as
+/// [`crate::lifedata::Obs`]. An interval starting at 0 counts as left-censored at its end.
+pub fn life_regression_arbitrary(
+    x: &[Vec<f64>],
+    obs: &[crate::lifedata::Obs],
+    dist: LifeDist,
+) -> Result<LifeRegression, LifeRegError> {
+    use crate::lifedata::Obs;
+    if dist == LifeDist::Normal {
+        return Err(LifeRegError::NormalNotAllowed);
+    }
+    let n = obs.len();
+    if x.len() != n || n == 0 || x.iter().any(|r| r.len() != x[0].len()) {
+        return Err(LifeRegError::Ragged);
+    }
+    let (mut lt, mut start, mut failed, mut extra, mut fitted) = (vec![], vec![], vec![], vec![], vec![]);
+    for (r, o) in obs.iter().enumerate() {
+        if x[r].iter().any(|v| !v.is_finite()) {
+            return Err(LifeRegError::Missing(r));
+        }
+        let (t, s0, f, e, used) = match *o {
+            Obs::Exact(t) => (t, t, true, Extra::None, true),
+            Obs::Right(t) => (t, t, false, Extra::None, false),
+            Obs::Left(t) => (t, t / 2.0, false, Extra::Left, true),
+            Obs::Interval(a, b) if a <= 0.0 => (b, b / 2.0, false, Extra::Left, true),
+            Obs::Interval(a, b) if b > 0.0 => (a, (a + b) / 2.0, false, Extra::Interval(b.ln()), true),
+            _ => return Err(LifeRegError::NotPositive(r)),
+        };
+        if !t.is_finite() {
+            return Err(LifeRegError::Missing(r));
+        }
+        if t <= 0.0 {
+            return Err(LifeRegError::NotPositive(r));
+        }
+        lt.push(t.ln());
+        start.push(s0.ln());
+        failed.push(f);
+        extra.push(e);
+        fitted.push(used);
+    }
+    let data = Data { x, lt, failed, extra, dist };
+    fit(data, &start, &fitted)
+}
+
+/// The maximization shared by both entry points: `start_lt` are the log times of the start's least squares over the
+/// rows where `used` holds (the failures, or every row that is not right-censored).
+fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
+    let (x, dist) = (data.x, data.dist);
+    let n = data.lt.len();
     let p = x[0].len();
     let k = p + 1;
-    let failures = failed.iter().filter(|f| **f).count();
+    let failures = used.iter().filter(|f| **f).count();
     let free = if dist == LifeDist::Exponential { k } else { k + 1 };
     if failures < free {
         return Err(LifeRegError::TooFewFailures(failures));
     }
-    let data = Data { x, lt: t.iter().map(|v| v.ln()).collect(), failed, dist };
     // Start: least squares of the failures' log times (all rows when that is singular).
-    let rows: Vec<usize> = (0..n).filter(|&r| failed[r]).collect();
+    let rows: Vec<usize> = (0..n).filter(|&r| used[r]).collect();
     let ls_fit = |rows: &[usize]| -> Option<(Vec<f64>, f64)> {
         let mut xtx = vec![vec![0.0; k]; k];
         let mut xty = vec![0.0; k];
         for &r in rows {
             let xr: Vec<f64> = std::iter::once(1.0).chain(x[r].iter().copied()).collect();
             for i in 0..k {
-                xty[i] += xr[i] * data.lt[r];
+                xty[i] += xr[i] * start_lt[r];
                 for j in 0..k {
                     xtx[i][j] += xr[i] * xr[j];
                 }
@@ -225,7 +337,7 @@ pub fn life_regression(
         let b: Vec<f64> = (0..k).map(|i| (0..k).map(|j| inv[i][j] * xty[j]).sum()).collect();
         let ss: f64 = rows
             .iter()
-            .map(|&r| (data.lt[r] - b[0] - x[r].iter().zip(&b[1..]).map(|(a, c)| a * c).sum::<f64>()).powi(2))
+            .map(|&r| (start_lt[r] - b[0] - x[r].iter().zip(&b[1..]).map(|(a, c)| a * c).sum::<f64>()).powi(2))
             .sum();
         Some((b, (ss / rows.len() as f64).sqrt().max(0.1)))
     };

@@ -2454,8 +2454,7 @@ first covariate from its smallest to its largest value in the rows used, the oth
 with their intervals as dotted lines of the same colour, on a log10 Y axis; the sheet gets the covariate grid and, per
 percentile, `p % life` and its lower and upper columns, and a note gives the range. Checked against numpy/scipy (`tools/lifereg-ref.py`,
 `crates/calc/tests/lifereg_reference.rs`: 60 rows, two covariates, three distributions) to 1e-7 (standard errors
-1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression is below (T515); and text (factor) covariates are
-not built.
+1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression and text (factor) covariates are below (T515, T516).
 
 
 **Failure windows** (T515; `--windows`, the window's "Failure windows: start and end columns instead of time and
@@ -2467,6 +2466,12 @@ the left-censored times. A note counts the rows of each kind; percentiles and th
 against scipy (`tools/lifereg-interval-ref.py`, `crates/calc/tests/lifereg_interval_reference.rs`: 60 rows with
 exact, left-, interval- and right-censored windows and two covariates, three distributions): log-likelihood to 1e-8,
 coefficients and scale to 1e-6, standard errors 1e-4.
+
+**Text (factor) covariates** (T516; here and in Cox regression, section 52): a covariate column of text becomes one 0/1
+indicator column per level after the first (levels sorted, numbers by value), named `column: level` in the table, so
+each coefficient compares its level with the first; a missing cell leaves the row out, a column with one level or more
+than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
+fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section
@@ -2596,7 +2601,7 @@ window's "against rank / KM / time / log time"): `g` may instead be one minus th
 estimate of all the cases (strata pooled, covariates ignored) just before the failure time (R's default), the failure
 time itself, or its logarithm; the statistics are the same formulas with that `g`, and the note names the scale. Rank
 stays the default. The KM scale checked by hand on a small case (`the_ph_test_takes_rs_time_transforms`; R is not
-available here). Time-varying covariates and text (factor) covariates are not built.
+available here). Text (factor) covariates are T516 (section 48); time-varying covariates are not built.
 
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 

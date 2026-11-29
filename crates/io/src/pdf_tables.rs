@@ -1034,7 +1034,7 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = sheets;
-    workbook.source = Some(ImportSource { path: file_name.to_string(), importer: "pdf".to_string() });
+    workbook.source = Some(ImportSource::new(file_name, "pdf"));
     Ok(PdfImport { workbook, pages: (pages.len(), with_text), warnings })
 }
 

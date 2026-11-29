@@ -417,7 +417,7 @@ pub fn read_opj_from<R: Read + Seek>(reader: R, path: &Path) -> Result<OpjImport
         );
         workbooks = b.fallback().map_err(from_frame)?;
     }
-    let source = ImportSource { path: path.display().to_string(), importer: "opj".to_string() };
+    let source = ImportSource::new(path.display().to_string(), "opj");
     for w in &mut workbooks {
         w.source = Some(source.clone());
     }

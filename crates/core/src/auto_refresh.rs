@@ -70,7 +70,7 @@ mod tests {
         let b = p.add_workbook("");
         p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
         assert!(p.set_auto_refresh(b, Some(AutoRefresh::default())).is_err(), "not imported");
-        p.workbook_mut(b).unwrap().source = Some(ImportSource { path: "run.csv".into(), importer: "ascii".into() });
+        p.workbook_mut(b).unwrap().source = Some(ImportSource::new("run.csv", "ascii"));
         p.set_auto_refresh(b, Some(AutoRefresh { every_seconds: 1, ..Default::default() })).unwrap();
         assert_eq!(p.workbook(b).unwrap().refresh.unwrap().every_seconds, MIN_SECONDS);
         assert_eq!(p.refreshing_books().len(), 1);

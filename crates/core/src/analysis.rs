@@ -1961,20 +1961,45 @@ fn comparison_source(
         Tool::TTest(TTestSpec { kind: TTestKind::TwoSample { .. }, alpha, .. }) => {
             (ComparisonKind::TwoSampleTTest, *alpha, None)
         }
+        Tool::TTest(TTestSpec { kind: TTestKind::Paired { .. }, alpha, .. }) => {
+            (ComparisonKind::PairedTTest, *alpha, None)
+        }
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { .. }, alpha, .. }) => {
+            (ComparisonKind::OneSampleTTest, *alpha, None)
+        }
         _ => return None,
+    };
+    let test_mean = match tool {
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { mean }, .. }) => Some(*mean),
+        _ => None,
     };
     let units = match inputs.first() {
         Some(f) if inputs.iter().all(|i| i.units == f.units) => f.units.clone(),
         _ => String::new(),
     };
-    let groups = inputs
-        .iter()
-        .map(|i| ComparisonGroup {
-            name: i.name.clone(),
-            values: i.ys().iter().copied().filter(|v| v.is_finite()).collect(),
-        })
-        .collect();
-    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down })
+    let groups = if kind == ComparisonKind::PairedTTest && inputs.len() == 2 {
+        // The pairs the test used: the rows where both columns have a number, kept in step.
+        let (a, b): (Vec<f64>, Vec<f64>) = inputs[0]
+            .ys()
+            .iter()
+            .zip(inputs[1].ys())
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .map(|(x, y)| (*x, *y))
+            .unzip();
+        vec![
+            ComparisonGroup { name: inputs[0].name.clone(), values: a },
+            ComparisonGroup { name: inputs[1].name.clone(), values: b },
+        ]
+    } else {
+        inputs
+            .iter()
+            .map(|i| ComparisonGroup {
+                name: i.name.clone(),
+                values: i.ys().iter().copied().filter(|v| v.is_finite()).collect(),
+            })
+            .collect()
+    };
+    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down, test_mean })
 }
 
 /// A sheet name that the workbook does not use yet: `prefix` followed by the smallest free number.

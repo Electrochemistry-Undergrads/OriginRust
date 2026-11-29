@@ -1,5 +1,6 @@
 //! Multiple Comparisons Plot... (T64): the options of the plot made from the report sheet of a one-way ANOVA with a
-//! means comparison or of a two-sample t-test. OK makes the graph as one undo step.
+//! means comparison or of a two-sample or paired t-test, and the Significance Plot of a one-sample t-test (T519). OK
+//! makes the graph as one undo step.
 
 use eframe::egui;
 use sheaf_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
@@ -26,7 +27,9 @@ impl ComparisonPlotDialog {
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
         let mut open = true;
         let mut outcome = Outcome::Open;
-        egui::Window::new("Multiple Comparisons Plot")
+        let title = doc.project().comparison_plot_title(self.book, self.sheet);
+        let undo = if title == "Significance Plot" { "Significance plot" } else { "Multiple comparisons plot" };
+        egui::Window::new(title)
             .id(egui::Id::new("comparison_plot_dialog"))
             .open(&mut open)
             .collapsible(false)
@@ -85,7 +88,7 @@ impl ComparisonPlotDialog {
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
                         let (book, sheet, options) = (self.book, self.sheet, self.options.clone());
-                        match doc.edit("Multiple comparisons plot", |p| p.comparison_plot(book, sheet, &options)) {
+                        match doc.edit(undo, |p| p.comparison_plot(book, sheet, &options)) {
                             Ok(graph) => outcome = Outcome::Created(graph),
                             Err(e) => self.error = Some(e),
                         }

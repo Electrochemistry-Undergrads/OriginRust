@@ -2464,13 +2464,35 @@ fn ttest_comparison_plot_and_the_refusals() {
         "ttest",
         data.to_str().unwrap(),
         "--y",
-        "A",
+        "A,D",
         "--test",
-        "one-sample",
+        "paired",
         "--comparison-plot",
         out.to_str().unwrap(),
+        "--plot-type",
+        "scatter",
     ]);
-    assert!(!ok && stderr.contains("two-sample"), "{stderr}");
+    assert!(ok, "stderr: {stderr}");
+    // A one-sample test gives a significance plot (T519): one mark per column, no bracket.
+    let one = dir.join("one.svg");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        data.to_str().unwrap(),
+        "--y",
+        "A,D",
+        "--test",
+        "one-sample",
+        "--mean",
+        "10",
+        "--comparison-plot",
+        one.to_str().unwrap(),
+        "--all-pairs",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("significance plot"), "{stdout}");
+    let svg = std::fs::read_to_string(&one).unwrap();
+    assert!(svg.contains(">A<") && svg.contains(">D<"), "{svg}");
     let (ok, _, stderr) = sheaf(&[
         "analyze",
         "anova",

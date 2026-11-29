@@ -6914,10 +6914,10 @@ https://www.originlab.com/doc/origin-help/bubblescale):
 
 Sheaf (this slice):
 - Model: `Layer::scales: Vec<LayerScale>` (`sheaf_core::layer_scale`; serde default, skipped while empty,
-  `FORMAT_VERSION` unchanged). `LayerScale { kind: Color | Bubble, title: Option<String> }`. A scale describes the
+  `FORMAT_VERSION` unchanged). `LayerScale` stores a kind, an optional title and an optional manual position. A scale describes the
   first visible plot of its layer that has `color_from` (colour) or `size_from` (bubble); there is no Map setting.
   A scale whose layer has no such plot draws nothing and takes no room.
-- Where: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
+- Automatic placement: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
   colour scale takes (`hexbin::scale_reserve`; the bubble scale 6 pt less than that plus its widest circle), the
   room added to the layer's label edges (`layer_scale::reserve`). Not drawn on polar and ternary layers.
 - Colour scale: the bar of `hexbin::draw_color_bar` (64 strips of `plots::map_color`, title in the Y title font,
@@ -6934,8 +6934,13 @@ Sheaf (this slice):
   (listed in ui-command-map) is not in Sheaf's menu.
 - Selecting: a click picks a scale (`ObjectKind::Scale(i)`, rank of the legend), Delete or its context menu removes
   it ("Delete scale"), a double click opens Plot Details. Selection JSON: `{"kind": "scale", "index": n}`.
+- Moving (2026-11-29): drag either scale with the Pointer. The selection outline previews the move.
+  Release saves its top-left as fractions of the layer frame in one Undo step. Esc cancels the drag.
+  Sheaf keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
+  documents layer-percentage positions for color scales and describes bubble scales as specialized label objects.
+  [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
-- Not done: moving by dragging, a properties dialog (orientation, levels, labels, background, nested layout), a
+- Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
   own), a CLI flag, the real default colour map.
 

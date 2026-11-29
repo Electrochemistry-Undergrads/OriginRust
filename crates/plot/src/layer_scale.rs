@@ -5,7 +5,7 @@
 //! the smallest to the largest Z of the layer's colour mapped plot. A bubble scale is Origin's measured
 //! size legend: four circles, the smallest Z and three equal steps up to the largest, labelled with two
 //! decimals, titled with the Z column. Where Origin puts them by default, and their other options, were
-//! not measured: Sheaf stacks them right of the frame in the order they were added.
+//! not measured: Sheaf stacks them right of the frame until they are moved.
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -32,7 +32,7 @@ fn slot_width(kind: LayerScaleKind, size: f64) -> f64 {
     }
 }
 
-/// The room all scales of `layer` that describe a plot take right of the frame.
+/// The side slots still reserve room after a scale is moved, keeping the plot frame in place.
 pub(crate) fn reserve(layer: &Layer, pds: &[PlotData]) -> f64 {
     let size = layer.y_axis.tick_font.size_pt;
     layer.scales.iter().filter(|s| drawable(layer, s.kind, pds).is_some()).map(|s| slot_width(s.kind, size)).sum()
@@ -85,17 +85,28 @@ pub(crate) fn draw(
     }
     let size = layer.y_axis.tick_font.size_pt;
     let mut offset = 0.0;
+    let mut measured = Vec::new();
     for (k, s) in layer.scales.iter().enumerate() {
         let Some((pd, (lo, hi))) = drawable(layer, s.kind, pds) else { continue };
         let title = title_of(project, layer, s).unwrap_or_default();
+        let ticks = (s.kind == LayerScaleKind::Color).then(|| crate::sunburst::scale_ticks(lo, hi));
+        let draw_at = |items: &mut Vec<Item>, shift| match &ticks {
+            Some(ticks) => draw_color_bar(items, layer, geom, m, &title, ticks, shift),
+            None => draw_bubbles(items, layer, pd, geom, m, &title, (lo, hi), shift),
+        };
+        let shift = if let Some((x, y)) = s.position.filter(|(x, y)| x.is_finite() && y.is_finite()) {
+            measured.clear();
+            draw_at(&mut measured, (0.0, 0.0));
+            let Some(b) = measured.iter().filter_map(|item| hit::item_bounds(item, m)).reduce(hit::union) else {
+                continue;
+            };
+            let f = geom.frame;
+            (f.x + x * f.w - b.x, f.y + y * f.h - b.y)
+        } else {
+            (offset, 0.0)
+        };
         let start = out.len();
-        match s.kind {
-            LayerScaleKind::Color => {
-                let ticks = crate::sunburst::scale_ticks(lo, hi);
-                draw_color_bar(out, layer, geom, m, &title, &ticks, (offset, 0.0));
-            }
-            LayerScaleKind::Bubble => draw_bubbles(out, layer, pd, geom, m, &title, (lo, hi), offset),
-        }
+        draw_at(out, shift);
         offset += slot_width(s.kind, size);
         hit::record(objects, out, start, ObjectKind::Scale(k), index, ItemList::Overlay, &[], m);
     }
@@ -123,14 +134,15 @@ fn draw_bubbles(
     m: &dyn TextMeasurer,
     title: &str,
     (lo, hi): (f64, f64),
-    offset: f64,
+    shift: (f64, f64),
 ) {
     let f = geom.frame;
     let ya = &layer.y_axis;
     let (size, title_size) = (ya.tick_font.size_pt, ya.title_font.size_pt);
-    let x0 = f.x + f.w + offset + BAR_GAP_PT;
-    text::place(out, m, title, &ya.title_font, title_size, (x0, f.y + ASCENT * title_size), Anchor::Start, 0.0);
-    let mut y = f.y + (ASCENT + DESCENT) * title_size + 0.4 * title_size;
+    let x0 = f.x + f.w + shift.0 + BAR_GAP_PT;
+    let top = f.y + shift.1;
+    text::place(out, m, title, &ya.title_font, title_size, (x0, top + ASCENT * title_size), Anchor::Start, 0.0);
+    let mut y = top + (ASCENT + DESCENT) * title_size + 0.4 * title_size;
     // Sized from the label values themselves; all values equal gives one circle.
     for v in bubble_levels(lo, hi) {
         let mut style = pd.plot.symbol.clone();

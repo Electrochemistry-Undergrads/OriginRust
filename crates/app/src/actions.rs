@@ -1319,6 +1319,14 @@ pub enum Action {
         revision: u64,
         value: f64,
     },
+    /// Reposition a color or bubble scale after a pointer drag.
+    MoveLayerScale {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+        revision: u64,
+        position: (f64, f64),
+    },
     /// Writes a hint on the status bar.
     Hint(String),
     /// Resize a drawn object, if its original geometry still exists.

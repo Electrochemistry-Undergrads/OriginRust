@@ -9,8 +9,7 @@ million for a lognormal or Weibull fit, with a histogram, the fitted curve and t
 
 ## Left
 
-- Box-Cox and Cpm with a target are T419, intervals of Pp and Ppk T425. Johnson transformations are T461. Intervals of Cp, Cpk and Cpm are T522. A pooled-deviation
-  within estimate.
+- Box-Cox and Cpm with a target are T419, intervals of Pp and Ppk T425. Johnson transformations are T461. Intervals of Cp, Cpk and Cpm are T522, the pooled-deviation within estimate T523.
 
 ## Tests
 

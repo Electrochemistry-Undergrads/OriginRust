@@ -2069,6 +2069,15 @@ column is a process of its own, in row order, missing values left out; at least 
   against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/capability_cp_ci_reference.rs`: six cases,
   moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
   correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
+- **Pooled within deviation** (T523; Minitab's default for subgroups, Sheaf's choice of option, unmeasured): the
+  window's "Within sigma: R bar / d2 | Pooled SD" (Pooled SD only with subgroups of 2 or more) and `--within pooled`
+  (refused with `--subgroup 1`). The values are cut into subgroups of m in row order, a short last one kept;
+  `s_p = sqrt(sum of squares about each subgroup's mean / d)`, `d = sum (n_i - 1)`, and the within sigma is
+  `s_p / c4(d + 1)` (`c4(n) = sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`, unbiased for normal data). Cp, CPL, CPU,
+  Cpk, the expected within PPM and the within intervals use it, with `d` degrees of freedom (Within DF); the notes say
+  "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
+  `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
+  limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and

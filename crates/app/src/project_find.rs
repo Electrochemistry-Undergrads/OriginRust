@@ -67,8 +67,10 @@ pub struct FindSpec {
     pub column_formula: bool,
     pub data_cells: bool,
     pub graph_text: bool,
-    /// Notes windows: their names and text (T407; Sheaf's own, Origin 2026 searches notes in project files).
-    pub notes: bool,
+    /// Notes window names and comments.
+    pub notes_metadata: bool,
+    /// Notes window text, cell notes and sticky notes.
+    pub notes_content: bool,
 }
 
 impl Default for FindSpec {
@@ -90,7 +92,8 @@ impl Default for FindSpec {
             column_formula: false,
             data_cells: false,
             graph_text: true,
-            notes: true,
+            notes_metadata: true,
+            notes_content: true,
         }
     }
 }
@@ -102,6 +105,7 @@ pub enum FindTarget {
     Window(WindowId),
     Sheet { book: WindowId, sheet: usize },
     Column { book: WindowId, sheet: usize, column: ColumnId },
+    Cell { book: WindowId, sheet: usize, column: ColumnId, row: usize },
 }
 
 impl FindTarget {
@@ -109,7 +113,7 @@ impl FindTarget {
         match *self {
             Self::Folder(_) => None,
             Self::Window(id) => Some(id),
-            Self::Sheet { book, .. } | Self::Column { book, .. } => Some(book),
+            Self::Sheet { book, .. } | Self::Column { book, .. } | Self::Cell { book, .. } => Some(book),
         }
     }
 }
@@ -223,7 +227,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
             }
         }
         // Sticky notes (T421) are searched with the notes.
-        if spec.notes && g.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
+        if spec.notes_content && g.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
             hits.push(FindHit {
                 range: format!("[{}]", g.name),
                 element: "Graph",
@@ -284,7 +288,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                 }
             }
         }
-        if spec.notes && b.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
+        if spec.notes_content && b.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
             hits.push(FindHit {
                 range: format!("[{}]", b.name),
                 element: "Book",
@@ -294,7 +298,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
             });
         }
         for (si, s) in b.sheets.iter().enumerate() {
-            if spec.notes && s.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
+            if spec.notes_content && s.sticky.as_ref().is_some_and(|n| spec.matches(&n.text)) {
                 hits.push(FindHit {
                     range: format!("[{}]{}", b.name, s.name),
                     element: "Sheet",
@@ -357,15 +361,38 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
                     push("Data Cells");
                 }
             }
+            if spec.notes_content {
+                for note in &s.notes {
+                    if spec.matches(&note.text)
+                        && let Some(column) = s.column(note.column)
+                    {
+                        hits.push(FindHit {
+                            range: format!(
+                                "[{}]{}!{}{}",
+                                b.name,
+                                s.name,
+                                column.short_name,
+                                note.row.saturating_add(1)
+                            ),
+                            element: "Cell",
+                            attribute: "Note",
+                            folder: folder.to_string(),
+                            target: FindTarget::Cell { book: b.id, sheet: si, column: note.column, row: note.row },
+                        });
+                    }
+                }
+            }
         }
     }
-    // Notes windows (T407): their short and long names and their text, one hit each.
-    if spec.notes {
+    if spec.notes_metadata || spec.notes_content {
         for (n, folder) in project.notes().filter_map(|n| folder_for(n.id).map(|folder| (n, folder))) {
-            for (attr, text) in
-                [("Short Name", n.name.as_str()), ("Long Name", n.long_name.as_str()), ("Text", n.text.as_str())]
-            {
-                if spec.matches(text) {
+            for (attr, text, enabled) in [
+                ("Short Name", n.name.as_str(), spec.notes_metadata),
+                ("Long Name", n.long_name.as_str(), spec.notes_metadata),
+                ("Comments", project.window_comments(n.id), spec.notes_metadata),
+                ("Text", n.text.as_str(), spec.notes_content),
+            ] {
+                if enabled && spec.matches(text) {
                     hits.push(FindHit {
                         range: format!("[{}]", n.name),
                         element: "Notes",
@@ -436,18 +463,29 @@ mod tests {
     }
 
     #[test]
-    fn notes_windows_are_searched_by_name_and_text_unless_switched_off() {
+    fn notes_metadata_and_text_can_be_searched_independently() {
         let mut p = project();
         let id = p.add_notes();
         let n = p.notes_mut(id).unwrap();
         n.long_name = "Lab log".into();
         n.text = "Day 1\nThe baseline drifted after the second sweep".into();
         let name = n.name.clone();
+        p.set_window_comments(id, "Reviewed in June");
         assert_eq!(find(&p, text("drifted")), [(format!("[{name}]"), "Notes", "Text")]);
         assert_eq!(find(&p, text("lab")), [(format!("[{name}]"), "Notes", "Long Name")]);
         let hits = find_in_project(&p, &text("drifted"), &[]);
         assert_eq!(hits[0].target, FindTarget::Window(id));
-        assert!(find(&p, FindSpec { notes: false, ..text("drifted") }).is_empty());
+        assert!(find(&p, FindSpec { notes_content: false, ..text("drifted") }).is_empty());
+        assert_eq!(
+            find(&p, FindSpec { notes_content: false, ..text("reviewed") }),
+            [(format!("[{name}]"), "Notes", "Comments")]
+        );
+        assert!(find(&p, FindSpec { notes_metadata: false, ..text("lab") }).is_empty());
+        assert!(find(&p, FindSpec { notes_metadata: false, ..text("reviewed") }).is_empty());
+        assert_eq!(
+            find(&p, FindSpec { notes_metadata: false, ..text("drifted") }),
+            [(format!("[{name}]"), "Notes", "Text")]
+        );
     }
 
     #[test]
@@ -469,7 +507,7 @@ mod tests {
             [(format!("[{gn}]"), "Graph", "Sticky Note"), (format!("[{bn}]Sheet1"), "Sheet", "Sticky Note")]
         );
         assert_eq!(find(&p, text("raw data")), [(format!("[{bn}]"), "Book", "Sticky Note")]);
-        assert!(find(&p, FindSpec { notes: false, ..text("fit") }).is_empty());
+        assert!(find(&p, FindSpec { notes_content: false, ..text("fit") }).is_empty());
     }
 
     #[test]

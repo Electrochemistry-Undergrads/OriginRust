@@ -6105,6 +6105,9 @@ fn the_statistics_menu_computes_box_cox_capability() {
     let (_, ppk) = result_column(&h, "Ppk");
     let (_, low) = result_column(&h, "Ppk lower");
     let (_, high) = result_column(&h, "Ppk upper");
+    // T522: the within indices have intervals too.
+    let (_, cpk_low) = result_column(&h, "Cpk lower");
+    assert!(cpk_low.iter().all(|v| v.is_finite()), "{cpk_low:?}");
     assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
 }
 

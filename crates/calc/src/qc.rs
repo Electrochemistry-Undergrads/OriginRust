@@ -30,6 +30,12 @@ pub fn d2(n: usize) -> Option<f64> {
     (MIN_GROUP..=MAX_GROUP).contains(&n).then(|| CONSTANTS[n - MIN_GROUP].0)
 }
 
+/// The control chart constant d3 (the standard deviation of the range of `n` standard normal values) for `n` = 2
+/// to 10.
+pub fn d3(n: usize) -> Option<f64> {
+    (MIN_GROUP..=MAX_GROUP).contains(&n).then(|| CONSTANTS[n - MIN_GROUP].1)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct XbarR {
     pub means: Vec<f64>,

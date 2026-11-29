@@ -1359,9 +1359,14 @@ Sheaf: `Project::view_windows` (saved in `.sheaf`, one undo step to change) with
 Folder (default) and Active Folder and Subfolders (the third as the inventory names it; Origin's root
 menu showed two). The workspace draws only the shown windows and the Window menu lists only them; when
 the folder changes and the active window is not shown, the folder's most recent window comes forward.
-Window > Folders lists the folders as Origin. A folder's Properties... edits its Name (not the root's) and
-Comments (`Folder::comments`) and shows Type, Contains and Location, one undo step. Not done: the main
-title's folder path, Size/Created/Modified, Previous/Next, User Tree, Restricted in Viewer.
+Window > Folders lists the folders as Origin. The main window title adds the active subfolder path
+after the project name and unsaved marker, such as ` - /Sub/`. Nested paths include each ancestor
+below the root. Selecting the root removes the folder suffix. The title updates when a folder is
+selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorials/origin-gui/)
+
+A folder's Properties... edits its Name (not the root's) and Comments (`Folder::comments`) and
+shows Type, Contains and Location, one undo step. Size/Created/Modified, Previous/Next, User Tree
+and Restricted in Viewer remain open.
 
 ## 13n. Pivot Table (T124, 2026-11-17; measured against Origin 2016 in T276, 2026-11-21)
 

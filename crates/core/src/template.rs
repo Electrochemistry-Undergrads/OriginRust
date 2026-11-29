@@ -1259,6 +1259,7 @@ fn base_axis(title_pt: f64, tick_pt: f64) -> Axis {
         title_rotation_deg: None,
         title_offset_pt: (0.0, 0.0),
         special_ticks: Vec::new(),
+        special_ticks_only: false,
         tick_label_formula: String::new(),
         minor_tick_labels: false,
         tick_color: None,

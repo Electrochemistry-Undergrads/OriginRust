@@ -221,6 +221,7 @@ fn copy_axis_look(dst: &mut Axis, src: &Axis) {
         rug: dst.rug.clone(),
         rug_opposite: dst.rug_opposite.clone(),
         special_ticks: dst.special_ticks.clone(),
+        special_ticks_only: dst.special_ticks_only,
         tick_label_source: dst.tick_label_source,
         ..src.clone()
     };

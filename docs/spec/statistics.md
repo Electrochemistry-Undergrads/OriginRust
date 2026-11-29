@@ -1942,8 +1942,13 @@ cumulative positions and `-log10 p`; a new graph draws each group as its own sca
 `-log10(threshold)` (default 5e-8) across the data. The groups alternate between a dark blue (31, 64, 145) and a
 mid grey (140, 140, 140) (T505; `--palette` or unticking "Two alternating colours" gives each group the next colour
 of the list instead). With `--label-hits` ("Label the points at or above the line") each point at or above the line
-is labelled at its right with its position in its group, from a "Hit label" column of the sheet. Group names at the
-group centres on the X axis are not built (the axis has no text tick labels).
+is labelled at its right with its position in its group, from a "Hit label" column of the sheet.
+
+The X axis places the group name at the midpoint of the group's plotted cumulative positions (T514).
+Groups with a shared midpoint are named on the same tick. The graph keeps these positions and names
+in the Special Ticks list with automatic ticks suppressed while the list has entries.
+Origin's Manhattan Plot app uses its chromosome input for the labels by default. The midpoint rule
+describes Sheaf's placement. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
 
 ## 34 Autocorrelation (T363, Origin 2024b Time Series Analysis app; not measured)
 

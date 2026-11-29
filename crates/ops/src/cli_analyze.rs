@@ -1401,9 +1401,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Turnbull { target, no_graph, frequency } => {
-            (target, Job::Tool(Tool::Turnbull(analysis::TurnbullSpec { graph: !no_graph, frequency })))
-        }
+        AnalyzeTool::Turnbull { target, no_graph, frequency, confidence, band } => (
+            target,
+            Job::Tool(Tool::Turnbull(analysis::TurnbullSpec {
+                graph: !no_graph,
+                frequency,
+                confidence: confidence / 100.0,
+                band,
+            })),
+        ),
         AnalyzeTool::LifedistInterval { target, distribution, no_graph, frequency } => {
             let dist = match distribution.to_ascii_lowercase().as_str() {
                 "weibull" => analysis::LifeDist::Weibull,

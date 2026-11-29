@@ -2607,7 +2607,8 @@ available here). Text (factor) covariates are T516 (section 48); time-varying co
 
 Origin 2026b's reliability tools estimate the failure distribution of arbitrarily censored data without a model; not
 in Origin 2016, so this is Sheaf's own. Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary
-Censoring)... (`Tool::Turnbull`, `sheaf analyze turnbull --y START,END [--frequency] [--no-graph]`,
+Censoring)... (`Tool::Turnbull`, `sheaf analyze turnbull --y START,END [--frequency] [--no-graph] [--confidence P]
+[--band]`,
 `sheaf_calc::turnbull`): the rows are read as in section 47 (equal = exact `[t, t]`, empty end = right-censored
 `(t, inf)`, empty start = left-censored `(-inf, t]`, otherwise `(start, end]`), with an optional frequency column last
 (section 49). The estimate puts its mass on the Turnbull intervals: a left end of some row followed, in the sorted ends,
@@ -2622,8 +2623,22 @@ probability falls in an interval, not where in it). The notes give the counts by
 the log-likelihood and the iterations. Checked against numpy/scipy (`tools/turnbull-ref.py`,
 `crates/calc/tests/turnbull_reference.rs`: a 12-row case with every kind of row and 80 rows of inspections, watched
 units and irregular windows; intervals from the definition pair by pair, probabilities from a dense iteration, the
-maximum confirmed by SLSQP): intervals exactly, log-likelihood to 1e-9, probabilities to 1e-6. Standard errors and
-confidence bands, probability plots with interval data and the comparison of groups are not built.
+maximum confirmed by SLSQP): intervals exactly, log-likelihood to 1e-9, probabilities to 1e-6. Comparing groups is
+not built (probability plots with interval data are section 47's, T438).
+
+**Standard errors and limits** (T518): the intervals left with no probability (mean of `[row covers it] / P(row)`
+below `1 - 1e-6`, or probability below 1e-10) are held at zero, the last interval that keeps probability is one minus
+the others, and the covariance of the others is the inverse of the observed information `sum w d d' / P(row)^2` (`d`
+the derivative of `P(row)` in them). Probability SE comes from it (0 for an interval held at zero), Survival SE by the
+delta method (0 once no probability is left); with exact and right-censored rows only it is Greenwood's. The
+`Survival P% LCL` and `UCL` columns (level from the dialog's "Confidence level (%)" or `--confidence`, default 95) are
+the survival plus and minus `z` standard errors, clipped to 0..1; "Confidence limits on the graph" (`--band`) adds the
+limits, dotted, to the graph (columns `P% UCL` and `P% LCL` after Time and Survival). A note says how the standard
+errors were made and how many intervals were held at zero; with a singular information (an estimate that is not
+unique) or more than 1500 intervals holding probability the SE and limit columns are missing and a note says why.
+Checked against numpy/scipy (the same two cases): the covariance as `Z (Z' I Z)^-1 Z'` with `Z` an orthonormal basis
+of the directions that keep the sum at 1 (`scipy.linalg.null_space`), its reduced information confirmed by finite
+differences of the log-likelihood; standard errors to 1e-5.
 
 ## 5 Where results go (ADR 0005)
 

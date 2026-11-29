@@ -3941,7 +3941,7 @@ pub enum AnalyzeTool {
         windows: bool,
     },
     /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
-    /// of failing in each Turnbull interval and the survival after it.
+    /// of failing in each Turnbull interval and the survival after it, with standard errors and confidence limits.
     Turnbull {
         #[command(flatten)]
         target: TargetArgs,
@@ -3951,6 +3951,12 @@ pub enum AnalyzeTool {
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
+        /// Level of the survival's confidence limits, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Draw the confidence limits on the survival graph.
+        #[arg(long)]
+        band: bool,
     },
     /// Distribution analysis with arbitrary censoring: --y START,END; equal = exact, empty end = right-censored, empty
     /// start = left-censored, otherwise interval-censored; Weibull, lognormal, exponential or normal maximum likelihood.

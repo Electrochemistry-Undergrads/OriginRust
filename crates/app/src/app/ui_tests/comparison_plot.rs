@@ -63,3 +63,44 @@ fn the_statistics_menu_entry_needs_a_report_sheet() {
     menu_path(&mut h, &["Statistics", "Multiple Comparisons Plot..."]);
     assert!(h.query_by_label("Plot Type").is_some());
 }
+
+/// A one-sample t-test report offers its Significance Plot (T519): the button and the dialog are named for it, OK makes
+/// one graph with one mark per column and a dashed line at the hypothesized mean, in one undo step.
+#[test]
+fn a_one_sample_report_offers_the_significance_plot() {
+    use sheaf_core::analysis::{TTestKind, TTestSpec};
+    let mut h = start(vec![data_file("significance-plot")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let cols: Vec<_> =
+        ["B", "C"].iter().map(|n| project(&h).workbook(book).unwrap().sheet().column_by_name(n).unwrap().id).collect();
+    let spec = TTestSpec { kind: TTestKind::OneSample { mean: 0.0 }, ..Default::default() };
+    let sheet = h
+        .state_mut()
+        .doc
+        .apply("t-test", |p| {
+            p.analyze_to(
+                &Request { columns: cols, rows: RowRange::All, tool: Tool::TTest(spec) },
+                &OutputTarget::NewSheet,
+            )
+        })
+        .unwrap()
+        .new_sheet
+        .unwrap();
+    h.state_mut().doc.adjust_view(|p| p.workbook_mut(book).unwrap().active_sheet = sheet);
+    show_window(&mut h, "Title Book1 - sample.csv");
+    settle(&mut h);
+    let graphs = project(&h).graphs().count();
+    h.get_by_label("Significance Plot...").click();
+    settle(&mut h);
+    h.get_by_label("Significant only").click();
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.long_name, "Significance Plot");
+    let l = &g.layers[0];
+    assert_eq!(l.brackets.iter().map(|b| (b.group_a, b.group_b)).collect::<Vec<_>>(), [(0, 0), (1, 1)]);
+    assert_eq!(l.plots.last().unwrap().line.dash, sheaf_core::graph::Dash::Dash);
+    assert_eq!(h.state().doc.undo_label(), Some("Significance plot"));
+}

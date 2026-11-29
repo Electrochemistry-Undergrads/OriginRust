@@ -252,12 +252,16 @@ pub(crate) fn draw(
         }
     }
     for (index, a, b) in lines {
-        let mut d = String::new();
-        crate::scene::move_to(&mut d, a.0, a.1 + END_PT);
-        crate::scene::line_to(&mut d, a.0, a.1);
-        crate::scene::line_to(&mut d, b.0, b.1);
-        crate::scene::line_to(&mut d, b.0, b.1 + END_PT);
-        out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) });
+        // A mark of one group (a one-sample Significance Plot, T519) is its label alone.
+        let own = &layer.brackets[index];
+        if own.group_a != own.group_b {
+            let mut d = String::new();
+            crate::scene::move_to(&mut d, a.0, a.1 + END_PT);
+            crate::scene::line_to(&mut d, a.0, a.1);
+            crate::scene::line_to(&mut d, b.0, b.1);
+            crate::scene::line_to(&mut d, b.0, b.1 + END_PT);
+            out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) });
+        }
         let label = &layer.brackets[index].label;
         // An asterisk sits high in its line of text: lower it so that stars hug the bracket as words do.
         let drop = if label.starts_with('*') { size * 0.35 } else { 0.0 };
@@ -527,6 +531,42 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_one_sample_mark_is_a_label_over_its_group_without_a_line() {
+        use sheaf_core::analysis::{TTestKind, TTestSpec};
+        let mut p = Project::new();
+        let b = p.add_workbook("data");
+        let g: [&[f64]; 2] = [&[1.0, 2.0, 1.5, 1.2], &[5.0, 5.5, 6.1, 5.2]];
+        let ids: Vec<_> =
+            g.iter().map(|v| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap()).collect();
+        let spec = TTestSpec { kind: TTestKind::OneSample { mean: 1.0 }, ..Default::default() };
+        let r = p
+            .analyze_to(
+                &Request { columns: ids, rows: RowRange::All, tool: Tool::TTest(spec) },
+                &OutputTarget::NewSheet,
+            )
+            .unwrap();
+        let o = ComparisonPlotOptions { significant_only: false, ..Default::default() };
+        let g = p.comparison_plot(b, r.new_sheet.unwrap(), &o).unwrap();
+        let graph = p.graph(g).unwrap();
+        let data = crate::data::collect_graph(&p, graph);
+        let geoms = layout::graph_geometry(&p, graph, &data, &FixedMetrics);
+        let l = &graph.layers[0];
+        let mut out = Vec::new();
+        draw(&mut out, l, &data[0].plots, &geoms[0], (data[0].bracket_step.get(), geoms[0].frame.y), &FixedMetrics);
+        assert!(out.iter().all(|i| !matches!(i, Item::Path { .. })), "no bracket lines");
+        let labels: Vec<&crate::scene::TextItem> =
+            out.iter().filter_map(|i| if let Item::Text(t) = i { Some(t) } else { None }).collect();
+        assert_eq!(labels.len(), 2);
+        // Each label is centred over its own group, above the bar's error bar.
+        for (k, t) in labels.iter().enumerate() {
+            let (cx, _) = geoms[0].checked_data_to_page((k + 1) as f64, 0.0).unwrap();
+            assert!((t.x - cx).abs() < 1e-6, "label {k} at {} over {cx}", t.x);
+        }
+        let (_, top) = geoms[0].checked_data_to_page(2.0, 6.0).unwrap();
+        assert!(labels[1].y < top, "the second label stands above its group");
     }
 
     #[test]

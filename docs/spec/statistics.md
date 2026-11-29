@@ -1477,8 +1477,8 @@ with Bracket" and "Exclude n.s. in Group". [W:app/paired-comparison-plot] None o
 that the documents do not say is Sheaf's choice, **unmeasured**.
 
 **Made from.** The report sheet of a one-way ANOVA with a means comparison (any method, Dunnett included) and of a
-two-sample t-test (equal or unequal variances). Two-way ANOVA, the paired t-test and the one-sample "Significance
-Plot" are left. The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
+two-sample t-test (equal or unequal variances), of a paired t-test and of a one-sample t-test (T519; see "Paired and
+one-sample" below). Two-way ANOVA is left. The report sheet keeps a copy of the groups as the test used them (`Worksheet::comparison_source`,
 saved with the project). The report sheet also stores the groups `(i, j)` of each row of the means comparison **by
 group index**, the analysis' alpha and, for the Holm methods, the step-down kind (only stored data; the report and the
 ANOVA are unchanged). The p-value of a pair is read from the report sheet: the "Prob" column of the means comparison or
@@ -1542,11 +1542,25 @@ without them (serde defaults).
   warning names them ("layer N has K significance brackets that an Origin project file written here cannot hold") and
   the `.opj.sheaf` companion keeps them.
 
-**Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button at the right of the sheet tab
-strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
+**Paired and one-sample** (T519, Origin 2027's Multiple Comparisons Plot from a paired t-test and Significance Plot
+from a one-sample t-test; the drawing is Sheaf's, unmeasured).
+- Paired t-test: the two groups are the rows where both columns have a number, kept in step (so the plot shows the
+  pairs the test used); one bracket with the report's "Prob", as for the two-sample test. The Scatter type also joins
+  the two points of each pair with a grey 0.75 pt line (columns "Pair position" and "Pair value", one segment per pair
+  split by a missing row), drawn as a third plot after the mean and the points.
+- One-sample t-test: every tested column is a group (one row of the report each). Each group gets a mark of its own
+  (`SignificanceBracket` with `group_a == group_b`): the label alone, centred over the group one level step above its
+  top, without a line; its p is the row's "Prob", significant as the row's "Reject" says. A dashed black 1 pt line at
+  the hypothesized mean runs across all groups (columns "Reference X" from 0.4 to N + 0.6, clear of the group positions
+  so it does not count as a group top, and "Hypothesized mean"). The graph's long name is "Significance Plot", the
+  report sheet's button and the dialog read "Significance Plot...", the undo step "Significance plot", and the CLI
+  prints "significance plot GraphN written to ...". One column gives one mark.
+
+**Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button (for a one-sample t-test
+"Significance Plot...") at the right of the sheet tab strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
 The dialog has Plot Type, Error Bar (greyed for box and violin), Label (Asterisks or P-values), Significant only and
-its Threshold. `sheaf analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (two-sample
-only) with `--plot-type bar|box|violin|scatter`, `--error-bar sd|sem|ci95`, `--labels asterisks|p-values`,
+its Threshold. `sheaf analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (every
+`--test`) with `--plot-type bar|box|violin|scatter`, `--error-bar sd|sem|ci95`, `--labels asterisks|p-values`,
 `--all-pairs`, `--threshold`; the graph also stays in a project saved with `--save`. MCP: the same option names in
 `analyze` for `anova` and `ttest` (`comparison_plot` is a path inside the allowed folders); the reply has
 `comparison_plot: {graph, file}`.
@@ -1555,10 +1569,12 @@ Tests: `crates/core/tests/comparison_plot.rs` (labels at the boundaries, p-value
 and Bonferroni, significant-only and threshold, SD/SEM/CI95 against hand values, the t-test's single bracket, settings
 round trip, Holm adjusted p against hand values, the three-group Holm example, decisions equal to the "Significant"
 column for Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe, Holm-Bonferroni, Holm-Sidak and Dunnett at two alphas,
-groups named alike or with " - " by index, the refused ambiguous fallback), `crates/plot/src/brackets.rs` (stacking, axis,
+groups named alike or with " - " by index, the refused ambiguous fallback, the paired pairs and their lines, the
+one-sample marks, reference line and significant-only), `crates/plot/src/brackets.rs` (stacking, axis, a one-sample
+mark drawn as a label alone,
 log axis inside the extended range, fixed maximum band and title, 15 pairs with p-value labels clear of every line,
-unchanged drawing), `crates/cli/tests/analyze.rs` (SVG,
-refusals), `crates/mcp` (bridge), the `.opj` warning, and the app test `comparison_plot`.
+unchanged drawing), `crates/cli/tests/analyze.rs` (SVG, paired and one-sample,
+refusals), `crates/mcp` (bridge), the `.opj` warning, and the app tests `comparison_plot` (one-sample report too).
 
 ## 24 Partial correlation coefficient (T81, measured against Origin 2016)
 

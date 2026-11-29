@@ -252,6 +252,15 @@ pub struct Capability {
     pub pp_ci: (f64, f64),
     /// The confidence interval of Ppk (T425).
     pub ppk_ci: (f64, f64),
+    /// The degrees of freedom of the within sigma (T522; NaN for the lognormal and Weibull models): those of a
+    /// chi-square with the same relative variance (see [`within_df`]).
+    pub within_df: f64,
+    /// The confidence interval of Cp (T522; chi-square with [`Capability::within_df`] degrees of freedom).
+    pub cp_ci: (f64, f64),
+    /// The confidence interval of Cpk (T522; Bissell's with the within degrees of freedom).
+    pub cpk_ci: (f64, f64),
+    /// The confidence interval of Cpm (T522; Boyles's chi-square, NaN without Cpm).
+    pub cpm_ci: (f64, f64),
 }
 
 /// Why the capability could not be computed.
@@ -406,6 +415,42 @@ pub fn within_sd(x: &[f64], n: usize) -> Option<f64> {
     Some(rbar / qc::d2(n.max(2))?)
 }
 
+/// The degrees of freedom of the within sigma of `n` values (T522): `nu` such that the estimate's relative variance is
+/// that of a sample standard deviation with `nu` degrees of freedom, `Var(s_hat) / sigma^2 = 1 / (2 nu)`. For `k`
+/// complete subgroups of `m` the ranges are independent: `nu = k d2^2 / (2 d3^2)` (Patnaik; about Duncan's
+/// `0.9 k (m - 1)`). For the moving ranges of two of `n` values (`r = n - 1` of them) neighbours share a value: the
+/// correlation of `|Z1|` and `|Z2|` for normals of correlation -1/2 is `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1)`, so
+/// `Var(MR bar) = d3^2 sigma^2 (r + 2 (r - 1) rho) / r^2` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
+/// `0.60 (n - 1)`). NaN when there is no range.
+pub fn within_df(n: usize, subgroup: usize) -> f64 {
+    let m = subgroup.max(2);
+    let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return f64::NAN };
+    let ratio = d2 * d2 / (2.0 * d3 * d3);
+    if subgroup == 1 {
+        let r = n.saturating_sub(1) as f64;
+        if r < 1.0 {
+            return f64::NAN;
+        }
+        let pi = std::f64::consts::PI;
+        let rho = (3f64.sqrt() / 2.0 + pi / 12.0 - 1.0) / (pi / 2.0 - 1.0);
+        r * r * ratio / (r + 2.0 * (r - 1.0) * rho)
+    } else {
+        let k = (n / subgroup) as f64;
+        if k < 1.0 { f64::NAN } else { k * ratio }
+    }
+}
+
+/// The chi-square interval `index * sqrt(chi2(p, nu) / nu)` at both ends.
+fn chi_interval(index: f64, nu: f64, confidence: f64) -> (f64, f64) {
+    let a = 1.0 - confidence;
+    match ChiSquared::new(nu) {
+        Ok(chi) if index.is_finite() => {
+            (index * (chi.inverse_cdf(a / 2.0) / nu).sqrt(), index * (chi.inverse_cdf(1.0 - a / 2.0) / nu).sqrt())
+        }
+        _ => (f64::NAN, f64::NAN),
+    }
+}
+
 /// The capability of the finite `values` (in row order) against the limits.
 pub fn capability(
     values: &[f64],
@@ -450,6 +495,24 @@ fn normal_capability(
     };
     let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
     let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
+    // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
+    let within_df = within_df(n, subgroup);
+    let cp_ci = chi_interval(cp, within_df, confidence);
+    let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
+        let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
+            * (1.0 / (9.0 * n as f64) + cpk * cpk / (2.0 * within_df)).sqrt();
+        (cpk - half, cpk + half)
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let cpm_ci = match target {
+        Some(t) if cpm.is_finite() => {
+            let d2 = ((mean - t) / sd_overall).powi(2);
+            let nu = n as f64 * (1.0 + d2).powi(2) / (1.0 + 2.0 * d2);
+            chi_interval(cpm, nu, confidence)
+        }
+        _ => (f64::NAN, f64::NAN),
+    };
     Ok(Capability {
         n,
         mean,
@@ -472,6 +535,10 @@ fn normal_capability(
         johnson: None,
         pp_ci,
         ppk_ci,
+        within_df,
+        cp_ci,
+        cpk_ci,
+        cpm_ci,
     })
 }
 
@@ -610,6 +677,10 @@ pub fn capability_with(
                 johnson: None,
                 pp_ci: (f64::NAN, f64::NAN),
                 ppk_ci: (f64::NAN, f64::NAN),
+                within_df: f64::NAN,
+                cp_ci: (f64::NAN, f64::NAN),
+                cpk_ci: (f64::NAN, f64::NAN),
+                cpm_ci: (f64::NAN, f64::NAN),
             })
         }
     }

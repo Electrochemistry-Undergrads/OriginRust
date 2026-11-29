@@ -44,7 +44,7 @@ impl Default for CapabilitySpec {
     }
 }
 
-const HEADERS: [&str; 27] = [
+const HEADERS: [&str; 34] = [
     "N",
     "Mean",
     "StdDev (overall)",
@@ -72,6 +72,13 @@ const HEADERS: [&str; 27] = [
     "Pp upper",
     "Ppk lower",
     "Ppk upper",
+    "Within DF",
+    "Cp lower",
+    "Cp upper",
+    "Cpk lower",
+    "Cpk upper",
+    "Cpm lower",
+    "Cpm upper",
 ];
 
 fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f64>) -> SheetColumn {
@@ -121,6 +128,13 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             c.pp_ci.1,
             c.ppk_ci.0,
             c.ppk_ci.1,
+            c.within_df,
+            c.cp_ci.0,
+            c.cp_ci.1,
+            c.cpk_ci.0,
+            c.cpk_ci.1,
+            c.cpm_ci.0,
+            c.cpm_ci.1,
         ];
         let mut units = vec![String::new(); values.len()];
         for u in &mut units[1..4] {
@@ -280,8 +294,14 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
     });
     if matches!(spec.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
         notes.push(format!(
-            "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation{}.",
+            "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation; Cp and Cpk the same with the within s and its degrees of freedom ({}){}{}.",
             num(100.0 * spec.confidence),
+            if spec.subgroup == 1 {
+                "moving ranges: r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho)), r = n - 1 ranges"
+            } else {
+                "k complete subgroups: k d2^2 / (2 d3^2)"
+            },
+            if spec.target.is_some() { "; Cpm by Boyles's chi-square" } else { "" },
             match spec.model {
                 CapModel::BoxCox => ", on the Box-Cox scale",
                 CapModel::Johnson => ", on the Johnson scale",
@@ -398,5 +418,9 @@ mod tests {
         let r = &t.rows[0].1;
         assert!(r[23] < r[8] && r[8] < r[24] && r[25] < r[11] && r[11] < r[26], "the intervals hold Pp and Ppk: {r:?}");
         assert!(out.notes.iter().any(|n| n.starts_with("95 % intervals")), "{:?}", out.notes);
+        // T522: the within indices' intervals hold them; the within degrees of freedom are about 0.6 (n - 1).
+        assert!(r[28] < r[4] && r[4] < r[29] && r[30] < r[7] && r[7] < r[31], "the intervals hold Cp and Cpk: {r:?}");
+        assert!(r[32] < r[21] && r[21] < r[33], "the interval holds Cpm: {r:?}");
+        assert!(r[27] > 0.5 * (r[0] - 1.0) && r[27] < 0.7 * (r[0] - 1.0), "within df {}", r[27]);
     }
 }

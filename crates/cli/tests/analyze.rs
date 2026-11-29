@@ -1857,7 +1857,13 @@ fn process_capability_runs_from_the_command_line() {
     // Intervals of Pp and Ppk (T425).
     let (ok, out, err) =
         sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--confidence", "90"]);
-    assert!(ok && out.contains("90 % intervals") && out.contains("Ppk lower"), "{err} {out}");
+    assert!(
+        ok && out.contains("90 % intervals")
+            && out.contains("Ppk lower")
+            && out.contains("Cpk lower")
+            && out.contains("Within DF"),
+        "{err} {out}"
+    );
     let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--confidence", "100"]);
     assert!(!ok && err.contains("confidence level"), "{err}");
     let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);

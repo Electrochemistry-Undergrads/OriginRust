@@ -68,6 +68,9 @@ pub struct LifeRegressionSpec {
     /// The last two columns (before the frequency) are the start and end of each failure window, as for
     /// [`Tool::LifeDistArbitrary`], instead of the time and censor columns (T515).
     pub windows: bool,
+    /// Reference (baseline) levels of the text covariates (T524): a text covariate with one of these levels is
+    /// compared against it instead of its first level.
+    pub reference: Vec<String>,
 }
 
 impl Default for LifeRegressionSpec {
@@ -82,6 +85,7 @@ impl Default for LifeRegressionSpec {
             graph: false,
             confidence: 0.95,
             windows: false,
+            reference: Vec::new(),
         }
     }
 }
@@ -109,6 +113,8 @@ pub struct CoxSpec {
     pub ph_test: bool,
     /// The time scale of that test (T503): rank (default), Kaplan-Meier, identity or log.
     pub ph_transform: calc::cox::PhTransform,
+    /// Reference (baseline) levels of the text covariates (T524), as for [`LifeRegressionSpec::reference`].
+    pub reference: Vec<String>,
 }
 
 impl Default for CoxSpec {
@@ -124,6 +130,7 @@ impl Default for CoxSpec {
             residuals: false,
             ph_test: false,
             ph_transform: calc::cox::PhTransform::Rank,
+            reference: Vec::new(),
         }
     }
 }
@@ -148,11 +155,18 @@ impl Default for TurnbullSpec {
     }
 }
 
+/// The design columns and, for each text covariate, its label and reference level.
+type Design = (Vec<String>, Vec<Vec<f64>>, Vec<(String, String)>);
+
 /// The covariate columns as design columns (T516): a numeric column as itself, a text column as one 0/1 column per
-/// level after the first (levels sorted, numbers by value), named "label: level". A missing cell is missing in every
-/// one of its columns. Returns the names and the values (column by column, `n` rows).
-fn design(sheet: &Worksheet, xcs: &[&Column], n: usize) -> Result<(Vec<String>, Vec<Vec<f64>>), AnalysisError> {
-    let (mut names, mut values) = (Vec::new(), Vec::new());
+/// level after the first (levels sorted, numbers by value), named "label: level". A level named in `reference`
+/// (T524) comes first instead, so it is the baseline; a name that is no level of any text covariate is refused. A
+/// missing cell is missing in every one of its columns. Returns the names, the values (column by column, `n` rows) and
+/// each text covariate's baseline.
+fn design(sheet: &Worksheet, xcs: &[&Column], n: usize, reference: &[String]) -> Result<Design, AnalysisError> {
+    let (mut names, mut values, mut baselines) = (Vec::new(), Vec::new(), Vec::new());
+    let wanted: Vec<&str> = reference.iter().map(|r| r.trim()).filter(|r| !r.is_empty()).collect();
+    let mut used = vec![false; wanted.len()];
     for c in xcs {
         if let Some(v) = sheet.values_of(c) {
             names.push(column_label(c));
@@ -166,6 +180,12 @@ fn design(sheet: &Worksheet, xcs: &[&Column], n: usize) -> Result<(Vec<String>, 
         if levels.iter().all(|l| l.parse::<f64>().is_ok()) {
             levels.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
         }
+        if let Some(k) = wanted.iter().position(|w| levels.iter().any(|l| l == w)) {
+            used[k] = true;
+            let at = levels.iter().position(|l| l == wanted[k]).expect("found above");
+            let level = levels.remove(at);
+            levels.insert(0, level);
+        }
         if levels.len() < 2 {
             return Err(AnalysisError::BadOption(format!(
                 "the covariate {} has fewer than two levels",
@@ -178,6 +198,7 @@ fn design(sheet: &Worksheet, xcs: &[&Column], n: usize) -> Result<(Vec<String>, 
                 column_label(c)
             )));
         }
+        baselines.push((column_label(c), levels[0].clone()));
         for level in &levels[1..] {
             names.push(format!("{}: {level}", column_label(c)));
             values.push(
@@ -191,7 +212,21 @@ fn design(sheet: &Worksheet, xcs: &[&Column], n: usize) -> Result<(Vec<String>, 
             );
         }
     }
-    Ok((names, values))
+    if let Some(k) = used.iter().position(|u| !u) {
+        return Err(AnalysisError::BadOption(format!(
+            "the reference level {:?} is not a level of any text covariate",
+            wanted[k]
+        )));
+    }
+    Ok((names, values, baselines))
+}
+
+/// A note naming each text covariate's baseline (T524), if there is any text covariate.
+fn baseline_note(baselines: &[(String, String)]) -> Option<String> {
+    (!baselines.is_empty()).then(|| {
+        let each: Vec<String> = baselines.iter().map(|(c, l)| format!("{c} against {l}")).collect();
+        format!("Text covariates as indicators: {}.", each.join(", "))
+    })
 }
 
 /// The chosen columns without the frequency column, and the frequencies by row when the last chosen column holds them
@@ -477,7 +512,7 @@ pub(super) fn run_regression(
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
     // Text covariates become indicator columns (T516).
-    let (names, x_all) = design(sheet, &xcs, n)?;
+    let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference)?;
     let k = names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
@@ -557,6 +592,7 @@ pub(super) fn run_regression(
         num(fit.log_likelihood),
         num(2.0 * free as f64 - 2.0 * fit.log_likelihood)
     )];
+    notes.extend(baseline_note(&baselines));
     notes.push(match spec.dist {
         LifeDist::Weibull => format!(
             "Coefficients act on log time (exp(b) multiplies the life); Weibull shape = 1 / scale = {}.",
@@ -728,7 +764,7 @@ pub(super) fn run_cox(
     let width = {
         let n = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.data.len()).max().unwrap_or(0);
         let xcs: Vec<&Column> = columns[..k].iter().filter_map(|id| sheet.column(*id)).collect();
-        design(sheet, &xcs, n).map(|(names, _)| names.len()).unwrap_or(k)
+        design(sheet, &xcs, n, &spec.reference).map(|(names, _, _)| names.len()).unwrap_or(k)
     };
     if let Some(at) = &spec.at
         && at.len() != width
@@ -747,7 +783,7 @@ pub(super) fn run_cox(
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
     // Text covariates become indicator columns (T516).
-    let (cov_names, x_all) = design(sheet, &xcs, n)?;
+    let (cov_names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference)?;
     let k = cov_names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
@@ -828,6 +864,7 @@ pub(super) fn run_cox(
             num(fit.score.1)
         ),
     ];
+    notes.extend(baseline_note(&baselines));
     let mut sheet_cols = vec![SheetColumn {
         designation: Designation::Label,
         long_name: "Covariate".into(),
@@ -1683,6 +1720,33 @@ mod tests {
         let b = p.analyze(&cox(vec![lc, mc, tc, cc])).unwrap();
         assert_eq!(values(&a), values(&b));
         assert_eq!(names(&a), ["A: low", "A: mid"]);
+        assert!(a.notes.iter().any(|n| n.contains("A against high")), "{:?}", a.notes);
+
+        // T524: "mid" as the reference level gives the indicators of high and low against it.
+        let high: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 2))).collect();
+        let low: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 0))).collect();
+        let (hc, lc2) = (add(&mut p, high), add(&mut p, low));
+        let reference = vec!["mid".to_string()];
+        let lr_ref = |cols: Vec<ColumnId>, reference: Vec<String>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::LifeRegression(LifeRegressionSpec { percentiles: Vec::new(), reference, ..Default::default() }),
+        };
+        let a = p.analyze(&lr_ref(vec![gc, tc, cc], reference.clone())).unwrap();
+        let b = p.analyze(&lr_ref(vec![hc, lc2, tc, cc], Vec::new())).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a)[1..3], ["A: high".to_string(), "A: low".to_string()]);
+        assert!(a.notes.iter().any(|n| n.contains("A against mid")), "{:?}", a.notes);
+        let cox_ref = Request {
+            columns: vec![gc, tc, cc],
+            rows: RowRange::All,
+            tool: Tool::Cox(CoxSpec { graph: false, reference: reference.clone(), ..Default::default() }),
+        };
+        let a = p.analyze(&cox_ref).unwrap();
+        assert_eq!(names(&a), ["A: high", "A: low"]);
+        // A level no text covariate has is refused.
+        let err = p.analyze(&lr_ref(vec![gc, tc, cc], vec!["medium".into()])).unwrap_err();
+        assert!(err.to_string().contains("medium"), "{err}");
     }
 
     #[test]

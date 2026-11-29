@@ -7,7 +7,7 @@ indicator columns for its levels after the first. Not measured in Origin.
 
 ## Left
 
-- A chosen reference level, interactions, numeric columns treated as factors on request.
+- Interactions, numeric columns treated as factors on request (a chosen reference level is T524).
 
 ## Tests
 

@@ -2521,6 +2521,11 @@ indicator column per level after the first (levels sorted, numbers by value), na
 each coefficient compares its level with the first; a missing cell leaves the row out, a column with one level or more
 than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
 fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
+**Reference levels** (T524): "Reference levels of text covariates" (both dialogs; comma-separated) and `--reference
+LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate with one of the named levels (the
+first named one it has) is compared against it, its other levels in the usual order; a named level that no text
+covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
+hand-made indicators against the chosen level.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

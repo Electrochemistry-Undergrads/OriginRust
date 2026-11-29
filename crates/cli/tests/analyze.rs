@@ -3326,3 +3326,32 @@ fn monte_carlo_summarises_the_output() {
     ]);
     assert!(!ok && err.contains("c is not one of the inputs"), "{err}");
 }
+
+/// A chosen reference level of a text covariate (T524) in Life Data Regression and Cox.
+#[test]
+fn a_text_covariate_takes_a_chosen_reference_level() {
+    let dir = scratch("factor-reference");
+    let path = dir.join("f.csv");
+    let mut text = String::from(
+        "g,t,c
+",
+    );
+    for i in 0..36 {
+        let g = ["low", "mid", "high"][i % 3];
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{g},{t},{}
+",
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    for tool in ["lifereg", "cox"] {
+        let (ok, out, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "mid"]);
+        assert!(ok, "{tool}: {err}");
+        assert!(out.contains("g against mid") && out.contains("g: high") && out.contains("g: low"), "{tool}: {out}");
+        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "medium"]);
+        assert!(!ok && err.contains("medium"), "{tool}: {err}");
+    }
+}

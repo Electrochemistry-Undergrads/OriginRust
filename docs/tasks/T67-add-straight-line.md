@@ -1,6 +1,9 @@
 # T67: Add Straight Line (B3, slice 1)
 
-**Status:** done 2026-11-15 (branch `straight-line`, Claude Windows, session fe4b37eb; graphing 17.7). Left: dragging a line (Moveable; belongs with the shape drags of T24), the automatic label format does not round to the tick step.
+**Status:** Add Straight Line shipped 2026-11-15. Moveable dragging followed
+on 2026-11-28, using OriginLab's documented Selectable and Moveable controls.
+The value updates on release in one Undo step. The automatic label format's
+rounding relative to the tick step remains open. [Graphing 17.7](../spec/graphing.md#177-straight-lines-t67-measured-2026-11-15)
 **Size:** M. **Priority:** wave 4 (B3). **Spec:** [graphing](../spec/graphing.md), new section
 "Straight lines" next to slope annotations (17.6). **Inventory:** Graph > Add Straight Line... (1).
 
@@ -49,5 +52,4 @@ project, drawn in every export, selectable and deletable.
 
 ## Don't
 
-Do not build the other B3 items. Moving the line by dragging (Origin's Moveable) may wait for the
-shape-drag owner (T24 `shape-resize`); record it if left.
+The other B3 items have separate briefs.

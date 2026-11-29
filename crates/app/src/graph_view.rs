@@ -275,6 +275,8 @@ pub struct GraphUi {
     legend_drag: Option<LegendDrag>,
     /// An axis title being dragged (T335).
     title_drag: Option<TitleDrag>,
+    /// A straight line being moved across its axis (T67).
+    straight_line_drag: Option<StraightLineDrag>,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -292,6 +294,35 @@ struct ShapeDrag {
     layer: usize,
     shape: usize,
     delta: (f64, f64),
+}
+
+#[derive(Clone, Copy)]
+struct StraightLineDrag {
+    layer: usize,
+    line: usize,
+    revision: u64,
+    press: (f64, f64),
+    value: f64,
+    shift: (f64, f64),
+}
+
+impl StraightLineDrag {
+    fn update(&mut self, line: &sheaf_core::straight_line::StraightLine, geom: &LayerGeometry, at: (f64, f64)) {
+        let f = geom.frame;
+        let (axis, delta) =
+            if line.vertical { (&geom.x, (at.0 - self.press.0) / f.w) } else { (&geom.y, (self.press.1 - at.1) / f.h) };
+        let start = axis.to_unit(line.value);
+        if !start.is_finite() || !delta.is_finite() {
+            return;
+        }
+        let end = (start + delta).clamp(0.0, 1.0);
+        let value = if end == start { line.value } else { axis.from_unit(end) };
+        let moved = axis.to_unit(value) - start;
+        if value.is_finite() && moved.is_finite() {
+            self.value = value;
+            self.shift = if line.vertical { (moved * f.w, 0.0) } else { (0.0, -moved * f.h) };
+        }
+    }
 }
 
 /// Handle coordinates identify which stored x and y each corner changes.
@@ -442,6 +473,7 @@ impl GraphUi {
         self.label_drag = None;
         self.legend_drag = None;
         self.title_drag = None;
+        self.straight_line_drag = None;
     }
 
     /// Layers with an index-based shape selection, context menu or drag.
@@ -876,11 +908,14 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let moved_shape = state.shape_drag.filter(|d| kind == ObjectKind::Shape(d.shape) && layer == d.layer);
         let title_kind = |y: bool| if y { ObjectKind::YTitle } else { ObjectKind::XTitle };
         let moved_title = state.title_drag.filter(|d| kind == title_kind(d.y) && layer == d.layer);
+        let moved_line =
+            state.straight_line_drag.filter(|d| kind == ObjectKind::StraightLine(d.line) && layer == d.layer);
         let shift = moved
             .map(|d| d.delta)
             .or(moved_legend.map(|d| d.delta))
             .or(moved_title.map(|d| d.delta))
             .or(moved_shape.map(|d| d.delta))
+            .or(moved_line.map(|d| d.shift))
             .or(state.multi_drag)
             .unwrap_or((0.0, 0.0));
         if let ObjectKind::Shape(index) = kind {
@@ -1414,6 +1449,55 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     dy: d.delta.1,
                 });
             }
+        }
+    }
+
+    let move_line = state.tool() == GraphTool::Pointer
+        && state.resize_drag.is_none()
+        && !state.cancelled_shape_gesture
+        && !zoom_took_input
+        && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    if move_line
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::StraightLine(line) } = pick(pos)
+        && let Some(s) = graph.layers.get(layer).and_then(|l| l.straight_lines.get(line))
+        && s.selectable
+        && s.movable
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::StraightLine(line)));
+        state.straight_line_drag = Some(StraightLineDrag {
+            layer,
+            line,
+            revision: doc.revision(),
+            press: to_page(pos),
+            value: s.value,
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.straight_line_drag.take()
+        && move_line
+        && d.revision == doc.revision()
+        && let Some(s) = graph.layers.get(d.layer).and_then(|l| l.straight_lines.get(d.line))
+        && let Some(geom) = t.geometry.get(d.layer)
+    {
+        if let Some(pos) = response.interact_pointer_pos() {
+            d.update(s, geom, to_page(pos));
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            if d.value != s.value {
+                actions.push(Action::MoveStraightLine {
+                    graph: graph_id,
+                    layer: d.layer,
+                    line: d.line,
+                    revision: d.revision,
+                    value: d.value,
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.straight_line_drag = Some(d);
         }
     }
 

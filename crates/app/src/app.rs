@@ -3686,6 +3686,21 @@ impl SheafApp {
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
             }
+            Action::MoveStraightLine { graph, layer, line, revision, value } => {
+                if self.doc.revision() == revision && value.is_finite() {
+                    self.doc.apply("Move straight line", |p| {
+                        if let Some(s) = p
+                            .graph_mut(graph)
+                            .and_then(|g| g.layers.get_mut(layer))
+                            .and_then(|l| l.straight_lines.get_mut(line))
+                            && s.selectable
+                            && s.movable
+                        {
+                            s.value = value;
+                        }
+                    });
+                }
+            }
             Action::Hint(text) => self.say(text),
             Action::ResizeShape { graph, layer, shape, before, after } => {
                 let dialogs = self.shape_dialog_shapes();

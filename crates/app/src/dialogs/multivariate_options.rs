@@ -491,6 +491,7 @@ impl MultiOptions {
                         ui.radio_value(&mut s.dist, d, name);
                     }
                 });
+                ui.checkbox(&mut s.windows, "Failure windows: start and end columns instead of time and censor");
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.horizontal(|ui| {
                     ui.label("Percentile lives (%)");

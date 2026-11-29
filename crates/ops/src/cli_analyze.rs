@@ -1366,6 +1366,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             also_at,
             graph,
             confidence,
+            windows,
         } => {
             let mut more = Vec::new();
             for text in &also_at {
@@ -1396,6 +1397,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     also_at: more,
                     graph,
                     confidence: confidence / 100.0,
+                    windows,
                 })),
             )
         }

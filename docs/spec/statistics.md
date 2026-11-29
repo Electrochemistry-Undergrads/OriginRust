@@ -2449,9 +2449,19 @@ first covariate from its smallest to its largest value in the rows used, the oth
 with their intervals as dotted lines of the same colour, on a log10 Y axis; the sheet gets the covariate grid and, per
 percentile, `p % life` and its lower and upper columns, and a note gives the range. Checked against numpy/scipy (`tools/lifereg-ref.py`,
 `crates/calc/tests/lifereg_reference.rs`: 60 rows, two covariates, three distributions) to 1e-7 (standard errors
-1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression and text (factor) covariates are
+1e-5; percentiles at two covariate settings to 1e-7, their intervals 1e-5). Proportional hazards (Cox) regression is section 52; interval-censored regression is below (T515); and text (factor) covariates are
 not built.
 
+
+**Failure windows** (T515; `--windows`, the window's "Failure windows: start and end columns instead of time and
+censor"): the last two chosen columns (before the frequency) are the start and end of each failure window, read as
+in section 47 (equal: exact; empty end: right-censored; empty start, or a start of 0: left-censored; otherwise
+interval-censored). Left-censored rows add `ln F(z)`, interval-censored rows `ln(G(z_a) - G(z_b))` (from the nearer
+tail), both with analytic gradients; the start is the least-squares line of exact times, interval midpoints and half
+the left-censored times. A note counts the rows of each kind; percentiles and the graph work as above. Checked
+against scipy (`tools/lifereg-interval-ref.py`, `crates/calc/tests/lifereg_interval_reference.rs`: 60 rows with
+exact, left-, interval- and right-censored windows and two covariates, three distributions): log-likelihood to 1e-8,
+coefficients and scale to 1e-6, standard errors 1e-4.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

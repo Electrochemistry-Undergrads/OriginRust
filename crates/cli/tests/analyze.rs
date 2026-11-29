@@ -1720,6 +1720,10 @@ fn life_data_regression_runs_from_the_command_line() {
     // The percentile lives against the covariate (T509).
     let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
     assert!(ok && out.contains("against B: dose") && out.contains("dotted"), "{err} {out}");
+    // Failure windows (T515): the hours as exact windows give the same fit as uncensored times.
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,hours", "--windows", "--percentiles", "50"]);
+    assert!(ok && out.contains("exact, 0 right-") && out.contains("accelerated failure time"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
 }

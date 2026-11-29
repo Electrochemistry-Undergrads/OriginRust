@@ -65,6 +65,9 @@ pub struct LifeRegressionSpec {
     pub graph: bool,
     /// The level of the percentile intervals.
     pub confidence: f64,
+    /// The last two columns (before the frequency) are the start and end of each failure window, as for
+    /// [`Tool::LifeDistArbitrary`], instead of the time and censor columns (T515).
+    pub windows: bool,
 }
 
 impl Default for LifeRegressionSpec {
@@ -78,6 +81,7 @@ impl Default for LifeRegressionSpec {
             also_at: Vec::new(),
             graph: false,
             confidence: 0.95,
+            windows: false,
         }
     }
 }
@@ -398,14 +402,16 @@ pub(super) fn run_regression(
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
     let censor = spec.censor.trim();
-    if censor.is_empty() {
+    if censor.is_empty() && !spec.windows {
         return Err(AnalysisError::BadOption("give the value of the censor column that marks a censored case".into()));
     }
     let (columns, counts) = split_frequency(sheet, columns, spec.frequency)?;
     if columns.len() < 3 {
-        return Err(AnalysisError::BadOption(
-            "life-data regression takes the covariate column(s), then the time and the censor column (and the frequency last)".into(),
-        ));
+        return Err(AnalysisError::BadOption(if spec.windows {
+            "life-data regression with failure windows takes the covariate column(s), then the start and the end of each window (and the frequency last)".into()
+        } else {
+            "life-data regression takes the covariate column(s), then the time and the censor column (and the frequency last)".into()
+        }));
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
@@ -423,9 +429,27 @@ pub(super) fn run_regression(
     }
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
-    let (mut x, mut t, mut failed) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut x, mut t, mut failed, mut obs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // With failure windows the "censor" column is the end of each window (T515).
+    let ends = if spec.windows { read(cc)? } else { Vec::new() };
     for r in first..=last {
         let row: Vec<f64> = x_all.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect();
+        if spec.windows {
+            let a = t_all.get(r).copied().unwrap_or(f64::NAN);
+            let b = ends.get(r).copied().unwrap_or(f64::NAN);
+            if (a.is_nan() && b.is_nan()) || row.iter().any(|v| !v.is_finite()) {
+                continue;
+            }
+            let Some(o) = Obs::from_columns(a, b) else {
+                return Err(AnalysisError::BadOption(format!("row {}: the start {a} is after the end {b}", r + 1)));
+            };
+            for _ in 0..count_of(&counts, r)? {
+                x.push(row.clone());
+                obs.push(o);
+            }
+            check_total(obs.len())?;
+            continue;
+        }
         let v = t_all.get(r).copied().unwrap_or(f64::NAN);
         if !v.is_finite() || row.iter().any(|a| !a.is_finite()) || cell_left_out(sheet, cc, r) {
             continue;
@@ -450,8 +474,12 @@ pub(super) fn run_regression(
             at.len()
         )));
     }
-    let fit = calc::lifereg::life_regression(&x, &t, &failed, spec.dist)
-        .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    let fit = if spec.windows {
+        calc::lifereg::life_regression_arbitrary(&x, &obs, spec.dist)
+    } else {
+        calc::lifereg::life_regression(&x, &t, &failed, spec.dist)
+    }
+    .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let mut table = ResultTable::new(&["Coefficient", "Standard error", "z", "Prob>|z|"]);
     table.push_row(
         "Intercept".into(),
@@ -487,6 +515,14 @@ pub(super) fn run_regression(
         }
         _ => "Coefficients act on log time (exp(b) multiplies the median life).".into(),
     });
+    if spec.windows {
+        let [exact, right, left, interval] = censoring_counts(&obs);
+        notes.push(format!(
+            "Failure windows from {} to {}: {exact} exact, {right} right-, {left} left-, {interval} interval-censored rows.",
+            column_label(tc),
+            column_label(cc)
+        ));
+    }
     let mut sheet_cols = vec![SheetColumn {
         designation: Designation::Label,
         long_name: "Term".into(),
@@ -1433,6 +1469,43 @@ mod tests {
         let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         let names: Vec<&str> = gc.iter().map(|c| c.1.as_str()).collect();
         assert_eq!(names, ["Survival at the means (0)", "Survival at the means (1)", "Survival at the means (2)"]);
+    }
+
+    #[test]
+    fn life_regression_with_failure_windows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrw");
+        let nan = f64::NAN;
+        // A covariate that shortens life; windows of 2 hours, a few exact, left- and right-censored rows.
+        let x: Vec<f64> = (0..24).map(|i| f64::from(i % 2)).collect();
+        let life: Vec<f64> =
+            (0..24).map(|i| (2.0 - 0.6 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        for (i, t) in life.iter().enumerate() {
+            if i < 4 {
+                a.push(*t);
+                b.push(*t);
+            } else if *t > 9.0 {
+                a.push(9.0);
+                b.push(nan);
+            } else if *t <= 2.0 {
+                a.push(nan);
+                b.push(2.0);
+            } else {
+                let hi = 2.0 * (t / 2.0).ceil();
+                a.push(hi - 2.0);
+                b.push(hi);
+            }
+        }
+        let cols: Vec<ColumnId> = [x, a, b]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = LifeRegressionSpec { windows: true, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert!(t.rows[1].1[0] < -0.3, "the covariate shortens life: {:?}", t.rows[1]);
+        assert!(out.notes.iter().any(|n| n.contains("4 exact")), "{:?}", out.notes);
     }
 
     #[test]

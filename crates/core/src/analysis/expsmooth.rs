@@ -8,8 +8,8 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-use calc::expsmooth::smooth_with;
 pub use calc::expsmooth::{Damping, SmoothModel};
+use calc::expsmooth::{smooth_auto, smooth_with};
 
 /// What [`Tool::ExpSmooth`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,6 +26,8 @@ pub struct ExpSmoothSpec {
     pub damping: Damping,
     /// The level of the prediction intervals (T427).
     pub confidence: f64,
+    /// Choose the model by AIC instead of `model`, `constants` and `damping` (T513).
+    pub auto: bool,
 }
 
 impl Default for ExpSmoothSpec {
@@ -38,6 +40,7 @@ impl Default for ExpSmoothSpec {
             graph: true,
             damping: Damping::None,
             confidence: 0.95,
+            auto: false,
         }
     }
 }
@@ -53,7 +56,6 @@ fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f
 }
 
 pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
-    let k = spec.model.constants();
     let mut table =
         ResultTable::new(&["Alpha", "Beta", "Gamma", "SSE", "RMSE", "Final level", "Final trend", "Phi (damping)"]);
     let pct = num(100.0 * spec.confidence);
@@ -61,38 +63,52 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
     let mut on_sheet = Vec::new();
     let mut graphs = Vec::new();
     for input in inputs {
-        let fixed = spec.constants.map(|c| c[..k].to_vec());
-        let s = smooth_with(
-            input.ys(),
-            spec.model,
-            spec.period,
-            fixed.as_deref(),
-            spec.damping,
-            spec.horizon,
-            spec.confidence,
-        )
-        .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
+        let fail = |e: calc::expsmooth::SmoothError| AnalysisError::BadOption(format!("{}: {e}", input.label));
+        let (model, damping, s) = if spec.auto {
+            let a = smooth_auto(input.ys(), spec.period, spec.horizon, spec.confidence).map_err(fail)?;
+            let tried: Vec<String> = a
+                .aics
+                .iter()
+                .map(|(m, damped, v)| format!("{}{} {}", if *damped { "damped " } else { "" }, m.name(), num(*v)))
+                .collect();
+            notes.push(format!("{}: models by AIC (n ln(SSE/n) + 2(k + 1)): {}.", input.label, tried.join("; ")));
+            (a.model, a.damping, a.smoothed)
+        } else {
+            let fixed = spec.constants.map(|c| c[..spec.model.constants()].to_vec());
+            let s = smooth_with(
+                input.ys(),
+                spec.model,
+                spec.period,
+                fixed.as_deref(),
+                spec.damping,
+                spec.horizon,
+                spec.confidence,
+            )
+            .map_err(fail)?;
+            (spec.model, spec.damping, s)
+        };
+        let k = model.constants();
         let n = s.fitted.len();
         let rmse = (s.sse / n as f64).sqrt();
         let c = |i: usize| s.constants.get(i).copied().unwrap_or(f64::NAN);
         let mut units = vec![String::new(); 8];
         units[5].clone_from(&input.units);
         units[6].clone_from(&input.units);
-        let trend = if spec.model == SmoothModel::Simple { f64::NAN } else { s.trend };
-        let phi = if spec.damping == Damping::None { f64::NAN } else { s.phi };
+        let trend = if model == SmoothModel::Simple { f64::NAN } else { s.trend };
+        let phi = if damping == Damping::None { f64::NAN } else { s.phi };
         table.push_row(input.label.clone(), vec![c(0), c(1), c(2), s.sse, rmse, s.level, trend, phi], units);
         let names = ["alpha", "beta", "gamma"];
         let constants: Vec<String> = (0..k).map(|i| format!("{} = {}", names[i], num(c(i)))).collect();
         notes.push(format!(
             "{}: {}{} smoothing, {} {}; RMSE of the one-step forecasts {}; {} forecast(s) from {} to {}.",
             input.label,
-            match spec.damping {
+            match damping {
                 Damping::None => String::new(),
                 Damping::Fitted => format!("damped (phi {} fitted) ", num(s.phi)),
                 Damping::Given(_) => format!("damped (phi {}) ", num(s.phi)),
             },
-            spec.model.name(),
-            if spec.constants.is_some() { "given" } else { "fitted" },
+            if spec.auto { format!("{} (chosen by AIC)", model.name()) } else { model.name().to_string() },
+            if spec.constants.is_some() && !spec.auto { "given" } else { "fitted" },
             constants.join(", "),
             num(rmse),
             spec.horizon,
@@ -124,7 +140,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
         on_sheet.push(column_of("Forecast", &comment, Designation::Y, s.forecast.clone()));
         on_sheet.push(column_of(&format!("Lower {pct}%"), &comment, Designation::Y, s.lower.clone()));
         on_sheet.push(column_of(&format!("Upper {pct}%"), &comment, Designation::Y, s.upper.clone()));
-        let with_bands = spec.model != SmoothModel::WintersMultiplicative;
+        let with_bands = model != SmoothModel::WintersMultiplicative;
         if spec.graph {
             graphs.push(XyGraph {
                 plots: vec![
@@ -156,7 +172,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
             });
         }
     }
-    notes.push(if spec.model == SmoothModel::WintersMultiplicative {
+    notes.push(if !spec.auto && spec.model == SmoothModel::WintersMultiplicative {
         "The multiplicative season has no closed-form prediction intervals: the limit columns are empty.".to_string()
     } else {
         format!(

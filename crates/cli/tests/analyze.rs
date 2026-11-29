@@ -2091,6 +2091,10 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
     assert!(!ok && err.contains("damping factor"), "{err}");
+    // The automatic model (T513).
+    let (ok, out, err) =
+        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
+    assert!(ok && out.contains("(chosen by AIC)") && out.contains("models by AIC"), "{err} {out}");
 }
 
 /// Stationarity tests (spec `statistics.md` section 41, T372).

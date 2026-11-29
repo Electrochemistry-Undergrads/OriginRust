@@ -32,6 +32,7 @@ pub mod latex;
 mod layer_scale;
 mod layout;
 mod legend;
+pub use legend::substitute_plot_names;
 mod legend_anchor;
 mod margin;
 pub mod markup;

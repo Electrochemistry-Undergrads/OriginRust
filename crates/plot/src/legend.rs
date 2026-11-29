@@ -2,7 +2,36 @@
 //! its name, and the ids those numbers refer to.
 
 use crate::data::PlotData;
-use sheaf_core::graph::Layer;
+use sheaf_core::Project;
+use sheaf_core::graph::{Graph, Layer};
+
+/// Substitutes plot names and metadata in plain text, as used by batch graph names.
+/// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.
+pub fn substitute_plot_names(project: &Project, graph: &Graph, text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    let index = |number: &str| number.trim().parse::<usize>().ok()?.checked_sub(1);
+    while let Some((literal, after_open)) = rest.split_once("%(") {
+        let Some((body, after_close)) = after_open.split_once(')') else { break };
+        result.push_str(literal);
+        let (id, option) = body.split_once(',').unwrap_or((body, ""));
+        let plot = if let Some((layer, plot)) = id.split_once('.') {
+            index(layer).and_then(|n| graph.layers.get(n)).and_then(|l| l.plots.get(index(plot)?))
+        } else {
+            index(id).and_then(|n| graph.layers.iter().flat_map(|l| &l.plots).nth(n))
+        };
+        if let Some(plot) = plot {
+            result.push_str(&crate::layout::legend_name(project, plot, option));
+        } else {
+            result.push_str("%(");
+            result.push_str(body);
+            result.push(')');
+        }
+        rest = after_close;
+    }
+    result.push_str(rest);
+    result
+}
 
 /// One piece of a legend line.
 #[derive(Clone, Debug, PartialEq)]

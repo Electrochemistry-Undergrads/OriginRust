@@ -10086,9 +10086,11 @@ impl eframe::App for SheafApp {
             Some(_) => {}
         }
 
+        let folder_path = explorer::relative_folder_path(&self.doc.project().root, &self.panels.explorer.folder);
         let title = main_title(
             self.path.as_deref(),
             self.doc.dirty,
+            folder_path.as_deref(),
             self.active
                 .filter(|id| self.workspace.mode(*id) == Some(crate::workspace::Mode::Maximised))
                 .and_then(|id| self.doc.project().window(id))
@@ -10107,15 +10109,23 @@ impl eframe::App for SheafApp {
     }
 }
 
-/// The title of the main window as Origin writes it: `<App> - <path> *`, and `- [Window]` when
-/// a child window is maximised. The star marks unsaved changes.
-fn main_title(path: Option<&Path>, dirty: bool, maximised: Option<String>) -> String {
+/// The main window title includes the project path, the active subfolder and any maximised child.
+/// The star marks unsaved changes.
+fn main_title(path: Option<&Path>, dirty: bool, folder: Option<&str>, maximised: Option<String>) -> String {
     let star = if dirty { " *" } else { "" };
-    let path = path.map_or_else(|| "UNTITLED".to_string(), |p| p.display().to_string());
-    match maximised {
-        Some(w) => format!("{APP_NAME} - {path}{star} - [{w}{star}]"),
-        None => format!("{APP_NAME} - {path}{star}"),
+    let path = path.map_or_else(|| "UNTITLED".into(), Path::to_string_lossy);
+    let mut title = format!("{APP_NAME} - {path}{star}");
+    if let Some(folder) = folder {
+        title.push_str(" - ");
+        title.push_str(folder);
     }
+    if let Some(window) = maximised {
+        title.push_str(" - [");
+        title.push_str(&window);
+        title.push_str(star);
+        title.push(']');
+    }
+    title
 }
 
 /// What the side panels read, borrowed from the parts of the application that they need (so that

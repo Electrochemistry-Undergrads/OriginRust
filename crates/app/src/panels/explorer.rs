@@ -155,6 +155,21 @@ pub fn folder_at<'a>(root: &'a Folder, path: &[usize]) -> Option<&'a Folder> {
     Some(f)
 }
 
+/// The active subfolder path as the main window title shows it, such as `/Runs/June/`.
+pub fn relative_folder_path(root: &Folder, path: &[usize]) -> Option<String> {
+    if path.is_empty() {
+        return None;
+    }
+    let mut folder = root;
+    let mut name = String::from("/");
+    for &index in path {
+        folder = folder.folders.get(index)?;
+        name.push_str(&folder.name);
+        name.push('/');
+    }
+    Some(name)
+}
+
 pub fn folder_at_mut<'a>(root: &'a mut Folder, path: &[usize]) -> Option<&'a mut Folder> {
     let mut f = root;
     for i in path {

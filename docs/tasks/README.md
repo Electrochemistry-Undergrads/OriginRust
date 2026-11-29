@@ -103,7 +103,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T97](T97-worksheet-as-image.md) | Export > Worksheet as Image... (Origin expWks) | S | active sheet export in PNG, PDF, SVG, JPEG, TIFF, BMP, GIF, TGA, PCX, PSD, EPS and EMF (workbook-model 13k); left: other vector types, multiple sheets, export controls and range-display measurement |
 | [T98](T98-reimport.md) | File > Import > Re-Import Directly, Re-Import... (Origin reimport) | S | Commands shipped 2026-11-16. Saved ASCII, CH Instruments and Excel settings reused as of 2026-11-29 (workbook-model 13l). Editing options at re-import and Selected Range Only remain open. |
 | [T99](T99-batch-plotting.md) | Duplicate (Batch Plotting): With New Sheets/Books, With New Columns | M | Both workflows shipped 2026-11-16 (graphing 28). Graph Short/Long Name fields added 2026-11-29. Batch plotting with whole books remains open. |
-| [T100](T100-folder-view-windows.md) | Project Explorer View Windows, Window > Folders, folder Properties | M | done 2026-11-16 (workbook-model 13m); left: title path, folder dates |
+| [T100](T100-folder-view-windows.md) | Project Explorer View Windows, Window > Folders, folder Properties | M | Folder commands shipped 2026-11-16. The title follows the active subfolder as of 2026-11-29 (workbook-model 13m). Folder dates remain open. |
 | [T102](T102-graph-themes.md) | Save Format as Theme, Theme Organizer (graph themes) | M | done 2026-11-16 (graphing 29); left: legend themes, system themes |
 | [T103](T103-new-from-template.md) | File > New > From Template | S | done 2026-11-16 (graphing 24); left: workbook templates |
 | [T104](T104-system-templates.md) | Plot > System Templates... | S | done 2026-11-16 (graphing 24); left: Plot Setup... |

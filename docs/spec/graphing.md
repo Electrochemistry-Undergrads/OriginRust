@@ -6968,6 +6968,7 @@ For example, `Run%(1,@LS)` uses the first plotted column's short name, and `%(1,
 uses its worksheet and column display names. `%(n, …)` counts the plots from one. `%(2.1, …)`
 refers to the first plot of layer 2. See [OriginLab's Batch Plotting guide](https://docs.originlab.com/origin-help/graphing-batch-plotting/)
 and [plot metadata notation](https://docs.originlab.com/labtalk/ref/options-substitution-notation/).
+
 Blank or `<auto>` uses the measured defaults for these windows (`Graph<n>` and `<graph> - Copy`).
 Sheaf applies its short-name rules and adds a number to resolve case-insensitive collisions.
 

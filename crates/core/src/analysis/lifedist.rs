@@ -144,6 +144,52 @@ impl Default for TurnbullSpec {
     }
 }
 
+/// The covariate columns as design columns (T516): a numeric column as itself, a text column as one 0/1 column per
+/// level after the first (levels sorted, numbers by value), named "label: level". A missing cell is missing in every
+/// one of its columns. Returns the names and the values (column by column, `n` rows).
+fn design(sheet: &Worksheet, xcs: &[&Column], n: usize) -> Result<(Vec<String>, Vec<Vec<f64>>), AnalysisError> {
+    let (mut names, mut values) = (Vec::new(), Vec::new());
+    for c in xcs {
+        if let Some(v) = sheet.values_of(c) {
+            names.push(column_label(c));
+            values.push(v.into_owned());
+            continue;
+        }
+        let cells: Vec<Option<String>> = (0..n).map(|r| super::survival::group_cell(c, r)).collect();
+        let mut levels: Vec<String> = cells.iter().flatten().cloned().collect();
+        levels.sort();
+        levels.dedup();
+        if levels.iter().all(|l| l.parse::<f64>().is_ok()) {
+            levels.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+        }
+        if levels.len() < 2 {
+            return Err(AnalysisError::BadOption(format!(
+                "the covariate {} has fewer than two levels",
+                column_label(c)
+            )));
+        }
+        if levels.len() > 50 {
+            return Err(AnalysisError::BadOption(format!(
+                "the covariate {} has more than 50 levels; choose a column with fewer",
+                column_label(c)
+            )));
+        }
+        for level in &levels[1..] {
+            names.push(format!("{}: {level}", column_label(c)));
+            values.push(
+                cells
+                    .iter()
+                    .map(|cell| match cell {
+                        Some(l) => f64::from(u8::from(l == level)),
+                        None => f64::NAN,
+                    })
+                    .collect(),
+            );
+        }
+    }
+    Ok((names, values))
+}
+
 /// The chosen columns without the frequency column, and the frequencies by row when the last chosen column holds them
 /// (T394; `None`: every row counts once).
 pub(super) fn split_frequency<'a>(
@@ -421,12 +467,14 @@ pub(super) fn run_regression(
     let xcs: Vec<&Column> = columns[..k].iter().map(|id| column(*id)).collect::<Result<_, _>>()?;
     let tc = column(columns[k])?;
     let cc = column(columns[k + 1])?;
-    let x_all: Vec<Vec<f64>> = xcs.iter().map(|c| read(c)).collect::<Result<_, _>>()?;
     let t_all = read(tc)?;
-    let n = x_all.iter().map(Vec::len).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
+    let n = xcs.iter().map(|c| c.data.len()).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
     if n == 0 {
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
+    // Text covariates become indicator columns (T516).
+    let (names, x_all) = design(sheet, &xcs, n)?;
+    let k = names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
     let (mut x, mut t, mut failed, mut obs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -486,9 +534,9 @@ pub(super) fn run_regression(
         vec![fit.coefficients[0], fit.se[0], fit.z[0], fit.p[0]],
         vec![String::new(); 4],
     );
-    for (i, c) in xcs.iter().enumerate() {
+    for (i, name) in names.iter().enumerate() {
         table.push_row(
-            column_label(c),
+            name.clone(),
             vec![fit.coefficients[i + 1], fit.se[i + 1], fit.z[i + 1], fit.p[i + 1]],
             vec![String::new(); 4],
         );
@@ -549,8 +597,7 @@ pub(super) fn run_regression(
         let pct = num(100.0 * spec.confidence);
         let q: Vec<calc::lifereg::Percentile> =
             spec.percentiles.iter().map(|p| fit.percentile(&at, *p, spec.confidence)).collect();
-        let place: Vec<String> =
-            xcs.iter().zip(&at).map(|(c, v)| format!("{} = {}", column_label(c), num(*v))).collect();
+        let place: Vec<String> = names.iter().zip(&at).map(|(c, v)| format!("{c} = {}", num(*v))).collect();
         let place = if place.is_empty() { "no covariates".to_string() } else { place.join(", ") };
         let comment = format!("Percentile life at {place} ({})", if given { "given" } else { "the covariate means" });
         sheet_cols.push(column_of(
@@ -594,7 +641,7 @@ pub(super) fn run_regression(
         let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), r| (l.min(r[0]), h.max(r[0])));
         let steps = 40;
         let grid: Vec<f64> = (0..=steps).map(|i| lo + (hi - lo) * f64::from(i) / f64::from(steps)).collect();
-        let name = column_label(xcs[0]);
+        let name = names[0].clone();
         let comment = "Percentile life against the first covariate (the others at their means)";
         let gx = sheet_cols.len();
         sheet_cols.push(column_of(&name, comment, Designation::X, grid.clone()));
@@ -673,23 +720,31 @@ pub(super) fn run_cox(
     };
     let k = columns.len() - extra;
     let sc = if spec.strata { Some(column(columns[k + 2])?) } else { None };
+    // The number of design columns (text covariates count once per level after the first, T516).
+    let width = {
+        let n = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.data.len()).max().unwrap_or(0);
+        let xcs: Vec<&Column> = columns[..k].iter().filter_map(|id| sheet.column(*id)).collect();
+        design(sheet, &xcs, n).map(|(names, _)| names.len()).unwrap_or(k)
+    };
     if let Some(at) = &spec.at
-        && at.len() != k
+        && at.len() != width
     {
         return Err(AnalysisError::BadOption(format!(
-            "give one value per covariate for the survival curve ({k}, got {})",
+            "give one value per covariate for the survival curve ({width}, got {})",
             at.len()
         )));
     }
     let xcs: Vec<&Column> = columns[..k].iter().map(|id| column(*id)).collect::<Result<_, _>>()?;
     let tc = column(columns[k])?;
     let cc = column(columns[k + 1])?;
-    let x_all: Vec<Vec<f64>> = xcs.iter().map(|c| read(c)).collect::<Result<_, _>>()?;
     let t_all = read(tc)?;
-    let n = x_all.iter().map(Vec::len).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
+    let n = xcs.iter().map(|c| c.data.len()).chain([t_all.len(), cc.data.len()]).max().unwrap_or(0);
     if n == 0 {
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
+    // Text covariates become indicator columns (T516).
+    let (cov_names, x_all) = design(sheet, &xcs, n)?;
+    let k = cov_names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
     let (mut x, mut t, mut failed, mut labels) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -734,9 +789,9 @@ pub(super) fn run_cox(
     let low = format!("HR lower {pct}%");
     let high = format!("HR upper {pct}%");
     let mut table = ResultTable::new(&["Coefficient", "Standard error", "z", "Prob>|z|", "Hazard ratio", &low, &high]);
-    for (i, c) in xcs.iter().enumerate() {
+    for (i, name) in cov_names.iter().enumerate() {
         table.push_row(
-            column_label(c),
+            name.clone(),
             vec![
                 fit.coefficients[i],
                 fit.se[i],
@@ -819,8 +874,7 @@ pub(super) fn run_cox(
     }
     // The survival at the given covariates (T457), a curve per stratum beside the ones at the means.
     if let Some(at) = &spec.at {
-        let place: Vec<String> =
-            xcs.iter().zip(at).map(|(c, v)| format!("{} = {}", column_label(c), num(*v))).collect();
+        let place: Vec<String> = cov_names.iter().zip(at).map(|(c, v)| format!("{c} = {}", num(*v))).collect();
         let place = place.join(", ");
         for (i, (times, survival)) in fit.survival_at(at).iter().enumerate() {
             let (mut sx, mut sy) = (vec![0.0], vec![1.0]);
@@ -858,10 +912,10 @@ pub(super) fn run_cox(
             calc::cox::PhTransform::Identity => "the failure time",
             calc::cox::PhTransform::Log => "the log of the failure time",
         };
-        let each: Vec<String> = xcs
+        let each: Vec<String> = cov_names
             .iter()
             .zip(&test.per_covariate)
-            .map(|(c, (stat, p))| format!("{} chi-square {} (Prob {})", column_label(c), num(*stat), num(*p)))
+            .map(|(c, (stat, p))| format!("{c} chi-square {} (Prob {})", num(*stat), num(*p)))
             .collect();
         notes.push(format!(
             "Proportional hazards (Grambsch-Therneau, scaled Schoenfeld residuals against {scale}): {}; global chi-square {} ({k} df, Prob {}).",
@@ -889,9 +943,9 @@ pub(super) fn run_cox(
             Designation::Y,
             fit.schoenfeld.iter().map(|(c, _)| t[*c]).collect(),
         ));
-        for (j, c) in xcs.iter().enumerate() {
+        for (j, c) in cov_names.iter().enumerate() {
             sheet_cols.push(column_of(
-                &format!("Schoenfeld {}", column_label(c)),
+                &format!("Schoenfeld {c}"),
                 "Schoenfeld residuals",
                 Designation::Y,
                 fit.schoenfeld.iter().map(|(_, r)| r[j]).collect(),
@@ -1506,6 +1560,44 @@ mod tests {
         let t = out.table.as_ref().unwrap();
         assert!(t.rows[1].1[0] < -0.3, "the covariate shortens life: {:?}", t.rows[1]);
         assert!(out.notes.iter().any(|n| n.contains("4 exact")), "{:?}", out.notes);
+    }
+
+    #[test]
+    fn text_covariates_become_indicator_columns() {
+        let mut p = Project::new();
+        let book = p.add_workbook("factor");
+        let groups = ["low", "mid", "high"];
+        let g: Vec<String> = (0..36).map(|i| groups[i % 3].to_string()).collect();
+        let t: Vec<f64> =
+            (0..36).map(|i| (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (f64::from(i as u8) * 1.9).sin()).exp()).collect();
+        let c: Vec<f64> = (0..36).map(|i| if i % 7 == 3 { 1.0 } else { 0.0 }).collect();
+        // The same groups as hand-made indicators against "high" (the first level in sorted order).
+        let low: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 0))).collect();
+        let mid: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 1))).collect();
+        let gc = p.add_column(book, 0, Designation::Y, ColumnData::text(g)).unwrap();
+        let add = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let (tc, cc, lc, mc) = (add(&mut p, t), add(&mut p, c), add(&mut p, low), add(&mut p, mid));
+        let values =
+            |o: &Report| format!("{:?}", o.table.as_ref().unwrap().rows.iter().map(|r| &r.1).collect::<Vec<_>>());
+        let names = |o: &Report| o.table.as_ref().unwrap().rows.iter().map(|r| r.0.clone()).collect::<Vec<_>>();
+        let lr = |cols: Vec<ColumnId>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::LifeRegression(LifeRegressionSpec { percentiles: Vec::new(), ..Default::default() }),
+        };
+        let a = p.analyze(&lr(vec![gc, tc, cc])).unwrap();
+        let b = p.analyze(&lr(vec![lc, mc, tc, cc])).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a)[1..3], ["A: low".to_string(), "A: mid".to_string()]);
+        let cox = |cols: Vec<ColumnId>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::Cox(CoxSpec { graph: false, ..Default::default() }),
+        };
+        let a = p.analyze(&cox(vec![gc, tc, cc])).unwrap();
+        let b = p.analyze(&cox(vec![lc, mc, tc, cc])).unwrap();
+        assert_eq!(values(&a), values(&b));
+        assert_eq!(names(&a), ["A: low", "A: mid"]);
     }
 
     #[test]

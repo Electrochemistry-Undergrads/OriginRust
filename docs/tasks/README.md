@@ -348,6 +348,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
+| [T516](T516-factor-covariates.md) | Text (factor) covariates in life data regression and Cox | S | done 2026-11-28 (statistics 48, 52) |
 | [T515](T515-lifereg-windows.md) | Life data regression with failure windows (arbitrary censoring) | S | done 2026-11-28 (statistics 48) |
 | [T513](T513-smoothing-auto.md) | Exponential smoothing: automatic model choice by AIC | S | done 2026-11-28 (statistics 42) |
 | [T461](T461-capability-johnson.md) | Process capability with a Johnson transformation | S | done 2026-11-28 (statistics 36) |

@@ -1380,7 +1380,9 @@ pub enum BracketLabelsArg {
 #[derive(Args, Debug, Clone)]
 pub struct ComparisonPlotArgs {
     /// Also draw the multiple comparisons plot of the report to this figure file (.png, .svg or .pdf): the groups
-    /// with significance brackets between the compared pairs. The graph stays in the project (--save).
+    /// with significance brackets between the compared pairs (one-way ANOVA, two-sample and paired t-test), or for
+    /// a one-sample t-test the significance plot, each column's mark over it and a dashed line at the hypothesized
+    /// mean. The graph stays in the project (--save).
     #[arg(long, value_name = "OUT")]
     pub comparison_plot: Option<PathBuf>,
     /// The plot's groups: bar (means), box, violin or scatter (raw points).

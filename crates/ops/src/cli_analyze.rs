@@ -69,12 +69,8 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
             }
             (plot, "anova")
         }
-        AnalyzeTool::Ttest { plot, test, .. } => {
-            if plot.comparison_plot.is_some() && *test != TTestKindArg::TwoSample {
-                bail!("--comparison-plot is made for the two-sample t-test (--test two-sample)");
-            }
-            (plot, "t-test")
-        }
+        // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
+        AnalyzeTool::Ttest { plot, .. } => (plot, "t-test"),
         _ => return Ok(None),
     };
     let Some(path) = &plot.comparison_plot else { return Ok(None) };

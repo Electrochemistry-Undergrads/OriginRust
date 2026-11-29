@@ -157,8 +157,9 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
     }
     if let Some(request) = &plot {
         let graph = sheaf_ops::analyze::write_comparison_plot(&mut project, &run, request)?;
-        let name = project.graph(graph).map_or_else(String::new, |g| g.name.clone());
-        println!("multiple comparisons plot {name} written to {}", request.path.display());
+        let (name, what) =
+            project.graph(graph).map_or_else(Default::default, |g| (g.name.clone(), g.long_name.to_lowercase()));
+        println!("{what} {name} written to {}", request.path.display());
     }
     if let Some(path) = &target.export {
         write_sheet(&project.workbook(run.book).expect("picked above").sheets[run.result_sheet], path)?;

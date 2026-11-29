@@ -1,6 +1,8 @@
 //! Multiple Comparisons Plot (T64): labels, p-values read from the report, filtering, error bars.
 
-use sheaf_core::analysis::{AnovaSpec, MeansComparison, OutputTarget, Request, RowRange, TTestKind, TTestSpec, Tool};
+use sheaf_core::analysis::{
+    AnovaSpec, MeansComparison, OutputTarget, Request, RowRange, TTestKind, TTestSpec, Tool, TwoWayAnovaSpec,
+};
 use sheaf_core::compplot::*;
 use sheaf_core::graph::PlotKind;
 use sheaf_core::{ColumnData, Designation, Project, WindowId};
@@ -449,4 +451,80 @@ fn a_report_without_stored_pairs_is_read_by_name_and_refused_when_the_names_are_
     let (mut p, b, sheet) = named(&["c", "a - b", "b - c", "a"], &four, AnovaSpec::default());
     let stripped = strip(&mut p, b, sheet);
     assert!(read_pairs(&stripped).is_err());
+}
+
+// ----- Two-way ANOVA (T520) -----
+
+/// Factor A (3 doses) by factor B (2 strains), 3 numbers per cell; dose raises the response, the strain a little.
+fn two_way(interaction: bool) -> (Project, WindowId, usize) {
+    let mut p = Project::new();
+    let b = p.add_workbook("data");
+    let (mut fa, mut fb, mut y) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, dose) in ["0", "10", "20"].iter().enumerate() {
+        for (j, strain) in ["wild", "mutant"].iter().enumerate() {
+            for k in 0..3 {
+                fa.push(dose.to_string());
+                fb.push(strain.to_string());
+                y.push(5.0 + 4.0 * i as f64 + 0.8 * j as f64 + [0.3, -0.2, 0.1][k] * (1.0 + i as f64));
+            }
+        }
+    }
+    let ids = vec![
+        p.add_column(b, 0, Designation::Y, ColumnData::text(fa)).unwrap(),
+        p.add_column(b, 0, Designation::Y, ColumnData::text(fb)).unwrap(),
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric(y)).unwrap(),
+    ];
+    for (id, name) in ids.iter().zip(["Dose", "Strain", "Response"]) {
+        p.column_mut(*id).unwrap().long_name = name.to_string();
+    }
+    p.column_mut(ids[2]).unwrap().units = "mg".into();
+    let spec = TwoWayAnovaSpec { interaction, ..Default::default() };
+    let r = p
+        .analyze_to(
+            &Request { columns: ids, rows: RowRange::All, tool: Tool::TwoWayAnova(spec) },
+            &OutputTarget::NewSheet,
+        )
+        .unwrap();
+    (p, b, r.new_sheet.unwrap())
+}
+
+#[test]
+fn a_two_way_anova_plots_each_factor_with_its_rows_of_the_comparison() {
+    let (mut p, b, sheet) = two_way(true);
+    let want = probs(&p, b, sheet);
+    let src = p.workbook(b).unwrap().sheets[sheet].comparison_source.clone().unwrap();
+    assert_eq!(src.kind, ComparisonKind::TwoWayAnova);
+    assert_eq!(src.set_names(), ["Dose", "Strain", "Dose*Strain"]);
+    // 3 dose pairs, 1 strain pair, 15 cell pairs, in the report's order.
+    assert_eq!(want.len(), 3 + 1 + 15);
+    assert!(p.can_comparison_plot(b, sheet));
+    for (factor, groups, first, count) in [(0, 3, 0, 3), (1, 2, 3, 1), (2, 6, 4, 15)] {
+        let o = ComparisonPlotOptions { factor, significant_only: false, ..Default::default() };
+        let g = p.comparison_plot(b, sheet, &o).unwrap();
+        let l = &p.graph(g).unwrap().layers[0];
+        assert_eq!(l.brackets.len(), count, "factor {factor}");
+        for (br, w) in l.brackets.iter().zip(&want[first..first + count]) {
+            assert_eq!(br.p, *w, "factor {factor}");
+            assert!(br.group_a < groups && br.group_b < groups);
+        }
+        assert_eq!(l.comparison.as_ref().unwrap().factor, factor);
+        assert!(l.y_axis.title.as_deref().unwrap().contains("(mg)"));
+        // The data sheet has one row per group of the factor.
+        let data = p.workbook(b).unwrap().sheets.last().unwrap();
+        let names = data.columns.iter().find(|c| c.long_name == "Group").unwrap().text().unwrap().to_vec();
+        assert_eq!(names.len(), groups);
+        if factor == 0 {
+            assert_eq!(names, ["0", "10", "20"]);
+            // Each dose pools its two strains: 6 numbers.
+            assert!(src.sets[0].groups.iter().all(|g| g.values.len() == 6));
+        }
+        if factor == 2 {
+            assert_eq!(names[1], "0 / mutant");
+        }
+    }
+    // Without an interaction there is no cells set; asking for one is refused.
+    let (mut p, b, sheet) = two_way(false);
+    assert_eq!(p.workbook(b).unwrap().sheets[sheet].comparison_source.as_ref().unwrap().set_names().len(), 2);
+    let o = ComparisonPlotOptions { factor: 2, ..Default::default() };
+    assert!(p.comparison_plot(b, sheet, &o).is_err());
 }

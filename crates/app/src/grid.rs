@@ -987,8 +987,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         sheet_tabs(ui, book, sheet_index, book_id, state, actions, !fits_width);
     });
 
-    // The report of a one-way ANOVA or a two-sample or paired t-test offers its multiple comparisons plot (T64), that
-    // of a one-sample t-test its significance plot (T519).
+    // The report of a one-way or two-way ANOVA (T520) or a two-sample or paired t-test offers its multiple comparisons
+    // plot (T64), that of a one-sample t-test its significance plot (T519).
     if doc.project().can_comparison_plot(book_id, sheet_index) {
         let title = doc.project().comparison_plot_title(book_id, sheet_index);
         ui.scope_builder(UiBuilder::new().max_rect(tab_strip), |ui| {

@@ -1999,7 +1999,7 @@ fn comparison_source(
             })
             .collect()
     };
-    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down, test_mean })
+    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down, test_mean, sets: Vec::new() })
 }
 
 /// A sheet name that the workbook does not use yet: `prefix` followed by the smallest free number.
@@ -2720,6 +2720,8 @@ impl Project {
         // Plots of a new graph: indices into `on_sheet` of the X and the Y column.
         let mut graph_plots: Vec<(usize, usize)> = Vec::new();
         let mut comparison_pairs: Vec<(usize, usize)> = Vec::new();
+        // The two-way ANOVA builds its own source of the Multiple Comparisons Plot (T520).
+        let mut two_way_source: Option<crate::compplot::ComparisonSource> = None;
         // A graph of scatter and line plots (probability plots).
         let mut xy_graph: Option<dist::XyGraph> = None;
         // Further graphs of the same tool (loading plot, biplot).
@@ -2729,7 +2731,8 @@ impl Project {
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
-                let out = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                let (out, source) = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                two_way_source = source;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -4290,7 +4293,7 @@ impl Project {
 
         // Everything was computed; now change the project.
         let count = request.columns.len();
-        let comparison_source = comparison_source(&request.tool, &inputs, comparison_pairs);
+        let comparison_source = two_way_source.or_else(|| comparison_source(&request.tool, &inputs, comparison_pairs));
         drop(inputs);
         let mut new_columns = Vec::with_capacity(beside.len());
         let mut added_names: Vec<String> = Vec::new();

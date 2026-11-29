@@ -71,8 +71,20 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
         }
         // Two-sample and paired tests give a multiple comparisons plot, a one-sample test a significance plot (T519).
         AnalyzeTool::Ttest { plot, .. } => (plot, "t-test"),
+        AnalyzeTool::Anova2 { plot, comparison, no_interaction, .. } => {
+            if plot.comparison_plot.is_some() && comparison_of(*comparison).is_none() {
+                bail!("--comparison-plot needs a means comparison: choose --comparison other than none");
+            }
+            if plot.factor == ComparisonFactorArg::Cells && *no_interaction {
+                bail!("--factor cells needs the interaction (leave out --no-interaction)");
+            }
+            (plot, "two-way ANOVA")
+        }
         _ => return Ok(None),
     };
+    if plot.factor != ComparisonFactorArg::A && !matches!(tool, AnalyzeTool::Anova2 { .. }) {
+        bail!("--factor chooses a factor of the two-way ANOVA (anova2)");
+    }
     let Some(path) = &plot.comparison_plot else { return Ok(None) };
     if !(plot.threshold > 0.0 && plot.threshold <= 1.0) {
         bail!("--threshold must lie between 0 and 1, not {}", plot.threshold);
@@ -101,6 +113,11 @@ pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analy
         threshold: plot.threshold,
         alpha: 0.05,
         pairs: Vec::new(),
+        factor: match plot.factor {
+            ComparisonFactorArg::A => 0,
+            ComparisonFactorArg::B => 1,
+            ComparisonFactorArg::Cells => 2,
+        },
     };
     Ok(Some(crate::analyze::ComparisonPlotRequest { path: path.clone(), options }))
 }
@@ -974,7 +991,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::Power { .. } | AnalyzeTool::Acceptance { .. } => {
             unreachable!("handled before the data file is read")
         }
-        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha } => {
+        AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha, .. } => {
             no_x_range(&target, "the two-way ANOVA")?;
             let layout = if raw {
                 if levels_a.len() != target.y.len() || levels_b.len() != target.y.len() {

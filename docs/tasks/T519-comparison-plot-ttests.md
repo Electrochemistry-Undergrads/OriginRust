@@ -9,7 +9,7 @@ hypothesized mean), from the report sheet's button, Statistics > Multiple Compar
 
 ## Left
 
-- Two-way ANOVA; picking and editing marks; Origin measurements.
+- Picking and editing marks; Origin measurements (two-way ANOVA is T520).
 
 ## Tests
 

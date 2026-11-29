@@ -25,6 +25,18 @@ pub enum ComparisonKind {
     PairedTTest,
     /// Every tested column is a group, compared with the hypothesized mean (T519).
     OneSampleTTest,
+    /// The levels of each factor, and the cells, are sets of groups of their own ([`ComparisonSource::sets`], T520).
+    TwoWayAnova,
+}
+
+/// One factor of a two-way ANOVA (or its cells) as the plot sees it (T520): its groups, the groups `(i, j)` of each
+/// of its rows of the means comparison, and where those rows start in the report's comparison table.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ComparisonSet {
+    pub name: String,
+    pub groups: Vec<ComparisonGroup>,
+    pub pairs: Vec<(usize, usize)>,
+    pub first_row: usize,
 }
 
 /// One group of a report: its name and the numbers the test used (missing values already left out).
@@ -65,6 +77,25 @@ pub struct ComparisonSource {
     /// The hypothesized mean of a one-sample t-test (T519).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test_mean: Option<f64>,
+    /// The factors of a two-way ANOVA (A, B, then the cells with an interaction), each with its groups (T520).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sets: Vec<ComparisonSet>,
+}
+
+impl ComparisonSource {
+    /// The names of the sets of groups a plot can be made of: the factors of a two-way ANOVA, else none (one set).
+    pub fn set_names(&self) -> Vec<String> {
+        self.sets.iter().map(|s| s.name.clone()).collect()
+    }
+
+    /// The groups the plot shows: those of set `factor` for a two-way ANOVA, else all of them.
+    pub fn groups_of(&self, factor: usize) -> Result<&[ComparisonGroup], String> {
+        if self.kind == ComparisonKind::TwoWayAnova {
+            self.sets.get(factor).map(|s| s.groups.as_slice()).ok_or_else(|| "The ANOVA has no such factor".to_string())
+        } else {
+            Ok(&self.groups)
+        }
+    }
 }
 
 /// What the groups are drawn as.
@@ -265,6 +296,13 @@ pub struct ComparisonPlotOptions {
     /// Every compared pair of the report, shown or not.
     #[serde(default)]
     pub pairs: Vec<ComparisonPair>,
+    /// Which factor of a two-way ANOVA the plot shows (0: A, 1: B, 2: the cells; T520).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub factor: usize,
+}
+
+fn is_zero(v: &usize) -> bool {
+    *v == 0
 }
 
 fn yes() -> bool {
@@ -285,6 +323,7 @@ impl Default for ComparisonPlotOptions {
             threshold: 0.05,
             alpha: 0.05,
             pairs: Vec::new(),
+            factor: 0,
         }
     }
 }
@@ -350,6 +389,11 @@ pub fn error_value(values: &[f64], kind: ComparisonErrorBar) -> f64 {
 /// Holm: the report lists the plain pairwise p-values and judges them by the step-down; the p of each pair returned
 /// here is the adjusted p derived from the report's raw p ([`holm_adjust`]), matching its step-down decisions.
 pub fn read_pairs(sheet: &Worksheet) -> Result<Vec<ComparisonPair>, String> {
+    read_pairs_of(sheet, 0)
+}
+
+/// [`read_pairs`] of one factor of a two-way ANOVA (`factor` 0: A, 1: B, 2: the cells; ignored for the other tests).
+pub fn read_pairs_of(sheet: &Worksheet, factor: usize) -> Result<Vec<ComparisonPair>, String> {
     let src = sheet.comparison_source.as_ref().ok_or("This sheet is not the report of a one-way ANOVA or t-test")?;
     let numeric_after = |name: &str, from: usize| {
         sheet.columns.iter().skip(from).find(|c| c.long_name == name).and_then(Column::numeric).map(<[f64]>::to_vec)
@@ -358,6 +402,30 @@ pub fn read_pairs(sheet: &Worksheet) -> Result<Vec<ComparisonPair>, String> {
         ComparisonKind::TwoSampleTTest | ComparisonKind::PairedTTest => {
             let p = numeric_after("Prob", 0).and_then(|v| v.first().copied()).ok_or("The report has no Prob column")?;
             Ok(vec![ComparisonPair::new(0, 1, p, Some(p < src.alpha))])
+        }
+        ComparisonKind::TwoWayAnova => {
+            let set = src.sets.get(factor).ok_or("The ANOVA has no such factor")?;
+            let at = sheet
+                .columns
+                .iter()
+                .position(|c| c.long_name.ends_with(" comparison"))
+                .ok_or("The ANOVA has no means comparison")?;
+            let p = numeric_after("Prob", at + 1).ok_or("The means comparison has no Prob column")?;
+            let sig = numeric_after("Significant", at + 1);
+            let n = set.groups.len();
+            let rows = set.first_row..set.first_row + set.pairs.len();
+            if rows.end > p.len() || set.pairs.iter().any(|&(i, j)| i >= n || j >= n) {
+                return Err("The report's means comparison does not match its factors".into());
+            }
+            Ok(set
+                .pairs
+                .iter()
+                .zip(rows)
+                .map(|(&(i, j), r)| {
+                    let significant = sig.as_ref().and_then(|s| s.get(r)).map(|v| *v != 0.0).or(Some(p[r] < src.alpha));
+                    ComparisonPair::new(i, j, p[r], significant)
+                })
+                .collect())
         }
         ComparisonKind::OneSampleTTest => {
             // One row per tested column; the mark of a group is a "pair" of the group with itself.
@@ -453,10 +521,13 @@ impl Project {
         }
         let report =
             self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or("The report sheet no longer exists")?;
-        let pairs = read_pairs(report)?;
+        let pairs = read_pairs_of(report, options.factor)?;
         let src = report.comparison_source.clone().expect("read_pairs checked it");
         let options = ComparisonPlotOptions { pairs, alpha: src.alpha, ..options.clone() };
-        let groups = &src.groups;
+        let groups = src.groups_of(options.factor)?;
+        if options.pairs.is_empty() || groups.iter().any(|g| g.values.is_empty()) {
+            return Err("This factor has no means comparison to plot (a cell without numbers?)".into());
+        }
         let n = groups.len();
         let one_sample = src.kind == ComparisonKind::OneSampleTTest;
         if n < 2 && !one_sample {

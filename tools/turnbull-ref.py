@@ -6,6 +6,12 @@ other end strictly between them, tested pair by pair), the probabilities from a 
 the full row-by-interval matrix run until the Kuhn-Tucker gap is below 1e-14, and the maximum log-likelihood is
 confirmed by scipy.optimize.minimize (SLSQP on the simplex), which must not find a higher value.
 
+Standard errors (T518): the intervals with probability above 1e-8 keep it, the others are held at zero; the
+covariance of the kept probabilities is Z (Z' I Z)^-1 Z', with I = A' diag(1/P^2) A the information of the kept
+probabilities taken one by one and Z an orthonormal basis (scipy.linalg.null_space) of the directions that keep their
+sum at 1. The survival's variance is c' C c with c the indicator of the kept intervals up to each one. A central
+finite-difference Hessian of the log-likelihood along Z must agree with Z' I Z to 1e-5.
+
 Rows are (start, end): equal = exact, missing end = right-censored at the start, missing start = left-censored at the
 end, otherwise failed in (start, end].
 
@@ -15,7 +21,7 @@ None of these numbers come from Origin.
 import math
 
 import numpy as np
-from scipy import optimize
+from scipy import linalg, optimize
 
 M = 2 ** 64
 INF = math.inf
@@ -76,7 +82,38 @@ def estimate(rows):
     assert -r.fun <= ll + 1e-8, (-r.fun, ll)
     assert abs(-r.fun - ll) < 1e-5, (-r.fun, ll)
     surv = 1.0 - np.cumsum(s)
-    return inner, s, np.maximum(surv, 0.0), ll
+    keep = s > 1e-8
+    Ak = A[:, keep]
+    P = A @ s
+    info = Ak.T @ (Ak / (P ** 2)[:, None])
+    Z = linalg.null_space(np.ones((1, int(keep.sum()))))
+    red = Z.T @ info @ Z
+    # Check the reduced information against finite differences of the log-likelihood.
+    h = 1e-5
+    k = Z.shape[1]
+    num_h = np.zeros((k, k))
+
+    def ll_at(v):
+        x = s.copy()
+        x[keep] += Z @ v
+        return np.log(A @ x).sum()
+
+    for a in range(k):
+        for b in range(k):
+            ea, eb = np.eye(k)[a] * h, np.eye(k)[b] * h
+            num_h[a, b] = (ll_at(ea + eb) - ll_at(ea - eb) - ll_at(-ea + eb) + ll_at(-ea - eb)) / (4 * h * h)
+    assert np.allclose(-num_h, red, rtol=1e-4, atol=1e-5 * abs(red).max()), (num_h, red)
+    C = Z @ np.linalg.inv(red) @ Z.T
+    pse = np.zeros(len(s))
+    pse[keep] = np.sqrt(np.maximum(np.diag(C), 0.0))
+    idx = np.flatnonzero(keep)
+    sse = np.zeros(len(s))
+    for j in range(len(s)):
+        c = (idx <= j).astype(float)
+        sse[j] = math.sqrt(max(float(c @ C @ c), 0.0))
+        if idx[-1] <= j:
+            sse[j] = 0.0
+    return inner, s, np.maximum(surv, 0.0), ll, pse, sse
 
 
 def num(v):
@@ -129,12 +166,13 @@ print("// Made by tools/turnbull-ref.py (numpy, scipy). Do not edit.")
 print("pub struct Case {")
 for f in ["name: &'static str", "start: &'static [f64]", "end: &'static [f64]", "lower: &'static [f64]",
           "upper: &'static [f64]", "lower_closed: &'static [bool]", "probability: &'static [f64]",
-          "survival: &'static [f64]", "log_likelihood: f64"]:
+          "survival: &'static [f64]", "log_likelihood: f64", "probability_se: &'static [f64]",
+          "survival_se: &'static [f64]"]:
     print(f"    pub {f},")
 print("}")
 print("pub const CASES: &[Case] = &[")
 for name, rows in cases:
-    inner, s, surv, ll = estimate(rows)
+    inner, s, surv, ll, pse, sse = estimate(rows)
     print("    Case {")
     print(f'        name: "{name}",')
     print(f"        start: {vec([a for a, _ in rows])},")
@@ -145,5 +183,7 @@ for name, rows in cases:
     print(f"        probability: {vec(s)},")
     print(f"        survival: {vec(surv)},")
     print(f"        log_likelihood: {num(ll)},")
+    print(f"        probability_se: {vec(pse)},")
+    print(f"        survival_se: {vec(sse)},")
     print("    },")
 print("];")

@@ -136,11 +136,15 @@ pub struct TurnbullSpec {
     pub graph: bool,
     /// The last chosen column holds each row's frequency (count).
     pub frequency: bool,
+    /// The level of the survival's confidence limits, between 0 and 1 (T518).
+    pub confidence: f64,
+    /// Draw the confidence limits on the survival graph (T518).
+    pub band: bool,
 }
 
 impl Default for TurnbullSpec {
     fn default() -> Self {
-        TurnbullSpec { graph: true, frequency: false }
+        TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false }
     }
 }
 
@@ -1032,13 +1036,30 @@ pub(super) fn run_turnbull(
     columns: &[ColumnId],
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
+    if !(spec.confidence > 0.0 && spec.confidence < 1.0) {
+        return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 1".into()));
+    }
     let (columns, counts) = split_frequency(sheet, columns, spec.frequency)?;
     let (obs, label) =
         failure_windows(sheet, columns, &counts, rows, "the nonparametric analysis with arbitrary censoring")?;
     let fit = calc::turnbull::turnbull(&obs).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let [exact, right, left, interval] = censoring_counts(&obs);
     let finite = |v: f64| if v.is_finite() { v } else { f64::NAN };
-    let mut table = ResultTable::new(&["Lower", "Upper", "Probability", "Survival", "Cumulative failure"]);
+    let pct = num(100.0 * spec.confidence);
+    let (lcl, ucl) = fit.survival_limits(spec.confidence);
+    let lcl_name = format!("Survival {pct}% LCL");
+    let ucl_name = format!("Survival {pct}% UCL");
+    let mut table = ResultTable::new(&[
+        "Lower",
+        "Upper",
+        "Probability",
+        "Probability SE",
+        "Survival",
+        "Survival SE",
+        &lcl_name,
+        &ucl_name,
+        "Cumulative failure",
+    ]);
     for j in 0..fit.probability.len() {
         let (lo, hi) = (fit.lower[j], fit.upper[j]);
         let name = if fit.lower_closed[j] && lo == hi {
@@ -1050,8 +1071,18 @@ pub(super) fn run_turnbull(
         };
         table.push_row(
             name,
-            vec![finite(lo), finite(hi), fit.probability[j], fit.survival[j], 1.0 - fit.survival[j]],
-            vec![String::new(); 5],
+            vec![
+                finite(lo),
+                finite(hi),
+                fit.probability[j],
+                fit.probability_se[j],
+                fit.survival[j],
+                fit.survival_se[j],
+                lcl[j],
+                ucl[j],
+                1.0 - fit.survival[j],
+            ],
+            vec![String::new(); 9],
         );
     }
     let mut notes = vec![
@@ -1064,6 +1095,17 @@ pub(super) fn run_turnbull(
         ),
         "The estimate gives the probability of failing in each interval, not where inside it; the graph draws the survival straight across each interval.".into(),
     ];
+    match &fit.se_unavailable {
+        Some(why) => notes.push(format!("Standard errors: {why}.")),
+        None => notes.push(format!(
+            "Standard errors from the observed information of the likelihood in the probabilities{}; the survival's by the delta method, its {pct}% limits the survival plus and minus z standard errors, clipped to 0..1.",
+            if fit.held_at_zero > 0 {
+                format!(" ({} intervals with no probability held at zero)", fit.held_at_zero)
+            } else {
+                String::new()
+            }
+        )),
+    }
     if !fit.converged {
         notes.push(format!(
             "The iteration stopped after {} steps before the Kuhn-Tucker condition held to 1e-12; the probabilities are close, not exact.",
@@ -1085,36 +1127,51 @@ pub(super) fn run_turnbull(
     if spec.graph {
         // Flat between the intervals, straight across each; the curve starts at 0 (or the first time below it).
         let lowest = fit.lower.iter().chain(&fit.upper).copied().filter(|v| v.is_finite()).fold(0.0, f64::min);
-        let (mut gx, mut gy) = (vec![lowest], vec![1.0]);
-        let mut prev = 1.0;
+        let (mut gx, mut gy, mut gl, mut gu) = (vec![lowest], vec![1.0], vec![1.0], vec![1.0]);
+        let mut prev = (1.0, 1.0, 1.0);
         for j in 0..fit.probability.len() {
             if fit.lower[j].is_finite() {
                 gx.push(fit.lower[j]);
-                gy.push(prev);
+                gy.push(prev.0);
+                gl.push(prev.1);
+                gu.push(prev.2);
             }
             if !fit.upper[j].is_finite() {
                 break;
             }
+            prev = (fit.survival[j], lcl[j], ucl[j]);
             gx.push(fit.upper[j]);
-            gy.push(fit.survival[j]);
-            prev = fit.survival[j];
+            gy.push(prev.0);
+            gl.push(prev.1);
+            gu.push(prev.2);
         }
         let comment = format!("Turnbull survival of {label}");
         sheet_cols.push(column_of("Time", &comment, Designation::X, gx));
         sheet_cols.push(column_of("Survival", &comment, Designation::Y, gy));
+        let mut plots =
+            vec![GraphPlot { x: 0, y: 1, kind: PlotKind::Line, label: "Turnbull survival".into(), line_of: None }];
+        let mut dotted = Vec::new();
+        if spec.band && fit.se_unavailable.is_none() {
+            sheet_cols.push(column_of(&format!("{pct}% UCL"), &comment, Designation::Y, gu));
+            sheet_cols.push(column_of(&format!("{pct}% LCL"), &comment, Designation::Y, gl));
+            for (k, what) in ["upper", "lower"].into_iter().enumerate() {
+                plots.push(GraphPlot {
+                    x: 0,
+                    y: 2 + k,
+                    kind: PlotKind::Line,
+                    label: format!("{pct}% {what} limit"),
+                    line_of: Some(0),
+                });
+                dotted.push(plots.len() - 1);
+            }
+        }
         graph = Some(XyGraph {
-            plots: vec![GraphPlot {
-                x: 0,
-                y: 1,
-                kind: PlotKind::Line,
-                label: "Turnbull survival".into(),
-                line_of: None,
-            }],
+            plots,
             x_scale: ScaleKind::Linear,
             y_scale: ScaleKind::Linear,
             x_title: "Time".into(),
             y_title: "Survival probability".into(),
-            look: Default::default(),
+            look: super::dist::Look { dotted, ..Default::default() },
         });
     }
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
@@ -1409,6 +1466,34 @@ mod tests {
         let two =
             Request { columns: cols[..1].to_vec(), rows: RowRange::All, tool: Tool::Turnbull(Default::default()) };
         assert!(p.analyze(&two).is_err());
+    }
+
+    #[test]
+    fn a_turnbull_estimate_has_standard_errors_and_limits() {
+        let mut p = Project::new();
+        let book = p.add_workbook("tbse");
+        let nan = f64::NAN;
+        let start = vec![nan, 10.0, 20.0, 5.0, 30.0, 12.0, 8.0];
+        let end = vec![10.0, 20.0, 30.0, 5.0, nan, 18.0, 15.0];
+        let cols: Vec<ColumnId> = [start, end]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = TurnbullSpec { band: true, confidence: 0.9, ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Turnbull(spec) }).unwrap();
+        let t = out.table.as_ref().unwrap();
+        assert_eq!(t.headers[6], "Survival 90% LCL");
+        for (_, v) in &t.rows {
+            // The limits hold the survival and lie in 0..1.
+            assert!(v[3].is_finite() && v[5].is_finite(), "{t:?}");
+            assert!(v[6] <= v[4] && v[4] <= v[7] && v[6] >= 0.0 && v[7] <= 1.0, "{v:?}");
+        }
+        assert!(out.notes.iter().any(|n| n.contains("observed information")), "{:?}", out.notes);
+        let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
+        assert_eq!(gc.len(), 3, "{gc:?}");
+        let bad = TurnbullSpec { confidence: 1.0, ..Default::default() };
+        assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Turnbull(bad) }).is_err());
     }
 
     #[test]

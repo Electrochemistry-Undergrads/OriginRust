@@ -5,17 +5,31 @@
 //! Expression, Function, Peak Function; Equation, Sample Curve and Hints tabs). Rules in
 //! `docs/spec/fitting.md`, "Fitting Function Organizer".
 
+use super::fit::{Series, draw_xy};
 use eframe::egui::{self, RichText};
 use sheaf_core::fitting::FunctionInfo;
+use sheaf_fit::{library, simulate};
 
 pub struct FitOrganizer {
     functions: Vec<FunctionInfo>,
     pub selected: Option<String>,
+    show_sample: bool,
+    sample: Option<SampleCurve>,
+}
+
+struct SampleCurve {
+    function: String,
+    points: Option<Vec<(f64, f64)>>,
 }
 
 impl Default for FitOrganizer {
     fn default() -> Self {
-        FitOrganizer { functions: sheaf_core::fitting::builtin_functions(), selected: None }
+        FitOrganizer {
+            functions: sheaf_core::fitting::builtin_functions(),
+            selected: None,
+            show_sample: false,
+            sample: None,
+        }
     }
 }
 
@@ -41,10 +55,22 @@ impl FitOrganizer {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.horizontal_top(|ui| {
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::selectable(self.show_sample, "Sample Curve"),
+                        )
+                        .clicked()
+                    {
+                        self.show_sample = !self.show_sample;
+                    }
+                });
+                let details = ui.horizontal_top(|ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("fit_org_tree")
                         .max_height(380.0)
+                        .max_width(220.0)
                         .min_scrolled_width(220.0)
                         .show(ui, |ui| {
                             for cat in self.categories() {
@@ -66,10 +92,10 @@ impl FitOrganizer {
                                 ui.weak("Pick a function to see its definition.");
                             }
                             Some(f) => {
-                                egui::Grid::new("fit_org_fields").num_columns(2).show(ui, |ui| {
+                                egui::Grid::new("fit_org_fields").num_columns(2).max_col_width(360.0).show(ui, |ui| {
                                     let mut row = |k: &str, v: String| {
                                         ui.label(RichText::new(k).strong());
-                                        ui.label(v);
+                                        ui.add(egui::Label::new(v).wrap());
                                         ui.end_row();
                                     };
                                     row("Function Name", f.name.clone());
@@ -101,12 +127,47 @@ impl FitOrganizer {
                         }
                     });
                 });
+                if self.show_sample
+                    && let Some(function) = &self.selected
+                {
+                    if self.sample.as_ref().is_none_or(|sample| sample.function != *function) {
+                        self.sample = Some(SampleCurve { function: function.clone(), points: sample_points(function) });
+                    }
+                    if let Some(points) = self.sample.as_ref().and_then(|sample| sample.points.as_deref()) {
+                        let color = ui.visuals().selection.stroke.color;
+                        let series: Vec<_> = points
+                            .split(|(_, y)| !y.is_finite())
+                            .filter(|segment| !segment.is_empty())
+                            .map(|segment| {
+                                let kind = if segment.len() == 1 { Series::Dots } else { Series::Line };
+                                (segment, kind, color)
+                            })
+                            .collect();
+                        draw_xy(ui, egui::vec2(details.response.rect.width().min(640.0), 120.0), &series, false);
+                    } else {
+                        ui.label("No sample curve is available for this function.");
+                    }
+                }
                 if ui.button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
             });
         open && !close
     }
+
+    #[cfg(test)]
+    pub(crate) fn preview_for_test(&self) -> Option<(&str, usize)> {
+        let sample = self.sample.as_ref()?;
+        Some((&sample.function, sample.points.as_ref()?.len()))
+    }
+}
+
+fn sample_points(name: &str) -> Option<Vec<(f64, f64)>> {
+    let function = library::get(name)?;
+    let (from, to, count) = simulate::default_range(&function);
+    let xs = simulate::x_values(from, to, count, simulate::Spacing::Linear).ok()?;
+    let ys = simulate::simulate(&function, &simulate::initial_params(&function), &xs).ok()?;
+    Some(xs.into_iter().zip(ys).collect())
 }
 
 #[cfg(test)]
@@ -121,5 +182,16 @@ mod tests {
         let gauss = o.functions.iter().find(|f| f.name == "Gauss").expect("Gauss is built in");
         assert_eq!(gauss.category, "Peak Functions");
         assert_eq!(gauss.params, ["y0", "xc", "w", "A"], "Origin's Parameter Names y0,xc,w,A");
+    }
+
+    #[test]
+    fn sample_curves_evaluate_the_builtin_defaults() {
+        let points = sample_points("Gauss").unwrap();
+        assert_eq!(points.first().unwrap().0, -1.0);
+        assert_eq!(points.last().unwrap().0, 5.0);
+        let (x, y) = points.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        assert!((x - 2.0).abs() < 0.02);
+        assert!((y - 3.66).abs() < 0.01);
+        assert!(sample_points("missing function").is_none());
     }
 }

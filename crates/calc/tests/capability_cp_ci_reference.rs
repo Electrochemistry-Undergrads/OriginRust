@@ -19,7 +19,7 @@ fn close(a: f64, b: f64, what: &str) {
 fn cp_cpk_and_cpm_intervals_match_scipy() {
     for (name, x, lsl, usl, subgroup, level, target, lambda, r) in fixtures::CASES {
         let model = if lambda.is_some() { CapModel::BoxCox } else { CapModel::Normal };
-        let opts = CapOptions { lambda: *lambda, target: *target, confidence: *level };
+        let opts = CapOptions { lambda: *lambda, target: *target, confidence: *level, ..Default::default() };
         let c = capability_with(x, *lsl, *usl, *subgroup, model, opts).unwrap();
         for (got, want, what) in [
             (c.within_df, r[0], "within df"),

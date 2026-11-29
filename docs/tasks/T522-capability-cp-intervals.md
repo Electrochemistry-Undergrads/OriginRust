@@ -9,7 +9,7 @@ Not measured in Origin.
 
 ## Left
 
-- One-sided bounds; a pooled-deviation within estimate (and its `sum (n_i - 1)` degrees of freedom).
+- One-sided bounds (the pooled-deviation within estimate is T523).
 
 ## Tests
 

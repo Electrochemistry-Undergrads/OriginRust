@@ -9,7 +9,7 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-pub use calc::capability::CapModel;
+pub use calc::capability::{CapModel, WithinSigma};
 use calc::capability::{CapOptions, capability_with, fitted_cdf};
 
 /// What [`Tool::Capability`] does.
@@ -27,6 +27,8 @@ pub struct CapabilitySpec {
     pub target: Option<f64>,
     /// The confidence level of the Pp and Ppk intervals (T425).
     pub confidence: f64,
+    /// The within standard deviation: subgroup ranges (moving ranges for 1) or the pooled deviation (T523).
+    pub within: WithinSigma,
 }
 
 impl Default for CapabilitySpec {
@@ -40,6 +42,7 @@ impl Default for CapabilitySpec {
             lambda: None,
             target: None,
             confidence: 0.95,
+            within: WithinSigma::Ranges,
         }
     }
 }
@@ -97,7 +100,8 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
     let mut on_sheet = Vec::new();
     let mut graphs = Vec::new();
     for input in inputs {
-        let options = CapOptions { lambda: spec.lambda, target: spec.target, confidence: spec.confidence };
+        let options =
+            CapOptions { lambda: spec.lambda, target: spec.target, confidence: spec.confidence, within: spec.within };
         let c = capability_with(input.ys(), spec.lsl, spec.usl, spec.subgroup, spec.model, options)
             .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
         let values = vec![
@@ -148,7 +152,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 c.n,
                 num(c.mean),
                 num(c.sd_within),
-                if spec.subgroup == 1 {
+                if spec.within == WithinSigma::Pooled {
+                    format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
+                } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
                 } else {
                     format!("R bar / d2 of subgroups of {}", spec.subgroup)
@@ -166,7 +172,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 if spec.lambda.is_some() { "given" } else { "maximum likelihood" },
                 num(c.mean),
                 num(c.sd_within),
-                if spec.subgroup == 1 {
+                if spec.within == WithinSigma::Pooled {
+                    format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
+                } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
                 } else {
                     format!("R bar / d2 of subgroups of {}", spec.subgroup)
@@ -296,7 +304,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
         notes.push(format!(
             "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation; Cp and Cpk the same with the within s and its degrees of freedom ({}){}{}.",
             num(100.0 * spec.confidence),
-            if spec.subgroup == 1 {
+            if spec.within == WithinSigma::Pooled {
+                "pooled: sum (n_i - 1)"
+            } else if spec.subgroup == 1 {
                 "moving ranges: r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho)), r = n - 1 ranges"
             } else {
                 "k complete subgroups: k d2^2 / (2 d3^2)"
@@ -399,6 +409,24 @@ mod tests {
         assert!(t.rows[0].1[7].is_nan() && t.rows[0].1[11] > 1.0, "{:?}", t.rows[0].1);
         assert!(out.new_graph.is_none());
         assert!(p.analyze(&request(vec![y], CapabilitySpec::default())).is_err(), "no limits");
+
+        // T523: the pooled within deviation of subgroups of 2 (10, 12 | 11, 13 | 12, 14): each subgroup's SS is 2,
+        // so s_p = sqrt(6 / 3) with 3 degrees of freedom, over c4(4).
+        let spec = CapabilitySpec {
+            lsl: Some(5.0),
+            usl: Some(20.0),
+            subgroup: 2,
+            within: WithinSigma::Pooled,
+            graph: false,
+            ..Default::default()
+        };
+        let out = p.analyze(&request(vec![y], spec)).unwrap();
+        let r = &out.table.as_ref().unwrap().rows[0].1;
+        assert!((r[3] - 2f64.sqrt() / calc::capability::c4(4.0)).abs() < 1e-12, "{r:?}");
+        assert_eq!(r[27], 3.0, "the within degrees of freedom");
+        assert!(out.notes[0].contains("pooled deviation of subgroups of 2"), "{:?}", out.notes);
+        let one = CapabilitySpec { subgroup: 1, ..spec };
+        assert!(p.analyze(&request(vec![y], one)).is_err(), "pooled needs subgroups");
 
         // Box-Cox with lambda 1 and a target: the normal indices, and Cpm.
         let spec = CapabilitySpec {

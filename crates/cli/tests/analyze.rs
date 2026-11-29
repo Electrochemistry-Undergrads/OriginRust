@@ -1866,6 +1866,12 @@ fn process_capability_runs_from_the_command_line() {
     );
     let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--confidence", "100"]);
     assert!(!ok && err.contains("confidence level"), "{err}");
+    // The pooled within deviation (T523).
+    let pooled = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--within", "pooled"];
+    let (ok, out, err) = sheaf(&[&pooled[..], &["--subgroup", "2"]].concat());
+    assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
+    let (ok, _, err) = sheaf(&pooled);
+    assert!(!ok && err.contains("--subgroup 2"), "{err}");
     let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
     assert!(!ok && err.contains("--model boxcox"), "{err}");
 }

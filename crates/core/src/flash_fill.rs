@@ -8,6 +8,12 @@
 //! each read as it is, in upper case or in lower case. The search tries the longest pieces first, prefers a cell to a word, a word to a
 //! letter and a letter to fixed text, and a word counted from the nearer end (from the start when equal), so that
 //! "John Smith" -> "Smith, J." gives `token(col(A)$, -1) + ", " + left(token(col(A)$, 1), 1) + "."`.
+//!
+//! Number examples (T521) may instead follow an arithmetic rule ([`Arith`]): the sum, difference, product, ratio or
+//! mean of two number columns (one example is enough), or `a * x + b` of one (two examples fix it), rounded to the
+//! typed decimals when that is what makes the examples (`1 / 3` typed as `0.33`). A text rule made of the sources
+//! alone (no fixed text) still wins, so `7` copied from a cell holding 7 stays a copy; a text rule that needs fixed
+//! text (a typed `5` for 2 and 3 is otherwise the fixed text "5") gives way to an arithmetic rule that fits.
 
 use crate::ids::ColumnId;
 use crate::project::{Project, ProjectError};
@@ -99,20 +105,221 @@ impl Piece {
     }
 }
 
-/// A Flash Fill rule: the pieces joined in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// An arithmetic rule of number cells (T521); the numbers index the rule's source columns.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Arith {
+    Sum(usize, usize),
+    /// The first minus the second.
+    Difference(usize, usize),
+    Product(usize, usize),
+    /// The first over the second.
+    Ratio(usize, usize),
+    Mean(usize, usize),
+    /// `a * x + b` of one source.
+    Affine {
+        source: usize,
+        a: f64,
+        b: f64,
+    },
+}
+
+impl Arith {
+    fn eval(self, row: &[String]) -> Option<f64> {
+        let x = |k: usize| number(&row[k]);
+        Some(match self {
+            Arith::Sum(i, j) => x(i)? + x(j)?,
+            Arith::Difference(i, j) => x(i)? - x(j)?,
+            Arith::Product(i, j) => x(i)? * x(j)?,
+            Arith::Ratio(i, j) => x(i)? / x(j)?,
+            Arith::Mean(i, j) => (x(i)? + x(j)?) / 2.0,
+            Arith::Affine { source, a, b } => a * x(source)? + b,
+        })
+        .filter(|v| v.is_finite())
+    }
+
+    fn formula(self, names: &[String]) -> String {
+        let c = |k: usize| format!("col({})", names[k]);
+        match self {
+            Arith::Sum(i, j) => format!("{} + {}", c(i), c(j)),
+            Arith::Difference(i, j) => format!("{} - {}", c(i), c(j)),
+            Arith::Product(i, j) => format!("{} * {}", c(i), c(j)),
+            Arith::Ratio(i, j) => format!("{} / {}", c(i), c(j)),
+            Arith::Mean(i, j) => format!("({} + {}) / 2", c(i), c(j)),
+            Arith::Affine { source, a, b } => {
+                let x = if a == 1.0 { c(source) } else { format!("{} * {}", clean_text(a), c(source)) };
+                if b == 0.0 {
+                    x
+                } else if b < 0.0 {
+                    format!("{x} - {}", clean_text(-b))
+                } else {
+                    format!("{x} + {}", clean_text(b))
+                }
+            }
+        }
+    }
+}
+
+/// An arithmetic rule and the decimals its results are rounded to (`None`: not rounded).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArithRule {
+    pub arith: Arith,
+    pub decimals: Option<u32>,
+}
+
+impl ArithRule {
+    fn apply(&self, row: &[String]) -> String {
+        match self.arith.eval(row) {
+            Some(v) => match self.decimals {
+                Some(d) => format!("{:.*}", d as usize, round_to(v, d)),
+                None => clean_text(v),
+            },
+            None => String::new(),
+        }
+    }
+
+    fn formula(&self, names: &[String]) -> String {
+        let f = self.arith.formula(names);
+        match self.decimals {
+            Some(d) => format!("round({f}, {d})"),
+            None => f,
+        }
+    }
+}
+
+/// A cell's number: its text read as a plain decimal number (`None` for any other text).
+fn number(s: &str) -> Option<f64> {
+    let t = s.trim();
+    if t.is_empty() || t.chars().any(|c| c.is_alphabetic() && c != 'e' && c != 'E') {
+        return None;
+    }
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// The decimals typed in a number's text (`None` in exponent notation).
+fn decimals_of(s: &str) -> Option<u32> {
+    let t = s.trim();
+    if t.contains(['e', 'E']) {
+        return None;
+    }
+    Some(t.split_once('.').map_or(0, |(_, f)| f.len() as u32))
+}
+
+/// `v` rounded half away from zero to `d` decimals.
+fn round_to(v: f64, d: u32) -> f64 {
+    let m = 10f64.powi(d as i32);
+    (v * m).round() / m
+}
+
+/// A number written without the noise of binary arithmetic (`0.1 + 0.2` is `0.3`): rounded to 12 significant digits.
+fn clean_text(v: f64) -> String {
+    if v == 0.0 {
+        return "0".into();
+    }
+    let c: f64 = format!("{v:.11e}").parse().unwrap_or(v);
+    format!("{c}")
+}
+
+/// Whether `v` makes the example `e` (typed with `d` decimals): equal, or with `round` equal once rounded to the
+/// example's decimals.
+fn makes(v: f64, e: f64, d: Option<u32>, round: Option<u32>) -> bool {
+    let tol = 1e-9 * e.abs().max(1.0);
+    if (v - e).abs() <= tol {
+        return true;
+    }
+    match (round, d) {
+        (Some(r), Some(_)) if r >= 1 => (round_to(v, r) - e).abs() <= tol,
+        _ => false,
+    }
+}
+
+/// The arithmetic rule that makes every number example from the number sources of its row, the first that fits in
+/// the order: for each pair of sources (in column order) their sum, difference (either way), product, ratio (either
+/// way) and mean; then, with two examples or more, `a * x + b` of each source through the first two examples (not a
+/// constant and not a copy, which a text rule gives).
+pub fn infer_arith(examples: &[(Vec<String>, String)]) -> Option<ArithRule> {
+    let first = examples.first()?;
+    let targets: Vec<(f64, Option<u32>)> =
+        examples.iter().map(|(_, e)| number(e).map(|v| (v, decimals_of(e)))).collect::<Option<_>>()?;
+    let sources: Vec<usize> =
+        (0..first.0.len()).filter(|&k| examples.iter().all(|(row, _)| number(&row[k]).is_some())).collect();
+    let most = targets.iter().filter_map(|t| t.1).max();
+    let fits = |arith: Arith| -> Option<ArithRule> {
+        let mut rounded = false;
+        for ((row, _), &(e, d)) in examples.iter().zip(&targets) {
+            let v = arith.eval(row)?;
+            if (v - e).abs() <= 1e-9 * e.abs().max(1.0) {
+                continue;
+            }
+            if !makes(v, e, d, most) {
+                return None;
+            }
+            rounded = true;
+        }
+        Some(ArithRule { arith, decimals: if rounded { most } else { None } })
+    };
+    let mut tries = Vec::new();
+    for (n, &i) in sources.iter().enumerate() {
+        for &j in &sources[n + 1..] {
+            tries.extend([
+                Arith::Sum(i, j),
+                Arith::Difference(i, j),
+                Arith::Difference(j, i),
+                Arith::Product(i, j),
+                Arith::Ratio(i, j),
+                Arith::Ratio(j, i),
+                Arith::Mean(i, j),
+            ]);
+        }
+    }
+    if let Some(found) = tries.into_iter().find_map(fits) {
+        return Some(found);
+    }
+    if examples.len() < 2 {
+        return None;
+    }
+    for &k in &sources {
+        let xs: Vec<f64> = examples.iter().map(|(row, _)| number(&row[k]).unwrap_or(f64::NAN)).collect();
+        let Some(second) = (1..xs.len()).find(|&m| xs[m] != xs[0]) else { continue };
+        let a = (targets[second].0 - targets[0].0) / (xs[second] - xs[0]);
+        let b = targets[0].0 - a * xs[0];
+        let (a, b) = (clean(a), clean(b));
+        if a == 0.0 || (a == 1.0 && b == 0.0) {
+            continue;
+        }
+        if let Some(found) = fits(Arith::Affine { source: k, a, b }) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// `v` rounded to 12 significant digits.
+fn clean(v: f64) -> f64 {
+    if v == 0.0 { 0.0 } else { format!("{v:.11e}").parse().unwrap_or(v) }
+}
+
+/// A Flash Fill rule: the pieces joined in order, or an arithmetic rule of number cells (T521).
+#[derive(Clone, Debug, PartialEq)]
 pub struct FlashRule {
     pub pieces: Vec<Piece>,
+    /// Set for an arithmetic rule (then `pieces` is empty).
+    pub arith: Option<ArithRule>,
 }
 
 impl FlashRule {
     /// The rule's text for one row (`row[k]` the text of source k).
     pub fn apply(&self, row: &[String]) -> String {
+        if let Some(a) = &self.arith {
+            return a.apply(row);
+        }
         self.pieces.iter().map(|p| p.eval(row)).collect()
     }
 
     /// The rule as a column formula, or `None` when a fixed text holds a `"` (formulas cannot write one).
     pub fn formula(&self, names: &[String]) -> Option<String> {
+        if let Some(a) = &self.arith {
+            return Some(a.formula(names));
+        }
         if self.pieces.iter().any(|p| matches!(p, Piece::Text(t) if t.contains('"'))) {
             return None;
         }
@@ -167,7 +374,7 @@ pub fn infer(examples: &[(Vec<String>, String)]) -> Option<FlashRule> {
     let mut found = Vec::new();
     let start = vec![0; examples.len()];
     if search(examples, &pieces, &start, &mut found, &mut budget) {
-        Some(FlashRule { pieces: merge(found) })
+        Some(FlashRule { pieces: merge(found), arith: None })
     } else {
         None
     }
@@ -278,7 +485,14 @@ impl Project {
             return Err(ProjectError::FlashFillNoExample);
         }
         let pairs: Vec<(Vec<String>, String)> = examples.iter().map(|&r| (row_of(r), text(col, r))).collect();
-        let rule = infer(&pairs).ok_or(ProjectError::FlashFillNoRule)?;
+        // A text rule of the sources alone wins; one that needs fixed text gives way to an arithmetic rule (T521).
+        let rule = match infer(&pairs) {
+            Some(r) if r.pieces.iter().all(|p| !matches!(p, Piece::Text(_))) => r,
+            text_rule => infer_arith(&pairs)
+                .map(|a| FlashRule { pieces: Vec::new(), arith: Some(a) })
+                .or(text_rule)
+                .ok_or(ProjectError::FlashFillNoRule)?,
+        };
         let names: Vec<String> = sources.iter().map(|c| c.short_name.clone()).collect();
         Ok(FlashFill {
             formula: rule.formula(&names),
@@ -352,6 +566,67 @@ mod tests {
 
     fn ex(rows: &[(&[&str], &str)]) -> Vec<(Vec<String>, String)> {
         rows.iter().map(|(s, o)| (s.iter().map(|x| x.to_string()).collect(), o.to_string())).collect()
+    }
+
+    #[test]
+    fn number_examples_follow_arithmetic() {
+        let names = ["A".to_string(), "B".to_string(), "C".to_string()];
+        let arith = |rows: &[(&[&str], &str)]| infer_arith(&ex(rows)).unwrap();
+        // One example of two numbers: the sum, then the difference, product and ratio.
+        let r = arith(&[(&["2", "3"], "5")]);
+        assert_eq!((r.arith, r.decimals), (Arith::Sum(0, 1), None));
+        assert_eq!(r.formula(&names), "col(A) + col(B)");
+        assert_eq!(arith(&[(&["2", "3"], "-1")]).arith, Arith::Difference(0, 1));
+        assert_eq!(arith(&[(&["2", "3"], "1")]).arith, Arith::Difference(1, 0));
+        assert_eq!(arith(&[(&["2", "3"], "6")]).arith, Arith::Product(0, 1));
+        assert_eq!(arith(&[(&["3", "2"], "1.5")]).arith, Arith::Ratio(0, 1));
+        assert_eq!(arith(&[(&["3", "2"], "2.5")]).arith, Arith::Mean(0, 1));
+        // A text column among the sources is skipped.
+        assert_eq!(arith(&[(&["x", "4", "6"], "10")]).arith, Arith::Sum(1, 2));
+        // Typed to two decimals: the ratio rounded.
+        let r = arith(&[(&["1", "3"], "0.33")]);
+        assert_eq!((r.arith, r.decimals), (Arith::Ratio(0, 1), Some(2)));
+        assert_eq!(r.formula(&names), "round(col(A) / col(B), 2)");
+        assert_eq!(r.apply(&["2".into(), "3".into()]), "0.67");
+        // Rounding is not guessed for whole numbers: 5 / 2 is not 2.
+        assert!(infer_arith(&ex(&[(&["5", "2"], "2")])).is_none_or(|r| r.arith != Arith::Ratio(0, 1)));
+        // Two examples fix a * x + b of one column.
+        let r = arith(&[(&["1"], "5"), (&["2"], "7")]);
+        assert_eq!(r.arith, Arith::Affine { source: 0, a: 2.0, b: 3.0 });
+        assert_eq!(r.formula(&names), "2 * col(A) + 3");
+        assert_eq!(r.apply(&["10".into()]), "23");
+        let r = arith(&[(&["10"], "8.5"), (&["20"], "18.5")]);
+        assert_eq!(r.formula(&names), "col(A) - 1.5");
+        // Celsius to Fahrenheit, without binary noise.
+        let r = arith(&[(&["0"], "32"), (&["100"], "212")]);
+        assert_eq!(r.formula(&names), "1.8 * col(A) + 32");
+        assert_eq!(r.apply(&["37".into()]), "98.6");
+        // One example of one column is ambiguous (2x? x + 2?): no rule; a second example that disagrees: none.
+        assert!(infer_arith(&ex(&[(&["2"], "4")])).is_none());
+        assert!(infer_arith(&ex(&[(&["1"], "5"), (&["2"], "7"), (&["3"], "10")])).is_none());
+        // A row whose source is not a number gives an empty cell.
+        assert_eq!(arith(&[(&["2", "3"], "5")]).apply(&["2".into(), "n/a".into()]), "");
+    }
+
+    #[test]
+    fn a_column_of_sums_fills_and_keeps_its_formula() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 10.0, 0.5, 7.0])).unwrap();
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0, 4.0, 0.25, -7.0])).unwrap();
+        let out = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0])).unwrap();
+        let fill = p.flash_fill(out).unwrap();
+        assert_eq!(fill.formula.as_deref(), Some("col(A) + col(B)"));
+        assert_eq!(fill.values, ["5", "14", "0.75", "0"]);
+        p.apply_flash_fill(out, &fill).unwrap();
+        assert_eq!(p.column(out).unwrap().numeric().unwrap(), [5.0, 14.0, 0.75, 0.0]);
+        // The formula gives the same numbers.
+        let check = p.add_column(b, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+        p.set_column_values(check, fill.formula.as_deref().unwrap(), None).unwrap();
+        assert_eq!(p.column(check).unwrap().numeric().unwrap(), [5.0, 14.0, 0.75, 0.0]);
+        // A copied number stays a copy (a text rule of the source alone).
+        let copy = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0])).unwrap();
+        assert_eq!(p.flash_fill(copy).unwrap().formula.as_deref(), Some("col(A)$"));
     }
 
     #[test]

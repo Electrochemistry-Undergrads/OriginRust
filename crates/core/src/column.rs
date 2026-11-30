@@ -398,10 +398,8 @@ impl Column {
         self.width.unwrap_or(DEFAULT_WIDTH)
     }
 
-    /// True for a column whose values come from a formula that keeps running (mode Auto or
-    /// Manual). Origin shows a lock on such a column and refuses hand edits of its cells.
-    /// The Categories row of a categorical column (T187): its distinct non-empty cell texts in the order
-    /// they first appear, joined by ", ". Empty for a column that is not categorical.
+    /// The Categories label lists distinct present values in first-appearance order (T187).
+    /// A space separates values, and quotes preserve values that contain whitespace.
     pub fn categories_text(&self) -> String {
         if !self.categorical {
             return String::new();
@@ -413,9 +411,14 @@ impl Column {
                 seen.push(t);
             }
         }
-        seen.join(", ")
+        seen.into_iter()
+            .map(|text| if text.chars().any(char::is_whitespace) { format!("\"{text}\"") } else { text })
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
+    /// True for a column whose values come from a formula that keeps running (mode Auto or
+    /// Manual). Origin shows a lock on such a column and refuses hand edits of its cells.
     pub fn is_locked(&self) -> bool {
         self.formula.is_some() && self.recalc != RecalcMode::None
     }
@@ -799,10 +802,10 @@ mod tests {
             ColumnId(1),
             "A",
             Designation::Y,
-            ColumnData::text(vec!["b".into(), "a".into(), String::new(), "b".into(), "c".into()]),
+            ColumnData::text(vec!["b".into(), "a group".into(), String::new(), "b".into(), "c".into()]),
         );
         assert_eq!(c.categories_text(), "", "not categorical");
         c.categorical = true;
-        assert_eq!(c.categories_text(), "b, a, c");
+        assert_eq!(c.categories_text(), "b \"a group\" c");
     }
 }

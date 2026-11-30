@@ -289,7 +289,7 @@ fn the_categories_row_lists_a_categorical_columns_categories() {
     let b = column_id(&h, "B");
     h.state_mut().doc.apply("Groups", |p| {
         let c = p.column_mut(b).unwrap();
-        c.data = sheaf_core::ColumnData::text(vec!["ctrl".into(), "dose".into(), "ctrl".into(), "high".into()]);
+        c.data = sheaf_core::ColumnData::text(vec!["ctrl".into(), "dose one".into(), "ctrl".into(), "high".into()]);
         c.categorical = true;
     });
     settle(&mut h);
@@ -298,7 +298,8 @@ fn the_categories_row_lists_a_categorical_columns_categories() {
     h.state_mut().apply(Action::Sheet { book, op: SheetOp::ToggleView(ViewSwitch::Categories) }, &ctx);
     settle(&mut h);
     assert!(h.query_by_label("Categories").is_some(), "the row title shows");
-    assert!(h.query_by_label("ctrl, dose, high").is_some() || grid_has_text(&h, "ctrl, dose, high"));
+    let label = "ctrl \"dose one\" high";
+    assert!(h.query_by_label(label).is_some() || grid_has_text(&h, label));
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
 }
 

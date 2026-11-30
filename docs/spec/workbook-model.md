@@ -1155,12 +1155,17 @@ use the project's paper, orientation, margins, and font metrics through the same
 and Print Preview (`SheetTable::page_breaks`). The menu item is ticked when enabled. The switch is off
 on a new sheet, is saved per sheet, and takes one undo step ("Worksheet view"). The lines appear on screen only.
 
-**Categories row (T187, 2026-11-20, not measured).** The corner menu's Categories switch shows a
-read-only label row titled "Categories", last of the label rows: for a categorical column (Column > Set as
-Categorical) its distinct non-empty cell texts in the order they first appear, joined by ", "; empty for
-other columns. Off on a new sheet, saved per sheet, one undo step ("Worksheet view"). Typing or pasting into
-it is refused with a status message (Copy works). Origin's row text and order (sorted or as set in the
-category editor) were not measured.
+**Categories row (T187, list format measured in Origin 2016 on 2026-11-30).** The worksheet corner's
+Categories switch shows a read-only label row. A categorical column shows its distinct values in
+first-appearance order, separated by spaces. Double quotes enclose values containing whitespace. Other
+columns have an empty label. The switch is off on a new sheet, is saved per sheet, and takes one undo step
+("Worksheet view"). Copy returns the label text. Typing or pasting into the cell shows a read-only message.
+
+Origin 2016 showed `Zulu "Alpha group" Beta Delta` in the explicit list for a column populated in that
+order, with a repeat and a missing cell. Origin's automatic mode displays the sort status. Double-clicking
+a Categories cell opens Origin's editor, where the user can change the order or manage a custom list.
+[Origin Categories label row](https://docs.originlab.com/origin-help/wksheaderrow-datasupportdisplay/#categories),
+[Origin Categories tab](https://docs.originlab.com/origin-help/colproperties-dialog-categories-tab/)
 
 **Graph sheets (T190, 2026-11-20, not measured).** A sheet tab's right-click Add Graph as Sheet... opens a
 list of the project's graphs; OK adds a sheet after the last one, named after the graph (`Graph1`, then

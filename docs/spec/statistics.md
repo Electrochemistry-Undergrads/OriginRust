@@ -1122,6 +1122,11 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   once the curve is 0. The call with `sfci:=1` returned false (nothing drawn) with `plotinone:=1`; with `plotinone:=0`
   it made one graph per group. (The other plot options `omsf`, `hazard`, `lsf` write further column groups: 1 - S,
   the hazard and ln S; not read further.)
+- **Log-log limits of the curve** (T531; Sheaf's option, not in Origin 2016: "Log-log limits of the curve" with "Add
+  confidence limits to the graph", `--band --loglog`): the curve's limit columns hold `S^exp(+z sqrt v)` and
+  `S^exp(-z sqrt v)` instead, `v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`, inside (0, 1); a
+  survival of 0 or 1 (or a standard error of 0) is its own limit. The quartile limits keep the linear limits, as
+  Origin's. Checked in `crates/core/src/analysis/survival.rs` (symmetric on the log-log scale, inside 0 and 1).
 - **Survival graph** (picture): window "Survival Function" (a second group "Survival Function(2)"), boxed title
   "Survival Function" with a shadow, a black step line "Survival(1)" (red for the second group when two groups share
   a graph), the limits dotted and thin ("95% UCI", "95% LCI"), horizontal axis the time column from -5 left of 0 on, the

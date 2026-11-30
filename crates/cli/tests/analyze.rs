@@ -2327,6 +2327,9 @@ fn kaplan_meier_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor"]);
     assert!(ok, "{err}");
     assert!(out.contains("KaplanMeier1") && out.contains("14.10"), "{out}");
+    // Log-log limits of the curve (T531).
+    let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor", "--band", "--loglog"]);
+    assert!(ok, "{err}");
     let (ok, out, err) =
         sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor,group", "--log-rank", "--breslow", "--no-graph"]);
     assert!(ok, "{err}");

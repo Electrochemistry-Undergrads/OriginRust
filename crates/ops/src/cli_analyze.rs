@@ -1930,6 +1930,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             breslow,
             tarone_ware,
             band,
+            loglog,
             frequency,
             no_graph,
         } => (
@@ -1944,6 +1945,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 tarone_ware,
                 curve: !no_graph,
                 band,
+                loglog,
                 frequency,
             })),
         ),

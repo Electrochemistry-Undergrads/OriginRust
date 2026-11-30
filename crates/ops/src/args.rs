@@ -4204,6 +4204,9 @@ pub enum AnalyzeTool {
         /// Add the confidence limits of the curves to the graph.
         #[arg(long)]
         band: bool,
+        /// Log-log limits of the curves (with --band) instead of the linear ones.
+        #[arg(long)]
+        loglog: bool,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,

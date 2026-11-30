@@ -167,6 +167,32 @@ pub(crate) fn line_length_scale(options: &str) -> Option<f64> {
     sample_values(options, "length").find_map(|value| Some(sample_dimension(value.strip_prefix(['p', 'P'])?)? / 100.0))
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LineSampleStyle {
+    #[default]
+    Standard,
+    MarkerOnly,
+    LineOnly,
+    EndMarkers,
+}
+
+/// The optional selection of line and marker components for a Line+Symbol sample.
+pub(crate) fn line_sample_style(options: &str) -> LineSampleStyle {
+    sample_values(options, "style")
+        .find_map(|value| {
+            if value.eq_ignore_ascii_case("s") {
+                Some(LineSampleStyle::MarkerOnly)
+            } else if value.eq_ignore_ascii_case("l") {
+                Some(LineSampleStyle::LineOnly)
+            } else if value.eq_ignore_ascii_case("sls") {
+                Some(LineSampleStyle::EndMarkers)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+}
+
 /// Leaves a protected block whole so the markup renderer can draw its literal contents.
 fn literal_block_len(rest: &str) -> Option<usize> {
     let body = rest.strip_prefix("\\h(").or_else(|| rest.strip_prefix("\\v("))?;

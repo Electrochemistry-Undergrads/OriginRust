@@ -653,6 +653,21 @@ shortened sample and by the full change for a longer one. The frame and tab
 layout use this advance. Marker size is independent and the saved plot keeps
 its own line style. Filled boxes use their standard sample geometry.
 
+**Component selection in Line+Symbol samples (T58).** Current OriginLab
+examples show `style:s` for a centered marker, `style:l` for the full line,
+and `style:sls` for two markers joined by a line. Origin 2016 export attempts
+produced no usable comparison for these options.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf uses these options on Line+Symbol plots with a visible line sample.
+Style values are case-insensitive. Unrecognized values use the ordinary
+line and centered marker. The style alone preserves the caption and frame
+layout. The end markers use the same source point and marker size, inset from
+the sample ends by half the marker diameter up to a quarter of the sample
+length. Line width and length apply to samples that show a line.
+Text Color Follows Plot uses the stroke color for the line-only sample and
+the sample marker color for a rendered marker.
+
 ---
 
 ## 7. Text escape sequences (P0) [W:escape-sequences, legend-substitution-notation]

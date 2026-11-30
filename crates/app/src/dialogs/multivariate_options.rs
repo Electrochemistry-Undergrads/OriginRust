@@ -581,6 +581,12 @@ impl MultiOptions {
                 });
                 ui.checkbox(&mut s.graph, "Survival graph");
                 ui.add_enabled(s.graph, egui::Checkbox::new(&mut s.band, "Confidence limits on the graph"));
+                // T530: the kind of limits.
+                ui.horizontal(|ui| {
+                    ui.label("Limits");
+                    ui.radio_value(&mut s.loglog, false, "Linear");
+                    ui.radio_value(&mut s.loglog, true, "Log-log");
+                });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
             }
             AnalysisKind::LifeDistArbitrary => {

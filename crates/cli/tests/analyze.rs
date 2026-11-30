@@ -1742,6 +1742,8 @@ fn turnbull_estimate_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--confidence", "90", "--band"]);
     assert!(ok, "{err}");
     assert!(out.contains("90% limits") && out.contains("Survival SE"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--limits", "loglog"]);
+    assert!(ok && out.contains("log-log"), "{err} {out}");
     let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop,n", "--frequency", "--no-graph"]);
     assert!(ok && out.contains("8 rows"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "turnbull", file, "--y", "start"]);

@@ -1,0 +1,47 @@
+//! Worksheet > Data Sets > Group Selected Columns... (T533): the name of the data set the selected columns become,
+//! their replicates in order. Rules in `sheaf_core::structured`.
+
+use eframe::egui;
+use sheaf_core::ColumnId;
+
+pub enum DataSetOutcome {
+    Open,
+    Closed,
+    Group { columns: Vec<ColumnId>, name: String },
+}
+
+pub struct DataSetDialog {
+    pub columns: Vec<ColumnId>,
+    pub name: String,
+}
+
+impl DataSetDialog {
+    pub fn show(&mut self, ctx: &egui::Context) -> DataSetOutcome {
+        let mut open = true;
+        let mut outcome = DataSetOutcome::Open;
+        egui::Window::new("Group Columns as Data Set")
+            .id(egui::Id::new("data_set"))
+            .collapsible(false)
+            .resizable(false)
+            .open(&mut open)
+            .show(ctx, |ui| {
+                ui.label(format!("{} column(s) become the replicates of one data set.", self.columns.len()));
+                ui.horizontal(|ui| {
+                    ui.label("Data set name");
+                    ui.text_edit_singleline(&mut self.name);
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    let ok = !self.name.trim().is_empty();
+                    if ui.add_enabled(ok, egui::Button::new("OK")).clicked() {
+                        outcome =
+                            DataSetOutcome::Group { columns: self.columns.clone(), name: self.name.trim().to_string() };
+                    }
+                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        outcome = DataSetOutcome::Closed;
+                    }
+                });
+            });
+        if !open { DataSetOutcome::Closed } else { outcome }
+    }
+}

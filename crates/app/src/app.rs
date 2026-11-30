@@ -359,6 +359,7 @@ pub struct SheafApp {
     pub(crate) flash_fill: Option<crate::dialogs::flash_fill::FlashFillDialog>,
     pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
     pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
+    pub(crate) data_set: Option<crate::dialogs::data_set::DataSetDialog>,
     pub(crate) auto_refresh: Option<crate::dialogs::auto_refresh::AutoRefreshDialog>,
     /// The Formula Bar of each workbook (T448).
     formula_bars: HashMap<WindowId, crate::formula_bar::FormulaBar>,
@@ -579,6 +580,7 @@ impl SheafApp {
             flash_fill: None,
             project_browser: None,
             op_params: None,
+            data_set: None,
             auto_refresh: None,
             formula_bars: HashMap::new(),
             show_formula_bar: false,
@@ -2343,6 +2345,32 @@ impl SheafApp {
                 self.name_cell = Some(d);
             }
             Action::NameManager(book) => self.name_manager = Some(crate::dialogs::name_cell::NameManager { book }),
+            Action::GroupDataSet(columns) => {
+                // The first column's long name, else the next free "Data set n".
+                let p = self.doc.project();
+                let first = columns.first().and_then(|c| p.column(*c)).map(|c| c.long_name.clone()).unwrap_or_default();
+                let name = if first.is_empty() { "Data set 1".to_string() } else { first };
+                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name });
+            }
+            Action::SummarizeReplicates { book, plot } => {
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let label = if plot { "Summarize and Plot Replicates" } else { "Summarize Replicates" };
+                let done = self.doc.edit(label, |p| {
+                    let (at, means) = p.summarize_replicates(book, sheet)?;
+                    let graph = if plot { Some(p.plot_columns(Template::LineSymbol, &means)?) } else { None };
+                    Ok::<_, sheaf_core::project::ProjectError>((at, graph))
+                });
+                match done {
+                    Ok((at, graph)) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        if let Some(g) = graph {
+                            self.focus(g);
+                        }
+                        self.say("Summarized the replicates: mean, SD and N of each data set".to_string());
+                    }
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
             Action::DeleteName { book, name } => {
                 let label = format!("Delete Name {name}");
                 if self.doc.apply(&label, |p| p.delete_name(book, &name)) {
@@ -5535,6 +5563,22 @@ impl SheafApp {
             }
         }
         self.refresh_clock.values().map(|c| c.0 - now).reduce(f64::min)
+    }
+
+    fn show_data_set(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::data_set::DataSetOutcome;
+        let Some(d) = &mut self.data_set else { return };
+        match d.show(ctx) {
+            DataSetOutcome::Open => {}
+            DataSetOutcome::Closed => self.data_set = None,
+            DataSetOutcome::Group { columns, name } => {
+                self.data_set = None;
+                match self.doc.edit("Group Data Set", |p| p.group_data_set(&columns, &name)) {
+                    Ok(()) => self.say(format!("{} column(s) are now data set {name}", columns.len())),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
+        }
     }
 
     fn show_op_params(&mut self, ctx: &egui::Context) {
@@ -8954,6 +8998,7 @@ impl SheafApp {
         self.show_flash_fill(ctx);
         self.show_project_browser(ctx);
         self.show_op_params(ctx);
+        self.show_data_set(ctx);
         self.show_auto_refresh(ctx);
         let now = ctx.input(|i| i.time);
         if let Some(wait) = self.run_auto_refresh(now) {

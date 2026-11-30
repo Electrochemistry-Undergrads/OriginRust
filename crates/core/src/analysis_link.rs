@@ -371,8 +371,9 @@ impl Project {
     }
 
     /// Brings the links up to date after an edit that turned `before` into `self`: Auto links whose
-    /// input columns changed (their values or their mask) run again, Manual links are marked pending. Used by
-    /// [`crate::Document`] inside the undo step of the edit. Returns what could not run.
+    /// input columns changed (their values, masks or Ignore Hidden Rows setting) run again.
+    /// Manual links are marked pending. Used by [`crate::Document`] inside the undo step of the edit.
+    /// Returns what could not run.
     pub fn update_analysis_links(&mut self, before: &Project) -> Vec<String> {
         if self.analysis_links.is_empty() {
             return Vec::new();
@@ -381,10 +382,13 @@ impl Project {
         for b in self.workbooks() {
             for s in &b.sheets {
                 for c in &s.columns {
-                    if before
-                        .column(c.id)
-                        .is_some_and(|o| o.data != c.data || o.mask != c.mask || o.mask_disabled != c.mask_disabled)
-                    {
+                    if before.locate(c.id).is_some_and(|(_, old_sheet, old)| {
+                        old.data != c.data
+                            || old.mask != c.mask
+                            || old.mask_disabled != c.mask_disabled
+                            || (old_sheet.view.ignore_hidden_rows != s.view.ignore_hidden_rows
+                                && (old_sheet.ignores_any_rows() || s.ignores_any_rows()))
+                    }) {
                         changed.insert(c.id);
                     }
                 }
@@ -480,6 +484,24 @@ mod tests {
         assert!(problems.is_empty(), "{problems:?}");
         assert_eq!(p.numeric(out).unwrap(), vec![9.0; 20].as_slice(), "same column, new values");
         assert_eq!(p.workbook(book).unwrap().sheets[0].columns.len(), 3, "no column was added");
+        assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
+    }
+
+    #[test]
+    fn an_auto_link_follows_the_worksheet_hidden_rows_setting() {
+        let (mut p, _x, y, book) = setup();
+        let mut values = vec![0.0; 20];
+        values[4] = 90.0;
+        p.column_mut(y).unwrap().data = ColumnData::numeric(values);
+        p.set_row_filter(book, 0, "i != 5").unwrap();
+        let report = p.analyze_linked(&smooth_request(y), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let out = report.new_columns[0];
+        assert!(!p.numeric(out).unwrap().iter().any(|&value| value > 0.0));
+        let before = p.clone();
+        p.workbook_mut(book).unwrap().sheet_mut().view.ignore_hidden_rows = false;
+        let problems = p.update_analysis_links(&before);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert!(p.numeric(out).unwrap().iter().any(|&value| value > 0.0));
         assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
     }
 

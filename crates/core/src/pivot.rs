@@ -355,7 +355,7 @@ fn key_of(c: &Column, row: usize) -> Option<Key> {
     }
 }
 
-/// The usable source rows: rows the filter shows, with every row source and the column source set
+/// The usable source rows: rows included in analysis, with every row source and the column source set
 /// and none of their cells masked. A masked or text data cell counts as missing.
 pub fn records(sheet: &Worksheet, o: &PivotOptions) -> Result<Vec<Record>, AnalysisError> {
     let find = |id: ColumnId| sheet.columns.iter().find(|c| c.id == id).ok_or(AnalysisError::NoSuchColumn(id));
@@ -377,7 +377,7 @@ pub fn records(sheet: &Worksheet, o: &PivotOptions) -> Result<Vec<Record>, Analy
     let masked = |c: &Column, r: usize| c.active_mask().is_some_and(|m| m.contains(&r));
     let mut out = Vec::new();
     for r in 0..sheet.row_count() {
-        if !sheet.row_shown(r) || rows.iter().chain([&col]).any(|c| masked(c, r)) {
+        if !sheet.analysis_includes_row(r) || rows.iter().chain([&col]).any(|c| masked(c, r)) {
             continue;
         }
         let Some(rk) = rows.iter().map(|c| key_of(c, r)).collect::<Option<Vec<Key>>>() else { continue };

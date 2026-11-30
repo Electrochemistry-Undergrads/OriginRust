@@ -371,6 +371,7 @@ impl WorksheetFontsDialog {
             };
         }
         ui.checkbox(&mut self.shown_view.fit_sheet_to_window, "Fit Sheet to Window");
+        ui.checkbox(&mut self.shown_view.ignore_hidden_rows, "Ignore Hidden Rows on Plotting and Analysis");
         self.resize_cells.show(ui, sheet)
     }
 

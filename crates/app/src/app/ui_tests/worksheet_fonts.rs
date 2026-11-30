@@ -310,6 +310,36 @@ fn f4_fit_sheet_to_window_saves_the_last_size_and_keeps_the_data() {
 }
 
 #[test]
+fn f4_ignore_hidden_rows_changes_data_use_without_revealing_rows() {
+    let mut h = start_sheet("worksheet-ignore-hidden-rows");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let column = sheet(&h).columns[0].id;
+    h.state_mut().doc.apply("Filter rows", |project| project.set_row_filter(book, 0, "i > 1").unwrap());
+    settle(&mut h);
+    let original = project(&h).clone();
+    let all = sheet(&h).columns[0].numeric().unwrap().to_vec();
+    let shown: Vec<_> = (1..all.len()).collect();
+    let label = "Ignore Hidden Rows on Plotting and Analysis";
+    assert_eq!(project(&h).shown_values(column), all[1..]);
+
+    open(&mut h);
+    properties_tab(&mut h, "Miscellaneous");
+    click(&mut h, label);
+    assert_eq!(project(&h), &original);
+    click(&mut h, "Apply");
+    assert!(!sheet(&h).view.ignore_hidden_rows);
+    assert_eq!(sheet(&h).shown_rows(all.len()).unwrap(), shown);
+    assert_eq!(project(&h).shown_values(column), all);
+    assert_eq!(sheet(&h).values_of(&sheet(&h).columns[0]).unwrap().as_ref(), all);
+
+    click(&mut h, label);
+    click(&mut h, "Cancel");
+    assert!(!sheet(&h).view.ignore_hidden_rows);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &original);
+}
+
+#[test]
 fn f4_resize_cells_fits_content_and_limits_the_selection() {
     use sheaf_core::sheet_print::{RowHeights, SheetTable};
 

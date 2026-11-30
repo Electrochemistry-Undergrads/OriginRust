@@ -1584,6 +1584,23 @@ fn qpcr_runs_from_the_command_line() {
     assert!(ok && out.contains("amplification factor 2 (efficiency 100 %)"), "{err} {out}");
 }
 
+/// Western blot quantification (spec `statistics.md` section 54, T584).
+#[test]
+fn western_blot_runs_from_the_command_line() {
+    let dir = scratch("western");
+    let path = dir.join("w.csv");
+    std::fs::write(&path, "lane,group,target,actin\n1,ctrl,110,210\n2,ctrl,120,210\n3,ctrl,130,210\n4,drug,210,210\n5,drug,230,210\n6,drug,250,210\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("6 lanes in 2 groups against the control ctrl") && out.contains("drug: fold change 2 ("),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);
+    assert!(!ok && (err.contains("control") || out.contains("control")), "{err} {out}");
+}
+
 /// Frequency columns of the life-data tools (spec `statistics.md` sections 37, 47 and 48, T394).
 #[test]
 fn life_data_frequency_columns_count_rows() {

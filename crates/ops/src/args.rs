@@ -3888,6 +3888,25 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
+    /// Western blot quantification: --y GROUP,TARGET_BAND,LOADING_BAND; per lane target / loading control (after
+    /// the background), fold change against the control group's mean, per group mean, SD, SEM, interval and a Welch
+    /// test against the control, and a bar graph.
+    Western {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The control group (default: the first group).
+        #[arg(long, default_value = "")]
+        control: String,
+        /// Background subtracted from both bands.
+        #[arg(long, default_value_t = 0.0)]
+        background: f64,
+        /// Confidence level of the fold-change interval, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
     /// Cox proportional hazards: --y COVARIATE[,COVARIATE..],TIME,CENSOR; coefficients, hazard ratios with intervals,
     /// likelihood-ratio, Wald and score tests, and the survival at the covariate means.
     Cox {

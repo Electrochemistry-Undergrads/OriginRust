@@ -2228,6 +2228,7 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Standard Curve...", Cmd::Analyze(AnalysisKind::QpcrCurve)),
             ],
         ),
+        item("Western &Blot Quantification...", Cmd::Analyze(AnalysisKind::Western)),
         sub(
             "T&wo-Level Experiments",
             vec![

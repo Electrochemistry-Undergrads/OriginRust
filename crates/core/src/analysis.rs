@@ -99,6 +99,7 @@ pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
 pub use wavelet::{
     CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
+pub use western::WesternSpec;
 pub use xyzarea::default_columns as xyz_default_columns;
 
 /// The multi-peak fit of [`PeakChainSpec`]: a sum of peaks on `baseline`, one peak for every peak
@@ -1208,6 +1209,9 @@ pub enum Tool {
     Qpcr(QpcrSpec),
     /// Statistics > qPCR > Standard Curve (T397): quantity and Ct columns of a dilution series.
     QpcrCurve(QpcrCurveSpec),
+    /// Statistics > Western Blot Quantification (T584, `docs/spec/statistics.md` section 54): group, target band and
+    /// loading-control band columns.
+    Western(WesternSpec),
     /// Statistics > Stability Study (T368, `docs/spec/statistics.md` section 38): time, response and, optionally,
     /// batch columns.
     Stability(StabilitySpec),
@@ -1380,6 +1384,7 @@ impl Tool {
             Tool::Cox(_) => "Cox proportional hazards",
             Tool::Qpcr(_) => "qPCR relative quantification",
             Tool::QpcrCurve(_) => "qPCR standard curve",
+            Tool::Western(_) => "Western blot quantification",
             Tool::Stability(_) => "Stability study",
             Tool::Decompose(_) => "Seasonal decomposition",
             Tool::Stationarity(_) => "Stationarity tests",
@@ -1484,6 +1489,7 @@ impl Tool {
             Tool::Cox(_) => "Cox",
             Tool::Qpcr(_) => "qPCR",
             Tool::QpcrCurve(_) => "qPCRCurve",
+            Tool::Western(_) => "WesternBlot",
             Tool::Stability(_) => "Stability",
             Tool::Decompose(_) => "Decompose",
             Tool::Stationarity(_) => "Stationarity",
@@ -2472,6 +2478,7 @@ mod summary;
 mod survival;
 mod timepivot;
 mod wavelet;
+mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use manip::{
@@ -2650,6 +2657,7 @@ impl Project {
                 | Tool::Cox(_)
                 | Tool::Qpcr(_)
                 | Tool::QpcrCurve(_)
+                | Tool::Western(_)
                 | Tool::Stability(_)
                 | Tool::RandomForest(_)
                 | Tool::FactorialDesign(_)
@@ -2908,6 +2916,13 @@ impl Project {
             }
             Tool::QpcrCurve(spec) => {
                 let out = qpcr::run_curve(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Western(spec) => {
+                let out = western::run(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

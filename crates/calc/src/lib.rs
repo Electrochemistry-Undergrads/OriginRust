@@ -97,6 +97,7 @@ pub mod upset;
 mod util;
 pub mod vartest;
 pub mod wavelet;
+pub mod western;
 pub mod xyzarea;
 
 pub use anova::{

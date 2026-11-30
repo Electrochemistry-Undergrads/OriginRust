@@ -603,6 +603,23 @@ Scope: whole page, active layer, specific page, specific layer. Mode: reconstruc
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Sheaf's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
 
+**Marker size in plot samples (T58).** Origin 2016 EMF exports kept captions at the
+same coordinates when `\l(n,s:5)` changed a square marker from 35 to 19 logical
+units. With 11, 22 and 33 point Arial legend fonts, the largest absolute sizes
+measured 35, 69 and 103 units. The respective `s:p50` widths were 19, 37 and 57
+units. At 22 points, `p1` and `p15` both gave 13 units, `p150` gave 113, and
+`p1000` gave 749. Line+Symbol samples also resized their markers. Pure line samples
+kept their length. [Origin guide to graph legends](https://docs.originlab.com/origin-help/legend-colorscale/)
+
+Sheaf applies `S:points` or `S:pPercent` to each referenced scatter or line-and-marker
+sample. It accepts positive whole numbers and percentages through 1000. The
+absolute diameter is capped at 0.8 times the base font size. Percentage sizes
+use 0.87 times that font size, with a floor of 18 percent of that basis. These
+ratios approximate the measured Arial glyph sizes. The sample keeps its existing
+layout slot and the saved plot style is unchanged. Dotted layer-and-plot
+references work, and a point number may appear before the size option. Malformed
+or unsupported size values keep the plot's default marker size.
+
 ---
 
 ## 7. Text escape sequences (P0) [W:escape-sequences, legend-substitution-notation]

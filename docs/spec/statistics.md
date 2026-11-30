@@ -2078,6 +2078,13 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
+- **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
+  50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
+  ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower
+  ends of the two-sided intervals at `1 - 2a`), and leave the "upper" columns empty; the note reads "P % lower bounds
+  (one-sided; the upper columns are empty)". Checked against numpy/scipy with the one-sided quantiles directly
+  (`tools/capability-one-sided-ref.py`, `crates/calc/tests/capability_one_sided_reference.rs`: five cases, moving
+  ranges, subgroup ranges, pooled, one limit, Box-Cox; the Pp bound's coverage simulated) to 1e-9.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
@@ -2521,6 +2528,11 @@ indicator column per level after the first (levels sorted, numbers by value), na
 each coefficient compares its level with the first; a missing cell leaves the row out, a column with one level or more
 than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
 fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
+**Reference levels** (T524): "Reference levels of text covariates" (both dialogs; comma-separated) and `--reference
+LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate with one of the named levels (the
+first named one it has) is compared against it, its other levels in the usual order; a named level that no text
+covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
+hand-made indicators against the chosen level.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

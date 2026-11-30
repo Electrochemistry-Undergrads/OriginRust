@@ -3914,6 +3914,10 @@ pub enum AnalyzeTool {
         /// The time scale of the proportional-hazards test: rank, km, identity or log.
         #[arg(long, default_value = "rank", value_parser = ["rank", "km", "identity", "log"])]
         ph_transform: String,
+        /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
+        /// against it (default: its first level).
+        #[arg(long, value_delimiter = ',')]
+        reference: Vec<String>,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
@@ -3954,6 +3958,10 @@ pub enum AnalyzeTool {
         /// the time and censor columns.
         #[arg(long)]
         windows: bool,
+        /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
+        /// against it (default: its first level).
+        #[arg(long, value_delimiter = ',')]
+        reference: Vec<String>,
     },
     /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
     /// of failing in each Turnbull interval and the survival after it, with standard errors and confidence limits.
@@ -4018,6 +4026,9 @@ pub enum AnalyzeTool {
         /// Confidence level of the Pp and Ppk intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
+        #[arg(long)]
+        one_sided: bool,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

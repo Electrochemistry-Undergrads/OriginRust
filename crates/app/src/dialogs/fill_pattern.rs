@@ -179,12 +179,13 @@ impl FillPatternDialog {
                             ui.end_row();
                         }
                         FillKind::Text => {
-                            ui.label("Text to Repeat");
+                            let label = ui.label("Text to Repeat");
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.text)
                                     .desired_width(260.0)
                                     .hint_text(r#"Boston "New York" Chicago"#),
-                            );
+                            )
+                            .labelled_by(label.id);
                             ui.end_row();
                         }
                     }

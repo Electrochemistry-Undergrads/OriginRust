@@ -90,6 +90,8 @@ pub enum SheetOp {
     Duplicate,
     /// Duplicate Without Data: the columns and labels of the sheet in a new last sheet (T90).
     DuplicateWithoutData,
+    /// Mirror Sheet: a new last sheet whose columns follow the sheet's columns (T586).
+    Mirror,
     /// Sheet Name to Show: what the sheet's tab shows (T90).
     ShowName(sheaf_core::sheet_tab::SheetLabel),
     /// The corner menu's View switches: show or hide a label row, the row labels or grid lines (T92).

@@ -190,6 +190,51 @@ impl Project {
         (c.recalc == RecalcMode::Auto && formula.ends_with(&format!("!col({})", src.short_name))).then_some(source)
     }
 
+    /// Mirror Sheet (T586): a new last sheet of `book` whose columns mirror every column of sheet
+    /// `sheet` ([`Project::mirror_columns_to`], with their labels and formats), named after the
+    /// source with `_Mirror` (then a number when that name is taken) and made active. Columns
+    /// added to the source later are not mirrored. Returns the new sheet's index.
+    pub fn mirror_sheet(&mut self, book: WindowId, sheet: usize) -> Result<usize, String> {
+        let b = self.workbook(book).ok_or_else(|| format!("there is no workbook with id {book:?}"))?;
+        let src = b.sheets.get(sheet).ok_or_else(|| format!("the workbook has no sheet {}", sheet + 1))?;
+        if src.columns.is_empty() {
+            return Err(format!("sheet {} has no columns to mirror", src.name));
+        }
+        let sources: Vec<ColumnId> = src.columns.iter().map(|c| c.id).collect();
+        let base = format!("{}_Mirror", src.name);
+        let name = std::iter::once(base.clone())
+            .chain((2..).map(|n| format!("{base}{n}")))
+            .find(|n| !b.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("the sequence is unbounded");
+        let long = if src.long_name.is_empty() { String::new() } else { format!("{} (mirror)", src.long_name) };
+        self.mirror_columns_to(&sources, CopyDestination::NewSheet(book), CopyParts::default())?;
+        let b = self.workbook_mut(book).ok_or_else(|| format!("there is no workbook with id {book:?}"))?;
+        let at = b.sheets.len() - 1;
+        b.sheets[at].name = name;
+        b.sheets[at].long_name = long;
+        b.active_sheet = at;
+        Ok(at)
+    }
+
+    /// A column's place as the Column Properties window shows it: `[Book1]Sheet1!A`.
+    pub fn column_place(&self, id: ColumnId) -> Option<String> {
+        let (b, s, c) = self.locate(id)?;
+        Some(format!("[{}]{}!{}", b.name, s.name, c.short_name))
+    }
+
+    /// Stop Mirroring (T586): the mirror keeps its values as plain data (Recalculate None, the
+    /// formula kept as history, as for any formula set to None) and forgets its source. Returns
+    /// whether `id` was a mirror.
+    pub fn stop_mirroring(&mut self, id: ColumnId) -> bool {
+        if self.mirror_source(id).is_none() {
+            return false;
+        }
+        let c = self.column_mut(id).expect("mirror_source found it");
+        c.recalc = RecalcMode::None;
+        c.mirror_of = None;
+        true
+    }
+
     /// The columns that mirror `id` (in project order).
     pub fn mirrors_of(&self, id: ColumnId) -> Vec<ColumnId> {
         self.workbooks()
@@ -255,6 +300,57 @@ mod tests {
         doc.edit("Set", |p| p.set_column_values(ids[0], "i", None)).unwrap();
         assert_eq!(doc.project().mirror_source(ids[0]), None);
         assert!(doc.project().mirrors_of(c[1]).is_empty());
+    }
+
+    /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the
+    /// source; Stop Mirroring keeps the values and ends the relationship.
+    #[test]
+    fn a_mirror_sheet_follows_every_column_of_its_source() {
+        let (p, b, c) = src();
+        let mut doc = crate::Document::new(p);
+        let at = doc.edit("Mirror sheet", |p| p.mirror_sheet(b, 0)).unwrap();
+        let project = doc.project();
+        let book = project.workbook(b).unwrap();
+        assert_eq!((at, book.sheets.len(), book.active_sheet), (1, 2, 1));
+        assert_eq!(book.sheets[1].name, "Sheet1_Mirror");
+        let ids: Vec<ColumnId> = book.sheets[1].columns.iter().map(|m| m.id).collect();
+        assert_eq!(ids.len(), book.sheets[0].columns.len());
+        for (m, s) in ids.iter().zip(&c) {
+            assert_eq!(project.mirror_source(*m), Some(*s));
+            assert_eq!(project.column(*m).unwrap().short_name, project.column(*s).unwrap().short_name);
+        }
+        assert_eq!(project.column_place(ids[1]).unwrap(), "[Book1]Sheet1_Mirror!B");
+        // A second mirror of the same sheet gets the next free name.
+        let again = doc.edit("Mirror sheet", |p| p.mirror_sheet(b, 0)).unwrap();
+        assert_eq!(doc.project().workbook(b).unwrap().sheets[again].name, "Sheet1_Mirror2");
+        assert_eq!(doc.project().mirrors_of(c[1]).len(), 2);
+        // The source changes: the mirror follows.
+        doc.edit("Edit", |p| -> Result<(), String> {
+            p.column_mut(c[1]).unwrap().data = ColumnData::numeric(vec![5.0, 6.0, 7.0]);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(doc.project().numeric(ids[1]).unwrap(), [5.0, 6.0, 7.0]);
+        // Stop Mirroring keeps the values and no longer follows.
+        assert!(doc.edit("Stop mirroring", |p| -> Result<bool, String> { Ok(p.stop_mirroring(ids[1])) }).unwrap());
+        assert_eq!(doc.project().mirror_source(ids[1]), None);
+        assert!(!doc.project().column(ids[1]).unwrap().is_locked());
+        doc.edit("Edit", |p| -> Result<(), String> {
+            p.column_mut(c[1]).unwrap().data = ColumnData::numeric(vec![9.0]);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(doc.project().numeric(ids[1]).unwrap(), [5.0, 6.0, 7.0]);
+        assert!(!doc.edit("Again", |p| -> Result<bool, String> { Ok(p.stop_mirroring(ids[1])) }).unwrap());
+    }
+
+    /// A sheet without columns has nothing to mirror.
+    #[test]
+    fn an_empty_sheet_cannot_be_mirrored() {
+        let mut p = Project::new();
+        let b = p.add_workbook("Book1");
+        assert!(p.mirror_sheet(b, 0).unwrap_err().contains("no columns"));
+        assert!(p.mirror_sheet(b, 5).is_err());
     }
 
     /// A text column's mirror shows the same text (a Text & Numeric column whose cells are text).

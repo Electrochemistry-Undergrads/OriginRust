@@ -618,7 +618,22 @@ use 0.87 times that font size, with a floor of 18 percent of that basis. These
 ratios approximate the measured Arial glyph sizes. The sample keeps its existing
 layout slot and the saved plot style is unchanged. Dotted layer-and-plot
 references work, and a point number may appear before the size option. Malformed
-or unsupported size values keep the plot's default marker size.
+or unsupported size values use the sample's ordinary marker size.
+
+**Data-backed point samples (T58, Origin 2016).** With a color-mapped scatter
+plot, `\l(1,2)` took the second row's color. Raising the plot's Begin to row 2
+made bare `\l(1)` use that row, while explicit `\l(1,1)` still used row 1.
+An indexed-size bubble plot used the requested row's diameter, and the
+optional `s:5` overrode it. Text Color Follows Plot took the selected sample
+color after the escape. Origin also resolved hand-edited special points.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf uses the plot's existing color and diameter scales for these samples.
+An omitted point selects the first plotted row. A point number is an absolute,
+one-based row in the source data. A missing color alone uses the plot's base
+marker color, and a sample with an unavailable bubble diameter draws no marker.
+An explicit size option applies after successful point resolution. Origin's
+hand-edited point styles are outside the data-backed model.
 
 ---
 

@@ -1122,6 +1122,11 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   once the curve is 0. The call with `sfci:=1` returned false (nothing drawn) with `plotinone:=1`; with `plotinone:=0`
   it made one graph per group. (The other plot options `omsf`, `hazard`, `lsf` write further column groups: 1 - S,
   the hazard and ln S; not read further.)
+- **Log-log limits of the curve** (T531; Sheaf's option, not in Origin 2016: "Log-log limits of the curve" with "Add
+  confidence limits to the graph", `--band --loglog`): the curve's limit columns hold `S^exp(+z sqrt v)` and
+  `S^exp(-z sqrt v)` instead, `v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`, inside (0, 1); a
+  survival of 0 or 1 (or a standard error of 0) is its own limit. The quartile limits keep the linear limits, as
+  Origin's. Checked in `crates/core/src/analysis/survival.rs` (symmetric on the log-log scale, inside 0 and 1).
 - **Survival graph** (picture): window "Survival Function" (a second group "Survival Function(2)"), boxed title
   "Survival Function" with a shadow, a black step line "Survival(1)" (red for the second group when two groups share
   a graph), the limits dotted and thin ("95% UCI", "95% LCI"), horizontal axis the time column from -5 left of 0 on, the
@@ -2556,6 +2561,11 @@ and `--as-factor COL,...` take the named numeric covariates (by short name, long
 indicator per value after the first (values written as the sheet's numbers and ordered by value; masked cells
 missing), with reference levels as above (`--reference 3`); a name that is no chosen covariate is refused. Checked
 against hand-made indicators.
+**Residuals** (T532): "Standardized and Cox-Snell residuals" (`--residuals`) writes per case used (time and censor
+data; a note says they are not written for failure windows) the case time, the standardized residual `e = (ln t -
+x'b) / scale`, the Cox-Snell residual `-ln S0(e)` (`exp(e)` for Weibull and exponential, `-ln(1 - Phi(e))` for
+lognormal) and a Censored flag (1 for a censored case, whose residuals are censored values). Checked by the Weibull
+identity: the intercept's score equation makes the Cox-Snell residuals add up to the number of failures.
 **Interactions** (T527): "Interactions" (both dialogs; `A*B, C*D`) and `--interaction A*B` (comma-separated or
 repeated) add, after the covariates' own columns, the products of every design column of A with every one of B
 (numeric x numeric one column; an indicator of a text or factor covariate times a numeric one, or times another

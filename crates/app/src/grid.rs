@@ -10,6 +10,7 @@ use crate::menus::{self, MenuContext, WindowKind};
 use eframe::egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use sheaf_core::cellformat::{HAlign, ResolvedStyle};
+use sheaf_core::sheet_print::PageBreaks;
 use sheaf_core::sheet_view::{FittedCells, ViewSwitch};
 use sheaf_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
 use std::collections::HashMap;
@@ -22,18 +23,17 @@ struct CondCache {
     styles: std::sync::Arc<sheaf_core::condformat::CellStyles>,
 }
 
-/// Cell-format lookup index with what it was built for (see `sheaf_core::cellformat`).
-/// Where the printed pages of the sheet shown break (Page Break Preview Lines, T185), worked out once
-/// per document revision and sheet.
+/// The print area and breaks within it (T185), worked out once per document revision and sheet.
 struct BreakCache {
     revision: u64,
     sheet: usize,
-    breaks: std::sync::Arc<sheaf_core::sheet_print::PageBreaks>,
+    breaks: std::sync::Arc<PageBreaks>,
 }
 
-/// The colour of the dashed page break lines (Sheaf's choice; Origin's was not measured).
-const PAGE_BREAK: Color32 = Color32::from_rgb(40, 90, 200);
+/// Origin's solid outline and dashed internal lines use the same blue stroke.
+const PAGE_BREAK: Stroke = Stroke { width: 2.0, color: Color32::BLUE };
 
+/// Cell-format lookup index with what it was built for (see `sheaf_core::cellformat`).
 struct FormatCache {
     revision: u64,
     sheet: usize,
@@ -239,10 +239,10 @@ impl BookUi {
         }
     }
 
-    /// The sheet rows after which Page Break Preview Lines draw a line (T185), once the sheet was shown.
+    /// The Page Break Preview Lines for the worksheet after it was shown.
     #[cfg(test)]
-    pub fn page_break_rows(&self) -> Option<Vec<usize>> {
-        self.break_cache.as_ref().map(|c| c.breaks.rows.iter().copied().collect())
+    pub fn page_breaks(&self) -> Option<&PageBreaks> {
+        self.break_cache.as_ref().map(|c| c.breaks.as_ref())
     }
 
     /// The horizontal and vertical scroll positions of the last frame, for the tests.
@@ -2495,6 +2495,47 @@ fn cell_look(state: &BookUi, sheet: &Worksheet, position: usize, column: &Column
     }
 }
 
+fn paint_page_breaks(painter: &egui::Painter, rect: Rect, breaks: &PageBreaks, column: ColumnId, row: usize) {
+    let Some(bounds) = breaks.bounds else { return };
+    if !(bounds.first_row..=bounds.last_row).contains(&row) {
+        return;
+    }
+
+    let inset = PAGE_BREAK.width / 2.0;
+    let right = rect.right() - inset;
+    let bottom = rect.bottom() - inset;
+    let dash = |line: [Pos2; 2], start: f32| {
+        const DASH_LENGTH: f32 = 8.0;
+        const DASH_GAP: f32 = 7.0;
+        // Keep the pattern continuous through adjacent cells, including cells narrower than a dash.
+        let offset = -start.rem_euclid(DASH_LENGTH + DASH_GAP);
+        painter.with_clip_rect(rect).extend(Shape::dashed_line_with_offset(
+            &line,
+            PAGE_BREAK,
+            &[DASH_LENGTH],
+            &[DASH_GAP],
+            offset,
+        ));
+    };
+
+    if row == bounds.first_row {
+        painter.hline(rect.x_range(), rect.top() + inset, PAGE_BREAK);
+    }
+    if row == bounds.last_row {
+        painter.hline(rect.x_range(), bottom, PAGE_BREAK);
+    } else if breaks.rows.contains(&row) {
+        dash([Pos2::new(rect.left(), bottom), Pos2::new(rect.right(), bottom)], rect.left());
+    }
+    if column == bounds.first_column {
+        painter.vline(rect.left() + inset, rect.y_range(), PAGE_BREAK);
+    }
+    if column == bounds.last_column {
+        painter.vline(right, rect.y_range(), PAGE_BREAK);
+    } else if breaks.columns.contains(&column) {
+        dash([Pos2::new(right, rect.top()), Pos2::new(right, rect.bottom())], rect.top());
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn body_cell(
     ui: &mut egui::Ui,
@@ -2540,17 +2581,8 @@ fn body_cell(
     if sheet.view.column_grid {
         ui.painter().vline(right, rect.y_range(), grid);
     }
-    // Page Break Preview Lines (T185): dashed where a printed page ends.
-    if let Some(b) = &state.break_cache {
-        let dash = Stroke::new(1.5_f32, PAGE_BREAK);
-        if b.breaks.rows.contains(&r) {
-            let line = [Pos2::new(rect.left(), bottom), Pos2::new(rect.right(), bottom)];
-            ui.painter().extend(egui::Shape::dashed_line(&line, dash, 4.0, 3.0));
-        }
-        if b.breaks.columns.contains(&column.id) {
-            let line = [Pos2::new(right, rect.top()), Pos2::new(right, rect.bottom())];
-            ui.painter().extend(egui::Shape::dashed_line(&line, dash, 4.0, 3.0));
-        }
+    if let Some(cache) = &state.break_cache {
+        paint_page_breaks(ui.painter(), rect, &cache.breaks, column.id, r);
     }
     if look == Look::Anchor {
         ui.painter().rect_stroke(rect.shrink(0.5), 0.0, Stroke::new(1.5_f32, Color32::BLACK), egui::StrokeKind::Inside);

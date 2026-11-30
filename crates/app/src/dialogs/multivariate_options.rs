@@ -568,6 +568,8 @@ impl MultiOptions {
                 });
                 // T509: the percentile lives against the first covariate.
                 ui.checkbox(&mut self.life_reg.graph, "Graph of the percentile lives against the first covariate");
+                // T532.
+                ui.checkbox(&mut self.life_reg.residuals, "Standardized and Cox-Snell residuals");
             }
             AnalysisKind::Turnbull => {
                 ui.label("The chosen columns are the start and the end of each failure window: equal for an exact failure, an empty end if it was still working, an empty start if it failed before the end.");
@@ -1350,6 +1352,8 @@ impl MultiOptions {
                 ui.checkbox(&mut s.tarone_ware, "Tarone-Ware");
                 ui.checkbox(&mut s.curve, "Survival curves (new graph, censored cases marked)");
                 ui.add_enabled(s.curve, egui::Checkbox::new(&mut s.band, "Add confidence limits to the graph"));
+                // T531: log-log limits of the curve.
+                ui.add_enabled(s.curve && s.band, egui::Checkbox::new(&mut s.loglog, "Log-log limits of the curve"));
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.weak(
                     "Product-limit estimate with Greenwood standard errors. Quartile limits come from the linear                      limits of the curve; the mean is cut off at the largest time.",

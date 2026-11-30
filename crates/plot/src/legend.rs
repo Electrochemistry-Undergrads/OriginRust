@@ -116,6 +116,11 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
     out
 }
 
+/// The optional one-based source row in the first argument after the plot.
+pub(crate) fn symbol_row(options: &str) -> Option<usize> {
+    options.split(',').next()?.trim().parse::<usize>().ok()?.checked_sub(1)
+}
+
 /// A custom marker size in a plot's sample. The size limits approximate the Origin 2016
 /// measurements in graphing 6.4. Other sample arguments can precede or follow the size.
 pub(crate) fn symbol_size(options: &str, font_pt: f64) -> Option<f64> {
@@ -353,6 +358,15 @@ mod tests {
         near("s:p1000", 22.0, 191.4);
         for option in ["", "2", "s:0", "s:-1", "s:8.5", "s:p0", "s:p1001", "s:bad", "width:12"] {
             assert_eq!(symbol_size(option, 22.0), None, "{option}");
+        }
+    }
+
+    #[test]
+    fn symbol_rows_are_one_based_and_precede_other_options() {
+        assert_eq!(symbol_row(" 2 , s:p50"), Some(1));
+        assert_eq!(symbol_row("1"), Some(0));
+        for options in ["", "s:3", "0", "-1", "1.5", "s:3, 2"] {
+            assert_eq!(symbol_row(options), None, "{options}");
         }
     }
 

@@ -108,7 +108,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T103](T103-new-from-template.md) | File > New > From Template | S | done 2026-11-16 (graphing 24); left: workbook templates |
 | [T104](T104-system-templates.md) | Plot > System Templates... | S | done 2026-11-16 (graphing 24); left: Plot Setup... |
 | [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer | S | Built-in browsing shipped 2026-11-16. Sample Curve and browsing saved user functions added 2026-11-29 (fitting.md). Organizer New / Save and the typeset equation remain open. |
-| [T106](T106-import-filters-manager.md) | Tools > Import Filters Manager (saved import themes) | S | done 2026-11-16 (import-ascii.md); left: filter switches, Customize Menu |
+| [T106](T106-import-filters-manager.md) | Tools > Import Filters Manager (saved import themes) | S | Lists file types and saved themes. Per-filter drag-and-drop switches and exclusions added 2026-11-30 (import-ascii.md). Customize Menu and Edit remain open. |
 | [T107](T107-vector-plots.md) | Plot > Specialized > Vector XYAM, Vector XYXY | M | plots, legend arrows, Vector tab styling and data selectors, and XYAM angle conventions and real-world magnitude (graphing 30) |
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |
 | [T109](T109-stock-volume-line.md) | Plot > Stock: OHLC-Volume, Line | M | done 2026-11-16 (graphing 31); left: exact X range, volume label format |

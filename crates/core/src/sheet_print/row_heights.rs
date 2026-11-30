@@ -64,6 +64,25 @@ impl RowHeights {
         &self.bands[self.bands.partition_point(|b| b.start <= row) - 1]
     }
 
+    /// Apply row sizes before projecting filtered or selected rows into displayed coordinates.
+    pub fn with_sizes(self, sizes: &crate::worksheet_row_sizes::RowSizes, units_per_pixel: f64) -> Self {
+        if sizes.is_empty() {
+            return self;
+        }
+        let mut starts: Vec<_> = self.bands.iter().map(|band| band.start).collect();
+        for run in sizes.runs() {
+            starts.extend([run.rows.start, run.rows.end]);
+        }
+        starts.sort_unstable();
+        starts.dedup();
+        let mut heights = Self { bands: Vec::new() };
+        for row in starts {
+            let height = sizes.height(row).map_or_else(|| self.height(row), |px| f64::from(px.get()) * units_per_pixel);
+            heights.push(row, height);
+        }
+        heights
+    }
+
     pub fn uniform_height(&self) -> Option<f64> {
         (self.bands.len() == 1).then_some(self.bands[0].height)
     }
@@ -87,6 +106,9 @@ impl RowHeights {
 
     /// Project filtered rows into displayed coordinates, merging equal neighbours again.
     pub fn shown(&self, rows: &[usize]) -> Self {
+        if self.uniform_height().is_some() {
+            return self.clone();
+        }
         let mut result = Self { bands: Vec::new() };
         for (i, &r) in rows.iter().enumerate() {
             result.push(i, self.height(r));

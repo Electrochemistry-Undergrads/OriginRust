@@ -1,7 +1,7 @@
 //! Straight lines at an axis value (T67, graphing spec "Straight lines").
 
 use super::*;
-use sheaf_core::graph::{Dash, ScaleKind};
+use sheaf_core::graph::{Dash, ScaleKind, TickFormat};
 use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
 use sheaf_core::template::Template;
 use sheaf_core::{Color, ColumnData, Designation};
@@ -180,22 +180,59 @@ fn a_log_axis_places_the_line_by_decade() {
 }
 
 #[test]
-fn the_format_is_the_tick_format_or_fixed_decimals() {
+fn automatic_precision_is_independent_of_the_major_step_and_axis_decimals() {
+    let (mut p, g) = graph();
+    line(&mut p, g, true, 2.345678, StraightLineLabel::Top);
+    line(&mut p, g, false, 3.456789, StraightLineLabel::Right);
+    let captions = |p: &Project| texts(p, g).into_iter().map(|t| t.text).collect::<Vec<_>>();
+    assert_eq!(captions(&p), ["2.34568", "3.45679"]);
+
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.x_axis.major_step = Some(0.25);
+    layer.y_axis.major_step = Some(0.5);
+    assert_eq!(captions(&p), ["2.34568", "3.45679"]);
+
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.x_axis.tick_format = TickFormat::Decimal(3);
+    layer.y_axis.tick_format = TickFormat::Decimal(4);
+    assert_eq!(captions(&p), ["2.34568", "3.45679"]);
+}
+
+#[test]
+fn automatic_small_large_and_scientific_values_follow_origin() {
+    let (mut p, g) = graph();
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].x_axis;
+    axis.scale = ScaleKind::Log10;
+    axis.min = Some(1e-5);
+    axis.max = Some(1e7);
+    let resolved = ticks::resolve_axis(axis, None);
+    for (value, label) in [
+        (0.0000345678, "3.45678E-5"),
+        (0.00123456789, "0.00123"),
+        (-1.999995, "−2"),
+        (999999.9, "999999.9"),
+        (1e6, "1000000"),
+        (1234567.89, "1.23457E6"),
+    ] {
+        assert_eq!(straight_line::value_text(&StraightLine::new(true, value), axis, &resolved), label);
+    }
+
+    axis.tick_format = TickFormat::Scientific(3);
+    for (value, label) in [(2.345678, r"2.34568×10\+(0)"), (0.01, r"10\+(−2)"), (10.000001, r"1×10\+(1)")] {
+        assert_eq!(straight_line::value_text(&StraightLine::new(true, value), axis, &resolved), label);
+    }
+}
+
+#[test]
+fn explicit_line_decimals_override_automatic_precision() {
     let (mut p, g) = graph();
     line(&mut p, g, true, 2.0, StraightLineLabel::Top);
-    assert_eq!(texts(&p, g)[0].text, "2");
-    // The value is not rounded to the tick step (2 here).
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].value = 2.5;
-    assert_eq!(texts(&p, g)[0].text, "2.5");
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].value = 2.0;
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].format = Some(".2".into());
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.x_axis.tick_format = TickFormat::Scientific(3);
+    layer.straight_lines[0].format = Some(".2".into());
     assert_eq!(texts(&p, g)[0].text, "2.00");
     p.graph_mut(g).unwrap().layers[0].straight_lines[0].value = 2.345;
     assert_eq!(texts(&p, g)[0].text, "2.35");
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].format = None;
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].value = 3.0;
-    p.graph_mut(g).unwrap().layers[0].x_axis.tick_format = sheaf_core::graph::TickFormat::Decimal(1);
-    assert_eq!(texts(&p, g)[0].text, "3.0");
     p.graph_mut(g).unwrap().layers[0].straight_lines[0].show_label = false;
     assert!(texts(&p, g).is_empty());
 }
@@ -238,8 +275,12 @@ fn the_line_and_its_label_can_be_picked() {
 #[test]
 fn lines_are_drawn_in_the_svg_export() {
     let (mut p, g) = graph();
-    line(&mut p, g, true, 4.0, StraightLineLabel::Top);
-    p.graph_mut(g).unwrap().layers[0].straight_lines[0].format = Some(".1".into());
+    line(&mut p, g, true, 4.345678, StraightLineLabel::Top);
+    let svg = render_svg(&p, g).unwrap();
+    assert!(svg.contains(">4.34568<"), "{svg}");
+    let line = &mut p.graph_mut(g).unwrap().layers[0].straight_lines[0];
+    line.value = 4.0;
+    line.format = Some(".1".into());
     let svg = render_svg(&p, g).unwrap();
     assert!(svg.contains(">4.0<"), "{svg}");
 }

@@ -722,6 +722,13 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   headers and labels. Turning Fit off keeps those sizes. Subsequent
   explicit Size measurements replace them, and the worksheet image and
   PDF paths use the saved sizes.
+- **Resize Cells to Fit Content (T59).** The worksheet saves the measured
+  widths in the existing per-column width fields and body row heights in
+  sparse runs of equal logical pixels. The grid, worksheet image and PDF
+  use those runs. Whole-row insertions and deletions shift the runs, and
+  setting All Rows Height replaces them with the uniform measurement.
+  Worksheets saved before this feature have no row sizes and use their
+  existing automatic or uniform geometry.
 - **Header measurements (T59).** Sparse `view.header_measurements`
   stores the worksheet's explicit column heading height and row heading
   width in grid percentages. Automatic measurements use the worksheet's

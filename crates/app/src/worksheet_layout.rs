@@ -8,6 +8,7 @@ use sheaf_core::sheet_print::RowHeights;
 
 pub struct Layout {
     pub rows: RowHeights,
+    pub saved_fitted_rows: Option<RowHeights>,
     pub labels: Vec<f32>,
     column_header_height: f32,
 }
@@ -42,16 +43,23 @@ impl Layout {
         let measure = |font: ResolvedStyle<'_>| height(ctx, font, base);
         let row_header_shown = sheet.view.row_header && sheet.view.header_measurements.row_width != Some(0);
         let row_header_height = if row_header_shown { measure(sheet.font_defaults.row_header_style()) } else { base };
-        let rows = fixed_row_height(sheet).map_or_else(
-            || {
-                let rows = RowHeights::new(sheet, index, row_header_height, measure);
-                match shown {
-                    Some(shown) => rows.shown(shown),
-                    None => rows,
-                }
-            },
-            |height| RowHeights::constant(f64::from(height)),
-        );
+        let rows = fixed_row_height(sheet)
+            .map_or_else(
+                || RowHeights::new(sheet, index, row_header_height, measure),
+                |height| RowHeights::constant(f64::from(height)),
+            )
+            .with_sizes(&sheet.row_sizes, 1.0);
+        let display = |rows: RowHeights| match shown {
+            Some(shown) => rows.shown(shown),
+            None => rows,
+        };
+        let rows = display(rows);
+        let saved_fitted_rows = sheet
+            .view
+            .fitted_cells
+            .row_height()
+            .filter(|_| !sheet.view.fit_sheet_to_window)
+            .map(|height| display(RowHeights::constant(f64::from(height)).with_sizes(&sheet.row_sizes, 1.0)));
         let labels = labels
             .iter()
             .map(|l| {
@@ -85,7 +93,7 @@ impl Layout {
         } else {
             0.0
         };
-        Self { rows, labels, column_header_height }
+        Self { rows, saved_fitted_rows, labels, column_header_height }
     }
 
     pub fn column_header_height(&self) -> f32 {

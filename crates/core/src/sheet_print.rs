@@ -224,10 +224,14 @@ impl<'a> SheetTable<'a> {
         let column_header = ResolvedStyle { bold: true, ..column_header };
         let column_header_height = height(column_header);
         let row_header_height = height(row_header);
-        let row_heights = uniform_height.map_or_else(
-            || RowHeights::new(sheet, &formats, row_header_height, height).shown(&rows),
-            RowHeights::constant,
-        );
+        let row_heights = uniform_height
+            .map_or_else(|| RowHeights::new(sheet, &formats, row_header_height, height), RowHeights::constant);
+        let row_heights = if sheet.view.fit_sheet_to_window && sheet.view.fitted_cells.row_height().is_some() {
+            row_heights
+        } else {
+            row_heights.with_sizes(&sheet.row_sizes, 0.75)
+        }
+        .shown(&rows);
         let label_heights = labels
             .iter()
             .map(|l| {
@@ -515,7 +519,8 @@ impl<'a> SheetTable<'a> {
         for &r in &rows {
             let top = row_top(r);
             let height = self.row_heights.height(r);
-            let fits = |size: f64| !fixed_height || height >= size;
+            let fixed = fixed_height || self.sheet.row_sizes.height(self.rows[r]).is_some();
+            let fits = |size: f64| !fixed || height >= size;
             if fits(row_header_size) {
                 ops.push(self.cell_text(
                     0.0,
@@ -762,6 +767,27 @@ mod tests {
         let image = SheetTable::with_image_metrics(&sheet, style, &|_, size| size);
         assert_eq!(image.column_widths(), table.column_widths());
         assert_eq!(image.row_heights.height(0), table.row_heights.height(0));
+    }
+
+    #[test]
+    fn content_row_sizes_follow_the_rows_into_a_selected_image() {
+        use crate::sheet_view::FittedCells;
+        use crate::worksheet_row_sizes::RowHeight;
+        use std::num::NonZeroU16;
+
+        let mut sheet = sheet();
+        sheet.view.fitted_cells = FittedCells::new(Some(20.0), None);
+        sheet.row_sizes.replace(2..3, vec![RowHeight { rows: 2..3, pixels: NonZeroU16::new(40).unwrap() }]);
+        let style = PrintStyle::default();
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.row_heights.height(1), 15.0);
+        assert_eq!(table.row_heights.height(2), 30.0);
+        assert_eq!(table.row_heights.height(3), 15.0);
+        let selection = SheetImageSelection { columns: HashSet::from([sheet.columns[0].id]), rows: 1..4 };
+        let image = SheetTable::with_selected_image_metrics(&sheet, style, &|_, size| size, &selection);
+        assert_eq!(image.row_heights.offset(1), 15.0);
+        assert_eq!(image.row_heights.offset(2), 45.0);
+        assert_eq!(image.row_heights.offset(3), 60.0);
     }
 
     #[test]

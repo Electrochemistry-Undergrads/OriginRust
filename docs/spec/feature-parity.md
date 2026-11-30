@@ -159,7 +159,7 @@ Cross-cutting findings:
 
 | Feature | Origin | Sheaf | Status | Gap | Priority |
 |---|---|---|---|---|---|
-| Batch processing with analysis template | File > Batch Processing | batch import of many files into books, sheets, columns or rows (dialog and `sheaf import`); analysis by shell loops over the CLI | ◐ | File > Batch Processing with workbook and analysis templates (T163, T165) not compared with Origin's output | P0 |
+| Batch processing with analysis template | File > Batch Processing | batch import of many files into books, sheets, columns or rows (dialog and `sheaf import`); analysis by shell loops over the CLI | ◐ | File > Batch Processing with workbook and analysis templates (T163, T165), a linked Notes report written per file (T583); not compared with Origin's output | P0 |
 | X-Function mechanism | X-Function Builder | analysis dialogs and `sheaf analyze` subcommands | ◐ | no common mechanism, no user tools, nothing callable by name | P1 |
 | Command-line control | Origin automation | `info`, `import`, `plot` (templates, panels, stacks, double-Y; `--save` writes .opj), `export`, `export-data`, `analyze` (integrate, subtract-ref, math, differentiate, smooth, normalize, baseline, interpolate, peaks, stats, ttest, anova, histogram, normality, sort), `fit` | ✓ | commands are independent; `export-data` reads .sheaf only | P1 |
 | Batch plotting | Duplicate (Batch Plotting) | one overlay figure per CLI call | ◐ | Window > Duplicate (Batch Plotting) with new sheets/books or new columns (T99) not compared with Origin's output | P1 |

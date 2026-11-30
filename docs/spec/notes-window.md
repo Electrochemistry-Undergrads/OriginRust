@@ -75,6 +75,11 @@ Origin 2016's Notes window has no links. In Sheaf a Notes window's text is the r
   it as `<file name>_<graph>.png` at 150 dpi. The HTML has the window's title, `#`/`##`/`###` headings, paragraphs
   split by blank lines (lines joined with line breaks), escaped text and each figure as an image with its caption.
   The Markdown is the resolved text with the figure lines pointing at the PNG files.
-- **Not done:** reusing a report over a batch of files, links by fit-report name, metadata links, and rich text in
-  the HTML.
+- **Batch reuse (T583, 2026-11-30):** File > Batch Processing... lists the project's Notes windows under Report for
+  Each File. With one chosen, its links to one book (Its links to book: the first book its links name, editable) are
+  re-pointed at each book the batch makes (every `[Book]` of that book, letter case ignored), and the report is
+  written into the chosen Folder as `<file name>.html` (or `.md`, with its figures beside it as above), one per file.
+  The Notes window itself is not changed. Delete Intermediate Books is off and greyed while a report is chosen, as
+  the reports read those books. The status line counts the reports written.
+- **Not done:** links by fit-report name, metadata links, and rich text in the HTML.
 

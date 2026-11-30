@@ -3998,7 +3998,16 @@ impl SheafApp {
                         (name.clone(), sheets)
                     })
                     .collect();
-                self.batch = Some(crate::dialogs::batch_process::BatchDialog::new(templates));
+                let mut dialog = crate::dialogs::batch_process::BatchDialog::new(templates);
+                // T583: the Notes windows whose report can be written for each file.
+                dialog.set_reports(
+                    self.doc
+                        .project()
+                        .notes()
+                        .map(|n| (n.id, n.title(), sheaf_core::report::first_book(&n.text).unwrap_or_default()))
+                        .collect(),
+                );
+                self.batch = Some(dialog);
             }
             Action::ManageTemplates => {
                 self.template_manager = Some(crate::dialogs::user_templates::TemplateManager::new(
@@ -6317,15 +6326,16 @@ impl SheafApp {
                     d.add_files(files);
                 }
             }
-            BatchOutcome::Run { template, files, summary } => match self.run_batch(&template, &files, summary.as_ref())
-            {
-                Ok(()) => self.batch = None,
-                Err(e) => {
-                    if let Some(d) = &mut self.batch {
-                        d.set_error(e);
+            BatchOutcome::Run { template, files, summary, report } => {
+                match self.run_batch(&template, &files, summary.as_ref(), report.as_ref()) {
+                    Ok(()) => self.batch = None,
+                    Err(e) => {
+                        if let Some(d) = &mut self.batch {
+                            d.set_error(e);
+                        }
                     }
                 }
-            },
+            }
         }
     }
 
@@ -6338,6 +6348,7 @@ impl SheafApp {
         name: &str,
         files: &[PathBuf],
         summary: Option<&crate::dialogs::batch_process::BatchSummary>,
+        report: Option<&crate::dialogs::batch_process::BatchReport>,
     ) -> Result<(), String> {
         let dir = self.startup.templates_dir.clone().ok_or("there is no template folder")?;
         let template = sheaf_io::user_templates::load_book(&dir, name).map_err(|e| e.to_string())?;
@@ -6376,13 +6387,47 @@ impl SheafApp {
                 None => text.push_str(&format!("; no book has the sheet {}, so there is no summary", s.sheet)),
             }
         }
+        // T583: the linked report, re-pointed at each book made, written for each file.
+        let mut report_problems = Vec::new();
+        if let Some(r) = report {
+            let project = self.doc.project();
+            match project.notes_window(r.notes) {
+                None => report_problems.push("the report's Notes window is gone".to_string()),
+                Some(notes) => {
+                    let mut written = 0;
+                    if let Err(e) = std::fs::create_dir_all(&r.folder) {
+                        report_problems.push(format!("{}: {e}", r.folder.display()));
+                    }
+                    for (m, (title, _)) in made.iter().zip(&read) {
+                        let Some(book) = project.workbook(m.book) else { continue };
+                        let stem = std::path::Path::new(title)
+                            .file_stem()
+                            .map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
+                        let path = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
+                        let text_for = sheaf_core::report::rebind_book(&notes.text, &r.book, &book.name);
+                        match crate::notes_view::export_report_text(project, title, &text_for, &path) {
+                            Ok(_) => written += 1,
+                            Err(e) => report_problems.push(format!("{}: {e}", path.display())),
+                        }
+                    }
+                    text.push_str(&format!("; {written} report(s) in {}", r.folder.display()));
+                }
+            }
+        }
+        if !report_problems.is_empty() {
+            text.push_str(&format!("; report problems: {}", report_problems.join("; ")));
+        }
         if !failed.is_empty() {
             text.push_str(&format!("; not read: {}", failed.join("; ")));
         }
         if !problems.is_empty() {
             text.push_str(&format!("; analysis problems: {}", problems.join("; ")));
         }
-        if failed.is_empty() && problems.is_empty() && (summary.is_none() || summary_book.is_some()) {
+        if failed.is_empty()
+            && problems.is_empty()
+            && report_problems.is_empty()
+            && (summary.is_none() || summary_book.is_some())
+        {
             self.say(text);
         } else {
             self.warn(text);

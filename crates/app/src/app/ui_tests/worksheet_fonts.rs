@@ -310,6 +310,85 @@ fn f4_fit_sheet_to_window_saves_the_last_size_and_keeps_the_data() {
 }
 
 #[test]
+fn f4_resize_cells_fits_content_and_limits_the_selection() {
+    use sheaf_core::sheet_print::{RowHeights, SheetTable};
+
+    let mut h = start_sheet("worksheet-resize-cells");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = "A long data value that needs a wider column";
+    h.state_mut().doc.apply("Prepare worksheet contents", |project| {
+        let sheet = project.workbook_mut(book).unwrap().sheet_mut();
+        sheet.columns[0].data = sheaf_core::column::ColumnData::text(vec![text.into(), "a".into()]);
+        sheet.columns[0].width = Some(10);
+        sheet.columns[1].width = Some(20);
+        let column = sheet.columns[0].id;
+        sheet.apply_cell_format(
+            FormatTarget::cells(vec![column], 0, Some(0)),
+            CellFormat { size_pt: Some(24.0), ..Default::default() },
+        );
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    let before_print = SheetTable::new(sheet(&h), Default::default()).column_widths();
+    grid_text(&h, "a").click();
+    settle(&mut h);
+    open(&mut h);
+    properties_tab(&mut h, "Miscellaneous");
+    click(&mut h, "Resize Cells");
+    click(&mut h, "Resize Selection only");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Min Height").click();
+    settle(&mut h);
+    size_count(&mut h, "Min Height", 3);
+    let minimum = h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Min Height");
+    assert_eq!(minimum.accesskit_node().numeric_value(), Some(3.0));
+    click(&mut h, "Resize Cells to Fit Content");
+    assert!(h.state().worksheet_fonts.is_some());
+    click(&mut h, "Cancel");
+    let selected = sheet(&h);
+    assert!(selected.columns[0].width.unwrap() < 10);
+    assert_eq!(selected.columns[1].width, Some(20));
+    let rows = RowHeights::constant(16.0).with_sizes(&selected.row_sizes, 1.0);
+    assert_eq!(rows.height(0), 16.0);
+    assert_eq!(rows.height(1), 48.0, "{:?}", selected.row_sizes);
+    assert_eq!(rows.height(2), 16.0);
+    let printed = SheetTable::new(selected, Default::default()).column_widths();
+    assert!(printed[0] < before_print[0]);
+    assert_eq!(printed[1], before_print[1]);
+    assert_eq!(h.state().doc.undo_label(), Some("Resize Cells to Fit Content"));
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+
+    open(&mut h);
+    properties_tab(&mut h, "Miscellaneous");
+    if h.query_by_label("Resize Cells to Fit Content").is_none() {
+        click(&mut h, "Resize Cells");
+    }
+    click(&mut h, "Resize Cells to Fit Content");
+    let resized = sheet(&h);
+    assert!(resized.columns[0].width.unwrap() > 10);
+    assert_eq!(resized.columns[0].shown_text(0), text);
+    let rows = RowHeights::constant(16.0).with_sizes(&resized.row_sizes, 1.0);
+    assert!(rows.height(0) > rows.height(1));
+    let wide = project(&h).clone();
+
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Max Width").click();
+    settle(&mut h);
+    size_count(&mut h, "Max Width", 8);
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Max Height").click();
+    settle(&mut h);
+    size_count(&mut h, "Max Height", 1);
+    click(&mut h, "Resize Cells to Fit Content");
+    click(&mut h, "OK");
+    let capped = sheet(&h);
+    assert_eq!(capped.columns[0].width, Some(8));
+    assert_eq!(RowHeights::constant(16.0).with_sizes(&capped.row_sizes, 1.0).height(0), 16.0);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &wide);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn f4_size_grows_sparse_rows_and_appends_empty_columns() {
     let mut h = start_sheet("worksheet-size-grow");
     let before = project(&h).clone();

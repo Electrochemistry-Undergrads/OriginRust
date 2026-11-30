@@ -100,6 +100,7 @@ pub mod vector;
 pub mod windrose;
 pub mod without_data;
 pub mod worksheet;
+pub mod worksheet_row_sizes;
 pub mod zoom;
 
 pub use book_template::{BatchBook, BatchRun, BatchSummaryRequest, BookTemplate};

@@ -822,7 +822,7 @@ fn notes_sheet_body(
 }
 
 /// The label rows in display order, followed by one per user parameter.
-fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
+pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
     // The corner menu's View switches hide label rows (T92).
     let v = &sheet.view;
     let mut rows: Vec<LabelRow> = [
@@ -869,7 +869,7 @@ fn row_title(row: &LabelRow) -> String {
     }
 }
 
-fn label_text(column: &Column, row: &LabelRow) -> String {
+pub(crate) fn label_text(column: &Column, row: &LabelRow) -> String {
     match row {
         LabelRow::LongName => column.long_name.clone(),
         LabelRow::Units => column.units.clone(),
@@ -1138,8 +1138,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         });
     }
     let fitted_row_height = fitted.row_height();
-    let fitted_rows = fitted_row_height.map(|height| sheaf_core::sheet_print::RowHeights::constant(f64::from(height)));
-    let row_heights = fitted_rows.as_ref().unwrap_or(&layout.rows);
+    let fitted_rows = fitted_row_height
+        .filter(|_| fit_to_window)
+        .map(|height| sheaf_core::sheet_print::RowHeights::constant(f64::from(height)));
+    let row_heights = fitted_rows.as_ref().or(layout.saved_fitted_rows.as_ref()).unwrap_or(&layout.rows);
     if fits_width {
         state.h_offset = 0.0;
     }
@@ -2740,6 +2742,15 @@ fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
 /// `\\s()`, `\\+()`, `\\-()`, `\\g()`, `\\pN()`, `\\f:Name()`, `\\cN()`, ...) drawn as styled runs in the
 /// cell's own font, size and colour.
 fn rich_cell_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+    ui.label(rich_cell_layout(ui.ctx(), text, color, f));
+}
+
+pub(crate) fn rich_cell_layout(
+    ctx: &egui::Context,
+    text: &str,
+    color: Color32,
+    f: &ResolvedStyle<'_>,
+) -> egui::text::LayoutJob {
     let base = f.size_pt.map_or(12.0, |pt| sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
     let mut job = egui::text::LayoutJob::default();
     for run in sheaf_plot::markup::parse(text) {
@@ -2749,7 +2760,7 @@ fn rich_cell_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
             font: run.family.as_deref().or(f.font),
             ..*f
         };
-        let face = crate::worksheet_fonts::cell_font(ui.ctx(), &style);
+        let face = crate::worksheet_fonts::cell_font(ctx, &style);
         let size = (base * run.scale as f32).max(4.0);
         let run_color = run.color.map_or(color, |c| Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         let line = egui::Stroke::new(1.0_f32, run_color);
@@ -2770,7 +2781,7 @@ fn rich_cell_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
         };
         job.append(&run.text, 0.0, format);
     }
-    ui.label(job);
+    job
 }
 
 fn header_text(ui: &mut egui::Ui, text: &str, color: Color32, style: &ResolvedStyle<'_>) {

@@ -998,6 +998,13 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, SmoothModel::WintersMultiplicative, "Holt-Winters multiplicative");
                 });
                 ui.checkbox(&mut s.auto, "Choose the model by AIC (the period below for Holt-Winters; 0 for none)");
+                // T528: the initial states.
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::SmoothInit;
+                    ui.label("Initial states");
+                    ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
+                    ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated (additive models)");
+                });
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {
                         ui.label("Period (points per season)");

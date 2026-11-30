@@ -8,8 +8,8 @@ use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-pub use calc::expsmooth::{Damping, SmoothModel};
-use calc::expsmooth::{smooth_auto, smooth_with};
+pub use calc::expsmooth::{Damping, Init as SmoothInit, SmoothModel};
+use calc::expsmooth::{smooth_auto_init, smooth_with_init};
 
 /// What [`Tool::ExpSmooth`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +28,8 @@ pub struct ExpSmoothSpec {
     pub confidence: f64,
     /// Choose the model by AIC instead of `model`, `constants` and `damping` (T513).
     pub auto: bool,
+    /// The initial states: heuristic or estimated by least squares (T528; additive models).
+    pub init: SmoothInit,
 }
 
 impl Default for ExpSmoothSpec {
@@ -41,6 +43,7 @@ impl Default for ExpSmoothSpec {
             damping: Damping::None,
             confidence: 0.95,
             auto: false,
+            init: SmoothInit::Heuristic,
         }
     }
 }
@@ -65,17 +68,23 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
     for input in inputs {
         let fail = |e: calc::expsmooth::SmoothError| AnalysisError::BadOption(format!("{}: {e}", input.label));
         let (model, damping, s) = if spec.auto {
-            let a = smooth_auto(input.ys(), spec.period, spec.horizon, spec.confidence).map_err(fail)?;
+            let a =
+                smooth_auto_init(input.ys(), spec.period, spec.horizon, spec.confidence, spec.init).map_err(fail)?;
             let tried: Vec<String> = a
                 .aics
                 .iter()
                 .map(|(m, damped, v)| format!("{}{} {}", if *damped { "damped " } else { "" }, m.name(), num(*v)))
                 .collect();
-            notes.push(format!("{}: models by AIC (n ln(SSE/n) + 2(k + 1)): {}.", input.label, tried.join("; ")));
+            notes.push(format!(
+                "{}: models by AIC (n ln(SSE/n) + 2(k + 1){}): {}.",
+                input.label,
+                if spec.init == SmoothInit::Estimated { ", k counting the initial states" } else { "" },
+                tried.join("; ")
+            ));
             (a.model, a.damping, a.smoothed)
         } else {
             let fixed = spec.constants.map(|c| c[..spec.model.constants()].to_vec());
-            let s = smooth_with(
+            let s = smooth_with_init(
                 input.ys(),
                 spec.model,
                 spec.period,
@@ -83,6 +92,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
                 spec.damping,
                 spec.horizon,
                 spec.confidence,
+                spec.init,
             )
             .map_err(fail)?;
             (spec.model, spec.damping, s)
@@ -172,6 +182,12 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
             });
         }
     }
+    if spec.init == SmoothInit::Estimated {
+        notes.push(
+            "Initial states estimated by least squares with the constants (the seasonals summing to 0); the constants fitted on that SSE."
+                .to_string(),
+        );
+    }
     notes.push(if !spec.auto && spec.model == SmoothModel::WintersMultiplicative {
         "The multiplicative season has no closed-form prediction intervals: the limit columns are empty.".to_string()
     } else {
@@ -242,5 +258,11 @@ mod tests {
         assert!(out.notes[0].contains("damped (phi 0.9)"), "{:?}", out.notes);
         let bad = ExpSmoothSpec { model: SmoothModel::WintersAdditive, period: 4, ..Default::default() };
         assert!(p.analyze(&request(vec![y], bad)).is_err());
+        // T528: estimated initial states fit the three points exactly from a level of 1 (simple, alpha 0.5).
+        let est = ExpSmoothSpec { init: SmoothInit::Estimated, graph: false, ..spec };
+        let out = p.analyze(&request(vec![y], est)).unwrap();
+        let sse = out.table.as_ref().unwrap().rows[0].1[3];
+        assert!(sse < 3.25, "{sse}");
+        assert!(out.notes.iter().any(|n| n.contains("Initial states estimated")), "{:?}", out.notes);
     }
 }

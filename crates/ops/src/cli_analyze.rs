@@ -1710,7 +1710,18 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 method: if method == "ml" { analysis::ArimaMethod::Ml } else { analysis::ArimaMethod::Css },
             })),
         ),
-        AnalyzeTool::Forecast { target, model, period, constants, horizon, damped, phi, confidence, no_graph } => {
+        AnalyzeTool::Forecast {
+            target,
+            model,
+            period,
+            constants,
+            horizon,
+            damped,
+            phi,
+            confidence,
+            initial,
+            no_graph,
+        } => {
             let auto = model.eq_ignore_ascii_case("auto");
             let model = match model.to_ascii_lowercase().as_str() {
                 "simple" => analysis::SmoothModel::Simple,
@@ -1750,6 +1761,11 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     },
                     confidence: confidence / 100.0,
                     auto,
+                    init: if initial == "estimated" {
+                        analysis::SmoothInit::Estimated
+                    } else {
+                        analysis::SmoothInit::Heuristic
+                    },
                 })),
             )
         }

@@ -348,7 +348,26 @@ pub fn dialog_body(
                         }
                         DetailTab::Misc => look::misc_tab(ui, graph),
                         DetailTab::LegendsTitles => {
+                            use sheaf_core::graph::LegendTranslationMode;
+
                             section(ui, "Auto Legend");
+                            let translation = &mut graph.page.style.legend_translation;
+                            grid(ui, "legend_translation", |ui| {
+                                ui.label("Legend Translation Mode");
+                                egui::ComboBox::from_id_salt("legend_translation_mode")
+                                    .selected_text(translation.mode.name())
+                                    .show_ui(ui, |ui| {
+                                        for mode in LegendTranslationMode::ALL {
+                                            ui.selectable_value(&mut translation.mode, mode, mode.name());
+                                        }
+                                    });
+                                ui.end_row();
+                                if translation.mode == LegendTranslationMode::Custom {
+                                    ui.label("Legend Custom Format");
+                                    ui.text_edit_singleline(&mut translation.custom_format);
+                                    ui.end_row();
+                                }
+                            });
                             let mut all = graph.layers.iter().all(|l| l.legend.scope == LegendScope::Graph);
                             if ui
                                 .checkbox(&mut all, "Include data plots from all Layers when constructing legend")

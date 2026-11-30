@@ -14,8 +14,8 @@ that brief names.
   for its result before building on it.
 - Task index: 505 rows, 463 marked done. Most of the others are partly done; their leftovers are in
   the index and the briefs.
-- Greyed inventory: 64 item locations (56 menu bar, 8 context menu): 20 not planned, 15 scripting
-  (`B16`), 29 others.
+- Greyed inventory: 63 item locations (56 menu bar, 7 context menu): 20 not planned, 15 scripting
+  (`B16`), 28 others.
 - [Parity table](docs/spec/feature-parity.md): 58 done, 198 partial, 5 missing of 261 rows. Many rows
   have not been re-checked, so it understates progress.
 - Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
@@ -51,8 +51,8 @@ or stacked bars/areas.
 
 - [PLAN](docs/tasks/PLAN.md): wave order, dependencies, ownership boundaries and agent loop.
 - [Task index](docs/tasks/README.md): status and leftovers for every brief, including T58–T63.
-- [Greyed inventory](docs/tasks/greyed-items.md): **64 listed item locations** at the planning
-  baseline (56 menu bar, 0 toolbar, 8 context menu). Run `python3 tools/greyed-count.py --check`
+- [Greyed inventory](docs/tasks/greyed-items.md): **63 listed item locations** at the planning
+  baseline (56 menu bar, 0 toolbar, 7 context menu). Run `python3 tools/greyed-count.py --check`
   after changes. This is a hand-maintained inventory, not a generated audit of the Rust source.
 - [Known issues and UI walkthrough](docs/tasks/known-issues.md): preserved findings and acceptance
   cases. Specs remain the source of measured behaviour and numeric fixtures.

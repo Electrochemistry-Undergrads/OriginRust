@@ -1,7 +1,8 @@
 //! The worksheet filter (Column > Filter): a condition in the column-formula language that hides the
 //! rows for which it does not hold, without deleting them. Hidden rows stay in the data; the grid
-//! does not show them and analysis and fits leave them out. As in Origin the result is kept until
-//! the filter is applied again (Reapply Filter), so editing a cell does not change the rows shown.
+//! does not show them, and plotting and analysis skip them when Ignore Hidden Rows is on. The
+//! result is kept until the filter is applied again (Reapply Filter), so editing a cell does not
+//! change the rows shown.
 
 use crate::analysis::AnalysisError;
 use crate::column::Column;
@@ -28,6 +29,10 @@ impl RowFilter {
     pub fn passes(&self, row: usize) -> bool {
         !self.enabled || self.keep.get(row).copied().unwrap_or(true)
     }
+
+    fn hides_rows(&self) -> bool {
+        self.enabled && self.keep.iter().any(|keep| !keep)
+    }
 }
 
 impl Worksheet {
@@ -36,11 +41,23 @@ impl Worksheet {
         self.filter.as_ref().is_none_or(|f| f.passes(row))
     }
 
-    /// The numbers of a column as analysis reads them: masked cells and rows hidden by the filter
-    /// are missing values. Borrowed when nothing is left out.
+    fn analysis_filter(&self) -> Option<&RowFilter> {
+        self.filter.as_ref().filter(|_| self.view.ignore_hidden_rows)
+    }
+
+    pub(crate) fn analysis_includes_row(&self, row: usize) -> bool {
+        self.analysis_filter().is_none_or(|f| f.passes(row))
+    }
+
+    pub(crate) fn ignores_any_rows(&self) -> bool {
+        self.analysis_filter().is_some_and(RowFilter::hides_rows)
+    }
+
+    /// The numbers of a column as analysis reads them. Masked cells and ignored rows use missing
+    /// values in the original row positions. Borrowed when nothing is left out.
     pub fn values_of<'a>(&self, c: &'a Column) -> Option<Cow<'a, [f64]>> {
         let values = c.numeric_unmasked()?;
-        let Some(f) = self.filter.as_ref().filter(|f| f.enabled && f.keep.iter().any(|k| !k)) else {
+        let Some(f) = self.analysis_filter().filter(|f| f.hides_rows()) else {
             return Some(values);
         };
         let mut owned = values.into_owned();
@@ -54,13 +71,13 @@ impl Worksheet {
 
     /// The rows the grid shows among the first `rows`: all of them without an active filter.
     pub fn shown_rows(&self, rows: usize) -> Option<Vec<usize>> {
-        let f = self.filter.as_ref().filter(|f| f.enabled && f.keep.iter().any(|k| !k))?;
+        let f = self.filter.as_ref().filter(|f| f.hides_rows())?;
         Some((0..rows).filter(|r| f.passes(*r)).collect())
     }
 }
 
 impl Project {
-    /// Active worksheet filters on a plot's source columns. A row must pass all of them;
+    /// Active filters on source sheets that ignore hidden rows in plots. A row must pass all of them;
     /// repeated references to the same sheet share one filter. Masks are deliberately separate:
     /// the graph still draws a visible masked point in red.
     pub fn plot_row_filters(&self, plot: &Plot) -> Vec<&RowFilter> {
@@ -69,9 +86,8 @@ impl Project {
             .into_iter()
             .flatten()
         {
-            if let Some(filter) = self.locate(id).and_then(|(_, s, _)| s.filter.as_ref())
-                && filter.enabled
-                && filter.keep.iter().any(|keep| !keep)
+            if let Some(filter) = self.locate(id).and_then(|(_, s, _)| s.analysis_filter())
+                && filter.hides_rows()
                 && !filters.iter().any(|f| std::ptr::eq(*f, filter))
             {
                 filters.push(filter);
@@ -81,13 +97,10 @@ impl Project {
     }
 
     /// The numbers of a Y column that a plot of it shows (before any row range of the plot): rows passing the
-    /// sheet's active filter, and not masked while Hide Masked Points is on. Empty for a column without numbers.
+    /// sheet's plotting filter, and not masked while Hide Masked Points is on. Empty for a column without numbers.
     pub fn shown_values(&self, y: ColumnId) -> Vec<f64> {
         let Some(values) = self.numeric(y) else { return Vec::new() };
-        let filter = self
-            .locate(y)
-            .and_then(|(_, s, _)| s.filter.as_ref())
-            .filter(|f| f.enabled && f.keep.iter().any(|keep| !keep));
+        let filter = self.locate(y).and_then(|(_, s, _)| s.analysis_filter()).filter(|f| f.hides_rows());
         let mask = self.column(y).and_then(|c| c.active_mask()).filter(|_| self.hide_masked);
         values
             .iter()
@@ -170,6 +183,32 @@ mod tests {
     }
 
     #[test]
+    fn data_can_include_hidden_rows_while_the_grid_keeps_filtering() {
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 1000.0, 3.0, 4.0])).unwrap();
+        p.set_row_filter(book, 0, "i != 2").unwrap();
+        p.column_mut(y).unwrap().mask.insert(2);
+        p.hide_masked = true;
+        let sheet = p.workbook(book).unwrap().sheet();
+        assert!(sheet.view.ignore_hidden_rows);
+        assert_eq!(p.shown_values(y), [1.0, 4.0]);
+        assert!(sheet.values_of(sheet.column(y).unwrap()).unwrap()[1].is_nan());
+
+        p.workbook_mut(book).unwrap().sheet_mut().view.ignore_hidden_rows = false;
+        let sheet = p.workbook(book).unwrap().sheet();
+        assert_eq!(sheet.shown_rows(4), Some(vec![0, 2, 3]));
+        assert!(sheet.analysis_includes_row(1));
+        assert_eq!(p.shown_values(y), [1.0, 1000.0, 4.0]);
+        let values = sheet.values_of(sheet.column(y).unwrap()).unwrap();
+        assert_eq!(values[1], 1000.0);
+        assert!(values[2].is_nan(), "masking is independent of the worksheet filter");
+        let saved = serde_json::to_string(&sheet.view).unwrap();
+        assert!(!serde_json::from_str::<crate::sheet_view::SheetView>(&saved).unwrap().ignore_hidden_rows);
+        assert!(serde_json::from_str::<crate::sheet_view::SheetView>("{}").unwrap().ignore_hidden_rows);
+    }
+
+    #[test]
     fn plot_filters_intersect_source_sheets_and_deduplicate_shared_sources() {
         let mut p = Project::new();
         let a = p.add_workbook("first");
@@ -188,6 +227,12 @@ mod tests {
         let filters = p.plot_row_filters(&plot);
         assert_eq!(filters.len(), 2, "Y and its error share one sheet filter");
         assert_eq!((0..4).map(|r| filters.iter().all(|f| f.passes(r))).collect::<Vec<_>>(), [false, true, false, true]);
+        p.workbook_mut(a).unwrap().sheet_mut().view.ignore_hidden_rows = false;
+        let filters = p.plot_row_filters(&plot);
+        assert_eq!(filters.len(), 1);
+        assert!(filters[0].passes(0), "the Y sheet opted in to using its hidden rows");
+        assert!(!filters[0].passes(2), "the X sheet still filters its input");
+        p.workbook_mut(a).unwrap().sheet_mut().view.ignore_hidden_rows = true;
         p.workbook_mut(b).unwrap().sheet_mut().filter.as_mut().unwrap().enabled = false;
         assert_eq!(p.plot_row_filters(&plot).len(), 1);
         p.column_mut(y).unwrap().mask.insert(1);

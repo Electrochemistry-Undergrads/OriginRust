@@ -315,7 +315,7 @@ Masking marks cells as excluded from plots and analysis without deleting them. M
 ## 13. Sorting and filtering (P1)
 
 - Sort: single column, several columns, a selected block, or the whole sheet; ascending or descending; the row relationship across columns is preserved. Nested (multi-key) sort: ordered list of columns, each with its own order. X-function `wsort` (`descending`, `bycol`, `nestcols`, `order` options). [W]
-- Filter: a column-based data filter hides rows that fail a condition; types: numeric, text, date/time. Conditions are stored as small formula lists in `numFilterCondition.txt` (above average, below average, within 3-sigma band, within 95 percent interval) and `dateFilterCondition.txt` (this week, last month, quarter, specific month, weekday, hour range). Filters are re-run on demand (`wks.runfilter`). Hidden rows are still in the data; plots ignore them. [F][W]
+- Filter: a column-based data filter hides rows that fail a condition; types: numeric, text, date/time. Conditions are stored as small formula lists in `numFilterCondition.txt` (above average, below average, within 3-sigma band, within 95 percent interval) and `dateFilterCondition.txt` (this week, last month, quarter, specific month, weekday, hour range). Filters are re-run on demand (`wks.runfilter`). Hidden rows remain in the worksheet data. Plots ignore them by default. [F][W]
 - Sheet/column properties that matter for round-tripping: column width, hidden columns, frozen header, `Spreadsheet cell notation` flag (auto short names), `Data protection` on import (read-only, sort-only). [W]
 
 ### 13.1 Measured with Origin (`wsort`, task T10)
@@ -367,7 +367,7 @@ masked cells in its mask colours while masking is disabled (Origin's sheet colou
 - Edit > Insert and Delete (also the cell and row-number menus): with whole columns selected, Insert adds one new Y column before each selected column's block (as many as are selected) and Delete removes the columns; with rows or a block of cells selected, Insert adds blank cells above the selection and Delete removes the selected cells, moving the cells below, in the columns the selection covers (all columns for whole rows). Columns that recalculate from a formula are left alone. This follows how Origin documents the commands; the GUI result was not measured.
 - Column > Move Columns (To First, Left, Right, To Last) keeps the selected columns in their order; Hide Selected / Unhide All set `Column::hidden`; the grid skips hidden columns and the cursor keys jump over them. Column Width (Column Properties, characters, default 8) is `Column::width`.
 - Column > Reverse Order reverses each selected column on its own (`colreverse`). Worksheet > Sort Columns by Label orders the columns by Long Name, Units, Comments or Short Name.
-- Column > Filter (Add or Remove Filter, Enable/Disable Filter, Reapply Filter): `Worksheet::filter` holds a condition in the column-formula language and the rows that passed when it was applied. Hidden rows stay in the data; the grid shows only the rows that pass, with their own row numbers; analysis and fits read the sheet through `Worksheet::values_of`, which turns hidden rows (and masked cells) into missing values. Sorts and row inserts and deletes apply the filter again; editing a cell does not (as the spec above says, Origin re-runs a filter on demand). Presets: above average, below average, within 3 sigma of the mean, not missing. Not done: one filter per column, date/text filters, and the installed-Origin measurement of the filter itself. The old destructive Worksheet Query stays.
+- Column > Filter (Add or Remove Filter, Enable/Disable Filter, Reapply Filter): `Worksheet::filter` holds a condition in the column-formula language and the rows that passed when it was applied. The grid shows the rows that pass with their original row numbers. `Worksheet::values_of` supplies analysis and fits, representing masked cells and ignored rows as missing at their original positions. Sorts, row insertions and row deletions reapply the filter. Use Reapply Filter after editing a cell. The presets are above average, below average, within 3 sigma of the mean and not missing. One filter per column, date/text filters and installed-Origin measurement of the filter itself remain open. The destructive Worksheet Query is a separate command.
 - Worksheet > Transpose, Stack Columns, Unstack Columns, Split Columns, Reduce Rows (`reshape.rs`, one window each) write a **new sheet** of the workbook, so the source stays and one undo removes the result. Measured with `wtranspose iw:=<range>`: three columns of two rows become two columns of three rows (new column j is old row j), the columns are named A, B, ... and the label rows (long name, unit) of the first columns stay in place; Origin's default output replaces the sheet, and `ow:=<new>` makes a new sheet named after the function. Sheaf always makes a new sheet. Stack (a `Source` text column and a `Value` column), Unstack (key column and value column, one column per key), Split (pieces of n rows) and Reduce (every n rows by average, sum, minimum, maximum, median or first) are Sheaf's reading of the Origin commands; their option names could not be found by scripting, so their exact output layout was not compared.
 - Column > Set as Categorical (`Column::categorical`, a toggle) and the designations Group (G) and Subject (S) in Set As and Column Properties. Origin accepts the column type codes 7, 8 and 9 in `wks.colN.type` (set through scripting; which code is which was not read back as a name), so the codes of Group and Subject in a file are not known: the `.opj` writer stores them as unused and names them in the save warnings. Categorical columns are offered first as the key of Unstack Columns; no analysis tool reads Group or Subject yet.
 - The `.opj` writer does not store hidden columns or column widths: `Writer::finish` names them in the save warnings, so the `.sheaf` companion keeps them.
@@ -379,8 +379,9 @@ says filter-hidden rows are excluded from plotting by default and that edited da
 Reapply Filter. Sheaf now follows the stored filter for plotting as it already did for the
 worksheet and analysis. This change uses the public reference, not a new installed-Origin probe.
 
-`Project::plot_row_filters` collects active filters on a plot's X, Y and auxiliary source columns;
-when sources come from different worksheets, Sheaf requires a row to pass each source filter.
+`Project::plot_row_filters` collects active filters on a plot's X, Y and auxiliary source columns
+from worksheets whose Ignore Hidden Rows setting is on. When sources span worksheets, Sheaf
+requires a row to pass every collected filter.
 That intersection is Sheaf's explicit rule; the cross-sheet case was not measured in Origin.
 `PlotData::rows` skips hidden rows without compacting or renumbering the underlying data. Lines
 and filled areas join the remaining points, while real missing values still break them. Labels,
@@ -391,7 +392,9 @@ stacked totals and bubble/color scales do likewise. Radar polygons close to the 
 source point even when their first worksheet row is hidden. The Data Reader cannot pick or step
 to filtered rows and stays within the plot's row range.
 
-Disabling/removing a filter restores the full graph; filter edits undo/redo with the worksheet.
+Disabling or removing a filter restores its source rows to the graph. Clearing Ignore Hidden Rows
+in Worksheet Properties also restores those rows to the plot's input. These edits undo and redo
+with the worksheet.
 The same plot data feeds the graph window and image/vector figure exports. The `.opj` writer
 still warns that it cannot store worksheet filters; the `.sheaf` companion retains them. Numeric data, formula evaluation, filter
 persistence and the existing explicit Reapply behavior are unchanged. Sheaf still has one filter
@@ -729,6 +732,12 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   setting All Rows Height replaces them with the uniform measurement.
   Worksheets saved before this feature have no row sizes and use their
   existing automatic or uniform geometry.
+- **Ignore Hidden Rows on Plotting and Analysis (T59).** The setting is
+  saved per worksheet in `view.ignore_hidden_rows`. New worksheets and older
+  saved worksheets start with it checked. Clearing it includes filter-hidden
+  values in plotting, fitting and analysis. The worksheet filter controls
+  the grid and worksheet export. The setting also refreshes affected
+  automatic analysis links and marks manual links pending.
 - **Header measurements (T59).** Sparse `view.header_measurements`
   stores the worksheet's explicit column heading height and row heading
   width in grid percentages. Automatic measurements use the worksheet's

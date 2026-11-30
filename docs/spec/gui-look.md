@@ -1077,6 +1077,21 @@ The stored sizes also drive worksheet image and PDF geometry.
 Scroll remains available on an axis if a long sheet reaches the
 one-pixel minimum on that axis.
 
+**Worksheet Properties Ignore Hidden Rows on Plotting and Analysis (T59).**
+The Origin 2016 Miscellaneous tab shows the checkbox between Fit Sheet to
+Window and Resize Cells. In a synthetic worksheet, Origin 2016 started
+with the option checked. Hiding the outlier reduced the sample from
+four observations with mean 252 to three with mean 2.67. Clearing the
+option restored the four observations. Scatter autoscaling raised the
+Y-axis maximum from 4.5 to 1,250 when the outlier was included. Origin
+documents the setting for rows hidden by a data filter or Hide Rows.
+[OriginLab hidden-row reference](https://docs.originlab.com/quick-help/exclude-hidden-filter-rows/)
+
+Sheaf checks the box by default. Clear it to use the worksheet's
+filter-hidden values in plots and analyses. Each source worksheet supplies
+its own setting. The filter controls which rows the worksheet displays.
+Apply and OK save the setting as one Undo step.
+
 **Worksheet Properties Resize Cells (T59).** The Origin 2016 Miscellaneous tab
 has an expandable Resize Cells group with four optional bounds and a
 Resize Selection only checkbox. The action measures the contents of the

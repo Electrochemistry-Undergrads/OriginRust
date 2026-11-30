@@ -113,6 +113,85 @@ fn sample_size_options_resize_markers_without_moving_captions_or_changing_the_pl
 }
 
 #[test]
+fn sample_rows_use_the_plot_marker_scales_and_follow_color() {
+    use sheaf_core::graph::SymbolShape;
+
+    let (mut p, g) = project_with_template(1, Template::Scatter);
+    let y = p.graph(g).unwrap().layers[0].plots[0].y;
+    let book = p.locate(y).unwrap().0.id;
+    let z = p
+        .add_column(book, 0, Designation::Z, ColumnData::numeric(vec![9.0, 0.0, 5.0, 1.0, 2.0, 3.0, 4.0, 8.0]))
+        .unwrap();
+    let colors = p
+        .add_column(book, 0, Designation::Z, ColumnData::numeric(vec![9.0, 0.0, 5.0, 1.0, 2.0, f64::NAN, 4.0, 8.0]))
+        .unwrap();
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    let plot = &mut layer.plots[0];
+    plot.rows = Some((2, 8));
+    plot.size_from = Some(z);
+    plot.color_from = Some(colors);
+    plot.symbol.shape = SymbolShape::Square;
+    plot.symbol.interior = None;
+    plot.symbol.filled = true;
+    plot.symbol.color = Color::BLACK;
+    layer.legend.text_color_follows_plot = true;
+    layer.legend.text = Some(
+        r"Heading%(CRLF)\l(1) Default%(CRLF)\l(1,1) OutsideStart%(CRLF)\l(1,8) Last%(CRLF)\l(1,4,s:5) Sized%(CRLF)\l(1,6) MissingColor%(CRLF)\l(1,19) Absent"
+            .into(),
+    );
+
+    let actual = scene(&p, g);
+    let layer = &actual.layers[0];
+    let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+    let items = &layer.overlay[legend.items.clone()];
+    let samples: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Path { d, fill: Some(color), .. } => {
+                let (left, right) = hit::path_points(d)
+                    .into_iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (x, _)| (lo.min(x), hi.max(x)));
+                Some((*color, right - left))
+            }
+            _ => None,
+        })
+        .collect();
+    let first_fraction = 4.0 / 7.0;
+    let first_color = crate::plots::map_color(first_fraction);
+    let expected = [
+        (first_color, 2.0 + 18.0 * first_fraction),
+        (Color::RED, 20.0),
+        (Color::RED, 20.0),
+        (Color::BLUE, 5.0),
+        (Color::BLACK, 2.0 + 18.0 * 2.0 / 7.0),
+    ];
+    assert_eq!(samples.len(), expected.len());
+    for ((color, width), (want_color, want_width)) in samples.into_iter().zip(expected) {
+        assert_eq!(color, want_color);
+        assert!((width - want_width).abs() < 0.002, "{width} vs {want_width}");
+    }
+    let captions: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Text(t) => Some((t.text.trim(), t.color)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        captions,
+        [
+            ("Heading", Color::BLACK),
+            ("Default", first_color),
+            ("OutsideStart", Color::RED),
+            ("Last", Color::RED),
+            ("Sized", Color::BLUE),
+            ("MissingColor", Color::BLACK),
+            ("Absent", Color::BLACK),
+        ]
+    );
+}
+
+#[test]
 fn following_plot_color_restarts_each_row_and_tracks_the_sample_between_runs() {
     let (mut p, g) = project(3);
     let green = Color::rgb(0, 255, 0);

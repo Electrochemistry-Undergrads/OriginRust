@@ -29,7 +29,7 @@
 <text x="401.28" y="553.833" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle">A</text>
 <text x="95.217" y="280.581" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000" text-anchor="middle" transform="rotate(-90 95.217 280.581)">B</text>
 <rect x="557.623" y="86.01" width="89.1" height="46.2" fill="none" stroke="#000000" stroke-width="0.75"/>
-<path d="M586.123 109.11A4.5 4.5 0 1 0 595.123 109.11A4.5 4.5 0 1 0 586.123 109.11Z" fill="none" stroke="#000000" stroke-width="0.5"/>
+<path d="M589.623 109.11A1 1 0 1 0 591.623 109.11A1 1 0 1 0 589.623 109.11Z" fill="none" stroke="#000000" stroke-width="0.5"/>
 <text x="625.823" y="114.72" font-family="'Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans', sans-serif" font-size="22" fill="#000000">B</text>
 </g>
 </g>

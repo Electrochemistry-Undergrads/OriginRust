@@ -1,61 +1,51 @@
 # Handoff
 
-Last updated: 2026-11-15. Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
+Last updated: 2026-11-30. Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
 [the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
-that brief names. This update finishes the paused cloud session's planning work; it does not
-implement T58–T63 or claim a fresh comparison with Origin.
+that brief names.
 
-## Current priorities
+## State on 2026-11-30
 
-1. **Basic formatting:** graph text and its Format toolbar (**T58**), then worksheet cells
-   (**T59**). Bold, italic, underline, scripts, Greek, font, size and colour must be usable without
-   manually writing escape codes.
-2. **Stacked figures and layers:** merge existing graphs and arrange their layers (**T60**), add
-   layers/insets and three/four Y axes (**T61**), then remaining stack/offset commands (**T62**).
-3. **Existing-feature wire-ups:** **T63**, claimed by group, can proceed beside those priorities
-   when its files do not overlap. Then follow waves 4–9 of the plan.
+- The agents were paused on 2026-11-30 and then resumed. At the pause the lead merged the committed
+  branches for T122 (typed conditional format ranges), T187 (Categories row labels), T58 (legend line
+  sample sizing), T72 (axis title offsets) and T435 (mirrored columns) into `main` (`7eda1bcd`).
+  Those branches had passed focused checks only (T435 was an older branch from 2026-11-24). The full
+  format, strict Clippy, Nextest and doc-test run on that commit happens in the push; check the board
+  for its result before building on it.
+- Task index: 505 rows, 463 marked done. Most of the others are partly done; their leftovers are in
+  the index and the briefs.
+- Greyed inventory: 64 item locations (56 menu bar, 8 context menu): 20 not planned, 15 scripting
+  (`B16`), 29 others.
+- [Parity table](docs/spec/feature-parity.md): 58 done, 198 partial, 5 missing of 261 rows. Many rows
+  have not been re-checked, so it understates progress.
+- Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
+  on Linux, open). Give the Linux brief the next free number when claiming it.
+
+## What is left
+
+1. **Large partly done areas:** graph text and its Format toolbar (**T58**), worksheet cell
+   formatting (**T59**), Merge Graph Windows (**T60**), layers and multiple Y axes (**T61**), and the
+   worksheet, import and export leftovers listed in the task index.
+2. **Linux desktop app:** [T526](docs/tasks/T526-linux-desktop-app.md), open.
+3. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
+4. **Measure the "unmeasured" features:** 53 briefs and 33 parity rows mention "unmeasured" (some may
+   be old notes). Use `tools/origin-ref/` (the install lives in `D:\OriginLab\Origin2016`;
+   `C:\Program Files\OriginLab\Origin2016` is a junction to it). Origin cannot script these, so use
+   screenshots (`origin-screenshot.ps1`) or skip them: Compare Datasets, Simulate Curve, masking from
+   a script, the error-bar source dialog, spline and axis-break positions. Measured on 2026-11-20 and
+   not yet a fixture: masked rows are left out of `stats` (n 5 of 6, sum 82), a formula that reads a
+   masked cell gives a missing result, and `rowstats` of an all-empty row leaves every field blank.
+5. **Newer Origin features:** [origin-2026-2027-gaps.md](docs/tasks/origin-2026-2027-gaps.md).
+6. **A person clicking through the desktop app** (see the roadmap).
+
+The four differences from Origin found on 2026-11-20 are closed (T261 Tukey: Sheaf keeps the exact
+values; T262 and T367 date parts and missing dates; T263 probit increment).
+
+**Waiting for the owner:** the 20 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
+(Office linking, online help, menu sets, Fit Layer to Graph) stay grey until asked for.
 
 Do not rebuild working stacked lines/waterfall, Double-Y, column-based 2/4/9-panel or Stack plots,
-or stacked bars/areas. The gap is editing/combining finished graphs and the remaining controls.
-T58 owns the shared Format toolbar dispatch; T59 adds the worksheet target after that lands.
-T60 owns arranging/merging layers; T61 owns adding/deleting them. Coordinate edits to shared files.
-
-## Next candidates (added 2026-11-20, after the T58–T63 waves landed)
-
-Not yet claimed. Pick one, write its brief with the next free `T` number, claim it as usual.
-
-**A. Differences from Origin found by running both on 2026-11-20** (evidence is in the local folder
-`re-workspace/scratch/origin-diff/<area>/REPORT.md`; copy the numbers into a fixture when fixing):
-1. **Done (T261): Origin is the inaccurate one; Sheaf keeps the exact values.** **Tukey p-values and interval ends** (`ptukey`, `qtukey` in `crates/calc/src/anova.rs`). One-way
-   ANOVA, groups of 6, 7 and 5, pair G3 - G2: Origin p = 3.6693e-5, Sheaf 3.6787e-5 (0.26% off); the
-   differences, SEs and q agree to 14 digits, so only the studentized-range tail is off. Two-way
-   ANOVA (unbalanced 2x3) table matches to 1e-11 but its Tukey p-values are off by up to 3.4% on a p
-   near 1e-6. Fix to within 1e-9 if the algorithm allows and record the accuracy reached.
-2. **Done (T262; bounds re-checked by T367).** **Date parts of numbers with no date** (`civil_of` in `crates/expr/src/funcs.rs`): for -0.25 and
-   0.999 Origin's `year`, `month`, `day` and `weekday` return -1; Sheaf returns 4713 BC dates. Find
-   Origin's lower bound with more probes first.
-3. **Done (T262, on a worksheet column).** **Missing input to date functions**: LabTalk returns -1 for `hour`, `minute`, `second` and the date
-   parts of an empty cell; Sheaf gives a missing value. Confirm on a worksheet column (not only scalar
-   LabTalk) before changing.
-4. **Done (T263): Origin ignores the increment on a probit axis (pictures with inc 3, 1, 2 are the same).** **Probit axis increment** (`auto_range` in `crates/core/src/scales.rs`): Origin's `layer.y.inc` is 3
-   on two inputs, Sheaf returns 1.0. The spec says "1 sd"; check the unit on a visible probit axis first.
-
-**B. Measure the "unmeasured" features.** 52 briefs and 32 parity rows say unmeasured (built from
-Origin's documentation, Origin not run). Origin now runs from `tools/origin-ref/` (the install lives
-in `D:\OriginLab\Origin2016`; `C:\Program Files\OriginLab\Origin2016` is a junction to it and the COM
-server was registered again on 2026-11-20). Origin cannot script these, so use screenshots
-(`origin-screenshot.ps1`) or skip them: Compare Datasets, Simulate Curve, masking from a script,
-the error-bar source dialog, spline and axis-break positions. Measured on 2026-11-20 and not yet a
-fixture: masked rows are left out of `stats` (n 5 of 6, sum 82), a formula that reads a masked
-cell gives a missing result, and `rowstats` of an all-empty row leaves every field blank (n too).
-
-**C. Origin 2026, 2026b and 2027 features** that are not in Sheaf yet are in
-[origin-2026-2027-gaps.md](docs/tasks/origin-2026-2027-gaps.md); the 2026-11-20 additions (Run,
-Pareto, Stem-and-Leaf and Grouped Histogram charts, `NumExtract()`/`NumBreak()`, Distribution Overview
-and life-data analysis, the 2027 sheet-activation item) are at the end of that file.
-
-**D. Waiting for the owner:** the 20 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
-(Office linking, online help, menu sets, Fit Layer to Graph) stay grey until asked for.
+or stacked bars/areas.
 
 ## Where the detail lives
 
@@ -77,29 +67,27 @@ and life-data analysis, the 2027 sheet-activation item) are at the end of that f
   answer. Clean-room: copy behaviour and layout, never code, icons, help text or files.
 - **Subagents:** Claude sessions use Sonnet for building, research and reviews, and Haiku for tests
   and output checks. **Codex sessions use Terra instead of Sonnet and Luna instead of Haiku.**
-- **Codex GitHub monitor:** keep a dedicated Luna subagent checking GitHub periodically while work
-  is in flight. Watch remote `main`, branches and task claims for another session taking or
-  overlapping the task; reconcile new work before merging and never overwrite another session's work.
+- **Watch for overlap:** while work is in flight, check the board and local `main` for another
+  session taking or overlapping the task; reconcile new work before merging and never overwrite
+  another session's work.
 - **Codex continuous work:** the owner requested an ongoing queue: finish, review, verify and
-  merge/push one suitable task, then find and claim another. Do not stop merely because one task
-  is complete. Refresh GitHub and the handoff before selecting the next task; respect active claims.
+  merge into local `main` one suitable task, then find and claim another. Do not stop merely because one task
+  is complete. Refresh the board and the handoff before selecting the next task; respect active claims.
 - **No co-author line:** never add `Co-Authored-By: Claude ...` or "Generated with Claude Code" to
   commits or PRs; say so in every subagent prompt. (History was rewritten on 2026-11-12 to remove
   them; branches older than that must be rebased onto `main`, matching commits by tree.)
 - **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (private). Nothing on the
   owner's personal account.
-- **Two or more sessions** often share this repo. Pull the latest changes and inspect branches,
-  worktrees and claims before choosing work. Publish the task claim in this file on `main` (push it)
-  and in `re-workspace/scratch/peer-notes.md` (local only, read its last 40 lines on start), so other
-  computers can see the split. Merge to `main` one branch at a time, after `git fetch`.
+- **Two or more sessions** share this repo on one computer. Inspect branches, worktrees, claims and
+  the last 40 lines of `re-workspace/scratch/peer-notes.md` (local only) before choosing work. Merge
+  to local `main` one branch at a time, holding the `merge` lock (`re-workspace/scratch/board.ps1`).
   See LESSONS "Two sessions on one repository need a written split".
-- **Claim before you start, and put the claim on `main`:** before touching any code, docs or
-  spec for a task, add a claim line (task, branch, worktree, session, date) to this file and to
-  `re-workspace/scratch/peer-notes.md`, **commit the claim and push it to `main` first** (a docs-only
-  commit; `git fetch` and rebase right before the push), and only then begin. Other agents and other
-  computers only see work that is on `main`; a claim that exists only in your worktree or in the
-  local peer notes does not count. If someone else's claim already covers the task, pick another.
-  When the work is finished and merged to `main`, release or update the claim in the same push.
+- **Agents do not push or open pull requests** (owner, 2026-11-18; replaces the earlier rule to push
+  claims and finished work). Post claims and releases on the local board. A scheduled task tests
+  local `main` and pushes it daily at 20:30, or when the owner asks.
+- **Claim before you start:** add a claim (task, branch, worktree, session, date) to
+  `re-workspace/scratch/peer-notes.md` before touching code, docs or spec. If someone else's claim
+  already covers the task, pick another. Release it when the work is merged into local `main`.
 - **Inactive task claims:** If a task has had no edits for at least 48 consecutive hours,
   another agent may take ownership. Check the task brief, its branch and worktree when
   available, and the latest peer notes for evidence of newer work. Record the takeover in
@@ -991,19 +979,14 @@ is released; other sessions' claims are preserved.
 
 ## In flight (check for recent edits before claiming)
 
-| Branch | Owner session | What | State |
-|---|---|---|---|
-| `codex/t97-worksheet-image-formats` | Codex Windows, layer-visibility | T97 remaining worksheet image-export formats/reference audit and first bounded slice | claimed 2026-11-17; sequential OWN CLEAN `.claude/worktrees/codex-layer-hidden-axes` + exclusive `target/wt-layer-hidden-axes` after T127 public/all actors and CI terminal. Official expWks docs first, then existing T97 brief/spec/export code; exact formats/backend/API/limits/source boundaries public before Rust. Provisional existing private sheet-image export dialog/helper and existing supported plot image-export facade, own UI/export regressions/registry and workbook13k/T97/index/HANDOFF metadata. Prefer existing backend wire-ups, documentation-only narrowing allowed. Observed raw cells outside Begin/End in worksheet image export are audited separately; no unscoped range fix. No Core/new model/project IO/schema, Grid/cells/row layout/fonts/T59 default families/T58/clipboard/formulas/reserved tasks, analysis/stats/fitting/T128, graph_view/T24/gadgets/layers/T60/T61/MCP or ROOT pending overlap. No Native COM retry/repair or product hold; preserve all other claims. EXACT refinement BEFORE Rust: NEW plot/sheet/image_formats.rs public sheet_image_bytes(sheet, ext, dpi) facade plus its own tests; sheet.rs only child-module/re-export declarations, plot/lib.rs only facade re-export. Routes existing PNG/PDF/SVG functions unchanged, and existing raster encoders for JPG/JPEG, TIF/TIFF, BMP, GIF, TGA, PCX and flattened RGB PSD using RasterOptions defaults (JPEG90/TIFF LZW), existing 400M-pixel cap and applicable format-side guards before allocation. No codec/scene/layout/font/render-engine changes. App::export_worksheet_image only matching native save-filter additions/comment; app::write_worksheet_image only extension/default/error routing to facade. NEW own wks_image_formats App tests/registry; old wks_image unsupported-extension assertion only BMP->WMF. Workbook13k/T97/index/HANDOFF metadata. PNG default300dpi/name/folder and existing layout/labels/styles/raw-range behavior unchanged. AI/CGM/DXF/EMF/EPS/WMF, new depth/compression/quality/size controls, batch sheets and overwrite policy remain outside. Existing 2016 expWks list and current primary docs support these formats; codec defaults/limits are Sheaf policy, no new Native parity or COM retry. Unknown format and render errors must not overwrite an existing target. Tests decode supported codecs/dimensions and verify fallback/case aliases/errors; independently decode actual saved artifacts and inspect native chooser/export pixels in owned app. |
-| `codex/t60-merge-preview` | Codex Windows | T60 remaining Merge Graph Windows preview; official documentation first, live COM currently unavailable | claimed 2026-11-16; sequential OWN CLEAN `.claude/worktrees/codex-t13-skip-points` + `target/wt-t13-skip-points` after publicc2563a83/fmt/strict FULL4360/current desktop/all actors and CI terminal. Bounded existing merge_graphs dialog plus NEW private preview helper, own UI regressions/registry, graphing15.7/T60/HANDOFF/index/parity docs as needed. Draft preview on a cloned project through existing core merge/render APIs; no real-project edit or new model/renderer/IO/CLI/MCP fields. Refined before Rust: ONLY dialogs/merge_graphs.rs plus NEW dialogs/merge_graphs/preview.rs, NEW app/ui_tests/merge_preview.rs and registry, graphing15.7c/T60/index/parity/HANDOFF docs. Official FAQ139 supports Preview and Auto Preview; initial Auto OFF and geometry are explicit Sheaf policies. Right-side bounded actual page raster, manual Preview/cached Auto updates; options/revision/generation/folder-validity changes clear old image, errors replace it. Clone then existing merge/render only; original IDs/history/dirty/redo unchanged until existing OK. Unsupported controls stay disabled. No T61 AddDialog/HideOthers, T59 families/T58/fonts/toolbar, graph_view/actions/shape-resize/gadgets, T119/T120/other plots/formula-parameter or reserved tasks/ROOT pending overlap. No product hold or live Native parity claim; no COM/registry/installation retries or repair. |
-| `codex/t61-add-layer-dialog` | Codex Windows | T61 remaining Add Layer > Open Dialog...; official Origin contract first, live COM currently unavailable | claimed 2026-11-16; sequential OWN CLEAN `.claude/worktrees/codex-formula-parameter-labels` + `target/wt-formula-parameter-labels` after publice3feca34/FULL4360/current desktop/all actors and shippingCI terminal. Refined before Rust: NEW dialogs/add_layer.rs; dialogs/mod.rs; actions.rs NEW AddLayerDialog variant only; menus.rs NEWCmd/dispatch/new_layer_menu OpenDialog only; app.rs new field/init/Action hook/dialog loop/modal guard/startup add-layer, calling existing read-only add_layer helper and optionally restoring parent activation. Nine existing preset kinds plus Activate New Layer; User Defined/Auto Offset/custom axes/formulas disabled. New own UI tests/registry, graphing21/T61/greyed inventory/HANDOFF metadata. Captured graph/parent +generation/revision guard; no current-live Native parity claim. Existing Project layer-add helpers/model/history/stale paths only, no new Core/model/renderer/IO/CLI/MCP fields. Exclude GraphOp::HideOtherLayers/visibility flags/menuchecks and other T61 owner scope; exclude merge_graphs/viewport/folders and other T60 owner scope. No graph_view/actions shape geometry/resize/T24/gadgets, T58 toolbar/editor/palette/aliases, worksheet/T59 default fonts/families, T119/function graph/T120 conditional heatmap/other plots, stats/fitting/import/clipboard/Excel/autosave/reserved tasks/formula-parameter modules or ROOT pending. Native/primary-docs only narrowing allowed if unsupported/already complete; no COM/registry/installation retries or repair. Public claim before brief/spec/Graphify/source. Own DISTINCT FIXED final integration window 2026-11-16 21:10-21:40 CST, no hold before21:10, release on publication/failure/deadline without extension. Prior20:45-21:15 RGB window released early20:52; readyT119/T61/T60 may publish in gap. |
-| `codex/t59-label-default-families` | Codex Windows | T59 Long Name/Units/Comments default font families; documented Font control contract after bounded Native attempts; live COM now refuses activation | claimed 2026-11-16; sequential reuse OWN CLEAN `.claude/worktrees/codex-t01-error-bars-dialog` + `target/wt-t01-error-bars-dialog` after publicf31c218a/FULL4302/current desktop+reader PASS/all own actors+shippingCI terminal. Optional family fields in existing sheet_fonts +label fallback/private worksheet_fonts dialog under the official Format-tab family-control contract; own regressions/effective XLSX/GUI3/workbook13b/T59 metadata as required. Preserve published point-size fields/file compatibility and Data behavior. Bulk/Standard/header/formula/parameter-specific mutators stay disabled. No formula/parameter text/evaluation/insertion/substitution or reserved modules, category colors/text controls/sticky heights/T27, graph/T58/toolbar/palettes/render/fonts/T60/T61/layer_management, stats/gadgets/plots/fitting/MCP/import/clipboard or ROOT pending paths. Native2016 category Font controls were observed; applied family attempts are excluded and fresh COM fails REGDB_E_CLASSNOTREG before process creation. Existing sparse future-column/manual-label/Automatic policies remain explicit Sheaf choices, not measured family parity. Current official Format-tab documentation supports category family selection; preserve exact prior point-size fields. No registry or installation changes. Public claim before Graphify/source/spec/Native. Fixed final product integration window 2026-11-16 19:45-20:10 CST, release on publication/failure/deadline without extension. No hold before19:45; ready T60 viewport and T61 may publish first. |
-| `t22-origin` | Claude Windows, "axis-breaks" | T22 leftovers, docs only: Origin 2016 measurements of Intersect (output order, touching points, coincident stretches, shared vertices) and Polygon Area with fewer than three points (analysis-curve-math Unmeasured 7, 10) | claimed 2026-11-16; spec text only, no code (no free build folder, 12 GB disk); no other sessions' scopes |
-| `shape-resize` | Codex macOS, continuous-mac | T24 selected drawn-shape endpoint/corner resize handles; app graph_view/actions/shape edits, interaction safety and focused tests | claimed 2026-11-15; worktree `.claude/worktrees/shape-resize`; no clipboard, slope-tool behavior, file-format/model changes or other sessions’ scope |
-| `stats-origin` | Claude Windows, "t14-origin-checks" | T14 item 6: Origin measurements of cross tabulation and Dunnett (statistics.md 15.3), distribution fit, probability and Q-Q plots (16.4); calc crosstab/dunnett/distfit, core analysis/dist.rs and the crosstab/ANOVA runners, their option dialogs, Origin fixtures | claimed 2026-11-14 night; continues 318653a1's scratch/stats-origin probes; no vartest, stats-multi, print, recovery, MCP attach, Go To, symbol gaps or other sessions' scope |
-| `greyed-2-abdehik` | Claude macOS, "mac-multipdf" | T63 groups A (toolbar plot buttons), B (step/spline templates), D (Open Excel: reassign to B14), E (Graph as Image / Multi-Page PDF with no graph active), H (Row Numbers/Uniform/Normal fills), I (X/Y Axis Tick Labels), K (column-header Frequency Count) | claimed 2026-11-15; only these groups' dispatch/state/tests in menus.rs and toolbar.rs (not the Format bar, T58), greyed-items.md; no G (shape ordering), J (layer contents, T60/T61) or other sessions' scopes |
-| `hist-prob` | Claude Windows, session fe4b37eb | B4 slice as new brief T85: Plot > Statistics > Histogram + Probabilities (histogram with the cumulative probability curve on a right axis); Origin 2016 measurements, core template/plot, menu, CLI, tests | claimed 2026-11-16; reuses own `.claude/worktrees/merge-graphs` + `target/wt-merge-graphs`; no other B4 plots (T83 interval/Pareto is done) or other sessions' scopes |
-| `gadgets-1` | Claude Windows, "continue all tasks" | B9 slice 1 as new brief T101: Gadgets > Statistics, Quick Fit, Differentiate, Interpolate, Vertical Cursor on the Integrate gadget's ROI framework; new app gadget modules, small graph_view.rs hooks, Gadgets menu | claimed 2026-11-16; no other gadgets, shape-resize, T58/T59, multi-Y legends |
-| `worktree-agent-a79f85b1afb5f0034` | `originrust-3a` | Matrices, heat maps, contour plots, `sheaf matrix` CLI (`7994c3b`..`8c21175`, 48 files, 10k lines) | 4 commits, local only, based on `148e9b1`, not merged; session offline since 2026-11-12 19:00 |
+Live claims are on the local board (`re-workspace/scratch/peer-notes.md`). The claims once listed
+here dated from 2026-11-12 to 2026-11-17 and are inactive under the 48-hour rule. Some of their
+branches or worktrees still hold unmerged commits or uncommitted edits on this computer (for
+example `excel-io`, `graph-p0`, `hist-prob`, `so-crosstab`, `so-dist`, `so-dunnett`,
+`stats-origin`, `autosave`, `root-pending-wip`, `codex/t60-merge-preview`, and the
+`axis-scales`, `codex-formula-parameter-labels`, `codex-layer-hidden-axes`, `level-crossing` and
+`stats-more2` worktrees), plus 11 stashes. Much of it may be replaced by later work: compare with
+`main` before reusing any, and do not delete it without asking the owner.
 
 ## Verification and completion
 

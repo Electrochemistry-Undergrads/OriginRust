@@ -4435,8 +4435,8 @@ selection behaviour follows Origin's convention for Object Edit buttons.
 
 Origin 2016's Graph > Add Straight Line (`addline`; probes `tools/origin-ref/addline-*.lines.txt`):
 Type Vertical (default) or Horizontal, At Value (0), Color (black), Style (Solid, Dash, Dot, Dash
-Dot, Dash Dot Dot, Short Dash, Short Dot, Short Dash Dot), Label Display Format (auto: the axis'
-tick label format; ".2" gives two decimals), Label Location Top (default), Bottom, Left or Right,
+Dot, Dash Dot Dot, Short Dash, Short Dot, Short Dash Dot), Label Display Format (automatic;
+".2" gives two decimals), Label Location Top (default), Bottom, Left or Right,
 Selectable and Moveable (on), Name. It makes the line (`vline`, `vline1`, ..., `hline`, ... or the
 name) and its label (`<name>Text`), 0.5 pt wide, attached to the layer's scales; a vertical line
 runs from the Y axis' from to its to at X = value, and these ends stay where they were after a
@@ -4444,6 +4444,17 @@ rescale. The label is the value, in the line's colour and the layer's text size,
 the axis span from the line: a vertical line's Top label above the frame, Bottom below it, Left and
 Right beside the line half-way up; a horizontal line's Top label above the line at the middle of
 the X range, Bottom below it, Left and Right outside the frame's edges at the line's Y.
+
+**Automatic label precision (Origin 2016, 2026-11-29).** In the same graph's EMF
+exports, X = 2.345678 and Y = 3.456789 read as 2.34568 and 3.45679 with major
+steps of (2, 5) and (0.25, 0.5). Setting the axes to three and four decimal
+places gave the same labels. Decimal labels use up to five places after the
+decimal point for magnitudes from 0.001 through 1,000,000, with trailing zeros
+trimmed. Nonzero values outside that range use six significant digits in E
+notation. With the axis tick labels set to Scientific, the line label uses
+six significant digits in power-of-ten notation. Exact powers display as
+the power alone. A separate .2 format on the line gives
+two fixed decimals. [OriginLab addline reference](https://docs.originlab.com/x-function/ref/addline/)
 
 **Sheaf** (`sheaf_core::straight_line::StraightLine` in `Layer::straight_lines`; drawn by
 `plot/src/straight_line.rs`): the same options and names, label placement and formats (the 5 % is

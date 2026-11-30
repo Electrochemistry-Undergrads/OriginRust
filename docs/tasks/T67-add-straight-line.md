@@ -2,8 +2,9 @@
 
 **Status:** Add Straight Line shipped 2026-11-15. Moveable dragging followed
 on 2026-11-28, using OriginLab's documented Selectable and Moveable controls.
-The value updates on release in one Undo step. The automatic label format's
-rounding relative to the tick step remains open. [Graphing 17.7](../spec/graphing.md#177-straight-lines-t67-measured-2026-11-15)
+The value updates on release in one Undo step. Automatic label precision followed
+on 2026-11-29, based on Origin 2016 exports with integer and fractional tick steps.
+[Graphing 17.7](../spec/graphing.md#177-straight-lines-t67-measured-2026-11-15)
 **Size:** M. **Priority:** wave 4 (B3). **Spec:** [graphing](../spec/graphing.md), new section
 "Straight lines" next to slope annotations (17.6). **Inventory:** Graph > Add Straight Line... (1).
 
@@ -18,7 +19,7 @@ project, drawn in every export, selectable and deletable.
 
 - Options (X-Function interface, our wording): Type Vertical (default) or Horizontal; At Value (0);
   Color (black); Style Solid (default), Dash, Dot, Dash Dot, Dash Dot Dot, Short Dash, Short Dot,
-  Short Dash Dot; Label Display Format (auto = the axis' tick label format; ".2" gave two decimals);
+  Short Dash Dot; Label Display Format (automatic precision, or ".2" for two fixed decimals);
   Label Location Top (default), Bottom, Left, Right; Selectable and Moveable (both on); Name.
 - It makes two objects in the layer: the line, named `vline`, `vline1`, `vline2`, ... (`hline`, ...
   for horizontal; or the given name) and its label `<name>Text`. Line width 0.5 pt, attached to the
@@ -26,7 +27,7 @@ project, drawn in every export, selectable and deletable.
 - A vertical line runs from the Y axis' "from" to its "to" at X = value; a horizontal one from X
   "from" to "to". These ends are fixed when the line is made: after `layer.y.to = 200` the vertical
   line still ended at 125.
-- The label's text is the value in the axis' format (`$(vline.x, x)`), in the line's colour, the
+- The label uses an axis-format substitution (`$(vline.x, x)`), in the line's colour, the
   layer's default text size (22 pt on the stock template), not rotated. Its centre sits 5 % of the
   axis span from the line: vertical Top above the frame (y = to + 5 % of the Y span) and Bottom
   below it, Left/Right beside the line half-way up; horizontal Top above the line at the middle of

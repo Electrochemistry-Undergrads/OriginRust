@@ -157,6 +157,7 @@ pub fn place_workbook_with(
                     exclude_from_plotting: dest.sheets[t.sheet].exclude_from_plotting,
                     tab_label: dest.sheets[t.sheet].tab_label,
                     view: dest.sheets[t.sheet].view,
+                    row_sizes: new.row_sizes,
                     columns,
                     filter: None,
                     frozen: Default::default(),

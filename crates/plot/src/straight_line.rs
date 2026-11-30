@@ -13,8 +13,7 @@ use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
-use crate::ticks::{ResolvedAxis, decimal, linear_labels, scientific};
-use sheaf_calc::trend::sig_str;
+use crate::ticks::{ResolvedAxis, decimal, linear_labels};
 use sheaf_core::Project;
 use sheaf_core::graph::{Axis, Font, Layer, LineStyle, ScaleKind, TickFormat};
 use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
@@ -22,32 +21,52 @@ use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
 /// Distance from the line to the label's centre, as a fraction of the frame's width or height.
 const LABEL_GAP: f64 = 0.05;
 
-/// The label text: the value in the line's own fixed format, or in the axis' tick label format.
-pub(crate) fn value_text(line: &StraightLine, axis: &Axis, r: &ResolvedAxis) -> String {
-    let v = line.value;
+/// The line's explicit format takes precedence over the axis display type.
+pub(crate) fn value_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAxis) -> String {
+    let value = line.value;
     if let Some(d) = line.fixed_decimals() {
-        return decimal(v, d);
+        return decimal(value, d);
     }
-    match r.scale {
-        ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2 => match axis.tick_format {
-            TickFormat::Scientific(_) => scientific(v, None),
-            TickFormat::Decimal(d) => decimal(v, usize::from(d.min(15))),
-            _ => sig_str(v, 6),
-        },
-        _ => {
-            let mut step = if r.step.is_finite() && r.step != 0.0 { r.step.abs() } else { 1.0 };
-            // The automatic format follows the tick step, but must not round the value itself away:
-            // 1.5 on an axis with a step of 1 still reads 1.5.
-            if axis.tick_format == TickFormat::Auto
-                && let Some(d) = (0..=6).find(|d| {
-                    let f = 10f64.powi(*d);
-                    ((v * f).round() / f - v).abs() <= 1e-9 * v.abs().max(1e-300)
-                })
-            {
-                step = step.min(10f64.powi(-d));
-            }
-            linear_labels(axis, &[v], step).into_iter().next().unwrap_or_default()
-        }
+    let logarithmic = matches!(resolved.scale, ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2);
+    if !logarithmic && matches!(axis.tick_format, TickFormat::DateTime(_)) {
+        let step = resolved.step.abs();
+        let step = if step.is_finite() && step > 0.0 { step } else { 1.0 };
+        return linear_labels(axis, &[value], step).into_iter().next().unwrap_or_default();
+    }
+    let divisor = axis.tick_label_divisor;
+    let display_value = if !logarithmic && divisor.is_finite() && divisor != 0.0 { value / divisor } else { value };
+    automatic_number(display_value, matches!(axis.tick_format, TickFormat::Scientific(_)))
+}
+
+/// Origin 2016 uses five decimal places in the ordinary decimal range, regardless of tick
+/// precision. The scientific display types use six significant digits.
+fn automatic_number(value: f64, powers: bool) -> String {
+    if !value.is_finite() {
+        return "NaN".into();
+    }
+    if value == 0.0 {
+        return "0".into();
+    }
+    let magnitude = value.abs();
+    if !powers && (0.001..=1e6).contains(&magnitude) {
+        let rounded = (value * 100_000.0).round() / 100_000.0;
+        return decimal(rounded, 5).trim_end_matches('0').trim_end_matches('.').to_owned();
+    }
+
+    let notation = format!("{magnitude:.5E}");
+    let (mantissa, exponent) = notation.split_once('E').expect("finite exponential notation has an exponent");
+    let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
+    let sign = if value.is_sign_negative() { "−" } else { "" };
+    if powers {
+        let coefficient = if mantissa == "1" && format!("1E{exponent}").parse::<f64>() == Ok(magnitude) {
+            String::new()
+        } else {
+            format!("{mantissa}×")
+        };
+        let exponent = exponent.replace('-', "−");
+        format!("{sign}{coefficient}10\\+({exponent})")
+    } else {
+        format!("{sign}{mantissa}E{exponent}")
     }
 }
 

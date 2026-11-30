@@ -2611,7 +2611,10 @@ impl SheafApp {
                     Err(e) => self.message = Some(("Could not read the template".to_string(), e.to_string())),
                 }
             }
-            Action::FitOrganizer => self.fit_organizer = Some(Default::default()),
+            Action::FitOrganizer => {
+                self.fit_organizer =
+                    Some(crate::dialogs::fit_organizer::FitOrganizer::new(self.startup.fit_functions_dir.as_deref()));
+            }
             Action::FilterManager => {
                 self.filter_manager =
                     Some(crate::dialogs::filter_manager::FilterManager::new(self.startup.themes_dir.clone()));

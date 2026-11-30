@@ -563,8 +563,8 @@ References, Function Type Built-in, Function Model Explicit, Independent Variabl
 y, Parameter Names y0,xc,w,A, Function Form Expression, Function `y=y0 + (A/(w*sqrt(PI/2)))*exp(-2*((x-xc)/w)^2)`,
 Peak Function ticked, Parameter Settings; below, Equation (the typeset formula), Sample Curve and Hints tabs.
 
-Sheaf's organizer (`dialogs/fit_organizer.rs`) is read-only over the built-in library
-(`sheaf_core::fitting::builtin_functions`): the library's categories and functions in a tree; for a function
+Sheaf's organizer (`dialogs/fit_organizer.rs`) shows the built-in library
+(`sheaf_core::fitting::builtin_functions`) in a category tree. The definition panel shows
 Function Name, Category, Function Type Built-in, Function Model Explicit, Independent and Dependent
 Variables, Parameter Names, Function Form Expression, Function (the formula, or "computed by Sheaf" for the
 two the library computes in code), Peak Function (its category is Peak Functions) and Derived Parameters.
@@ -576,8 +576,14 @@ shows a static illustration of the built-in function's shape in its lower previe
 [OriginLab's Fitting Function Organizer guide](https://docs.originlab.com/origin-help/fitfunc-organizer/),
 [OriginLab's sample curve image FAQ](https://docs.originlab.com/quick-help/addsampleequationimage-for-udf/).
 
-File Name, Brief Description, References, the typeset Equation, Hints, Parameter Settings and
-New / Save of user functions in the Organizer remain open.
+**User Defined** appears below the built-in categories when the Organizer finds readable
+`.FDF` definitions in the profile's `fitfunc` folder, the same folder used by Fitting
+Function Builder. Select a file to see its name, path, description, independent and dependent
+variables, parameter names, expression and derived parameters. A definition whose expression
+cannot be translated shows the parser's reason. [OriginLab's fitting functions guide](https://docs.originlab.com/origin-help/fitfunc-organizer-builder/)
+
+Editing and saving user functions from the Organizer, the typeset Equation, Hints, References
+and Parameter Settings remain open.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

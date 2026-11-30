@@ -1,9 +1,10 @@
 # T105: Fitting Function Organizer
 
 **Status:** Built-in function browsing shipped 2026-11-16 (Claude Windows "t30-origin",
-fitting.md "Fitting Function Organizer"). Sample Curve added 2026-11-29. It previews the
-selected built-in with the existing Simulate Curve defaults. Organizer New / Save and
-the typeset equation remain open.
+fitting.md "Fitting Function Organizer"). Sample Curve and browsing saved user definitions
+added 2026-11-29. The preview uses the built-in model's Simulate Curve defaults. The User
+Defined category browses the Builder's profile folder. Organizer New / Save and the typeset
+equation remain open.
 **Size:** S. **Source:** greyed inventory package B13 (Tools > Fitting Function Organizer... (F9)).
 **Spec:** `docs/spec/fitting.md` (a new section).
 

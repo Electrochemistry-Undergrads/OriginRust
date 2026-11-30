@@ -1,5 +1,5 @@
-//! Tools > Fitting Function Organizer (F9, T105): the built-in fit functions by category, read-only, as
-//! Origin 2016's organizer shows its library (measured 2026-11-16: a tree of categories and functions; for
+//! Tools > Fitting Function Organizer (F9, T105): a read-only view of built-in and saved fit functions.
+//! Origin 2016 shows its library (measured 2026-11-16: a tree of categories and functions; for
 //! a function Function Name, File Name, Brief Description, References, Function Type Built-in, Function
 //! Model Explicit, Independent Variables x, Dependent Variables y, Parameter Names, Function Form
 //! Expression, Function, Peak Function; Equation, Sample Curve and Hints tabs). Rules in
@@ -8,13 +8,27 @@
 use super::fit::{Series, draw_xy};
 use eframe::egui::{self, RichText};
 use sheaf_core::fitting::FunctionInfo;
+use sheaf_fit::fdf::{FdfFunction, parse_fdf};
 use sheaf_fit::{library, simulate};
+use std::path::{Path, PathBuf};
 
 pub struct FitOrganizer {
     functions: Vec<FunctionInfo>,
-    pub selected: Option<String>,
+    user_functions: Vec<UserFunction>,
+    selected: Option<Selection>,
     show_sample: bool,
     sample: Option<SampleCurve>,
+}
+
+struct UserFunction {
+    path: PathBuf,
+    definition: FdfFunction,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Selection {
+    BuiltIn(usize),
+    User(usize),
 }
 
 struct SampleCurve {
@@ -22,18 +36,16 @@ struct SampleCurve {
     points: Option<Vec<(f64, f64)>>,
 }
 
-impl Default for FitOrganizer {
-    fn default() -> Self {
+impl FitOrganizer {
+    pub fn new(user_folder: Option<&Path>) -> Self {
         FitOrganizer {
             functions: sheaf_core::fitting::builtin_functions(),
+            user_functions: user_folder.map(user_functions).unwrap_or_default(),
             selected: None,
             show_sample: false,
             sample: None,
         }
     }
-}
-
-impl FitOrganizer {
     /// The categories in library order, each once.
     pub fn categories(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
@@ -58,7 +70,7 @@ impl FitOrganizer {
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            self.selected.is_some(),
+                            matches!(self.selected, Some(Selection::BuiltIn(_))),
                             egui::Button::selectable(self.show_sample, "Sample Curve"),
                         )
                         .clicked()
@@ -67,69 +79,17 @@ impl FitOrganizer {
                     }
                 });
                 let details = ui.horizontal_top(|ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("fit_org_tree")
-                        .max_height(380.0)
-                        .max_width(220.0)
-                        .min_scrolled_width(220.0)
-                        .show(ui, |ui| {
-                            for cat in self.categories() {
-                                egui::CollapsingHeader::new(&cat).default_open(false).show(ui, |ui| {
-                                    for f in self.functions.iter().filter(|f| f.category == cat) {
-                                        let on = self.selected.as_deref() == Some(f.name.as_str());
-                                        if ui.selectable_label(on, &f.name).clicked() {
-                                            self.selected = Some(f.name.clone());
-                                        }
-                                    }
-                                });
-                            }
-                        });
+                    self.show_catalogs(ui);
                     ui.separator();
                     ui.vertical(|ui| {
                         ui.set_min_width(360.0);
-                        match self.selected.as_ref().and_then(|n| self.functions.iter().find(|f| &f.name == n)) {
-                            None => {
-                                ui.weak("Pick a function to see its definition.");
-                            }
-                            Some(f) => {
-                                egui::Grid::new("fit_org_fields").num_columns(2).max_col_width(360.0).show(ui, |ui| {
-                                    let mut row = |k: &str, v: String| {
-                                        ui.label(RichText::new(k).strong());
-                                        ui.add(egui::Label::new(v).wrap());
-                                        ui.end_row();
-                                    };
-                                    row("Function Name", f.name.clone());
-                                    row("Category", f.category.clone());
-                                    row("Function Type", "Built-in".into());
-                                    row("Function Model", "Explicit".into());
-                                    row("Independent Variables", "x".into());
-                                    row("Dependent Variables", "y".into());
-                                    row("Parameter Names", f.params.join(","));
-                                    row("Function Form", "Expression".into());
-                                    row(
-                                        "Function",
-                                        f.formula
-                                            .as_ref()
-                                            .map_or("(computed by Sheaf, no formula)".into(), |e| format!("y = {e}")),
-                                    );
-                                    row(
-                                        "Peak Function",
-                                        if f.category == "Peak Functions" { "Yes" } else { "No" }.into(),
-                                    );
-                                    let derived =
-                                        f.derived.iter().map(|(n, e)| format!("{n} = {e}")).collect::<Vec<_>>();
-                                    row(
-                                        "Derived Parameters",
-                                        if derived.is_empty() { "-".into() } else { derived.join("\n") },
-                                    );
-                                });
-                            }
-                        }
+                        self.show_definition(ui);
                     });
                 });
                 if self.show_sample
-                    && let Some(function) = &self.selected
+                    && let Some(Selection::BuiltIn(index)) = self.selected
                 {
+                    let function = &self.functions[index].name;
                     if self.sample.as_ref().is_none_or(|sample| sample.function != *function) {
                         self.sample = Some(SampleCurve { function: function.clone(), points: sample_points(function) });
                     }
@@ -155,11 +115,118 @@ impl FitOrganizer {
         open && !close
     }
 
+    fn show_catalogs(&mut self, ui: &mut egui::Ui) {
+        ui.vertical(|ui| {
+            ui.set_width(220.0);
+            let height = if self.user_functions.is_empty() { 380.0 } else { 265.0 };
+            egui::ScrollArea::vertical().id_salt("fit_org_tree").max_height(height).show(ui, |ui| {
+                for category in self.categories() {
+                    egui::CollapsingHeader::new(&category).show(ui, |ui| {
+                        for (index, function) in
+                            self.functions.iter().enumerate().filter(|(_, f)| f.category == category)
+                        {
+                            let selection = Selection::BuiltIn(index);
+                            if ui.selectable_label(self.selected == Some(selection), &function.name).clicked() {
+                                self.selected = Some(selection);
+                            }
+                        }
+                    });
+                }
+            });
+            if !self.user_functions.is_empty() {
+                egui::CollapsingHeader::new("User Defined").show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("fit_org_user_functions").max_height(94.0).show(ui, |ui| {
+                        for (index, entry) in self.user_functions.iter().enumerate() {
+                            let selection = Selection::User(index);
+                            if ui
+                                .selectable_label(self.selected == Some(selection), &entry.definition.name)
+                                .on_hover_text(entry.path.display().to_string())
+                                .clicked()
+                            {
+                                self.selected = Some(selection);
+                            }
+                        }
+                    });
+                });
+            }
+        });
+    }
+
+    fn show_definition(&self, ui: &mut egui::Ui) {
+        let Some(selection) = self.selected else {
+            ui.weak("Pick a function to see its definition.");
+            return;
+        };
+        egui::Grid::new("fit_org_fields").num_columns(2).max_col_width(360.0).show(ui, |ui| {
+            let mut row = |key: &str, value: String| {
+                ui.label(RichText::new(key).strong());
+                ui.add(egui::Label::new(value).wrap());
+                ui.end_row();
+            };
+            let derived = match selection {
+                Selection::BuiltIn(index) => {
+                    let f = &self.functions[index];
+                    row("Function Name", f.name.clone());
+                    row("Category", f.category.clone());
+                    row("Function Type", "Built-in".into());
+                    row("Function Model", "Explicit".into());
+                    row("Independent Variables", "x".into());
+                    row("Dependent Variables", "y".into());
+                    row("Parameter Names", f.params.join(","));
+                    row("Function Form", "Expression".into());
+                    row(
+                        "Function",
+                        f.formula.as_ref().map_or("(computed by Sheaf, no formula)".into(), |e| format!("y = {e}")),
+                    );
+                    row("Peak Function", if f.category == "Peak Functions" { "Yes" } else { "No" }.into());
+                    &f.derived
+                }
+                Selection::User(index) => {
+                    let entry = &self.user_functions[index];
+                    let f = &entry.definition;
+                    row("Function Name", f.name.clone());
+                    row("File Name (.FDF)", entry.path.display().to_string());
+                    row("Brief Description", f.description.clone().unwrap_or_else(|| "-".into()));
+                    row("Function Type", "User-defined".into());
+                    row("Independent Variables", f.independent.join(","));
+                    row("Dependent Variables", f.dependent.join(","));
+                    row("Parameter Names", f.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(","));
+                    let function = f.formula.as_ref().map_or_else(
+                        || f.formula_note.as_deref().unwrap_or("No expression in this file.").to_string(),
+                        |formula| format!("{} = {formula}", f.dependent.first().map_or("y", String::as_str)),
+                    );
+                    row("Function", function);
+                    &f.derived
+                }
+            };
+            let derived = derived.iter().map(|(n, e)| format!("{n} = {e}")).collect::<Vec<_>>();
+            row("Derived Parameters", if derived.is_empty() { "-".into() } else { derived.join("\n") });
+        });
+    }
+
     #[cfg(test)]
     pub(crate) fn preview_for_test(&self) -> Option<(&str, usize)> {
         let sample = self.sample.as_ref()?;
         Some((&sample.function, sample.points.as_ref()?.len()))
     }
+}
+
+fn user_functions(folder: &Path) -> Vec<UserFunction> {
+    let mut files: Vec<_> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("fdf")))
+        .filter(|path| path.is_file())
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(&path).ok()?;
+            let definition = parse_fdf(&text).ok()?;
+            Some(UserFunction { path, definition })
+        })
+        .collect();
+    files.sort_by_cached_key(|entry| (entry.definition.name.to_ascii_lowercase(), entry.path.clone()));
+    files
 }
 
 fn sample_points(name: &str) -> Option<Vec<(f64, f64)>> {
@@ -176,7 +243,7 @@ mod tests {
 
     #[test]
     fn the_library_is_listed_by_category_with_gauss_among_the_peaks() {
-        let o = FitOrganizer::default();
+        let o = FitOrganizer::new(None);
         let cats = o.categories();
         assert!(cats.iter().any(|c| c == "Peak Functions"), "{cats:?}");
         let gauss = o.functions.iter().find(|f| f.name == "Gauss").expect("Gauss is built in");

@@ -201,7 +201,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T179](T179-legend-format-all.md) | Legend Copy Format / Paste Format To: Dimensions and All (T72 slice) | S | Shipped 2026-11-19. Origin 2016 format API measured 2026-11-21 (graphing 26.16). Live menu fields remain open. |
 | [T182](T182-export-no-graph.md) | File > Export > Graphs / Graph as Image / Multi-Page PDF from a workbook or no window (T63 group E) | S | done 2026-11-19, Origin 2016 differences measured 2026-11-24 (graphing 9.7a) |
 | [T183](T183-layer-icon-switches.md) | Layer icon menu: Show Active Layer Only, Set Active Layer By Layer Icon Only, Double click to open Plot Setup (T61 leftovers) | S | done 2026-11-19 (graphing 21.16), not measured |
-| [T185](T185-page-break-lines.md) | Worksheet Page Break Preview Lines (View menu, corner menu) (B6 slice) | S | done 2026-11-19 (workbook-model 13i), not measured |
+| [T185](T185-page-break-lines.md) | Worksheet Page Break Preview Lines (View menu, corner menu) (B6 slice) | S | done (workbook-model 13i), measured in Origin 2016 on 2026-11-30 |
 | [T187](T187-categories-row.md) | Worksheet corner Categories row (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T188](T188-notes-sheet.md) | Sheet tab Add Notes as Sheet (B6 slice) | S | done 2026-11-20 (notes-window spec), not measured |
 | [T190](T190-graph-sheet.md) | Sheet tab Add Graph as Sheet... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |

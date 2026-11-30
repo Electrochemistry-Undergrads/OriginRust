@@ -12,7 +12,7 @@ use crate::condformat::CellStyles;
 use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
 use crate::worksheet::Worksheet;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
 
 mod row_heights;
@@ -367,13 +367,22 @@ impl<'a> SheetTable<'a> {
         pages
     }
 
-    /// Where the pages of a printed area `area_w` x `area_h` points break (Page Break Preview Lines,
-    /// T185): the sheet rows that end a page and the columns that end a band of columns, the last
-    /// row and column left out (nothing follows them).
+    /// The worksheet cells covered by the print area and the breaks between pages (T185).
+    /// `area_w` and `area_h` are the available paper dimensions in points.
     pub fn page_breaks(&self, area_w: f64, area_h: f64) -> PageBreaks {
-        let pages = self.pages(area_w, area_h);
-        let mut breaks = PageBreaks::default();
-        for page in &pages {
+        let (Some(&first_row), Some(&last_row), Some(&first_col), Some(&last_col)) =
+            (self.rows.first(), self.rows.last(), self.cols.first(), self.cols.last())
+        else {
+            return PageBreaks::default();
+        };
+        let bounds = PrintBounds {
+            first_row,
+            last_row,
+            first_column: self.sheet.columns[first_col].id,
+            last_column: self.sheet.columns[last_col].id,
+        };
+        let mut breaks = PageBreaks { bounds: Some(bounds), ..PageBreaks::default() };
+        for page in self.pages(area_w, area_h) {
             if page.rows.end < self.rows.len()
                 && let Some(&row) = page.rows.end.checked_sub(1).and_then(|i| self.rows.get(i))
             {
@@ -626,13 +635,23 @@ pub struct TextFmt {
 /// the printed font to this, so that a cell looks as big next to the others as it does on screen.
 const GRID_BODY_PT: f64 = 9.0;
 
-/// Where printed pages break in a sheet (see [`SheetTable::page_breaks`]).
+/// Worksheet coordinates of the first and last printed body cells, in display order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrintBounds {
+    pub first_row: usize,
+    pub last_row: usize,
+    pub first_column: ColumnId,
+    pub last_column: ColumnId,
+}
+
+/// The worksheet print area and the breaks within it (see [`SheetTable::page_breaks`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageBreaks {
+    pub bounds: Option<PrintBounds>,
     /// 0-based sheet rows after which a new page starts.
-    pub rows: std::collections::BTreeSet<usize>,
+    pub rows: BTreeSet<usize>,
     /// Columns after which a new band of pages starts.
-    pub columns: std::collections::BTreeSet<crate::ids::ColumnId>,
+    pub columns: BTreeSet<ColumnId>,
 }
 
 /// One printed page: which of the table's shown rows and visible columns it holds.
@@ -1160,14 +1179,37 @@ mod tests {
         let (w, h) = (300.0, 400.0);
         let pages = table.pages(w, h);
         let breaks = table.page_breaks(w, h);
-        let row_ends: std::collections::BTreeSet<usize> =
-            pages.iter().filter(|p| p.rows.end < 200).map(|p| p.rows.end - 1).collect();
+        let row_ends: BTreeSet<usize> = pages.iter().filter(|p| p.rows.end < 200).map(|p| p.rows.end - 1).collect();
         assert!(!row_ends.is_empty(), "200 rows take more than one page");
         assert_eq!(breaks.rows, row_ends);
         assert!(!breaks.rows.contains(&199), "nothing follows the last row");
-        let bands = pages.iter().map(|p| (p.cols.start, p.cols.end)).collect::<std::collections::BTreeSet<_>>().len();
+        let bands = pages.iter().map(|p| (p.cols.start, p.cols.end)).collect::<BTreeSet<_>>().len();
         assert_eq!(breaks.columns.len(), bands - 1);
-        // A wide page takes every row and column: no breaks.
-        assert_eq!(table.page_breaks(10_000.0, 100_000.0), PageBreaks::default());
+        let single_page = table.page_breaks(10_000.0, 100_000.0);
+        assert!(single_page.rows.is_empty() && single_page.columns.is_empty());
+        assert_eq!(
+            single_page.bounds,
+            Some(PrintBounds { first_row: 0, last_row: 199, first_column: ColumnId(1), last_column: ColumnId(6) }),
+        );
+        assert_eq!(breaks.bounds, single_page.bounds);
+    }
+
+    #[test]
+    fn print_bounds_follow_visible_cells_in_sheet_order() {
+        let mut sheet = sheet();
+        sheet.columns[0].hidden = true;
+        sheet.columns.swap(1, 2);
+        sheet.filter = Some(crate::rowfilter::RowFilter {
+            condition: "A > 2 && A < 40".into(),
+            enabled: true,
+            keep: (1..=40).map(|i| i > 2 && i < 40).collect(),
+        });
+        let (w, h) = print_area(&setup());
+        assert_eq!(
+            SheetTable::new(&sheet, PrintStyle::default()).page_breaks(w, h).bounds,
+            Some(PrintBounds { first_row: 2, last_row: 38, first_column: ColumnId(3), last_column: ColumnId(2) }),
+        );
+        sheet.filter.as_mut().unwrap().keep.fill(false);
+        assert_eq!(SheetTable::new(&sheet, PrintStyle::default()).page_breaks(w, h), PageBreaks::default());
     }
 }

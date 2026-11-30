@@ -3753,6 +3753,9 @@ pub enum AnalyzeTool {
         /// Level of the prediction intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// Initial states: heuristic (from the first values) or estimated (least squares; additive models).
+        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+        initial: String,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,

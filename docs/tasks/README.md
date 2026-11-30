@@ -351,6 +351,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |
 | [T527](T527-lifereg-interactions.md) | Interaction terms in Life Data Regression and Cox | S | done 2026-11-29 (statistics 48) |
+| [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |

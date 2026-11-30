@@ -2729,6 +2729,10 @@ unique) or more than 1500 intervals holding probability the SE and limit columns
 Checked against numpy/scipy (the same two cases): the covariance as `Z (Z' I Z)^-1 Z'` with `Z` an orthonormal basis
 of the directions that keep the sum at 1 (`scipy.linalg.null_space`), its reduced information confirmed by finite
 differences of the log-likelihood; standard errors to 1e-5.
+**Log-log limits** (T530): "Limits: Log-log" (`--limits loglog`) gives instead `S^exp(+z sqrt v)` and `S^exp(-z sqrt v)`,
+`v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`: always inside (0, 1) where the survival is; a survival
+of 0 or 1, or a standard error of 0, is its own limit. The note names the kind. Checked against numpy (the same cases,
+to 1e-5).
 
 ## 5 Where results go (ADR 0005)
 

@@ -1426,13 +1426,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Turnbull { target, no_graph, frequency, confidence, band } => (
+        AnalyzeTool::Turnbull { target, no_graph, frequency, confidence, band, limits } => (
             target,
             Job::Tool(Tool::Turnbull(analysis::TurnbullSpec {
                 graph: !no_graph,
                 frequency,
                 confidence: confidence / 100.0,
                 band,
+                loglog: limits == "loglog",
             })),
         ),
         AnalyzeTool::LifedistInterval { target, distribution, no_graph, frequency } => {

@@ -133,6 +133,19 @@ impl KaplanMeier {
     }
 }
 
+/// The log-log limits of a survival `s` with standard error `se` at `confidence` percent (T531): with
+/// `v = se^2 / (s ln s)^2` the delta-method variance of `ln(-ln s)`, `s^exp(+z sqrt v)` (lower) and `s^exp(-z sqrt v)`
+/// (upper), inside (0, 1); a survival of 0 or 1, or a standard error of 0, is its own limit.
+pub fn loglog_limits(s: f64, se: f64, confidence: f64) -> Result<(f64, f64), SurvivalError> {
+    let z = z_of(confidence)?;
+    Ok(if s <= 0.0 || s >= 1.0 || se == 0.0 || !se.is_finite() {
+        (s, s)
+    } else {
+        let w = z * se / (s * s.ln()).abs();
+        (s.powf(w.exp()), s.powf((-w).exp()))
+    })
+}
+
 fn z_of(confidence: f64) -> Result<f64, SurvivalError> {
     if !(confidence > 0.0 && confidence < 100.0) {
         return Err(SurvivalError::BadLevel);

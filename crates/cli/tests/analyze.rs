@@ -1689,6 +1689,9 @@ fn life_data_regression_runs_from_the_command_line() {
     let file = path.to_str().unwrap();
     let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens"]);
     assert!(ok, "{err}");
+    // Residuals (T532).
+    let (ok, res, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--residuals"]);
+    assert!(ok && res.contains("Cox-Snell"), "{err} {res}");
     assert!(
         out.contains("Weibull accelerated failure time model of ln C: hours on 1 covariate(s): 20 rows, 17 failures")
             && out.contains("LifeReg1"),
@@ -2327,6 +2330,9 @@ fn kaplan_meier_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor"]);
     assert!(ok, "{err}");
     assert!(out.contains("KaplanMeier1") && out.contains("14.10"), "{out}");
+    // Log-log limits of the curve (T531).
+    let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor", "--band", "--loglog"]);
+    assert!(ok, "{err}");
     let (ok, out, err) =
         sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor,group", "--log-rank", "--breslow", "--no-graph"]);
     assert!(ok, "{err}");

@@ -160,6 +160,8 @@ pub enum FillError {
     TooMany(usize),
     #[error("give at least one text item")]
     NoItems,
+    #[error("Close the quoted text item with a double quote.")]
+    UnclosedQuote,
 }
 
 /// The run from `from` toward `to` by `inc`, `to` included when a step lands on it (to within a
@@ -179,8 +181,12 @@ pub fn number_run(from: f64, to: f64, inc: f64) -> Result<Vec<f64>, FillError> {
     Ok((0..count).map(|k| from + k as f64 * inc).collect())
 }
 
-/// The items of a text fill: separated by white space, double quotes keep spaces inside an item.
+/// The items of a text fill, separated by whitespace. Paired double quotes keep spaces inside an item.
 pub fn text_items(text: &str) -> Vec<String> {
+    split_text_items(text).0
+}
+
+fn split_text_items(text: &str) -> (Vec<String>, bool) {
     let mut items = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
@@ -202,7 +208,7 @@ pub fn text_items(text: &str) -> Vec<String> {
     if started {
         items.push(cur);
     }
-    items
+    (items, quoted)
 }
 
 /// A small splitmix64 generator for the random modes.
@@ -281,7 +287,10 @@ pub fn generate(pattern: &FillPattern, rows: usize, seed: u64) -> Result<FillVal
             Ok(FillValues::Numbers(values, Some(format)))
         }
         FillPattern::Text { text, mode, each, sequence, size } => {
-            let items = text_items(text);
+            let (items, unclosed_quote) = split_text_items(text);
+            if unclosed_quote {
+                return Err(FillError::UnclosedQuote);
+            }
             if items.is_empty() {
                 return Err(FillError::NoItems);
             }

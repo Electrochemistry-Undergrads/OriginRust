@@ -399,13 +399,25 @@ pub fn max_level(n: usize, ext: Extension) -> usize {
 
 /// `levels` levels of [`dwt`].
 pub fn decompose(x: &[f64], wavelet: Wavelet, ext: Extension, levels: usize) -> Result<Decomposition, WaveletError> {
+    decompose_with_padding(x, wavelet, ext, levels, x.len())
+}
+
+fn decompose_with_padding(
+    x: &[f64],
+    wavelet: Wavelet,
+    ext: Extension,
+    levels: usize,
+    padded_len: usize,
+) -> Result<Decomposition, WaveletError> {
     if levels == 0 {
         return Err(WaveletError::ZeroLevel);
     }
     if x.iter().any(|v| !v.is_finite()) {
         return Err(WaveletError::MissingValue);
     }
-    let mut a = x.to_vec();
+    let mut a = Vec::with_capacity(padded_len);
+    a.extend_from_slice(x);
+    a.resize(padded_len, 0.0);
     let mut details = Vec::new();
     let mut lengths = Vec::new();
     for _ in 0..levels {
@@ -488,34 +500,32 @@ pub fn denoise(
     reconstruct(&d, wavelet, ext)
 }
 
-/// Wavelet smoothing as Origin's `wtsmooth`: decompose to the deepest level ([`max_level`], but
-/// no deeper than the periodic transform can go), lay the details out coarsest first and set the
-/// last `K = floor(cutoff / 100 * N)` of the `N` detail coefficients to 0, keep the
-/// approximation, rebuild.
+/// Wavelet smoothing as Origin's `wtsmooth`: zero the finest detail coefficients, starting with
+/// the last coefficient at each level, then rebuild the signal.
 ///
-/// Exact against Origin for periodic power-of-two lengths (128 points, all cutoffs measured).
-/// Measured corner: 128 points with a cutoff of 0 or 1 zero 2 coefficients, not 0 or 1
-/// (periodic: Haar, DB2, DB4, Bior1.3, cutoff 0 and 1; zero-padded DB2, cutoff 0: 3).
-/// Zero-padded and other lengths are not reproduced exactly (spec 19.5): the depth and the `K`
-/// rule are fitted for power-of-two lengths only, and the 128-point corner is hard-coded.
+/// Periodic smoothing pads to a multiple of 128, selects up to six levels from the input length,
+/// and zeros at least as many details as there are final approximation coefficients. See spec
+/// 19.5 for the Origin 2016 measurements and the remaining zero-padded differences.
 pub fn smooth(x: &[f64], wavelet: Wavelet, ext: Extension, cutoff: f64) -> Result<Vec<f64>, WaveletError> {
     let n = x.len();
     if n >= 2 && ext == Extension::ZeroPadded && wavelet == Wavelet::Haar && n.is_power_of_two() {
         return Err(WaveletError::HaarZeroPaddedPowerOfTwo);
     }
-    let mut depth = max_level(n, ext);
-    if ext == Extension::Periodic {
-        // Odd intermediate lengths cannot be decomposed periodically.
-        depth = depth.min(n.trailing_zeros() as usize);
-    }
+    let depth = max_level(n, ext);
     if depth == 0 {
         return Err(WaveletError::TooFewPoints);
     }
-    let mut d = decompose(x, wavelet, ext, depth)?;
+    let (depth, padded_len) = match ext {
+        Extension::Periodic => (depth.min(6), n.div_ceil(128) * 128),
+        Extension::ZeroPadded => (depth, n),
+    };
+    let mut d = decompose_with_padding(x, wavelet, ext, depth, padded_len)?;
     let total: usize = d.details.iter().map(Vec::len).sum();
     let mut k = (cutoff.clamp(0.0, 100.0) / 100.0 * total as f64).floor() as usize;
-    if n == 128 && cutoff <= 1.0 {
-        k = if ext == Extension::Periodic { 2 } else { 3 };
+    if ext == Extension::Periodic {
+        k = k.max(d.approx.len());
+    } else if n == 128 && cutoff <= 1.0 {
+        k = 3;
     }
     let mut left = k.min(total);
     // The layout is coarsest first, so the tail belongs to the finest level, level 1, and inside
@@ -531,7 +541,9 @@ pub fn smooth(x: &[f64], wavelet: Wavelet, ext: Extension, cutoff: f64) -> Resul
         }
         left -= cut;
     }
-    reconstruct(&d, wavelet, ext)
+    let mut y = reconstruct(&d, wavelet, ext)?;
+    y.truncate(n);
+    Ok(y)
 }
 
 #[cfg(test)]
@@ -646,13 +658,16 @@ mod tests {
     fn smooth_cutoff_100_keeps_the_approximation_only() {
         let x = signal(32);
         let y = smooth(&x, Wavelet::Db(2), Extension::Periodic, 100.0).unwrap();
-        let d = decompose(&x, Wavelet::Db(2), Extension::Periodic, 4).unwrap();
+        let mut padded = x.clone();
+        padded.resize(128, 0.0);
+        let d = decompose(&padded, Wavelet::Db(2), Extension::Periodic, 4).unwrap();
         let zero = Decomposition {
             approx: d.approx.clone(),
             details: d.details.iter().map(|v| vec![0.0; v.len()]).collect(),
             lengths: d.lengths.clone(),
         };
-        close(&y, &reconstruct(&zero, Wavelet::Db(2), Extension::Periodic).unwrap(), 1e-13);
+        let approximation = reconstruct(&zero, Wavelet::Db(2), Extension::Periodic).unwrap();
+        close(&y, &approximation[..x.len()], 1e-13);
     }
 
     #[test]

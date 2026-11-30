@@ -86,6 +86,8 @@ fn main() -> eframe::Result {
         format_clipboard_path: format_clip_ui::default_path(),
         custom_colors_path: custom_colors::default_path(),
         themes_dir: sheaf_io::themes::default_dir(),
+        import_filters_path: sheaf_io::recovery::default_settings_path()
+            .map(|p| p.with_file_name("import-filters.json")),
         templates_dir: sheaf_io::user_templates::default_dir(),
         graph_themes_dir: sheaf_io::graph_themes::default_dir(),
         peak_themes_path: sheaf_io::peak_themes::default_path(),

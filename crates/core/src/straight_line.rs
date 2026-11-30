@@ -56,7 +56,7 @@ pub struct StraightLine {
     pub dash: Dash,
     #[serde(default = "yes")]
     pub show_label: bool,
-    /// Label Display Format: `None` is the axis' tick label format, `Some(".2")` two fixed decimals.
+    /// Label Display Format: `None` uses automatic precision, `Some(".2")` two fixed decimals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
     #[serde(default)]

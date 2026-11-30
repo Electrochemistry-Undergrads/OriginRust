@@ -348,6 +348,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
+| [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | done 2026-11-30 (statistics 48) |
 | [T531](T531-km-loglog.md) | Log-log limits of the Kaplan-Meier curve | S | done 2026-11-30 (statistics 20) |
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |

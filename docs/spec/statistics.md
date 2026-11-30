@@ -2561,6 +2561,11 @@ and `--as-factor COL,...` take the named numeric covariates (by short name, long
 indicator per value after the first (values written as the sheet's numbers and ordered by value; masked cells
 missing), with reference levels as above (`--reference 3`); a name that is no chosen covariate is refused. Checked
 against hand-made indicators.
+**Residuals** (T532): "Standardized and Cox-Snell residuals" (`--residuals`) writes per case used (time and censor
+data; a note says they are not written for failure windows) the case time, the standardized residual `e = (ln t -
+x'b) / scale`, the Cox-Snell residual `-ln S0(e)` (`exp(e)` for Weibull and exponential, `-ln(1 - Phi(e))` for
+lognormal) and a Censored flag (1 for a censored case, whose residuals are censored values). Checked by the Weibull
+identity: the intercept's score equation makes the Cox-Snell residuals add up to the number of failures.
 **Interactions** (T527): "Interactions" (both dialogs; `A*B, C*D`) and `--interaction A*B` (comma-separated or
 repeated) add, after the covariates' own columns, the products of every design column of A with every one of B
 (numeric x numeric one column; an indicator of a text or factor covariate times a numeric one, or times another

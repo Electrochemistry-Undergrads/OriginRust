@@ -8,7 +8,7 @@ measured in Origin.
 
 ## Left
 
-- Factor covariates, residual plots, a frequency of windows per covariate setting.
+- A frequency of windows per covariate setting (factor covariates are T516, residuals T532).
 
 ## Tests
 

@@ -1689,6 +1689,9 @@ fn life_data_regression_runs_from_the_command_line() {
     let file = path.to_str().unwrap();
     let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens"]);
     assert!(ok, "{err}");
+    // Residuals (T532).
+    let (ok, res, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--residuals"]);
+    assert!(ok && res.contains("Cox-Snell"), "{err} {res}");
     assert!(
         out.contains("Weibull accelerated failure time model of ln C: hours on 1 covariate(s): 20 rows, 17 failures")
             && out.contains("LifeReg1"),

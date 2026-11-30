@@ -76,6 +76,8 @@ pub struct MultiOptions {
     reference_levels: String,
     /// Numeric covariates taken as factors, comma-separated column names (T526).
     as_factor: String,
+    /// Interaction terms A*B, comma-separated (T527).
+    interactions: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -143,6 +145,7 @@ impl MultiOptions {
                 let mut spec = self.cox.clone();
                 spec.reference = levels_of(&self.reference_levels);
                 spec.as_factor = levels_of(&self.as_factor);
+                spec.interactions = levels_of(&self.interactions);
                 spec.at = if self.cox_at.trim().is_empty() {
                     None
                 } else {
@@ -169,6 +172,7 @@ impl MultiOptions {
                 let mut spec = self.life_reg.clone();
                 spec.reference = levels_of(&self.reference_levels);
                 spec.as_factor = levels_of(&self.as_factor);
+                spec.interactions = levels_of(&self.interactions);
                 if !self.life_reg_percentiles.trim().is_empty() {
                     spec.percentiles =
                         numbers(&self.life_reg_percentiles, "percentiles")?.iter().map(|p| p / 100.0).collect();
@@ -489,6 +493,12 @@ impl MultiOptions {
                     );
                 });
                 ui.horizontal(|ui| {
+                    ui.label("Interactions");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.interactions).hint_text("A*B, ...").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
                     ui.label("Tied times");
                     ui.radio_value(&mut s.efron, false, "Breslow");
                     ui.radio_value(&mut s.efron, true, "Efron");
@@ -526,6 +536,12 @@ impl MultiOptions {
                     ui.label("Numeric covariates as factors");
                     ui.add(
                         egui::TextEdit::singleline(&mut self.as_factor).hint_text("column names").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Interactions");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.interactions).hint_text("A*B, ...").desired_width(120.0),
                     );
                 });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");

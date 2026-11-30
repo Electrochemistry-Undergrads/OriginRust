@@ -73,6 +73,8 @@ pub struct LifeRegressionSpec {
     pub reference: Vec<String>,
     /// Numeric covariates (by short name, long name or label) taken as factors, one indicator per value (T526).
     pub as_factor: Vec<String>,
+    /// Interaction terms `A*B` of two covariates (T527): the products of their design columns.
+    pub interactions: Vec<String>,
 }
 
 impl Default for LifeRegressionSpec {
@@ -89,6 +91,7 @@ impl Default for LifeRegressionSpec {
             windows: false,
             reference: Vec::new(),
             as_factor: Vec::new(),
+            interactions: Vec::new(),
         }
     }
 }
@@ -120,6 +123,8 @@ pub struct CoxSpec {
     pub reference: Vec<String>,
     /// Numeric covariates taken as factors (T526), as for [`LifeRegressionSpec::as_factor`].
     pub as_factor: Vec<String>,
+    /// Interaction terms (T527), as for [`LifeRegressionSpec::interactions`].
+    pub interactions: Vec<String>,
 }
 
 impl Default for CoxSpec {
@@ -137,6 +142,7 @@ impl Default for CoxSpec {
             ph_transform: calc::cox::PhTransform::Rank,
             reference: Vec::new(),
             as_factor: Vec::new(),
+            interactions: Vec::new(),
         }
     }
 }
@@ -169,15 +175,19 @@ type Design = (Vec<String>, Vec<Vec<f64>>, Vec<(String, String)>);
 /// (T524) comes first instead, so it is the baseline; a name that is no level of any text covariate is refused. A
 /// missing cell is missing in every one of its columns. A numeric covariate named in `as_factor` (by short name, long
 /// name or label, T526) is taken as a factor too, its levels its values (written as the sheet's numbers, ordered by
-/// value); a name that is no chosen covariate is refused. Returns the names, the values (column by column, `n` rows)
-/// and each text covariate's baseline.
+/// value); a name that is no chosen covariate is refused. Each interaction `A*B` (T527) adds the products of every
+/// design column of covariate A with every one of B, named "a * b" (a missing value in either is missing). Returns the
+/// names, the values (column by column, `n` rows) and each text covariate's baseline.
 fn design(
     sheet: &Worksheet,
     xcs: &[&Column],
     n: usize,
     reference: &[String],
     as_factor: &[String],
+    interactions: &[String],
 ) -> Result<Design, AnalysisError> {
+    // The covariate each design column comes from.
+    let mut origin: Vec<usize> = Vec::new();
     let (mut names, mut values, mut baselines) = (Vec::new(), Vec::new(), Vec::new());
     let wanted: Vec<&str> = reference.iter().map(|r| r.trim()).filter(|r| !r.is_empty()).collect();
     let mut used = vec![false; wanted.len()];
@@ -186,12 +196,13 @@ fn design(
     if let Some(f) = factors.iter().find(|f| !xcs.iter().any(|c| named(c, f))) {
         return Err(AnalysisError::BadOption(format!("{f:?} is not one of the chosen covariates")));
     }
-    for c in xcs {
+    for (ci, c) in xcs.iter().enumerate() {
         let as_factor = factors.iter().any(|f| named(c, f));
         let numbers = sheet.values_of(c);
         if let (Some(v), false) = (&numbers, as_factor) {
             names.push(column_label(c));
             values.push(v.to_vec());
+            origin.push(ci);
             continue;
         }
         let cells: Vec<Option<String>> = match &numbers {
@@ -225,6 +236,7 @@ fn design(
         }
         baselines.push((column_label(c), levels[0].clone()));
         for level in &levels[1..] {
+            origin.push(ci);
             names.push(format!("{}: {level}", column_label(c)));
             values.push(
                 cells
@@ -242,6 +254,28 @@ fn design(
             "the reference level {:?} is not a level of any text covariate",
             wanted[k]
         )));
+    }
+    let main = names.len();
+    for term in interactions.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+        let parts: Vec<&str> = term.split('*').map(str::trim).collect();
+        let find = |f: &str| xcs.iter().position(|c| named(c, f));
+        let (Some(a), Some(b)) = (parts.first().and_then(|f| find(f)), parts.get(1).and_then(|f| find(f))) else {
+            return Err(AnalysisError::BadOption(format!(
+                "the interaction {term:?} must name two chosen covariates as A*B"
+            )));
+        };
+        if parts.len() != 2 || a == b {
+            return Err(AnalysisError::BadOption(format!(
+                "the interaction {term:?} must name two different chosen covariates as A*B"
+            )));
+        }
+        for p in (0..main).filter(|&p| origin[p] == a) {
+            for q in (0..main).filter(|&q| origin[q] == b) {
+                names.push(format!("{} * {}", names[p], names[q]));
+                let product = values[p].iter().zip(&values[q]).map(|(x, y): (&f64, &f64)| x * y).collect();
+                values.push(product);
+            }
+        }
     }
     Ok((names, values, baselines))
 }
@@ -537,7 +571,7 @@ pub(super) fn run_regression(
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
     // Text covariates become indicator columns (T516).
-    let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor)?;
+    let (names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor, &spec.interactions)?;
     let k = names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
@@ -789,7 +823,9 @@ pub(super) fn run_cox(
     let width = {
         let n = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.data.len()).max().unwrap_or(0);
         let xcs: Vec<&Column> = columns[..k].iter().filter_map(|id| sheet.column(*id)).collect();
-        design(sheet, &xcs, n, &spec.reference, &spec.as_factor).map(|(names, _, _)| names.len()).unwrap_or(k)
+        design(sheet, &xcs, n, &spec.reference, &spec.as_factor, &spec.interactions)
+            .map(|(names, _, _)| names.len())
+            .unwrap_or(k)
     };
     if let Some(at) = &spec.at
         && at.len() != width
@@ -808,7 +844,7 @@ pub(super) fn run_cox(
         return Err(AnalysisError::Empty(tc.short_name.clone()));
     }
     // Text covariates become indicator columns (T516).
-    let (cov_names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor)?;
+    let (cov_names, x_all, baselines) = design(sheet, &xcs, n, &spec.reference, &spec.as_factor, &spec.interactions)?;
     let k = cov_names.len();
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let censor_number = censor.parse::<f64>().ok();
@@ -1807,6 +1843,41 @@ mod tests {
         };
         let n = names(&p.analyze(&cox_f).unwrap());
         assert!(n.len() == 2 && n[0].ends_with("Dose: 2") && n[1].ends_with("Dose: 3"), "{n:?}");
+
+        // T527: the interaction of the text covariate with a numeric one is the products of its indicators with it.
+        let x: Vec<f64> = (0..36).map(|i| (f64::from(i as u8) * 0.37).sin()).collect();
+        let low: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 0))).collect();
+        let mid: Vec<f64> = (0..36).map(|i| f64::from(u8::from(i % 3 == 1))).collect();
+        let lx: Vec<f64> = low.iter().zip(&x).map(|(a, b)| a * b).collect();
+        let mx: Vec<f64> = mid.iter().zip(&x).map(|(a, b)| a * b).collect();
+        let xc = add(&mut p, x);
+        p.column_mut(xc).unwrap().long_name = "Load".into();
+        let (lxc, mxc) = (add(&mut p, lx), add(&mut p, mx));
+        let lr_i = |cols: Vec<ColumnId>, interactions: Vec<String>| Request {
+            columns: cols,
+            rows: RowRange::All,
+            tool: Tool::LifeRegression(LifeRegressionSpec {
+                percentiles: Vec::new(),
+                interactions,
+                ..Default::default()
+            }),
+        };
+        let a = p.analyze(&lr_i(vec![gc, xc, tc, cc], vec!["A*Load".into()])).unwrap();
+        let b = p.analyze(&lr_i(vec![lc, mc, xc, lxc, mxc, tc, cc], Vec::new())).unwrap();
+        assert_eq!(values(&a), values(&b));
+        let n = names(&a);
+        assert!(n[4] == "A: low * H: Load" || n[4].starts_with("A: low * "), "{n:?}");
+        assert_eq!(n.len(), 1 + 2 + 1 + 2 + 1, "intercept, 2 indicators, Load, 2 products, scale: {n:?}");
+        // Cox takes it too; a term that is not two chosen covariates is refused.
+        let cox_i = |interactions: Vec<String>| Request {
+            columns: vec![gc, xc, tc, cc],
+            rows: RowRange::All,
+            tool: Tool::Cox(CoxSpec { graph: false, interactions, ..Default::default() }),
+        };
+        assert_eq!(names(&p.analyze(&cox_i(vec!["A*Load".into()])).unwrap()).len(), 5);
+        for bad in ["A*Strain", "A*A", "A"] {
+            assert!(p.analyze(&cox_i(vec![bad.into()])).is_err(), "{bad}");
+        }
     }
 
     #[test]

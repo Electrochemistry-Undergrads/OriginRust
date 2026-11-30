@@ -3379,4 +3379,24 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
     std::fs::write(&path, text).unwrap();
     let (ok, out, err) = sheaf(&["analyze", "cox", path.to_str().unwrap(), "--y", "d,t,c", "--as-factor", "d"]);
     assert!(ok && out.contains("d: 2") && out.contains("d: 3") && out.contains("d against 1"), "{err} {out}");
+    // An interaction of the factor with a numeric covariate (T527).
+    let path = dir.join("i.csv");
+    let mut text = String::from(
+        "g,x,t,c
+",
+    );
+    for i in 0..36 {
+        let g = ["low", "mid", "high"][i % 3];
+        let x = (i as f64 * 0.37).sin();
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.5 * x + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{g},{x},{t},{}
+",
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
+    assert!(ok && out.contains("g: low * ") && out.contains("g: mid * "), "{err} {out}");
 }

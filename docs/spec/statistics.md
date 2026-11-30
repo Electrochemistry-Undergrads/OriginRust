@@ -2538,6 +2538,12 @@ and `--as-factor COL,...` take the named numeric covariates (by short name, long
 indicator per value after the first (values written as the sheet's numbers and ordered by value; masked cells
 missing), with reference levels as above (`--reference 3`); a name that is no chosen covariate is refused. Checked
 against hand-made indicators.
+**Interactions** (T527): "Interactions" (both dialogs; `A*B, C*D`) and `--interaction A*B` (comma-separated or
+repeated) add, after the covariates' own columns, the products of every design column of A with every one of B
+(numeric x numeric one column; an indicator of a text or factor covariate times a numeric one, or times another
+indicator, one per pair), named `a * b` from the two columns' names (`g: low * x`); a missing value in either is
+missing. A term that does not name two different chosen covariates is refused. Covariate values for percentiles and
+survival curves are given per design column, products included. Checked against hand-made product columns.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

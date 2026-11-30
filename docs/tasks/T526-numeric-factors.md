@@ -7,7 +7,7 @@ value, with the reference levels of T524. Not measured in Origin.
 
 ## Left
 
-- Interactions.
+- Interactions are T527.
 
 ## Tests
 

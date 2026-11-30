@@ -1344,6 +1344,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             no_graph,
             reference,
             as_factor,
+            interactions,
         } => {
             let efron = match ties.to_ascii_lowercase().as_str() {
                 "breslow" => false,
@@ -1370,6 +1371,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     },
                     reference,
                     as_factor,
+                    interactions,
                 })),
             )
         }
@@ -1386,6 +1388,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             windows,
             reference,
             as_factor,
+            interactions,
         } => {
             let mut more = Vec::new();
             for text in &also_at {
@@ -1419,6 +1422,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     windows,
                     reference,
                     as_factor,
+                    interactions,
                 })),
             )
         }

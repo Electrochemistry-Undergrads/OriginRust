@@ -3921,6 +3921,9 @@ pub enum AnalyzeTool {
         /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
         #[arg(long, value_delimiter = ',')]
         as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
@@ -3968,6 +3971,9 @@ pub enum AnalyzeTool {
         /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
         #[arg(long, value_delimiter = ',')]
         as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
     },
     /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
     /// of failing in each Turnbull interval and the survival after it, with standard errors and confidence limits.

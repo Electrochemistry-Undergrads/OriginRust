@@ -5930,6 +5930,7 @@ fn the_survival_menu_fits_a_cox_model() {
     assert!(h.state().analysis.is_some() && has_label(&h, "Hazard-ratio confidence") && has_label(&h, "Tied times"));
     assert!(has_label(&h, "Reference levels of text covariates"), "T524");
     assert!(has_label(&h, "Numeric covariates as factors"), "T526");
+    assert!(has_label(&h, "Interactions"), "T527");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, hr) = result_column(&h, "Hazard ratio");
@@ -5955,6 +5956,7 @@ fn the_survival_menu_runs_a_life_data_regression() {
     assert!(h.state().analysis.is_some() && has_label(&h, "Censoring value"));
     assert!(has_label(&h, "Reference levels of text covariates"), "T524");
     assert!(has_label(&h, "Numeric covariates as factors"), "T526");
+    assert!(has_label(&h, "Interactions"), "T527");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
     let (sheet, coef) = result_column(&h, "Coefficient");

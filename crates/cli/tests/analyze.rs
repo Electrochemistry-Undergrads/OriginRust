@@ -1742,6 +1742,8 @@ fn turnbull_estimate_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--confidence", "90", "--band"]);
     assert!(ok, "{err}");
     assert!(out.contains("90% limits") && out.contains("Survival SE"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--limits", "loglog"]);
+    assert!(ok && out.contains("log-log"), "{err} {out}");
     let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop,n", "--frequency", "--no-graph"]);
     assert!(ok && out.contains("8 rows"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "turnbull", file, "--y", "start"]);
@@ -2104,7 +2106,7 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--constants", "0.5", "--no-graph"]);
     assert!(ok && out.contains("simple smoothing, given alpha = 0.5"), "{err} {out}");
-    // Estimated initial states (T528); refused for the multiplicative season.
+    // Estimated initial states (T528), also for the multiplicative season (T529).
     let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--initial", "estimated", "--no-graph"]);
     assert!(ok && out.contains("Initial states estimated"), "{err} {out}");
     let (ok, _, err) = sheaf(&[
@@ -2120,7 +2122,7 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
         "--initial",
         "estimated",
     ]);
-    assert!(!ok && err.contains("additive"), "{err}");
+    assert!(ok, "{err}");
     let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--constants", "0.5"]);
     assert!(!ok && err.contains("takes 2 constant"), "{err}");
     // Damped trend and prediction intervals (T427).

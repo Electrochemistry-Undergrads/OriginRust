@@ -28,7 +28,7 @@ pub struct ExpSmoothSpec {
     pub confidence: f64,
     /// Choose the model by AIC instead of `model`, `constants` and `damping` (T513).
     pub auto: bool,
-    /// The initial states: heuristic or estimated by least squares (T528; additive models).
+    /// The initial states: heuristic or estimated by least squares (T528, T529).
     pub init: SmoothInit,
 }
 
@@ -184,7 +184,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
     }
     if spec.init == SmoothInit::Estimated {
         notes.push(
-            "Initial states estimated by least squares with the constants (the seasonals summing to 0); the constants fitted on that SSE."
+            "Initial states estimated by least squares with the constants (additive seasonals summing to 0, multiplicative ones averaging 1); the constants fitted on that SSE."
                 .to_string(),
         );
     }

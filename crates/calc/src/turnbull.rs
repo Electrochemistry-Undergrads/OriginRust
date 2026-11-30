@@ -67,6 +67,27 @@ impl Turnbull {
             .map(|(a, b)| if a.is_nan() || b.is_nan() { (f64::NAN, f64::NAN) } else { (a, b) })
             .unzip()
     }
+
+    /// The log-log limits of the survival at the level `confidence` (T530): with `v = se^2 / (S ln S)^2` the delta-method
+    /// variance of `ln(-ln S)`, the survival raised to `exp(+z sqrt v)` (lower) and `exp(-z sqrt v)` (upper), always
+    /// inside (0, 1); a survival of 0 or 1, or no standard error, is its own limit (NaN without standard errors).
+    pub fn survival_limits_loglog(&self, confidence: f64) -> (Vec<f64>, Vec<f64>) {
+        let z = Normal::new(0.0, 1.0).map_or(f64::NAN, |d| d.inverse_cdf(0.5 + confidence / 2.0));
+        self.survival
+            .iter()
+            .zip(&self.survival_se)
+            .map(|(&s, &se)| {
+                if se.is_nan() {
+                    (f64::NAN, f64::NAN)
+                } else if s <= 0.0 || s >= 1.0 || se == 0.0 {
+                    (s, s)
+                } else {
+                    let w = z * se / (s * s.ln()).abs();
+                    (s.powf(w.exp()), s.powf((-w).exp()))
+                }
+            })
+            .unzip()
+    }
 }
 
 /// The most intervals that keep probability for which the standard errors are worked out (the information matrix
@@ -362,6 +383,16 @@ mod tests {
         let (lo, hi) = t.survival_limits(0.95);
         assert!(lo[0] < t.survival[0] && t.survival[0] < hi[0] && hi[0] <= 1.0);
         assert!(lo.iter().chain(&hi).all(|v| (0.0..=1.0).contains(v)));
+        // T530: the log-log limits hold the survival, stay strictly inside (0, 1) where it does, and are those of
+        // ln(-ln S) +- z se / |S ln S| carried back.
+        let (lo, hi) = t.survival_limits_loglog(0.95);
+        for j in 0..4 {
+            let s = t.survival[j];
+            assert!(0.0 < lo[j] && lo[j] < s && s < hi[j] && hi[j] < 1.0, "{j}: {} {s} {}", lo[j], hi[j]);
+            let w = 1.959963984540054 * t.survival_se[j] / (s * s.ln()).abs();
+            assert!(((-lo[j].ln()).ln() - ((-s.ln()).ln() + w)).abs() < 1e-12);
+        }
+        assert_eq!((lo[4], hi[4]), (t.survival[4], t.survival[4]), "a survival of 0 is its own limit");
     }
 
     #[test]

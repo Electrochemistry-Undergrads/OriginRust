@@ -370,6 +370,11 @@ scatter and Line+Symbol samples. Graphing 6.4 records the Origin 2016 dimensions
 and Sheaf's normalized sizing rules. The plotted marks and caption positions
 retain their existing geometry.
 
+Data-backed marker samples also accept a one-based source row, as in
+`\l(n,row,s:5)`. Ordinary samples use the first plotted row's color or
+bubble size, and Text Color Follows Plot uses the resulting sample color.
+Graphing 6.4 records the scope and Origin 2016 measurements.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

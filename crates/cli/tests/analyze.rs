@@ -1877,6 +1877,35 @@ fn process_capability_runs_from_the_command_line() {
     assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
     let (ok, _, err) = sheaf(&pooled);
     assert!(!ok && err.contains("--subgroup 2"), "{err}");
+    // Subgroups from an ID column (T587).
+    let grouped = dir.join("groups.csv");
+    std::fs::write(
+        &grouped,
+        "v,g
+10,a
+12,a
+11,a
+13,b
+12,b
+14,c
+13,c
+12,c
+",
+    )
+    .unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "capability",
+        grouped.to_str().unwrap(),
+        "--y",
+        "v,g",
+        "--lsl",
+        "5",
+        "--usl",
+        "20",
+        "--subgroup-column",
+    ]);
+    assert!(ok && out.contains("subgroups of the ID column"), "{err} {out}");
     // One-sided lower bounds (T525).
     let (ok, out, err) =
         sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);

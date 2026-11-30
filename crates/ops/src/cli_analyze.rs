@@ -1486,6 +1486,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             cpm_target,
             confidence,
             one_sided,
+            subgroup_column,
             no_graph,
         } => {
             let within = match within.to_ascii_lowercase().as_str() {
@@ -1493,7 +1494,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 "pooled" => analysis::WithinSigma::Pooled,
                 other => bail!("--within takes ranges or pooled, not {other:?}"),
             };
-            if within == analysis::WithinSigma::Pooled && subgroup < 2 {
+            if within == analysis::WithinSigma::Pooled && subgroup < 2 && !subgroup_column {
                 bail!("--within pooled needs --subgroup 2 or more");
             }
             let model = match model.to_ascii_lowercase().as_str() {
@@ -1520,6 +1521,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     confidence: confidence / 100.0,
                     within,
                     one_sided,
+                    subgroup_column,
                 })),
             )
         }

@@ -2663,7 +2663,15 @@ impl Project {
                 | Tool::XyzArea
                 | Tool::SimulateSurface(_)
         );
-        for id in request.columns.iter().filter(|_| !own_columns) {
+        // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
+        let id_column = match &request.tool {
+            Tool::Capability(s) if s.subgroup_column && request.columns.len() >= 2 => request.columns.last().copied(),
+            _ => None,
+        };
+        let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
+            sheet.column(id).map_or_else(Vec::new, |c| (0..c.len()).map(|r| survival::group_cell(c, r)).collect())
+        });
+        for id in request.columns.iter().filter(|_| !own_columns).filter(|id| Some(**id) != id_column) {
             let index = sheet.column_index(*id).ok_or_else(|| {
                 if self.column(*id).is_some() {
                     AnalysisError::DifferentSheets
@@ -2985,7 +2993,7 @@ impl Project {
                 xy_graph = out.graph;
             }
             Tool::Capability(spec) => {
-                let out = capability::run(spec, &inputs)?;
+                let out = capability::run(spec, &inputs, capability_ids.as_deref())?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

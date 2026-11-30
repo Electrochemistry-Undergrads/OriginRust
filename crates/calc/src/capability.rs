@@ -298,6 +298,8 @@ pub enum CapabilityError {
     NoJohnson,
     /// The pooled within deviation needs subgroups of 2 or more (T523).
     PooledNeedsSubgroups,
+    /// The subgroup sizes do not add up to the values (T587).
+    GroupsMismatch,
 }
 
 impl std::fmt::Display for CapabilityError {
@@ -322,6 +324,7 @@ impl std::fmt::Display for CapabilityError {
             CapabilityError::PooledNeedsSubgroups => {
                 f.write_str("the pooled within deviation needs subgroups of 2 or more values")
             }
+            CapabilityError::GroupsMismatch => f.write_str("the subgroup sizes do not match the values"),
         }
     }
 }
@@ -458,6 +461,49 @@ pub fn pooled_sd(x: &[f64], m: usize) -> Option<(f64, f64)> {
     Some(((ss / df).sqrt() / c4(df + 1.0), df))
 }
 
+/// The within sigma of subgroups of the given sizes from their ranges (T587): `sum f_i R_i / d2(n_i) / sum f_i` with
+/// `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of `R_i / d2`, so equal sizes give `R bar / d2`), and
+/// `sum f_i / 2` degrees of freedom (Patnaik, as [`within_df`]). Subgroups of one value are left out.
+pub fn ranges_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), CapabilityError> {
+    let (mut num, mut den, mut at) = (0.0, 0.0, 0);
+    for &m in sizes {
+        let g = &x[at..at + m];
+        at += m;
+        if m < 2 {
+            continue;
+        }
+        let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return Err(CapabilityError::BadSubgroup(m)) };
+        let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+        let f = d2 * d2 / (d3 * d3);
+        num += f * (hi - lo) / d2;
+        den += f;
+    }
+    if den == 0.0 {
+        return Err(CapabilityError::TooFewValues);
+    }
+    Ok((num / den, den / 2.0))
+}
+
+/// The pooled within sigma of subgroups of the given sizes over c4 and its `sum (n_i - 1)` degrees of freedom (T587);
+/// `None` without a subgroup of two values or more.
+pub fn pooled_of_groups(x: &[f64], sizes: &[usize]) -> Option<(f64, f64)> {
+    let (mut ss, mut d, mut at) = (0.0, 0usize, 0);
+    for &m in sizes {
+        let g = &x[at..at + m];
+        at += m;
+        if m == 0 {
+            continue;
+        }
+        let mean = g.iter().sum::<f64>() / m as f64;
+        ss += g.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        d += m - 1;
+    }
+    (d > 0).then(|| {
+        let df = d as f64;
+        ((ss / df).sqrt() / c4(df + 1.0), df)
+    })
+}
+
 /// The unbiasing constant c4 of a standard deviation from `n` values: `sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`.
 pub fn c4(n: f64) -> f64 {
     use statrs::function::gamma::ln_gamma;
@@ -521,6 +567,7 @@ fn normal_capability(
     target: Option<f64>,
     confidence: f64,
     within: WithinSigma,
+    sizes: Option<&[usize]>,
 ) -> Result<Capability, CapabilityError> {
     let n = x.len();
     let mean = x.iter().sum::<f64>() / n as f64;
@@ -529,9 +576,11 @@ fn normal_capability(
         return Err(CapabilityError::NoSpread);
     }
     let (lo, hi) = (lsl.unwrap_or(f64::NAN), usl.unwrap_or(f64::NAN));
-    let (sd_within, pooled_df) = match within {
-        WithinSigma::Ranges => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
-        WithinSigma::Pooled => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
+    let (sd_within, given_df) = match (sizes, within) {
+        (Some(s), WithinSigma::Ranges) => ranges_of_groups(x, s)?,
+        (Some(s), WithinSigma::Pooled) => pooled_of_groups(x, s).ok_or(CapabilityError::TooFewValues)?,
+        (None, WithinSigma::Ranges) => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
+        (None, WithinSigma::Pooled) => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
     };
     if sd_within <= 0.0 {
         return Err(CapabilityError::NoSpread);
@@ -549,7 +598,7 @@ fn normal_capability(
     let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
     let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
     // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
-    let within_df = if within == WithinSigma::Pooled { pooled_df } else { within_df(n, subgroup) };
+    let within_df = if within == WithinSigma::Pooled || sizes.is_some() { given_df } else { within_df(n, subgroup) };
     let cp_ci = chi_interval(cp, within_df, confidence);
     let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
         let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
@@ -623,22 +672,50 @@ pub fn capability_with(
     model: CapModel,
     options: CapOptions,
 ) -> Result<Capability, CapabilityError> {
+    capability_impl(values, lsl, usl, subgroup, model, options, None)
+}
+
+/// [`capability_with`] with subgroups of the given sizes (T587): `sizes` partitions the finite `values` in order (a
+/// subgroup ID column's consecutive runs). The within sigma is then, for ranges, the weighted mean of `R_i / d2(n_i)`
+/// with weights `f_i = d2(n_i)^2 / d3(n_i)^2` (subgroups of 1 left out, more than 10 refused) with `sum f_i / 2`
+/// degrees of freedom, or the pooled deviation over c4 with `sum (n_i - 1)` (see [`ranges_of_groups`],
+/// [`pooled_of_groups`]).
+pub fn capability_grouped(
+    values: &[f64],
+    lsl: Option<f64>,
+    usl: Option<f64>,
+    sizes: &[usize],
+    model: CapModel,
+    options: CapOptions,
+) -> Result<Capability, CapabilityError> {
+    capability_impl(values, lsl, usl, 0, model, options, Some(sizes))
+}
+
+fn capability_impl(
+    values: &[f64],
+    lsl: Option<f64>,
+    usl: Option<f64>,
+    subgroup: usize,
+    model: CapModel,
+    options: CapOptions,
+    sizes: Option<&[usize]>,
+) -> Result<Capability, CapabilityError> {
     if !options.one_sided {
-        return capability_two_sided(values, lsl, usl, subgroup, model, options);
+        return capability_two_sided(values, lsl, usl, subgroup, model, options, sizes);
     }
     // One-sided lower bounds at 1 - a are the lower ends of the two-sided intervals at 1 - 2a (T525).
     if !(options.confidence > 0.5 && options.confidence < 1.0) {
         return Err(CapabilityError::BadConfidence);
     }
     let two = CapOptions { confidence: 2.0 * options.confidence - 1.0, ..options };
-    let mut c = capability_two_sided(values, lsl, usl, subgroup, model, two)?;
+    let mut c = capability_two_sided(values, lsl, usl, subgroup, model, two, sizes)?;
     for ci in [&mut c.pp_ci, &mut c.ppk_ci, &mut c.cp_ci, &mut c.cpk_ci, &mut c.cpm_ci] {
         ci.1 = f64::NAN;
     }
     Ok(c)
 }
 
-/// [`capability_with`] with two-sided intervals.
+/// [`capability_with`] with two-sided intervals, and the subgroup sizes of [`capability_grouped`] if given.
 fn capability_two_sided(
     values: &[f64],
     lsl: Option<f64>,
@@ -646,6 +723,7 @@ fn capability_two_sided(
     subgroup: usize,
     model: CapModel,
     options: CapOptions,
+    sizes: Option<&[usize]>,
 ) -> Result<Capability, CapabilityError> {
     let target = options.target.filter(|t| t.is_finite());
     let confidence = options.confidence;
@@ -663,10 +741,15 @@ fn capability_two_sided(
     {
         return Err(CapabilityError::LimitsReversed);
     }
-    if !(1..=qc::MAX_GROUP).contains(&subgroup) {
+    if sizes.is_none() && !(1..=qc::MAX_GROUP).contains(&subgroup) {
         return Err(CapabilityError::BadSubgroup(subgroup));
     }
     let x: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    if let Some(s) = sizes
+        && s.iter().sum::<usize>() != x.len()
+    {
+        return Err(CapabilityError::GroupsMismatch);
+    }
     let n = x.len();
     if n < 2 {
         return Err(CapabilityError::TooFewValues);
@@ -686,7 +769,7 @@ fn capability_two_sided(
     match model {
         CapModel::Normal => {
             let both = lsl.and(usl).and(target);
-            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence, within)
+            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence, within, sizes)
         }
         CapModel::BoxCox => {
             if x.iter().any(|v| *v <= 0.0) {
@@ -701,7 +784,7 @@ fn capability_two_sided(
             let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
             c.params.push(lambda);
             c.lambda = lambda;
             Ok(c)
@@ -712,7 +795,7 @@ fn capability_two_sided(
             let y: Vec<f64> = x.iter().map(|v| fit.transform(*v)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within)?;
+            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
             let code = match fit.family {
                 JohnsonFamily::Bounded => 0.0,
                 JohnsonFamily::Lognormal => 1.0,
@@ -767,6 +850,35 @@ fn capability_two_sided(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn equal_groups_are_the_subgroup_size_and_unequal_ones_are_weighted() {
+        let x: Vec<f64> = (0..24).map(|i| 10.0 + (f64::from(i) * 1.37).sin() + 0.1 * f64::from(i % 5)).collect();
+        for within in [WithinSigma::Ranges, WithinSigma::Pooled] {
+            let o = CapOptions { within, ..Default::default() };
+            let a = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
+            let b = capability_grouped(&x, Some(7.0), Some(13.0), &[4; 6], CapModel::Normal, o).unwrap();
+            assert!((a.sd_within - b.sd_within).abs() < 1e-12 && (a.within_df - b.within_df).abs() < 1e-9);
+            assert!((a.cp_ci.0 - b.cp_ci.0).abs() < 1e-12);
+        }
+        // Unequal sizes 3, 5, 4, 2, 6, 4: the weighted range estimate by hand.
+        let sizes = [3, 5, 4, 2, 6, 4];
+        let (sd, df) = ranges_of_groups(&x, &sizes).unwrap();
+        let (mut num, mut den, mut at) = (0.0, 0.0, 0);
+        for &m in &sizes {
+            let g = &x[at..at + m];
+            at += m;
+            let r =
+                g.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - g.iter().cloned().fold(f64::INFINITY, f64::min);
+            let (d2, d3) = (qc::d2(m).unwrap(), qc::d3(m).unwrap());
+            num += d2 * r / (d3 * d3);
+            den += (d2 / d3).powi(2);
+        }
+        assert!((sd - num / den).abs() < 1e-12 && (df - den / 2.0).abs() < 1e-12);
+        let wrong = capability_grouped(&x, Some(7.0), Some(13.0), &[4, 4], CapModel::Normal, CapOptions::default());
+        assert_eq!(wrong.unwrap_err(), CapabilityError::GroupsMismatch);
+        assert!(ranges_of_groups(&x, &[12, 12]).is_err(), "a subgroup of more than 10");
+    }
 
     #[test]
     fn normal_indices_from_moving_ranges_and_subgroups() {

@@ -2083,6 +2083,15 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
+- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Sheaf's estimates, unmeasured): with "Last
+  column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
+  rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an
+  ID are left out, and the subgroup size is not used. Ranges: the within sigma is `sum f_i R_i / d2(n_i) / sum f_i`
+  with `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of each `R_i / d2`, so equal sizes give R bar /
+  d2), subgroups of one value left out and more than 10 refused, with `sum f_i / 2` degrees of freedom (as above);
+  pooled: the pooled deviation of the subgroups over c4 with `sum (n_i - 1)`. The note names the method. Checked
+  against numpy (`tools/capability-groups-ref.py`, `crates/calc/tests/capability_groups_reference.rs`: 50 values in 13
+  subgroups of 1 to 6, both methods) to 1e-9, and equal sizes reproduce the subgroup size exactly.
 - **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
   50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
   ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower

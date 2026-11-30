@@ -7,7 +7,7 @@ confidence bounds of Pp, Ppk, Cp, Cpk and Cpm instead of two-sided intervals. No
 
 ## Left
 
-- Subgroups given by a column instead of a size.
+- Subgroups given by a column instead of a size are T587.
 
 ## Tests
 

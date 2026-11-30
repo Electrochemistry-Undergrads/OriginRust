@@ -723,17 +723,21 @@ impl MultiOptions {
                 }
                 if matches!(s.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
                     ui.horizontal(|ui| {
-                        ui.label("Subgroup size (1: moving ranges)");
-                        ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));
+                        ui.add_enabled_ui(!s.subgroup_column, |ui| {
+                            ui.label("Subgroup size (1: moving ranges)");
+                            ui.add(egui::DragValue::new(&mut s.subgroup).range(1..=10));
+                        });
                     });
+                    // T587: subgroups from an ID column.
+                    ui.checkbox(&mut s.subgroup_column, "Last column: subgroup IDs (consecutive equal IDs)");
                     // T523: the within deviation from the subgroup ranges or pooled (subgroups of 2 or more).
-                    if s.subgroup < 2 {
+                    if s.subgroup < 2 && !s.subgroup_column {
                         s.within = sheaf_core::analysis::WithinSigma::Ranges;
                     }
                     ui.horizontal(|ui| {
                         ui.label("Within sigma");
                         ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Ranges, "R bar / d2");
-                        ui.add_enabled_ui(s.subgroup >= 2, |ui| {
+                        ui.add_enabled_ui(s.subgroup >= 2 || s.subgroup_column, |ui| {
                             ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Pooled, "Pooled SD");
                         });
                     });

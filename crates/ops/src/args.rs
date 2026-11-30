@@ -4055,6 +4055,9 @@ pub enum AnalyzeTool {
         /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
         #[arg(long)]
         one_sided: bool,
+        /// The last --y column holds subgroup IDs: consecutive rows with the same ID form a subgroup.
+        #[arg(long)]
+        subgroup_column: bool,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

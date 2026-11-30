@@ -1003,7 +1003,7 @@ impl MultiOptions {
                     use sheaf_core::analysis::SmoothInit;
                     ui.label("Initial states");
                     ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
-                    ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated (additive models)");
+                    ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated");
                 });
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {

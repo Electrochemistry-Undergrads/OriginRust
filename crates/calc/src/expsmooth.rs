@@ -30,14 +30,16 @@
 //! n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants (and the damping factor). Checked against numpy and scipy in `crates/calc/tests/expsmooth_reference.rs`
 //! (made by `tools/expsmooth-ref.py`).
 //!
-//! **Estimated initial states** (T528; [`Init::Estimated`], additive models only): for given constants (and damping)
-//! the one-step forecasts are affine in the initial states, so the states that minimize the SSE are a linear
+//! **Estimated initial states** (T528; [`Init::Estimated`]): for given constants (and damping) the one-step forecasts
+//! of the additive models are affine in the initial states, so the states that minimize the SSE are a linear
 //! least-squares solution: the level, the trend and the first `m - 1` seasonals (the last one is minus their sum, as
 //! shifting the level up and every seasonal down by the same amount changes no forecast). The constants are then
 //! fitted by Nelder-Mead on this concentrated SSE, and the AIC counts the initial states as parameters too:
-//! `n ln(SSE / n) + 2 (k + p + 1)`, `p` = 1 (simple), 2 (Holt) or `m + 1` (additive Holt-Winters). Checked against
-//! statsmodels' `ExponentialSmoothing(initialization_method="estimated")` in
-//! `crates/calc/tests/expsmooth_init_reference.rs` (made by `tools/expsmooth-init-ref.py`).
+//! `n ln(SSE / n) + 2 (k + p + 1)`, `p` = 1 (simple), 2 (Holt) or `m + 1` (Holt-Winters). The multiplicative season
+//! (T529) is not linear in its initial states: they are found by Levenberg-Marquardt from the heuristic ones, the
+//! seasonals averaging 1 (scaling the level and trend up and every seasonal down by the same factor changes no
+//! forecast). Checked against statsmodels' `ExponentialSmoothing(initialization_method="estimated")` and scipy's
+//! `least_squares` in `crates/calc/tests/expsmooth_init_reference.rs` (made by `tools/expsmooth-init-ref.py`).
 
 /// How the initial states are chosen (T528).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -45,7 +47,7 @@ pub enum Init {
     /// statsmodels' "legacy-heuristic" from the first values (see the module notes).
     #[default]
     Heuristic,
-    /// By least squares with the constants (additive models only).
+    /// By least squares with the constants.
     Estimated,
 }
 
@@ -135,8 +137,6 @@ pub enum SmoothError {
     BadDamping(f64),
     /// A confidence level outside (0, 1).
     BadConfidence(f64),
-    /// Estimated initial states with the multiplicative season (T528).
-    EstimatedNeedsAdditive,
 }
 
 impl std::fmt::Display for SmoothError {
@@ -154,9 +154,6 @@ impl std::fmt::Display for SmoothError {
                 write!(f, "the damping factor must lie in (0, 1] and needs a trend (got {v})")
             }
             SmoothError::BadConfidence(v) => write!(f, "the confidence level must lie between 0 and 1 (got {v})"),
-            SmoothError::EstimatedNeedsAdditive => {
-                write!(f, "estimated initial states are for the additive models (not the multiplicative season)")
-            }
         }
     }
 }
@@ -178,24 +175,88 @@ fn heuristic(y: &[f64], model: SmoothModel, m: usize) -> (f64, f64, Vec<f64>) {
     }
 }
 
-/// The initial states of the free coordinates `theta` of an additive model: `[l]`, `[l, b]` or
-/// `[l, b, s_0 .. s_{m-2}]` with `s_{m-1}` minus the others' sum.
+/// The initial states of the free coordinates `theta`: `[l]`, `[l, b]` or `[l, b, s_0 .. s_{m-2}]` with `s_{m-1}`
+/// minus the others' sum (additive season) or `m` minus it (multiplicative season, T529).
 fn init_of(model: SmoothModel, m: usize, theta: &[f64]) -> (f64, f64, Vec<f64>) {
     match model {
         SmoothModel::Simple => (theta[0], 0.0, Vec::new()),
         SmoothModel::Holt => (theta[0], theta[1], Vec::new()),
         _ => {
             let mut s: Vec<f64> = theta[2..].to_vec();
-            s.push(-s.iter().sum::<f64>());
+            let total = if model == SmoothModel::WintersMultiplicative { m as f64 } else { 0.0 };
+            s.push(total - s.iter().sum::<f64>());
             debug_assert_eq!(s.len(), m);
             (theta[0], theta[1], s)
         }
     }
 }
 
+/// The least-squares initial states of the multiplicative season (T529): Levenberg-Marquardt on the one-step errors,
+/// from the heuristic states (whose seasonals average 1), with a forward-difference Jacobian.
+fn estimated_mult(y: &[f64], m: usize, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
+    let model = SmoothModel::WintersMultiplicative;
+    let (l0, b0, s0) = heuristic(y, model, m);
+    let mut theta: Vec<f64> = [l0, b0].into_iter().chain(s0[..m - 1].iter().copied()).collect();
+    let d = theta.len();
+    let resid = |t: &[f64]| -> Option<Vec<f64>> {
+        let f = run_from(y, model, m, c, phi, 0, init_of(model, m, t))?.fitted;
+        Some(y.iter().zip(&f).map(|(v, f)| v - f).collect())
+    };
+    let ss = |r: &[f64]| r.iter().map(|e| e * e).sum::<f64>();
+    let mut r = resid(&theta)?;
+    let mut cur = ss(&r);
+    let mut lambda = 1e-3;
+    for _ in 0..200 {
+        let mut jac = Vec::with_capacity(d);
+        for i in 0..d {
+            let step = 1e-7 * theta[i].abs().max(1.0);
+            let mut t = theta.clone();
+            t[i] += step;
+            let ri = resid(&t)?;
+            // d(fitted)/d(theta_i) = -d(resid)/d(theta_i).
+            jac.push(ri.iter().zip(&r).map(|(a, b)| (b - a) / step).collect::<Vec<f64>>());
+        }
+        let jtj: Vec<Vec<f64>> =
+            (0..d).map(|i| (0..d).map(|j| jac[i].iter().zip(&jac[j]).map(|(a, b)| a * b).sum()).collect()).collect();
+        let jtr: Vec<f64> = (0..d).map(|i| jac[i].iter().zip(&r).map(|(a, b)| a * b).sum()).collect();
+        let mut improved = false;
+        for _ in 0..30 {
+            let mut a = jtj.clone();
+            for (i, row) in a.iter_mut().enumerate() {
+                row[i] += lambda * jtj[i][i].max(1e-12);
+            }
+            let Some(inv) = crate::stability::invert(&a) else {
+                lambda *= 10.0;
+                continue;
+            };
+            let delta: Vec<f64> = (0..d).map(|i| (0..d).map(|j| inv[i][j] * jtr[j]).sum()).collect();
+            let t: Vec<f64> = theta.iter().zip(&delta).map(|(x, dx)| x + dx).collect();
+            if let Some(rt) = resid(&t)
+                && ss(&rt) < cur
+            {
+                let gain = cur - ss(&rt);
+                theta = t;
+                r = rt;
+                cur = ss(&r);
+                lambda = (lambda / 10.0).max(1e-12);
+                improved = gain > 1e-15 * cur.max(1e-300);
+                break;
+            }
+            lambda *= 10.0;
+        }
+        if !improved {
+            break;
+        }
+    }
+    theta.iter().all(|v| v.is_finite()).then(|| init_of(model, m, &theta))
+}
+
 /// The least-squares initial states of an additive model for the constants `c` and damping `phi` (T528), `None` when
 /// the normal equations are singular or a state stops being finite.
 fn estimated(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
+    if model == SmoothModel::WintersMultiplicative {
+        return estimated_mult(y, m, c, phi);
+    }
     let d = match model {
         SmoothModel::Simple => 1,
         SmoothModel::Holt => 2,
@@ -458,11 +519,11 @@ pub fn smooth_auto_init(
         (SmoothModel::Holt, Damping::Fitted),
     ];
     if m >= 2 {
-        candidates
-            .extend([(SmoothModel::WintersAdditive, Damping::None), (SmoothModel::WintersAdditive, Damping::Fitted)]);
-        if init == Init::Heuristic {
-            candidates.push((SmoothModel::WintersMultiplicative, Damping::None));
-        }
+        candidates.extend([
+            (SmoothModel::WintersAdditive, Damping::None),
+            (SmoothModel::WintersAdditive, Damping::Fitted),
+            (SmoothModel::WintersMultiplicative, Damping::None),
+        ]);
     }
     let mut best: Option<AutoSmoothed> = None;
     let mut aics = Vec::new();
@@ -529,9 +590,6 @@ pub fn smooth_with_init(
     confidence: f64,
     init: Init,
 ) -> Result<Smoothed, SmoothError> {
-    if init == Init::Estimated && model == SmoothModel::WintersMultiplicative {
-        return Err(SmoothError::EstimatedNeedsAdditive);
-    }
     if !(confidence > 0.0 && confidence < 1.0) {
         return Err(SmoothError::BadConfidence(confidence));
     }
@@ -648,19 +706,40 @@ mod tests {
         let e = smooth_with_init(&seas, SmoothModel::WintersAdditive, 4, None, Damping::None, 4, 0.95, Init::Estimated)
             .unwrap();
         assert!(e.initial[2..].iter().sum::<f64>().abs() < 1e-9 && e.sse < 1e-9, "{:?} {}", e.initial, e.sse);
-        let mult = smooth_with_init(
-            &seas,
+        // T529: the multiplicative season with estimated states fits at least as well as with the heuristic ones, and
+        // its seasonals average 1.
+        let pos: Vec<f64> = (0..24)
+            .map(|i| {
+                (10.0 + 0.2 * f64::from(i)) * [1.2, 0.9, 1.05, 0.85][i as usize % 4] + 0.1 * (f64::from(i) * 1.3).sin()
+            })
+            .collect();
+        let c = [0.3, 0.1, 0.2];
+        let mh = smooth_with_init(
+            &pos,
             SmoothModel::WintersMultiplicative,
             4,
-            None,
+            Some(&c),
+            Damping::None,
+            1,
+            0.95,
+            Init::Heuristic,
+        )
+        .unwrap();
+        let me = smooth_with_init(
+            &pos,
+            SmoothModel::WintersMultiplicative,
+            4,
+            Some(&c),
             Damping::None,
             1,
             0.95,
             Init::Estimated,
-        );
-        assert_eq!(mult.unwrap_err(), SmoothError::EstimatedNeedsAdditive);
-        let auto = smooth_auto_init(&seas, 4, 2, 0.95, Init::Estimated).unwrap();
-        assert!(auto.aics.iter().all(|(m, _, _)| *m != SmoothModel::WintersMultiplicative));
+        )
+        .unwrap();
+        assert!(me.sse <= mh.sse, "{} vs {}", me.sse, mh.sse);
+        assert!((me.initial[2..].iter().sum::<f64>() - 4.0).abs() < 1e-9, "{:?}", me.initial);
+        let auto = smooth_auto_init(&pos, 4, 2, 0.95, Init::Estimated).unwrap();
+        assert!(auto.aics.iter().any(|(m, _, _)| *m == SmoothModel::WintersMultiplicative));
     }
 
     #[test]

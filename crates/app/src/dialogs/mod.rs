@@ -21,6 +21,7 @@ pub mod cond_format;
 pub mod cond_manager;
 pub mod copy_columns;
 pub mod cv_pick;
+pub mod data_set;
 pub mod details_look;
 pub mod dist_options;
 pub mod error_bars;

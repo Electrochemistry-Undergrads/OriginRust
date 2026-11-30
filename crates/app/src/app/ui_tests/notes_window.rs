@@ -536,3 +536,38 @@ fn a_pdf_table_is_imported_into_a_workbook_without_the_text_dialog() {
     assert_eq!(book.source.as_ref().unwrap().importer, "pdf");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn replicates_are_grouped_summarized_and_plotted_as_mean_and_sd() {
+    // T533: three replicate columns become a data set; Summarize and Plot makes Mean/SD/N and a graph with SD bars.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    let mut reps = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        for v in [[1.0, 2.0], [3.0, 4.0], [5.0, 9.0]] {
+            reps.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+    });
+    h.state_mut().apply(Action::GroupDataSet(reps.clone()), &ctx);
+    settle(&mut h);
+    h.state_mut().data_set.as_mut().expect("the name window").name = "Control".into();
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Group Data Set"));
+    assert_eq!(project(&h).data_sets(book, 0).len(), 1);
+    let graphs = project(&h).graphs().count();
+    h.state_mut().apply(Action::SummarizeReplicates { book, plot: true }, &ctx);
+    settle(&mut h);
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!((b.sheets.len(), b.active_sheet), (2, 1), "the Summary sheet is shown");
+    let mean = b.sheets[1].columns[1].id;
+    assert_eq!(project(&h).numeric(mean).unwrap(), [3.0, 5.0]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let g = project(&h).graphs().last().unwrap();
+    assert!(g.layers[0].plots[0].y_error.is_some(), "the SDs are the error bars");
+}

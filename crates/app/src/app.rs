@@ -5474,11 +5474,17 @@ impl SheafApp {
         match d.show(ctx) {
             RefreshOutcome::Open => {}
             RefreshOutcome::Closed => self.auto_refresh = None,
-            RefreshOutcome::Set { book, refresh } => {
+            RefreshOutcome::Set { book, refresh, skip_data } => {
                 self.auto_refresh = None;
                 // A new setting starts its timer afresh.
                 self.refresh_clock.remove(&book);
-                match self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, refresh)) {
+                match self.doc.edit("Auto Refresh", |p| {
+                    p.set_auto_refresh(book, refresh)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.skip_saving_data = skip_data;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
                     Ok(()) => self.say(match refresh {
                         Some(r) if r.paused => "Auto refresh is paused".to_string(),
                         Some(r) => format!("The workbook re-imports its file every {} s", r.every_seconds),

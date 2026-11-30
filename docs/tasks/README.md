@@ -124,7 +124,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T119](T119-add-function-graph.md) | Graph > Add Function Graph... (B3 slice) | S | done 2026-11-16 (graphing 41), not measured (Origin COM unregistered); left: measure and match |
 | [T120](T120-conditional-heatmap.md) | Worksheet > Conditional Formatting > Conditional Heatmap... (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Heatmap"), not measured; left: Other Colors mixing, Load Palette |
 | [T121](T121-conditional-outliers-pareto.md) | Conditional Formatting > Conditional Outliers and Conditional Pareto (B7 slice) | S | done 2026-11-17 (gui-look "Conditional Pareto and Conditional Outliers"), not measured |
-| [T122](T122-conditional-format-manager.md) | Conditional Formatting > Conditional Format Manager (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Format Manager"), not measured; left: range editing, drag reorder |
+| [T122](T122-conditional-format-manager.md) | Conditional Formatting > Conditional Format Manager (B7 slice) | M | Manager shipped 2026-11-17. Typed range editing with Undo added 2026-11-30 (gui-look "Conditional Format Manager"). Worksheet reselection and drag reorder remain open. |
 | [T123](T123-conditional-highlight.md) | Conditional Formatting > Conditional Highlight (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Highlight"), not measured; left: dates, statistics values, whole-row extend, text custom |
 | [T124](T124-pivot-table.md) | Worksheet > Pivot Table (B7 slice) | M | done 2026-11-17 (workbook-model 13n), not measured; left: Others, extra values, user-parameter position |
 | [T129](T129-slide-show-dependent-graphs.md) | Column header > Slide Show of Dependent Graphs (B5 slice) | S | done 2026-11-18 (gui-look "Slide Show of Dependent Graphs"), not measured; left: measure and match |
@@ -348,11 +348,14 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T394](T394-life-data-frequency.md) | Frequency (count) column for the life-data tools (Origin 2026b) | S | done 2026-11-23 (statistics 49) |
 | [T408](T408-cox.md) | Cox proportional hazards regression with Breslow ties, hazard ratios and tests (Origin 2026b) | S | done 2026-11-23 (statistics 52) |
 | [T391](T391-life-data-regression.md) | Life data regression: Weibull, lognormal and exponential AFT models with censoring (Origin 2026b) | S | done 2026-11-23 (statistics 48) |
+| [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | done 2026-11-30 (statistics 48) |
+| [T531](T531-km-loglog.md) | Log-log limits of the Kaplan-Meier curve | S | done 2026-11-30 (statistics 20) |
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |
 | [T527](T527-lifereg-interactions.md) | Interaction terms in Life Data Regression and Cox | S | done 2026-11-29 (statistics 48) |
 | [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
+| [T526](T526-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | open (added 2026-11-30) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |
@@ -490,6 +493,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T410](T410-browser-graph.md) | Graph > Browser Graph (Origin 2020b/2024: step one plot through the Y columns of its sheet or the same column of every sheet) | S | done 2026-11-24 (graphing "Browser Graph") |
 | [T416](T416-time-series-explorer.md) | Plot > Specialized > Time Series Explorer (Origin 2024b: whole series + detail of one of n X intervals; Previous / Next / Play) | S | done 2026-11-24 (graphing "Time Series Explorer") |
 | [T426](T426-faster-save.md) | Faster project save: data members deflated on several threads, same file (4.6 s -> 1.15 s on 76 MB) | S | done 2026-11-24 |
+| [T435](T435-mirror-columns.md) | Mirror columns: Copy Columns to with Mirror (live Auto references, relationship both ways) | S | done 2026-11-24 (partly) |
 | [T42](T42-window-switcher.md) | Window Switcher: Ctrl+Tab through child windows with previews | M | done 2026-11-15 (`window-switcher`, macOS) |
 | [T421](T421-sticky-notes.md) | Sticky Notes (Origin 2027): coloured, collapsible notes on graph windows, workbooks and sheets, found by Find in Project | S | done 2026-11-24 (notes-window.md "Sticky Notes") |
 | [T430](T430-flash-fill.md) | Column > Flash Fill (Origin 2026): a text rule from typed examples, filled as values or kept as a formula; expression `token(s, n)` | M | done 2026-11-24 (workbook-model 13r) |

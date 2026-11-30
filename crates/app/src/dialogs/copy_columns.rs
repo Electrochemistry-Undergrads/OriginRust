@@ -9,7 +9,17 @@ use sheaf_core::{ColumnId, Project, WindowId};
 pub enum CopyColumnsOutcome {
     Open,
     Closed,
-    Copy { columns: Vec<ColumnId>, dest: CopyDestination, parts: CopyParts },
+    Copy {
+        columns: Vec<ColumnId>,
+        dest: CopyDestination,
+        parts: CopyParts,
+    },
+    /// Mirror (T435): the copies follow their sources.
+    Mirror {
+        columns: Vec<ColumnId>,
+        dest: CopyDestination,
+        parts: CopyParts,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,6 +38,8 @@ pub struct CopyColumnsDialog {
     /// The first column overwritten; `None` adds the copies after the last column.
     at: Option<usize>,
     parts: CopyParts,
+    /// Mirror (live) instead of copying the values (T435).
+    mirror: bool,
     problem: Option<String>,
 }
 
@@ -42,6 +54,7 @@ impl CopyColumnsDialog {
             sheet: 0,
             at: None,
             parts: CopyParts::default(),
+            mirror: false,
             problem: None,
         }
     }
@@ -130,9 +143,12 @@ impl CopyColumnsDialog {
                     });
                 }
                 ui.separator();
-                ui.checkbox(&mut self.parts.data, "Copy Data");
+                ui.checkbox(&mut self.mirror, "Mirror (live): the copies follow their source columns").on_hover_text(
+                    "Each copy gets a reference to its source with Recalculate Auto (Sheaf's mirror columns).",
+                );
+                ui.add_enabled(!self.mirror, egui::Checkbox::new(&mut self.parts.data, "Copy Data"));
                 ui.add_enabled(
-                    self.parts.data,
+                    self.parts.data && !self.mirror,
                     egui::Checkbox::new(&mut self.parts.ignore_hidden_rows, "Ignore Hidden Rows"),
                 );
                 ui.checkbox(&mut self.parts.format, "Copy Format");
@@ -147,8 +163,12 @@ impl CopyColumnsDialog {
                     if ui.button("OK").clicked() {
                         match self.destination() {
                             Ok(dest) => {
-                                outcome =
-                                    CopyColumnsOutcome::Copy { columns: self.columns.clone(), dest, parts: self.parts }
+                                let (columns, parts) = (self.columns.clone(), self.parts);
+                                outcome = if self.mirror {
+                                    CopyColumnsOutcome::Mirror { columns, dest, parts }
+                                } else {
+                                    CopyColumnsOutcome::Copy { columns, dest, parts }
+                                };
                             }
                             Err(e) => self.problem = Some(e),
                         }

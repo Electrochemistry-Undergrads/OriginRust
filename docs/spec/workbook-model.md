@@ -1002,6 +1002,21 @@ The existing row order is captured before any destination column is overwritten.
 details use Sheaf's row model. The filter-copy contract and default come from the
 [Origin `colcopy` reference](https://docs.originlab.com/x-function/ref/colcopy/).
 
+## 13g-1. Mirror columns (T435, Origin 2026b's mirror columns; Sheaf's own design)
+
+Copy Columns to... has "Mirror (live): the copies follow their source columns" (`Project::mirror_columns_to`).
+The copies go where Copy Columns to puts them (new book, new sheet, a sheet's columns), every row (Copy Data and
+Ignore Hidden Rows do not apply), with the labels and format the other boxes choose. Each copy then gets the
+reference `["Book"]"Sheet"!col(A)` to its source (the book's and sheet's short names) with Recalculate Auto:
+it follows every edit of the source inside the same undo step, is locked against typing like any recalculating
+column, and a text column's mirror shows the same text (Text & Numeric). An empty comment becomes "Mirror of
+<reference>". The copy remembers its source (`Column::mirror_of`, saved in the project): `Project::mirror_source`
+and `Project::mirrors_of` give the relationship both ways while the mirror formula stays; giving the column
+another formula ends it. One undo step ("Mirror columns").
+
+Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
+in the file; there is no window that lists the relationships, and whole-sheet mirrors are not offered.
+
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 
 Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-dialog.ps1 -NoDialog`,
@@ -1155,12 +1170,17 @@ use the project's paper, orientation, margins, and font metrics through the same
 and Print Preview (`SheetTable::page_breaks`). The menu item is ticked when enabled. The switch is off
 on a new sheet, is saved per sheet, and takes one undo step ("Worksheet view"). The lines appear on screen only.
 
-**Categories row (T187, 2026-11-20, not measured).** The corner menu's Categories switch shows a
-read-only label row titled "Categories", last of the label rows: for a categorical column (Column > Set as
-Categorical) its distinct non-empty cell texts in the order they first appear, joined by ", "; empty for
-other columns. Off on a new sheet, saved per sheet, one undo step ("Worksheet view"). Typing or pasting into
-it is refused with a status message (Copy works). Origin's row text and order (sorted or as set in the
-category editor) were not measured.
+**Categories row (T187, list format measured in Origin 2016 on 2026-11-30).** The worksheet corner's
+Categories switch shows a read-only label row. A categorical column shows its distinct values in
+first-appearance order, separated by spaces. Double quotes enclose values containing whitespace. Other
+columns have an empty label. The switch is off on a new sheet, is saved per sheet, and takes one undo step
+("Worksheet view"). Copy returns the label text. Typing or pasting into the cell shows a read-only message.
+
+Origin 2016 showed `Zulu "Alpha group" Beta Delta` in the explicit list for a column populated in that
+order, with a repeat and a missing cell. Origin's automatic mode displays the sort status. Double-clicking
+a Categories cell opens Origin's editor, where the user can change the order or manage a custom list.
+[Origin Categories label row](https://docs.originlab.com/origin-help/wksheaderrow-datasupportdisplay/#categories),
+[Origin Categories tab](https://docs.originlab.com/origin-help/colproperties-dialog-categories-tab/)
 
 **Graph sheets (T190, 2026-11-20, not measured).** A sheet tab's right-click Add Graph as Sheet... opens a
 list of the project's graphs; OK adds a sheet after the last one, named after the graph (`Graph1`, then

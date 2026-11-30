@@ -1386,6 +1386,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             graph,
             confidence,
             windows,
+            residuals,
             reference,
             as_factor,
             interactions,
@@ -1423,6 +1424,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     reference,
                     as_factor,
                     interactions,
+                    residuals,
                 })),
             )
         }
@@ -1930,6 +1932,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             breslow,
             tarone_ware,
             band,
+            loglog,
             frequency,
             no_graph,
         } => (
@@ -1944,6 +1947,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 tarone_ware,
                 curve: !no_graph,
                 band,
+                loglog,
                 frequency,
             })),
         ),

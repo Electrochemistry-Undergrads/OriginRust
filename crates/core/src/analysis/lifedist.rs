@@ -75,6 +75,8 @@ pub struct LifeRegressionSpec {
     pub as_factor: Vec<String>,
     /// Interaction terms `A*B` of two covariates (T527): the products of their design columns.
     pub interactions: Vec<String>,
+    /// Write the standardized and Cox-Snell residuals of each case (T532; time and censor data).
+    pub residuals: bool,
 }
 
 impl Default for LifeRegressionSpec {
@@ -92,6 +94,7 @@ impl Default for LifeRegressionSpec {
             reference: Vec::new(),
             as_factor: Vec::new(),
             interactions: Vec::new(),
+            residuals: false,
         }
     }
 }
@@ -734,6 +737,33 @@ pub(super) fn run_regression(
             if given { "given" } else { "the covariate means" },
             list.join("; ")
         ));
+    }
+    // T532: the residuals of each case used.
+    if spec.residuals {
+        if spec.windows {
+            notes.push("Residuals are written for time and censor data only, not for failure windows.".into());
+        } else {
+            let r = fit.residuals(&x, &t);
+            let comment = "Residuals";
+            sheet_cols.push(column_of("Case time", comment, Designation::X, t.clone()));
+            sheet_cols.push(column_of(
+                "Standardized residual",
+                comment,
+                Designation::Y,
+                r.iter().map(|v| v.0).collect(),
+            ));
+            sheet_cols.push(column_of("Cox-Snell residual", comment, Designation::Y, r.iter().map(|v| v.1).collect()));
+            sheet_cols.push(column_of(
+                "Censored",
+                comment,
+                Designation::Y,
+                failed.iter().map(|f| f64::from(u8::from(!f))).collect(),
+            ));
+            notes.push(format!(
+                "Residuals per case: standardized (ln t - x'b) / scale, Cox-Snell -ln S0 of it ({}); censored cases give censored residuals.",
+                if spec.dist == LifeDist::Lognormal { "S0 = 1 - Phi" } else { "S0 = exp(-exp(e))" }
+            ));
+        }
     }
     // T509: the percentile lives against the first covariate, the others at their means.
     let mut graph = None;
@@ -1723,6 +1753,30 @@ mod tests {
         let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         let names: Vec<&str> = gc.iter().map(|c| c.1.as_str()).collect();
         assert_eq!(names, ["Survival at the means (0)", "Survival at the means (1)", "Survival at the means (2)"]);
+    }
+
+    #[test]
+    fn life_regression_writes_residuals() {
+        let mut p = Project::new();
+        let book = p.add_workbook("lrr");
+        let x: Vec<f64> = (0..20).map(|i| f64::from(i % 2)).collect();
+        let t: Vec<f64> =
+            (0..20).map(|i| (2.0 - 0.5 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let c: Vec<f64> = (0..20).map(|i| f64::from(u8::from(i % 5 == 2))).collect();
+        let cols: Vec<ColumnId> = [x, t, c]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = LifeRegressionSpec { residuals: true, percentiles: Vec::new(), ..Default::default() };
+        let out = p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::LifeRegression(spec) }).unwrap();
+        let sheet = p.workbook(book).unwrap().sheets.last().unwrap().clone();
+        let col = |n: &str| sheet.columns.iter().find(|c| c.long_name == n).unwrap().numeric().unwrap().to_vec();
+        let cs = col("Cox-Snell residual");
+        assert_eq!(cs.len(), 20);
+        // Weibull: the Cox-Snell residuals add up to the 16 failures.
+        assert!((cs.iter().sum::<f64>() - 16.0).abs() < 1e-6, "{}", cs.iter().sum::<f64>());
+        assert_eq!(col("Censored").iter().sum::<f64>(), 4.0);
+        assert!(out.notes.iter().any(|n| n.contains("Cox-Snell")), "{:?}", out.notes);
     }
 
     #[test]

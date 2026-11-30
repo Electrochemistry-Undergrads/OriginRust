@@ -3967,6 +3967,9 @@ pub enum AnalyzeTool {
         /// the time and censor columns.
         #[arg(long)]
         windows: bool,
+        /// Write the standardized and Cox-Snell residuals of each case.
+        #[arg(long)]
+        residuals: bool,
         /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
         /// against it (default: its first level).
         #[arg(long, value_delimiter = ',')]
@@ -4204,6 +4207,9 @@ pub enum AnalyzeTool {
         /// Add the confidence limits of the curves to the graph.
         #[arg(long)]
         band: bool,
+        /// Log-log limits of the curves (with --band) instead of the linear ones.
+        #[arg(long)]
+        loglog: bool,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,

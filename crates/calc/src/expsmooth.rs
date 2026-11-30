@@ -523,6 +523,7 @@ pub fn smooth_auto_init(
             (SmoothModel::WintersAdditive, Damping::None),
             (SmoothModel::WintersAdditive, Damping::Fitted),
             (SmoothModel::WintersMultiplicative, Damping::None),
+            (SmoothModel::WintersMultiplicative, Damping::Fitted),
         ]);
     }
     let mut best: Option<AutoSmoothed> = None;
@@ -740,6 +741,8 @@ mod tests {
         assert!((me.initial[2..].iter().sum::<f64>() - 4.0).abs() < 1e-9, "{:?}", me.initial);
         let auto = smooth_auto_init(&pos, 4, 2, 0.95, Init::Estimated).unwrap();
         assert!(auto.aics.iter().any(|(m, _, _)| *m == SmoothModel::WintersMultiplicative));
+        // The automatic model tries the damped multiplicative season too.
+        assert!(auto.aics.iter().any(|(m, d, _)| *m == SmoothModel::WintersMultiplicative && *d));
     }
 
     #[test]
@@ -822,7 +825,7 @@ mod tests {
         assert_eq!(b.model, SmoothModel::Holt, "{:?}", b.aics);
         let c = smooth_auto(&seasonal, 4, 3, 0.95).unwrap();
         assert!(matches!(c.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative), "{:?}", c.aics);
-        assert_eq!(c.aics.len(), 6);
+        assert_eq!(c.aics.len(), 7, "with the damped multiplicative season (T529)");
         // The choice has the smallest AIC of those listed.
         let k = c.model.constants() + usize::from(c.damping != Damping::None);
         assert!(c.aics.iter().all(|(_, _, v)| aic(&c.smoothed, k) <= *v + 1e-12));

@@ -2,12 +2,13 @@
 
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", statistics 42). T528's "Left": the multiplicative season
 takes estimated initial states too (Levenberg-Marquardt from the heuristic ones, seasonals averaging 1), and the
-automatic model keeps it with estimated states. Not measured in Origin.
+automatic model keeps it with estimated states and also tries the damped multiplicative season. Not measured in
+Origin.
 **Size:** S. **Spec:** statistics 42.
 
 ## Left
 
-- Multiplicative errors; a damped multiplicative season.
+- Multiplicative errors (ETS M models).
 
 ## Tests
 

@@ -2265,7 +2265,8 @@ above 0).
   (`--phi`, in (0, 1]) or fitted with the free constants in [0.8, 0.98] (`--damped`); the sheet's Phi (damping)
   column shows it.
 - **Automatic model** (T513; `--model auto`, the window's "Choose the model by AIC"): simple, Holt and damped Holt, and
-  with a period of 2 or more additive, damped additive and (values above 0) multiplicative Holt-Winters are fitted
+  with a period of 2 or more additive, damped additive and (values above 0) multiplicative and (T529) damped
+  multiplicative Holt-Winters are fitted
   and the one with the smallest `AIC = n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants plus the damping
   factor; models the series is too short for are passed over. A note lists every model tried with its AIC and the main
   note names the choice.

@@ -8,7 +8,8 @@ constants, and the automatic model's AIC counts them. Not measured in Origin.
 
 ## Left
 
-- Multiplicative errors; a damped multiplicative season (the multiplicative season with estimated states is T529).
+- Multiplicative errors (the multiplicative season with estimated states and the damped one in the automatic model
+  are T529).
 
 ## Tests
 

@@ -319,26 +319,21 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
             pd.end = 1;
         }
         StatPlot::HistogramCumulative => {
-            // The bin edges and the percent reached at the right edge of each bin; the last value
-            // is repeated so that the step line runs across the last bin.
+            // One cumulative percentage at each bin centre, as in Origin's probability layer.
             let values = pd.visible_values();
             let Some(f) = histogram_freq(&values, &pd.plot.hist) else { return false };
-            let rows: Vec<_> = f.rows.iter().filter(|r| r.end.is_finite()).collect();
-            let total: usize = rows.iter().map(|r| r.count).sum();
-            if rows.is_empty() || total == 0 {
+            let rows = f.rows.iter().filter(|r| r.end.is_finite());
+            let total: usize = rows.clone().map(|r| r.count).sum();
+            if total == 0 {
                 return false;
             }
-            let mut xs = vec![f.bin_start];
-            xs.extend(rows.iter().map(|r| r.end));
-            let mut sum = 0usize;
-            let mut ys: Vec<f64> = rows
-                .iter()
-                .map(|r| {
-                    sum += r.count;
-                    100.0 * sum as f64 / total as f64
+            let xs: Vec<f64> = rows.clone().map(|r| r.center).collect();
+            let ys = rows
+                .scan(0usize, |sum, r| {
+                    *sum += r.count;
+                    Some(100.0 * *sum as f64 / total as f64)
                 })
                 .collect();
-            ys.push(*ys.last().unwrap_or(&100.0));
             pd.end = xs.len();
             pd.x = Some(Cow::Owned(xs));
             pd.y = Cow::Owned(ys);

@@ -53,8 +53,7 @@ pub(super) fn crosstab(
     let mut pairs: Vec<(String, String)> = Vec::new();
     let mut left_out = 0usize;
     for row in first..=last.min(len - 1) {
-        // Rows hidden by the sheet filter and masked cells are excluded, as in every other tool.
-        if !sheet.row_shown(row) {
+        if !sheet.analysis_includes_row(row) {
             continue;
         }
         let level =

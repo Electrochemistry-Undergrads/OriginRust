@@ -2104,6 +2104,23 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--constants", "0.5", "--no-graph"]);
     assert!(ok && out.contains("simple smoothing, given alpha = 0.5"), "{err} {out}");
+    // Estimated initial states (T528); refused for the multiplicative season.
+    let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--initial", "estimated", "--no-graph"]);
+    assert!(ok && out.contains("Initial states estimated"), "{err} {out}");
+    let (ok, _, err) = sheaf(&[
+        "analyze",
+        "forecast",
+        file,
+        "--y",
+        "v",
+        "--model",
+        "multiplicative",
+        "--period",
+        "4",
+        "--initial",
+        "estimated",
+    ]);
+    assert!(!ok && err.contains("additive"), "{err}");
     let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--constants", "0.5"]);
     assert!(!ok && err.contains("takes 2 constant"), "{err}");
     // Damped trend and prediction intervals (T427).
@@ -3357,5 +3374,46 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
         assert!(out.contains("g against mid") && out.contains("g: high") && out.contains("g: low"), "{tool}: {out}");
         let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "medium"]);
         assert!(!ok && err.contains("medium"), "{tool}: {err}");
+        // T526: the time column read as a number covariate is refused as a factor name when not chosen.
+        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--as-factor", "x"]);
+        assert!(!ok && err.contains("\"x\""), "{tool}: {err}");
     }
+    // A numeric covariate as a factor: d holds the codes 1, 2, 3 of the groups.
+    let path = dir.join("d.csv");
+    let mut text = String::from(
+        "d,t,c
+",
+    );
+    for i in 0..36 {
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{},{t},{}
+",
+            i % 3 + 1,
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "cox", path.to_str().unwrap(), "--y", "d,t,c", "--as-factor", "d"]);
+    assert!(ok && out.contains("d: 2") && out.contains("d: 3") && out.contains("d against 1"), "{err} {out}");
+    // An interaction of the factor with a numeric covariate (T527).
+    let path = dir.join("i.csv");
+    let mut text = String::from(
+        "g,x,t,c
+",
+    );
+    for i in 0..36 {
+        let g = ["low", "mid", "high"][i % 3];
+        let x = (i as f64 * 0.37).sin();
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.5 * x + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{g},{x},{t},{}
+",
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
+    assert!(ok && out.contains("g: low * ") && out.contains("g: mid * "), "{err} {out}");
 }

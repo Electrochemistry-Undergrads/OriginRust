@@ -74,6 +74,10 @@ pub struct MultiOptions {
     cox_at: String,
     /// Reference levels of text covariates, comma-separated (T524), for Cox and Life Data Regression.
     reference_levels: String,
+    /// Numeric covariates taken as factors, comma-separated column names (T526).
+    as_factor: String,
+    /// Interaction terms A*B, comma-separated (T527).
+    interactions: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -140,6 +144,8 @@ impl MultiOptions {
                 }
                 let mut spec = self.cox.clone();
                 spec.reference = levels_of(&self.reference_levels);
+                spec.as_factor = levels_of(&self.as_factor);
+                spec.interactions = levels_of(&self.interactions);
                 spec.at = if self.cox_at.trim().is_empty() {
                     None
                 } else {
@@ -165,6 +171,8 @@ impl MultiOptions {
                 };
                 let mut spec = self.life_reg.clone();
                 spec.reference = levels_of(&self.reference_levels);
+                spec.as_factor = levels_of(&self.as_factor);
+                spec.interactions = levels_of(&self.interactions);
                 if !self.life_reg_percentiles.trim().is_empty() {
                     spec.percentiles =
                         numbers(&self.life_reg_percentiles, "percentiles")?.iter().map(|p| p / 100.0).collect();
@@ -479,6 +487,18 @@ impl MultiOptions {
                     );
                 });
                 ui.horizontal(|ui| {
+                    ui.label("Numeric covariates as factors");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.as_factor).hint_text("column names").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Interactions");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.interactions).hint_text("A*B, ...").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
                     ui.label("Tied times");
                     ui.radio_value(&mut s.efron, false, "Breslow");
                     ui.radio_value(&mut s.efron, true, "Efron");
@@ -510,6 +530,18 @@ impl MultiOptions {
                         egui::TextEdit::singleline(&mut self.reference_levels)
                             .hint_text("first level")
                             .desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Numeric covariates as factors");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.as_factor).hint_text("column names").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Interactions");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.interactions).hint_text("A*B, ...").desired_width(120.0),
                     );
                 });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
@@ -966,6 +998,13 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, SmoothModel::WintersMultiplicative, "Holt-Winters multiplicative");
                 });
                 ui.checkbox(&mut s.auto, "Choose the model by AIC (the period below for Holt-Winters; 0 for none)");
+                // T528: the initial states.
+                ui.horizontal(|ui| {
+                    use sheaf_core::analysis::SmoothInit;
+                    ui.label("Initial states");
+                    ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
+                    ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated (additive models)");
+                });
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {
                         ui.label("Period (points per season)");

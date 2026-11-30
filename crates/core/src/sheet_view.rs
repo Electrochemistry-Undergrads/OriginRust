@@ -184,6 +184,9 @@ pub struct SheetView {
     pub auto_add_rows: Option<bool>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fit_sheet_to_window: bool,
+    /// Whether plotting and analysis skip rows hidden by this worksheet's filter.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub ignore_hidden_rows: bool,
     #[serde(default, skip_serializing_if = "FittedCells::is_default")]
     pub fitted_cells: FittedCells,
     #[serde(default, skip_serializing_if = "HeaderMeasurements::is_default")]
@@ -212,6 +215,7 @@ impl Default for SheetView {
             allocated_rows: None,
             auto_add_rows: None,
             fit_sheet_to_window: false,
+            ignore_hidden_rows: true,
             fitted_cells: FittedCells::default(),
             header_measurements: HeaderMeasurements::default(),
             cell_measurements: CellMeasurements::default(),

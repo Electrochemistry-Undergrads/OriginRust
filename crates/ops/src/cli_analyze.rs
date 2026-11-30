@@ -1343,6 +1343,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             frequency,
             no_graph,
             reference,
+            as_factor,
         } => {
             let efron = match ties.to_ascii_lowercase().as_str() {
                 "breslow" => false,
@@ -1368,6 +1369,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         _ => analysis::PhTransform::Rank,
                     },
                     reference,
+                    as_factor,
                 })),
             )
         }
@@ -1383,6 +1385,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             confidence,
             windows,
             reference,
+            as_factor,
         } => {
             let mut more = Vec::new();
             for text in &also_at {
@@ -1415,6 +1418,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     confidence: confidence / 100.0,
                     windows,
                     reference,
+                    as_factor,
                 })),
             )
         }

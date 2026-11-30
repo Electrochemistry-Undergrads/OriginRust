@@ -74,6 +74,8 @@ pub struct MultiOptions {
     cox_at: String,
     /// Reference levels of text covariates, comma-separated (T524), for Cox and Life Data Regression.
     reference_levels: String,
+    /// Numeric covariates taken as factors, comma-separated column names (T526).
+    as_factor: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -140,6 +142,7 @@ impl MultiOptions {
                 }
                 let mut spec = self.cox.clone();
                 spec.reference = levels_of(&self.reference_levels);
+                spec.as_factor = levels_of(&self.as_factor);
                 spec.at = if self.cox_at.trim().is_empty() {
                     None
                 } else {
@@ -165,6 +168,7 @@ impl MultiOptions {
                 };
                 let mut spec = self.life_reg.clone();
                 spec.reference = levels_of(&self.reference_levels);
+                spec.as_factor = levels_of(&self.as_factor);
                 if !self.life_reg_percentiles.trim().is_empty() {
                     spec.percentiles =
                         numbers(&self.life_reg_percentiles, "percentiles")?.iter().map(|p| p / 100.0).collect();
@@ -479,6 +483,12 @@ impl MultiOptions {
                     );
                 });
                 ui.horizontal(|ui| {
+                    ui.label("Numeric covariates as factors");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.as_factor).hint_text("column names").desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
                     ui.label("Tied times");
                     ui.radio_value(&mut s.efron, false, "Breslow");
                     ui.radio_value(&mut s.efron, true, "Efron");
@@ -510,6 +520,12 @@ impl MultiOptions {
                         egui::TextEdit::singleline(&mut self.reference_levels)
                             .hint_text("first level")
                             .desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Numeric covariates as factors");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.as_factor).hint_text("column names").desired_width(120.0),
                     );
                 });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");

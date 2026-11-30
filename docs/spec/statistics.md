@@ -2533,6 +2533,11 @@ LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate
 first named one it has) is compared against it, its other levels in the usual order; a named level that no text
 covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
 hand-made indicators against the chosen level.
+**Numeric covariates as factors** (T526): "Numeric covariates as factors" (both dialogs; comma-separated column names)
+and `--as-factor COL,...` take the named numeric covariates (by short name, long name or label) as factors: one
+indicator per value after the first (values written as the sheet's numbers and ordered by value; masked cells
+missing), with reference levels as above (`--reference 3`); a name that is no chosen covariate is refused. Checked
+against hand-made indicators.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

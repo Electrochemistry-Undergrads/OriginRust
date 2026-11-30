@@ -1002,6 +1002,21 @@ The existing row order is captured before any destination column is overwritten.
 details use Sheaf's row model. The filter-copy contract and default come from the
 [Origin `colcopy` reference](https://docs.originlab.com/x-function/ref/colcopy/).
 
+## 13g-1. Mirror columns (T435, Origin 2026b's mirror columns; Sheaf's own design)
+
+Copy Columns to... has "Mirror (live): the copies follow their source columns" (`Project::mirror_columns_to`).
+The copies go where Copy Columns to puts them (new book, new sheet, a sheet's columns), every row (Copy Data and
+Ignore Hidden Rows do not apply), with the labels and format the other boxes choose. Each copy then gets the
+reference `["Book"]"Sheet"!col(A)` to its source (the book's and sheet's short names) with Recalculate Auto:
+it follows every edit of the source inside the same undo step, is locked against typing like any recalculating
+column, and a text column's mirror shows the same text (Text & Numeric). An empty comment becomes "Mirror of
+<reference>". The copy remembers its source (`Column::mirror_of`, saved in the project): `Project::mirror_source`
+and `Project::mirrors_of` give the relationship both ways while the mirror formula stays; giving the column
+another formula ends it. One undo step ("Mirror columns").
+
+Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
+in the file; there is no window that lists the relationships, and whole-sheet mirrors are not offered.
+
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 
 Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-dialog.ps1 -NoDialog`,

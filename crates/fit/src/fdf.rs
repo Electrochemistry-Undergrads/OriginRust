@@ -39,6 +39,7 @@ pub struct FdfParam {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FdfFunction {
     pub name: String,
+    pub description: Option<String>,
     pub independent: Vec<String>,
     pub dependent: Vec<String>,
     pub params: Vec<FdfParam>,
@@ -167,6 +168,7 @@ pub fn parse_fdf(text: &str) -> Result<FdfFunction, FitError> {
         .filter(|n| !n.is_empty())
         .ok_or_else(|| FitError::BadFunction("the file has no Function Name".into()))?
         .to_string();
+    let description = key(&general, "brief description").filter(|d| !d.is_empty()).map(str::to_owned);
     let independent: Vec<String> = sec.keys(&["independent variables"]).into_iter().map(|(k, _)| k).collect();
     let dependent: Vec<String> = sec.keys(&["dependent variables"]).into_iter().map(|(k, _)| k).collect();
 
@@ -214,7 +216,7 @@ pub fn parse_fdf(text: &str) -> Result<FdfFunction, FitError> {
             derived.push((lhs.to_string(), e));
         }
     }
-    Ok(FdfFunction { name, independent, dependent, params, formula, formula_note, derived })
+    Ok(FdfFunction { name, description, independent, dependent, params, formula, formula_note, derived })
 }
 
 impl FdfFunction {

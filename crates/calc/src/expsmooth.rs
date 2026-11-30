@@ -29,6 +29,25 @@
 //! damped additive and, for values above 0, multiplicative Holt-Winters) is fitted and the one with the smallest `AIC =
 //! n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants (and the damping factor). Checked against numpy and scipy in `crates/calc/tests/expsmooth_reference.rs`
 //! (made by `tools/expsmooth-ref.py`).
+//!
+//! **Estimated initial states** (T528; [`Init::Estimated`], additive models only): for given constants (and damping)
+//! the one-step forecasts are affine in the initial states, so the states that minimize the SSE are a linear
+//! least-squares solution: the level, the trend and the first `m - 1` seasonals (the last one is minus their sum, as
+//! shifting the level up and every seasonal down by the same amount changes no forecast). The constants are then
+//! fitted by Nelder-Mead on this concentrated SSE, and the AIC counts the initial states as parameters too:
+//! `n ln(SSE / n) + 2 (k + p + 1)`, `p` = 1 (simple), 2 (Holt) or `m + 1` (additive Holt-Winters). Checked against
+//! statsmodels' `ExponentialSmoothing(initialization_method="estimated")` in
+//! `crates/calc/tests/expsmooth_init_reference.rs` (made by `tools/expsmooth-init-ref.py`).
+
+/// How the initial states are chosen (T528).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Init {
+    /// statsmodels' "legacy-heuristic" from the first values (see the module notes).
+    #[default]
+    Heuristic,
+    /// By least squares with the constants (additive models only).
+    Estimated,
+}
 
 /// The smoothing model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -87,6 +106,8 @@ pub struct Smoothed {
     /// The prediction interval of each forecast (NaN for the multiplicative season).
     pub lower: Vec<f64>,
     pub upper: Vec<f64>,
+    /// The initial states used: level, trend (0 for simple), then the `m` seasonals (T528).
+    pub initial: Vec<f64>,
 }
 
 /// The trend damping (T427).
@@ -114,6 +135,8 @@ pub enum SmoothError {
     BadDamping(f64),
     /// A confidence level outside (0, 1).
     BadConfidence(f64),
+    /// Estimated initial states with the multiplicative season (T528).
+    EstimatedNeedsAdditive,
 }
 
 impl std::fmt::Display for SmoothError {
@@ -131,18 +154,19 @@ impl std::fmt::Display for SmoothError {
                 write!(f, "the damping factor must lie in (0, 1] and needs a trend (got {v})")
             }
             SmoothError::BadConfidence(v) => write!(f, "the confidence level must lie between 0 and 1 (got {v})"),
+            SmoothError::EstimatedNeedsAdditive => {
+                write!(f, "estimated initial states are for the additive models (not the multiplicative season)")
+            }
         }
     }
 }
 
 impl std::error::Error for SmoothError {}
 
-/// Runs the recursions with the constants `c` and damping `phi`; `None` when a state stops being finite.
-fn run(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize) -> Option<Smoothed> {
-    let n = y.len();
-    let (a, beta, gamma) = (c[0], c.get(1).copied().unwrap_or(0.0), c.get(2).copied().unwrap_or(0.0));
+/// The heuristic initial states: level, trend and seasonals.
+fn heuristic(y: &[f64], model: SmoothModel, m: usize) -> (f64, f64, Vec<f64>) {
     let mult = model == SmoothModel::WintersMultiplicative;
-    let (mut l, mut b, mut s): (f64, f64, Vec<f64>) = match model {
+    match model {
         SmoothModel::Simple => (y[0], 0.0, Vec::new()),
         SmoothModel::Holt => (y[0], y[1] - y[0], Vec::new()),
         _ => {
@@ -151,7 +175,80 @@ fn run(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize) -
             let s0 = y[..m].iter().map(|v| if mult { v / l0 } else { v - l0 }).collect();
             (l0, b0, s0)
         }
+    }
+}
+
+/// The initial states of the free coordinates `theta` of an additive model: `[l]`, `[l, b]` or
+/// `[l, b, s_0 .. s_{m-2}]` with `s_{m-1}` minus the others' sum.
+fn init_of(model: SmoothModel, m: usize, theta: &[f64]) -> (f64, f64, Vec<f64>) {
+    match model {
+        SmoothModel::Simple => (theta[0], 0.0, Vec::new()),
+        SmoothModel::Holt => (theta[0], theta[1], Vec::new()),
+        _ => {
+            let mut s: Vec<f64> = theta[2..].to_vec();
+            s.push(-s.iter().sum::<f64>());
+            debug_assert_eq!(s.len(), m);
+            (theta[0], theta[1], s)
+        }
+    }
+}
+
+/// The least-squares initial states of an additive model for the constants `c` and damping `phi` (T528), `None` when
+/// the normal equations are singular or a state stops being finite.
+fn estimated(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
+    let d = match model {
+        SmoothModel::Simple => 1,
+        SmoothModel::Holt => 2,
+        _ => m + 1,
     };
+    let at = |theta: &[f64]| run_from(y, model, m, c, phi, 0, init_of(model, m, theta)).map(|r| r.fitted);
+    let zero = vec![0.0; d];
+    let base = at(&zero)?;
+    let mut cols = Vec::with_capacity(d);
+    for i in 0..d {
+        let mut e = zero.clone();
+        e[i] = 1.0;
+        let f = at(&e)?;
+        cols.push(f.iter().zip(&base).map(|(a, b)| a - b).collect::<Vec<f64>>());
+    }
+    let resid: Vec<f64> = y.iter().zip(&base).map(|(v, f)| v - f).collect();
+    let ftf: Vec<Vec<f64>> =
+        (0..d).map(|i| (0..d).map(|j| cols[i].iter().zip(&cols[j]).map(|(a, b)| a * b).sum()).collect()).collect();
+    let ftr: Vec<f64> = (0..d).map(|i| cols[i].iter().zip(&resid).map(|(a, b)| a * b).sum()).collect();
+    let inv = crate::stability::invert(&ftf)?;
+    let theta: Vec<f64> = (0..d).map(|i| (0..d).map(|j| inv[i][j] * ftr[j]).sum()).collect();
+    theta.iter().all(|v| v.is_finite()).then(|| init_of(model, m, &theta))
+}
+
+/// Runs the recursions with the constants `c` and damping `phi` from the heuristic initial states; `None` when a state
+/// stops being finite.
+fn run(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize) -> Option<Smoothed> {
+    run_from(y, model, m, c, phi, h, heuristic(y, model, m))
+}
+
+/// Runs the recursions with `init` as the states before the first value, or with the estimated ones (T528).
+fn run_init(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize, init: Init) -> Option<Smoothed> {
+    match init {
+        Init::Heuristic => run(y, model, m, c, phi, h),
+        Init::Estimated => run_from(y, model, m, c, phi, h, estimated(y, model, m, c, phi)?),
+    }
+}
+
+/// Runs the recursions from the initial states `(l, b, s)`.
+fn run_from(
+    y: &[f64],
+    model: SmoothModel,
+    m: usize,
+    c: &[f64],
+    phi: f64,
+    h: usize,
+    start: (f64, f64, Vec<f64>),
+) -> Option<Smoothed> {
+    let n = y.len();
+    let (a, beta, gamma) = (c[0], c.get(1).copied().unwrap_or(0.0), c.get(2).copied().unwrap_or(0.0));
+    let mult = model == SmoothModel::WintersMultiplicative;
+    let initial: Vec<f64> = [start.0, start.1].into_iter().chain(start.2.iter().copied()).collect();
+    let (mut l, mut b, mut s) = start;
     let mut fitted = Vec::with_capacity(n);
     let mut sse = 0.0;
     for (t, &v) in y.iter().enumerate() {
@@ -211,6 +308,7 @@ fn run(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize) -
         phi,
         lower: Vec::new(),
         upper: Vec::new(),
+        initial,
     })
 }
 
@@ -329,33 +427,58 @@ fn aic(s: &Smoothed, k: usize) -> f64 {
     n * (s.sse / n).ln() + 2.0 * (k + 1) as f64
 }
 
+/// The number of estimated initial states of a model (T528).
+fn init_count(model: SmoothModel, m: usize) -> usize {
+    match model {
+        SmoothModel::Simple => 1,
+        SmoothModel::Holt => 2,
+        _ => m + 1,
+    }
+}
+
 /// Fits every model the series allows and keeps the one with the smallest AIC (T513); `m` is the period for the
 /// Holt-Winters models (below 2: none of them).
 pub fn smooth_auto(y: &[f64], m: usize, h: usize, confidence: f64) -> Result<AutoSmoothed, SmoothError> {
+    smooth_auto_init(y, m, h, confidence, Init::Heuristic)
+}
+
+/// [`smooth_auto`] with the initial states chosen by `init` (T528): with estimated ones the multiplicative season is
+/// left out and the AIC counts the initial states.
+pub fn smooth_auto_init(
+    y: &[f64],
+    m: usize,
+    h: usize,
+    confidence: f64,
+    init: Init,
+) -> Result<AutoSmoothed, SmoothError> {
+    let extra = |model: SmoothModel| if init == Init::Estimated { init_count(model, m) } else { 0 };
     let mut candidates = vec![
         (SmoothModel::Simple, Damping::None),
         (SmoothModel::Holt, Damping::None),
         (SmoothModel::Holt, Damping::Fitted),
     ];
     if m >= 2 {
-        candidates.extend([
-            (SmoothModel::WintersAdditive, Damping::None),
-            (SmoothModel::WintersAdditive, Damping::Fitted),
-            (SmoothModel::WintersMultiplicative, Damping::None),
-        ]);
+        candidates
+            .extend([(SmoothModel::WintersAdditive, Damping::None), (SmoothModel::WintersAdditive, Damping::Fitted)]);
+        if init == Init::Heuristic {
+            candidates.push((SmoothModel::WintersMultiplicative, Damping::None));
+        }
     }
     let mut best: Option<AutoSmoothed> = None;
     let mut aics = Vec::new();
     let mut first_error = None;
     for (model, damping) in candidates {
-        match smooth_with(y, model, m, None, damping, h, confidence) {
+        match smooth_with_init(y, model, m, None, damping, h, confidence, init) {
             Ok(s) => {
-                let k = model.constants() + usize::from(damping != Damping::None);
+                let k = model.constants() + usize::from(damping != Damping::None) + extra(model);
                 let a = aic(&s, k);
                 aics.push((model, damping != Damping::None, a));
                 if a.is_finite()
                     && best.as_ref().is_none_or(|b| {
-                        a < aic(&b.smoothed, b.model.constants() + usize::from(b.damping != Damping::None))
+                        a < aic(
+                            &b.smoothed,
+                            b.model.constants() + usize::from(b.damping != Damping::None) + extra(b.model),
+                        )
                     })
                 {
                     best = Some(AutoSmoothed { model, damping, smoothed: s, aics: Vec::new() });
@@ -391,6 +514,24 @@ pub fn smooth_with(
     h: usize,
     confidence: f64,
 ) -> Result<Smoothed, SmoothError> {
+    smooth_with_init(y, model, m, constants, damping, h, confidence, Init::Heuristic)
+}
+
+/// [`smooth_with`] with the initial states chosen by `init` (T528).
+#[allow(clippy::too_many_arguments)]
+pub fn smooth_with_init(
+    y: &[f64],
+    model: SmoothModel,
+    m: usize,
+    constants: Option<&[f64]>,
+    damping: Damping,
+    h: usize,
+    confidence: f64,
+    init: Init,
+) -> Result<Smoothed, SmoothError> {
+    if init == Init::Estimated && model == SmoothModel::WintersMultiplicative {
+        return Err(SmoothError::EstimatedNeedsAdditive);
+    }
     if !(confidence > 0.0 && confidence < 1.0) {
         return Err(SmoothError::BadConfidence(confidence));
     }
@@ -400,7 +541,7 @@ pub fn smooth_with(
         _ if model == SmoothModel::Simple => return Err(SmoothError::BadDamping(f64::NAN)),
         _ => {}
     }
-    let mut out = fit(y, model, m, constants, damping, h)?;
+    let mut out = fit(y, model, m, constants, damping, h, init)?;
     intervals(&mut out, model, m, confidence);
     Ok(out)
 }
@@ -412,6 +553,7 @@ fn fit(
     constants: Option<&[f64]>,
     damping: Damping,
     h: usize,
+    init: Init,
 ) -> Result<Smoothed, SmoothError> {
     if let Some(i) = y.iter().position(|v| !v.is_finite()) {
         return Err(SmoothError::Missing(i));
@@ -442,7 +584,7 @@ fn fit(
         }
         if damping != Damping::Fitted {
             let phi = if let Damping::Given(p) = damping { p } else { 1.0 };
-            return run(y, model, m, c, phi, h).ok_or(SmoothError::BadConstant(c[0]));
+            return run_init(y, model, m, c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]));
         }
     }
     // The free coordinates: the constants unless given, then phi's when it is fitted.
@@ -460,7 +602,7 @@ fn fit(
     };
     let sse = |u: &[f64]| {
         let (c, phi) = split(u);
-        run(y, model, m, &c, phi, 0).map_or(f64::INFINITY, |s| s.sse)
+        run_init(y, model, m, &c, phi, 0, init).map_or(f64::INFINITY, |s| s.sse)
     };
     let grid = [0.1, 0.5, 0.9];
     let mut best = (vec![0.5; k], f64::INFINITY);
@@ -477,12 +619,49 @@ fn fit(
     // A last run from the best point settles it.
     let (p, _) = nelder_mead(&sse, &best.0);
     let (c, phi) = split(&p);
-    run(y, model, m, &c, phi, h).ok_or(SmoothError::BadConstant(c[0]))
+    run_init(y, model, m, &c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn estimated_initial_states_never_fit_worse_and_an_exact_line_is_found() {
+        // A noisy line: least-squares initial states fit at least as well as the heuristic ones.
+        let y: Vec<f64> = (0..20).map(|i| 3.0 + 1.5 * f64::from(i) + 0.4 * (f64::from(i) * 2.3).sin()).collect();
+        for (model, c) in [(SmoothModel::Simple, vec![0.4]), (SmoothModel::Holt, vec![0.3, 0.2])] {
+            let h = smooth_with_init(&y, model, 0, Some(&c), Damping::None, 2, 0.95, Init::Heuristic).unwrap();
+            let e = smooth_with_init(&y, model, 0, Some(&c), Damping::None, 2, 0.95, Init::Estimated).unwrap();
+            assert!(e.sse <= h.sse + 1e-9, "{model:?}: {} vs {}", e.sse, h.sse);
+        }
+        // An exact line through Holt with any constants: the estimated states make every error 0.
+        let line: Vec<f64> = (0..12).map(|i| 2.0 + 0.5 * f64::from(i)).collect();
+        let e =
+            smooth_with_init(&line, SmoothModel::Holt, 0, Some(&[0.7, 0.1]), Damping::None, 1, 0.95, Init::Estimated)
+                .unwrap();
+        assert!(e.sse < 1e-18, "{}", e.sse);
+        assert!((e.initial[0] - 1.5).abs() < 1e-9 && (e.initial[1] - 0.5).abs() < 1e-9, "{:?}", e.initial);
+        // A seasonal line: the seasonals sum to zero.
+        let seas: Vec<f64> =
+            (0..24).map(|i| 10.0 + 0.2 * f64::from(i) + [2.0, -1.0, 0.5, -1.5][i as usize % 4]).collect();
+        let e = smooth_with_init(&seas, SmoothModel::WintersAdditive, 4, None, Damping::None, 4, 0.95, Init::Estimated)
+            .unwrap();
+        assert!(e.initial[2..].iter().sum::<f64>().abs() < 1e-9 && e.sse < 1e-9, "{:?} {}", e.initial, e.sse);
+        let mult = smooth_with_init(
+            &seas,
+            SmoothModel::WintersMultiplicative,
+            4,
+            None,
+            Damping::None,
+            1,
+            0.95,
+            Init::Estimated,
+        );
+        assert_eq!(mult.unwrap_err(), SmoothError::EstimatedNeedsAdditive);
+        let auto = smooth_auto_init(&seas, 4, 2, 0.95, Init::Estimated).unwrap();
+        assert!(auto.aics.iter().all(|(m, _, _)| *m != SmoothModel::WintersMultiplicative));
+    }
 
     #[test]
     fn holt_forecasts_go_on_along_the_last_trend() {

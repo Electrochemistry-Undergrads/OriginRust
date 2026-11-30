@@ -8,7 +8,7 @@ and keep the smallest AIC. Not measured in Origin.
 
 ## Left
 
-- The ETS state-space likelihood (initial states estimated), multiplicative errors, a damped multiplicative season.
+- Multiplicative errors, a damped multiplicative season (estimated initial states are T528).
 
 ## Tests
 

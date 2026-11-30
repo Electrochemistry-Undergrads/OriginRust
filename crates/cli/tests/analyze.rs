@@ -1574,6 +1574,14 @@ fn qpcr_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
     assert!(ok && out.contains("Pfaffl ratio with amplification factors 1.9"), "{err} {out}");
+    // T585: two reference genes.
+    let two = dir.join("two.csv");
+    std::fs::write(&two, "well,sample,gene,actin,gapdh\n1,ctrl,25.0,18.0,20.0\n2,ctrl,25.2,18.1,19.9\n3,ctrl,24.8,17.9,20.1\n4,treated,23.0,18.0,21.0\n5,treated,23.1,18.0,21.0\n6,treated,22.9,18.0,21.0\n").unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "qpcr", two.to_str().unwrap(), "--y", "sample,gene,actin,gapdh"]);
+    assert!(
+        ok && out.contains("geometric mean of 2 genes (actin, gapdh)") && out.contains("treated: ratio 5.657 ("),
+        "{err} {out}"
+    );
     let curve = dir.join("curve.csv");
     let mut text = String::from("well,copies,ct\n");
     for (i, q) in [10.0f64, 100.0, 1000.0, 10000.0].iter().enumerate() {

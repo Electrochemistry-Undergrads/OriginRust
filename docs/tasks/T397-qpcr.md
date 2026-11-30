@@ -9,7 +9,7 @@ Origin.
 
 ## Left
 
-- Several reference genes, plate layouts, melt curves, outlier wells (Western blot band quantification: T584).
+- Several reference genes (done: T585), plate layouts, melt curves, outlier wells (Western blot band quantification: T584).
 
 ## Tests
 

@@ -3859,8 +3859,9 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
-    /// qPCR relative quantification: --y GROUP,TARGET_CT,REFERENCE_CT; dCt, ddCt against the control group and the
-    /// Livak (2^-ddCt) or Pfaffl expression ratio with a Welch interval and test, and a graph.
+    /// qPCR relative quantification: --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..]; dCt, ddCt against the
+    /// control group and the Livak (2^-ddCt) or Pfaffl expression ratio with a Welch interval and test, and a graph.
+    /// Several reference genes are combined as their geometric mean (the mean of their Ct).
     Qpcr {
         #[command(flatten)]
         target: TargetArgs,

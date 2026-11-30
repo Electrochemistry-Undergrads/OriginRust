@@ -2590,7 +2590,7 @@ the optional group column, `analyze kaplan-meier --frequency`) and Cox regressio
 Origin 2027's assay apps analyze qPCR experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
 Quantitative PCR:
 
-- **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT [--control NAME]
+- **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..] [--control NAME]
   [--e-target 2] [--e-reference 2] [--confidence 95] [--no-graph]`): wells with a missing Ct are left out; groups keep
   their first order and the control is the named group (default the first); every group needs two wells. Per group,
   `dCt = Ct_target - Ct_reference` (mean, sample SD) and `ddCt = mean dCt - mean dCt(control)`. The expression ratio is
@@ -2599,14 +2599,16 @@ Quantitative PCR:
   gives the two-sided t test of dCt and the interval `ddCt -+ t SE`, mapped to the ratio with the mean log factor
   (exact for equal factors). The result sheet `qPCRN` has one row per group (N, mean target and reference Ct, mean and
   SD dCt, ddCt, SE ddCt, Expression ratio, lower and upper bound, Prob (Welch)); a new graph draws the ratios as columns
-  with the bounds.
+  with the bounds. **Several reference genes** (T585): with two or more reference Ct columns a well's reference Ct is
+  their mean (missing if any is), so its reference quantity is the geometric mean of the genes' quantities at the one
+  reference amplification factor (Vandesompele et al. 2002); a note names the genes.
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.
 
 Checked against numpy and scipy (`tools/qpcr-ref.py`, `crates/calc/tests/qpcr_reference.rs`: Livak and Pfaffl on three
-groups, a ten-point standard curve) to 1e-10. Multiple reference genes (geometric mean), plate layouts, melt curves,
-outlier wells are not built; Western blot quantification is section 54.
+groups, a ten-point standard curve) to 1e-10. Plate layouts, melt curves, a separate amplification factor per
+reference gene and outlier wells are not built; Western blot quantification is section 54.
 
 ## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Sheaf's own, not measured)
 

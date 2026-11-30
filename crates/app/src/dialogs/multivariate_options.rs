@@ -424,7 +424,10 @@ impl MultiOptions {
                 );
             }
             AnalysisKind::Qpcr => {
-                ui.label("The chosen columns are the sample group, the target Ct and the reference Ct.");
+                ui.label(
+                    "The chosen columns are the sample group, the target Ct and one or more reference Ct (several \
+                     reference genes: their geometric mean).",
+                );
                 let s = &mut self.qpcr;
                 ui.horizontal(|ui| {
                     ui.label("Control group (empty: the first)");

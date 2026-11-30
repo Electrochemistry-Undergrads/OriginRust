@@ -1141,12 +1141,19 @@ X-Function's options. Sheaf has no dialog and no graph object in the cell:
   that sparklines are drawn from the column's values. Printing and worksheet images leave the row out.
 - `.opj` does not hold the marks; the save warning names the sheet when the row is on.
 
-**Page Break Preview Lines (T185, 2026-11-19, not measured).** The corner menu's switch and the workbook
-View menu's item (ticked when on) show dashed blue lines in the grid where the printed pages break: below
-the last row of each page and right of the last column of each band of columns, as File > Print would cut
-the sheet on the project's page setup (the same pagination, `SheetTable::page_breaks`, real font metrics);
-nothing after the last row or column. Off on a new sheet, saved per sheet, one undo step ("Worksheet view").
-The lines are on screen only. Origin's colour, line style and which setup it uses were not measured.
+**Page Break Preview Lines (T185, measured in Origin 2016 on 2026-11-30).** The corner and workbook View
+menus toggle a solid blue outline around the printed worksheet body and dashed blue lines at the internal
+row and column breaks. A single printed page still has an outline. The lines start below the column labels
+and to the right of the row headers. Origin drew two-pixel blue strokes at 100%. Changing the active
+sheet from portrait to landscape moved the internal cuts. A column cut agreed with the split in the
+multipage worksheet PDF.
+[Origin Worksheet Properties View](https://docs.originlab.com/origin-help/wksproperties-dialog-view-tab/),
+[Origin worksheet PDF export](https://docs.originlab.com/user-guide/publishing-and-export/#as-multipage-pdf-file)
+
+Sheaf draws the outline around the shown rows and visible columns of the printed table. The dashed cuts
+use the project's paper, orientation, margins, and font metrics through the same pagination as Print
+and Print Preview (`SheetTable::page_breaks`). The menu item is ticked when enabled. The switch is off
+on a new sheet, is saved per sheet, and takes one undo step ("Worksheet view"). The lines appear on screen only.
 
 **Categories row (T187, 2026-11-20, not measured).** The corner menu's Categories switch shows a
 read-only label row titled "Categories", last of the label rows: for a categorical column (Column > Set as

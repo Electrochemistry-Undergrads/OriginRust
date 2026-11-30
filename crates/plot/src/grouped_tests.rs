@@ -6,7 +6,7 @@ use crate::data::{BOX_WIDTH, Dim, box_stats};
 use crate::tests::{compare_golden, doc, svg_of, texts};
 use sheaf_core::graph::{IndexedError, PlotKind};
 use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation};
+use sheaf_core::{Color, ColumnData, ColumnId, Designation};
 
 /// Group G (c, a, b ... in sheet order), subgroup S, and the data: a/u {1, 3}, a/v {10}, b/u {2, 4, 6},
 /// c/v {20, 30, 25, 100}; one row without a group, one without a value (both left out). Group c has no u,
@@ -328,13 +328,37 @@ fn histogram_probabilities_steps_through_the_cumulative_percent_of_the_bins() {
         let right = &gr.layers[1];
         assert_eq!(right.plots[0].stat, Some(sheaf_core::graph::StatPlot::HistogramCumulative));
         assert_eq!((right.y_axis.min, right.y_axis.max), (Some(0.0), Some(100.0)));
+        assert_eq!(right.y_axis.title.as_deref(), Some("Cumulative Percent"));
         assert_eq!(gr.layers[0].y_axis.title.as_deref(), Some("Counts"));
     }
     let layers = data::collect_graph(&p, p.graph(g).unwrap());
     assert_vec(&layers[0].plots[0].y, &[2.0, 3.0, 1.0]);
     let line = &layers[1].plots[0];
-    assert_vec(line.x.as_deref().unwrap(), &[1.0, 2.0, 3.0, 4.0]);
-    assert_vec(&line.y, &[100.0 / 3.0, 250.0 / 3.0, 100.0, 100.0]);
+    let first_percent = 100.0 / 3.0;
+    let second_percent = 250.0 / 3.0;
+    assert_vec(line.x.as_deref().unwrap(), &[1.5, 2.5, 3.5]);
+    assert_vec(&line.y, &[first_percent, second_percent, 100.0]);
+
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    let path = scene.layers[1]
+        .plots
+        .iter()
+        .find_map(|item| match item {
+            scene::Item::Path { d, stroke: Some(s), .. } if s.color == Color::rgb(0, 0, 255) => Some(d),
+            _ => None,
+        })
+        .unwrap();
+    let vertices = hit::path_points(path);
+    let geometry = layout_geometry(&p, g).unwrap();
+    let right = &geometry[1];
+    let expected = [(1.5, first_percent), (1.5, second_percent), (2.5, second_percent), (2.5, 100.0), (3.5, 100.0)];
+    assert_eq!(vertices.len(), expected.len());
+    for ((x, y), (bin, percent)) in vertices.into_iter().zip(expected) {
+        let (px, py) = right.data_to_page(bin, percent);
+        assert!((x - px).abs() < 0.002 && (y - py).abs() < 0.002, "{x}, {y} vs {px}, {py}");
+    }
+    let svg = svg_of(&p, g);
+    assert!(texts(&doc(&svg)).contains(&"Cumulative Percent".to_owned()));
     // A text column cannot make one.
     let t = p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["a".into()])).unwrap();
     assert!(p.plot_columns(Template::HistogramProbabilities, &[t]).is_err());

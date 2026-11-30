@@ -58,6 +58,13 @@ A desktop launch rendered the styled legend. The native input harness did not op
 the legend or axis control menu. The App UI tests exercised context copy and paste,
 restart, and undo.
 
+Axis Dimensions follow-up uses the existing title offsets in Copy Format >
+Dimensions, Paste Format To > Title Dimensions and Apply Formats. The
+Origin 2016 format API measurement and clipboard behavior are in
+[graphing 26.17](../spec/graphing.md#2617-axis-dimensions-and-title-dimensions-t72-origin-2016-format-api).
+The two remaining menu entries are Legend Translation Mode and the
+first-level page Paste Format To > All.
+
 ## Goal
 
 A format clipboard for graphs. "Copy Format" copies a chosen group of properties of the page, an

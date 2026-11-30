@@ -73,6 +73,11 @@ pub fn kind() -> Option<ClipKind> {
     })
 }
 
+/// Whether the axis format can supply title offsets.
+pub fn has_axis_title_dimensions() -> bool {
+    CLIP.with(|c| matches!(c.borrow().value.as_ref(), Some(FormatClip::Axis(axis)) if axis.title_dimensions))
+}
+
 /// For a legend format: whether it holds the styles and the dimensions (T179); `None` otherwise.
 pub fn legend_parts() -> Option<(bool, bool)> {
     CLIP.with(|c| match c.borrow().value.as_ref() {
@@ -151,8 +156,17 @@ pub fn paste_graph(doc: &mut Document, graph: WindowId, parts: &[Group]) -> bool
 
 /// Paste Format To of an axis format onto one axis.
 pub fn paste_axis(doc: &mut Document, graph: WindowId, layer: usize, y: bool, part: AxisPart) -> bool {
+    paste_axis_parts(doc, graph, layer, y, &[part])
+}
+
+fn paste_axis_parts(doc: &mut Document, graph: WindowId, layer: usize, y: bool, parts: &[AxisPart]) -> bool {
     let Some(clip) = held() else { return false };
-    apply(doc, graph, |g| format_clip::paste_axis(g, layer, y, &clip, part))
+    apply(doc, graph, |g| {
+        for &part in parts {
+            format_clip::paste_axis(g, layer, y, &clip, part);
+        }
+        true
+    })
 }
 
 /// The page's Paste Format To of an axis format onto several axes (T174).
@@ -197,6 +211,7 @@ pub struct ApplyFormats {
     checks: Vec<(Group, bool)>,
     axis_scales: bool,
     axis_styles: bool,
+    axis_title_dimensions: bool,
     y_axis: bool,
     applied: bool,
 }
@@ -209,6 +224,7 @@ impl ApplyFormats {
             checks: Vec::new(),
             axis_scales: true,
             axis_styles: true,
+            axis_title_dimensions: true,
             y_axis: false,
             applied: false,
         };
@@ -256,6 +272,10 @@ impl ApplyFormats {
                         ui.label("Formats to Apply");
                         ui.add_enabled(f.scales, egui::Checkbox::new(&mut self.axis_scales, "Scales"));
                         ui.add_enabled(f.styles, egui::Checkbox::new(&mut self.axis_styles, "Styles"));
+                        ui.add_enabled(
+                            f.title_dimensions,
+                            egui::Checkbox::new(&mut self.axis_title_dimensions, "Title Dimensions"),
+                        );
                         ui.label("Apply Scope: Active Layer");
                         ui.horizontal(|ui| {
                             ui.label("Apply To");
@@ -294,13 +314,15 @@ impl ApplyFormats {
                 paste_graph(doc, self.graph, &parts)
             }
             Some(ClipKind::Axis) => {
-                let part = match (self.axis_scales, self.axis_styles) {
-                    (true, true) => AxisPart::All,
-                    (true, false) => AxisPart::Scales,
-                    (false, true) => AxisPart::Styles,
-                    (false, false) => return,
-                };
-                paste_axis(doc, self.graph, self.layer, self.y_axis, part)
+                let parts: Vec<AxisPart> = [
+                    (self.axis_scales, AxisPart::Scales),
+                    (self.axis_styles, AxisPart::Styles),
+                    (self.axis_title_dimensions, AxisPart::TitleDimensions),
+                ]
+                .into_iter()
+                .filter_map(|(on, part)| on.then_some(part))
+                .collect();
+                paste_axis_parts(doc, self.graph, self.layer, self.y_axis, &parts)
             }
             Some(ClipKind::Legend) | None => false,
         };

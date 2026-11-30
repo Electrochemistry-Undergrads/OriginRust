@@ -3753,6 +3753,9 @@ pub enum AnalyzeTool {
         /// Level of the prediction intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// Initial states: heuristic (from the first values) or estimated (least squares; additive models).
+        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+        initial: String,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -3918,6 +3921,12 @@ pub enum AnalyzeTool {
         /// against it (default: its first level).
         #[arg(long, value_delimiter = ',')]
         reference: Vec<String>,
+        /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
+        #[arg(long, value_delimiter = ',')]
+        as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
         /// The last --y column holds each row's frequency (count).
         #[arg(long)]
         frequency: bool,
@@ -3962,6 +3971,12 @@ pub enum AnalyzeTool {
         /// against it (default: its first level).
         #[arg(long, value_delimiter = ',')]
         reference: Vec<String>,
+        /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
+        #[arg(long, value_delimiter = ',')]
+        as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
     },
     /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
     /// of failing in each Turnbull interval and the survival after it, with standard errors and confidence limits.

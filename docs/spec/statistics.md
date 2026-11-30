@@ -2269,6 +2269,20 @@ above 0).
   and the one with the smallest `AIC = n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants plus the damping
   factor; models the series is too short for are passed over. A note lists every model tried with its AIC and the main
   note names the choice.
+- **Estimated initial states** (T528; the window's "Initial states: Estimated (additive models)", `--initial
+  estimated`; the default stays the heuristic above): for given constants (and damping) the one-step forecasts are
+  affine in the initial states, so the states minimizing the SSE are a linear least-squares solution in the level,
+  the trend and the first `m - 1` seasonals, the last seasonal minus their sum (shifting the level up and all
+  seasonals down by the same amount changes no forecast, so the seasonals are taken to sum to 0); the constants (and
+  a fitted damping factor) are then fitted by the same Nelder-Mead search on this concentrated SSE. The automatic
+  model then leaves the multiplicative season out and its AIC counts the initial states too (`k` plus 1 for simple,
+  2 for Holt, `m + 1` for additive Holt-Winters); the multiplicative model refuses estimated states. A note says so.
+  Checked against numpy and statsmodels (`tools/expsmooth-init-ref.py`, `crates/calc/tests/expsmooth_init_reference.rs`:
+  simple, Holt, damped Holt and additive Holt-Winters with given constants, SSE to 1e-9 relative and initial states
+  and forecasts to 1e-7 against an independent least-squares fit whose SSE agrees with statsmodels'
+  `ExponentialSmoothing(initialization_method="estimated")` to 1e-6; with fitted constants Sheaf's SSE is not above
+  statsmodels' optimum). statsmodels' forecasts that use the season updated by the last value read a different value
+  there (also with known initial states); Sheaf keeps the component-form update for the last value.
 - **Prediction intervals** (T427; `--confidence`, 95 % by default): written as `l' = l + phi b + a e`, `b' = phi b + a
   beta e`, `s' = s + gamma e` (`e` the one-step error) the recursions are the additive-error state space models,
   whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)`, `c_j = a (1 + beta (phi + ... + phi^j)) +
@@ -2533,6 +2547,17 @@ LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate
 first named one it has) is compared against it, its other levels in the usual order; a named level that no text
 covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
 hand-made indicators against the chosen level.
+**Numeric covariates as factors** (T526): "Numeric covariates as factors" (both dialogs; comma-separated column names)
+and `--as-factor COL,...` take the named numeric covariates (by short name, long name or label) as factors: one
+indicator per value after the first (values written as the sheet's numbers and ordered by value; masked cells
+missing), with reference levels as above (`--reference 3`); a name that is no chosen covariate is refused. Checked
+against hand-made indicators.
+**Interactions** (T527): "Interactions" (both dialogs; `A*B, C*D`) and `--interaction A*B` (comma-separated or
+repeated) add, after the covariates' own columns, the products of every design column of A with every one of B
+(numeric x numeric one column; an indicator of a text or factor covariate times a numeric one, or times another
+indicator, one per pair), named `a * b` from the two columns' names (`g: low * x`); a missing value in either is
+missing. A term that does not name two different chosen covariates is refused. Covariate values for percentiles and
+survival curves are given per design column, products included. Checked against hand-made product columns.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
 Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section

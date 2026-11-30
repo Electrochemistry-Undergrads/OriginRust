@@ -7,7 +7,7 @@ Proportional Hazards take reference levels of their text covariates ("Reference 
 
 ## Left
 
-- Interactions; numeric columns treated as factors on request.
+- Interactions (numeric columns as factors are T526).
 
 ## Tests
 

@@ -1386,6 +1386,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             graph,
             confidence,
             windows,
+            residuals,
             reference,
             as_factor,
             interactions,
@@ -1423,6 +1424,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     reference,
                     as_factor,
                     interactions,
+                    residuals,
                 })),
             )
         }

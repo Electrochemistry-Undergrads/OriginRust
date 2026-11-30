@@ -54,6 +54,26 @@ pub struct Percentile {
 }
 
 impl LifeRegression {
+    /// The residuals of cases with covariates `x` (one row per case) and times `t` (T532): the standardized residual
+    /// `e = (ln t - x'b) / scale` and the Cox-Snell residual `-ln S0(e)`, `S0` the survival of the standard error
+    /// distribution (`exp(-exp(e))` for Weibull and exponential, `1 - Phi(e)` for lognormal). For a censored case
+    /// they are censored values.
+    pub fn residuals(&self, x: &[Vec<f64>], t: &[f64]) -> Vec<(f64, f64)> {
+        x.iter()
+            .zip(t)
+            .map(|(row, &ti)| {
+                let mu =
+                    self.coefficients[0] + row.iter().zip(&self.coefficients[1..]).map(|(a, b)| a * b).sum::<f64>();
+                let e = (ti.ln() - mu) / self.scale;
+                let cs = match self.dist {
+                    LifeDist::Lognormal => -std_normal().sf(e).ln(),
+                    _ => e.exp(),
+                };
+                (e, cs)
+            })
+            .collect()
+    }
+
     /// The `p` percentile life at covariates `x` (one value per covariate) with its `confidence` interval.
     pub fn percentile(&self, x: &[f64], p: f64, confidence: f64) -> Percentile {
         let w = match self.dist {
@@ -418,6 +438,27 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
 mod tests {
     use super::*;
     use crate::lifedata::fit_right_censored;
+
+    #[test]
+    fn weibull_cox_snell_residuals_add_up_to_the_failures() {
+        // The intercept's score equation of the Weibull model: the sum of exp(e) over all cases is the failures.
+        let x: Vec<Vec<f64>> = (0..20).map(|i| vec![f64::from(i % 2), f64::from(i) / 10.0]).collect();
+        let t: Vec<f64> =
+            (0..20).map(|i| (2.0 - 0.5 * f64::from(i % 2) + 0.3 * (f64::from(i) * 1.7).sin()).exp()).collect();
+        let failed: Vec<bool> = (0..20).map(|i| i % 5 != 2).collect();
+        for dist in [LifeDist::Weibull, LifeDist::Exponential] {
+            let fit = life_regression(&x, &t, &failed, dist).unwrap();
+            let r = fit.residuals(&x, &t);
+            let total: f64 = r.iter().map(|(_, cs)| cs).sum();
+            assert!((total - fit.failures as f64).abs() < 1e-6, "{dist:?}: {total} vs {}", fit.failures);
+        }
+        let fit = life_regression(&x, &t, &failed, LifeDist::Lognormal).unwrap();
+        let r = fit.residuals(&x, &t);
+        // Lognormal: the Cox-Snell residual is -ln(1 - Phi(e)), increasing in e.
+        let mut pairs = r.clone();
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(pairs.windows(2).all(|w| w[1].1 >= w[0].1));
+    }
 
     #[test]
     fn a_constant_covariate_model_is_the_distribution_fit() {

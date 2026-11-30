@@ -73,8 +73,9 @@ fn started(func: &FitFunction, values: &[f64]) -> FitFunction {
 }
 
 /// ROUT (see the module notes) with the false discovery rate `q` (Prism's default is 0.01): the final least-squares
-/// report of the points that are not outliers (outliers are left out as missing points, so the report's fitted
-/// values and residuals keep the order of `x`), and what the robust step found. Unweighted fits only.
+/// report of the points that are not outliers (left out of the fit and its statistics; the report's fitted values and
+/// residuals keep the order of `x`, the outliers' from the final curve), and what the robust step found. Unweighted
+/// fits only.
 pub fn rout(
     func: &FitFunction,
     x: &[f64],
@@ -115,6 +116,15 @@ pub fn rout(
     let out = outliers(&resid, s, k, q);
     let y_kept: Vec<f64> = y.iter().enumerate().map(|(i, v)| if out.contains(&i) { f64::NAN } else { *v }).collect();
     let mut report = fit(&started(func, &values), x, &y_kept, opts)?;
+    // The outliers keep their fitted value and residual from the final curve (their distance from it), though the
+    // fit and its statistics leave them out.
+    let finals: Vec<f64> = report.params.iter().map(|p| p.value).collect();
+    for &i in &out {
+        if let (Some(f), Some(r)) = (report.fitted.get_mut(i), report.residuals.get_mut(i)) {
+            *f = func.eval(&finals, x[i]);
+            *r = y[i] - *f;
+        }
+    }
     report.warnings.push(if out.is_empty() {
         format!("ROUT (Q = {} %): no outliers", 100.0 * q)
     } else {
@@ -148,7 +158,9 @@ mod tests {
         let (report, info) = rout(&func, &x, &y, &FitOptions::default(), 0.01).unwrap();
         assert_eq!(info.outliers, [7]);
         assert!((report.params[1].value - 2.0).abs() < 0.01, "{}", report.params[1].value);
-        assert!(report.residuals[7].is_nan() || !report.residuals[7].is_finite());
+        // The outlier keeps its residual from the final curve: about the 15 it was pushed by.
+        assert!((report.residuals[7] - 15.0).abs() < 0.5, "{}", report.residuals[7]);
+        assert_eq!(report.stats.n_points, 19);
         assert!(report.warnings.iter().any(|w| w.contains("point(s) 8")), "{:?}", report.warnings);
         // Clean data: no outliers.
         let clean: Vec<f64> = x.iter().map(|v| 1.0 + 2.0 * v + 0.1 * (v * 1.7).sin()).collect();

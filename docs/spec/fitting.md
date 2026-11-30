@@ -646,8 +646,9 @@ is refused with a message to use the Line function; weighted fits are refused).
    smallest residual).
 4. **Final fit:** the ordinary least-squares fit of the other points, from the robust parameters; it is the reported
    fit (parameters, statistics, curve, bands). The report's warnings say "ROUT (Q = 1 %): 2 outlier(s) left out of the
-   fit: point(s) 7, 18" (points counted from 1 in the chosen rows) or "no outliers"; outliers have no fitted value or
-   residual.
+   fit: point(s) 7, 18" (points counted from 1 in the chosen rows) or "no outliers". The outliers keep a fitted value
+   and residual from the final curve in the Fitted and Residual columns (their distance from it), though the fit and
+   its statistics (points, degrees of freedom, sums of squares) leave them out.
 
 Checked against numpy and scipy (`tools/rout-ref.py`, `crates/fit/tests/rout_reference.rs`: a dose-response curve
 with two planted outliers and a line with one, at Q 1 % and 10 %; the robust fit there alternates

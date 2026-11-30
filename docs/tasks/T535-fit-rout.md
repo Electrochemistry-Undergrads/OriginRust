@@ -8,7 +8,7 @@ least-squares fit without the outliers, from the NLFit window, `sheaf fit --rout
 
 ## Left
 
-- Marking the outliers on the graph and in the sheet (masking them); the robust fit's own report; weighted fits.
+- Marking the outliers on the graph (masking them); the robust fit's own report; weighted fits.
 
 ## Tests
 

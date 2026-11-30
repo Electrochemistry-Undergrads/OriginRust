@@ -1720,6 +1720,27 @@ Formula Bar. Origin 2016 has neither.
   filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
   formulas in `.opj` files.
 
+## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
+
+Origin 2026b gives experimental data explicit group, replicate, time or survival roles and offers table-specific
+graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets with replicates.
+
+- **Roles:** a data set is the columns of a sheet whose user parameter `Group` holds its name; a column's `Role` is
+  `Replicate 1`, `Replicate 2`, ... (or `Value` for a data set of one column) for its replicates, or `Mean`, `SD`,
+  `SEM`, `N` for summaries. Prism files import with these parameters (import-prism.md, T447).
+- **Group Selected Columns... (Worksheet > Data Sets):** the selected columns become one data set, their replicates
+  numbered in selection order; the window asks for the name (the first column's long name, else "Data set 1", to
+  start with). A column without a long name takes the data set's name. One undo step, "Group Data Set".
+- **Summarize Replicates:** a new sheet `Summary` (`Summary2` ... when taken) after the others, shown: the sheet's X
+  column (copied with its long name and units), then for each data set with replicate columns, in sheet order, its
+  Mean (Y), SD (Y error, n - 1) and N (Disregard) per row, each with the data set as long name, the statistic as
+  comment and `Group`/`Role` parameters. Missing and masked cells are left out of a row; one value gives a missing SD,
+  none a missing mean and SD and N 0. One undo step, "Summarize Replicates".
+- **Summarize and Plot Mean +/- SD:** the same, then a Line + Symbol graph of the means, each with its SD column as
+  error bars, in the same undo step.
+- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM bars, and
+  table-specific analyses (ANOVA, Kaplan-Meier) started from the roles.
+
 ## 14. Suggested Rust data model (P0)
 
 ```

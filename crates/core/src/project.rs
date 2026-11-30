@@ -424,6 +424,8 @@ pub enum ProjectError {
     CellFormula(String),
     #[error("the cell has no formula to fill down")]
     NoCellFormula,
+    #[error("{0}")]
+    DataSet(String),
     #[error("the graph has no slicer")]
     NoSlicer,
     #[error("no such operation")]

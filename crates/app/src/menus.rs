@@ -179,6 +179,10 @@ pub enum Cmd {
     BatchProcessing,
     /// Worksheet > Name Manager... (T434).
     NameManager,
+    /// Worksheet > Data Sets > Group Selected Columns... (T533).
+    DataSetGroup,
+    /// Worksheet > Data Sets > Summarize Replicates (and plot the means when true, T533).
+    DataSetSummary(bool),
     /// A data cell's Define Name... (T396).
     DefineName {
         column: ColumnId,
@@ -1958,6 +1962,14 @@ fn worksheet_menu() -> Vec<Entry> {
         item("Sort Columns by Label...", Cmd::SortByLabel),
         sep(),
         item("Name Manager...", Cmd::NameManager),
+        sub(
+            "Data Se&ts",
+            vec![
+                item("Group Selected Columns...", Cmd::DataSetGroup),
+                item("Summarize Replicates", Cmd::DataSetSummary(false)),
+                item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary(true)),
+            ],
+        ),
         cond_format_menu(),
         item("Clear Worksheet...", Cmd::ClearWorksheet),
         item("Split Columns...", Cmd::Reshape(ReshapeKind::Split)),
@@ -3681,6 +3693,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::InsertCellGraph { column, row } => Action::PickCellGraph { column: *column, row: *row },
         Cmd::DefineName { column, row } => Action::DefineName { column: *column, row: *row },
         Cmd::NameManager => Action::NameManager(book?),
+        Cmd::DataSetGroup => {
+            book?;
+            Action::GroupDataSet(some()?)
+        }
+        Cmd::DataSetSummary(plot) => Action::SummarizeReplicates { book: book?, plot: *plot },
         Cmd::RemoveCellGraph { column, row } => Action::SetCellGraph { column: *column, row: *row, graph: None },
         Cmd::InsertCellSparkline { column, row } => Action::PickCellSparkline { column: *column, row: *row },
         Cmd::InsertCellImage { column, row } => Action::PickCellImage { column: *column, row: *row },

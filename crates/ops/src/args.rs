@@ -4026,6 +4026,9 @@ pub enum AnalyzeTool {
         /// Confidence level of the Pp and Ppk intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
+        #[arg(long)]
+        one_sided: bool,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

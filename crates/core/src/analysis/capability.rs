@@ -29,6 +29,8 @@ pub struct CapabilitySpec {
     pub confidence: f64,
     /// The within standard deviation: subgroup ranges (moving ranges for 1) or the pooled deviation (T523).
     pub within: WithinSigma,
+    /// Lower confidence bounds only (T525): the "lower" columns hold one-sided bounds, the "upper" ones are empty.
+    pub one_sided: bool,
 }
 
 impl Default for CapabilitySpec {
@@ -43,6 +45,7 @@ impl Default for CapabilitySpec {
             target: None,
             confidence: 0.95,
             within: WithinSigma::Ranges,
+            one_sided: false,
         }
     }
 }
@@ -100,8 +103,13 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
     let mut on_sheet = Vec::new();
     let mut graphs = Vec::new();
     for input in inputs {
-        let options =
-            CapOptions { lambda: spec.lambda, target: spec.target, confidence: spec.confidence, within: spec.within };
+        let options = CapOptions {
+            lambda: spec.lambda,
+            target: spec.target,
+            confidence: spec.confidence,
+            within: spec.within,
+            one_sided: spec.one_sided,
+        };
         let c = capability_with(input.ys(), spec.lsl, spec.usl, spec.subgroup, spec.model, options)
             .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
         let values = vec![
@@ -302,8 +310,9 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
     });
     if matches!(spec.model, CapModel::Normal | CapModel::BoxCox | CapModel::Johnson) {
         notes.push(format!(
-            "{} % intervals: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation; Cp and Cpk the same with the within s and its degrees of freedom ({}){}{}.",
+            "{} % {}: Pp from the chi-square distribution of the overall s (n - 1 df), Ppk by Bissell's approximation; Cp and Cpk the same with the within s and its degrees of freedom ({}){}{}.",
             num(100.0 * spec.confidence),
+            if spec.one_sided { "lower bounds (one-sided; the upper columns are empty)" } else { "intervals" },
             if spec.within == WithinSigma::Pooled {
                 "pooled: sum (n_i - 1)"
             } else if spec.subgroup == 1 {
@@ -427,6 +436,13 @@ mod tests {
         assert!(out.notes[0].contains("pooled deviation of subgroups of 2"), "{:?}", out.notes);
         let one = CapabilitySpec { subgroup: 1, ..spec };
         assert!(p.analyze(&request(vec![y], one)).is_err(), "pooled needs subgroups");
+        // T525: one-sided lower bounds; the upper columns are empty and the bound lies above the two-sided end.
+        let lower = CapabilitySpec { one_sided: true, ..spec };
+        let out = p.analyze(&request(vec![y], lower)).unwrap();
+        let b = &out.table.as_ref().unwrap().rows[0].1;
+        assert!(b[24].is_nan() && b[29].is_nan() && b[31].is_nan(), "{b:?}");
+        assert!(b[28] > r[28] && b[28] < b[4], "the bound is tighter than the two-sided end: {b:?}");
+        assert!(out.notes.iter().any(|n| n.contains("lower bounds (one-sided")), "{:?}", out.notes);
 
         // Box-Cox with lambda 1 and a target: the normal indices, and Cpm.
         let spec = CapabilitySpec {

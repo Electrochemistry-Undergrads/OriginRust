@@ -2078,6 +2078,13 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
+- **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
+  50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
+  ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower
+  ends of the two-sided intervals at `1 - 2a`), and leave the "upper" columns empty; the note reads "P % lower bounds
+  (one-sided; the upper columns are empty)". Checked against numpy/scipy with the one-sided quantiles directly
+  (`tools/capability-one-sided-ref.py`, `crates/calc/tests/capability_one_sided_reference.rs`: five cases, moving
+  ranges, subgroup ranges, pooled, one limit, Box-Cox; the Pp bound's coverage simulated) to 1e-9.
 
 With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the one side. Observed parts per million
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and

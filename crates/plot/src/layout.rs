@@ -14,7 +14,7 @@ use crate::fill;
 use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::legend;
-use crate::plots::{draw_plot, line_stroke, push_symbols};
+use crate::plots::{VariedSymbols, draw_plot, line_stroke, push_symbols};
 use crate::polar;
 use crate::scene::{
     Anchor, Cap, Item, ItemList, Join, LayerScene, ObjectKind, Scene, SceneObject, Stroke, line_to, move_to,
@@ -2214,8 +2214,8 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
 
 /// One piece of a legend row, resolved against the plots.
 enum Cell {
-    /// The sample of entry `n` and its optional marker size in points.
-    Sample(usize, Option<f64>),
+    /// The sample of entry `n`, optionally with a source row and marker size in points.
+    Sample { entry: usize, row: Option<usize>, size: Option<f64> },
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2238,14 +2238,14 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     let mut after_symbol = false;
     for cell in cells {
         width += match cell {
-            Cell::Sample(..) => sample,
+            Cell::Sample { .. } => sample,
             Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
             Cell::Tab(advance) => {
                 *advance = tab_advance(width);
                 *advance
             }
         };
-        after_symbol = matches!(cell, Cell::Sample(..));
+        after_symbol = matches!(cell, Cell::Sample { .. });
     }
     width
 }
@@ -2354,8 +2354,12 @@ fn draw_legend(
                 }
                 legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
-                    if let Some(k) = legend::resolve(ids, id) {
-                        cells.push(Cell::Sample(k, legend::symbol_size(options, fs)));
+                    if let Some(entry) = legend::resolve(ids, id) {
+                        cells.push(Cell::Sample {
+                            entry,
+                            row: legend::symbol_row(options),
+                            size: legend::symbol_size(options, fs),
+                        });
                     }
                     // The space after an escape is dropped even when the escape drew nothing.
                     after_symbol = true;
@@ -2457,6 +2461,7 @@ fn draw_legend(
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
     let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
+    let mut marker_styles = vec![None; entries.len()];
     let mut font = lg.font.clone();
     for (r, row) in rows.iter().enumerate() {
         font.color = row_color;
@@ -2468,12 +2473,19 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
-                Cell::Sample(k, size) => {
+                &Cell::Sample { entry: k, row, size } => {
                     let (sx0, sx1) = (x, x + sample);
-                    let entry = entries[*k];
+                    let entry = entries[k];
                     let plot = entry.plot;
+                    let symbol = if plot.kind.has_symbols() {
+                        let styles = marker_styles[k].get_or_insert_with(|| VariedSymbols::new(entry));
+                        let row = row.or_else(|| entry.point_rows().next()).filter(|&row| row < entry.y.len());
+                        styles.for_legend(row)
+                    } else {
+                        None
+                    };
                     if lg.text_color_follows_plot {
-                        font.color = legend_sample_color(entry);
+                        font.color = symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color);
                     }
                     x = sx1;
                     after_symbol = true;
@@ -2504,12 +2516,11 @@ fn draw_legend(
                             out.push(line);
                         }
                     }
-                    if plot.kind.has_symbols() {
+                    if let Some(mut sym) = symbol {
                         // Origin 2016's legend shows "1" for Number and "a" for both letter shapes
                         // (measured, T323).
-                        let mut sym = plot.symbol.clone();
                         if let Some(size_pt) = size {
-                            sym.size_pt = *size_pt;
+                            sym.size_pt = size_pt;
                         }
                         if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
                             sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;

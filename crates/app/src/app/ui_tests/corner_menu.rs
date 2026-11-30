@@ -212,12 +212,22 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     let mut h = start(vec![data_file("corner-page-breaks")]);
     show_window(&mut h, "Book1 - sample.csv");
     let book = h.state().books.keys().next().copied().unwrap();
-    let b = column_id(&h, "B");
-    h.state_mut().doc.apply("Long", |p| {
-        p.column_mut(b).unwrap().data = sheaf_core::ColumnData::numeric((0..400).map(f64::from).collect());
-    });
-    settle(&mut h);
-    assert!(h.state().books[&book].page_break_rows().is_none(), "off on a new sheet");
+    let preview_lines = |h: &Harness<'static, SheafApp>| {
+        h.output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::LineSegment { points, stroke }
+                    if *stroke == egui::Stroke::new(2.0_f32, egui::Color32::BLUE) =>
+                {
+                    Some(*points)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(h.state().books[&book].page_breaks().is_none(), "off on a new sheet");
+    assert!(preview_lines(&h).is_empty());
     let labels: Vec<String> = crate::menus::corner_menu(&project(&h).workbook(book).unwrap().sheets[0])
         .iter()
         .filter_map(|e| match e {
@@ -230,9 +240,45 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     settle(&mut h);
     assert!(project(&h).workbook(book).unwrap().sheets[0].view.page_breaks);
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
-    let rows = h.state().books[&book].page_break_rows().expect("the breaks are worked out");
-    assert!(!rows.is_empty() && rows.iter().all(|&r| r < 399), "400 rows print on several pages: {rows:?}");
     assert!(h.state().menu_context().page_breaks, "the View menu ticks it");
+    let breaks = h.state().books[&book].page_breaks().unwrap();
+    assert!(breaks.rows.is_empty() && breaks.columns.is_empty());
+    let bounds = breaks.bounds.unwrap();
+    assert_eq!((bounds.first_row, bounds.last_row), (0, 3));
+    let lines = preview_lines(&h);
+    let horizontal = lines.iter().filter(|[a, b]| a.y == b.y).collect::<Vec<_>>();
+    let vertical = lines.iter().filter(|[a, b]| a.x == b.x).collect::<Vec<_>>();
+    assert_eq!(horizontal.len(), 6, "the top and bottom each span all three columns");
+    assert_eq!(vertical.len(), 8, "the left and right each span all four rows");
+    let bottom = horizontal.iter().map(|line| line[0].y).max_by(f32::total_cmp).unwrap();
+
+    h.state_mut().doc.apply("Narrow page", |p| {
+        p.page_setup.margins.left = 280.0;
+        p.page_setup.margins.right = 280.0;
+    });
+    settle(&mut h);
+    let breaks = h.state().books[&book].page_breaks().unwrap();
+    assert!(!breaks.columns.is_empty());
+    assert_eq!(breaks.bounds, Some(bounds));
+    let lines = preview_lines(&h);
+    assert!(lines.iter().any(|[a, b]| a.x == b.x && b.y - a.y <= 8.0), "internal breaks are dashed");
+    assert!(lines.iter().all(|[a, b]| a.y <= bottom + 1.0 && b.y <= bottom + 1.0), "breaks stop at the print edge");
+
+    h.state_mut().doc.apply("Landscape page", |p| {
+        p.page_setup.orientation = sheaf_core::page_setup::Orientation::Landscape;
+    });
+    settle(&mut h);
+    let breaks = h.state().books[&book].page_breaks().unwrap();
+    assert!(breaks.columns.is_empty(), "the wider paper fits all three columns");
+    assert_eq!(breaks.bounds, Some(bounds));
+
+    let b = column_id(&h, "B");
+    h.state_mut().doc.apply("Long", |p| {
+        p.column_mut(b).unwrap().data = sheaf_core::ColumnData::numeric((0..400).map(f64::from).collect());
+    });
+    settle(&mut h);
+    let rows = &h.state().books[&book].page_breaks().unwrap().rows;
+    assert!(!rows.is_empty() && rows.iter().all(|&r| r < 399), "400 rows print on several pages: {rows:?}");
 }
 
 #[test]

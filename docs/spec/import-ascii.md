@@ -721,8 +721,8 @@ description", section 10).
   filled with the defaults, so that the list and the controls agree.
 - **Errors.** A write that fails, a theme that cannot be read (an enum value of a newer version) or one that
   another instance deleted is reported in red under the row; the controls do not change.
-- **Not done.** Rename, and an Import Filters Manager (Origin's `.oif`, section 17.1). Moving a theme between
-  the text and the Excel stores is not offered.
+- The Filter Manager below lists the saved themes and offers Delete. Theme rename and moving themes
+  between importers remain open.
 
 Tests: `crates/app/src/app/ui_tests/import_themes.rs`.
 
@@ -749,7 +749,19 @@ File Extensions and Drag&Drop Exclusion (ASCII `*.txt;*.dat;*.asc`, CDF, CSV `*.
 EarthProbe, EDF, Excel `*.xls;*.xlsx;*.xlsm`, Famos, HDF5, HEKA, Igorpro, Image, ISF, JCAMP, JNB, ...) and
 the buttons Customize Menu..., Edit, Apply and Cancel.
 
-Sheaf's Filter Manager (`dialogs/filter_manager.rs`) lists the file types its importers read (Filter,
-Folder System, Read by, File Extensions: ASCII, CSV, CH Instruments, Excel, Origin project) and, below,
-the saved settings of each import window (the Dialog Themes of this file, by window) with Delete. Not
-done: Supported and Drag&Drop Exclusion switches, Customize Menu..., Edit (Sheaf's filters are fixed).
+Sheaf's Filter Manager (`dialogs/filter_manager.rs`) lists ASCII, CSV, CH Instruments, Excel and
+Origin project file types, with each import window's saved dialog themes and Delete below.
+
+**Drag & Drop** starts enabled for all four import filters. **Drag & Drop Exclusion** accepts file
+names and `*` and `?` patterns, separated by semicolons and matched against the file name without
+regard to case. Apply saves the preferences to the Sheaf profile and takes effect for the next drop.
+Cancel discards edits made since the last Apply. A mixed drop continues with the accepted files and
+reports each skipped file in the Messages Log.
+
+Sheaf uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first
+256 KiB takes precedence over ASCII. Excel uses its usual extension and file signature check.
+Project and window files, other formats, explicit imports and Re-Import follow their usual routes.
+Customize Menu and editing the filters remain open.
+
+The drag-and-drop checkbox and exclusions follow the archived 2016 window and
+[OriginLab's Import Filter Manager documentation](https://docs.originlab.com/origin-help/intro-importfilter-manager/).

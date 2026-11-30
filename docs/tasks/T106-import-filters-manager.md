@@ -1,6 +1,8 @@
 # T106: Import Filters Manager
 
-**Status:** done 2026-11-16 (Claude Windows "t30-origin", import-ascii.md "Import Filters Manager"): Origin's Filter Manager measured (a table of import file types); Sheaf's lists its importers' file types and the saved import settings with Delete. Left: Supported/Drag&Drop switches, Customize Menu, Edit.
+**Status:** The Filter Manager has listed file types and saved import settings with Delete since
+2026-11-16. Added per-filter drag-and-drop switches and exclusions with Apply and Cancel on
+2026-11-30. Customize Menu and Edit remain open.
 **Size:** S. **Source:** greyed inventory package B13 (Tools > Import Filters Manager...).
 **Spec:** `docs/spec/import-ascii.md`, "Dialog themes".
 
@@ -8,7 +10,7 @@
 
 Tools > Import Filters Manager... lists the saved import settings, as Origin 2016's manager lists its
 import filters; in Sheaf these are the import Dialog Themes of each importer (ASCII, CHI, Excel), which the
-manager shows by kind and lets the user rename and delete.
+manager shows by kind and lets the user delete. The file-type switches and exclusions apply to drops.
 
 ## Origin facts
 
@@ -16,5 +18,5 @@ Measure in Origin 2016: the manager window (columns of the filter list, grouping
 
 ## Done when
 
-The item is enabled and lists, renames and deletes the saved import themes, fmt/clippy/tests pass,
-inventory and spec updated.
+The item is enabled and lists and deletes saved import themes. Apply persists the drop rules across
+sessions, and Cancel discards edits since the last Apply. Fmt, strict Clippy, tests and inventory pass.

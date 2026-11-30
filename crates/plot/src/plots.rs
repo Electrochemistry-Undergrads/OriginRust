@@ -1444,29 +1444,51 @@ pub(crate) fn z_fraction((lo, hi): (f64, f64), v: f64) -> f64 {
     if hi > lo { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.5 }
 }
 
-/// A scatter plot whose symbols differ: bubbles of different sizes and/or colours, one scene item
-/// per symbol.
-fn draw_varied_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let sym = &pd.plot.symbol;
-    let size_range = pd.size_z.map(|z| z_range(z, pd));
-    let color_range = pd.color_z.map(|z| z_range(z, pd));
-    for i in pd.point_rows() {
-        let Some(p) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
-        let mut style = sym.clone();
-        if let (Some(z), Some(range)) = (pd.size_z, size_range) {
-            let v = z.get(i).copied().unwrap_or(f64::NAN);
-            if !v.is_finite() {
-                continue;
-            }
+/// Row-driven marker sizes and colors on the same scales as the scatter plot.
+#[derive(Clone, Copy)]
+pub(crate) struct VariedSymbols<'a> {
+    base: &'a SymbolStyle,
+    size: Option<(&'a [f64], (f64, f64))>,
+    color: Option<(&'a [f64], (f64, f64))>,
+}
+
+impl<'a> VariedSymbols<'a> {
+    pub(crate) fn new(pd: &PlotData<'a>) -> Self {
+        Self {
+            base: &pd.plot.symbol,
+            size: pd.size_z.map(|z| (z, z_range(z, pd))),
+            color: pd.color_z.map(|z| (z, z_range(z, pd))),
+        }
+    }
+
+    pub(crate) fn at(&self, row: usize) -> Option<SymbolStyle> {
+        self.style_at(Some(row), None)
+    }
+
+    pub(crate) fn for_legend(&self, row: Option<usize>) -> Option<SymbolStyle> {
+        self.style_at(row, Some(self.base.color))
+    }
+
+    fn style_at(&self, row: Option<usize>, fallback_color: Option<sheaf_core::Color>) -> Option<SymbolStyle> {
+        let mut style = self.base.clone();
+        let value_at = |z: &[f64]| row.and_then(|i| z.get(i)).copied().filter(|v| v.is_finite());
+        if let Some((z, range)) = self.size {
+            let v = value_at(z)?;
             style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
         }
-        if let (Some(z), Some(range)) = (pd.color_z, color_range) {
-            let v = z.get(i).copied().unwrap_or(f64::NAN);
-            if !v.is_finite() {
-                continue;
-            }
-            style.color = map_color(z_fraction(range, v));
+        if let Some((z, range)) = self.color {
+            style.color = value_at(z).map(|v| map_color(z_fraction(range, v))).or(fallback_color)?;
         }
+        Some(style)
+    }
+}
+
+/// Draws one scene item per differently sized or colored marker.
+fn draw_varied_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let styles = VariedSymbols::new(pd);
+    for i in pd.point_rows() {
+        let Some(p) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
+        let Some(style) = styles.at(i) else { continue };
         if !near_frame(geom, p, style.size_pt + style.edge_width_pt) {
             continue;
         }

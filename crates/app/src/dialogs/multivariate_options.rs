@@ -665,6 +665,8 @@ impl MultiOptions {
                         {
                             s.confidence = pct / 100.0;
                         }
+                        // T525: one-sided lower bounds.
+                        ui.checkbox(&mut s.one_sided, "Lower bounds only");
                     });
                     ui.horizontal(|ui| {
                         let mut on = s.target.is_some();

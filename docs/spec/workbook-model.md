@@ -722,6 +722,13 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   headers and labels. Turning Fit off keeps those sizes. Subsequent
   explicit Size measurements replace them, and the worksheet image and
   PDF paths use the saved sizes.
+- **Resize Cells to Fit Content (T59).** The worksheet saves the measured
+  widths in the existing per-column width fields and body row heights in
+  sparse runs of equal logical pixels. The grid, worksheet image and PDF
+  use those runs. Whole-row insertions and deletions shift the runs, and
+  setting All Rows Height replaces them with the uniform measurement.
+  Worksheets saved before this feature have no row sizes and use their
+  existing automatic or uniform geometry.
 - **Header measurements (T59).** Sparse `view.header_measurements`
   stores the worksheet's explicit column heading height and row heading
   width in grid percentages. Automatic measurements use the worksheet's
@@ -799,9 +806,10 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   format 4) or, for times, a Time column (format 3); a text fill leaves Text & Numeric (format 7).
 - **Rows**: the fill writes from the first row; rows below it keep their values (1 to 3 into a column of 1
   to 8 leaves 4 to 8). Sheaf also drops the column's formula, since the values no longer follow it.
-- **Text items**: separated by white space; double quotes keep an item with spaces together (the hint of
-  Origin's window, `Boston "New York" Chicago`; Origin's own quote handling could not be checked from a
-  script). A number item is stored as a number.
+- **Text items** are separated by whitespace. Paired double quotes group a value containing spaces,
+  as in `Boston "New York" Chicago`. A number item is stored as a number. Sheaf rejects an unmatched
+  quote and keeps the dialog open for correction. Origin documents paired quotes. Its handling of literal
+  quotes and malformed input remains unmeasured. [OriginLab's patternT reference](https://docs.originlab.com/x-function/ref/patternt/)
 - **Window** (Sheaf's layout, Origin's window not opened): From, To, Increment (with the unit list for dates;
   Date or Time), Mode Repeat or Random, the repeat counts or the set size. Defaults as the X-Functions: 1 to
   10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to

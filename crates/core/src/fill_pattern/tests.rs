@@ -131,6 +131,14 @@ fn text_items_repeat_as_numbers_do() {
 }
 
 #[test]
+fn unmatched_quotes_are_rejected_in_repeat_and_random_modes() {
+    for mode in [FillMode::Repeat, FillMode::Random] {
+        let pattern = FillPattern::Text { text: r#"Boston "New York"#.into(), mode, each: 1, sequence: 1, size: 3 };
+        assert_eq!(generate(&pattern, 0, 1).err(), Some(FillError::UnclosedQuote));
+    }
+}
+
+#[test]
 fn a_fill_writes_from_the_first_row_and_keeps_the_rows_below() {
     let mut p = Project::new();
     let book = p.add_workbook("B");

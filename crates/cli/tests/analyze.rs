@@ -1872,6 +1872,10 @@ fn process_capability_runs_from_the_command_line() {
     assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
     let (ok, _, err) = sheaf(&pooled);
     assert!(!ok && err.contains("--subgroup 2"), "{err}");
+    // One-sided lower bounds (T525).
+    let (ok, out, err) =
+        sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
+    assert!(ok && out.contains("lower bounds (one-sided"), "{err} {out}");
     let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
     assert!(!ok && err.contains("--model boxcox"), "{err}");
 }

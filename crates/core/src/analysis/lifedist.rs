@@ -159,11 +159,13 @@ pub struct TurnbullSpec {
     pub confidence: f64,
     /// Draw the confidence limits on the survival graph (T518).
     pub band: bool,
+    /// Log-log limits instead of the linear ones (T530).
+    pub loglog: bool,
 }
 
 impl Default for TurnbullSpec {
     fn default() -> Self {
-        TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false }
+        TurnbullSpec { graph: true, frequency: false, confidence: 0.95, band: false, loglog: false }
     }
 }
 
@@ -1144,7 +1146,8 @@ pub(super) fn run_turnbull(
     let [exact, right, left, interval] = censoring_counts(&obs);
     let finite = |v: f64| if v.is_finite() { v } else { f64::NAN };
     let pct = num(100.0 * spec.confidence);
-    let (lcl, ucl) = fit.survival_limits(spec.confidence);
+    let (lcl, ucl) =
+        if spec.loglog { fit.survival_limits_loglog(spec.confidence) } else { fit.survival_limits(spec.confidence) };
     let lcl_name = format!("Survival {pct}% LCL");
     let ucl_name = format!("Survival {pct}% UCL");
     let mut table = ResultTable::new(&[
@@ -1196,11 +1199,16 @@ pub(super) fn run_turnbull(
     match &fit.se_unavailable {
         Some(why) => notes.push(format!("Standard errors: {why}.")),
         None => notes.push(format!(
-            "Standard errors from the observed information of the likelihood in the probabilities{}; the survival's by the delta method, its {pct}% limits the survival plus and minus z standard errors, clipped to 0..1.",
+            "Standard errors from the observed information of the likelihood in the probabilities{}; the survival's by the delta method, its {pct}% limits {}.",
             if fit.held_at_zero > 0 {
                 format!(" ({} intervals with no probability held at zero)", fit.held_at_zero)
             } else {
                 String::new()
+            },
+            if spec.loglog {
+                "log-log: S^exp(-+z se / |S ln S|), inside (0, 1)"
+            } else {
+                "the survival plus and minus z standard errors, clipped to 0..1"
             }
         )),
     }
@@ -1590,6 +1598,15 @@ mod tests {
         assert!(out.notes.iter().any(|n| n.contains("observed information")), "{:?}", out.notes);
         let gc = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         assert_eq!(gc.len(), 3, "{gc:?}");
+        // T530: log-log limits hold the survival strictly inside (0, 1) where it is.
+        let ll = TurnbullSpec { loglog: true, graph: false, ..Default::default() };
+        let out = p.analyze(&Request { columns: cols.clone(), rows: RowRange::All, tool: Tool::Turnbull(ll) }).unwrap();
+        for (_, v) in &out.table.as_ref().unwrap().rows {
+            if v[4] > 0.0 && v[4] < 1.0 && v[5] > 0.0 {
+                assert!(0.0 < v[6] && v[6] < v[4] && v[4] < v[7] && v[7] < 1.0, "{v:?}");
+            }
+        }
+        assert!(out.notes.iter().any(|n| n.contains("log-log")), "{:?}", out.notes);
         let bad = TurnbullSpec { confidence: 1.0, ..Default::default() };
         assert!(p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Turnbull(bad) }).is_err());
     }

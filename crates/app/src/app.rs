@@ -66,6 +66,7 @@ use crate::dialogs::error_bars::{ErrorBarsDialog, Outcome as ErrorBarsOutcome};
 use crate::dialogs::export::{ExportDialog, ExportOutcome};
 use crate::dialogs::export_excel::ExcelExportDialog;
 use crate::dialogs::export_sheet::SheetExportDialog;
+use crate::dialogs::filter_manager::{FilterManager, FilterManagerOutcome};
 use crate::dialogs::find::{FindDialog, FindOutcome};
 use crate::dialogs::fit::{FitDialog, FitDialogOutcome, FitKind};
 use crate::dialogs::fit_more::{FitMoreDialog, FitMoreKind, FitMoreOutcome};
@@ -159,6 +160,8 @@ pub struct Startup {
     /// The folder of saved dialog settings (`import-themes`: importer files and separate graph-export
     /// files); `None` hides the theme rows and writes nothing (tests pass a temporary folder).
     pub themes_dir: Option<PathBuf>,
+    /// Where Filter Manager saves drag-and-drop preferences. None keeps them in memory.
+    pub import_filters_path: Option<PathBuf>,
     /// The folder of the user graph templates (File > Save Template As, Plot > User Templates);
     /// `None` greys both and writes nothing (tests pass a temporary folder).
     pub templates_dir: Option<PathBuf>,
@@ -384,7 +387,8 @@ pub struct SheafApp {
     /// Tools > Fitting Function Organizer.
     fit_organizer: Option<crate::dialogs::fit_organizer::FitOrganizer>,
     /// Tools > Import Filters Manager.
-    filter_manager: Option<crate::dialogs::filter_manager::FilterManager>,
+    filter_manager: Option<FilterManager>,
+    drop_import_settings: sheaf_io::import_filters::DropSettings,
     /// The Project Explorer's active folder when last checked, so that a change brings a window of the
     /// new folder forward (View Windows, T100).
     last_folder: Vec<usize>,
@@ -591,6 +595,11 @@ impl SheafApp {
             system_templates: None,
             fit_organizer: None,
             filter_manager: None,
+            drop_import_settings: startup
+                .import_filters_path
+                .as_deref()
+                .map(sheaf_io::import_filters::DropSettings::load)
+                .unwrap_or_default(),
             last_folder: Vec::new(),
             show_x: None,
             user_templates: startup.templates_dir.as_deref().map(sheaf_io::user_templates::names).unwrap_or_default(),
@@ -2617,7 +2626,7 @@ impl SheafApp {
             }
             Action::FilterManager => {
                 self.filter_manager =
-                    Some(crate::dialogs::filter_manager::FilterManager::new(self.startup.themes_dir.clone()));
+                    Some(FilterManager::new(self.startup.themes_dir.clone(), self.drop_import_settings.clone()));
             }
             Action::SystemTemplates { book, columns } => {
                 self.system_templates =
@@ -8905,10 +8914,18 @@ impl SheafApp {
         {
             self.fit_organizer = None;
         }
-        if let Some(m) = &mut self.filter_manager
-            && !m.show(ctx)
-        {
-            self.filter_manager = None;
+        if let Some(manager) = &mut self.filter_manager {
+            match manager.show(ctx, &self.drop_import_settings) {
+                FilterManagerOutcome::Open => {}
+                FilterManagerOutcome::Close => self.filter_manager = None,
+                FilterManagerOutcome::Apply(settings) => {
+                    let saved = self.startup.import_filters_path.as_deref().map_or(Ok(()), |path| settings.save(path));
+                    match saved {
+                        Ok(()) => self.drop_import_settings = settings,
+                        Err(error) => self.warn(format!("Could not save the import filters: {error}")),
+                    }
+                }
+            }
         }
         if let Some(d) = &mut self.system_templates {
             use crate::dialogs::system_templates::SystemTemplatesOutcome;
@@ -9895,7 +9912,12 @@ impl eframe::App for SheafApp {
         // Files dropped onto the window.
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         if !dropped.is_empty() {
-            self.open_paths(dropped, true);
+            let (allowed, skipped): (Vec<_>, Vec<_>) =
+                dropped.into_iter().partition(|path| self.drop_import_settings.allows(path));
+            self.open_paths(allowed, true);
+            for path in skipped {
+                self.warn(format!("Filter Manager skipped the dropped file {}", path.display()));
+            }
         }
         // Closing the window with unsaved changes asks first.
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.dirty && !self.quit_confirmed {

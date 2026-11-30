@@ -8,7 +8,7 @@ and keep the smallest AIC. Not measured in Origin.
 
 ## Left
 
-- Multiplicative errors, a damped multiplicative season (estimated initial states are T528).
+- Multiplicative errors (estimated initial states are T528, the damped multiplicative season in the automatic model T529).
 
 ## Tests
 

@@ -12,6 +12,9 @@ probabilities taken one by one and Z an orthonormal basis (scipy.linalg.null_spa
 sum at 1. The survival's variance is c' C c with c the indicator of the kept intervals up to each one. A central
 finite-difference Hessian of the log-likelihood along Z must agree with Z' I Z to 1e-5.
 
+Log-log limits (T530) at 95 %: S^exp(+-z se / |S ln S|) with z from scipy.stats.norm (S of 0 or 1, or no standard
+error, is its own limit).
+
 Rows are (start, end): equal = exact, missing end = right-censored at the start, missing start = left-censored at the
 end, otherwise failed in (start, end].
 
@@ -21,7 +24,7 @@ None of these numbers come from Origin.
 import math
 
 import numpy as np
-from scipy import linalg, optimize
+from scipy import linalg, optimize, stats
 
 M = 2 ** 64
 INF = math.inf
@@ -113,7 +116,18 @@ def estimate(rows):
         sse[j] = math.sqrt(max(float(c @ C @ c), 0.0))
         if idx[-1] <= j:
             sse[j] = 0.0
-    return inner, s, np.maximum(surv, 0.0), ll, pse, sse
+    surv = np.maximum(surv, 0.0)
+    z = stats.norm.ppf(0.975)
+    lo, hi = [], []
+    for sv, e in zip(surv, sse):
+        if sv <= 0 or sv >= 1 or e == 0:
+            lo.append(sv)
+            hi.append(sv)
+        else:
+            w = z * e / abs(sv * math.log(sv))
+            lo.append(sv ** math.exp(w))
+            hi.append(sv ** math.exp(-w))
+    return inner, s, surv, ll, pse, sse, lo, hi
 
 
 def num(v):
@@ -167,12 +181,12 @@ print("pub struct Case {")
 for f in ["name: &'static str", "start: &'static [f64]", "end: &'static [f64]", "lower: &'static [f64]",
           "upper: &'static [f64]", "lower_closed: &'static [bool]", "probability: &'static [f64]",
           "survival: &'static [f64]", "log_likelihood: f64", "probability_se: &'static [f64]",
-          "survival_se: &'static [f64]"]:
+          "survival_se: &'static [f64]", "loglog_lower: &'static [f64]", "loglog_upper: &'static [f64]"]:
     print(f"    pub {f},")
 print("}")
 print("pub const CASES: &[Case] = &[")
 for name, rows in cases:
-    inner, s, surv, ll, pse, sse = estimate(rows)
+    inner, s, surv, ll, pse, sse, lo, hi = estimate(rows)
     print("    Case {")
     print(f'        name: "{name}",')
     print(f"        start: {vec([a for a, _ in rows])},")
@@ -185,5 +199,7 @@ for name, rows in cases:
     print(f"        log_likelihood: {num(ll)},")
     print(f"        probability_se: {vec(pse)},")
     print(f"        survival_se: {vec(sse)},")
+    print(f"        loglog_lower: {vec(lo)},")
+    print(f"        loglog_upper: {vec(hi)},")
     print("    },")
 print("];")

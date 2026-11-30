@@ -9,7 +9,7 @@ optional dotted band on the survival graph. Not measured in Origin.
 
 ## Left
 
-- Bootstrap or likelihood-ratio limits, which behave better near 0 and 1; comparing groups.
+- Bootstrap or likelihood-ratio limits; comparing groups (log-log limits are T530).
 
 ## Tests
 

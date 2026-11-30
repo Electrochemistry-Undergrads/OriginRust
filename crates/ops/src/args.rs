@@ -3753,7 +3753,7 @@ pub enum AnalyzeTool {
         /// Level of the prediction intervals, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
-        /// Initial states: heuristic (from the first values) or estimated (least squares; additive models).
+        /// Initial states: heuristic (from the first values) or estimated (least squares).
         #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
         initial: String,
         /// Do not make the graph.
@@ -3995,6 +3995,9 @@ pub enum AnalyzeTool {
         /// Draw the confidence limits on the survival graph.
         #[arg(long)]
         band: bool,
+        /// The survival's limits: linear (plus and minus z standard errors) or loglog.
+        #[arg(long, default_value = "linear", value_parser = ["linear", "loglog"])]
+        limits: String,
     },
     /// Distribution analysis with arbitrary censoring: --y START,END; equal = exact, empty end = right-censored, empty
     /// start = left-censored, otherwise interval-censored; Weibull, lognormal, exponential or normal maximum likelihood.

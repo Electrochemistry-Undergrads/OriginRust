@@ -15,6 +15,7 @@ pub mod excel;
 pub mod export;
 pub mod graph_themes;
 pub mod image_import;
+pub mod import_filters;
 pub mod opj;
 pub mod opju;
 pub mod pdf_tables;

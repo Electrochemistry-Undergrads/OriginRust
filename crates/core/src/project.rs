@@ -1722,18 +1722,19 @@ impl Project {
             g.layers[0].apply_palette();
             g.layers[0].y_axis.title = Some("Counts".to_string());
             let l = &mut g.layers[right];
+            let cumulative_label = "Cumulative Percent";
             if let Some(p) = l.plots.last_mut() {
                 p.x = None;
                 p.y_error = None;
                 p.x_error = None;
                 p.kind = crate::graph::PlotKind::Line;
                 p.stat = Some(StatPlot::HistogramCumulative);
-                p.label = Some("Cumulative %".to_string());
+                p.label = Some(cumulative_label.to_string());
                 p.auto_color = false;
                 p.line.color = crate::color::Color::rgb(0, 0, 255);
-                p.line.connect = crate::graph::Connect::StepHorizontal;
+                p.line.connect = crate::graph::Connect::StepVertical;
             }
-            l.y_axis.title = Some("Cumulative %".to_string());
+            l.y_axis.title = Some(cumulative_label.to_string());
             l.y_axis.min = Some(0.0);
             l.y_axis.max = Some(100.0);
             if let Some(name) = long_name {

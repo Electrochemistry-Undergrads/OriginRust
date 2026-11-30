@@ -1,21 +1,13 @@
 //! Tools > Import Filters Manager... (T106): Origin 2016's "Filter Manager" lists the import filters
 //! (Filter, Folder, Supported, File Extensions, Drag&Drop Exclusion; Customize Menu..., Edit, Apply,
-//! Cancel; measured 2026-11-16). Sheaf's lists the file types its importers read and, below, the saved
-//! settings of each import window (Dialog Themes, `sheaf_io::themes`) with Delete. Rules in
+//! Cancel, measured 2026-11-16). Sheaf's controls file drops and lists the saved settings of each
+//! import window (Dialog Themes, `sheaf_io::themes`) with Delete. Rules in
 //! `docs/spec/import-ascii.md`, "Dialog themes".
 
 use eframe::egui::{self, RichText};
+use sheaf_io::import_filters::{DropFilter, DropSettings};
 use sheaf_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, Kind};
 use std::path::{Path, PathBuf};
-
-/// The import filters Sheaf has: (filter, importer, file extensions).
-pub const FILTERS: [(&str, &str, &str); 5] = [
-    ("ASCII", "Text import", "*.txt;*.dat;*.asc;*.tsv;*.prn"),
-    ("CSV", "Text import", "*.csv"),
-    ("CH Instruments", "CHI import (text and binary)", "*.txt;*.bin"),
-    ("Excel", "Excel import", "*.xls;*.xlsx;*.xlsm"),
-    ("Origin project", "File > Open", "*.opj;*.opju"),
-];
 
 fn kind_name(kind: Kind) -> &'static str {
     match kind {
@@ -47,11 +39,18 @@ pub struct FilterManager {
     pub dir: Option<PathBuf>,
     pub themes: Vec<(Kind, Vec<String>)>,
     pub selected: Option<(Kind, String)>,
+    draft: DropSettings,
+}
+
+pub enum FilterManagerOutcome {
+    Open,
+    Close,
+    Apply(DropSettings),
 }
 
 impl FilterManager {
-    pub fn new(dir: Option<PathBuf>) -> Self {
-        let mut m = FilterManager { dir, themes: Vec::new(), selected: None };
+    pub fn new(dir: Option<PathBuf>, draft: DropSettings) -> Self {
+        let mut m = FilterManager { dir, themes: Vec::new(), selected: None, draft };
         m.reload();
         m
     }
@@ -71,28 +70,50 @@ impl FilterManager {
         done
     }
 
-    /// Shows the window; false when it was closed.
-    pub fn show(&mut self, ctx: &egui::Context) -> bool {
+    pub fn show(&mut self, ctx: &egui::Context, applied: &DropSettings) -> FilterManagerOutcome {
         let mut open = true;
         let mut close = false;
+        let mut apply = false;
         egui::Window::new("Filter Manager")
             .id(egui::Id::new("filter_manager"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                egui::Grid::new("filter_manager_grid").striped(true).num_columns(4).show(ui, |ui| {
-                    for head in ["Filter", "Folder", "Read by", "File Extensions"] {
+                egui::Grid::new("filter_manager_grid").striped(true).num_columns(5).show(ui, |ui| {
+                    for head in ["Filter", "Folder", "Drag & Drop", "File Extensions", "Drag & Drop Exclusion"] {
                         ui.label(RichText::new(head).strong());
                     }
                     ui.end_row();
-                    for (filter, by, ext) in FILTERS {
-                        ui.label(filter);
+                    for filter in DropFilter::ALL {
+                        let label = filter.label();
+                        let rule = self.draft.rule_mut(filter);
+                        ui.label(label);
                         ui.label("System");
-                        ui.label(by);
-                        ui.label(ext);
+                        ui.checkbox(&mut rule.enabled, "").widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Checkbox,
+                                true,
+                                rule.enabled,
+                                format!("Support {label} drag and drop"),
+                            )
+                        });
+                        let extensions = filter.extensions().iter().map(|ext| format!("*.{ext}")).collect::<Vec<_>>();
+                        ui.label(extensions.join(";"));
+                        let exclusions = ui
+                            .add(egui::TextEdit::singleline(&mut rule.exclusions).desired_width(140.0))
+                            .on_hover_text("Separate file names or wildcard patterns with semicolons.");
+                        ui.ctx().accesskit_node_builder(exclusions.id, |node| {
+                            node.set_label(format!("{label} exclusions"));
+                        });
                         ui.end_row();
                     }
+                    ui.label("Origin project");
+                    ui.label("System");
+                    ui.label("—");
+                    ui.label("*.opj;*.opju");
+                    ui.label("—");
+                    ui.end_row();
                 });
                 ui.separator();
                 ui.label(RichText::new("Saved import settings").strong());
@@ -119,7 +140,10 @@ impl FilterManager {
                     if ui.add_enabled(self.selected.is_some(), egui::Button::new("Delete")).clicked() {
                         self.delete_selected();
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.add_enabled(self.draft != *applied, egui::Button::new("Apply")).clicked() {
+                        apply = true;
+                    }
+                    if ui.button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -127,7 +151,13 @@ impl FilterManager {
                     close = true;
                 }
             });
-        open && !close
+        if !open || close {
+            FilterManagerOutcome::Close
+        } else if apply {
+            FilterManagerOutcome::Apply(self.draft.clone())
+        } else {
+            FilterManagerOutcome::Open
+        }
     }
 }
 
@@ -140,13 +170,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sheaf-filter-manager-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         sheaf_io::themes::save_theme(&dir, "Tabbed runs", &AsciiSettings::default()).unwrap();
-        let mut m = FilterManager::new(Some(dir.clone()));
+        let mut m = FilterManager::new(Some(dir.clone()), DropSettings::default());
         let ascii = m.themes.iter().find(|(k, _)| *k == Kind::Ascii).unwrap();
         assert_eq!(ascii.1, ["Tabbed runs"]);
         m.selected = Some((Kind::Ascii, "Tabbed runs".into()));
         assert!(m.delete_selected());
         assert!(theme_names(&dir, Kind::Ascii).is_empty());
-        assert!(FILTERS.iter().any(|(f, _, e)| *f == "Excel" && e.contains("xlsx")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

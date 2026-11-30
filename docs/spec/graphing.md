@@ -7817,10 +7817,13 @@ unregistered, so Origin's own templates for them were not checked.
   (`Project::plot_histogram_probabilities`). It makes two layers:
   - Layer 1 is the histogram of the column, in the Histogram template's look, with the Y axis titled
     "Counts" as Origin.
-  - Layer 2 is a right-Y layer linked to layer 1 (X follows it, as Double-Y), fixed to 0 - 100. It has
-    the cumulative percent of the same bins as a blue step line (`StatPlot::HistogramCumulative`, a
-    Line plot with the horizontal-first step connection). The line is flat across each bin at the
-    percent reached at its right edge and rises at the bin edges, from the first bin edge to the last.
+  - Layer 2 is linked to layer 1 in X. Its right Y axis spans 0–100 and is titled “Cumulative
+    Percent”, as in OriginLab's published chart. The blue cumulative line
+    (`StatPlot::HistogramCumulative`) uses one point per bin center, with the percentage of
+    observations through that bin. The vertical-first step rises at the current bin center and
+    holds the new percentage through the next center. In the Origin 2016 capture
+    (`re-workspace/scratch/t85/hp2.png`), the curve starts at X = 2.25 and 2%, then rises to
+    8% at the same X before extending to X = 2.75. [OriginLab's histogram probabilities chart](https://docs.originlab.com/origin-help/histogramprobabilites-graph/)
 - **Bins:** the curve takes the bins of its own plot's histogram settings. These are the same automatic
   bins as the histogram's until one of the two is changed (Sheaf does not tie them together).
 - **Results Log (2026-11-28):** the desktop command adds a report headed by the source column and
@@ -7829,7 +7832,6 @@ unregistered, so Origin's own templates for them were not checked.
   Sheaf calculates these from the finite observations read by the histogram, respecting its row
   range, the column's Begin/End range, active filters and Hide Masked Points. SD is the sample
   standard deviation. The report remains in the session log through graph Undo and Redo.
-- The right axis title ("Cumulative %" in Sheaf) and the exact start of Origin's step line remain open.
 
 ## Legend order: right-click Bring to the front, Push to the back, front / back of data (T152, 2026-11-19, **not measured**)
 

@@ -2265,20 +2265,24 @@ above 0).
   (`--phi`, in (0, 1]) or fitted with the free constants in [0.8, 0.98] (`--damped`); the sheet's Phi (damping)
   column shows it.
 - **Automatic model** (T513; `--model auto`, the window's "Choose the model by AIC"): simple, Holt and damped Holt, and
-  with a period of 2 or more additive, damped additive and (values above 0) multiplicative Holt-Winters are fitted
+  with a period of 2 or more additive, damped additive and (values above 0) multiplicative and (T529) damped
+  multiplicative Holt-Winters are fitted
   and the one with the smallest `AIC = n ln(SSE / n) + 2 (k + 1)` kept, `k` the fitted constants plus the damping
   factor; models the series is too short for are passed over. A note lists every model tried with its AIC and the main
   note names the choice.
-- **Estimated initial states** (T528; the window's "Initial states: Estimated (additive models)", `--initial
+- **Estimated initial states** (T528, T529; the window's "Initial states: Estimated", `--initial
   estimated`; the default stays the heuristic above): for given constants (and damping) the one-step forecasts are
   affine in the initial states, so the states minimizing the SSE are a linear least-squares solution in the level,
   the trend and the first `m - 1` seasonals, the last seasonal minus their sum (shifting the level up and all
   seasonals down by the same amount changes no forecast, so the seasonals are taken to sum to 0); the constants (and
-  a fitted damping factor) are then fitted by the same Nelder-Mead search on this concentrated SSE. The automatic
-  model then leaves the multiplicative season out and its AIC counts the initial states too (`k` plus 1 for simple,
-  2 for Holt, `m + 1` for additive Holt-Winters); the multiplicative model refuses estimated states. A note says so.
+  a fitted damping factor) are then fitted by the same Nelder-Mead search on this concentrated SSE. The multiplicative
+  season (T529) is not linear in its states: they are found by Levenberg-Marquardt (forward-difference Jacobian, at
+  most 200 steps) from the heuristic states, the seasonals averaging 1 (scaling the level and trend up and every
+  seasonal down by the same factor changes no forecast). The automatic model's AIC then counts the initial states
+  too (`k` plus 1 for simple, 2 for Holt, `m + 1` for Holt-Winters). A note says so.
   Checked against numpy and statsmodels (`tools/expsmooth-init-ref.py`, `crates/calc/tests/expsmooth_init_reference.rs`:
-  simple, Holt, damped Holt and additive Holt-Winters with given constants, SSE to 1e-9 relative and initial states
+  simple, Holt, damped Holt, additive and multiplicative Holt-Winters with given constants (the multiplicative states
+  by scipy's `least_squares`), SSE to 1e-9 relative and initial states
   and forecasts to 1e-7 against an independent least-squares fit whose SSE agrees with statsmodels'
   `ExponentialSmoothing(initialization_method="estimated")` to 1e-6; with fitted constants Sheaf's SSE is not above
   statsmodels' optimum). statsmodels' forecasts that use the season updated by the last value read a different value
@@ -2725,6 +2729,10 @@ unique) or more than 1500 intervals holding probability the SE and limit columns
 Checked against numpy/scipy (the same two cases): the covariance as `Z (Z' I Z)^-1 Z'` with `Z` an orthonormal basis
 of the directions that keep the sum at 1 (`scipy.linalg.null_space`), its reduced information confirmed by finite
 differences of the log-likelihood; standard errors to 1e-5.
+**Log-log limits** (T530): "Limits: Log-log" (`--limits loglog`) gives instead `S^exp(+z sqrt v)` and `S^exp(-z sqrt v)`,
+`v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`: always inside (0, 1) where the survival is; a survival
+of 0 or 1, or a standard error of 0, is its own limit. The note names the kind. Checked against numpy (the same cases,
+to 1e-5).
 
 ## 5 Where results go (ADR 0005)
 

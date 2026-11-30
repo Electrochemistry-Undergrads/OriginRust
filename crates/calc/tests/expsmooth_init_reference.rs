@@ -11,6 +11,7 @@ fn model(name: &str) -> SmoothModel {
     match name {
         "simple" => SmoothModel::Simple,
         "holt" => SmoothModel::Holt,
+        "mul" => SmoothModel::WintersMultiplicative,
         _ => SmoothModel::WintersAdditive,
     }
 }

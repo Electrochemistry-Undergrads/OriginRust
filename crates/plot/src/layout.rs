@@ -2214,8 +2214,8 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
 
 /// One piece of a legend row, resolved against the plots.
 enum Cell {
-    /// The sample of entry `n`, optionally with a source row and marker size in points.
-    Sample { entry: usize, row: Option<usize>, size: Option<f64> },
+    /// A plot sample and its effective length, plus any per-sample style overrides.
+    Sample { entry: usize, row: Option<usize>, size: Option<f64>, length: f64, line_width: Option<f64> },
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2233,12 +2233,17 @@ struct LegendRow {
     separation_before: f64,
 }
 
+fn legend_sample_advance(length: f64, standard: f64) -> f64 {
+    // The shortened Origin example advances the caption by about half the change in length.
+    length + (standard - length).max(0.0) / 2.0
+}
+
 fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: impl Fn(f64) -> f64) -> f64 {
     let mut width = 0.0;
     let mut after_symbol = false;
     for cell in cells {
         width += match cell {
-            Cell::Sample { .. } => sample,
+            Cell::Sample { length, .. } => legend_sample_advance(*length, sample),
             Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
             Cell::Tab(advance) => {
                 *advance = tab_advance(width);
@@ -2355,10 +2360,25 @@ fn draw_legend(
                 legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
                     if let Some(entry) = legend::resolve(ids, id) {
+                        let plot = entries[entry].plot;
+                        let has_line_sample = entries[entry].vector.is_none()
+                            && plot.kind.has_line()
+                            && plot.line.width_pt > 0.0
+                            && legend_line_sample_fill(plot).is_none();
+                        let (length, line_width) = if has_line_sample {
+                            (
+                                sample * legend::line_length_scale(options).unwrap_or(1.0),
+                                legend::line_width(options, plot.line.width_pt),
+                            )
+                        } else {
+                            (sample, None)
+                        };
                         cells.push(Cell::Sample {
                             entry,
                             row: legend::symbol_row(options),
                             size: legend::symbol_size(options, fs),
+                            length,
+                            line_width,
                         });
                     }
                     // The space after an escape is dropped even when the escape drew nothing.
@@ -2473,8 +2493,8 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
-                &Cell::Sample { entry: k, row, size } => {
-                    let (sx0, sx1) = (x, x + sample);
+                &Cell::Sample { entry: k, row, size, length, line_width } => {
+                    let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
                     let plot = entry.plot;
                     let symbol = if plot.kind.has_symbols() {
@@ -2487,7 +2507,7 @@ fn draw_legend(
                     if lg.text_color_follows_plot {
                         font.color = symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color);
                     }
-                    x = sx1;
+                    x += legend_sample_advance(length, sample);
                     after_symbol = true;
                     if let Some(vector) = &entry.vector {
                         crate::vector_plot::draw_legend_sample(out, (sx0, cy), sample, fs, &plot.line, &vector.spec);
@@ -2506,7 +2526,11 @@ fn draw_legend(
                         let mut d = String::new();
                         move_to(&mut d, sx0, cy);
                         line_to(&mut d, sx1, cy);
-                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&plot.line)) };
+                        let mut style = plot.line.clone();
+                        if let Some(width) = line_width {
+                            style.width_pt = width;
+                        }
+                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) };
                         if plot.kind == PlotKind::LineSymbol
                             && plot.decor.symbol_line.draw_in_front
                             && !plot.decor.symbol_line.gap_to_symbol

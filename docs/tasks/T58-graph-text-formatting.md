@@ -375,6 +375,11 @@ Data-backed marker samples also accept a one-based source row, as in
 bubble size, and Text Color Follows Plot uses the resulting sample color.
 Graphing 6.4 records the scope and Origin 2016 measurements.
 
+Line samples accept `\l(n,LineWidth:points)`, `\l(n,LineWidth:pPercent)` and
+`\l(n,Length:pPercent)`. The stroke and layout use the sample overrides while
+the plot retains its saved style. Graphing 6.4 records the current OriginLab
+examples, the Origin 2016 probes and Sheaf's spacing rule.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

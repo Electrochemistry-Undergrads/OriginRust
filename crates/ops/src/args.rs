@@ -292,6 +292,11 @@ pub struct FitArgs {
     /// else the function's own starting values (1 for most), not from a guess from the data.
     #[arg(long)]
     pub no_auto_init: bool,
+    /// Robust fit with outlier removal (ROUT) at this false discovery rate Q in percent, for example 1:
+    /// outliers are found from a Cauchy-weighted robust fit and left out of the least-squares fit
+    /// (nonlinear, unweighted fits).
+    #[arg(long, value_name = "Q")]
+    pub rout: Option<f64>,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]

@@ -1,6 +1,8 @@
 # T122: Conditional Formatting > Conditional Format Manager...
 
-**Status:** done 2026-11-17 (Claude Windows, scheduled session "cond-heatmap", branch `cond-manager`; gui-look.md "Conditional Format Manager (T122)"), not measured. Left: changing a format's range (reselect or type), dragging rows to reorder.
+**Status:** Manager shipped on 2026-11-17 from Origin's documentation. On 2026-11-30, double-click
+to type a replacement range with one undo step was added (gui-look.md "Conditional Format Manager").
+Worksheet reselection and dragging rows to reorder remain open.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover, after T120 and T121).
 **Spec:** `docs/spec/gui-look.md` "Conditional formatting" (a new subsection).
 
@@ -25,6 +27,5 @@ can be renamed, its rule edited in the window that made it, moved up or down, or
 
 ## Done when
 
-The item opens the window; rename, edit, reorder and remove each work with undo; editing a range
-by typing or reselecting is left (stated in Status) unless it fits. fmt, strict Clippy and the full
-tests pass.
+The item opens the window. Rename, rule edit, typed range edit, reorder and remove each work with
+undo. Fmt, strict Clippy and the full tests pass.

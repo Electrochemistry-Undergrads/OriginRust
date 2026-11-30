@@ -1,10 +1,13 @@
 //! Worksheet > Conditional Formatting > Conditional Format Manager: the conditional formats of the
 //! active worksheet, top rule first (the upper rule wins where ranges overlap). A format can be
-//! renamed (double-click its name), its rule edited in the window that made it (Edit Rule), moved
-//! up or down, or removed. Each change is applied at once as one undo step.
+//! renamed, moved up or down, or removed. Double-click the range to type a replacement.
+//! Edit Rule opens the window that made the rule. Each change is one undo step.
+
+mod range;
 
 use super::cond_format::{range_text, rule_text};
 use eframe::egui;
+use sheaf_core::condformat::CondRange;
 use sheaf_core::{Document, WindowId};
 
 /// What the window asks of the application after a frame.
@@ -25,6 +28,15 @@ pub struct CondManagerDialog {
     selected: Option<usize>,
     /// The format being renamed, the name typed so far, and whether its box has had the focus.
     renaming: Option<(usize, String, bool)>,
+    range_edit: Option<RangeEdit>,
+}
+
+struct RangeEdit {
+    index: usize,
+    revision: u64,
+    text: String,
+    focus: bool,
+    invalid: bool,
 }
 
 impl CondManagerDialog {
@@ -32,7 +44,7 @@ impl CondManagerDialog {
         let b = doc.project().workbook(book)?;
         let sheet = b.active_sheet.min(b.sheets.len().checked_sub(1)?);
         let selected = (!b.sheets[sheet].cond_formats.is_empty()).then_some(0);
-        Some(CondManagerDialog { book, sheet, selected, renaming: None })
+        Some(CondManagerDialog { book, sheet, selected, renaming: None, range_edit: None })
     }
 
     /// Draws the window.
@@ -51,11 +63,16 @@ impl CondManagerDialog {
         if self.renaming.as_ref().is_some_and(|(i, _, _)| *i >= count) {
             self.renaming = None;
         }
+        let revision = doc.revision();
+        if self.range_edit.as_ref().is_some_and(|edit| edit.revision != revision || edit.index >= count) {
+            self.range_edit = None;
+        }
         let book = self.book;
         let sheet_index = self.sheet;
         let mut open = true;
         let mut outcome = ManagerOutcome::Open;
         let mut rename: Option<(usize, String)> = None;
+        let mut set_range: Option<(usize, CondRange)> = None;
         let mut swap: Option<(usize, usize)> = None;
         let mut remove: Option<usize> = None;
         egui::Window::new("Conditional Format Manager")
@@ -99,11 +116,57 @@ impl CondManagerDialog {
                                 }
                                 if row.double_clicked() {
                                     self.selected = Some(i);
+                                    self.range_edit = None;
                                     self.renaming = Some((i, name.clone(), false));
                                 }
                             }
                         }
-                        ui.label(range);
+                        if let Some(edit) = self.range_edit.as_mut().filter(|edit| edit.index == i) {
+                            let input = ui.add(egui::TextEdit::singleline(&mut edit.text).desired_width(170.0));
+                            ui.ctx().accesskit_node_builder(input.id, |node| {
+                                node.set_label("Conditional format range");
+                            });
+                            if edit.focus {
+                                input.request_focus();
+                                edit.focus = false;
+                            }
+                            if input.changed() {
+                                edit.invalid = false;
+                            }
+                            if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                                self.range_edit = None;
+                            } else if (input.has_focus() || input.lost_focus())
+                                && ui.input(|input| input.key_pressed(egui::Key::Enter))
+                            {
+                                let current = &sheet.cond_formats[i].range;
+                                if edit.text.trim() == range::format(sheet, current) {
+                                    self.range_edit = None;
+                                } else if let Some(parsed) = range::parse(sheet, &edit.text) {
+                                    if &parsed != current {
+                                        set_range = Some((i, parsed));
+                                    }
+                                    self.range_edit = None;
+                                } else {
+                                    edit.invalid = true;
+                                    input.request_focus();
+                                }
+                            }
+                        } else {
+                            let cell = ui.add(egui::Label::new(range).sense(egui::Sense::click()));
+                            if cell.clicked() {
+                                self.selected = Some(i);
+                            }
+                            if cell.double_clicked() {
+                                self.renaming = None;
+                                self.range_edit = Some(RangeEdit {
+                                    index: i,
+                                    revision,
+                                    text: range::format(sheet, &sheet.cond_formats[i].range),
+                                    focus: true,
+                                    invalid: false,
+                                });
+                            }
+                        }
                         ui.label(rule);
                         ui.end_row();
                     }
@@ -134,12 +197,26 @@ impl CondManagerDialog {
                         outcome = ManagerOutcome::Closed;
                     }
                 });
-                ui.weak("The upper format wins where ranges overlap. Double-click a name to rename it.");
+                if let Some(edit) = &self.range_edit {
+                    if edit.invalid {
+                        ui.colored_label(ui.visuals().error_fg_color, "Enter a valid range on this worksheet.");
+                    }
+                    ui.weak("Use A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
+                } else {
+                    ui.weak("The upper format wins where ranges overlap. Double-click a name or range to edit it.");
+                }
             });
         if let Some((i, name)) = rename {
             doc.apply("Rename conditional format", |p| {
                 if let Some(r) = formats_of(p, book, sheet_index).and_then(|f| f.get_mut(i)) {
                     r.name = name;
+                }
+            });
+        }
+        if let Some((i, range)) = set_range {
+            doc.apply("Change conditional format range", |p| {
+                if let Some(r) = formats_of(p, book, sheet_index).and_then(|f| f.get_mut(i)) {
+                    r.range = range;
                 }
             });
         }

@@ -356,6 +356,64 @@ fn the_manager_renames_a_format_by_double_click() {
     assert!(matches!(rules(&h)[0].rule, Rule::TopBottom { .. }), "only the name changed");
 }
 
+fn edit_range(h: &mut Harness<'static, SheafApp>, text: &str) {
+    let at = h.get_by_label("B; rows 1 to end").rect().center();
+    double_click_at(h, at);
+    assert!(h.query_by_label("Conditional format range").is_some());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text(text.into()));
+    settle(h);
+}
+
+#[test]
+fn the_manager_changes_a_typed_range_and_undo_restores_its_cells() {
+    let mut h = start_book("cf-manager-range");
+    apply_column_wise(&mut h);
+    let before = rules(&h);
+    let column = sheet(&h).columns[2].id;
+    open_manager(&mut h);
+    edit_range(&mut h, "C[2]:C[4]");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let after = rules(&h);
+    assert_eq!(after[0].range, condformat::CondRange { columns: vec![column], first_row: 1, last_row: Some(3) });
+    assert_eq!(after[0].name, before[0].name);
+    assert_eq!(after[0].rule, before[0].rule);
+    assert_eq!(h.state().doc.undo_label(), Some("Change conditional format range"));
+    assert!(h.query_by_label("C; rows 2 to 4").is_some());
+    click(&mut h, "Close");
+    assert_eq!(fill_behind(&h, "30.5"), None);
+    assert_eq!(fill_behind(&h, "20.5"), Some(rgb(condformat::MAX_FILL)));
+    assert_eq!(fill_behind(&h, "0.5"), Some(rgb(condformat::MIN_FILL)));
+
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    settle(&mut h);
+    assert_eq!(rules(&h), before);
+    assert_eq!(fill_behind(&h, "20.5"), None);
+    click_text(&mut h, "C(Y1)");
+    assert_eq!(fill_behind(&h, "2.5"), Some(rgb(condformat::MIN_FILL)));
+}
+
+#[test]
+fn the_manager_keeps_an_invalid_range_in_the_editor_until_escape() {
+    let mut h = start_book("cf-manager-bad-range");
+    apply_column_wise(&mut h);
+    let revision = h.state().doc.revision();
+    let before = rules(&h);
+    open_manager(&mut h);
+    edit_range(&mut h, "B[4]:C[2]");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(h.query_by_label("Conditional format range").is_some());
+    assert!(h.query_by_label("Enter a valid range on this worksheet.").is_some());
+    assert_eq!(h.state().doc.revision(), revision);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.query_by_label("Conditional format range").is_none());
+    assert_eq!(rules(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
 #[test]
 fn edit_rule_reopens_the_rules_window_filled_in_and_replaces_it_in_place() {
     let mut h = two_rules("cf-manager-edit");

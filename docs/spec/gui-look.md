@@ -557,7 +557,15 @@ Sheaf's choices, all **unmeasured**:
   filled with its settings and name; OK replaces the rule in its place, keeping its range. OK with
   nothing changed adds no undo step; if the list changed meanwhile (the rule at that place is no
   longer the same), OK does nothing.
-- **Left out:** changing a range (reselecting or typing), dragging rows to reorder.
+- Double-click a Range cell to edit it. Enter applies the new range in one undo step and Escape
+  discards the edit. The rule, name and priority stay in place. An invalid range stays in the editor
+  with a message.
+- Use `B[2]:D[5]` for rows 2 through 5, `B[2]` for one cell, `B:D` for whole columns, or
+  `B[2]:D[0]` for row 2 through the end of the data. For nonadjacent columns, enter comma-separated
+  segments with the same rows. The notation uses the active sheet's short column names and 1-based
+  rows. The bracketed notation and double-click control follow the
+  [OriginLab Manager example](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format).
+- Reselecting a range from the worksheet and dragging rows to reorder remain open.
 
 
 #### Conditional Highlight (T123)

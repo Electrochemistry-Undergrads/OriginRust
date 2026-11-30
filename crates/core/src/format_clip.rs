@@ -94,12 +94,14 @@ impl GraphPart {
 /// What Copy Format or Paste Format To of an axis chooses.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AxisPart {
-    /// Styles and scale.
+    /// Styles, scale and title dimensions.
     All,
     /// Colour, thickness, tick directions and lengths, tick-label font, title font.
     Styles,
     /// Limits, scale type, steps.
     Scales,
+    /// The axis title's horizontal and vertical offsets.
+    TitleDimensions,
     // The finer groups of the axis's Paste Format To (T171; Sheaf's field choices, not measured).
     // Each pastes a part of Styles and needs a clipboard that holds Styles.
     /// Major and minor tick directions.
@@ -125,6 +127,8 @@ pub enum AxisPart {
 pub struct AxisFormat {
     pub styles: bool,
     pub scales: bool,
+    #[serde(default)]
+    pub title_dimensions: bool,
     axis: Box<Axis>,
 }
 
@@ -259,6 +263,7 @@ pub fn copy_axis(graph: &Graph, layer: usize, y: bool, part: AxisPart) -> Option
     Some(FormatClip::Axis(AxisFormat {
         styles: matches!(part, AxisPart::All | AxisPart::Styles),
         scales: matches!(part, AxisPart::All | AxisPart::Scales),
+        title_dimensions: matches!(part, AxisPart::All | AxisPart::TitleDimensions),
         axis: Box::new(if y { l.y_axis.clone() } else { l.x_axis.clone() }),
     }))
 }
@@ -414,6 +419,9 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     if f.styles && matches!(part, AxisPart::All | AxisPart::Styles) {
         paste_axis_styles(axis, &f.axis);
     }
+    if f.title_dimensions && matches!(part, AxisPart::All | AxisPart::TitleDimensions) {
+        axis.title_offset_pt = f.axis.title_offset_pt;
+    }
     if f.styles {
         paste_axis_group(axis, &f.axis, part, f.scales);
     }
@@ -456,7 +464,7 @@ pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, pa
 /// The finer groups of Paste Format To (T171). `all`: the clipboard holds All (styles and scales).
 fn paste_axis_group(to: &mut Axis, from: &Axis, part: AxisPart, all: bool) {
     match part {
-        AxisPart::All | AxisPart::Styles | AxisPart::Scales => {}
+        AxisPart::All | AxisPart::Styles | AxisPart::Scales | AxisPart::TitleDimensions => {}
         AxisPart::TickDirection => {
             to.major_tick = from.major_tick;
             to.minor_tick = from.minor_tick;
@@ -813,6 +821,37 @@ mod tests {
         paste_axis(&mut dst, 0, false, &scales, AxisPart::All);
         assert_eq!(dst.layers[0].x_axis.max, Some(9.0));
         assert_eq!(dst.layers[0].x_axis.color, before.layers[0].x_axis.color);
+    }
+
+    #[test]
+    fn axis_title_dimensions_paste_only_the_offset_and_require_it_in_the_clip() {
+        let (mut src, mut dst) = axis_pair();
+        let source = &mut src.layers[0].x_axis;
+        source.title = Some("Source".into());
+        source.title_rotation_deg = Some(31.0);
+        source.title_offset_pt = (7.0, -4.0);
+        let before = dst.clone();
+        let mut expected = before.clone();
+        expected.layers[0].y_axis.title_offset_pt = (7.0, -4.0);
+
+        let copy = copy_axis(&src, 0, false, AxisPart::TitleDimensions).unwrap();
+        let saved = serde_json::to_string(&copy).unwrap();
+        let copy = serde_json::from_str(&saved).unwrap();
+        paste_axis(&mut dst, 0, true, &copy, AxisPart::All);
+        assert_eq!(dst, expected);
+
+        let all = copy_axis(&src, 0, false, AxisPart::All).unwrap();
+        dst = before.clone();
+        paste_axis(&mut dst, 0, true, &all, AxisPart::TitleDimensions);
+        assert_eq!(dst, expected);
+
+        let FormatClip::Axis(all) = all else { unreachable!() };
+        let mut old = serde_json::to_value(all).unwrap();
+        old.as_object_mut().unwrap().remove("title_dimensions");
+        let old = FormatClip::Axis(serde_json::from_value(old).unwrap());
+        dst = before.clone();
+        paste_axis(&mut dst, 0, true, &old, AxisPart::TitleDimensions);
+        assert_eq!(dst, before);
     }
 
     #[test]

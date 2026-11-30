@@ -2981,22 +2981,21 @@ pub fn graph_axis_menu(layer: usize, y: bool, grids: bool, page: (f64, f64)) -> 
     menu
 }
 
-/// Copy Format of an axis: Scales reuses the existing scale-only group (spec 26.9).
-/// Styles and Dimensions stay greyed; All takes styles and scale (measured).
+/// Copy Format of an axis (graphing 26).
 fn axis_copy_format_menu(layer: usize, y: bool) -> Entry {
     sub(
         "Copy Format",
         vec![
             item("Styles", Cmd::CopyAxisFormat { layer, y, part: AxisPart::Styles }),
             item("Scales", Cmd::CopyAxisFormat { layer, y, part: AxisPart::Scales }),
-            grey("Dimensions"),
+            item("Dimensions", Cmd::CopyAxisFormat { layer, y, part: AxisPart::TitleDimensions }),
             sep(),
             item("All", Cmd::CopyAxisFormat { layer, y, part: AxisPart::All }),
         ],
     )
 }
 
-/// Paste Format To of an axis: existing All, Scales and Styles groups (spec 26.9/26.11).
+/// Paste Format To of an axis (graphing 26).
 fn axis_paste_format_menu(layer: usize, y: bool) -> Entry {
     sub("Paste Format To", axis_paste_groups(|part| Cmd::PasteAxisFormat { layer, y, part }))
 }
@@ -3017,8 +3016,7 @@ fn axis_paste_groups(make: impl Fn(AxisPart) -> Cmd) -> Vec<Entry> {
         paste("Scales", AxisPart::Scales),
         sep(),
     ];
-    // Title Dimensions: Sheaf keeps no title position or size of its own on an axis yet.
-    v.push(grey("Title Dimensions"));
+    v.push(paste("Title Dimensions", AxisPart::TitleDimensions));
     v.push(paste("Title Text", AxisPart::TitleText));
     v.push(sep());
     v.push(paste("All", AxisPart::All));
@@ -4239,6 +4237,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             Action::CopyAxisFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, y: *y, part: *part }
         }
         Cmd::PasteGraphFormat => Action::PasteGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)? },
+        Cmd::PasteAxesFormat { part: AxisPart::TitleDimensions, .. }
+        | Cmd::PasteAxisFormat { part: AxisPart::TitleDimensions, .. }
+            if !crate::format_clip_ui::has_axis_title_dimensions() =>
+        {
+            return Err("Copy axis dimensions first");
+        }
         Cmd::PasteAxesFormat { targets, part } => {
             Action::PasteAxesFormat { graph: c.graph.ok_or(NEED_GRAPH)?, targets: *targets, part: *part }
         }

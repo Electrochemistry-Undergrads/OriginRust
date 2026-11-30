@@ -6894,8 +6894,7 @@ colour; **Colors** every colour (line, ticks, tick labels, title) and the follow
 **Thickness** the line and tick widths. They need a clipboard that holds Styles (Copy Format > Styles or
 All); a Scales copy pastes nothing for them. **Title Text** pastes the title's text and whether it is shown,
 only from a Copy Format > All clipboard. No group touches the scale, the other axis or other layers; each
-paste is one undo step ("Apply Theme", as the other pastes). **Title Dimensions** stays grey: Sheaf's axis title has no
-position or size of its own to paste.
+paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions follows in 26.17.
 
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
@@ -6904,7 +6903,7 @@ With an axis format copied, the page's right-click menu shows Paste Format To â–
 Formats page does not name these targets). Sheaf's meanings: **Bottom Axes** the X axis of every layer that
 is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
 every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
-Text, All; Title Dimensions grey), pasted onto each of those axes as on one axis; the whole paste is one
+Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
 undo step ("Apply Theme"). The first-level **All** stays grey: Sheaf cannot tell it apart from All Axes.
 
 ### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
@@ -6937,6 +6936,25 @@ the format API. The context-menu field mapping, column layout and transfer of
 the layer's legend translation mode still need live verification.
 [Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/) Â·
 [Origin C ApplyFormat](https://docs.originlab.com/originc/ref/originobject-applyformat/)
+
+### 26.17 Axis Dimensions and Title Dimensions (T72, Origin 2016 format API)
+
+On 2026-11-25, a bottom X axis had a 26-point title rotated by 31 degrees,
+offsets `(7, -4)` in its format tree, and a scale from 2 to 14. Origin C
+`GetFormat(FPB_DIMENSION, FOB_ALL, TRUE, TRUE)` captured the title offsets
+and title background margins. `ApplyFormat` moved the receiving title
+from `(0, 0)` to `(7, -4)`. The target kept its axis scale and line,
+11-point title, zero-degree rotation and literal text. Both graphs had
+zero background margins. The native menu labels were observed in 26.2.
+The field measurement used the format API.
+[Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/)
+
+Sheaf's axis **Copy Format > Dimensions** captures the two title offsets
+in page points. **Paste Format To > Title Dimensions** and the matching
+Apply Formats checkbox apply the offsets to the chosen axis. A new All
+copy also holds them. An earlier clipboard file without the field retains
+its stored groups. The receiving title keeps its text, font and rotation.
+A changed paste is one Apply Theme undo step.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

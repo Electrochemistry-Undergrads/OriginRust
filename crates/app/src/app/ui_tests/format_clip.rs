@@ -211,14 +211,14 @@ fn axis_menu_copy_format_all_then_paste_format_to_all_changes_only_that_axis() {
     right_click_on(&mut h, ObjectKind::XAxis);
     pick(&mut h, "Copy Format");
     assert!(!disabled(&h, "Styles"));
-    assert!(disabled(&h, "Dimensions"));
+    assert!(!disabled(&h, "Dimensions"));
     assert!(!disabled(&h, "Scales"));
     pick(&mut h, "All");
     plain(&mut h);
     right_click_on(&mut h, ObjectKind::XAxis);
     pick(&mut h, "Paste Format To");
     assert!(!disabled(&h, "Tick Direction") && !disabled(&h, "Title Text"), "the finer groups paste (T171)");
-    assert!(disabled(&h, "Title Dimensions"), "no title geometry to paste");
+    assert!(!disabled(&h, "Title Dimensions"));
     pick(&mut h, "All");
     let l = &graph(&h).layers[0];
     assert_eq!((l.x_axis.min, l.x_axis.max), (Some(1.0), Some(3.0)));
@@ -226,6 +226,49 @@ fn axis_menu_copy_format_all_then_paste_format_to_all_changes_only_that_axis() {
     assert_eq!(l.y_axis, y_before, "the other axis is untouched");
     assert_eq!(l.background, None, "the layer is untouched");
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+}
+
+#[test]
+fn axis_title_dimensions_work_in_the_context_menu_and_apply_formats() {
+    let mut h = start(vec![data_file("fmt-axis-title-dimensions")]);
+    edit_layer(&mut h, |layer| {
+        layer.x_axis.title_offset_pt = (7.0, -4.0);
+        layer.x_axis.title_rotation_deg = Some(31.0);
+        layer.x_axis.title = Some("Source title".into());
+        layer.x_axis.title_font.size_pt = 26.0;
+        layer.y_axis.title = Some("Target title".into());
+    });
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "Styles");
+    right_click_on(&mut h, ObjectKind::YAxis);
+    pick(&mut h, "Paste Format To");
+    assert!(disabled(&h, "Title Dimensions"));
+    close_menus(&mut h);
+
+    let before = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "Dimensions");
+    assert_eq!(h.state().doc.revision(), revision);
+
+    let mut expected = before.clone();
+    expected.layers[0].y_axis.title_offset_pt = (7.0, -4.0);
+    right_click_on(&mut h, ObjectKind::YAxis);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "Title Dimensions");
+    assert_eq!(graph(&h), &expected);
+    menu(&mut h, "Edit", "Undo Apply Theme");
+    assert_eq!(graph(&h), &before);
+
+    menu(&mut h, "Edit", "Paste Format...");
+    assert!(!h.get_by_label("Title Dimensions").accesskit_node().is_disabled());
+    click(&mut h, "Left Axes");
+    click(&mut h, "Apply");
+    assert_eq!(graph(&h), &expected);
+    click(&mut h, "Undo Apply");
+    assert_eq!(graph(&h), &before);
 }
 
 #[test]

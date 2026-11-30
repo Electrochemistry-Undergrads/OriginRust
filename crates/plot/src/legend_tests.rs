@@ -71,6 +71,48 @@ fn custom_text_reorders_substitutes_and_adds_literal_text() {
 }
 
 #[test]
+fn sample_size_options_resize_markers_without_moving_captions_or_changing_the_plot() {
+    use sheaf_core::graph::SymbolShape;
+
+    let (mut p, g) = project_with_template(1, Template::LineSymbol);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    let symbol = &mut layer.plots[0].symbol;
+    symbol.shape = SymbolShape::Square;
+    symbol.size_pt = 9.0;
+    symbol.color = Color::BLUE;
+    symbol.filled = true;
+    symbol.interior = None;
+    layer.legend.text = Some(r"\l(1) A%(CRLF)\l(1) B%(CRLF)\l(1) C%(CRLF)\l(1) D".into());
+    let before = scene(&p, g);
+    let before_frame = automatic_legend_box(&p, g);
+    let custom = r"\l(1,2,s:5) A%(CRLF)\L(1,S:P50) B%(CRLF)\l(1,s:36) C%(CRLF)\l(1,s:bad) D";
+    p.graph_mut(g).unwrap().layers[0].legend.text = Some(custom.into());
+    let after = scene(&p, g);
+    assert_eq!(legend_items(&after), legend_items(&before));
+    assert_eq!(automatic_legend_box(&p, g), before_frame);
+    assert_eq!(legend_text(&p, g, 0).unwrap(), custom);
+    assert_eq!(p.graph(g).unwrap().layers[0].plots[0].symbol.size_pt, 9.0);
+    let layer = &after.layers[0];
+    let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+    let widths: Vec<f64> = layer.overlay[legend.items.clone()]
+        .iter()
+        .filter_map(|item| match item {
+            Item::Path { d, fill: Some(Color::BLUE), .. } => {
+                let mut coords = d.split(['M', 'L', 'Z']).filter_map(|part| part.split_whitespace().next());
+                let left: f64 = coords.next()?.parse().ok()?;
+                let right: f64 = coords.next()?.parse().ok()?;
+                Some(right - left)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(widths.len(), 4);
+    for (actual, expected) in widths.into_iter().zip([5.0, 9.57, 17.6, 9.0]) {
+        assert!((actual - expected).abs() < 0.001, "{actual} vs {expected}");
+    }
+}
+
+#[test]
 fn following_plot_color_restarts_each_row_and_tracks_the_sample_between_runs() {
     let (mut p, g) = project(3);
     let green = Color::rgb(0, 255, 0);

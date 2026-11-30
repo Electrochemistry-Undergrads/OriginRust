@@ -365,6 +365,11 @@ A preset or custom color switches the legend to fixed text color as one undoable
 edit. Graphing 7.11 records the documented toolbar route and measured fixed-color
 switch.
 
+Individual legend markers accept `\l(n,s:points)` and `\l(n,s:pPercent)` for
+scatter and Line+Symbol samples. Graphing 6.4 records the Origin 2016 dimensions
+and Sheaf's normalized sizing rules. The plotted marks and caption positions
+retain their existing geometry.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

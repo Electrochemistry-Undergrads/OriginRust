@@ -72,6 +72,8 @@ pub struct MultiOptions {
     cox: CoxSpec,
     /// The Cox window's covariate values for an extra survival curve, as typed (T457).
     cox_at: String,
+    /// Reference levels of text covariates, comma-separated (T524), for Cox and Life Data Regression.
+    reference_levels: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -137,6 +139,7 @@ impl MultiOptions {
                     return Err("give the censoring value".to_string());
                 }
                 let mut spec = self.cox.clone();
+                spec.reference = levels_of(&self.reference_levels);
                 spec.at = if self.cox_at.trim().is_empty() {
                     None
                 } else {
@@ -161,6 +164,7 @@ impl MultiOptions {
                         .collect()
                 };
                 let mut spec = self.life_reg.clone();
+                spec.reference = levels_of(&self.reference_levels);
                 if !self.life_reg_percentiles.trim().is_empty() {
                     spec.percentiles =
                         numbers(&self.life_reg_percentiles, "percentiles")?.iter().map(|p| p / 100.0).collect();
@@ -467,6 +471,14 @@ impl MultiOptions {
                     ui.add(egui::TextEdit::singleline(&mut self.cox_at).hint_text("values").desired_width(120.0));
                 });
                 ui.horizontal(|ui| {
+                    ui.label("Reference levels of text covariates");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.reference_levels)
+                            .hint_text("first level")
+                            .desired_width(120.0),
+                    );
+                });
+                ui.horizontal(|ui| {
                     ui.label("Tied times");
                     ui.radio_value(&mut s.efron, false, "Breslow");
                     ui.radio_value(&mut s.efron, true, "Efron");
@@ -492,6 +504,14 @@ impl MultiOptions {
                     }
                 });
                 ui.checkbox(&mut s.windows, "Failure windows: start and end columns instead of time and censor");
+                ui.horizontal(|ui| {
+                    ui.label("Reference levels of text covariates");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.reference_levels)
+                            .hint_text("first level")
+                            .desired_width(120.0),
+                    );
+                });
                 ui.checkbox(&mut s.frequency, "Last column: frequency (count) of each row");
                 ui.horizontal(|ui| {
                     ui.label("Percentile lives (%)");
@@ -645,6 +665,8 @@ impl MultiOptions {
                         {
                             s.confidence = pct / 100.0;
                         }
+                        // T525: one-sided lower bounds.
+                        ui.checkbox(&mut s.one_sided, "Lower bounds only");
                     });
                     ui.horizontal(|ui| {
                         let mut on = s.target.is_some();
@@ -1291,6 +1313,11 @@ impl MultiOptions {
             _ => unreachable!("only the multivariate tools come here"),
         }
     }
+}
+
+/// Comma-separated level names (T524), empty ones left out.
+fn levels_of(text: &str) -> Vec<String> {
+    text.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
 }
 
 #[cfg(test)]

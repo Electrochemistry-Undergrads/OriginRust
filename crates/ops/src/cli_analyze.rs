@@ -1342,6 +1342,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             ph_transform,
             frequency,
             no_graph,
+            reference,
         } => {
             let efron = match ties.to_ascii_lowercase().as_str() {
                 "breslow" => false,
@@ -1366,6 +1367,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         "log" => analysis::PhTransform::Log,
                         _ => analysis::PhTransform::Rank,
                     },
+                    reference,
                 })),
             )
         }
@@ -1380,6 +1382,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             graph,
             confidence,
             windows,
+            reference,
         } => {
             let mut more = Vec::new();
             for text in &also_at {
@@ -1411,6 +1414,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     graph,
                     confidence: confidence / 100.0,
                     windows,
+                    reference,
                 })),
             )
         }
@@ -1470,6 +1474,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             lambda,
             cpm_target,
             confidence,
+            one_sided,
             no_graph,
         } => {
             let within = match within.to_ascii_lowercase().as_str() {
@@ -1503,6 +1508,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     target: cpm_target,
                     confidence: confidence / 100.0,
                     within,
+                    one_sided,
                 })),
             )
         }

@@ -8,7 +8,7 @@ for the Cp and Cpk intervals. Not measured in Origin.
 
 ## Left
 
-- One-sided bounds; subgroups given by a column instead of a size.
+- Subgroups given by a column instead of a size (one-sided bounds are T525).
 
 ## Tests
 

@@ -200,6 +200,81 @@ fn legend_line_length_moves_the_marker_caption_and_frame_together() {
 }
 
 #[test]
+fn line_symbol_legend_selects_and_positions_the_sample_components() {
+    use sheaf_core::graph::SymbolShape;
+
+    let (mut p, g) = project_with_template(1, Template::LineSymbol);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    let plot = &mut layer.plots[0];
+    plot.line.width_pt = 1.25;
+    plot.line.color = Color::RED;
+    plot.symbol.shape = SymbolShape::Square;
+    plot.symbol.size_pt = 9.0;
+    plot.symbol.color = Color::BLUE;
+    plot.symbol.filled = true;
+    plot.symbol.interior = None;
+    layer.legend.text_color_follows_plot = true;
+    layer.legend.text = Some(
+        r"\l(1) A%(CRLF)\l(1,STYLE:S,LineWidth:5,Length:p50) B%(CRLF)\l(1,style:l,LineWidth:3) C%(CRLF)\l(1,2,style:sls,S:5) D%(CRLF)\l(1,style:unknown) E"
+            .into(),
+    );
+
+    let s = scene(&p, g);
+    let layer = &s.layers[0];
+    let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+    let items = &layer.overlay[legend.items.clone()];
+    let lines: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Path { d, fill: None, stroke: Some(stroke) } if stroke.color == Color::RED => {
+                let points = hit::path_points(d);
+                Some((points[0].0, points[1].0, stroke.width))
+            }
+            _ => None,
+        })
+        .collect();
+    let markers: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Path { d, fill: Some(Color::BLUE), .. } => Some(
+                d.split('M')
+                    .skip(1)
+                    .map(|subpath| {
+                        let points = hit::path_points(&format!("M{subpath}"));
+                        (points[0].0, points[1].0)
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.iter().map(|line| line.2).collect::<Vec<_>>(), [1.25, 3.0, 1.25, 1.25]);
+    assert_eq!(markers.iter().map(Vec::len).collect::<Vec<_>>(), [1, 1, 2, 1]);
+    let (left, right, _) = lines[0];
+    assert_eq!(lines[1], (left, right, 3.0));
+    assert_eq!(lines[3], lines[0]);
+    assert_eq!(markers[0], markers[1]);
+    assert_eq!(markers[0], markers[3]);
+    let [(first_left, first_right), (last_left, last_right)] = markers[2].as_slice() else {
+        unreachable!("two end markers");
+    };
+    assert!((first_left - left).abs() < 0.002);
+    assert!((last_right - right).abs() < 0.002);
+    assert!((first_right - first_left - 5.0).abs() < 0.002);
+    assert!((last_right - last_left - 5.0).abs() < 0.002);
+    assert!(((first_left + first_right) / 2.0 - lines[2].0).abs() < 0.002);
+    assert!(((last_left + last_right) / 2.0 - lines[2].1).abs() < 0.002);
+
+    let captions: Vec<_> =
+        items.iter().filter_map(|item| if let Item::Text(t) = item { Some((t.x, t.color)) } else { None }).collect();
+    assert_eq!(
+        captions.iter().map(|caption| caption.1).collect::<Vec<_>>(),
+        [Color::BLUE, Color::BLUE, Color::RED, Color::BLUE, Color::BLUE,]
+    );
+    assert!(captions.iter().all(|caption| caption.0 == captions[0].0));
+}
+
+#[test]
 fn line_size_options_leave_filled_samples_at_their_standard_size() {
     let (mut p, g) = project(1);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];

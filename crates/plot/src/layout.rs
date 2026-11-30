@@ -2215,7 +2215,14 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
 /// One piece of a legend row, resolved against the plots.
 enum Cell {
     /// A plot sample and its effective length, plus any per-sample style overrides.
-    Sample { entry: usize, row: Option<usize>, size: Option<f64>, length: f64, line_width: Option<f64> },
+    Sample {
+        entry: usize,
+        row: Option<usize>,
+        size: Option<f64>,
+        length: f64,
+        line_width: Option<f64>,
+        style: legend::LineSampleStyle,
+    },
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2287,6 +2294,8 @@ fn draw_legend(
     m: &dyn TextMeasurer,
     owner: (usize, &[Plot]),
 ) {
+    use legend::LineSampleStyle;
+
     // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`).
     if !lg.visible || entries.is_empty() || entries.iter().any(|pd| pd.plot.kind.is_parallel()) {
         return;
@@ -2365,7 +2374,12 @@ fn draw_legend(
                             && plot.kind.has_line()
                             && plot.line.width_pt > 0.0
                             && legend_line_sample_fill(plot).is_none();
-                        let (length, line_width) = if has_line_sample {
+                        let style = if has_line_sample && plot.kind == PlotKind::LineSymbol {
+                            legend::line_sample_style(options)
+                        } else {
+                            LineSampleStyle::Standard
+                        };
+                        let (length, line_width) = if has_line_sample && style != LineSampleStyle::MarkerOnly {
                             (
                                 sample * legend::line_length_scale(options).unwrap_or(1.0),
                                 legend::line_width(options, plot.line.width_pt),
@@ -2379,6 +2393,7 @@ fn draw_legend(
                             size: legend::symbol_size(options, fs),
                             length,
                             line_width,
+                            style,
                         });
                     }
                     // The space after an escape is dropped even when the escape drew nothing.
@@ -2493,19 +2508,30 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
-                &Cell::Sample { entry: k, row, size, length, line_width } => {
+                &Cell::Sample { entry: k, row, size, length, line_width, style } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
                     let plot = entry.plot;
-                    let symbol = if plot.kind.has_symbols() {
+                    let symbol = if plot.kind.has_symbols() && style != LineSampleStyle::LineOnly {
                         let styles = marker_styles[k].get_or_insert_with(|| VariedSymbols::new(entry));
                         let row = row.or_else(|| entry.point_rows().next()).filter(|&row| row < entry.y.len());
-                        styles.for_legend(row)
+                        styles.for_legend(row).map(|mut sym| {
+                            sym.size_pt = size.unwrap_or(sym.size_pt);
+                            // Origin 2016 shows "1" for Number and "a" for either letter shape (T323).
+                            if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
+                                sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;
+                            }
+                            sym
+                        })
                     } else {
                         None
                     };
                     if lg.text_color_follows_plot {
-                        font.color = symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color);
+                        font.color = if style == LineSampleStyle::LineOnly {
+                            plot.line.color
+                        } else {
+                            symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color)
+                        };
                     }
                     x += legend_sample_advance(length, sample);
                     after_symbol = true;
@@ -2513,6 +2539,15 @@ fn draw_legend(
                         crate::vector_plot::draw_legend_sample(out, (sx0, cy), sample, fs, &plot.line, &vector.spec);
                         continue;
                     }
+                    let (line_start, line_end) = if style == LineSampleStyle::EndMarkers
+                        && let Some(sym) = &symbol
+                    {
+                        // Inset the end markers so their outer edges fit the sample at ordinary sizes.
+                        let inset = (sym.size_pt / 2.0).min(length / 4.0);
+                        (sx0 + inset, sx1 - inset)
+                    } else {
+                        (sx0, sx1)
+                    };
                     // A line plot filled under its curve shows a filled box, as Origin's legend does.
                     let mut front_line = None;
                     if let Some(fill) = legend_line_sample_fill(plot) {
@@ -2522,15 +2557,15 @@ fn draw_legend(
                             stroke: (plot.line.width_pt > 0.0)
                                 .then(|| Stroke::solid(plot.line.color, plot.line.width_pt.min(fs / 4.0))),
                         });
-                    } else if plot.kind.has_line() && plot.line.width_pt > 0.0 {
+                    } else if plot.kind.has_line() && plot.line.width_pt > 0.0 && style != LineSampleStyle::MarkerOnly {
                         let mut d = String::new();
-                        move_to(&mut d, sx0, cy);
-                        line_to(&mut d, sx1, cy);
-                        let mut style = plot.line.clone();
+                        move_to(&mut d, line_start, cy);
+                        line_to(&mut d, line_end, cy);
+                        let mut line_style = plot.line.clone();
                         if let Some(width) = line_width {
-                            style.width_pt = width;
+                            line_style.width_pt = width;
                         }
-                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) };
+                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&line_style)) };
                         if plot.kind == PlotKind::LineSymbol
                             && plot.decor.symbol_line.draw_in_front
                             && !plot.decor.symbol_line.gap_to_symbol
@@ -2540,16 +2575,12 @@ fn draw_legend(
                             out.push(line);
                         }
                     }
-                    if let Some(mut sym) = symbol {
-                        // Origin 2016's legend shows "1" for Number and "a" for both letter shapes
-                        // (measured, T323).
-                        if let Some(size_pt) = size {
-                            sym.size_pt = size_pt;
+                    if let Some(sym) = symbol {
+                        if style == LineSampleStyle::EndMarkers {
+                            push_symbols(out, &sym, &[(line_start, cy), (line_end, cy)], &[0, 0]);
+                        } else {
+                            push_symbols(out, &sym, &[((sx0 + sx1) / 2.0, cy)], &[0]);
                         }
-                        if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
-                            sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;
-                        }
-                        push_symbols(out, &sym, &[((sx0 + sx1) / 2.0, cy)], &[0]);
                     }
                     out.extend(front_line);
                     if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {

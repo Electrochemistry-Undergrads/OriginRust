@@ -545,6 +545,32 @@ fn xlsx_formats_write_conditional_heatmap_levels_as_snapshot_fills() {
 }
 
 #[test]
+fn xlsx_formats_write_flipped_heatmap_palette_fills_and_warn_about_alpha() {
+    use sheaf_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
+    use sheaf_core::condformat::{CondFormat, CondRange, Rule};
+    use sheaf_core::graph::{Palette, PaletteMode};
+
+    let mut sheet = Worksheet { columns: vec![column(1, vec![0.0, 5.0, 10.0])], ..Worksheet::new("S") };
+    let heat = Heatmap {
+        step: LevelStep::Count(3),
+        mixing: Mixing::Palette(Palette {
+            colors: vec![Color::rgb(0, 0, 255), Color::rgba(0, 255, 0, 128), Color::rgb(255, 0, 0)],
+            mode: PaletteMode::Spread,
+            list: None,
+        }),
+        flip: true,
+        ..Heatmap::default()
+    };
+    sheet.cond_formats.push(CondFormat::new(&sheet, CondRange::whole_columns(vec![ColumnId(1)]), Rule::Heatmap(heat)));
+    let (xml, styles, warnings) = Output::new("heatmap-palette").export(&sheet, &plain());
+    assert!(warnings.iter().any(|warning| warning.contains("snapshot")), "{warnings:?}");
+    assert!(warnings.iter().any(|warning| warning.contains("transparent")), "{warnings:?}");
+    for (address, color) in [("A1", "FFFF0000"), ("A2", "FF00FF00"), ("A3", "FF0000FF")] {
+        assert!(fill(style(&xml, &styles, address), &styles).contains(color));
+    }
+}
+
+#[test]
 fn xlsx_formats_report_omitted_labels_alpha_and_restore_default_font_and_alignment() {
     let mut sheet = Worksheet { columns: vec![column(1, vec![1.0, 2.0])], ..Worksheet::new("S") };
     sheet.apply_cell_format(

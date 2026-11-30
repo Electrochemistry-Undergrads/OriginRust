@@ -1,11 +1,12 @@
 //! Worksheet > Conditional Formatting > Conditional Heatmap: every number of the range gets the
 //! colour of the level its value falls in. The options follow Origin's documented dialog (Level:
 //! Auto Rescale, From/To, scale Type, By Count or By Increment, First Level; Colors: Format Type,
-//! Contrast Color for Text, Limited Mixing or 3-Color Limited Mixing with a Middle Position, Flip,
+//! Contrast Color for Text, Limited Mixing, 3-Color Limited Mixing, Load Palette, Flip,
 //! Below and Above). How a level's colour is mixed, the defaults and the level bounds are Sheaf's
 //! own choices and unmeasured (Origin 2016 has no conditional formatting; docs/spec/gui-look.md).
 
 use crate::color::Color;
+use crate::graph::Palette;
 use serde::{Deserialize, Serialize};
 
 /// The most levels a heatmap has (each is one palette class of the rule).
@@ -55,12 +56,14 @@ pub enum MiddlePosition {
 }
 
 /// Origin's Color Generation choices that Sheaf builds.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Mixing {
     /// Blend linearly from `from` to `to`.
     Limited { from: Color, to: Color },
     /// Blend from `from` to `middle` to `to`.
     ThreeColor { from: Color, middle: Color, to: Color, position: MiddlePosition },
+    /// Sample a saved color list across the existing levels.
+    Palette(Palette),
 }
 
 /// What the level colour paints: Origin's Format Type.
@@ -90,7 +93,7 @@ pub struct Heatmap {
     #[serde(default)]
     pub contrast_text: bool,
     pub mixing: Mixing,
-    /// Reverses the colour order (From and To swap).
+    /// Reverses the colour order.
     #[serde(default)]
     pub flip: bool,
     /// Colours of values below From and above To (only with set limits).
@@ -173,7 +176,7 @@ impl Heatmap {
             LevelStep::Increment(_) => (1.0, 1),
         };
         let middle = match self.mixing {
-            Mixing::Limited { .. } => 0.5,
+            Mixing::Limited { .. } | Mixing::Palette(_) => 0.5,
             Mixing::ThreeColor { position, .. } => {
                 let at = |t: f64| if span > 0.0 { (t - first) / span } else { 0.5 };
                 let m = match position {
@@ -201,7 +204,7 @@ impl Heatmap {
         Some(Place::Level(k.min(levels.count - 1)))
     }
 
-    /// The colour of level `k`: the levels' colours run evenly from From to To (through Middle).
+    /// The colour of level `k` from the selected mixing mode or palette.
     pub fn level_color(&self, levels: &Levels, k: usize) -> Color {
         let s = if levels.count <= 1 { 0.0 } else { k as f64 / (levels.count - 1) as f64 };
         let swap = |a: Color, b: Color| if self.flip { (b, a) } else { (a, b) };
@@ -220,6 +223,11 @@ impl Heatmap {
                 } else {
                     middle.lerp(&b, (s - m) / (1.0 - m))
                 }
+            }
+            Mixing::Palette(ref palette) => {
+                let last = levels.count.saturating_sub(1);
+                let index = k.min(last);
+                palette.color(if self.flip { last - index } else { index }, levels.count)
             }
         }
     }
@@ -248,6 +256,7 @@ fn percentile(values: &[f64], p: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graph::PaletteMode;
 
     fn heat(step: LevelStep) -> Heatmap {
         Heatmap { step, ..Heatmap::default() }
@@ -321,6 +330,28 @@ mod tests {
         let f = Heatmap { flip: true, ..h };
         assert_eq!(f.level_color(&l, 0), DEFAULT_TO);
         assert_eq!(f.level_color(&l, 2), DEFAULT_FROM);
+    }
+
+    #[test]
+    fn a_saved_palette_spans_the_levels_and_flip_reverses_the_samples() {
+        let red = Color::rgb(255, 0, 0);
+        let green = Color::rgb(0, 255, 0);
+        let blue = Color::rgb(0, 0, 255);
+        let heatmap = Heatmap {
+            mixing: Mixing::Palette(Palette {
+                colors: vec![red, green, blue],
+                mode: PaletteMode::Spread,
+                list: Some("Test palette".into()),
+            }),
+            ..heat(LevelStep::Count(5))
+        };
+        let levels = heatmap.levels(&[0.0, 1.0]).unwrap();
+        let normal: Vec<_> = (0..levels.count).map(|k| heatmap.level_color(&levels, k)).collect();
+        assert_eq!(normal, [red, red.lerp(&green, 0.5), green, green.lerp(&blue, 0.5), blue]);
+
+        let flipped = Heatmap { flip: true, ..heatmap };
+        let reversed = (0..levels.count).map(|k| flipped.level_color(&levels, k));
+        assert!(reversed.eq(normal.into_iter().rev()));
     }
 
     #[test]

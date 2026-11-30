@@ -1,6 +1,8 @@
 # T120: Worksheet > Conditional Formatting > Conditional Heatmap...
 
-**Status:** done 2026-11-17 (Claude Windows, scheduled session "cond-heatmap", branch `cond-heatmap`; gui-look.md "Conditional Heatmap (T120)"), not measured (Origin 2016 has no conditional formatting). Left: Introducing Other Colors in Mixing and Load Palette (disabled in the window), editing a rule after creation (the Manager, B7).
+**Status:** Conditional Heatmap shipped on 2026-11-17 from Origin's documentation. Load Palette
+uses Sheaf's built-in increment lists as of 2026-11-30. The Manager can edit an existing rule.
+Introducing Other Colors in Mixing and external palette files remain open.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover).
 **Spec:** `docs/spec/gui-look.md` "Conditional formatting" (a new subsection).
 
@@ -36,6 +38,5 @@ bounds, missing values. Sheaf's choices are labelled unmeasured in the spec.
 
 ## Done when
 
-The item opens the dialog, the cells are coloured live, survive save/reload, are removed by Remove
-Conditional Format; Introducing Other Colors and Load Palette stay disabled until palettes exist
-for worksheets. fmt, strict Clippy and the full tests pass.
+The dialog colours cells live, preserves the palette and Flip across save and reload, and supports
+Remove Conditional Format. Fmt, strict Clippy and the full tests pass.

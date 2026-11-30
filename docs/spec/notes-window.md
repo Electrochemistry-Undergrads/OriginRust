@@ -23,12 +23,20 @@ documented behaviour.
   gives its Notes windows (Origin's results log left out); `opj-format.md` 13.15. A long name or comments
   of a Notes window are not written (a warning says so). File > Save Window As refuses a Notes window (there is no window file for it yet). The
   AI live context reports the active Notes window's text.
-- **Notes sheets (T188, 2026-11-20, not measured):** a sheet tab's right-click Add Notes as Sheet adds a
+- **Notes sheets (T188, documented Origin reference 2026-11-30)**. A sheet tab's Add Notes as Sheet adds a
   Notes sheet after the workbook's last sheet, named `Notes` (then `Notes2`, ...), and shows it, one undo
-  step ("Add Notes as Sheet"). It has no columns; the workbook shows the same plain-text box in place of
-  the grid (written as one "Edit notes" step when the box lets go of the keyboard). It is renamed,
-  duplicated and deleted like any sheet, saved in the `.sheaf` file (the sheet's `notes_text`), and left
-  out of an `.opj` with a warning (a workbook of only Notes sheets keeps one empty sheet there).
+  step ("Add Notes as Sheet"). The workbook shows a plain-text box in place of the grid. An empty sheet
+  prompts the user to type a note. The editor saves the text in one "Edit notes" step when it loses
+  keyboard focus. The sheet can be renamed, duplicated and deleted like any sheet. Sheaf saves the text
+  in `.sheaf` as the sheet's `notes_text`. The `.opj` writer warns about omitted Notes sheets and writes
+  one empty sheet for a workbook containing only Notes sheets.
+
+  Origin creates a sheet that fits one cell containing a new embedded Notes window. Double-clicking
+  the placeholder opens the note for editing. The OriginLab references describe the insertion and
+  editing workflow. The native tab name, position, formatting defaults and `.opj` representation need
+  a live reference.
+  [OriginLab feature note](https://originlab.jira.com/wiki/spaces/main/pages/21692761/Add%2BGraph%2Band%2BNotes%2Bas%2BSheet),
+  [Origin Help](https://docs.originlab.com/origin-help/add-graph-matrix-as-wks/#notes-as-sheet)
 - **Not done:** Origin's Notes formatting and its HTML mode.
 
 ## Sticky Notes (T421, 2026-11-24; Origin 2027's Sticky Notes, Sheaf's own, not measured)

@@ -127,12 +127,7 @@ pub(crate) fn symbol_size(options: &str, font_pt: f64) -> Option<f64> {
     if !font_pt.is_finite() || font_pt <= 0.0 {
         return None;
     }
-    options.split(',').find_map(|option| {
-        let (key, value) = option.split_once(':')?;
-        if !key.trim().eq_ignore_ascii_case("s") {
-            return None;
-        }
-        let value = value.trim();
+    sample_values(options, "s").find_map(|value| {
         if let Some(relative) = value.strip_prefix(['p', 'P']) {
             let percent = relative.trim().parse::<u32>().ok()?;
             (1..=1000).contains(&percent).then(|| 0.87 * font_pt * (f64::from(percent.max(18)) / 100.0))
@@ -141,6 +136,35 @@ pub(crate) fn symbol_size(options: &str, font_pt: f64) -> Option<f64> {
             (points > 0).then(|| f64::from(points).min(0.8 * font_pt))
         }
     })
+}
+
+fn sample_values<'a>(options: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
+    options.split(',').filter_map(move |option| {
+        let (key, value) = option.split_once(':')?;
+        key.trim().eq_ignore_ascii_case(name).then(|| value.trim())
+    })
+}
+
+fn sample_dimension(value: &str) -> Option<f64> {
+    let value = value.trim().parse::<f64>().ok()?;
+    (value > 0.0 && value <= 1000.0).then_some(value)
+}
+
+/// A line sample's absolute width in points or a percentage of the plotted line's width.
+pub(crate) fn line_width(options: &str, original: f64) -> Option<f64> {
+    sample_values(options, "linewidth").find_map(|value| {
+        let width = if let Some(percent) = value.strip_prefix(['p', 'P']) {
+            original * (sample_dimension(percent)? / 100.0)
+        } else {
+            sample_dimension(value)?
+        };
+        (width.is_finite() && width > 0.0).then_some(width)
+    })
+}
+
+/// The fraction of the standard sample length to draw.
+pub(crate) fn line_length_scale(options: &str) -> Option<f64> {
+    sample_values(options, "length").find_map(|value| Some(sample_dimension(value.strip_prefix(['p', 'P'])?)? / 100.0))
 }
 
 /// Leaves a protected block whole so the markup renderer can draw its literal contents.

@@ -635,6 +635,24 @@ marker color, and a sample with an unavailable bubble diameter draws no marker.
 An explicit size option applies after successful point resolution. Origin's
 hand-edited point styles are outside the data-backed model.
 
+**Line sizing in plot samples (T58).** OriginLab illustrates absolute
+`LineWidth:3`, relative `LineWidth:p1000` and `Length:p50` on Line+Symbol
+samples. In the shortened example the marker remains centered on the line.
+Comparing glyph sizes in the published thumbnails suggests the caption shifts
+by about half the change in line length. Origin 2016 EMF probes kept the default
+sample size for the tested width and length percentages and whole-number
+widths. The decimal `LineWidth:2.5` drew only its caption in that version.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf applies the documented controls to visible line segments in plot samples.
+Width is in points or a percentage of the referenced plot's stroke width.
+Length is a percentage of the standard sample length. The parser accepts
+positive values through 1000 points or 1000 percent and falls back to ordinary
+dimensions for invalid values. The caption advances by half the change for a
+shortened sample and by the full change for a longer one. The frame and tab
+layout use this advance. Marker size is independent and the saved plot keeps
+its own line style. Filled boxes use their standard sample geometry.
+
 ---
 
 ## 7. Text escape sequences (P0) [W:escape-sequences, legend-substitution-notation]

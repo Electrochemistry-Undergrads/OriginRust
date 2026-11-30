@@ -113,6 +113,115 @@ fn sample_size_options_resize_markers_without_moving_captions_or_changing_the_pl
 }
 
 #[test]
+fn legend_line_width_overrides_use_points_and_percentages_of_each_plot() {
+    use sheaf_core::graph::Dash;
+
+    let (mut p, g) = project(2);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.plots[0].line.width_pt = 0.5;
+    layer.plots[0].line.dash = Dash::Dash;
+    layer.plots[1].line.width_pt = 1.25;
+    layer.legend.text = Some(
+        r"\l(1) A%(CRLF)\l(1,LineWidth:2.5) B%(CRLF)\l(1,2,linewidth:P200) C%(CRLF)\l(2,LineWidth:p1000) D%(CRLF)\l(2,LineWidth:0,LineWidth:pNaN,LineWidth:p1001,LineWidth:inf) E"
+            .into(),
+    );
+
+    let s = scene(&p, g);
+    let layer = &s.layers[0];
+    let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+    let strokes: Vec<_> = layer.overlay[legend.items.clone()]
+        .iter()
+        .filter_map(|item| match item {
+            Item::Path { stroke: Some(stroke), fill: None, .. } => Some(stroke),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(strokes.iter().map(|stroke| stroke.width).collect::<Vec<_>>(), [0.5, 2.5, 1.0, 12.5, 1.25]);
+    assert_eq!(strokes[1].dash, crate::dash::lengths(Dash::Dash, 2.5));
+    let (captions, _) = legend_items(&s);
+    assert!(captions.iter().all(|caption| caption.0 == captions[0].0));
+    let plots = &p.graph(g).unwrap().layers[0].plots;
+    assert_eq!((plots[0].line.width_pt, plots[1].line.width_pt), (0.5, 1.25));
+}
+
+#[test]
+fn legend_line_length_moves_the_marker_caption_and_frame_together() {
+    use sheaf_core::graph::SymbolShape;
+
+    let (mut p, g) = project_with_template(1, Template::LineSymbol);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    let symbol = &mut layer.plots[0].symbol;
+    symbol.shape = SymbolShape::Square;
+    symbol.size_pt = 9.0;
+    symbol.color = Color::BLUE;
+    symbol.filled = true;
+    symbol.interior = None;
+
+    let mut measurements = |text: &str| {
+        p.graph_mut(g).unwrap().layers[0].legend.text = Some(text.into());
+        let s = scene(&p, g);
+        let layer = &s.layers[0];
+        let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+        let items = &layer.overlay[legend.items.clone()];
+        let line = items.iter().find_map(|item| match item {
+            Item::Path { d, fill: None, stroke: Some(stroke) } => Some((hit::path_points(d), stroke.width)),
+            _ => None,
+        });
+        let (line, width) = line.unwrap();
+        let symbol = items.iter().find_map(|item| match item {
+            Item::Path { d, fill: Some(Color::BLUE), .. } => Some(hit::path_points(d)),
+            _ => None,
+        });
+        let (left, right) = symbol
+            .unwrap()
+            .into_iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (x, _)| (lo.min(x), hi.max(x)));
+        let length = line[1].0 - line[0].0;
+        assert!(((left + right) / 2.0 - line[0].0 - length / 2.0).abs() < 0.002);
+        let caption = legend_items(&s).0[0].0 - line[0].0;
+        (length, width, right - left, caption, automatic_legend_box(&p, g).w)
+    };
+    let (length, width, _, caption, frame) = measurements(r"\l(1) Series");
+    let (short, thick, small_marker, start, narrower) = measurements(r"\l(1,2,Length:p50,LineWidth:3,S:5) Series");
+    assert!((short - length / 2.0).abs() < 0.002);
+    assert!((small_marker - 5.0).abs() < 0.002);
+    assert_eq!(thick, 3.0);
+    assert!((caption - start - length / 4.0).abs() < 0.002);
+    assert!((frame - narrower - length / 4.0).abs() < 0.002);
+    let (long, standard_width, _, start, wider) = measurements(r"\l(1,LENGTH:P200) Series");
+    assert!((long - length * 2.0).abs() < 0.002);
+    assert_eq!(standard_width, width);
+    assert!((start - caption - length).abs() < 0.002);
+    assert!((wider - frame - length).abs() < 0.002);
+    assert_eq!(
+        measurements(r"\l(1,Length:20,Length:p0,Length:p1001,Length:pinf) Series"),
+        measurements(r"\l(1) Series")
+    );
+}
+
+#[test]
+fn line_size_options_leave_filled_samples_at_their_standard_size() {
+    let (mut p, g) = project(1);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.plots[0].decor.fill_under = Some(Color::RED);
+    layer.legend.text = Some(r"\l(1) A%(CRLF)\l(1,Length:p50,LineWidth:3) B".into());
+    let s = scene(&p, g);
+    let layer = &s.layers[0];
+    let legend = layer.objects.iter().find(|o| o.kind == ObjectKind::Legend).unwrap();
+    let rectangles: Vec<_> = layer.overlay[legend.items.clone()]
+        .iter()
+        .filter_map(|item| match item {
+            Item::Rect { rect, fill: Some(Color::RED), stroke: Some(stroke) } => Some((rect.x, rect.w, stroke.width)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rectangles.len(), 2);
+    assert_eq!(rectangles[0], rectangles[1]);
+    let (captions, _) = legend_items(&s);
+    assert_eq!(captions[0].0, captions[1].0);
+}
+
+#[test]
 fn sample_rows_use_the_plot_marker_scales_and_follow_color() {
     use sheaf_core::graph::SymbolShape;
 

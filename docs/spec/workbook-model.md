@@ -1624,6 +1624,12 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   for 2026-01-01/2026-01-11 and 2026-02-01/2026-03-01 is `col(B) - col(A)`), and a date column whose examples are a
   date column plus a fixed number of days is `col(A) + 7` (two examples fix it; one does not). A date column's
   results are shown and written as dates; a time of day is a fraction of a day.
+- **As you type** (T602): after a cell edit, when the column's typed cells are two or more examples that are not all
+  numbers, and a text rule (not arithmetic) builds them all from the columns to the left and would fill at least one
+  empty row, a small window **Flash Fill Suggestion** (bottom right) asks "Fill N more row(s) of column B by the
+  pattern of your examples?", with the formula and the first three values. **Fill Suggested Rows** writes them as
+  Fill Values does, in one undo step ("Flash Fill"); **No Thanks** or Escape closes it, and the next cell edit
+  replaces it. One example, number examples and arithmetic rules raise nothing (use Column > Flash Fill...).
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other

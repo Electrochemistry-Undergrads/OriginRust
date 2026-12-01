@@ -357,6 +357,8 @@ pub struct SheafApp {
     pub(crate) graph_slicer: Option<crate::dialogs::graph_slicer::GraphSlicerDialog>,
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
     pub(crate) flash_fill: Option<crate::dialogs::flash_fill::FlashFillDialog>,
+    /// Flash Fill as you type (T602): the column and the fill offered after a second typed text example.
+    pub(crate) flash_hint: Option<(ColumnId, sheaf_core::flash_fill::FlashFill)>,
     pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
     pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
     pub(crate) data_set: Option<crate::dialogs::data_set::DataSetDialog>,
@@ -579,6 +581,7 @@ impl SheafApp {
             graph_slicer: None,
             browser_graph: None,
             flash_fill: None,
+            flash_hint: None,
             project_browser: None,
             op_params: None,
             data_set: None,
@@ -3085,6 +3088,8 @@ impl SheafApp {
                         self.warn(format!("'{text}' is not a number; the cell was left empty"));
                     }
                 }
+                // Flash Fill as you type (T602): a pattern in the typed text examples is offered for the other rows.
+                self.flash_hint = suggest_flash_fill(self.doc.project(), column).map(|fill| (column, fill));
             }
             Action::SelectSheet { book, sheet } => {
                 let changed = self.doc.project().workbook(book).is_some_and(|b| b.active_sheet != sheet);
@@ -5670,6 +5675,49 @@ impl SheafApp {
             }
         }
         self.refresh_clock.values().map(|c| c.0 - now).reduce(f64::min)
+    }
+
+    /// The Flash Fill Suggestion window (T602): Fill Suggested Rows applies the fill in one undo step, No Thanks
+    /// (or Escape) closes it.
+    fn show_flash_hint(&mut self, ctx: &egui::Context) {
+        let Some((column, fill)) = &self.flash_hint else { return };
+        let column = *column;
+        let name = self.doc.project().column(column).map(|c| c.short_name.clone()).unwrap_or_default();
+        let rows = fill_rows(self.doc.project(), column, fill);
+        let (mut accept, mut close) = (false, false);
+        egui::Window::new("Flash Fill Suggestion")
+            .id(egui::Id::new("flash_hint"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-16.0, -40.0))
+            .show(ctx, |ui| {
+                ui.label(format!("Fill {rows} more row(s) of column {name} by the pattern of your examples?"));
+                if let Some(f) = &fill.formula {
+                    ui.label(egui::RichText::new(f).monospace().small());
+                }
+                let preview: Vec<&str> = (0..fill.values.len())
+                    .filter(|r| !fill.examples.contains(r) && !fill.values[*r].is_empty())
+                    .take(3)
+                    .map(|r| fill.values[r].as_str())
+                    .collect();
+                ui.label(egui::RichText::new(format!("{} ...", preview.join(", "))).weak());
+                ui.horizontal(|ui| {
+                    accept = ui.button("Fill Suggested Rows").clicked();
+                    close = ui.button("No Thanks").clicked();
+                });
+            });
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        if accept {
+            let (column, fill) = self.flash_hint.take().expect("shown above");
+            match self.doc.edit("Flash Fill", |p| p.apply_flash_fill(column, &fill)) {
+                Ok(()) => self.say(format!("Flash Fill: filled {rows} row(s) of column {name}")),
+                Err(e) => self.warn(e.to_string()),
+            }
+        } else if close {
+            self.flash_hint = None;
+        }
     }
 
     fn show_pdf_pages(&mut self, ctx: &egui::Context) {
@@ -9126,6 +9174,7 @@ impl SheafApp {
         self.show_op_params(ctx);
         self.show_data_set(ctx);
         self.show_pdf_pages(ctx);
+        self.show_flash_hint(ctx);
         self.show_auto_refresh(ctx);
         let now = ctx.input(|i| i.time);
         if let Some(wait) = self.run_auto_refresh(now) {
@@ -10477,4 +10526,27 @@ fn same_file(a: &Path, b: &Path) -> bool {
         (Ok(x), Ok(y)) => x == y,
         _ => a == b,
     }
+}
+
+/// The rows Flash Fill would write in `column`: rows with a value by the rule whose cell is empty.
+fn fill_rows(project: &sheaf_core::Project, column: ColumnId, fill: &sheaf_core::flash_fill::FlashFill) -> usize {
+    let Some(c) = project.column(column) else { return 0 };
+    (0..fill.values.len())
+        .filter(|&r| !fill.examples.contains(&r) && !fill.values[r].is_empty())
+        .filter(|&r| sheaf_core::indexed::level_text(c, r).is_none_or(|t| t.is_empty()))
+        .count()
+}
+
+/// Flash Fill as you type (T602): the fill to offer for `column` after a cell edit, when its typed cells are two or
+/// more examples that are not all numbers, a text rule (not arithmetic) builds them all from the columns to the left,
+/// and it would fill at least one empty row.
+fn suggest_flash_fill(project: &sheaf_core::Project, column: ColumnId) -> Option<sheaf_core::flash_fill::FlashFill> {
+    let c = project.column(column)?;
+    let typed: Vec<String> =
+        (0..c.len()).filter_map(|r| sheaf_core::indexed::level_text(c, r)).filter(|t| !t.is_empty()).collect();
+    if typed.len() < 2 || typed.iter().all(|t| t.trim().parse::<f64>().is_ok()) {
+        return None;
+    }
+    let fill = project.flash_fill(column).ok()?;
+    (fill.rule.arith.is_none() && fill.examples.len() >= 2 && fill_rows(project, column, &fill) > 0).then_some(fill)
 }

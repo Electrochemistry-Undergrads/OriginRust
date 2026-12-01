@@ -283,6 +283,7 @@ pub fn merge(themed: &ReadSettings, flags: &ReadSettings, explicit: &dyn Fn(&str
         non_numeric,
         comments_to,
         sheets,
+        pages,
     );
     if ["delimiter", "delimiter_chars", "combine_delimiters", "fixed_width"].iter().any(|id| explicit(id)) {
         out.delimiter = flags.delimiter.clone();

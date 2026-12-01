@@ -360,6 +360,7 @@ pub struct SheafApp {
     pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
     pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
     pub(crate) data_set: Option<crate::dialogs::data_set::DataSetDialog>,
+    pub(crate) pdf_pages: Option<crate::dialogs::pdf_pages::PdfPagesDialog>,
     pub(crate) auto_refresh: Option<crate::dialogs::auto_refresh::AutoRefreshDialog>,
     /// The Formula Bar of each workbook (T448).
     formula_bars: HashMap<WindowId, crate::formula_bar::FormulaBar>,
@@ -581,6 +582,7 @@ impl SheafApp {
             project_browser: None,
             op_params: None,
             data_set: None,
+            pdf_pages: None,
             auto_refresh: None,
             formula_bars: HashMap::new(),
             show_formula_bar: false,
@@ -873,6 +875,27 @@ impl SheafApp {
     }
 
     /// Imports `files` with the default settings into new workbooks, graphing them when `plot`.
+    /// Imports PDFs reading only the pages listed in `pages` (T601; empty: every page).
+    fn import_pdf_pages(&mut self, files: Vec<PathBuf>, pages: String) {
+        let options = sheaf_io::pdf_tables::PdfOptions { pages };
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for p in &files {
+            match sheaf_io::import_pdf(p, &options) {
+                Ok(i) => items.push(i),
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
+        self.finish_import(ImportRequest {
+            items,
+            errors,
+            plot: false,
+            template: None,
+            mode: ImportMode::NewBook,
+            place: PlaceOptions::default(),
+        });
+    }
+
     fn import_now(&mut self, files: Vec<PathBuf>, plot: bool) {
         let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
         let mut items = Vec::new();
@@ -5649,6 +5672,19 @@ impl SheafApp {
         self.refresh_clock.values().map(|c| c.0 - now).reduce(f64::min)
     }
 
+    fn show_pdf_pages(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::pdf_pages::PdfPagesOutcome;
+        let Some(d) = &mut self.pdf_pages else { return };
+        match d.show(ctx) {
+            PdfPagesOutcome::Open => {}
+            PdfPagesOutcome::Closed => self.pdf_pages = None,
+            PdfPagesOutcome::Import { files, pages } => {
+                self.pdf_pages = None;
+                self.import_pdf_pages(files, pages);
+            }
+        }
+    }
+
     fn show_data_set(&mut self, ctx: &egui::Context) {
         use crate::dialogs::data_set::DataSetOutcome;
         let Some(d) = &mut self.data_set else { return };
@@ -8351,7 +8387,10 @@ impl SheafApp {
         if let Some(files) = files {
             // PDFs (T463) are read at once.
             let (pdfs, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| is_pdf(p));
-            if !pdfs.is_empty() {
+            // From File > Import > PDF Tables the pages are asked for first (T601).
+            if !pdfs.is_empty() && pick == ImportPick::Pdf {
+                self.pdf_pages = Some(crate::dialogs::pdf_pages::PdfPagesDialog { files: pdfs, pages: String::new() });
+            } else if !pdfs.is_empty() {
                 self.import_now(pdfs, false);
             }
             // An Excel workbook chosen with an ASCII item still goes to the Excel window.
@@ -9086,6 +9125,7 @@ impl SheafApp {
         self.show_project_browser(ctx);
         self.show_op_params(ctx);
         self.show_data_set(ctx);
+        self.show_pdf_pages(ctx);
         self.show_auto_refresh(ctx);
         let now = ctx.input(|i| i.time);
         if let Some(wait) = self.run_auto_refresh(now) {

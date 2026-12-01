@@ -144,6 +144,7 @@ fn the_batch_and_placement_options_survive_a_round_trip() {
         book_name: "Runs".into(),
         file_name_in_comments: true,
         partial_except_first: true,
+        pdf: crate::pdf_tables::PdfOptions { pages: "2-".into() },
     };
     let text = serde_json::to_string(&batch).unwrap();
     let back: BatchOptions = serde_json::from_str(&text).unwrap();

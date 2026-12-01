@@ -410,6 +410,8 @@ pub struct BatchOptions {
     /// Import the first supplied file in full; apply ASCII row/column selection only to later
     /// files (Origin's partial-import scope). A failed first file does not shift this boundary.
     pub partial_except_first: bool,
+    /// PDF files: the pages to read (T601; empty: every page).
+    pub pdf: crate::pdf_tables::PdfOptions,
 }
 
 impl Default for BatchOptions {
@@ -422,6 +424,7 @@ impl Default for BatchOptions {
             book_name: String::new(),
             file_name_in_comments: false,
             partial_except_first: false,
+            pdf: crate::pdf_tables::PdfOptions::default(),
         }
     }
 }
@@ -475,7 +478,16 @@ pub fn import_batch_with_excel(
         } else {
             excel_opts.clone()
         };
-        let imported = match import_file_with_excel(path, opts.kind, &opts.chi, &ascii, &excel_here) {
+        // A PDF with chosen pages reads only those (T601).
+        let chosen_pages = !opts.pdf.pages.trim().is_empty()
+            && opts.kind == ImportKind::Auto
+            && std::fs::read(path).is_ok_and(|b| crate::pdf_tables::looks_like_pdf(&b));
+        let read = if chosen_pages {
+            crate::import_pdf(path, &opts.pdf)
+        } else {
+            import_file_with_excel(path, opts.kind, &opts.chi, &ascii, &excel_here)
+        };
+        let imported = match read {
             Ok(i) => i,
             Err(e) => {
                 result.errors.push(e.to_string());

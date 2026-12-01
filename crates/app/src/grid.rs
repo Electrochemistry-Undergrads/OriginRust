@@ -807,6 +807,7 @@ fn notes_sheet_body(
         state.notes_edit.get_or_insert_with(|| (sheet, project_text.to_string(), project_text.to_string()));
     let edit = egui::TextEdit::multiline(text)
         .id_salt(("notes_sheet", book_id.0, sheet))
+        .hint_text("Type a note")
         .desired_width(f32::INFINITY)
         .font(egui::TextStyle::Monospace);
     let r = egui::ScrollArea::vertical()

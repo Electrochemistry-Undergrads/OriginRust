@@ -509,6 +509,8 @@ pub enum Action {
     CompareDataSets(WindowId),
     /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets of the shown sheet (T589).
     SurvivalDataSets(WindowId),
+    /// Worksheet > Data Sets > Two-Way ANOVA of Data Sets of the shown sheet (T591).
+    TwoWayDataSets(WindowId),
     /// Deletes a name of a workbook, one undo step (T434).
     DeleteName {
         book: WindowId,

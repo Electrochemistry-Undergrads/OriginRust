@@ -1757,7 +1757,14 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   Survival Data Sets".
 - **Summarize and Plot Mean +/- SEM (T590):** the same as Mean +/- SD, but the SEM column is the Y error column (the
   SD column Disregard), so the graph's error bars are the SEMs.
-- **Not built:** time roles beyond survival, Column and Grouped table kinds with their own analysis menus.
+- **Two-Way ANOVA of Data Sets (Data Set x Row) (T591, as Prism's grouped tables):** a new sheet `Grouped Values`
+  (`Grouped Values2` ...) in Origin's indexed layout, one row per replicate value: Data set (factor A), Row (factor
+  B: the row's text in the sheet's Label column, else its X value, else "Row k") and Value; missing and masked cells
+  are left out. Then the two-way ANOVA report of those columns (Statistics > ANOVA defaults: Tukey, alpha 0.05), with
+  the interaction when some cell of the design holds two or more values, on a sheet of its own, shown. Two or more
+  data sets and rows are needed. One undo step, "Two-Way ANOVA of Data Sets".
+- **Not built:** time roles beyond survival; separate Column and Grouped table kinds with menus of their own (the
+  analyses above work on any sheet's data sets).
 
 ## 14. Suggested Rust data model (P0)
 

@@ -2389,6 +2389,28 @@ impl SheafApp {
                     Err(e) => self.warn(e),
                 }
             }
+            Action::TwoWayDataSets(book) => {
+                // The values stacked into indexed data (data set, row, value), then the two-way ANOVA report; the
+                // interaction is fitted when some cell holds two or more values.
+                use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool, TwoWayAnovaSpec};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Two-Way ANOVA of Data Sets", |p| {
+                    let (stacked, columns, repeated) =
+                        p.stack_grouped_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let spec = TwoWayAnovaSpec { interaction: repeated, ..TwoWayAnovaSpec::default() };
+                    let request =
+                        Request { columns: columns.to_vec(), rows: RowRange::All, tool: Tool::TwoWayAnova(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(stacked))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Two-way ANOVA of the data sets: data set by row".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             Action::SurvivalDataSets(book) => {
                 // The subjects stacked into time, censor and group columns, then the Kaplan-Meier report of them
                 // (with the log-rank test when there are two or more data sets).

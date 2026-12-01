@@ -8,7 +8,8 @@ undo step. Sheaf's own design. **Size:** S. **Source:** T533/T588 "Left".
 
 ## Left
 
-- Column and Grouped table kinds with their own menus (SEM error bars: done in T590).
+- Separate Column and Grouped table kinds with their own menus (SEM error bars: T590; two-way ANOVA of data
+  sets: T591).
 
 ## Tests
 

@@ -648,3 +648,32 @@ fn survival_data_sets_give_a_kaplan_meier_report_and_curves_in_one_undo_step() {
     h.state_mut().doc.undo();
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
 }
+
+#[test]
+fn two_way_anova_of_data_sets_stacks_data_set_by_row_in_one_undo_step() {
+    // T591: two data sets of two replicates over three rows; the report of the indexed data is shown.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let mut cols = Vec::new();
+        for v in [[1.0, 4.0, 7.0], [2.0, 5.0, 9.0], [3.0, 8.0, 12.0], [4.0, 9.0, 13.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_data_set(&cols[..2], "Control").unwrap();
+        p.group_data_set(&cols[2..], "Drug").unwrap();
+    });
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().apply(Action::TwoWayDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Two-Way ANOVA of Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the indexed values and the report");
+    assert_eq!(b.sheets[sheets].name, "Grouped Values");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}

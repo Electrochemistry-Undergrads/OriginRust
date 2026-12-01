@@ -184,26 +184,9 @@ impl Project {
 
     /// Each data set's replicate values of sheet `sheet`, row by row, without missing or masked cells.
     pub fn data_set_values(&self, book: WindowId, sheet: usize) -> Vec<(String, Vec<f64>)> {
-        let Some(s) = self.workbook(book).and_then(|b| b.sheets.get(sheet)) else { return Vec::new() };
-        self.data_sets(book, sheet)
+        self.data_set_values_by_row(book, sheet)
             .into_iter()
-            .map(|d| {
-                let cols: Vec<(&[f64], Option<&std::collections::BTreeSet<usize>>)> = d
-                    .replicates
-                    .iter()
-                    .filter_map(|id| Some((self.numeric(*id)?, s.column(*id)?.active_mask())))
-                    .collect();
-                let rows = cols.iter().map(|c| c.0.len()).max().unwrap_or(0);
-                let values = (0..rows)
-                    .flat_map(|r| {
-                        cols.iter()
-                            .filter(move |(_, mask)| mask.is_none_or(|m| !m.contains(&r)))
-                            .filter_map(move |(v, _)| v.get(r).copied())
-                    })
-                    .filter(|v| v.is_finite())
-                    .collect();
-                (d.name, values)
-            })
+            .map(|(name, rows)| (name, rows.into_iter().flatten().collect()))
             .collect()
     }
 
@@ -240,6 +223,98 @@ impl Project {
 }
 
 impl Project {
+    /// Two-Way ANOVA of Data Sets (T591, as GraphPad Prism's grouped tables): a new sheet `Grouped Values`
+    /// (`Grouped Values2` ...) of workbook `book` in Origin's indexed layout, one row per replicate value of the data
+    /// sets of sheet `sheet`: Data set (factor A), Row (factor B: the row's label in the sheet's Label column, else its
+    /// X value, else "Row k") and Value. Missing and masked cells are left out. Returns the new sheet's index, its
+    /// factor A, factor B and value columns, and whether some cell of the design holds two or more values (so that the
+    /// interaction can be fitted). Two or more data sets and rows are needed.
+    pub fn stack_grouped_data_sets(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+    ) -> Result<(usize, [ColumnId; 3], bool), ProjectError> {
+        let sets = self.data_set_values_by_row(book, sheet);
+        if sets.len() < 2 {
+            return Err(ProjectError::DataSet(
+                "a two-way ANOVA of data sets needs two or more: group columns with Worksheet > Data Sets".into(),
+            ));
+        }
+        let b = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let s = b.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
+        let labels = s.columns.iter().find(|c| c.designation == Designation::Label).and_then(|c| c.text());
+        let x = s.columns.iter().find(|c| c.designation == Designation::X).and_then(|c| self.numeric(c.id));
+        let row_name = |r: usize| -> String {
+            if let Some(t) = labels.and_then(|l| l.get(r)).filter(|t| !t.trim().is_empty()) {
+                return t.trim().to_string();
+            }
+            match x.and_then(|x| x.get(r)).filter(|v| v.is_finite()) {
+                Some(v) => format!("{v}"),
+                None => format!("Row {}", r + 1),
+            }
+        };
+        let (mut a, mut f, mut v) = (Vec::new(), Vec::new(), Vec::new());
+        let mut cells: std::collections::BTreeMap<(usize, String), usize> = std::collections::BTreeMap::new();
+        for (k, (name, rows)) in sets.iter().enumerate() {
+            for (r, values) in rows.iter().enumerate() {
+                for &value in values {
+                    let row = row_name(r);
+                    *cells.entry((k, row.clone())).or_default() += 1;
+                    a.push(name.clone());
+                    f.push(row);
+                    v.push(value);
+                }
+            }
+        }
+        let levels: std::collections::BTreeSet<&String> = f.iter().collect();
+        if levels.len() < 2 {
+            return Err(ProjectError::DataSet("a two-way ANOVA of data sets needs values in two or more rows".into()));
+        }
+        let repeated = cells.values().any(|&n| n > 1);
+        let name = (1..)
+            .map(|k| if k == 1 { "Grouped Values".to_string() } else { format!("Grouped Values{k}") })
+            .find(|n| !b.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("unbounded");
+        let wb = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        wb.sheets.push(crate::worksheet::Worksheet::new(name));
+        let at = wb.sheets.len() - 1;
+        let mut ids = Vec::new();
+        for (data, long) in
+            [(ColumnData::text(a), "Data set"), (ColumnData::text(f), "Row"), (ColumnData::numeric(v), "Value")]
+        {
+            let id = self.add_column(book, at, Designation::Y, data)?;
+            self.column_mut(id).expect("just added").long_name = long.to_string();
+            ids.push(id);
+        }
+        Ok((at, [ids[0], ids[1], ids[2]], repeated))
+    }
+
+    /// Each data set's replicate values of sheet `sheet` per row (missing and masked cells left out).
+    fn data_set_values_by_row(&self, book: WindowId, sheet: usize) -> Vec<(String, Vec<Vec<f64>>)> {
+        let Some(s) = self.workbook(book).and_then(|b| b.sheets.get(sheet)) else { return Vec::new() };
+        self.data_sets(book, sheet)
+            .into_iter()
+            .map(|d| {
+                let cols: Vec<(&[f64], Option<&std::collections::BTreeSet<usize>>)> = d
+                    .replicates
+                    .iter()
+                    .filter_map(|id| Some((self.numeric(*id)?, s.column(*id)?.active_mask())))
+                    .collect();
+                let rows = cols.iter().map(|c| c.0.len()).max().unwrap_or(0);
+                let values = (0..rows)
+                    .map(|r| {
+                        cols.iter()
+                            .filter(|(_, mask)| mask.is_none_or(|m| !m.contains(&r)))
+                            .filter_map(|(v, _)| v.get(r).copied())
+                            .filter(|v| v.is_finite())
+                            .collect()
+                    })
+                    .collect();
+                (d.name, values)
+            })
+            .collect()
+    }
+
     /// The survival data sets of a sheet: name and columns, in the order their first column stands (T589).
     pub fn survival_sets(&self, book: WindowId, sheet: usize) -> Vec<DataSet> {
         let Some(s) = self.workbook(book).and_then(|b| b.sheets.get(sheet)) else { return Vec::new() };
@@ -387,6 +462,26 @@ mod tests {
         let c = p.add_column(one, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
         p.group_data_set(&[c], "Only").unwrap();
         assert!(p.pool_data_sets(one, 0).is_err(), "one data set");
+    }
+
+    #[test]
+    fn grouped_data_sets_stack_into_indexed_factors() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["Male".into(), String::new()])).unwrap();
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let a1 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let a2 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0, f64::NAN])).unwrap();
+        let c1 = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![5.0, 6.0])).unwrap();
+        p.group_data_set(&[a1, a2], "Control").unwrap();
+        assert!(p.stack_grouped_data_sets(b, 0).is_err(), "one data set");
+        p.group_data_set(&[c1], "Drug").unwrap();
+        let (at, [fa, fb, v], repeated) = p.stack_grouped_data_sets(b, 0).unwrap();
+        assert_eq!(p.workbook(b).unwrap().sheets[at].name, "Grouped Values");
+        assert!(repeated, "Control/Male holds two values");
+        assert_eq!(p.column(fa).unwrap().text().unwrap(), ["Control", "Control", "Control", "Drug", "Drug"]);
+        assert_eq!(p.column(fb).unwrap().text().unwrap(), ["Male", "Male", "2", "Male", "2"], "label, else X");
+        assert_eq!(p.numeric(v).unwrap(), [1.0, 3.0, 2.0, 5.0, 6.0]);
     }
 
     #[test]

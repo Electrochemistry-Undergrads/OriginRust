@@ -1,0 +1,22 @@
+[package]
+name = "sheaf-launcher"
+description = "Starts the installed desktop app and, when due, a background update (see installer/README.md)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sheaf-launcher"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+# Already in the lock file through eframe; used only for the error dialog.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[lints]
+workspace = true

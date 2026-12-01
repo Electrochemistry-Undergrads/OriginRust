@@ -21,6 +21,7 @@
   <a href="#features">Features</a> ·
   <a href="#command-line">Command line</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#install">Install</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#license-and-credits">License and credits</a>
@@ -98,6 +99,9 @@ cargo build --release -p sheaf-mcp
 claude mcp add sheaf -- /path/to/target/release/sheaf-mcp --root /path/to/my/data
 ```
 
+With Sheaf [installed](#install), use the installed server instead of building it: `sheaf-mcp` on
+Windows, `~/Applications/Sheaf.app/Contents/MacOS/sheaf-mcp` on macOS.
+
 For Claude Desktop, add this to `claude_desktop_config.json` and restart the app:
 
 ```json
@@ -142,7 +146,25 @@ The tools and their limits are listed in [docs/spec/mcp.md](docs/spec/mcp.md).
 - Origin compatibility is implemented from observed behavior and documented formats;
   current gaps are tracked in the [feature parity table](docs/spec/feature-parity.md).
 
+## Install
+
+The installer builds Sheaf on your computer, adds it to the Start menu (Windows) or Applications
+(macOS), and keeps it up to date: when Sheaf starts, it checks GitHub for new commits and rebuilds in
+the background, and the next start uses the new version. It installs what is missing (Git, Rust, and on
+Windows the Visual Studio C++ Build Tools) after asking.
+
+- **Windows:** download this repository (**Code > Download ZIP**) and unzip it, then double-click
+  `installer\Install Sheaf.cmd`.
+- **macOS:** download and unzip it, then in Terminal run
+  `bash ~/Downloads/OriginRust-main/installer/install.sh` (use the folder you unzipped).
+
+The first install takes 10 to 40 minutes and about 5 GB of disk. Updating, uninstalling, signing in to
+GitHub and how it works are in [installer/README.md](installer/README.md).
+
 ## Get started
+
+These steps build and run Sheaf from a copy of the source, for development. To simply use Sheaf, see
+[Install](#install).
 
 Requires Git and [Rust](https://www.rust-lang.org/tools/install) 1.90 or newer.
 
@@ -177,8 +199,9 @@ Cargo reuses the existing build when the code and dependencies have not changed.
 
 ### Add Sheaf to Applications (macOS)
 
-To start Sheaf like any other app, without a terminal, build its app bundle once from the
-`OriginRust` folder:
+To start the Sheaf you built from your own copy like any other app, without a terminal, build its app
+bundle once from the `OriginRust` folder (this replaces a `Sheaf.app` made by the
+[installer](#install), which stops updating itself until you run the installer again):
 
 ```sh
 tools/make-macos-app.sh --install

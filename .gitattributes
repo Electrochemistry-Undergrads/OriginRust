@@ -3,3 +3,7 @@
 *.pdf binary
 *.ttf binary
 *.zip binary
+# Installer scripts: Unix scripts must keep LF, Windows batch files CRLF, also in ZIP downloads.
+*.sh text eol=lf
+*.command text eol=lf
+*.cmd text eol=crlf

@@ -103,14 +103,50 @@ fn denoise_boundary_signals_agree_in_the_interior() {
 }
 
 #[test]
-fn smooth_128_periodic_matches_origin() {
+fn smooth_periodic_matches_origin() {
     let mut checked = 0;
-    for c in data::SMOOTH.iter().filter(|c| c.n == 128 && c.ext == "periodic") {
-        let y = wavelet::smooth(data::NOISY128, wave(c.wavelet), ext_name(c.ext), c.cutoff).unwrap();
-        close(&y, c.out, TOL, &format!("{} cutoff {}", c.wavelet, c.cutoff));
+    for c in data::SMOOTH.iter().filter(|c| c.ext == "periodic") {
+        let y = wavelet::smooth(&data::NOISY128[..c.n], wave(c.wavelet), Extension::Periodic, c.cutoff).unwrap();
+        close(&y, c.out, TOL, &format!("{} length {} cutoff {}", c.wavelet, c.n, c.cutoff));
         checked += 1;
     }
-    assert!(checked >= 20, "{checked}");
+    assert_eq!(checked, 25);
+}
+
+#[test]
+fn periodic_smooth_padding_and_cutoff_floor_match_origin() {
+    // Origin 2016 DB2 output at 0, 1, n/2, n-2 and n-1. Full runs are described in spec 19.5.
+    let cases = [
+        (6, 0.0, [0.8883247914688279, 1.5159595660010796, 1.4803789731905104, 0.8324958259674798, 0.38019963466018236]),
+        (
+            255,
+            90.0,
+            [0.38685977384365167, 0.358850516387145, 0.6083218691619013, 0.4846868400191841, 0.44579442266290725],
+        ),
+        (256, 1.0, [1.0, 1.3937164205110162, 0.7855894909546375, -0.4127859450692471, -0.21265899485921852]),
+        (
+            600,
+            92.0,
+            [0.7644129028855461, 0.855319538074331, -0.5281121513887057, 0.3504074320013789, 0.33612747247040975],
+        ),
+        (
+            1024,
+            100.0,
+            [0.7490158632341903, 0.7456624909609538, 0.4768119227173008, 0.7557513038625105, 0.752352667816848],
+        ),
+    ];
+    for (n, cutoff, expected) in cases {
+        let x: Vec<f64> = (0..n)
+            .map(|i| {
+                let i = i as f64;
+                (i * 0.157).cos() + 0.6 * (i * 0.741).sin() + 0.001 * i
+            })
+            .collect();
+        let y = wavelet::smooth(&x, Wavelet::Db(2), Extension::Periodic, cutoff).unwrap();
+        assert_eq!(y.len(), n);
+        let samples = [y[0], y[1], y[n / 2], y[n - 2], y[n - 1]];
+        close(&samples, &expected, TOL, &format!("DB2 length {n} cutoff {cutoff}"));
+    }
 }
 
 #[test]

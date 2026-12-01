@@ -380,6 +380,12 @@ Line samples accept `\l(n,LineWidth:points)`, `\l(n,LineWidth:pPercent)` and
 the plot retains its saved style. Graphing 6.4 records the current OriginLab
 examples, the Origin 2016 probes and Sheaf's spacing rule.
 
+Line+Symbol legend samples accept `style:s` for a single marker, `style:l`
+for the line, and `style:sls` for a line joining two markers. The selected
+components share the ordinary sample's layout and use any applicable size
+overrides. Text Color Follows Plot uses the stroke color for line-only samples.
+Graphing 6.4 records the current OriginLab examples and Sheaf's placement rules.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

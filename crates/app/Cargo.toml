@@ -24,6 +24,17 @@ egui_extras = "0.33"
 rfd = "0.15"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# T526-linux: on Linux winit needs a display protocol; these features add X11 and Wayland there only (Cargo merges
+# them with the features above), so the macOS and Windows feature sets stay as they are. rfd's default Linux backend
+# is the XDG desktop portal (pure Rust), falling back to `zenity`; no GTK development package is needed
+# (docs/tasks/T526-linux-desktop-app.md).
+eframe = { version = "0.33", default-features = false, features = ["x11", "wayland"] }
+# The two winit defaults eframe's own default features would add: load libwayland-client when the app starts instead
+# of linking it at build time (as X11's libraries already are), and draw the window's title bar on Wayland
+# compositors that leave it to the app (GNOME). Same winit as eframe's (0.30).
+winit = { version = "0.30", default-features = false, features = ["wayland-dlopen", "wayland-csd-adwaita"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString", "NSObject"] }

@@ -688,6 +688,27 @@ warning is not a cell, so labels and warnings come from (a) only.
   above 260 is not measured; Sheaf refuses more than 1000 levels per variable or 250000 cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
   of `--` (c11, c12 of (a)). Sheaf does the same (adjusted residual NaN).
+- Frequency column (Origin's `freq`; Sheaf: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
+  Frequencies list): each row counts with its weight. c14 of (a): weights 12, 5, 3, 9 give 12 5 / 3 9, N 29, Pearson
+  5.85483, likelihood ratio 6.07489, continuity correction 4.17146. c15: weights are rounded (2.5 counts 3), a zero
+  weight gives a 0 cell and a negative weight is kept as a negative count (level c: Count -1, Row % 100, Column % -50,
+  Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
+  with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
+  weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
+  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Sheaf's own choices (not
+  measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
+  Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
+  less is refused like an empty margin.
+- Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
+  the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
+  Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
+  column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
+  left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
+  with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers with full
+  margins (df = those layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
+  table larger than 2 x 2 gets a note instead. Checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
+  0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
+  Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
 **The result sheet** keeps Sheaf's structure (counts block, one row per cell, Statistic/Value pairs) and takes
 Origin's names. Per cell: Count, Expected (`row total * column total / N`), Row %, Column %, Total % (the
@@ -761,8 +782,10 @@ Cross tabulation:
 - The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
-- Not built: the frequency column (weights, rounded to integers, negative kept, NaN as 0; measured in c14..c16 of (a)),
-  the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable
+- The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
+- Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Sheaf's is the
+  textbook 2 x 2 x K analysis above).
+- Not built: the mosaic plot, Origin's report-tree layout (the three notes about unavailable
   tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
 
@@ -2960,13 +2983,17 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
 - Per group: N, mean and sample SD of the ratio, mean, SD and SEM (`SD / sqrt(N)`) of the fold change, its t interval
   with `N - 1` degrees of freedom and Welch's two-sided t test of the group's fold changes against the control's
   (empty for the control).
+- **Across the groups** (T593): the one-way ANOVA of the lanes' fold changes (F on `k - 1` and `N - k` degrees of
+  freedom, in a note) and Dunnett's many-to-one test of each group against the control with the pooled variance
+  (`t = (mean - mean_c) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the `k - 1` comparisons; Prob (Dunnett),
+  empty for the control). scipy's `f_oneway` and `dunnett` agree (Dunnett to its quasi-Monte Carlo accuracy).
 - The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
-normalization and one-way ANOVA with post hoc tests across the groups are not built.
+normalization and post hoc tests other than Dunnett's (Tukey) are not built.
 
 ## 5 Where results go (ADR 0005)
 

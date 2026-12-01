@@ -975,7 +975,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Crosstab { target, no_row_percent, no_column_percent, no_total_percent, no_expected, alpha } => {
+        AnalyzeTool::Crosstab {
+            target,
+            no_row_percent,
+            no_column_percent,
+            no_total_percent,
+            no_expected,
+            alpha,
+            layer,
+        } => {
             no_x_range(&target, "the cross tabulation")?;
             (
                 target,
@@ -985,6 +993,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     total_percent: !no_total_percent,
                     expected: !no_expected,
                     alpha,
+                    layer,
                 })),
             )
         }

@@ -14,10 +14,12 @@ use statrs::function::gamma::ln_gamma;
 /// column level `j`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Crosstab {
-    pub counts: Vec<Vec<usize>>,
-    pub row_totals: Vec<usize>,
-    pub col_totals: Vec<usize>,
-    pub total: usize,
+    /// Counts of cases, or sums of the (rounded) weights of a frequency column, which may be negative as in
+    /// Origin ([`Crosstab::weighted`]).
+    pub counts: Vec<Vec<i64>>,
+    pub row_totals: Vec<i64>,
+    pub col_totals: Vec<i64>,
+    pub total: i64,
     /// Counts expected if the two variables were independent: `row total * column total / total`.
     pub expected: Vec<Vec<f64>>,
 }
@@ -37,7 +39,9 @@ impl std::fmt::Display for CrosstabError {
         match self {
             CrosstabError::TooSmall => write!(f, "a cross tabulation needs at least one level in each variable"),
             CrosstabError::Ragged => write!(f, "the rows of the table have different lengths"),
-            CrosstabError::EmptyMargin => write!(f, "a row or a column of the table has no counts"),
+            CrosstabError::EmptyMargin => {
+                write!(f, "a row or a column of the table has no counts (or its weights add up to 0)")
+            }
         }
     }
 }
@@ -106,6 +110,15 @@ fn z_two_sided(alpha: f64) -> f64 {
 
 impl Crosstab {
     pub fn new(counts: Vec<Vec<usize>>) -> Result<Crosstab, CrosstabError> {
+        Crosstab::weighted(
+            counts.into_iter().map(|r| r.into_iter().map(|c| i64::try_from(c).unwrap_or(i64::MAX)).collect()).collect(),
+        )
+    }
+
+    /// A table whose cells are sums of weights (Origin's frequency column, rounded to integers). A negative cell
+    /// is kept, as Origin keeps it: the percentages, expected counts and chi-square statistics are computed from
+    /// it as from any count (Origin 2016, c15: Pearson -4.57143 with p 1); Fisher's test is not made.
+    pub fn weighted(counts: Vec<Vec<i64>>) -> Result<Crosstab, CrosstabError> {
         let (nr, nc) = (counts.len(), counts.first().map_or(0, Vec::len));
         if nr < 1 || nc < 1 {
             return Err(CrosstabError::TooSmall);
@@ -113,12 +126,12 @@ impl Crosstab {
         if counts.iter().any(|r| r.len() != nc) {
             return Err(CrosstabError::Ragged);
         }
-        let row_totals: Vec<usize> = counts.iter().map(|r| r.iter().sum()).collect();
-        let col_totals: Vec<usize> = (0..nc).map(|j| counts.iter().map(|r| r[j]).sum()).collect();
-        if row_totals.contains(&0) || col_totals.contains(&0) {
+        let row_totals: Vec<i64> = counts.iter().map(|r| r.iter().fold(0i64, |a, c| a.saturating_add(*c))).collect();
+        let col_totals: Vec<i64> = (0..nc).map(|j| counts.iter().fold(0i64, |a, r| a.saturating_add(r[j]))).collect();
+        let total: i64 = row_totals.iter().fold(0i64, |a, c| a.saturating_add(*c));
+        if row_totals.contains(&0) || col_totals.contains(&0) || total <= 0 {
             return Err(CrosstabError::EmptyMargin);
         }
-        let total: usize = row_totals.iter().sum();
         let expected = row_totals
             .iter()
             .map(|&r| col_totals.iter().map(|&c| r as f64 * c as f64 / total as f64).collect())
@@ -362,10 +375,12 @@ impl Crosstab {
         if self.rows() != 2 || self.cols() != 2 {
             return None;
         }
-        let (a, b, c, d) = (self.counts[0][0], self.counts[0][1], self.counts[1][0], self.counts[1][1]);
+        let cell = |i: usize, j: usize| usize::try_from(self.counts[i][j]).ok();
+        // A negative cell (a negative weight) has no hypergeometric distribution.
+        let (a, b, c, d) = (cell(0, 0)?, cell(0, 1)?, cell(1, 0)?, cell(1, 1)?);
         let odds_ratio = if b > 0 && c > 0 { (a as f64 * d as f64) / (b as f64 * c as f64) } else { f64::INFINITY };
         // X = the count in the first cell, hypergeometric with these margins.
-        let (n, row1, col1) = (self.total, a + b, a + c);
+        let (n, row1, col1) = (a + b + c + d, a + b, a + c);
         let lo = col1.saturating_sub(n - row1);
         let hi = row1.min(col1);
         let ln_choose =
@@ -382,9 +397,138 @@ impl Crosstab {
     }
 }
 
+/// The Cochran-Mantel-Haenszel analysis of a 2 x 2 table in each of K layers (strata): the test of no
+/// association given the layer, the Mantel-Haenszel common odds ratio with Robins-Breslow-Greenland limits, and
+/// Breslow-Day's test that the odds ratio is the same in every layer. Textbook definitions (Agresti, Categorical
+/// Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
+/// `mantelhaen.test` example and numpy, not against Origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cmh {
+    /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1 (R's default; `correct = TRUE`).
+    pub corrected: ChiSquareTest,
+    /// The same without the continuity correction.
+    pub uncorrected: ChiSquareTest,
+    /// `sum(a d / n) / sum(b c / n)`.
+    pub odds_ratio: f64,
+    /// Robins-Breslow-Greenland limits at `1 - alpha` (NaN where the estimate is 0 or infinite).
+    pub odds_ratio_limits: (f64, f64),
+    /// Breslow-Day's homogeneity test over the layers whose margins are all positive, df = those layers - 1;
+    /// `None` with fewer than two such layers or no finite positive common odds ratio.
+    pub breslow_day: Option<ChiSquareTest>,
+}
+
+/// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, or
+/// when no layer of at least two cases has a variance (no information about the association).
+pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
+    if strata.iter().flatten().flatten().any(|c| !c.is_finite() || *c < 0.0) {
+        return None;
+    }
+    let (mut sum_a, mut sum_e, mut sum_v) = (0.0, 0.0, 0.0);
+    let (mut r, mut s, mut pr, mut ps_qr, mut qs) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for t in strata {
+        let ([a, b], [c, d]) = (t[0], t[1]);
+        let n = a + b + c + d;
+        if n < 2.0 {
+            continue;
+        }
+        let (n1, n2, m1, m2) = (a + b, c + d, a + c, b + d);
+        sum_a += a;
+        sum_e += n1 * m1 / n;
+        sum_v += n1 * n2 * m1 * m2 / (n * n * (n - 1.0));
+        let (rk, sk, p, q) = (a * d / n, b * c / n, (a + d) / n, (b + c) / n);
+        r += rk;
+        s += sk;
+        pr += p * rk;
+        ps_qr += p * sk + q * rk;
+        qs += q * sk;
+    }
+    if sum_v <= 0.0 {
+        return None;
+    }
+    let diff = (sum_a - sum_e).abs();
+    let x_c = (diff - 0.5).max(0.0).powi(2) / sum_v;
+    let x_u = diff * diff / sum_v;
+    let odds_ratio = r / s;
+    let odds_ratio_limits = if odds_ratio > 0.0 && odds_ratio.is_finite() {
+        let var = pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s);
+        let half = z_two_sided(alpha) * var.sqrt();
+        (odds_ratio * (-half).exp(), odds_ratio * half.exp())
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let breslow_day = (odds_ratio > 0.0 && odds_ratio.is_finite()).then(|| breslow_day(strata, odds_ratio)).flatten();
+    Some(Cmh {
+        corrected: ChiSquareTest { statistic: x_c, df: 1.0, p: chi_square_sf(x_c, 1.0) },
+        uncorrected: ChiSquareTest { statistic: x_u, df: 1.0, p: chi_square_sf(x_u, 1.0) },
+        odds_ratio,
+        odds_ratio_limits,
+        breslow_day,
+    })
+}
+
+/// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
+/// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
+/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out.
+fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<ChiSquareTest> {
+    let (mut x, mut layers) = (0.0, 0usize);
+    for t in strata {
+        let ([a, b], [c, d]) = (t[0], t[1]);
+        let (n1, n2, m1, m2) = (a + b, c + d, a + c, b + d);
+        if n1 <= 0.0 || n2 <= 0.0 || m1 <= 0.0 || m2 <= 0.0 {
+            continue;
+        }
+        let (mut lo, mut hi) = ((m1 - n2).max(0.0), n1.min(m1));
+        let f = |e: f64| e * (n2 - m1 + e) - psi * (n1 - e) * (m1 - e);
+        // f rises from <= 0 at lo to >= 0 at hi; bisection to the end of f64's precision.
+        for _ in 0..200 {
+            let mid = 0.5 * (lo + hi);
+            if mid <= lo || mid >= hi {
+                break;
+            }
+            if f(mid) < 0.0 { lo = mid } else { hi = mid }
+        }
+        let e = 0.5 * (lo + hi);
+        let var = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (m1 - e) + 1.0 / (n2 - m1 + e));
+        if var > 0.0 && var.is_finite() {
+            x += (a - e).powi(2) / var;
+            layers += 1;
+        }
+    }
+    (layers >= 2).then(|| {
+        let df = (layers - 1) as f64;
+        ChiSquareTest { statistic: x, df, p: chi_square_sf(x, df) }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cmh_matches_r_mantelhaen_test_on_the_penicillin_rabbits() {
+        // R's `mantelhaen.test(Rabbits)` (datasets help page): Mantel-Haenszel X-squared 3.9286, p 0.04747,
+        // common odds ratio 7, 95 % limits 1.026713 and 47.725133; without the correction 5.6571 (numpy, the
+        // same formulas). Breslow-Day over the three layers with full margins: 8.627331762365145, df 2 (numpy,
+        // re-workspace/scratch/stats-origin/cmh/cmh_ref.py).
+        let rabbits = [
+            [[0.0, 6.0], [0.0, 5.0]],
+            [[3.0, 3.0], [0.0, 6.0]],
+            [[6.0, 0.0], [2.0, 4.0]],
+            [[5.0, 1.0], [6.0, 0.0]],
+            [[2.0, 0.0], [5.0, 0.0]],
+        ];
+        let c = cmh(&rabbits, 0.05).unwrap();
+        assert!((c.corrected.statistic - 3.928571428571429).abs() < 1e-12);
+        assert!((c.corrected.p - 0.047472255142918154).abs() < 1e-12);
+        assert!((c.uncorrected.statistic - 5.6571428571428575).abs() < 1e-12);
+        assert!((c.odds_ratio - 7.0).abs() < 1e-12);
+        assert!((c.odds_ratio_limits.0 - 1.026713).abs() < 1e-6 && (c.odds_ratio_limits.1 - 47.725133).abs() < 1e-6);
+        let bd = c.breslow_day.unwrap();
+        assert!((bd.statistic - 8.627331762365145).abs() < 1e-9 && bd.df == 2.0);
+        // Negative counts or no layer with a variance: nothing to report.
+        assert!(cmh(&[[[1.0, -1.0], [2.0, 3.0]]], 0.05).is_none());
+        assert!(cmh(&[[[0.0, 6.0], [0.0, 5.0]]], 0.05).is_none());
+    }
 
     #[test]
     fn two_by_two_textbook_numbers() {

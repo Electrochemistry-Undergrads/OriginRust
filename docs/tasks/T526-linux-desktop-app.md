@@ -1,8 +1,9 @@
 # T526: Build and run the desktop app on Linux
 
-**Status:** open (added 2026-11-30). The CLI, MCP server and library crates already build and pass their tests on
-Linux (CI runs on `ubuntu-latest`), but the desktop app (`sheaf-app`) is only supported on macOS and Windows and is
-left out of CI.
+**Status:** partly done 2026-11-30 (Claude Windows "claude:3", claim name T526-linux). The app's Linux-only
+dependency features and a Linux CI job are in, and the app type-checks and passes strict Clippy for
+`x86_64-unknown-linux-gnu`, but **nothing has been built, linked or run on Linux**: this computer has no Linux, WSL or
+Docker. Do not list Linux as supported (README badge) until someone has run it. See "Progress" below.
 **Size:** M.
 
 ## Goal
@@ -19,7 +20,9 @@ None: Origin has no Linux build. This is a platform task, not a parity task.
 
 - `crates/app/Cargo.toml`: `eframe` is pulled in with `default-features = false` and only `glow`, `default_fonts`
   and `accesskit`. On Linux, winit needs eframe's `x11` and/or `wayland` feature, so the app probably does not
-  compile there now (read from the manifest, not yet tried). `rfd` 0.15 uses GTK3 by default on Linux.
+  compile there now (read from the manifest, not yet tried). `rfd` 0.15's default Linux backend is the XDG
+  desktop portal (pure Rust, `ashpd`), falling back to `zenity`; GTK3 is only its optional `gtk3` feature
+  (corrected 2026-11-30).
 - `crates/app/src/main.rs`: `#[cfg(target_os = "macos")]` startup code and the window/taskbar icon.
 - `crates/app/src/app.rs`: the print entry points (`#[cfg(windows)]` metafile printing, `#[cfg(target_os = "macos")]`
   PDFKit panel); everything else falls back to `winprint.rs`, which sends a PDF to `lp`.
@@ -58,3 +61,46 @@ None: Origin has no Linux build. This is a platform task, not a parity task.
 - Don't change the macOS or Windows `eframe` features or printing paths.
 - Don't add a Linux app bundle (AppImage, Flatpak, .deb) in this task; that is a separate packaging task.
 - Don't claim Wayland or X11 works without running it on that session type.
+
+## Progress (2026-11-30, claude:3)
+
+Done on Windows, without a Linux system:
+
+- `crates/app/Cargo.toml`: a `[target.'cfg(target_os = "linux")'.dependencies]` entry turns on eframe's `x11` and
+  `wayland` features, and a Linux-only `winit` entry turns on `wayland-dlopen` (libwayland-client is loaded at start,
+  as eframe's defaults do; without it the build links libwayland-client and needs its development package) and
+  `wayland-csd-adwaita` (the window title bar on compositors that leave it to the app, such as GNOME on Wayland).
+  `cargo tree` for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` lists the same packages with the same features
+  as before (1192 and 1348 lines, no difference), so the Windows and macOS builds are unchanged. `Cargo.lock` gains
+  the Linux-only packages (wayland, x11rb, ashpd/zbus, sctk-adwaita, ...); no existing version changed.
+- `crates/app/src/winprint.rs`: when `lp` is missing (no CUPS), File > Print says so and suggests exporting a PDF
+  instead of "lp could not be started: No such file or directory".
+- `.github/workflows/ci.yml`: a new `app-linux` job on `ubuntu-latest` runs `cargo clippy -p sheaf-app --all-targets
+  -- -D warnings` and `cargo build -p sheaf-app`, then `cargo test -p sheaf-app` with `continue-on-error` until the
+  UI tests have been seen to pass there. It first runs after the lead's next push.
+- `tools/linux-check/check.sh` (Git Bash): `cargo clippy -p sheaf-app --all-targets --target x86_64-unknown-linux-gnu
+  -- -D warnings` from Windows, with stand-ins for the C compiler, archiver and pkg-config that some build scripts
+  call (psm through stacker; cargo check never links). It passes. Needs `rustup target add x86_64-unknown-linux-gnu`.
+
+Checked by reading the code (not run): the platform code already has Linux paths. Printing (sheets, graphs, layout
+pages) goes to `lp` as a PDF (`#[cfg(not(windows))]`); Copy Page puts only the bitmap on the clipboard; the private
+worksheet clipboard form is Windows-only and other platforms paste the lossless text; recovery, settings, recent
+files and themes use `$XDG_DATA_HOME`/`$XDG_CONFIG_HOME` (tested in `sheaf-io` on the Linux CI runner); the build
+script embeds the icon only for Windows; `with_app_id("sheaf")` is set for Wayland.
+
+**Not verified** (needs a Linux desktop):
+
+- That `sheaf-app` links and opens a window under X11 and under Wayland (and that the GNOME title bar appears).
+- That the CI job's build needs no extra packages (worked out from the dependencies: X11, Wayland, EGL/GLX and
+  xkbcommon are all loaded at run time) and that the UI tests pass headless there.
+- File dialogs: they need a running xdg-desktop-portal with a backend (GNOME, KDE or GTK portal) or `zenity`;
+  without either, rfd returns no file and nothing happens (no message).
+- Clipboard copy/paste of cells and Copy Page (arboard on X11, smithay-clipboard on Wayland).
+- Printing through `lp`, image/PDF export, opening a CSV and an `.opj`.
+- The window icon: X11 takes it from the app; on Wayland it comes from a `.desktop` file named `sheaf.desktop`
+  (the app id is `sheaf`), which the owner's installer writes (`installer/install.sh`, `setup_linux_menu`).
+
+Run-time packages a Linux desktop will most likely need (unverified list): an OpenGL 2+ driver (Mesa) with EGL or
+GLX, libxkbcommon, libwayland-client or libX11/libXcursor/libXi/libXrandr, xdg-desktop-portal (or zenity) for file
+dialogs, and CUPS (`lp`) for printing.
+

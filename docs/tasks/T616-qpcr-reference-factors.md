@@ -9,7 +9,7 @@ well's Ct weighted by `ln E_j`. Not measured in Origin.
 
 ## Left
 
-- Reference-gene stability (geNorm M, NormFinder); an error on each efficiency carried into the interval.
+- NormFinder; an error on each efficiency carried into the interval. (geNorm M: T617.)
 
 ## Tests
 

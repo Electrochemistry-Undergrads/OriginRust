@@ -574,6 +574,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports") |
 | [T584](T584-western-blot.md) | Western blot quantification: bands over a loading control, fold change against a control group | S | done 2026-11-30 (statistics 54) |
 | [T593](T593-western-anova.md) | Western blot: one-way ANOVA and Dunnett's test against the control | S | done 2026-11-30 (statistics 54) |
+| [T617](T617-qpcr-genorm.md) | qPCR: geNorm stability M of the reference genes | S | done 2026-12-01 (statistics 50) |
 | [T616](T616-qpcr-reference-factors.md) | qPCR: one amplification factor per reference gene | S | done 2026-12-01 (statistics 50) |
 | [T585](T585-qpcr-reference-genes.md) | qPCR with several reference genes (geometric mean) | S | done 2026-11-30 (statistics 50) |
 | T592 | Import PDF Tables: several tables per page (split at wide line gaps, a sheet each, titles kept with their table) | XS | done 2026-11-30 (import-pdf.md; no brief file) |

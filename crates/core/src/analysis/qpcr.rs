@@ -10,6 +10,10 @@
 //! geometric mean of `E_j^(dCt_j)` (Pfaffl's ratio with several references, Hellemans et al. 2007). That is one
 //! reference with the geometric-mean factor `exp(mean ln E_j)` and the well's Ct weighted by `ln E_j`
 //! (`sum ln E_j Ct_j / sum ln E_j`), which is what goes to `sheaf_calc::qpcr`; equal factors give the plain mean.
+//!
+//! **Reference-gene stability** (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al.
+//! 2002) is the mean, over the other genes, of the sample SD across the wells of the pairwise log2 quantity ratio
+//! `log2(Q_j / Q_k) = Ct_k log2 E_k - Ct_j log2 E_j` (wells with every reference Ct; lower M is steadier).
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
@@ -143,12 +147,19 @@ pub(super) fn run(
     }
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let (mut groups, mut t, mut r) = (Vec::new(), Vec::new(), Vec::new());
+    // T617: each used well's reference Ct, for geNorm M.
+    let mut ref_wells: Vec<Vec<f64>> = Vec::new();
     for row in first..=last {
         let Some(g) = group_cell(gc, row) else { continue };
         groups.push(g);
         t.push(ts.get(row).copied().unwrap_or(f64::NAN));
         r.push(rs.get(row).copied().unwrap_or(f64::NAN));
+        let v: Vec<f64> = refs.iter().map(|c| c.get(row).copied().unwrap_or(f64::NAN)).collect();
+        if v.iter().all(|x| x.is_finite()) {
+            ref_wells.push(v);
+        }
     }
+    let genorm = genorm_m(&ref_wells, &factors);
     let control = if spec.control.trim().is_empty() {
         groups.first().cloned().ok_or_else(|| AnalysisError::Empty(gc.short_name.clone()))?
     } else {
@@ -232,6 +243,12 @@ pub(super) fn run(
             num(g.p)
         ));
     }
+    if let Some(m) = &genorm {
+        notes.push(format!(
+            "geNorm stability M of the reference genes (lower is steadier): {}.",
+            ref_names.iter().zip(m).map(|(n, v)| format!("{n} {}", num(*v))).collect::<Vec<_>>().join(", ")
+        ));
+    }
     let names: Vec<String> = res.iter().map(|(n, _)| n.clone()).collect();
     let mut sheet_cols = vec![label_column("Group", names.clone())];
     for (i, h) in table.headers.iter().enumerate() {
@@ -258,7 +275,27 @@ pub(super) fn run(
         look: Default::default(),
     });
     sheet_cols.extend(on_sheet);
+    // T617: the reference genes and their geNorm M, after the plotted columns.
+    if let Some(m) = genorm {
+        sheet_cols.push(label_column("Reference gene", ref_names.clone()));
+        sheet_cols.push(column_of("geNorm M", Designation::Y, m));
+    }
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+}
+
+/// geNorm M of each reference gene (T617): the mean, over the other genes, of the sample SD across `wells` of
+/// `log2(Q_j / Q_k) = Ct_k log2 E_k - Ct_j log2 E_j`. `None` with fewer than two genes or two wells.
+fn genorm_m(wells: &[Vec<f64>], factors: &[f64]) -> Option<Vec<f64>> {
+    let k = factors.len();
+    if k < 2 || wells.len() < 2 {
+        return None;
+    }
+    let sd = |j: usize, i: usize| {
+        let v: Vec<f64> = wells.iter().map(|w| w[i] * factors[i].log2() - w[j] * factors[j].log2()).collect();
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0)).sqrt()
+    };
+    Some((0..k).map(|j| (0..k).filter(|i| *i != j).map(|i| sd(j, i)).sum::<f64>() / (k as f64 - 1.0)).collect())
 }
 
 const QPCR_COLUMNS: &str = "qPCR quantification takes the group, the target Ct and one or more reference Ct columns";
@@ -340,6 +377,12 @@ pub(super) fn run_curve(
 mod tests {
     use super::*;
 
+    /// The geNorm M column of a qPCR result sheet (T617).
+    fn genorm_column(p: &Project, out: &Report) -> Vec<f64> {
+        let sheet = &p.workbook(out.book).unwrap().sheets[out.new_sheet.unwrap()];
+        sheet.columns.iter().find(|c| c.long_name == "geNorm M").unwrap().numeric().unwrap().to_vec()
+    }
+
     #[test]
     fn groups_against_the_control_and_a_standard_curve() {
         let mut p = Project::new();
@@ -395,6 +438,10 @@ mod tests {
         assert!((row[2] - 19.5).abs() < 1e-12 && (row[5] + 2.5).abs() < 1e-12, "{row:?}");
         assert!((row[7] - 2f64.powf(2.5)).abs() < 1e-12);
         assert!(out.notes.iter().any(|n| n.contains("geometric mean of 2 genes")), "{:?}", out.notes);
+        // T617: at factor 2 the pairwise log2 ratios are the Ct differences -2, -1.8, -2.2, -3, -3, -3 (SD
+        // sqrt(0.316)).
+        let m = genorm_column(&p, &out);
+        assert!((m[0] - 0.316f64.sqrt()).abs() < 1e-12, "{m:?}");
         let short = Request { columns: vec![g, t], rows: RowRange::All, tool: Tool::Qpcr(Default::default()) };
         assert!(p.analyze(&short).is_err());
         // T616: one factor per gene (1.9 and 2.1). Pfaffl with two references: 2^(25 - 23) over the geometric mean
@@ -405,6 +452,14 @@ mod tests {
         let ratio = out.table.as_ref().unwrap().rows[1].1[7];
         assert!((ratio - 4.0 * 2.1f64.sqrt()).abs() < 1e-12, "{ratio}");
         assert!(out.notes.iter().any(|n| n.contains("amplification factors 1.9, 2.1")), "{:?}", out.notes);
+        // T617: geNorm M of two genes is the SD of log2(Q_actin / Q_gapdh) = Ct_gapdh log2 2.1 - Ct_actin log2 1.9.
+        let (a, b) = ([18.0, 18.1, 17.9, 18.0, 18.0, 18.0], [20.0, 19.9, 20.1, 21.0, 21.0, 21.0]);
+        let v: Vec<f64> = a.iter().zip(b).map(|(x, y): (&f64, f64)| y * 2.1f64.log2() - x * 1.9f64.log2()).collect();
+        let mean = v.iter().sum::<f64>() / 6.0;
+        let expected = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / 5.0).sqrt();
+        let m = genorm_column(&p, &out);
+        assert!(m.len() == 2 && (m[0] - expected).abs() < 1e-12 && (m[1] - expected).abs() < 1e-12, "{m:?}");
+        assert!(out.notes.iter().any(|n| n.starts_with("geNorm stability M")), "{:?}", out.notes);
         for bad in [vec![2.0], vec![2.0, 3.5]] {
             let spec = QpcrSpec { e_references: bad, ..Default::default() };
             assert!(

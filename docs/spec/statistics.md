@@ -2828,7 +2828,10 @@ qPCR Standard Curve...:
   (T616: `Per reference gene` in the window, `--e-references 1.95,2.02`): the reference quantity is the geometric
   mean of `E_j^(dCt_j)` (Pfaffl with several references, Hellemans et al. 2007), computed as one reference with the
   geometric-mean factor `exp(mean ln E_j)` and each well's Ct weighted by `ln E_j`; the note lists the factors. The
-  count must match the reference columns and each factor lies between 1 and 3.
+  count must match the reference columns and each factor lies between 1 and 3. **Reference-gene stability**
+  (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al. 2002) is the mean, over the
+  other genes, of the sample SD across the wells (those with every reference Ct) of `log2(Q_j / Q_k) = Ct_k log2 E_k -
+  Ct_j log2 E_j`; a note lists them and the sheet ends with Reference gene and geNorm M columns (lower is steadier).
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.

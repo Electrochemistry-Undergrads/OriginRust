@@ -1749,10 +1749,15 @@ cutoff 1 zeroes four. The archived 64- and 100-point cases now match to `1e-12`,
 128-point cases. The acceptance test also checks fresh output at five sample positions for
 lengths 6, 255, 256, 600 and 1024.
 
-**Zero-padded mode.** The current depth is `floor(log2(n))` and the cutoff count is
-`floor(cutoff / 100 * N)`. The 128-point DB2 cases give depth 7 and `N = 140`.
-Origin zeros three coefficients at cutoff 0, 70 at cutoff 50 and 140 at cutoff 100.
-The 100-point DB2 case at cutoff 50 zeros 51 coefficients in Origin, compared with 56 in Sheaf.
+**Zero-padded mode.** The same padding and cutoff floor match the six archived
+Origin 2016 DB2 cases at lengths 100 and 128 and cutoffs 0, 50 and 100 to `1e-12`.
+The depth is `min(7, floor(log2(n)))`. The seven-level limit follows Origin's
+documented smoothing algorithm. With 100 input points, the 128-point working signal has
+six levels and 137 details. At cutoff 50, zeroing 68 details produces the measured
+result with the finest-level details cleared. The 128-point cases give seven
+levels and 140 details, with three zeroed at cutoff 0, 70 at cutoff 50 and 140
+at cutoff 100. Sheaf now matches all six complete outputs. Additional Zero-padded
+wavelets and lengths need reference checks.
 
 ### 19.6 Continuous Wavelet (`cwt`)
 
@@ -1816,7 +1821,8 @@ The comment spelling for Haar in Decompose, what `Recalculate` does for these fi
 lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
-rules of 19.4 (boundary samples and `sqtwolog`) and the zero-padded cutoff differences in 19.5.
+rules of 19.4 (boundary samples and `sqtwolog`) and additional Zero-padded Smooth
+wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

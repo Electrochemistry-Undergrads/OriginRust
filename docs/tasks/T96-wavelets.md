@@ -14,8 +14,9 @@ differ, and periodic Denoise can refuse odd intermediate lengths.
 inputs fit padding in 128-point blocks, depth selected from the original length
 up to six levels, and a minimum cutoff count equal to the final approximation
 length. Sheaf applies that rule for Periodic Smooth and returns the original
-sample count. Analysis Tools 19.5 records the measurements and the remaining
-Zero-padded Smooth difference.
+sample count. Zero-padded Smooth uses the same padding and cutoff floor, matching
+all six archived DB2 cases at lengths 100 and 128. Analysis Tools 19.5 records
+the measurements and the remaining reference coverage.
 **Size:** L. **Spec:** `docs/spec/analysis-tools.md` section 19 (19.1 wavelets, 19.2 `dwt`, 19.3 `idwt`, 19.4 `wtdenoise`,
 19.5 `wtsmooth`, 19.6 `cwt`, 19.7 windows, 19.8 not measured).
 **Inventory:** Analysis > Signal Processing > Wavelet: Decompose... · Reconstruction... · Denoise... · Smooth... · Continuous
@@ -80,8 +81,9 @@ when it matches the spec:
    the odd-length refusal, perfect reconstruction for all 21 wavelets. Tool, windows and menu items for Decompose and
    Reconstruction; output columns named as in 19.2 and 19.3.
 2. Smooth: apply tail zeroing and the measured periodic rule in 19.5. Check the archived
-   periodic fixtures and the new 4–1024-sample measurements. Zero-padded cutoff differences
-   remain open.
+   periodic fixtures and the new 4–1024-sample measurements. Zero-padded DB2 fixtures
+   at lengths 100 and 128 now match. Reference checks for other Zero-padded wavelets
+   and lengths remain open.
 3. Denoise: custom threshold as in 19.4 (test: the `denoise` block, 1e-12, all samples except the boundary cases); `sqtwolog` from
    the bracket table (a test that the kept/dropped sets of the bracket signals are reproduced); the level limits and the Haar
    zero-padded refusal as measured. Try to find the boundary rule from `denoise_boundary` (the model is exact in the interior; the

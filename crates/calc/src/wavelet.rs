@@ -503,9 +503,9 @@ pub fn denoise(
 /// Wavelet smoothing as Origin's `wtsmooth`: zero the finest detail coefficients, starting with
 /// the last coefficient at each level, then rebuild the signal.
 ///
-/// Periodic smoothing pads to a multiple of 128, selects up to six levels from the input length,
-/// and zeros at least as many details as there are final approximation coefficients. See spec
-/// 19.5 for the Origin 2016 measurements and the remaining zero-padded differences.
+/// Both modes pad to a multiple of 128 and zero at least as many details as there are final
+/// approximation coefficients. The depth follows the input length, capped at six levels for
+/// Periodic and seven for Zero-padded. See spec 19.5 for the Origin measurements.
 pub fn smooth(x: &[f64], wavelet: Wavelet, ext: Extension, cutoff: f64) -> Result<Vec<f64>, WaveletError> {
     let n = x.len();
     if n >= 2 && ext == Extension::ZeroPadded && wavelet == Wavelet::Haar && n.is_power_of_two() {
@@ -515,18 +515,14 @@ pub fn smooth(x: &[f64], wavelet: Wavelet, ext: Extension, cutoff: f64) -> Resul
     if depth == 0 {
         return Err(WaveletError::TooFewPoints);
     }
-    let (depth, padded_len) = match ext {
-        Extension::Periodic => (depth.min(6), n.div_ceil(128) * 128),
-        Extension::ZeroPadded => (depth, n),
-    };
+    let depth = depth.min(match ext {
+        Extension::Periodic => 6,
+        Extension::ZeroPadded => 7,
+    });
+    let padded_len = n.div_ceil(128) * 128;
     let mut d = decompose_with_padding(x, wavelet, ext, depth, padded_len)?;
     let total: usize = d.details.iter().map(Vec::len).sum();
-    let mut k = (cutoff.clamp(0.0, 100.0) / 100.0 * total as f64).floor() as usize;
-    if ext == Extension::Periodic {
-        k = k.max(d.approx.len());
-    } else if n == 128 && cutoff <= 1.0 {
-        k = 3;
-    }
+    let k = ((cutoff.clamp(0.0, 100.0) / 100.0 * total as f64).floor() as usize).max(d.approx.len());
     let mut left = k.min(total);
     // The layout is coarsest first, so the tail belongs to the finest level, level 1, and inside
     // a level its last coefficients go first.

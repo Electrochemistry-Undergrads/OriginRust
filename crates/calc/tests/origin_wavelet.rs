@@ -150,12 +150,14 @@ fn periodic_smooth_padding_and_cutoff_floor_match_origin() {
 }
 
 #[test]
-fn smooth_128_zero_padded_matches_origin() {
-    // DB2 only (cutoff 0, 50, 100); the cutoff-0 corner zeroes 3 coefficients here, 2 periodic.
-    for c in data::SMOOTH.iter().filter(|c| c.n == 128 && c.ext == "pad0") {
-        let y = wavelet::smooth(data::NOISY128, wave(c.wavelet), ext_name(c.ext), c.cutoff).unwrap();
-        close(&y, c.out, TOL, &format!("pad0 {} cutoff {}", c.wavelet, c.cutoff));
+fn smooth_zero_padded_matches_origin() {
+    let mut checked = 0;
+    for c in data::SMOOTH.iter().filter(|c| c.ext == "pad0") {
+        let y = wavelet::smooth(&data::NOISY128[..c.n], wave(c.wavelet), Extension::ZeroPadded, c.cutoff).unwrap();
+        close(&y, c.out, TOL, &format!("pad0 {} length {} cutoff {}", c.wavelet, c.n, c.cutoff));
+        checked += 1;
     }
+    assert_eq!(checked, 6);
 }
 
 #[test]

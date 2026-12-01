@@ -9,8 +9,9 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
   no import options window and no graph. A PDF dropped on the window, opened with Import Wizard / Single ASCII, or
   re-imported (File > Import > Re-Import Directly) goes the same way; the automatic importer recognises a PDF by its
   `%PDF-` header.
-- One worksheet per page that has text, named `Page<n>` after the page's number; pages without text are skipped. The
-  import's summary says how many pages were read and how many had text.
+- One worksheet per table of each page that has text, named `Page<n>` after the page's number, or `Page<n> Table<k>`
+  when the page holds several tables (T592); pages without text are skipped. The import's summary says how many pages
+  were read and how many had text.
 
 ## Reading the file
 
@@ -30,7 +31,12 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
   space of a one-byte font.
 - Encrypted files are refused with a message; a file with no text (a scanned PDF of pictures) is refused saying so.
 
-## The table
+## The tables
+
+- A page's lines (below) split into tables where the gap between two lines is more than 1.8 times the page's median
+  line gap and more than 1.6 em (of the larger font of the two lines) (T592). A table of one line (a title, a caption
+  or a note) joins the table below it, or the one above when it is the last; a page of one line is one table. Each
+  table has its own columns.
 
 - Text runs whose baselines lie within 0.35 of the font size of each other are one line; lines from the top of the
   page down are the rows.
@@ -43,4 +49,4 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 ## Not done
 
 - Pictures of text (OCR), rotated text, cells that span several columns (they merge the columns they span), several
-  tables on one page, choosing pages or a region, LZW / ASCII85 / image filters, and Type 3 fonts.
+  tables side by side on one page, choosing pages or a region, LZW / ASCII85 / image filters, and Type 3 fonts.

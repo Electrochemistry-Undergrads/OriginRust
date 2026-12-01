@@ -571,7 +571,7 @@ fn replicates_are_grouped_summarized_and_plotted_as_mean_and_sd() {
     assert_eq!(h.state().doc.undo_label(), Some("Group Data Set"));
     assert_eq!(project(&h).data_sets(book, 0).len(), 1);
     let graphs = project(&h).graphs().count();
-    h.state_mut().apply(Action::SummarizeReplicates { book, plot: true }, &ctx);
+    h.state_mut().apply(Action::SummarizeReplicates { book, plot: true, sem: false }, &ctx);
     settle(&mut h);
     let b = project(&h).workbook(book).unwrap();
     assert_eq!((b.sheets.len(), b.active_sheet), (2, 1), "the Summary sheet is shown");
@@ -580,4 +580,110 @@ fn replicates_are_grouped_summarized_and_plotted_as_mean_and_sd() {
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let g = project(&h).graphs().last().unwrap();
     assert!(g.layers[0].plots[0].y_error.is_some(), "the SDs are the error bars");
+    let sd = project(&h).workbook(book).unwrap().sheets[1].columns[2].id;
+    assert_eq!(g.layers[0].plots[0].y_error, Some(sd));
+    // T590: Mean +/- SEM puts the SEM column under the bars.
+    h.state_mut().apply(Action::SelectSheet { book, sheet: 0 }, &ctx);
+    h.state_mut().apply(Action::SummarizeReplicates { book, plot: true, sem: true }, &ctx);
+    settle(&mut h);
+    let sem = project(&h).workbook(book).unwrap().sheets[2].columns[3].id;
+    assert_eq!(project(&h).graphs().last().unwrap().layers[0].plots[0].y_error, Some(sem));
+}
+
+#[test]
+fn compare_data_sets_runs_one_anova_over_the_pooled_replicates_in_one_undo_step() {
+    // T588: two data sets of two replicates each; Compare Data Sets pools each set and shows the ANOVA report.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let mut cols = Vec::new();
+        for v in [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0], [7.0, 8.0, 9.0], [8.0, 9.0, 10.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_data_set(&cols[..2], "Control").unwrap();
+        p.group_data_set(&cols[2..], "Drug").unwrap();
+    });
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().apply(Action::CompareDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Compare Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the pooled values and the report");
+    assert_eq!(b.sheets[sheets].name, "Data Set Values");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    assert_eq!(project(&h).numeric(b.sheets[sheets].columns[1].id).unwrap(), [7.0, 8.0, 8.0, 9.0, 9.0, 10.0]);
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}
+
+#[test]
+fn survival_data_sets_give_a_kaplan_meier_report_and_curves_in_one_undo_step() {
+    // T589: two columns grouped as survival data (1 = event, 0 = censored) against an X of days.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    let mut cols = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let x = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(x)).unwrap();
+        for v in [[1.0, 0.0, 1.0, f64::NAN, f64::NAN, f64::NAN], [f64::NAN, f64::NAN, f64::NAN, 1.0, 1.0, 0.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_survival_set(&cols[1..], "Drug").unwrap();
+    });
+    h.state_mut().apply(Action::GroupDataSet(vec![cols[0]]), &ctx);
+    settle(&mut h);
+    h.state_mut().data_set.as_mut().expect("the name window").name = "Placebo".into();
+    h.get_by_label("Survival data (1 = event, 0 = censored)").click();
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(project(&h).survival_sets(book, 0).len(), 2);
+    let (sheets, graphs) = (project(&h).workbook(book).unwrap().sheets.len(), project(&h).graphs().count());
+    h.state_mut().apply(Action::SurvivalDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Kaplan-Meier of Survival Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the stacked subjects and the report");
+    assert_eq!(b.sheets[sheets].name, "Survival Data");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    assert_eq!(project(&h).graphs().count(), graphs + 1, "the survival curves");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}
+
+#[test]
+fn two_way_anova_of_data_sets_stacks_data_set_by_row_in_one_undo_step() {
+    // T591: two data sets of two replicates over three rows; the report of the indexed data is shown.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let mut cols = Vec::new();
+        for v in [[1.0, 4.0, 7.0], [2.0, 5.0, 9.0], [3.0, 8.0, 12.0], [4.0, 9.0, 13.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_data_set(&cols[..2], "Control").unwrap();
+        p.group_data_set(&cols[2..], "Drug").unwrap();
+    });
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().apply(Action::TwoWayDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Two-Way ANOVA of Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the indexed values and the report");
+    assert_eq!(b.sheets[sheets].name, "Grouped Values");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
 }

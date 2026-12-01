@@ -504,7 +504,15 @@ pub enum Action {
     SummarizeReplicates {
         book: WindowId,
         plot: bool,
+        /// The SEMs, not the SDs, are the error bars (T590).
+        sem: bool,
     },
+    /// Worksheet > Data Sets > Compare Data Sets: one-way ANOVA with each data set of the shown sheet as a group.
+    CompareDataSets(WindowId),
+    /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets of the shown sheet (T589).
+    SurvivalDataSets(WindowId),
+    /// Worksheet > Data Sets > Two-Way ANOVA of Data Sets of the shown sheet (T591).
+    TwoWayDataSets(WindowId),
     /// Deletes a name of a workbook, one undo step (T434).
     DeleteName {
         book: WindowId,

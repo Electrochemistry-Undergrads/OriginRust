@@ -726,6 +726,8 @@ struct StatsOptions {
     control: usize,
     /// Cross tabulation: indexes into the sheet's columns, row variable and column variable.
     pair_columns: [usize; 2],
+    /// Cross tabulation: the optional frequency column (Origin's `freq`), an index into the sheet's columns.
+    freq_column: Option<usize>,
     cross: CrosstabSpec,
     /// Graphical Summary: level and arrangement, and the group columns (indexes into the sheet's columns).
     summary: GraphSummarySpec,
@@ -803,6 +805,7 @@ impl Default for StatsOptions {
             comparison: Some(MeansComparison::Tukey),
             control: 0,
             pair_columns: [0, 1],
+            freq_column: None,
             cross: CrosstabSpec::default(),
             summary: GraphSummarySpec::default(),
             summary_groups: Vec::new(),
@@ -2696,7 +2699,13 @@ impl AnalysisDialog {
         } else if self.kind == AnalysisKind::Crosstab {
             let pick = |i: usize| self.sheet_columns.get(i).map(|(id, _)| *id);
             match (pick(self.stats.pair_columns[0]), pick(self.stats.pair_columns[1])) {
-                (Some(a), Some(b)) if a != b => vec![a, b],
+                (Some(a), Some(b)) if a != b => match self.stats.freq_column.and_then(pick) {
+                    Some(f) if f == a || f == b => {
+                        return Err("the frequency column must differ from the two variables".to_string());
+                    }
+                    Some(f) => vec![a, b, f],
+                    None => vec![a, b],
+                },
                 (Some(_), Some(_)) => return Err("choose two different columns".to_string()),
                 _ => return Err("the sheet needs two columns: the row variable and the column variable".to_string()),
             }
@@ -3558,8 +3567,22 @@ impl AnalysisDialog {
                             });
                     });
                 }
+                ui.horizontal(|ui| {
+                    ui.label("Frequencies");
+                    let current =
+                        st.freq_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
+                    egui::ComboBox::from_id_salt("crosstab_freq").selected_text(current).width(220.0).show_ui(
+                        ui,
+                        |ui| {
+                            ui.selectable_value(&mut st.freq_column, None, "(none)");
+                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
+                                ui.selectable_value(&mut st.freq_column, Some(j), text);
+                            }
+                        },
+                    );
+                });
                 ui.weak(
-                    "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case.",
+                    "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",
                 );
                 ui.checkbox(&mut st.cross.row_percent, "Row percent");
                 ui.checkbox(&mut st.cross.column_percent, "Column percent");

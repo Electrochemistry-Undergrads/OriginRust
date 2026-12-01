@@ -5401,6 +5401,23 @@ fn the_cross_tabulation_input_picker_sets_the_variables_and_offers_no_x_range() 
     assert_eq!(r, vec![1.0, 1.0, 2.0]);
 }
 
+/// The Frequencies list of the Cross Tabulation window weights each row by a column of numbers, as Origin's
+/// frequency column (c14: 12 5 / 3 9).
+#[test]
+fn the_cross_tabulation_frequencies_list_weights_the_rows() {
+    let mut h = start(vec![csv_file("crosstab-freq", "weights", "a,x,12\na,y,5\nb,x,3\nb,y,9\n")]);
+    show_window(&mut h, "Book1 - weights.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("(none)")).click();
+    settle(&mut h);
+    h.query_all_by_label("C").last().expect("C in the Frequencies list").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let (_, x) = result_column(&h, "x");
+    assert_eq!(x, vec![12.0, 3.0, 15.0], "the rows count with their frequencies");
+}
+
 /// Apply again after the row variable changes to one with more levels: the result sheet is replaced, not added
 /// to.
 #[test]

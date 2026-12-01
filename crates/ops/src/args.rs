@@ -3268,7 +3268,8 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
-    /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE; text or numbers):
+    /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE[,FREQUENCY]; text or
+    /// numbers; an optional third column of numbers weights each row, rounded, as Origin's frequency column):
     /// counts with row, column and total percentages, expected counts, residuals, Pearson and likelihood
     /// ratio chi-square, linear association (numbers) and, for a 2 x 2 table, Continuity Correction, Fisher's
     /// exact test, odds ratio and relative risks; kappa and Bowker's test when rows and columns have the same

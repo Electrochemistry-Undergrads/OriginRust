@@ -688,6 +688,17 @@ warning is not a cell, so labels and warnings come from (a) only.
   above 260 is not measured; Sheaf refuses more than 1000 levels per variable or 250000 cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
   of `--` (c11, c12 of (a)). Sheaf does the same (adjusted residual NaN).
+- Frequency column (Origin's `freq`; Sheaf: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
+  Frequencies list): each row counts with its weight. c14 of (a): weights 12, 5, 3, 9 give 12 5 / 3 9, N 29, Pearson
+  5.85483, likelihood ratio 6.07489, continuity correction 4.17146. c15: weights are rounded (2.5 counts 3), a zero
+  weight gives a 0 cell and a negative weight is kept as a negative count (level c: Count -1, Row % 100, Column % -50,
+  Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
+  with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
+  weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
+  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Sheaf's own choices (not
+  measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
+  Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
+  less is refused like an empty margin.
 
 **The result sheet** keeps Sheaf's structure (counts block, one row per cell, Statistic/Value pairs) and takes
 Origin's names. Per cell: Count, Expected (`row total * column total / N`), Row %, Column %, Total % (the
@@ -761,8 +772,8 @@ Cross tabulation:
 - The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
-- Not built: the frequency column (weights, rounded to integers, negative kept, NaN as 0; measured in c14..c16 of (a)),
-  the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable
+- The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
+- Not built: the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable
   tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
 

@@ -1290,7 +1290,13 @@ fn crosstab_counts_percents_and_tests() {
         "{exported}"
     );
     let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A"]);
-    assert!(!ok && err.contains("exactly two columns"), "{err}");
+    assert!(!ok && err.contains("needs two columns"), "{err}");
+    // A third column weights each row (Origin's frequency column; c14: 12 5 / 3 9, N = 29).
+    let weighted = dir.join("weighted.csv");
+    std::fs::write(&weighted, "a,x,12\na,y,5\nb,x,3\nb,y,9\n").unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "crosstab", weighted.to_str().unwrap(), "--y", "A,B,C"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("29 rows") && out.contains("weight"), "{out}");
     // There is no X column to limit: refused before anything runs.
     let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit") && err.contains("--rows"), "{err}");

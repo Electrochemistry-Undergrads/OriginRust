@@ -177,6 +177,8 @@ pub struct PlotSpec {
     /// An UpSet plot coloured by degree (T511) or by set (T512).
     pub upset_by_degree: bool,
     pub upset_by_set: bool,
+    /// A chord diagram without ticks and values round the ring (T598).
+    pub chord_no_ticks: bool,
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
@@ -431,7 +433,9 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
             } else {
                 named_columns(project, book, sheet, &a.y)?
             };
-            project.plot_chord_matrix(labels, &flows)?
+            let g = project.plot_chord_matrix(labels, &flows)?;
+            set_chord_no_ticks(project, g, a.chord_no_ticks);
+            g
         } else {
             let ends: Vec<ColumnId> = match a.group.as_deref() {
                 Some(g) => {
@@ -453,7 +457,9 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
                 _ => bail!("{what} takes one -y column (the weight of each row)"),
             };
             if template == Template::Chord {
-                project.plot_chord(source, target, weight)?
+                let g = project.plot_chord(source, target, weight)?;
+                set_chord_no_ticks(project, g, a.chord_no_ticks);
+                g
             } else {
                 let g = project.plot_network(source, target, weight)?;
                 // T510: arrows from source to target.
@@ -570,6 +576,13 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 
 /// A Parallel Plot or Parallel Index of the numeric columns among `ys`; `group` names the group column of a parallel
 /// index or the colour column of a parallel plot (`none`: the plot colour), see [`PlotSpec::group`].
+/// Leaves out a chord diagram's ticks and values round the ring (T598).
+fn set_chord_no_ticks(project: &mut Project, graph: WindowId, on: bool) {
+    if let Some(pl) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
+        pl.sankey.chord_no_ticks = on;
+    }
+}
+
 fn parallel_graph(
     project: &mut Project,
     book: WindowId,

@@ -12,7 +12,8 @@
 //! - Ticks and values round the ring (T595): a 3 pt tick outward from the ring at every multiple of one step of
 //!   flow along each arc (0 at the arc's start), the step the smallest of 1, 2 or 5 times a power of ten that keeps
 //!   neighbouring ticks at least 24 pt apart on the ring; each tick is labelled with its value, 2 pt beyond it, in
-//!   the X axis tick font at 0.6 of its size, except a tick within 12 pt of its arc's end.
+//!   the X axis tick font at 0.6 of its size, except a tick within 12 pt of its arc's end. `chord_no_ticks` (T598)
+//!   leaves them out, and the ring grows into their room.
 //! - A node's name is written outside its arc at its middle, beyond the tick values, in the X axis tick font at 0.8
 //!   of its size: on the right half starting there, on the left half ending there.
 
@@ -44,6 +45,8 @@ pub(crate) struct ChordData {
     pub chord: Chord,
     pub colors: Vec<Color>,
     pub font: Font,
+    /// Ticks and values round the ring (T595), unless the plot turns them off (T598).
+    pub ticks: bool,
 }
 
 impl ChordData {
@@ -68,7 +71,7 @@ impl ChordData {
         let colors = (0..k).map(|i| layer.palette.color(i, k)).collect();
         let mut font = layer.x_axis.tick_font.clone();
         font.size_pt *= LABEL_SCALE;
-        Some(ChordData { chord, colors, font })
+        Some(ChordData { chord, colors, font, ticks: !pd.plot.sankey.chord_no_ticks })
     }
 }
 
@@ -134,10 +137,12 @@ pub(crate) fn draw_chord(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     tick_font.size_pt *= TICK_SCALE / LABEL_SCALE;
     let tsize = tick_font.size_pt;
     let size = cd.font.size_pt;
+    // Without ticks (T598) the scale is 0: the step is then infinite, so no ticks are drawn and they take no room.
     let scale = chord
         .arcs
         .first()
         .zip(chord.totals.first())
+        .filter(|_| cd.ticks)
         .map_or(0.0, |(&(a, b), &t)| if t > 0.0 { (b - a) / t } else { 0.0 });
     let room = |step: f64| -> f64 {
         if !step.is_finite() {
@@ -267,5 +272,26 @@ mod tests {
         // Each arc's total is 40: ticks at 0 and onwards, labelled; 0 appears once per arc.
         assert!(svg.matches(">0<").count() >= 2, "a 0 tick at the start of each arc");
         assert!(svg.contains(">A<") && svg.contains(">B<"));
+    }
+
+    #[test]
+    fn ticks_can_be_turned_off_and_the_ring_grows_into_their_room() {
+        // T598: no tick paths and no values; the names stay, further in.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["A", "B"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["B", "A"])).unwrap();
+        let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![30.0, 10.0])).unwrap();
+        let g = p.plot_chord(s, t, Some(w)).unwrap();
+        let with = crate::render_svg(&p, g).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.chord_no_ticks = true;
+        let without = crate::render_svg(&p, g).unwrap();
+        assert!(with.matches(">0<").count() >= 2);
+        assert_eq!(without.matches(">0<").count(), 0, "no tick values");
+        let tick = format!("stroke=\"{}\"", super::TICK_COLOR.hex_rgb());
+        assert!(with.contains(&tick) && !without.contains(&tick), "no tick strokes");
+        assert!(without.contains(">A<") && without.contains(">B<"));
+        assert!(without.len() < with.len());
     }
 }

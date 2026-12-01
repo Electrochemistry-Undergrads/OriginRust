@@ -1148,6 +1148,9 @@ pub struct PlotArgs {
     /// UpSet plot (T512): colour each set's bar and member dots.
     #[arg(long)]
     pub upset_color_sets: bool,
+    /// Chord diagram (T598): leave out the ticks and values round the ring.
+    #[arg(long)]
+    pub chord_no_ticks: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]

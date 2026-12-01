@@ -1199,6 +1199,7 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
         directed: false,
         upset_by_degree: false,
         upset_by_set: false,
+        chord_no_ticks: false,
         style: style_from(a.style, a.size.as_ref())?,
         templates_dir: None,
     };

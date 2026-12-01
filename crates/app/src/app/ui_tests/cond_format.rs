@@ -253,6 +253,46 @@ fn conditional_heatmap_options_reach_the_rule() {
 }
 
 #[test]
+fn conditional_heatmap_loads_flips_and_reopens_a_palette() {
+    use sheaf_core::condformat::heatmap::Mixing;
+    use sheaf_core::template::color_list;
+
+    let mut h = start_book("cf-heatmap-palette");
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Heatmap..."]);
+    click(&mut h, "Load Palette");
+    click(&mut h, "Select Palette");
+    click(&mut h, "D01 Pumpkin Patch");
+    click(&mut h, "Flip");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional heatmap"));
+
+    let stored = rules(&h);
+    let Rule::Heatmap(heatmap) = &stored[0].rule else { panic!("expected a heatmap") };
+    let Mixing::Palette(palette) = &heatmap.mixing else { panic!("expected a palette") };
+    let (name, colors) = color_list("D01").unwrap();
+    assert_eq!(palette.list.as_deref(), Some(name));
+    assert_eq!(palette.colors, colors);
+    assert!(heatmap.flip);
+    click_text(&mut h, "C(Y1)");
+    assert!(painted_behind(&h, "2.5", colors[colors.len() - 1]));
+    assert!(painted_behind(&h, "8.5", colors[0]));
+
+    let path = save_dir("cf-heatmap-palette").join("heatmap.sheaf");
+    h.state_mut().path = Some(path.clone());
+    ctrl_s(&mut h);
+    let mut reopened = start(vec![path]);
+    assert_eq!(rules(&reopened), stored);
+    show_window(&mut reopened, "Book1 - sample.csv");
+    open_manager(&mut reopened);
+    click(&mut reopened, "Edit Rule");
+    assert!(reopened.query_by_label(name).is_some(), "the saved palette is selected");
+    click(&mut reopened, "OK");
+    assert_eq!(rules(&reopened), stored);
+    assert!(reopened.state().doc.undo_label().is_none(), "confirming the existing rule adds no undo step");
+}
+
+#[test]
 fn conditional_outliers_colour_the_value_outside_the_fences() {
     let mut h = start_book("cf-outliers");
     // The box-chart probe: 30 is the one outlier of column B by Origin's quartiles.

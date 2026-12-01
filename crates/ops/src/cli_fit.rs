@@ -40,6 +40,7 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         max_iterations: a.max_iterations,
         tolerance: a.tolerance,
         no_auto_init: a.no_auto_init,
+        rout: a.rout,
         y: a.y.clone(),
         book: a.book.clone(),
         sheet: a.sheet.clone(),

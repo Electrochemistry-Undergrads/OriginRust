@@ -180,6 +180,9 @@ pub struct FitRequest {
     /// A surface fit `z = f(x, y)`: `y` is then the Z column and this names the X and Y columns
     /// (`docs/spec/fitting.md` section 15). `None` is a curve fit.
     pub surface: Option<SurfaceColumns>,
+    /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
+    /// unweighted fits only, see [`sheaf_fit::rout`]). `None`: an ordinary fit.
+    pub rout: Option<f64>,
 }
 
 impl FitRequest {
@@ -210,6 +213,7 @@ impl FitRequest {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             surface: None,
+            rout: None,
         }
     }
 }
@@ -243,6 +247,8 @@ pub struct FitData {
     pub algorithm: Algorithm,
     /// See [`FitRequest::auto_init`].
     pub auto_init: bool,
+    /// See [`FitRequest::rout`].
+    pub rout: Option<f64>,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -569,6 +575,7 @@ impl Project {
             scale_errors: request.scale_errors,
             algorithm: request.algorithm,
             auto_init: request.auto_init,
+            rout: request.rout,
         };
         let source_label = column_label(column);
         let source_name = column.display_name().to_string();
@@ -952,6 +959,7 @@ impl Project {
             scale_errors: request.scale_errors,
             algorithm: request.algorithm,
             auto_init: request.auto_init,
+            rout: request.rout,
         })
     }
 
@@ -1340,6 +1348,11 @@ fn apply_settings(func: &mut sheaf_fit::nlsf::FitFunction, settings: &[ParamSett
 fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Result<FittedModel, FitError> {
     use sheaf_fit::{linear, nlsf};
     let w = weighting(d)?;
+    if d.rout.is_some() && !matches!(model, FitModel::BuiltIn(_) | FitModel::Formula { .. } | FitModel::Fdf(_)) {
+        return Err(FitError::Failed(
+            "ROUT works with a nonlinear function (for a straight line fit the Line function instead)".into(),
+        ));
+    }
     match model {
         FitModel::Linear => {
             let fixed = closed_form_fixed(settings, &["Intercept", "Slope"])?;
@@ -1426,7 +1439,10 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 scale_errors: Some(scale_errors(d)),
                 algorithm: d.algorithm,
             };
-            let report = nlsf::fit(&func, &d.x, &d.y, &opts)?;
+            let report = match d.rout {
+                Some(q) => sheaf_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
+                None => nlsf::fit(&func, &d.x, &d.y, &opts)?,
+            };
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let derived =
                 library_name.map(|n| sheaf_fit::library::derived_values(&n, &report.params)).unwrap_or_default();
@@ -1559,6 +1575,7 @@ mod tests {
             scale_errors: true,
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
+            rout: None,
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -2111,6 +2128,34 @@ mod tests {
     }
 
     #[test]
+    fn rout_leaves_planted_outliers_out_of_a_nonlinear_fit() {
+        // T535: an exponential decay with two points pushed far off.
+        let (mut p, y) = sheet_with(|x| {
+            let off = if (x - 5.0).abs() < 1e-9 {
+                2.0
+            } else if (x - 20.0).abs() < 1e-9 {
+                -1.5
+            } else {
+                0.0
+            };
+            2.0 + 3.0 * (-x / 6.0).exp() + 0.01 * (5.0 * x).sin() + off
+        });
+        let mut req = FitRequest::new(y, FitModel::BuiltIn("ExpDec1".into()));
+        req.add_to_graphs = false;
+        let plain = p.fit(&req).unwrap();
+        req.rout = Some(0.01);
+        let robust = p.fit(&req).unwrap();
+        assert!(robust.report.warnings.iter().any(|w| w.contains("2 outlier(s)")), "{:?}", robust.report.warnings);
+        // The fit without the outliers recovers the decay constant far better.
+        assert!((value(&robust, "t1") - 6.0).abs() < 0.05, "{}", value(&robust, "t1"));
+        assert!((value(&robust, "t1") - 6.0).abs() < (value(&plain, "t1") - 6.0).abs());
+        // A straight-line fit is refused.
+        let mut line = FitRequest::new(y, FitModel::Linear);
+        line.rout = Some(0.01);
+        assert!(p.fit(&line).is_err());
+    }
+
+    #[test]
     fn nonlinear_fits_give_bands_and_obey_the_iteration_controls() {
         let (mut p, y) = sheet_with(|x| 2.0 + 3.0 * (-x / 6.0).exp() + 0.01 * (5.0 * x).sin());
         let mut req = FitRequest::new(y, FitModel::BuiltIn("ExpDec1".into()));
@@ -2190,6 +2235,7 @@ mod tests {
             scale_errors: scale,
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
+            rout: None,
         }
     }
 

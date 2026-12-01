@@ -1762,6 +1762,7 @@ struct FitArgs {
     band_level: Option<f64>,
     max_iterations: Option<usize>,
     tolerance: Option<f64>,
+    rout: Option<f64>,
     scale_errors: Option<bool>,
     covariance_matrix: Option<bool>,
     correlation_matrix: Option<bool>,
@@ -1839,6 +1840,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     if let Some(t) = a.tolerance {
         spec.tolerance = t;
     }
+    spec.rout = a.rout;
     spec.y = a.y.clone();
     spec.book = book_name(project, a.book.as_deref())?;
     check_names(project, spec.book.as_deref(), a.sheet.as_deref(), &a.y)?;

@@ -2834,6 +2834,7 @@ pub fn sheet_tab_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
         sep(),
         item("Duplicate Without Data", Cmd::Sheet(SheetOp::DuplicateWithoutData)),
         item("Duplicate", Cmd::Sheet(SheetOp::Duplicate)),
+        item("Mirror Sheet", Cmd::Sheet(SheetOp::Mirror)),
         sep(),
         sub("Sheet Name to Show", names),
         item("Name and Comments...", Cmd::Sheet(SheetOp::RenameDialog)),
@@ -3218,7 +3219,7 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
             false,
             &[
                 ("Page Background", Some(GraphPart::PageBackground)),
-                ("Legend Translation Mode", None),
+                ("Legend Translation Mode", Some(GraphPart::LegendTranslation)),
                 ("Dimensions", Some(GraphPart::Dimensions)),
                 ("Scales", Some(GraphPart::Scales)),
                 ("-", None),

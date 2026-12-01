@@ -647,6 +647,11 @@ pub enum Cmd {
         layer: usize,
         line: usize,
     },
+    /// The title of a colour or bubble scale.
+    EditScaleTitle {
+        layer: usize,
+        scale: usize,
+    },
     /// View > Zoom In (Ctrl+I): the mode in which the next click on the page zooms in.
     ZoomIn,
     /// View > Zoom Out (Ctrl+M).
@@ -3117,7 +3122,11 @@ pub fn graph_straight_line_menu(layer: usize, line: usize) -> Vec<Entry> {
 
 /// The menu of a colour scale or bubble scale.
 pub fn graph_scale_menu(layer: usize, scale: usize) -> Vec<Entry> {
-    vec![keyed("Delete", plain_key(Key::Delete), Cmd::GraphEdit(GraphOp::DeleteScale { layer, scale }))]
+    vec![
+        keyed("Delete", plain_key(Key::Delete), Cmd::GraphEdit(GraphOp::DeleteScale { layer, scale })),
+        sep(),
+        item("Edit Title...", Cmd::EditScaleTitle { layer, scale }),
+    ]
 }
 
 /// The menu of the legend.
@@ -4162,6 +4171,9 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddStraightLine => Action::AddStraightLine { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::EditStraightLine { layer, line } => {
             Action::EditStraightLine { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, line: *line }
+        }
+        Cmd::EditScaleTitle { layer, scale } => {
+            Action::EditScaleTitle { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, scale: *scale }
         }
         Cmd::SetViewMode(mode) => Action::SetViewMode { graph: c.graph.ok_or(NEED_GRAPH)?, mode: *mode },
         Cmd::ToggleLayerIcons => Action::SetLayerIcons { graph: c.graph.ok_or(NEED_GRAPH)?, on: !c.layer_icons },

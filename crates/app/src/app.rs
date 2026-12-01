@@ -88,6 +88,7 @@ use crate::dialogs::range_pick::{RangePickDialog, RangePickOutcome};
 use crate::dialogs::recovery::{RecoveryChoice, RecoveryOffer};
 use crate::dialogs::reshape::{ReshapeDialog, ReshapeOutcome};
 use crate::dialogs::row_filter::RowFilterDialog;
+use crate::dialogs::scale_title::ScaleTitleDialog;
 use crate::dialogs::set_values::SetValuesDialog;
 use crate::dialogs::shape_object::ShapeDialog;
 use crate::dialogs::simsurface::{Outcome as SimulateSurfaceOutcome, SimulateSurfaceDialog};
@@ -276,6 +277,7 @@ pub struct SheafApp {
     slope_dialog: Option<SlopeDialog>,
     apply_formats: Option<crate::format_clip_ui::ApplyFormats>,
     straight_line_dialog: Option<StraightLineDialog>,
+    scale_title_dialog: Option<ScaleTitleDialog>,
     comparison_plot: Option<ComparisonPlotDialog>,
     multi_y: Option<MultiYDialog>,
     set_values: Option<SetValuesDialog>,
@@ -520,6 +522,7 @@ impl SheafApp {
             slope_dialog: None,
             apply_formats: None,
             straight_line_dialog: None,
+            scale_title_dialog: None,
             comparison_plot: None,
             multi_y: None,
             set_values: None,
@@ -3734,6 +3737,9 @@ impl SheafApp {
             }
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
+            }
+            Action::EditScaleTitle { graph, layer, scale } => {
+                self.scale_title_dialog = ScaleTitleDialog::edit(&self.doc, graph, layer, scale);
             }
             Action::MoveStraightLine { graph, layer, line, revision, value } => {
                 if self.doc.revision() == revision && value.is_finite() {
@@ -8105,6 +8111,7 @@ impl SheafApp {
             || self.slope_dialog.is_some()
             || self.apply_formats.is_some()
             || self.straight_line_dialog.is_some()
+            || self.scale_title_dialog.is_some()
             || self.comparison_plot.is_some()
             || self.multi_y.is_some()
             || self.set_values.is_some()
@@ -8632,6 +8639,11 @@ impl SheafApp {
             && !d.show(ctx, &mut self.doc)
         {
             self.straight_line_dialog = None;
+        }
+        if let Some(d) = &mut self.scale_title_dialog
+            && !d.show(ctx, &mut self.doc)
+        {
+            self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
         if let Some(d) = &mut self.set_values

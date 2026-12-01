@@ -7037,6 +7037,11 @@ https://www.originlab.com/doc/origin-help/bubblescale):
   default but no colour scale: the user adds it.
 - A bubble scale is a label-type object, a legend of sample bubbles with numeric labels, for any symbol plot that
   uses size indexing; Layout is Linear (a row) or Nested; Levels by increment, count or dataset.
+- Both current help pages document Title controls for visibility, text, position, rotation and font.
+  Automatic title text uses column-metadata substitution: `%(?R, @options)` for color mapping and
+  `%(?S, @options)` for size indexing. These are documented facts checked 2026-12-01, not an Origin
+  2016 native measurement: [color scale Title](https://docs.originlab.com/origin-help/colorscale/),
+  [bubble scale Title](https://docs.originlab.com/origin-help/bubblescale/).
 - When the items are enabled, where the objects land by default and what they take as defaults are undocumented.
 
 Sheaf (this slice):
@@ -7066,6 +7071,15 @@ Sheaf (this slice):
   Sheaf keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
   documents layer-percentage positions for color scales and describes bubble scales as specialized label objects.
   [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
+- Titles (2026-12-01, Sheaf controls; native dialog parity unmeasured): the scale context menu's
+  **Edit Title...** opens **Scale Title**. **Use mapped column name** keeps the existing automatic
+  title (`None`). Unticking it uses the entered text, including an empty string to hide the title.
+  OK saves only that scale's title in one **Edit scale title** Undo step; unchanged OK adds no step.
+  Cancel, Esc and closing the window discard the draft. A document revision change closes the
+  editor to prevent its indices from addressing a replacement scale or layer. Saved projects and
+  exports use the same title; mappings, scale positions and other scales are preserved.
+  Origin's title substitution strings, independent Show switch, position, rotation and font controls
+  remain outside this editor.
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their

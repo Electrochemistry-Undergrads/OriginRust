@@ -2,8 +2,10 @@
 
 **Status:** layer scales shipped 2026-11-16 (branch `color-scale`, Claude macOS, graphing 27). Pointer
 dragging followed 2026-11-29 for color and bubble scales. Their positions are saved with the layer and
-each move is one undo step. A properties dialog, Map link, CLI flag and scales for other plot kinds
-remain open.
+each move is one undo step. The scale context menu's **Edit Title...** followed 2026-12-01:
+automatic mapped-column name or custom title (empty hides it), one Undo/Redo, cancellation and
+stale-dialog protection. The native title dialog's controls remain unmeasured. The full properties
+dialog, Map link, CLI flag and scales for other plot kinds remain open.
 **Size:** M. **Spec:** [graphing](../spec/graphing.md) section 27 and 14.16. **Inventory:** Graph > New Color Scale (1); Graph legend: Add Color Scale, Add Bubble Scale (2).
 
 ## Goal
@@ -25,6 +27,9 @@ graphing 27.
   `plots::z_range`), `ObjectKind::Scale`, room in `layout::label_edges`.
 - App: `Cmd::NewColorScale` with `MenuContext::can_color_scale`, `menus::graph_legend_menu(layer, can_color,
   can_bubble)`, `GraphOp::AddScale` / `DeleteScale`, scale context menu, selection JSON.
+- Title editor: `dialogs/scale_title.rs`, `Action::EditScaleTitle`, `Cmd::EditScaleTitle`, and
+  `app/ui_tests/color_scale.rs` (both scale kinds, undo/redo, project roundtrip/SVG export,
+  cancellation, unchanged OK, and invalidation after deletion, Undo or project replacement).
 - `.opj`: the writer warns and leaves them out (ADR 0008).
 
 ## Don't

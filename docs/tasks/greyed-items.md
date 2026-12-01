@@ -9,7 +9,7 @@ are in [PLAN.md](PLAN.md).
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **63 greyed items: 56 in the menu bar, 0 on the toolbars, 7 in context menus.**
+original inventory baseline. This is not a new runtime audit. **52 greyed items: 45 in the menu bar, 0 on the toolbars, 7 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Sheaf through the installer.)
 
 ## How to read and keep this file
 
@@ -83,10 +83,10 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B14` | 5 |
 | `B15` | 1 |
 | `B16` | 15 |
-| `N` | 20 |
+| `N` | 9 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 2 items, backlog packages (`B`) 41, not planned (`N`) 20.
+Briefs (`T`) hold 2 items, backlog packages (`B`) 41, not planned (`N`) 9.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -138,7 +138,6 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Tools
 - `B13` System Variables...
 - `B15` 3D OpenGL Settings...
-- `N` Apps on File Exchange...
 - `B13` Protection: Protect Project...
 - `B14` Virtual Matrix Manager...
 - `B16` Package Manager... · Custom Menu Organizer... · X-Function Builder... · X-Function Script Samples...
@@ -154,12 +153,6 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Window
 - `B6` Split [Workbook]
 - `B16` Command Window · Script Window
-
-### Help
-- `N` Use Online Help · Check for Updates...
-- `N` Origin: Help · X-Functions · Programming
-- `N` Programming: LabTalk · Origin C · Python · Automation Server
-- `N` Online Resources: Web Links
 
 ## Toolbars
 

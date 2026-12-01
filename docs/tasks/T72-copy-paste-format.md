@@ -88,6 +88,8 @@ to those rows with `@LP` and `@LDn`. These row mappings follow Sheaf's
 column metadata model. In the native OPJ fixtures, the saved custom string
 appears under `LEGENDUPDATE/OriginStorage/custom` with X-Function argument
 attributes. The corresponding per-page OPJ field remains unverified.
+The OPJ save report names the translation settings kept in the `.opj.sheaf`
+companion.
 
 ## Goal
 

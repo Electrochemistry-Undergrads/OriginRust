@@ -130,8 +130,8 @@ pub fn denoise_options(ui: &mut egui::Ui, spec: &mut WaveletDenoiseSpec) {
     });
     ui.weak(
         "Hard threshold of the detail coefficients. A level needs a signal of 2^(level+1) points periodic, 2^level \
-         zero-padded. sqtwolog is fitted to Origin's behaviour, whose rule is not known: it ignores the percentage. \
-         The first and last samples can differ from Origin's in some cases.",
+         zero-padded. sqtwolog computes its threshold from the number of detail coefficients and ignores the percentage. \
+         Periodic denoising pads to a multiple of 128 points and returns the original length.",
     );
 }
 

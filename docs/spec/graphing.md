@@ -6953,8 +6953,9 @@ colour. Each paste is one undo step ("Apply Theme"). Legend Translation Mode fol
 Origin 2016's legend Copy Format lists Styles, Dimensions | All (26.2); OriginLab's legend guide puts the
 translation mode and custom format strings under All. Sheaf's choices: **Dimensions** copies the legend's
 position (automatic corner or manual place) and its number of columns; **All** copies the styles (26.12),
-the dimensions and the legend text (Sheaf's custom text, `None` for the automatic one). The legend's
-Paste Format To then lists Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
+the dimensions and the legend text (Sheaf's custom text, `None` for the automatic one), plus the page's
+legend translation settings (26.18). The legend's Paste Format To then lists
+Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
 hold them (a Dimensions copy holds no styles), and All pastes whatever the copy holds. Each paste is one
 undo step ("Apply Theme"); hidden legends are left alone. Clipboards saved before this read as Styles copies.
 
@@ -6966,7 +6967,7 @@ to the source values. The target kept its text and 9-point font. Applying the
 the literal legend text. The Dimensions tree did not expose a column count.
 Margins and attachment had equal values in this fixture. These results are for
 the format API. The context-menu field mapping, column layout and transfer of
-the layer's legend translation mode still need live verification.
+the page's legend translation mode still need live verification.
 [Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/) ·
 [Origin C ApplyFormat](https://docs.originlab.com/originc/ref/originobject-applyformat/)
 
@@ -7015,6 +7016,16 @@ the receiving page as one Apply Theme undo step. The receiving captions
 use its own plot data. The setting is saved in the Sheaf project and the
 format clipboard. Full Syntax, additional format arguments and the bare
 legacy OPJ field mapping remain open.
+
+**Legend All (2026-12-01, documented contract).** Legend **Copy Format > All**
+also captures these page settings, and legend **Paste Format To > All** applies
+them with the stored legend formatting. **Styles** and **Dimensions** retain
+the receiving page's mode and custom format, including when the clipboard
+holds All. Older legend clipboard records without the translation field also
+retain those page settings. Repeating an unchanged paste adds no undo step;
+a changed paste supports Apply Theme Undo/Redo. This implements the
+[documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
+with live Origin 2016 context-menu verification still open as noted in 26.16.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

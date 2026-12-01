@@ -99,6 +99,17 @@ impl Project {
         book: WindowId,
         sheet: usize,
     ) -> Result<(usize, Vec<ColumnId>), ProjectError> {
+        self.summarize_replicates_with(book, sheet, false)
+    }
+
+    /// Like [`Project::summarize_replicates`]; with `sem` the SEM column is the Y error column and the SD column is
+    /// Disregard, so that a graph of the means carries the SEMs as error bars (T590).
+    pub fn summarize_replicates_with(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+        sem_bars: bool,
+    ) -> Result<(usize, Vec<ColumnId>), ProjectError> {
         let sets = self.data_sets(book, sheet);
         if sets.is_empty() {
             return Err(ProjectError::DataSet(
@@ -153,8 +164,8 @@ impl Project {
         for (set, mean, sd, sem, n) in stats {
             for (data, designation, role) in [
                 (mean, Designation::Y, "Mean"),
-                (sd, Designation::YError, "SD"),
-                (sem, Designation::Disregard, "SEM"),
+                (sd, if sem_bars { Designation::Disregard } else { Designation::YError }, "SD"),
+                (sem, if sem_bars { Designation::YError } else { Designation::Disregard }, "SEM"),
                 (n, Designation::Disregard, "N"),
             ] {
                 let id = self.add_column(book, at, designation, ColumnData::numeric(data))?;
@@ -362,6 +373,10 @@ mod tests {
         let again = p.summarize_replicates(b, 0).unwrap().0;
         assert_eq!(p.workbook(b).unwrap().sheets[again].name, "Summary2");
         assert!(p.group_data_set(&[], "x").is_err());
+        // With SEM bars the SEM column is the Y error column.
+        let third = p.summarize_replicates_with(b, 0, true).unwrap().0;
+        let s = &p.workbook(b).unwrap().sheets[third];
+        assert_eq!((s.columns[2].designation, s.columns[3].designation), (Designation::Disregard, Designation::YError));
         // Compare Data Sets pools each set's replicates (masked and missing cells left out), one column per set.
         let (pooled, cols) = p.pool_data_sets(b, 0).unwrap();
         assert_eq!(p.workbook(b).unwrap().sheets[pooled].name, "Data Set Values");

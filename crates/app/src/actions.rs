@@ -502,6 +502,8 @@ pub enum Action {
     SummarizeReplicates {
         book: WindowId,
         plot: bool,
+        /// The SEMs, not the SDs, are the error bars (T590).
+        sem: bool,
     },
     /// Worksheet > Data Sets > Compare Data Sets: one-way ANOVA with each data set of the shown sheet as a group.
     CompareDataSets(WindowId),

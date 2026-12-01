@@ -2352,11 +2352,11 @@ impl SheafApp {
                 let name = if first.is_empty() { "Data set 1".to_string() } else { first };
                 self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name, survival: false });
             }
-            Action::SummarizeReplicates { book, plot } => {
+            Action::SummarizeReplicates { book, plot, sem } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let label = if plot { "Summarize and Plot Replicates" } else { "Summarize Replicates" };
                 let done = self.doc.edit(label, |p| {
-                    let (at, means) = p.summarize_replicates(book, sheet)?;
+                    let (at, means) = p.summarize_replicates_with(book, sheet, sem)?;
                     let graph = if plot { Some(p.plot_columns(Template::LineSymbol, &means)?) } else { None };
                     Ok::<_, sheaf_core::project::ProjectError>((at, graph))
                 });

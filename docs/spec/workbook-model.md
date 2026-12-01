@@ -1755,8 +1755,9 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   Survival Analysis defaults: quartiles, mean, survival curves graph; log-rank test and the group column when there
   are two or more data sets) on a sheet of its own, shown, with its graph in front. One undo step, "Kaplan-Meier of
   Survival Data Sets".
-- **Not built:** time roles beyond survival, Column and Grouped table kinds with their own analysis menus, and SEM as
-  the plotted error bars.
+- **Summarize and Plot Mean +/- SEM (T590):** the same as Mean +/- SD, but the SEM column is the Y error column (the
+  SD column Disregard), so the graph's error bars are the SEMs.
+- **Not built:** time roles beyond survival, Column and Grouped table kinds with their own analysis menus.
 
 ## 14. Suggested Rust data model (P0)
 

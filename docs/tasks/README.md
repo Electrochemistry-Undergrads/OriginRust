@@ -352,6 +352,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T533](T533-data-sets.md) | Worksheet > Data Sets: replicate data sets, Summarize Replicates (Mean/SD/N), Mean +/- SD graph (Origin 2026b Life Science tables, slice 1) | S | done 2026-11-30 (workbook-model 13v) |
 | [T588](T588-compare-data-sets.md) | Worksheet > Data Sets > Compare Data Sets (one-way ANOVA of the pooled replicates) and SEM in Summarize Replicates (Life Science tables, slice 2) | S | done 2026-11-30 (workbook-model 13v) |
 | [T589](T589-survival-data-sets.md) | Survival data sets (Role Survival, Prism survival tables) and Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets (Life Science tables, slice 3) | S | done 2026-11-30 (workbook-model 13v) |
+| T590 | Worksheet > Data Sets > Summarize and Plot Mean +/- SEM (SEM error bars; Life Science tables, slice 4) | XS | done 2026-11-30 (workbook-model 13v; no brief file) |
 | [T531](T531-km-loglog.md) | Log-log limits of the Kaplan-Meier curve | S | done 2026-11-30 (statistics 20) |
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |

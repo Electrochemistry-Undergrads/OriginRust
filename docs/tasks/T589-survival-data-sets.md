@@ -8,7 +8,7 @@ undo step. Sheaf's own design. **Size:** S. **Source:** T533/T588 "Left".
 
 ## Left
 
-- Column and Grouped table kinds with their own menus, SEM as the plotted error bars.
+- Column and Grouped table kinds with their own menus (SEM error bars: done in T590).
 
 ## Tests
 

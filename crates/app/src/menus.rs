@@ -182,7 +182,10 @@ pub enum Cmd {
     /// Worksheet > Data Sets > Group Selected Columns... (T533).
     DataSetGroup,
     /// Worksheet > Data Sets > Summarize Replicates (and plot the means when true, T533).
-    DataSetSummary(bool),
+    DataSetSummary {
+        plot: bool,
+        sem: bool,
+    },
     /// Worksheet > Data Sets > Compare Data Sets (One-Way ANOVA) (T588).
     DataSetCompare,
     /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets (T589).
@@ -1970,8 +1973,9 @@ fn worksheet_menu() -> Vec<Entry> {
             "Data Se&ts",
             vec![
                 item("Group Selected Columns...", Cmd::DataSetGroup),
-                item("Summarize Replicates", Cmd::DataSetSummary(false)),
-                item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary(true)),
+                item("Summarize Replicates", Cmd::DataSetSummary { plot: false, sem: false }),
+                item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary { plot: true, sem: false }),
+                item("Summarize and Plot Mean +/- SE&M", Cmd::DataSetSummary { plot: true, sem: true }),
                 item("Compare Data Sets (One-Way ANOVA)", Cmd::DataSetCompare),
                 item("Kaplan-Meier of Survival Data Sets", Cmd::DataSetSurvival),
             ],
@@ -3703,7 +3707,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             book?;
             Action::GroupDataSet(some()?)
         }
-        Cmd::DataSetSummary(plot) => Action::SummarizeReplicates { book: book?, plot: *plot },
+        Cmd::DataSetSummary { plot, sem } => Action::SummarizeReplicates { book: book?, plot: *plot, sem: *sem },
         Cmd::DataSetCompare => Action::CompareDataSets(book?),
         Cmd::DataSetSurvival => Action::SurvivalDataSets(book?),
         Cmd::RemoveCellGraph { column, row } => Action::SetCellGraph { column: *column, row: *row, graph: None },

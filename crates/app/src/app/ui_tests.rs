@@ -8445,7 +8445,9 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     settle(&mut h);
     click(&mut h, "Ticks and values round the ring");
     click(&mut h, "Names along the radius");
+    click(&mut h, "Arrow tips at the targets");
     click(&mut h, "OK");
+    assert!(project(&h).graph(id).unwrap().layers[0].plots[0].sankey.directed, "T600");
     let radial =
         |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_radial_names;
     assert!(ticks_off(&h) && radial(&h));

@@ -172,7 +172,7 @@ pub struct PlotSpec {
     /// An UpSet plot's order and number of intersections (T507).
     pub upset_sort: sheaf_core::graph::UpSetSort,
     pub upset_limit: usize,
-    /// A network plot's directed arrows (T510).
+    /// A network plot's directed arrows (T510); a chord diagram's arrow tips (T600).
     pub directed: bool,
     /// An UpSet plot coloured by degree (T511) or by set (T512).
     pub upset_by_degree: bool,
@@ -578,11 +578,13 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 
 /// A Parallel Plot or Parallel Index of the numeric columns among `ys`; `group` names the group column of a parallel
 /// index or the colour column of a parallel plot (`none`: the plot colour), see [`PlotSpec::group`].
-/// A chord diagram's options: no ticks and values round the ring (T598), names along the radius (T599).
+/// A chord diagram's options: no ticks and values round the ring (T598), names along the radius (T599), arrow tips
+/// (T600).
 fn set_chord_options(project: &mut Project, graph: WindowId, a: &PlotSpec) {
     if let Some(pl) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
         pl.sankey.chord_no_ticks = a.chord_no_ticks;
         pl.sankey.chord_radial_names = a.chord_radial_names;
+        pl.sankey.directed = a.directed;
     }
 }
 

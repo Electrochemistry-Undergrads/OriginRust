@@ -8,7 +8,9 @@
 //! - Each node's arc is filled in the layer palette's colour by node order, with a white 0.75 pt outline.
 //! - Each flow is a ribbon inside the ring from its part of the source's arc to its part of the target's arc,
 //!   its sides curving through the centre (cubic curves with both control points at the centre), filled in the
-//!   source's colour at 65 % opacity without an outline.
+//!   source's colour at 65 % opacity without an outline. A directed diagram (`directed`, T600) ends each ribbon in
+//!   an arrow tip at its target: its two sides stop short of the ring by 0.08 of the ring's inner radius (at most
+//!   12 pt) and meet at the middle of its part of the target's arc.
 //! - Ticks and values round the ring (T595): a 3 pt tick outward from the ring at every multiple of one step of
 //!   flow along each arc (0 at the arc's start), the step the smallest of 1, 2 or 5 times a power of ten that keeps
 //!   neighbouring ticks at least 24 pt apart on the ring; each tick is labelled with its value, 2 pt beyond it, in
@@ -51,6 +53,8 @@ pub(crate) struct ChordData {
     pub ticks: bool,
     /// Names along the radius (T599).
     pub radial: bool,
+    /// Ribbons end in an arrow tip at their target (T600).
+    pub directed: bool,
 }
 
 impl ChordData {
@@ -76,7 +80,14 @@ impl ChordData {
         let mut font = layer.x_axis.tick_font.clone();
         font.size_pt *= LABEL_SCALE;
         let style = &pd.plot.sankey;
-        Some(ChordData { chord, colors, font, ticks: !style.chord_no_ticks, radial: style.chord_radial_names })
+        Some(ChordData {
+            chord,
+            colors,
+            font,
+            ticks: !style.chord_no_ticks,
+            radial: style.chord_radial_names,
+            directed: style.directed,
+        })
     }
 }
 
@@ -103,6 +114,29 @@ fn curve_to(d: &mut String, c: (f64, f64), p: (f64, f64)) {
         }
         push_num(d, v);
     }
+}
+
+/// A ribbon from its part of the source's arc to its part of the target's on the circle of `r0` round `c`, its
+/// sides curving through the centre. With a `head` above 0 (T600) the target end is an arrow tip: the sides stop
+/// `head` short of the circle and meet on it at the middle of the target part.
+fn ribbon_path(c: (f64, f64), r0: f64, rb: &sheaf_calc::chord::Ribbon, head: f64) -> String {
+    let mut d = String::new();
+    let p = at(c, r0, rb.from.0);
+    move_to(&mut d, p.0, p.1);
+    arc_to(&mut d, c, r0, rb.from.0, rb.from.1);
+    if head > 0.0 {
+        curve_to(&mut d, c, at(c, r0 - head, rb.to.0));
+        let tip = at(c, r0, (rb.to.0 + rb.to.1) / 2.0);
+        line_to(&mut d, tip.0, tip.1);
+        let q = at(c, r0 - head, rb.to.1);
+        line_to(&mut d, q.0, q.1);
+    } else {
+        curve_to(&mut d, c, at(c, r0, rb.to.0));
+        arc_to(&mut d, c, r0, rb.to.0, rb.to.1);
+    }
+    curve_to(&mut d, c, p);
+    d.push('Z');
+    d
 }
 
 /// The step between ring ticks (T595): the smallest 1, 2 or 5 times a power of ten whose arc length on a ring of
@@ -166,15 +200,9 @@ pub(crate) fn draw_chord(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
     let r0 = r1 - (OUTER - INNER) * side;
     let step = tick_step(scale, r1, TICK_SPACING_PT);
     let values_room = room(step);
+    let head = if cd.directed { (0.08 * r0).min(12.0) } else { 0.0 };
     for rb in &chord.ribbons {
-        let mut d = String::new();
-        let p = at(c, r0, rb.from.0);
-        move_to(&mut d, p.0, p.1);
-        arc_to(&mut d, c, r0, rb.from.0, rb.from.1);
-        curve_to(&mut d, c, at(c, r0, rb.to.0));
-        arc_to(&mut d, c, r0, rb.to.0, rb.to.1);
-        curve_to(&mut d, c, p);
-        d.push('Z');
+        let d = ribbon_path(c, r0, rb, head);
         let base = cd.colors[rb.source];
         out.push(Item::Path { d, fill: Some(Color { a: RIBBON_ALPHA, ..base }), stroke: None });
     }
@@ -331,5 +359,38 @@ mod tests {
         let rotations = |svg: &str| svg.matches("rotate(").count();
         assert!(rotations(&radial) >= rotations(&level) + 3, "every name rotated");
         assert!(radial.contains(">East<") && radial.contains(">West<") && radial.contains(">North<"));
+    }
+
+    #[test]
+    fn a_directed_ribbon_ends_in_a_tip_at_the_middle_of_its_target_part() {
+        // T600: the tip is on the circle at the middle of the target part; the sides stop short of it.
+        use std::f64::consts::PI;
+        let rb =
+            sheaf_calc::chord::Ribbon { source: 0, target: 1, value: 1.0, from: (PI, 1.5 * PI), to: (0.0, PI / 2.0) };
+        let point = |x: f64, y: f64| {
+            let mut s = String::new();
+            crate::scene::push_num(&mut s, x);
+            s.push(' ');
+            crate::scene::push_num(&mut s, y);
+            s
+        };
+        let tip = super::at((0.0, 0.0), 100.0, PI / 4.0);
+        let short = super::at((0.0, 0.0), 90.0, 0.0);
+        let directed = super::ribbon_path((0.0, 0.0), 100.0, &rb, 10.0);
+        let plain = super::ribbon_path((0.0, 0.0), 100.0, &rb, 0.0);
+        assert!(directed.contains(&point(tip.0, tip.1)), "{directed}");
+        assert!(directed.contains(&point(short.0, short.1)), "{directed}");
+        assert!(!plain.contains(&point(tip.0, tip.1)) || plain.len() > directed.len());
+        // The whole diagram: directed changes every ribbon.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["A", "B"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["B", "A"])).unwrap();
+        let g = p.plot_chord(s, t, None).unwrap();
+        let before = crate::render_svg(&p, g).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.directed = true;
+        let after = crate::render_svg(&p, g).unwrap();
+        assert_ne!(before, after);
     }
 }

@@ -16,4 +16,4 @@ the Plot Details Ring tab (which T598 added as Ticks).
 
 ## Left
 
-- Origin's own label options (position, font per label), arrow heads.
+- Origin's own label options (position, font per label). Arrow heads: T600.

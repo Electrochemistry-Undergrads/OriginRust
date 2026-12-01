@@ -938,7 +938,8 @@ pub struct SankeyStyle {
     pub upset_sort: sheaf_calc::upset::UpSetSort,
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub upset_limit: usize,
-    /// A network plot (T510): draw the edges as arrows from source to target.
+    /// A network plot (T510): draw the edges as arrows from source to target. A chord diagram (T600): end each
+    /// ribbon in an arrow tip at its target's arc.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub directed: bool,
     /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.

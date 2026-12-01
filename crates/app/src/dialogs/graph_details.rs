@@ -2229,14 +2229,15 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
     ui.weak("Squarified layouts sort the rectangles by size and ignore the Order.");
 }
 
-/// A chord diagram's Ring tab: the ticks and values round the ring (T595, T598) on or off, and the names along
-/// the radius (T599).
+/// A chord diagram's Ring tab: the ticks and values round the ring (T595, T598) on or off, the names along the
+/// radius (T599) and arrow tips at the targets (T600).
 fn chord_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
     let mut on = !s.chord_no_ticks;
     if ui.checkbox(&mut on, "Ticks and values round the ring").changed() {
         s.chord_no_ticks = !on;
     }
     ui.checkbox(&mut s.chord_radial_names, "Names along the radius");
+    ui.checkbox(&mut s.directed, "Arrow tips at the targets");
     ui.weak(
         "A tick at every step of flow along each arc, labelled with its value; off, the ring grows into their room.",
     );

@@ -1139,7 +1139,8 @@ pub struct PlotArgs {
     /// UpSet plot (T507): show at most this many intersections, the largest (default: up to 40).
     #[arg(long, default_value_t = 0)]
     pub upset_limit: usize,
-    /// Network plot (T510): draw the edges as arrows from source to target.
+    /// Network plot (T510): draw the edges as arrows from source to target. Chord diagram (T600): end each ribbon in
+    /// an arrow tip at its target.
     #[arg(long)]
     pub directed: bool,
     /// UpSet plot (T511): colour each intersection by its degree (number of sets).

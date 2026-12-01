@@ -352,6 +352,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T587](T587-capability-groups.md) | Process Capability with subgroups from an ID column | S | done 2026-11-30 (statistics 36) |
 | [T535](T535-fit-rout.md) | Robust fit and outlier removal (ROUT) for nonlinear fits | S | done 2026-11-30 (fitting, ROUT) |
 | [T532](T532-lifereg-residuals.md) | Residuals of Life Data Regression | S | done 2026-11-30 (statistics 48) |
+| [T586](T586-mirror-sheets.md) | Mirror Sheet on the sheet tab; a column's mirror source and mirrors in Column Properties, Stop Mirroring | S | done 2026-11-30 (partly) |
 | [T531](T531-km-loglog.md) | Log-log limits of the Kaplan-Meier curve | S | done 2026-11-30 (statistics 20) |
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |

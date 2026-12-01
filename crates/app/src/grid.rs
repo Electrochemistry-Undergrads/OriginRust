@@ -2127,10 +2127,12 @@ fn label_cell(
     let mut left = 3.0;
     // An analysis result that recalculates shows the same lock.
     let lock = if column.is_locked() {
+        // T586: a mirror says so (Column Properties shows its source and Stop Mirroring).
+        let mirror = if column.mirror_of.is_some() { "Mirror: follows its source column\n" } else { "" };
         Some((
             column.formula_state,
             column.recalc,
-            format!("col({}) = {}", column.short_name, column.formula.as_deref().unwrap_or_default()),
+            format!("{mirror}col({}) = {}", column.short_name, column.formula.as_deref().unwrap_or_default()),
         ))
     } else {
         column.analysis.map(|m| (m.state, m.mode, "Result of an analysis".to_string()))

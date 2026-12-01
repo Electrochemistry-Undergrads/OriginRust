@@ -12,5 +12,5 @@ names stay inside the frame.
 
 ## Left
 
-- Turning the ticks off: done from the CLI by T598; a switch in the app and the tick style (Plot Details), arrow
-  heads, label rotation.
+- Turning the ticks off: done by T598 (CLI and Plot Details); the tick style (Plot Details), arrow heads, label
+  rotation.

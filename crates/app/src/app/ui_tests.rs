@@ -8432,6 +8432,21 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
     assert_eq!((plot.sankey.source, plot.sankey.target), (Some(s), Some(t)));
     assert!(h.state().status.contains("Chord Diagram"), "{}", h.state().status);
+    // T598: Plot Details has a Ticks tab that turns the ring's ticks off, with Undo.
+    let id = project(&h).graphs().last().unwrap().id;
+    let ticks_off =
+        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_no_ticks;
+    assert!(!ticks_off(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Ticks").last().expect("the Ticks tab").click();
+    settle(&mut h);
+    click(&mut h, "Ticks and values round the ring");
+    click(&mut h, "OK");
+    assert!(ticks_off(&h));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!ticks_off(&h));
 }
 
 #[test]

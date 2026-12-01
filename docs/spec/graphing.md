@@ -3548,9 +3548,10 @@ are every numeric column. `--matrix` with another template is refused.
   values and the widest name stay inside the frame.
 - Ticks off (T598): `sheaf plot -t chord --chord-no-ticks` (also with `--matrix`) leaves out the ticks and their
   values (`SankeyStyle::chord_no_ticks`, saved with the plot); the names then sit 4 pt outside the ring, which grows
-  into the room the values took. There is no menu or dialog switch yet.
-- Not done: directed arrow heads, label rotation, a tick style or a switch for the ticks in the app, Origin's Plot
-  Details (a matrix as the input: T506).
+  into the room the values took. In the app, Plot Details has a Ticks tab for a chord plot (Sheaf's own) with "Ticks
+  and values round the ring", on by default; OK applies it with Undo.
+- Not done: directed arrow heads, label rotation, a tick style, Origin's own Plot Details tabs (a matrix as the
+  input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 

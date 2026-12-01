@@ -3273,7 +3273,8 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
-    /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE; text or numbers):
+    /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE[,FREQUENCY]; text or
+    /// numbers; an optional third column of numbers weights each row, rounded, as Origin's frequency column):
     /// counts with row, column and total percentages, expected counts, residuals, Pearson and likelihood
     /// ratio chi-square, linear association (numbers) and, for a 2 x 2 table, Continuity Correction, Fisher's
     /// exact test, odds ratio and relative risks; kappa and Bowker's test when rows and columns have the same
@@ -3297,6 +3298,10 @@ pub enum AnalyzeTool {
         /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        /// The last --y column is a layer variable: add the Cochran-Mantel-Haenszel test, the Mantel-Haenszel
+        /// common odds ratio and Breslow-Day's test over its levels (2 x 2 tables; textbook, not measured in Origin).
+        #[arg(long)]
+        layer: bool,
     },
     /// Discrete frequency (Origin's discfreqs): how often each distinct value of each column occurs, text or
     /// numbers; empty and missing cells count as values of their own. Writes Data and Count, and with the

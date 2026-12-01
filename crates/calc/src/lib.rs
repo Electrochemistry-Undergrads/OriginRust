@@ -112,7 +112,7 @@ pub use baseline::{AlsOptions, BaselineMethod, als_baseline, subtract_baseline, 
 pub use bin2d::{AxisBins, AxisLayout, Bin, Bin2d, Bin2dOptions, Bin2dStat, axis_layout, bin2d};
 pub use coherence::{CoherenceOptions, CoherenceResult, CoherenceWindow, coherence, coherence_window};
 pub use correlation::{Corr, CorrKind, CorrMatrix, correlation, correlation_matrix};
-pub use crosstab::{ChiSquareTest, Crosstab, CrosstabError, Fisher};
+pub use crosstab::{ChiSquareTest, Cmh, Crosstab, CrosstabError, Fisher, cmh};
 pub use curvemath::{CurveMathResult, CurveOp, column_math, curve_math_const, curve_math_ref};
 pub use curves::{
     AverageMethod, AverageOptions, AverageResult, CommonX, CurveError, Intersection, MeetKind, PolygonArea, XRange,

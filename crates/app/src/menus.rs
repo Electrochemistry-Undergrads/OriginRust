@@ -3203,7 +3203,7 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
             false,
             &[
                 ("Page Background", Some(GraphPart::PageBackground)),
-                ("Legend Translation Mode", None),
+                ("Legend Translation Mode", Some(GraphPart::LegendTranslation)),
                 ("Dimensions", Some(GraphPart::Dimensions)),
                 ("Scales", Some(GraphPart::Scales)),
                 ("-", None),

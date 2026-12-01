@@ -50,7 +50,8 @@ rendered with 15 decimal places. OK and Apply use the existing single Edit slope
 step; Cancel discards changes made since Apply. The existing `.opj` warning and companion behavior
 also cover the setting.
 
-The graphing 17.6 update is deferred while T595 owns that shared file.
+Graphing 17.6 records the precision setting and the compatibility rule. The task-index row is
+prepared separately for the batch's merge holder.
 
 Checked: scoped format and strict Core/Plot/App all-target Clippy; 1,111 Core tests (one existing
 skip), 822 Plot tests, and six App slope UI tests. The UI test verifies the applied setting in SVG

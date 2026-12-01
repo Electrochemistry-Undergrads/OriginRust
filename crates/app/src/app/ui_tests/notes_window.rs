@@ -764,3 +764,34 @@ fn flash_fill_is_offered_after_two_typed_examples_and_fills_in_one_undo_step() {
     }
     assert!(h.state().flash_hint.is_none());
 }
+
+#[test]
+fn column_statistics_of_data_sets_describe_each_pooled_set_in_one_undo_step() {
+    // T618: one data set of two replicates is enough; the statistics sheet is shown.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let mut cols = Vec::new();
+        for v in [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_data_set(&cols, "Control").unwrap();
+    });
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().apply(Action::DataSetStatistics(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Column Statistics of Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the pooled values and the statistics");
+    assert_eq!(b.active_sheet, sheets + 1, "the statistics are shown");
+    let stats = &b.sheets[sheets + 1];
+    let mean = stats.columns.iter().find(|c| c.long_name == "Mean").expect("a Mean column");
+    assert_eq!(project(&h).numeric(mean.id).unwrap()[0], 3.5);
+    assert!(stats.columns.iter().any(|c| c.long_name.contains("CL of Mean")), "the CI");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}

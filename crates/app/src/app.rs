@@ -2418,6 +2418,26 @@ impl SheafApp {
                     Err(e) => self.warn(e),
                 }
             }
+            Action::DataSetStatistics(book) => {
+                // Each data set's values pooled on a sheet of their own, then Statistics on Columns of them with the
+                // confidence limits of the mean.
+                use sheaf_core::analysis::{OutputTarget, Request, RowRange, StatisticsSpec, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Column Statistics of Data Sets", |p| {
+                    let (values, columns) = p.pool_any_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let spec = StatisticsSpec { confidence_limits: true, ..StatisticsSpec::default() };
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::Statistics(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(values))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Column statistics of the data sets".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             Action::TwoWayDataSets(book) => {
                 // The values stacked into indexed data (data set, row, value), then the two-way ANOVA report; the
                 // interaction is fitted when some cell holds two or more values.

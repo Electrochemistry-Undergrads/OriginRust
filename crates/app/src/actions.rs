@@ -513,6 +513,8 @@ pub enum Action {
     SurvivalDataSets(WindowId),
     /// Worksheet > Data Sets > Two-Way ANOVA of Data Sets of the shown sheet (T591).
     TwoWayDataSets(WindowId),
+    /// Worksheet > Data Sets > Column Statistics of Data Sets of the shown sheet (T618).
+    DataSetStatistics(WindowId),
     /// Deletes a name of a workbook, one undo step (T434).
     DeleteName {
         book: WindowId,

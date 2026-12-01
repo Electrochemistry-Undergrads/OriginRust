@@ -2350,13 +2350,13 @@ impl SheafApp {
                 let p = self.doc.project();
                 let first = columns.first().and_then(|c| p.column(*c)).map(|c| c.long_name.clone()).unwrap_or_default();
                 let name = if first.is_empty() { "Data set 1".to_string() } else { first };
-                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name });
+                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name, survival: false });
             }
-            Action::SummarizeReplicates { book, plot } => {
+            Action::SummarizeReplicates { book, plot, sem } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let label = if plot { "Summarize and Plot Replicates" } else { "Summarize Replicates" };
                 let done = self.doc.edit(label, |p| {
-                    let (at, means) = p.summarize_replicates(book, sheet)?;
+                    let (at, means) = p.summarize_replicates_with(book, sheet, sem)?;
                     let graph = if plot { Some(p.plot_columns(Template::LineSymbol, &means)?) } else { None };
                     Ok::<_, sheaf_core::project::ProjectError>((at, graph))
                 });
@@ -2366,9 +2366,73 @@ impl SheafApp {
                         if let Some(g) = graph {
                             self.focus(g);
                         }
-                        self.say("Summarized the replicates: mean, SD and N of each data set".to_string());
+                        self.say("Summarized the replicates: mean, SD, SEM and N of each data set".to_string());
                     }
                     Err(e) => self.warn(e.to_string()),
+                }
+            }
+            Action::CompareDataSets(book) => {
+                // The pooled values of each data set on a sheet of their own, then the ANOVA report of them.
+                use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Compare Data Sets", |p| {
+                    let (values, columns) = p.pool_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::Anova(AnovaSpec::default()) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(values))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Compared the data sets: one-way ANOVA with each data set as a group".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
+            Action::TwoWayDataSets(book) => {
+                // The values stacked into indexed data (data set, row, value), then the two-way ANOVA report; the
+                // interaction is fitted when some cell holds two or more values.
+                use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool, TwoWayAnovaSpec};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Two-Way ANOVA of Data Sets", |p| {
+                    let (stacked, columns, repeated) =
+                        p.stack_grouped_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let spec = TwoWayAnovaSpec { interaction: repeated, ..TwoWayAnovaSpec::default() };
+                    let request =
+                        Request { columns: columns.to_vec(), rows: RowRange::All, tool: Tool::TwoWayAnova(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(stacked))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Two-way ANOVA of the data sets: data set by row".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
+            Action::SurvivalDataSets(book) => {
+                // The subjects stacked into time, censor and group columns, then the Kaplan-Meier report of them
+                // (with the log-rank test when there are two or more data sets).
+                use sheaf_core::analysis::{KaplanMeierSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Kaplan-Meier of Survival Data Sets", |p| {
+                    let (stacked, [t, c, g], groups) = p.stack_survival_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let columns = if groups > 1 { vec![t, c, g] } else { vec![t, c] };
+                    let spec = KaplanMeierSpec { log_rank: groups > 1, ..KaplanMeierSpec::default() };
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::KaplanMeier(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>((report.new_sheet.unwrap_or(stacked), report.new_graph))
+                });
+                match done {
+                    Ok((at, graph)) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        if let Some(g) = graph {
+                            self.focus(g);
+                        }
+                        self.say("Kaplan-Meier of the survival data sets: report and survival curves".to_string());
+                    }
+                    Err(e) => self.warn(e),
                 }
             }
             Action::DeleteName { book, name } => {
@@ -5591,9 +5655,12 @@ impl SheafApp {
         match d.show(ctx) {
             DataSetOutcome::Open => {}
             DataSetOutcome::Closed => self.data_set = None,
-            DataSetOutcome::Group { columns, name } => {
+            DataSetOutcome::Group { columns, name, survival } => {
                 self.data_set = None;
-                match self.doc.edit("Group Data Set", |p| p.group_data_set(&columns, &name)) {
+                let done = self.doc.edit("Group Data Set", |p| {
+                    if survival { p.group_survival_set(&columns, &name) } else { p.group_data_set(&columns, &name) }
+                });
+                match done {
                     Ok(()) => self.say(format!("{} column(s) are now data set {name}", columns.len())),
                     Err(e) => self.warn(e.to_string()),
                 }

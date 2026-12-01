@@ -17,7 +17,8 @@ Import, drag and drop; `sheaf_io::pzfx`). The binary `.prism` and `.pzf` files a
   replicate or role, and user parameters `Group` (the title) and `Role`. Roles follow the table's `YFormat`:
   `replicates` gives "Replicate 1", "Replicate 2", ... ("Value" for a single subcolumn); `SDN` Mean, SD, N; `SEN` Mean,
   SEM, N; `CVN` Mean, %CV, N; `SD`, `SE`, `CV` without N; `low-high` Mean, Plus error, Minus error;
-  `upper-lower-limits` Mean, Upper limit, Lower limit. SD, SEM, %CV and Plus error columns are Y error columns, the rest
+  `upper-lower-limits` Mean, Upper limit, Lower limit. A `Survival` table's subcolumns all get the role `Survival`
+  (1 = event, 0 = censored; T589), whatever its `YFormat`. SD, SEM, %CV and Plus error columns are Y error columns, the rest
   Y. A format with a different number of subcolumns falls back to replicates.
 - Cells: each `d` element is a row; an empty `d` is a missing value, a value that is not a number is left empty with a
   warning, and `Excluded="1"` keeps the value and masks the cell (Prism leaves it out of its analyses, Sheaf's masked

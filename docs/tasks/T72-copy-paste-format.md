@@ -91,6 +91,20 @@ attributes. The corresponding per-page OPJ field remains unverified.
 The OPJ save report names the translation settings kept in the `.opj.sheaf`
 companion.
 
+### Legend All and translation settings
+
+[Origin's Legends/Titles documentation](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
+specifies that copying all legend formatting also transfers the page's
+translation mode and custom format. Legend Copy Format > All now captures
+those settings, and legend Paste Format To > All applies them alongside the
+existing legend styles, dimensions and text. Styles and Dimensions leave the
+receiving page's translation settings alone. Older legend clipboard records
+that omit these settings also preserve the receiving page's values.
+
+This follow-up uses the documented contract; it has no fresh Origin 2016
+All-command measurement. The first-level page Paste Format To > All and
+the native OPJ field mapping remain open.
+
 ## Goal
 
 A format clipboard for graphs. "Copy Format" copies a chosen group of properties of the page, an

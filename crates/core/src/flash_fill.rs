@@ -14,6 +14,10 @@
 //! typed decimals when that is what makes the examples (`1 / 3` typed as `0.33`). A text rule made of the sources
 //! alone (no fixed text) still wins, so `7` copied from a cell holding 7 stays a copy; a text rule that needs fixed
 //! text (a typed `5` for 2 and 3 is otherwise the fixed text "5") gives way to an arithmetic rule that fits.
+//!
+//! Arithmetic reads a date or time cell by its stored value (days, T594), so that the days between two date columns
+//! are their difference and a date column of examples can be a date column plus a fixed number of days (two examples
+//! fix it); the results of a date column are written as the column shows dates.
 
 use crate::ids::ColumnId;
 use crate::project::{Project, ProjectError};
@@ -456,6 +460,14 @@ fn shown(c: &crate::column::Column, r: usize) -> String {
     }
 }
 
+/// A cell as Flash Fill's arithmetic reads it (T594): a date or time by its stored value (days), else as shown.
+fn stored(c: &crate::column::Column, r: usize) -> String {
+    match c.numeric().and_then(|v| v.get(r)).filter(|x| !x.is_nan()) {
+        Some(x) if c.format.is_date_time() && c.data.text_cell(r).is_none() => format!("{x}"),
+        _ => shown(c, r),
+    }
+}
+
 /// What Flash Fill found for a column: the rule, its sources, the example rows and the column's new texts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FlashFill {
@@ -480,29 +492,51 @@ impl Project {
         let sources: Vec<&crate::column::Column> =
             sheet.columns[..at].iter().filter(|c| (0..c.len()).any(|r| !text(c, r).is_empty())).collect();
         let row_of = |r: usize| sources.iter().map(|c| text(c, r)).collect::<Vec<String>>();
+        // Arithmetic reads dates and times by their stored values (T594).
+        let raw_of = |r: usize| sources.iter().map(|c| stored(c, r)).collect::<Vec<String>>();
         let examples: Vec<usize> = (0..col.len()).filter(|&r| !text(col, r).is_empty()).collect();
         if examples.is_empty() {
             return Err(ProjectError::FlashFillNoExample);
         }
         let pairs: Vec<(Vec<String>, String)> = examples.iter().map(|&r| (row_of(r), text(col, r))).collect();
+        let raw: Vec<(Vec<String>, String)> = examples.iter().map(|&r| (raw_of(r), stored(col, r))).collect();
         // A text rule of the sources alone wins; one that needs fixed text gives way to an arithmetic rule (T521).
         let rule = match infer(&pairs) {
             Some(r) if r.pieces.iter().all(|p| !matches!(p, Piece::Text(_))) => r,
-            text_rule => infer_arith(&pairs)
+            text_rule => infer_arith(&raw)
                 .map(|a| FlashRule { pieces: Vec::new(), arith: Some(a) })
                 .or(text_rule)
                 .ok_or(ProjectError::FlashFillNoRule)?,
         };
         let names: Vec<String> = sources.iter().map(|c| c.short_name.clone()).collect();
+        // A row with no source text stays empty; an arithmetic rule works on the stored values and writes a date
+        // column's results as it shows dates.
+        let mut shows = (rule.arith.is_some() && col.format.is_date_time()).then(|| col.clone());
+        let values = (0..rows)
+            .map(|r| {
+                let row = row_of(r);
+                if row.iter().all(String::is_empty) {
+                    return String::new();
+                }
+                if rule.arith.is_none() {
+                    return rule.apply(&row);
+                }
+                let v = rule.apply(&raw_of(r));
+                match shows.as_mut() {
+                    Some(c) if !v.is_empty() => {
+                        if c.set_cell_text(r, &v) {
+                            c.cell_text(r)
+                        } else {
+                            v
+                        }
+                    }
+                    _ => v,
+                }
+            })
+            .collect();
         Ok(FlashFill {
             formula: rule.formula(&names),
-            // A row with no source text stays empty.
-            values: (0..rows)
-                .map(|r| {
-                    let row = row_of(r);
-                    if row.iter().all(String::is_empty) { String::new() } else { rule.apply(&row) }
-                })
-                .collect(),
+            values,
             sources: sources.iter().map(|c| c.id).collect(),
             examples,
             rule,
@@ -721,5 +755,36 @@ mod tests {
         let v = c.numeric().expect("still a date column");
         assert_eq!(v[0], first, "the example as typed");
         assert_eq!(c.cell_text(1), "1999-12-31");
+    }
+
+    #[test]
+    fn dates_take_part_in_arithmetic_by_their_stored_days() {
+        use crate::datetime::DatePattern;
+        use crate::format::NumberFormat;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let date_col = |p: &mut Project, cells: &[&str]| {
+            let id = p.add_column(b, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+            let c = p.column_mut(id).unwrap();
+            c.format = NumberFormat::Date(DatePattern::Iso);
+            for (r, t) in cells.iter().enumerate() {
+                assert!(c.set_cell_text(r, t));
+            }
+            id
+        };
+        date_col(&mut p, &["2026-01-01", "2026-02-01", "2026-03-01"]);
+        date_col(&mut p, &["2026-01-11", "2026-03-01", "2026-03-02"]);
+        // The days between the two dates (two examples: "10" alone is also "1" and "0" picked from the dates).
+        let days = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![10.0, 28.0])).unwrap();
+        let fill = p.flash_fill(days).unwrap();
+        assert_eq!(fill.values, ["10", "28", "1"]);
+        assert_eq!(fill.formula.as_deref(), Some("col(B) - col(A)"));
+        // A date column: the first date plus 7 days, from two examples, shown as dates.
+        let due = date_col(&mut p, &["2026-01-08", "2026-02-08"]);
+        let fill = p.flash_fill(due).unwrap();
+        assert_eq!(fill.values, ["2026-01-08", "2026-02-08", "2026-03-08"]);
+        assert_eq!(fill.formula.as_deref(), Some("col(A) + 7"));
+        p.apply_flash_fill(due, &fill).unwrap();
+        assert_eq!(p.column(due).unwrap().cell_text(2), "2026-03-08");
     }
 }

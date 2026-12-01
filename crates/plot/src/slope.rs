@@ -132,9 +132,16 @@ pub(crate) fn compute(pd: &PlotData, row_a: usize, row_b: usize, geom: &LayerGeo
     value.is_finite().then_some(Slope { a, b, value })
 }
 
-/// The label text: `slope = 1.234`, with the unit `<y unit>/<x unit>` appended when both parts are
+/// The label text, with fixed decimal places or the legacy four-significant-digit format, and
+/// the unit `<y unit>/<x unit>` appended when both parts are
 /// known (a log axis supplies `dec`, `e-fold` or `oct` as its unit; the other axis' column must have units).
-pub(crate) fn label(value: f64, project: &Project, pd: &PlotData, geom: &LayerGeometry) -> String {
+pub(crate) fn label(
+    value: f64,
+    decimal_places: Option<u8>,
+    project: &Project,
+    pd: &PlotData,
+    geom: &LayerGeometry,
+) -> String {
     let column_unit = |id: Option<sheaf_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.units.trim().to_string()).filter(|u| !u.is_empty())
     };
@@ -142,7 +149,11 @@ pub(crate) fn label(value: f64, project: &Project, pd: &PlotData, geom: &LayerGe
     let (on_y, on_x) = if pd.transposed() { (pd.plot.x, Some(pd.plot.y)) } else { (Some(pd.plot.y), pd.plot.x) };
     let num = log_unit(geom.y.scale).map(str::to_string).or_else(|| column_unit(on_y));
     let den = log_unit(geom.x.scale).map(str::to_string).or_else(|| column_unit(on_x));
-    let mut text = format!("slope = {}", sig_str(value, 4));
+    let number = match decimal_places {
+        Some(places) => format!("{value:.places$}", places = usize::from(places.min(15))),
+        None => sig_str(value, 4),
+    };
+    let mut text = format!("slope = {number}");
     // A unit needs a known numerator; with a log X axis its denominator is the decade (spec 17.6).
     if let (Some(n), Some(d)) = (num, den)
         && (column_unit(on_x).is_some() || log_unit(geom.x.scale).is_some())
@@ -226,7 +237,7 @@ pub(crate) fn draw(
             (pa.0 + pb.0) / 2.0 + nx * LABEL_GAP + s.label_offset_pt.0,
             (pa.1 + pb.1) / 2.0 + ny * LABEL_GAP + s.label_offset_pt.1,
         );
-        crate::text::place(out, m, &label(sl.value, project, pd, geom), &font, size, at, anchor, 0.0);
+        crate::text::place(out, m, &label(sl.value, s.decimal_places, project, pd, geom), &font, size, at, anchor, 0.0);
         hit::record(objects, out, start, ObjectKind::Slope(k), index, ItemList::Overlay, &[], m);
     }
 }

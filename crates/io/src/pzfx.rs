@@ -256,6 +256,8 @@ pub fn read_pzfx(text: &str, file_name: &str) -> Result<PzfxImport, IoError> {
         let mut sheet = Worksheet::new(name.clone());
         sheet.long_name.clone_from(&title);
         let y_format = table.attr("YFormat").unwrap_or("replicates");
+        // A survival table's Y cells are 1 (event) or 0 (censored), whatever its YFormat (T589).
+        let survival = table.attr("TableType").is_some_and(|t| t.eq_ignore_ascii_case("Survival"));
         let push = |sheet: &mut Worksheet,
                     designation: Designation,
                     data: ColumnData,
@@ -306,7 +308,7 @@ pub fn read_pzfx(text: &str, file_name: &str) -> Result<PzfxImport, IoError> {
                 if bad > 0 {
                     warnings.push(format!("{name}, {group}: {bad} cell(s) are not numbers and were left empty"));
                 }
-                let (r, error) = role(y_format, i, subs.len());
+                let (r, error) = if survival { ("Survival".to_string(), false) } else { role(y_format, i, subs.len()) };
                 let designation = if error { Designation::YError } else { Designation::Y };
                 let params = vec![("Group".to_string(), group.clone()), ("Role".to_string(), r.clone())];
                 let at = push(&mut sheet, designation, ColumnData::numeric(values), &group, r, params);
@@ -353,6 +355,11 @@ mod tests {
 <Title>Summary</Title>
 <YColumn Subcolumns="3"><Title>WT</Title><Subcolumn><d>10</d></Subcolumn><Subcolumn><d>2</d></Subcolumn><Subcolumn><d>6</d></Subcolumn></YColumn>
 </Table>
+<Table ID="Table2" XFormat="numbers" YFormat="replicates" TableType="Survival">
+<Title>Survival</Title>
+<XColumn Subcolumns="1"><Title>Days</Title><Subcolumn><d>3</d><d>5</d></Subcolumn></XColumn>
+<YColumn Subcolumns="1"><Title>Placebo</Title><Subcolumn><d>1</d><d>0</d></Subcolumn></YColumn>
+</Table>
 </GraphPadPrismFile>"#;
 
     #[test]
@@ -360,7 +367,10 @@ mod tests {
         assert!(looks_like_pzfx(SAMPLE));
         let r = read_pzfx(SAMPLE, "assay.pzfx").unwrap();
         let b = &r.workbook;
-        assert_eq!(b.sheets.len(), 2);
+        assert_eq!(b.sheets.len(), 3);
+        let surv = &b.sheets[2].columns[1];
+        assert_eq!((surv.long_name.as_str(), surv.comments.as_str()), ("Placebo", "Survival"));
+        assert_eq!(surv.params.get("Role").map(String::as_str), Some("Survival"));
         let s = &b.sheets[0];
         assert_eq!(s.name, "Dose & response");
         let names: Vec<(&str, &str)> = s.columns.iter().map(|c| (c.long_name.as_str(), c.comments.as_str())).collect();
@@ -389,7 +399,11 @@ mod tests {
         assert_eq!(roles, [("Mean", Designation::Y), ("SD", Designation::YError), ("N", Designation::Y)]);
         assert_eq!(
             r.tables,
-            [("XY".to_string(), "Dose & response".to_string()), ("OneWay".to_string(), "Summary".to_string())]
+            [
+                ("XY".to_string(), "Dose & response".to_string()),
+                ("OneWay".to_string(), "Summary".to_string()),
+                ("Survival".to_string(), "Survival".to_string())
+            ]
         );
         assert_eq!(b.source.as_ref().unwrap().importer, "prism");
     }

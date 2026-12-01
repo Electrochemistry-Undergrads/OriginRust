@@ -1,6 +1,6 @@
 # T52: Slope annotation
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Spec: graphing.md 17.6. Left: Origin's look, label text and defaults are unmeasured (documentation only), label dragging, a decimals setting.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Decimal-place setting ready 2026-12-01 (`codex:gmail`, branch `codex/t52-slope-decimals`); full gate and local merge pending. Spec: graphing.md 17.6. Left: native look and interaction measurements, label dragging.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: Slope Annotation, Origin 2026b).
 
 ## Goal
@@ -15,8 +15,9 @@ axes change). Useful for Tafel slopes on a log axis.
 - Tools toolbar entry: "Add a slope Annotation object". [W:origin-help/tools-toolbar]
 - Release-note summary (search result, not opened): the slope is computed between two selected points
   from their coordinate values (ORG-32493).
-- Everything else is Sheaf's own choice (unmeasured): what is drawn (segment between the two points plus
-  a dashed rise/run triangle), label text (`slope = 1.234` with 4 significant digits; on a log10 axis the
+- Except for the decimal-place behavior documented below, the following are Sheaf's own choices
+  (unmeasured): what is drawn (segment between the two points plus a dashed rise/run triangle), label
+  text (`slope = ...`; on a log10 axis the
   slope is per decade, e.g. `slope = 118.3 mV/dec` style using the axes' units when both have units —
   document), snapping to the nearest data point of the picked plot, the link to rows (row indices), label
   position (midpoint, offset perpendicular), style (plot colour, 1 pt, dashed legs).
@@ -31,6 +32,31 @@ axes change). Useful for Tafel slopes on a log axis.
 - `crates/app`: a Tools-toolbar / Graph-toolbar "Slope" tool (see `toolbar.rs`, `graph_view.rs` and the
   Data Reader `reader.rs` for point picking): click two points of a plot; Delete removes it; undo; a
   Properties dialog (legs on/off, decimals). CLI `sheaf plot --slope ROW_A,ROW_B` (optional), MCP option.
+
+## Decimal places follow-up (2026-12-01)
+
+Origin's [drawing-object guide](https://docs.originlab.com/origin-help/create-draw-objects/#adding-a-slope-annotation)
+documents a slope label with two decimal places by default and editable numeric precision. This is
+documentation evidence for the newer Slope Annotation tool, not a live Origin 2016 measurement.
+
+New Sheaf annotations use two decimal places. Slope Annotation Properties has Fixed decimal places
+and a Decimal places value from 0 to 15. Clearing the switch uses the previous four-significant-digit
+format. Fixed precision preserves trailing zeroes and the existing axis-unit suffix. This window is
+Sheaf's way to choose precision; Origin edits the numeric syntax in the label.
+
+The optional `decimal_places` field is saved with the annotation. Old projects without it keep their
+four-significant-digit appearance until fixed precision is chosen. Values above 15 in a project are
+rendered with 15 decimal places. OK and Apply use the existing single Edit slope annotation history
+step; Cancel discards changes made since Apply. The existing `.opj` warning and companion behavior
+also cover the setting.
+
+Graphing 17.6 records the precision setting and the compatibility rule. The task-index row is
+prepared separately for the batch's merge holder.
+
+Checked: scoped format and strict Core/Plot/App all-target Clippy; 1,111 Core tests (one existing
+skip), 822 Plot tests, and six App slope UI tests. The UI test verifies the applied setting in SVG
+export, whole-graph Undo/Redo, Cancel after Apply, and the legacy automatic format. The existing Core
+serialization test covers the stored precision and absent-field compatibility. Inventory check passes.
 
 ## Done when
 

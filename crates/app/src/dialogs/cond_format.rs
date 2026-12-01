@@ -3,6 +3,9 @@
 //! `wcolorbycr` and `wcolortb`, and its Heatmap dialog). The rule is evaluated live by the grid
 //! (see `sheaf_core::condformat`).
 
+mod palette;
+pub(crate) use palette::load as load_palette_file;
+
 use super::frame::{DialogButton, button_row};
 use super::graph_props::color_button;
 use eframe::egui;
@@ -144,6 +147,7 @@ struct HeatEdit {
     contrast_text: bool,
     generation: ColorGeneration,
     palette: Palette,
+    palette_error: Option<String>,
     from_c: Color,
     middle_c: Color,
     to_c: Color,
@@ -174,6 +178,7 @@ impl HeatEdit {
             contrast_text: true,
             generation: ColorGeneration::Limited,
             palette: heatmap_palette("Default").expect("the built-in default color list"),
+            palette_error: None,
             from_c: heatmap::DEFAULT_FROM,
             middle_c: heatmap::DEFAULT_MIDDLE,
             to_c: heatmap::DEFAULT_TO,
@@ -253,6 +258,16 @@ impl HeatEdit {
         }
     }
 
+    fn load_palette(&mut self, path: &std::path::Path) {
+        match load_palette_file(path) {
+            Ok(palette) => {
+                self.palette = palette;
+                self.palette_error = None;
+            }
+            Err(error) => self.palette_error = Some(error),
+        }
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, extent: Option<(f64, f64)>) {
         ui.strong("Level");
         ui.checkbox(&mut self.auto_rescale, "Auto Rescale");
@@ -319,12 +334,27 @@ impl HeatEdit {
                             && let Some(palette) = heatmap_palette(name)
                         {
                             self.palette = palette;
+                            self.palette_error = None;
                             ui.close();
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Load JASC Palette...").clicked() {
+                        ui.close();
+                        if let Some(path) = rfd::FileDialog::new()
+                            .set_title("Load JASC Palette")
+                            .add_filter("JASC palette", &["pal", "PAL"])
+                            .pick_file()
+                        {
+                            self.load_palette(&path);
                         }
                     }
                 });
                 ui.label(self.palette.list.as_deref().unwrap_or("Custom"));
             });
+            if let Some(error) = &self.palette_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
         } else {
             ui.horizontal(|ui| {
                 ui.label("From");

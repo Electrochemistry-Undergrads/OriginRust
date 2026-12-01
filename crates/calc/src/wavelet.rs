@@ -484,11 +484,16 @@ pub fn denoise(
     if n >= 2 && ext == Extension::ZeroPadded && wavelet == Wavelet::Haar && n.is_power_of_two() {
         return Err(WaveletError::HaarZeroPaddedPowerOfTwo);
     }
-    let allowed = max_level(n, ext).min(DENOISE_MAX_LEVEL);
+    let padded_len = if ext == Extension::Periodic { n.div_ceil(128) * 128 } else { n };
+    let mut allowed = max_level(n, ext).min(DENOISE_MAX_LEVEL);
+    if ext == Extension::Periodic {
+        // Preserve Origin's measured 600-point level-7 refusal. Keeping one spare dyadic
+        // split is a conservative guard; larger-length Origin limits remain unmeasured.
+        allowed = allowed.min(padded_len.trailing_zeros().saturating_sub(1) as usize);
+    }
     if level > allowed {
         return Err(WaveletError::LevelTooHigh(level, allowed));
     }
-    let padded_len = if ext == Extension::Periodic { n.div_ceil(128) * 128 } else { n };
     let mut d = decompose_with_padding(x, wavelet, ext, level, padded_len)?;
     let t = match threshold {
         Threshold::Custom(p) => p / 100.0 * d.details.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs())),
@@ -627,7 +632,7 @@ mod tests {
 
     #[test]
     fn denoise_thrd_zero_returns_input() {
-        for (n, levels) in [(17, 3), (64, 3), (100, 5)] {
+        for (n, levels) in [(17, 3), (64, 3), (100, 5), (600, 6)] {
             let x = signal(n);
             let y = denoise(&x, Wavelet::Db(2), Extension::Periodic, levels, Threshold::Custom(0.0)).unwrap();
             close(&y, &x, 1e-12);
@@ -648,6 +653,11 @@ mod tests {
         assert_eq!(
             denoise(&long, Wavelet::Db(2), Extension::Periodic, 8, Threshold::Custom(50.0)),
             Err(WaveletError::LevelTooHigh(8, 7))
+        );
+        let irregular = signal(600);
+        assert_eq!(
+            denoise(&irregular, Wavelet::Db(2), Extension::Periodic, 7, Threshold::Custom(50.0)),
+            Err(WaveletError::LevelTooHigh(7, 6))
         );
         assert_eq!(
             denoise(&x, Wavelet::Haar, Extension::ZeroPadded, 1, Threshold::Custom(50.0)),

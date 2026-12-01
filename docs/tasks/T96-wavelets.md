@@ -9,7 +9,7 @@ the window in `dialogs/wavelet.rs`; test `crates/calc/tests/origin_cwt.rs`: 43 O
 wavelet of 19.6). Not built, no script route in Origin and not measured: Continuous Wavelet's pseudo-frequency output, coefficient matrix and image plot, and the MCP
 tool for `cwt` and `wavelet_reconstruct` (they need a second column). Denoise now uses the documented
 `sqtwolog` coefficient-count formula. Periodic padding resolves all archived short boundary cases;
-additional lengths, wavelets and deeper boundary reference cases remain open (19.4).
+additional lengths, wavelets, deeper boundaries and large-length depth limits remain open (19.4).
 
 **Periodic Smooth follow-up (2026-11-30).** Origin 2016 outputs for odd and even
 inputs fit padding in 128-point blocks, depth selected from the original length
@@ -25,6 +25,8 @@ uses Smooth's 128-point blocks and keeps the original output length. The short f
 do not distinguish that block size from other sufficiently long padding. The documented
 `sqrt(2 log10(detail count))` threshold replaces the `sqtwolog` fit and matches every
 archived threshold bracket and output. Short Zero-padded denoise remains unmeasured.
+A conservative periodic depth guard retains the fresh Origin 2016 refusal of
+600 points at level 7. The complete large-length acceptance rule still needs measurement.
 
 **Size:** L. **Spec:** `docs/spec/analysis-tools.md` section 19 (19.1 wavelets, 19.2 `dwt`, 19.3 `idwt`, 19.4 `wtdenoise`,
 19.5 `wtsmooth`, 19.6 `cwt`, 19.7 windows, 19.8 not measured).

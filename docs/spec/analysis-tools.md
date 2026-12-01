@@ -1703,6 +1703,15 @@ periodic, custom, level 1, 50. Output: two new columns, `Denoised X1` (a copy of
   64: 5, 100: 5, 128: 6), zero-padded `floor(log2 n)` (16: 4, 17: 4, 32: 5, 64: 6, 100: 6, 128: 7), the same for Haar, DB2 and
   DB4. **Haar with zero-padded is refused at every level when `n` is a power of two** (16, 32, 64, 128) and works for n = 17
   and 100; not explained.
+- **Periodic depth guard (2026-12-01).** A fresh Origin 2016 DB2 call with 600
+  points, level 7 and custom threshold 50 returned false after its input assignments
+  succeeded. Sheaf conservatively requires one further dyadic split in its padded
+  working length: the allowed level is also bounded by
+  `trailing_zeros(padded_length) - 1`. This retains that refusal while allowing the
+  existing level-7 behavior for 4096 points. The latter is a Sheaf compatibility case;
+  Origin's complete acceptance rule above the previously measured 128-point inputs
+  remains unestablished. Follow-up activation failed before the neighboring cases ran.
+  The partial probe's numeric outputs do not extend the accepted fixture coverage.
 - **`custom` is hard thresholding of the detail coefficients of levels 1 to `level` with one common threshold
   `T = thrd/100 * max |d|`, the maximum taken over all those levels; coefficients with `|d| >= T` stay unchanged, the others
   become 0; the approximation is never touched.** Equal to 1e-15 to the model (decompose `level` times as in 19.2, threshold, rebuild as in 19.3) in the cases of the fixture
@@ -1835,7 +1844,7 @@ The comment spelling for Haar in Decompose, what `Recalculate` does for these fi
 lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
-coverage gaps of 19.4 (additional denoise lengths, wavelets and boundaries) and additional Zero-padded Smooth
+coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
 wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)

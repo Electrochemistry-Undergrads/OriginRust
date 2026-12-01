@@ -11,8 +11,9 @@
 //! The table: text runs whose baselines are within a third of the font size are one line, lines top to bottom are
 //! rows; runs of a line closer than 0.7 em join into one cell; a column is a band of the page across which cells
 //! overlap, so left-, right- and centre-aligned columns all line up. A column whose filled cells are all numbers is
-//! numeric. Scanned pages (pictures of text), encrypted files, rotated text and cells that span columns are not
-//! read as tables.
+//! numeric. A gap between two lines well above the page's usual line spacing starts another table (T592), each with
+//! columns of its own; a lone line (a title or a note) stays with the table below it (or above, at the end). Scanned
+//! pages (pictures of text), encrypted files, rotated text and cells that span columns are not read as tables.
 
 use crate::IoError;
 use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
@@ -894,7 +895,9 @@ fn pages(doc: &Doc) -> Vec<(Dict, Dict)> {
 }
 
 /// The runs of a page laid out as a table: rows of cells, each cell in its column.
-fn table(mut runs: Vec<Run>) -> Vec<Vec<String>> {
+/// The tables of a page, top to bottom: its lines split where the gap between two lines is more than 1.8 times the
+/// median gap and more than 1.6 em; a block of one line joins the block below it (the last one the block above).
+fn tables(mut runs: Vec<Run>) -> Vec<Vec<Vec<String>>> {
     if runs.is_empty() {
         return Vec::new();
     }
@@ -907,6 +910,49 @@ fn table(mut runs: Vec<Run>) -> Vec<Vec<String>> {
             _ => lines.push(vec![r]),
         }
     }
+    let size = |l: &[Run]| l.iter().map(|r| r.size).fold(0.0, f64::max);
+    let gaps: Vec<f64> = lines.windows(2).map(|w| w[0][0].y - w[1][0].y).collect();
+    let mut sorted = gaps.clone();
+    sorted.sort_by(f64::total_cmp);
+    let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
+    let mut blocks: Vec<Vec<Vec<Run>>> = Vec::new();
+    for (i, line) in lines.into_iter().enumerate() {
+        let split = i > 0 && {
+            let g = gaps[i - 1];
+            let em = size(&line).max(blocks.last().and_then(|b| b.last()).map_or(0.0, |l| size(l)));
+            g > 1.8 * median && g > 1.6 * em
+        };
+        match blocks.last_mut() {
+            Some(b) if !split => b.push(line),
+            _ => blocks.push(vec![line]),
+        }
+    }
+    // A lone line joins the table below it, or above it when it is the last.
+    let mut merged: Vec<Vec<Vec<Run>>> = Vec::new();
+    let mut carry: Vec<Vec<Run>> = Vec::new();
+    for b in blocks {
+        let mut b = b;
+        if !carry.is_empty() {
+            carry.append(&mut b);
+            b = std::mem::take(&mut carry);
+        }
+        if b.len() == 1 {
+            carry = b;
+        } else {
+            merged.push(b);
+        }
+    }
+    if !carry.is_empty() {
+        match merged.last_mut() {
+            Some(last) => last.append(&mut carry),
+            None => merged.push(carry),
+        }
+    }
+    merged.into_iter().map(table).collect()
+}
+
+/// One table: its lines, top to bottom, as rows of cells.
+fn table(lines: Vec<Vec<Run>>) -> Vec<Vec<String>> {
     // Cells: runs of a line closer than 0.7 em join.
     let cells: Vec<Vec<Run>> = lines
         .into_iter()
@@ -978,6 +1024,7 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
     let pages = pages(&doc);
     let mut sheets = Vec::new();
     let mut unreadable = 0;
+    let mut with_text = 0;
     for (k, (page, res)) in pages.iter().enumerate() {
         // Fonts of the page.
         let mut fonts = HashMap::new();
@@ -1005,21 +1052,27 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
                 }
             }
         }
-        let rows = table(runs_of(&content, &fonts));
-        if rows.is_empty() {
-            continue;
+        let found: Vec<Vec<Vec<String>>> =
+            tables(runs_of(&content, &fonts)).into_iter().filter(|rows| !rows.is_empty()).collect();
+        if !found.is_empty() {
+            with_text += 1;
         }
-        let mut sheet = Worksheet::new(format!("Page{}", k + 1));
-        let ncols = rows.iter().map(Vec::len).max().unwrap_or(0);
-        for c in 0..ncols {
-            let cells: Vec<String> = rows.iter().map(|r| r.get(c).cloned().unwrap_or_default()).collect();
-            let col = Column::new(ColumnId(c as u64 + 1), default_short_name(c), Designation::Y, column_data(cells));
-            sheet.columns.push(col);
+        let several = found.len() > 1;
+        for (t, rows) in found.into_iter().enumerate() {
+            let name = if several { format!("Page{} Table{}", k + 1, t + 1) } else { format!("Page{}", k + 1) };
+            let mut sheet = Worksheet::new(name);
+            let ncols = rows.iter().map(Vec::len).max().unwrap_or(0);
+            for c in 0..ncols {
+                let cells: Vec<String> = rows.iter().map(|r| r.get(c).cloned().unwrap_or_default()).collect();
+                let col =
+                    Column::new(ColumnId(c as u64 + 1), default_short_name(c), Designation::Y, column_data(cells));
+                sheet.columns.push(col);
+            }
+            if let Some(first) = sheet.columns.first_mut() {
+                first.designation = Designation::X;
+            }
+            sheets.push(sheet);
         }
-        if let Some(first) = sheet.columns.first_mut() {
-            first.designation = Designation::X;
-        }
-        sheets.push(sheet);
     }
     if unreadable > 0 {
         warnings.push(format!("{unreadable} content stream(s) use a compression Sheaf does not read and were skipped"));
@@ -1030,7 +1083,6 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
             pages.len()
         )));
     }
-    let with_text = sheets.len();
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = sheets;
@@ -1099,6 +1151,35 @@ mod tests {
             // A header over numbers keeps the column text; the numbers below are its cells.
             assert_eq!(text(&s.columns[1]), ["Mass", "1.25", "10.5"]);
         }
+    }
+
+    #[test]
+    fn a_wide_gap_starts_another_table_with_its_own_columns() {
+        // A title, a two-column table, a wide gap, then a three-column table and a note below it.
+        let rows: Vec<(f32, &[(f32, &str)])> = vec![
+            (770.0, &[(72.0, "Table 1. Masses")]),
+            (740.0, &[(72.0, "Sample"), (200.0, "Mass")]),
+            (726.0, &[(72.0, "A"), (200.0, "1.5")]),
+            (712.0, &[(72.0, "B"), (200.0, "2.5")]),
+            (600.0, &[(72.0, "Run"), (150.0, "T"), (260.0, "p")]),
+            (586.0, &[(72.0, "1"), (150.0, "20"), (260.0, "0.01")]),
+            (572.0, &[(72.0, "2"), (150.0, "25"), (260.0, "0.2")]),
+            (540.0, &[(72.0, "Note: t-test")]),
+        ];
+        let r = read_pdf(&make_pdf(&rows, false), "t.pdf").unwrap();
+        assert_eq!(r.pages, (1, 1));
+        let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Page1 Table1", "Page1 Table2"]);
+        let text = |c: &Column, n: usize| {
+            (0..n).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
+        };
+        let first = &r.workbook.sheets[0];
+        assert_eq!(text(&first.columns[0], 4), ["Table 1. Masses", "Sample", "A", "B"], "the title stays with it");
+        assert_eq!(first.columns.len(), 2);
+        let second = &r.workbook.sheets[1];
+        assert_eq!(second.columns.len(), 3, "its own columns");
+        assert_eq!(text(&second.columns[2], 3), ["p", "0.01", "0.2"]);
+        assert_eq!(text(&second.columns[0], 4)[3], "Note: t-test", "the last lone line joins the table above");
     }
 
     #[test]

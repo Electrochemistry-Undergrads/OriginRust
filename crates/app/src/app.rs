@@ -4856,6 +4856,20 @@ impl SheafApp {
                     state.clear_selection();
                 }
             }
+            SheetOp::Mirror => {
+                let source = b.sheets[active].name.clone();
+                match self.doc.edit("Mirror sheet", |p| p.mirror_sheet(book, active)) {
+                    Ok(at) => {
+                        if let Some(state) = self.books.get_mut(&book) {
+                            state.clear_selection();
+                        }
+                        let name =
+                            self.doc.project().workbook(book).and_then(|b| b.sheets.get(at)).map(|s| s.name.clone());
+                        self.say(format!("{} follows {source}", name.unwrap_or_default()));
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             SheetOp::DuplicateWithoutData => {
                 match self.doc.edit("Duplicate sheet without data", |p| p.duplicate_sheet_without_data(book, active)) {
                     Ok(_) => {
@@ -5511,11 +5525,17 @@ impl SheafApp {
         match d.show(ctx) {
             RefreshOutcome::Open => {}
             RefreshOutcome::Closed => self.auto_refresh = None,
-            RefreshOutcome::Set { book, refresh } => {
+            RefreshOutcome::Set { book, refresh, skip_data } => {
                 self.auto_refresh = None;
                 // A new setting starts its timer afresh.
                 self.refresh_clock.remove(&book);
-                match self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, refresh)) {
+                match self.doc.edit("Auto Refresh", |p| {
+                    p.set_auto_refresh(book, refresh)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.skip_saving_data = skip_data;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
                     Ok(()) => self.say(match refresh {
                         Some(r) if r.paused => "Auto refresh is paused".to_string(),
                         Some(r) => format!("The workbook re-imports its file every {} s", r.every_seconds),

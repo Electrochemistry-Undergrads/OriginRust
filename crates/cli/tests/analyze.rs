@@ -1202,7 +1202,11 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
 
     let (ok, out, err) = sheaf(&["analyze", "distfit", file, "--y", "x"]);
     assert!(ok, "{err}");
-    for name in ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull", "Log-likelihood", "AIC", "BIC"] {
+    for name in ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull", "Estimate", "Lower 95%", "Scale alpha"] {
+        assert!(out.contains(name), "{name}: {out}");
+    }
+    // the tests of Origin's Distribution Fit and Sheaf's own criteria
+    for name in ["K-S test", "K-S modified test", "A-D test", "log-likelihood", "AIC", "BIC"] {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
@@ -1220,6 +1224,14 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "weibull", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Q-Q plot") && out.contains("Slope"), "{out}");
+    // Origin refuses the run when a chosen family cannot take the data; the message names the option that leaves
+    // the family out, not a list of the app
+    let neg = dir.join("neg.csv");
+    std::fs::write(&neg, "x\n-1.2\n2.3\n2.9\n3.1\n4.4\n").unwrap();
+    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x"]);
+    assert!(!ok && err.contains("Lognormal") && !err.contains("clear it"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x", "--family", "normal"]);
+    assert!(ok, "{err}");
     let (ok, _, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "bogus"]);
     assert!(!ok && err.contains("bogus"), "{err}");
 }
@@ -1274,7 +1286,7 @@ fn crosstab_counts_percents_and_tests() {
     assert!(out.contains("Crosstab1"), "{out}");
     let exported = std::fs::read_to_string(&export).unwrap();
     assert!(
-        exported.contains("control") && exported.contains("Row %") && exported.contains("Odds ratio"),
+        exported.contains("control") && exported.contains("Row %") && exported.contains("Odds Ratio"),
         "{exported}"
     );
     let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A"]);
@@ -1904,6 +1916,40 @@ fn process_capability_runs_from_the_command_line() {
     assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
     let (ok, _, err) = sheaf(&pooled);
     assert!(!ok && err.contains("--subgroup 2"), "{err}");
+    // Subgroups from an ID column (T587).
+    let grouped = dir.join("groups.csv");
+    std::fs::write(
+        &grouped,
+        "v,g
+10,a
+12,a
+11,a
+13,b
+12,b
+14,c
+13,c
+12,c
+",
+    )
+    .unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "capability",
+        grouped.to_str().unwrap(),
+        "--y",
+        "v,g",
+        "--lsl",
+        "5",
+        "--usl",
+        "20",
+        "--subgroup-column",
+    ]);
+    assert!(ok && out.contains("subgroups of the ID column"), "{err} {out}");
+    // S bar / c4 (T596).
+    let (ok, out, err) = sheaf(
+        &[&pooled[..3], &["--y", "v", "--lsl", "5", "--usl", "20", "--within", "sbar", "--subgroup", "2"]].concat(),
+    );
+    assert!(ok && out.contains("S bar / c4 of subgroups of 2"), "{err} {out}");
     // One-sided lower bounds (T525).
     let (ok, out, err) =
         sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);

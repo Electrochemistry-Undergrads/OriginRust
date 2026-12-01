@@ -418,6 +418,34 @@ fn auto_parameter_initialization_can_be_turned_off() {
     assert!(ok || stderr.contains("iteration"), "{stderr}");
 }
 
+/// `--rout Q` (T535): a robust fit finds a planted outlier and the fit leaves it out.
+#[test]
+fn rout_leaves_an_outlier_out_of_the_fit() {
+    let dir = scratch("rout");
+    let path = dir.join("rout.csv");
+    let mut text = String::from(
+        "x,y
+",
+    );
+    for i in 0..30 {
+        let x = f64::from(i) * 0.5;
+        let y = 2.0 + 3.0 * (-x / 4.0).exp() + 0.01 * (5.0 * x).sin() + if i == 9 { 1.5 } else { 0.0 };
+        text.push_str(&format!(
+            "{x},{y}
+"
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let d = path.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&["fit", d, "--y", "y", "-m", "ExpDec1", "--rout", "1"]);
+    assert!(ok, "stderr: {stderr}");
+    // The ROUT note is one of the fit's warnings, printed on stderr.
+    let all = format!("{stdout}{stderr}");
+    assert!(all.contains("1 outlier(s)") && all.contains("point(s) 10"), "{all}");
+    let (ok, _, stderr) = sheaf(&["fit", d, "--y", "y", "-m", "Linear", "--rout", "1"]);
+    assert!(!ok && stderr.contains("ROUT"), "{stderr}");
+}
+
 /// `fit --regress ... --best-subsets` (T347): the table of every subset with the preferred ones.
 #[test]
 fn best_subsets_ranks_every_subset_of_the_regressors() {

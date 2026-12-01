@@ -1014,8 +1014,19 @@ column, and a text column's mirror shows the same text (Text & Numeric). An empt
 and `Project::mirrors_of` give the relationship both ways while the mirror formula stays; giving the column
 another formula ends it. One undo step ("Mirror columns").
 
+Mirror Sheet (T586) on the sheet tab's menu, after Duplicate: a new last sheet, active, named after the source
+with `_Mirror` (`Sheet1_Mirror`, then `Sheet1_Mirror2`...), whose columns mirror every column of the sheet as
+above (`Project::mirror_sheet`; the long name, when the source has one, gets " (mirror)"). Columns added to the
+source later are not mirrored. One undo step ("Mirror sheet"); refused for a sheet without columns.
+
+The relationship is shown (T586): the lock in a mirror's formula row says "Mirror: follows its source column",
+and Column Properties has a Mirror box while the column has a source or mirrors: "Mirror of [Book1]Sheet1!B"
+with Stop Mirroring, and "Mirrored by [Book1]Sheet1_Mirror!B, ..." (`Project::column_place`). Stop Mirroring
+(`Project::stop_mirroring`) keeps the values as plain data: Recalculate None, the formula kept as history, the
+source forgotten; one undo step ("Stop mirroring").
+
 Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
-in the file; there is no window that lists the relationships, and whole-sheet mirrors are not offered.
+in the file; a whole-sheet mirror does not take columns added to its source later.
 
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 
@@ -1666,6 +1677,14 @@ Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
   missing file is not tried again until the user unpauses it.
 - **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.sheaf` file; the timer runs while the
   project is open.
+
+
+Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window
+has "Keep the data out of the project file" (`Workbook::skip_saving_data`, saved with the book). The project file
+then holds the book's columns, labels and link but empty data members; opening the project reads the source again
+with the saved importer settings (`sheaf_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
+and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
+messages. The option works with or without the timer; Stop Refreshing keeps it.
 
 ## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
 

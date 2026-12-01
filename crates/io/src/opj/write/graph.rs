@@ -280,6 +280,7 @@ impl Writer {
             grid: style.grid,
             master_items_on_screen: style.master_items_on_screen,
             use_master_items: style.use_master_items,
+            legend_translation: style.legend_translation.clone(),
             ..PageStyle::default()
         };
         if *style != supported_style {
@@ -287,6 +288,11 @@ impl Writer {
         }
         if style.layer_drawing_order != LayerDrawingOrder::default() {
             notes.push("the page's layer drawing order flag was not written".into());
+        }
+        if style.legend_translation != LegendTranslation::default() {
+            notes.push(
+                "the page's legend translation mode and custom format are kept in the .opj.sheaf companion".into(),
+            );
         }
         let spec = WindowSpec {
             name: &name,

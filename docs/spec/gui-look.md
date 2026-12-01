@@ -498,12 +498,17 @@ Sheaf's choices, all **unmeasured**:
   or the place of that percentile of the range's numbers (By Percentile, linear between order
   statistics), clamped to 0..1. Flip swaps From and To (Middle keeps its place). Below and Above
   apply only with Auto Rescale off; switched off, numbers outside From..To stay plain.
+- **Load Palette.** Select Palette offers the built-in increment lists, including Default.
+  Colors span the heatmap levels using RGB interpolation between adjacent list entries. Flip reverses
+  the sampled colors. The rule stores the selected list name and RGB values, which reopen in Edit
+  Rule. OriginLab documents the palette controls. The interpolation and selection of built-in lists
+  follow Sheaf's existing palette behavior. [Conditional Heatmap documentation](https://docs.originlab.com/origin-help/conditional-format/#Colors)
 - **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
   whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
   leaves the fill.
 - **Defaults** (Origin's are not documented): Auto Rescale, Linear, By Count 10, Fill Background
   with contrast text, Limited Mixing from white RGB(255,255,255) to RGB(248,105,107); Middle
-  RGB(255,235,132) at 50 %. Introducing Other Colors in Mixing and Load Palette are shown disabled.
+  RGB(255,235,132) at 50 %. Introducing Other Colors in Mixing remains disabled.
 - **Files.** `.sheaf` and the `.opj.sheaf` companion keep the rule; `.opj` warns as for the other
   rules; XLSX writes the current colours as a snapshot, with the same warning.
 - One undo step, "Conditional heatmap"; Remove Conditional Format removes it like the other rules.

@@ -3540,8 +3540,14 @@ are every numeric column. `--matrix` with another template is refused.
   its part of the target's, curving through the centre, in the source's colour at 65 % opacity. Names sit 4 pt
   outside the middle of their arcs in the X axis tick font at 0.8 of its size (on the left half ending there). No
   axes, no legend. The `.opj` writer saves a column plot of the weight column with a warning.
-- Not done: a matrix as the input, directed arrow heads, ticks and values round the ring, label rotation, Origin's
-  Plot Details.
+- Ticks and values round the ring (T595): a 3 pt dark grey tick outward at every multiple of a step of flow along
+  each arc (0 at its start), the step the smallest 1, 2 or 5 times a power of ten that keeps neighbouring ticks 24 pt
+  apart on the ring; each value is written 2 pt beyond its tick in the X axis tick font at 0.6 of its size (not for a
+  tick within 12 pt of its arc's end, which would run into the next arc's 0), and the names move out beyond the
+  widest value. The ring shrinks (its outer edge from 0.43 down to 0.25 of the frame's shorter side) so that the
+  values and the widest name stay inside the frame.
+- Not done: directed arrow heads, label rotation, turning the ticks off, Origin's Plot Details (a matrix as the
+  input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 
@@ -6946,7 +6952,7 @@ plots' lines and symbols (the Symbol, Line and Fill group that All already holds
 the text labels (the Text group of All), each alone; the page menu's **Page Background** copies the page
 colour, which Paste Format (page menu; it now pastes every group the clipboard holds) and Paste Format...
 (Apply Formats, listed as "Page Background") give the target page. All and All Style Formats keep Origin's measured groups and do not carry the page
-colour. Each paste is one undo step ("Apply Theme"). **Legend Translation Mode** stays grey (unknown).
+colour. Each paste is one undo step ("Apply Theme"). Legend Translation Mode follows in 26.18.
 
 ### 26.16 Legend Copy Format Dimensions and All (T179, 2026-11-19)
 
@@ -6988,6 +6994,33 @@ Apply Formats checkbox apply the offsets to the chosen axis. A new All
 copy also holds them. An earlier clipboard file without the field retains
 its stored groups. The receiving title keeps its text, font and rotation.
 A changed paste is one Apply Theme undo step.
+
+### 26.18 Page Legend Translation Mode (T72, Origin 2016 format API)
+
+The page's format tree stores `Legends.Type` and `Legends.CustomFormat`.
+In the Origin 2016 probe, `legendupdate` set type 0 for Comments, 4 for
+Long Name and 7 for Custom with `Curve @LL`. The raw legend kept its
+sample and plot-name tokens. Applying those two fields to a graph from
+another workbook rendered the receiving columns' long names and kept
+the receiving legend's text, font, colour and placement.
+[Origin's legendupdate reference](https://docs.originlab.com/x-function/ref/legendupdate/)
+
+In Sheaf, the graph page's **Legends/Titles** tab sets the mode for implicit
+`%(n)` in layer legends and legends that list all plots sharing a frame.
+The eight modes follow the documented type values 0 through 7. Custom
+text can combine literals and supported metadata options such as `@LL`,
+`@LU`, `@R`, `@LDn` and `@LP`. The worksheet's first named parameter row
+other than `Parameter 1` supplies User Parameter 1. The system parameter
+mode reads the named `Parameter 1` row. Direct plot-name options such as
+`%(n,@LS)` keep their existing meaning.
+[Origin's legend substitution reference](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+The page menu's **Copy Format > Legend Translation Mode** captures both
+values. **Paste Format** and **Apply Formats** write the chosen values to
+the receiving page as one Apply Theme undo step. The receiving captions
+use its own plot data. The setting is saved in the Sheaf project and the
+format clipboard. Full Syntax, additional format arguments and the bare
+legacy OPJ field mapping remain open.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

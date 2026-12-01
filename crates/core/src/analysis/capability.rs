@@ -10,7 +10,7 @@ use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 pub use calc::capability::{CapModel, WithinSigma};
-use calc::capability::{CapOptions, capability_with, fitted_cdf};
+use calc::capability::{CapOptions, capability_grouped, capability_with, fitted_cdf};
 
 /// What [`Tool::Capability`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,6 +31,9 @@ pub struct CapabilitySpec {
     pub within: WithinSigma,
     /// Lower confidence bounds only (T525): the "lower" columns hold one-sided bounds, the "upper" ones are empty.
     pub one_sided: bool,
+    /// The last chosen column holds subgroup IDs (T587): consecutive rows with the same ID form a subgroup, of any
+    /// size; `subgroup` is then not used.
+    pub subgroup_column: bool,
 }
 
 impl Default for CapabilitySpec {
@@ -46,6 +49,7 @@ impl Default for CapabilitySpec {
             confidence: 0.95,
             within: WithinSigma::Ranges,
             one_sided: false,
+            subgroup_column: false,
         }
     }
 }
@@ -97,7 +101,35 @@ fn column_of(name: &str, comments: &str, designation: Designation, values: Vec<f
     }
 }
 
-pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+/// The values of an input that the analysis uses (rows in range with a number and, with subgroup IDs, an ID) and
+/// the sizes of the runs of equal consecutive IDs among them (T587).
+fn grouped_values(input: &Input<'_>, ids: &[Option<String>]) -> (Vec<f64>, Vec<usize>) {
+    let (mut values, mut sizes) = (Vec::new(), Vec::<usize>::new());
+    let mut last: Option<&String> = None;
+    for r in input.first..=input.last {
+        let v = input.y.get(r).copied().unwrap_or(f64::NAN);
+        let Some(id) = ids.get(r).and_then(Option::as_ref) else { continue };
+        if !v.is_finite() {
+            continue;
+        }
+        values.push(v);
+        match (last, sizes.last_mut()) {
+            (Some(l), Some(n)) if l == id => *n += 1,
+            _ => sizes.push(1),
+        }
+        last = Some(id);
+    }
+    (values, sizes)
+}
+
+pub(super) fn run(
+    spec: &CapabilitySpec,
+    inputs: &[Input<'_>],
+    ids: Option<&[Option<String>]>,
+) -> Result<Output, AnalysisError> {
+    if spec.subgroup_column && ids.is_none() {
+        return Err(AnalysisError::BadOption("choose the data column(s), then the subgroup ID column".into()));
+    }
     let mut table = ResultTable::new(&HEADERS);
     let mut notes = Vec::new();
     let mut on_sheet = Vec::new();
@@ -110,8 +142,14 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             within: spec.within,
             one_sided: spec.one_sided,
         };
-        let c = capability_with(input.ys(), spec.lsl, spec.usl, spec.subgroup, spec.model, options)
-            .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
+        let c = match ids {
+            Some(ids) => {
+                let (values, sizes) = grouped_values(input, ids);
+                capability_grouped(&values, spec.lsl, spec.usl, &sizes, spec.model, options)
+            }
+            None => capability_with(input.ys(), spec.lsl, spec.usl, spec.subgroup, spec.model, options),
+        }
+        .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", input.label)))?;
         let values = vec![
             c.n as f64,
             c.mean,
@@ -160,7 +198,18 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 c.n,
                 num(c.mean),
                 num(c.sd_within),
-                if spec.within == WithinSigma::Pooled {
+                if spec.subgroup_column {
+                    format!(
+                        "{} of the subgroups of the ID column",
+                        match spec.within {
+                            WithinSigma::Pooled => "pooled deviation",
+                            WithinSigma::Sbar => "weighted S / c4",
+                            WithinSigma::Ranges => "weighted R / d2",
+                        }
+                    )
+                } else if spec.within == WithinSigma::Sbar {
+                    format!("S bar / c4 of subgroups of {}", spec.subgroup)
+                } else if spec.within == WithinSigma::Pooled {
                     format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
                 } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
@@ -180,7 +229,18 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
                 if spec.lambda.is_some() { "given" } else { "maximum likelihood" },
                 num(c.mean),
                 num(c.sd_within),
-                if spec.within == WithinSigma::Pooled {
+                if spec.subgroup_column {
+                    format!(
+                        "{} of the subgroups of the ID column",
+                        match spec.within {
+                            WithinSigma::Pooled => "pooled deviation",
+                            WithinSigma::Sbar => "weighted S / c4",
+                            WithinSigma::Ranges => "weighted R / d2",
+                        }
+                    )
+                } else if spec.within == WithinSigma::Sbar {
+                    format!("S bar / c4 of subgroups of {}", spec.subgroup)
+                } else if spec.within == WithinSigma::Pooled {
                     format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
                 } else if spec.subgroup == 1 {
                     "moving range of 2".to_string()
@@ -315,6 +375,10 @@ pub(super) fn run(spec: &CapabilitySpec, inputs: &[Input<'_>]) -> Result<Output,
             if spec.one_sided { "lower bounds (one-sided; the upper columns are empty)" } else { "intervals" },
             if spec.within == WithinSigma::Pooled {
                 "pooled: sum (n_i - 1)"
+            } else if spec.within == WithinSigma::Sbar {
+                "S bar: sum c4^2 / (2 (1 - c4^2))"
+            } else if spec.subgroup_column {
+                "subgroups of the ID column: sum d2^2 / (2 d3^2)"
             } else if spec.subgroup == 1 {
                 "moving ranges: r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho)), r = n - 1 ranges"
             } else {
@@ -362,6 +426,45 @@ mod tests {
 
     fn request(columns: Vec<ColumnId>, spec: CapabilitySpec) -> Request {
         Request { columns, rows: RowRange::All, tool: Tool::Capability(spec) }
+    }
+
+    #[test]
+    fn a_subgroup_id_column_gives_subgroups_of_any_size() {
+        // T587: 12 values in subgroups a (3), b (4), c (2), a again (3); a missing value in b leaves 3 of it.
+        let mut p = Project::new();
+        let book = p.add_workbook("groups");
+        let v = vec![10.0, 10.4, 9.8, 10.9, f64::NAN, 10.1, 10.6, 9.5, 9.9, 10.2, 10.7, 10.3];
+        let ids: Vec<String> =
+            ["a", "a", "a", "b", "b", "b", "b", "c", "c", "a", "a", "a"].iter().map(|s| s.to_string()).collect();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.clone())).unwrap();
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::text(ids)).unwrap();
+        let spec = CapabilitySpec {
+            lsl: Some(8.0),
+            usl: Some(12.0),
+            subgroup_column: true,
+            graph: false,
+            ..Default::default()
+        };
+        let out = p.analyze(&request(vec![y, g], spec)).unwrap();
+        let r = &out.table.as_ref().unwrap().rows;
+        assert_eq!(r.len(), 1, "the ID column is not analysed");
+        let values: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+        let want = calc::capability::capability_grouped(
+            &values,
+            Some(8.0),
+            Some(12.0),
+            &[3, 3, 2, 3],
+            CapModel::Normal,
+            CapOptions::default(),
+        )
+        .unwrap();
+        assert!((r[0].1[3] - want.sd_within).abs() < 1e-12, "{:?}", r[0].1);
+        assert!(out.notes[0].contains("subgroups of the ID column"), "{:?}", out.notes);
+        // Pooled too.
+        let pooled = CapabilitySpec { within: WithinSigma::Pooled, ..spec };
+        assert!(p.analyze(&request(vec![y, g], pooled)).is_ok());
+        // Only an ID column: refused.
+        assert!(p.analyze(&request(vec![g], spec)).is_err());
     }
 
     #[test]

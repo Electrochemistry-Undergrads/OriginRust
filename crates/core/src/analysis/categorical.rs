@@ -4,23 +4,62 @@
 
 use super::statistics::{Output, check_alpha, label_column, level_text, num, number_column};
 use super::*;
-use sheaf_calc::Crosstab;
+use sheaf_calc::{ChiSquareTest, Crosstab};
+use std::collections::{BTreeMap, HashMap};
 
-/// Levels in the order a table lists them: numbers from small to large when every level is a number,
-/// otherwise text in character order ignoring case (A before a).
-fn ordered_levels(mut levels: Vec<String>) -> Vec<String> {
-    let numbers: Option<Vec<f64>> = levels.iter().map(|l| l.parse::<f64>().ok()).collect();
-    if numbers.is_some() {
-        levels.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
-    } else {
-        levels.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
-    }
-    levels
+/// The label of a blank or masked cell: Origin makes these a level of their own, listed first.
+const MISSING_LEVEL: &str = "--";
+
+/// The levels of one variable: keys in the order a table lists them and the spelling shown for each.
+struct Levels {
+    /// Text levels match ignoring case, so the key is the lower-cased text (`--` for a blank or masked cell).
+    keys: Vec<String>,
+    /// Shown spelling of each key: the first one met (Origin's choice is not measured).
+    shown: Vec<String>,
+    /// Position of each key (so a lookup is not a scan over the levels).
+    position: HashMap<String, usize>,
 }
 
-/// Most distinct levels one variable of a cross tabulation may have. A column of numbers or identifiers
-/// would otherwise make a table with millions of cells.
-const MAX_LEVELS: usize = 200;
+impl Levels {
+    fn collect(cells: &[(String, String)]) -> Levels {
+        let mut spelling: BTreeMap<&str, &str> = BTreeMap::new();
+        for (key, shown) in cells {
+            spelling.entry(key.as_str()).or_insert(shown.as_str());
+        }
+        let mut keys: Vec<String> = spelling.keys().map(|k| k.to_string()).collect();
+        // `--` first, then numbers from small to large when every other level is a number (text "10" and the
+        // number 10 are the same level), otherwise plain character order. Both measured in Origin.
+        let missing = keys.iter().position(|k| k == MISSING_LEVEL).map(|i| keys.remove(i)).is_some();
+        let numbers: Option<Vec<f64>> = keys.iter().map(|k| k.parse::<f64>().ok().filter(|x| x.is_finite())).collect();
+        if numbers.is_some() {
+            keys.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+        }
+        if missing {
+            keys.insert(0, MISSING_LEVEL.to_string());
+        }
+        let shown = keys.iter().map(|k| spelling[k.as_str()].to_string()).collect();
+        let position = keys.iter().enumerate().map(|(i, k)| (k.clone(), i)).collect();
+        Levels { keys, shown, position }
+    }
+
+    fn index(&self, key: &str) -> usize {
+        self.position[key]
+    }
+
+    /// The numeric value of every level, when there is no `--` level and every level is a number.
+    fn scores(&self) -> Option<Vec<f64>> {
+        if self.keys.iter().any(|k| k == MISSING_LEVEL) {
+            return None;
+        }
+        self.keys.iter().map(|k| k.parse::<f64>().ok().filter(|x| x.is_finite())).collect()
+    }
+}
+
+/// Most distinct levels one variable of a cross tabulation may have. Origin refused none up to 260 (the most
+/// it was asked); a column of identifiers would otherwise make a table with millions of cells.
+const MAX_LEVELS: usize = 1000;
+/// Most cells (row levels times column levels) of the table.
+const MAX_CELLS: usize = 250_000;
 
 pub(super) fn crosstab(
     spec: &CrosstabSpec,
@@ -37,57 +76,69 @@ pub(super) fn crosstab(
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let (cr, cc) = (column(columns[0])?, column(columns[1])?);
-    let len = cr.data.len().max(cc.data.len());
+    // The rows are the extent of the first (row) variable; a shorter second column counts as blank below its
+    // end, and data below the end of the first column is ignored (Origin).
+    // It ends at the last filled cell (padding of blanks below, as an import adds, is not data); a masked cell
+    // with a value is still filled.
+    let len = (0..cr.data.len()).rev().find(|&r| level_text(cr, r).is_some()).map_or(0, |r| r + 1);
     if len == 0 {
         return Err(AnalysisError::Empty(cr.short_name.clone()));
     }
-    let (first, last) = match rows {
-        RowRange::All => (0, len - 1),
-        RowRange::Rows(..) => resolve_rows(rows, &cr.short_name, &[], len)?,
+    let mut rows_ignored = false;
+    match rows {
+        RowRange::All => {}
+        // Origin ignored a row range passed as `row:=col(1)[3:10]` (the only notation measured); the others are
+        // unmeasured, Sheaf ignores them all.
+        RowRange::Rows(..) => rows_ignored = true,
         RowRange::XBetween(..) => {
             return Err(AnalysisError::BadOption(
                 "the cross tabulation has no X column to limit; choose rows with a row range".into(),
             ));
         }
+    }
+    // A blank or masked cell is the level `--`, as in Origin; rows the analysis filter hides are left out.
+    let mut blank_seen = false;
+    let mut level = |c: &Column, row: usize| -> (String, String) {
+        let text = if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { level_text(c, row) };
+        match text {
+            Some(t) => (t.to_lowercase(), t),
+            None => {
+                blank_seen = true;
+                (MISSING_LEVEL.to_string(), MISSING_LEVEL.to_string())
+            }
+        }
     };
-    let mut pairs: Vec<(String, String)> = Vec::new();
-    let mut left_out = 0usize;
-    for row in first..=last.min(len - 1) {
-        if !sheet.analysis_includes_row(row) {
-            continue;
-        }
-        let level =
-            |c: &Column| if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { level_text(c, row) };
-        match (level(cr), level(cc)) {
-            (Some(a), Some(b)) => pairs.push((a, b)),
-            (None, None) => {}
-            _ => left_out += 1,
+    let (mut cells_r, mut cells_c) = (Vec::new(), Vec::new());
+    for row in 0..len {
+        if sheet.analysis_includes_row(row) {
+            cells_r.push(level(cr, row));
+            cells_c.push(level(cc, row));
         }
     }
-    if pairs.is_empty() {
-        return Err(AnalysisError::BadOption("no row has a level in both columns".to_string()));
+    if cells_r.is_empty() {
+        return Err(AnalysisError::BadOption("no row is left to tabulate".to_string()));
     }
-    let levels_r = ordered_levels(
-        pairs.iter().map(|p| p.0.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
-    );
-    let levels_c = ordered_levels(
-        pairs.iter().map(|p| p.1.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
-    );
+    let (levels_r, levels_c) = (Levels::collect(&cells_r), Levels::collect(&cells_c));
     for (levels, c) in [(&levels_r, cr), (&levels_c, cc)] {
-        if levels.len() > MAX_LEVELS {
+        if levels.keys.len() > MAX_LEVELS {
             return Err(AnalysisError::BadOption(format!(
                 "column {} has {} distinct levels, too many for a categorical variable (at most {MAX_LEVELS}); \
                  choose a column of categories",
                 c.display_name(),
-                levels.len()
+                levels.keys.len()
             )));
         }
     }
-    let mut counts = vec![vec![0usize; levels_c.len()]; levels_r.len()];
-    for (a, b) in &pairs {
-        let i = levels_r.iter().position(|l| l == a).expect("collected above");
-        let j = levels_c.iter().position(|l| l == b).expect("collected above");
-        counts[i][j] += 1;
+    if levels_r.keys.len() * levels_c.keys.len() > MAX_CELLS {
+        return Err(AnalysisError::BadOption(format!(
+            "the table would have {} x {} cells, too many (at most {MAX_CELLS})",
+            levels_r.keys.len(),
+            levels_c.keys.len()
+        )));
+    }
+    let mut counts = vec![vec![0usize; levels_c.keys.len()]; levels_r.keys.len()];
+    for ((a, _), (b, _)) in cells_r.iter().zip(&cells_c) {
+        counts[levels_r.index(a)][levels_c.index(b)] += 1;
     }
     let t = Crosstab::new(counts).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let (name_r, name_c) = (cr.display_name().to_string(), cc.display_name().to_string());
@@ -96,9 +147,9 @@ pub(super) fn crosstab(
     // Block 1: the table of counts with its totals.
     let mut on_sheet = vec![label_column(
         &format!("{name_r} \\ {name_c}"),
-        levels_r.iter().cloned().chain(std::iter::once("Total".to_string())).collect(),
+        levels_r.shown.iter().cloned().chain(std::iter::once("Total".to_string())).collect(),
     )];
-    for (j, level) in levels_c.iter().enumerate().take(nc) {
+    for (j, level) in levels_c.shown.iter().enumerate().take(nc) {
         let mut v: Vec<f64> = (0..nr).map(|i| t.counts[i][j] as f64).collect();
         v.push(t.col_totals[j] as f64);
         let mut col = number_column(level, "", v);
@@ -111,8 +162,8 @@ pub(super) fn crosstab(
 
     // Block 2: one row per cell.
     let cells: Vec<(usize, usize)> = (0..nr).flat_map(|i| (0..nc).map(move |j| (i, j))).collect();
-    on_sheet.push(label_column("Row level", cells.iter().map(|&(i, _)| levels_r[i].clone()).collect()));
-    on_sheet.push(label_column("Column level", cells.iter().map(|&(_, j)| levels_c[j].clone()).collect()));
+    on_sheet.push(label_column("Row level", cells.iter().map(|&(i, _)| levels_r.shown[i].clone()).collect()));
+    on_sheet.push(label_column("Column level", cells.iter().map(|&(_, j)| levels_c.shown[j].clone()).collect()));
     on_sheet.push(number_column("Count", "", cells.iter().map(|&(i, j)| t.counts[i][j] as f64).collect()));
     if spec.expected {
         on_sheet.push(number_column("Expected", "", cells.iter().map(|&(i, j)| t.expected[i][j]).collect()));
@@ -126,25 +177,67 @@ pub(super) fn crosstab(
     if spec.total_percent {
         on_sheet.push(number_column("Total %", "%", cells.iter().map(|&(i, j)| t.total_percent(i, j)).collect()));
     }
+    // The residuals are always written, as in Origin (undefined values are NaN: Origin shows `--`).
+    on_sheet.push(number_column("Residual", "", cells.iter().map(|&(i, j)| t.residual(i, j)).collect()));
+    on_sheet.push(number_column("Std. Residual", "", cells.iter().map(|&(i, j)| t.std_residual(i, j)).collect()));
+    on_sheet.push(number_column("Adj. Residual", "", cells.iter().map(|&(i, j)| t.adj_residual(i, j)).collect()));
 
-    // Block 3: the tests.
+    // Block 3: the tests, in Origin's order and with its names.
     let (pearson, lr) = (t.pearson(), t.likelihood_ratio());
-    let mut names: Vec<String> = ["Pearson chi-square", "DF", "Prob>Pearson chi-square"].map(str::to_string).to_vec();
-    let mut values = vec![pearson.statistic, pearson.df, pearson.p];
-    names.extend(["Likelihood ratio chi-square", "DF", "Prob>Likelihood ratio chi-square"].map(str::to_string));
-    values.extend([lr.statistic, lr.df, lr.p]);
+    let mut names: Vec<String> = Vec::new();
+    let mut values: Vec<f64> = Vec::new();
+    let mut push_chi = |label: &str, c: &ChiSquareTest| {
+        names.extend([format!("{label} Chi-Square"), format!("{label} DF"), format!("{label} Prob>ChiSq")]);
+        values.extend([c.statistic, c.df, c.p]);
+    };
+    push_chi("Pearson", &pearson);
+    push_chi("Likelihood Ratio", &lr);
+    // Linear association needs numbers as levels (Origin: numeric data without a `--` level).
+    // (A Text & Numeric column holding numbers, the default of a new or imported column, counts.)
+    let numeric = |c: &Column| matches!(c.data, ColumnData::Numeric(_) | ColumnData::Mixed { .. });
+    let linear =
+        match (numeric(cr).then(|| levels_r.scores()).flatten(), numeric(cc).then(|| levels_c.scores()).flatten()) {
+            (Some(x), Some(y)) => t.linear_association(&x, &y),
+            _ => None,
+        };
+    if let Some(l) = &linear {
+        push_chi("Linear Association", l);
+    }
     let yates = t.yates();
-    if let Some(y) = yates {
-        names.extend(["Yates chi-square", "Prob>Yates chi-square"].map(str::to_string));
-        values.extend([y.statistic, y.p]);
+    if let Some(y) = &yates {
+        push_chi("Continuity Correction", y);
     }
     let fisher = t.fisher();
     if let Some(f) = fisher {
+        names
+            .extend(["Fisher Left-sided Prob", "Fisher Right-sided Prob", "Fisher Two-sided Prob"].map(str::to_string));
+        values.extend([f.p_less, f.p_greater, f.p_two_sided]);
+    }
+    let odds = t.odds_ratio(spec.alpha);
+    if let (Some(o), Some(rr)) = (odds, t.relative_risks(spec.alpha)) {
+        let label = format!("Odds Ratio {}|{}", levels_r.shown[0], levels_r.shown[1]);
+        names.extend([label.clone(), format!("{label} LCL"), format!("{label} UCL")]);
+        values.extend([o.value, o.lcl, o.ucl]);
+        let rr_labels = ["P(c1|r1)/P(c1|r2)", "P(c1|r2)/P(c1|r1)", "P(c2|r1)/P(c2|r2)", "P(c2|r2)/P(c2|r1)"];
+        for (label, r) in rr_labels.iter().zip(rr) {
+            let label = format!("Relative Risk {label}");
+            names.extend([label.clone(), format!("{label} LCL"), format!("{label} UCL")]);
+            values.extend([r.value, r.lcl, r.ucl]);
+        }
+    }
+    // Kappa and Bowker's test exist when the row and column levels are the same set.
+    let same_levels = levels_r.keys == levels_c.keys;
+    let kappa = if same_levels { t.kappa(spec.alpha) } else { None };
+    if let Some(k) = kappa {
         names.extend(
-            ["Fisher exact Prob (two-sided)", "Fisher exact Prob (left)", "Fisher exact Prob (right)", "Odds ratio"]
+            ["Kappa", "Kappa SE", "Kappa LCL", "Kappa UCL", "Kappa Z", "Kappa Prob>z", "Kappa Prob>|z|"]
                 .map(str::to_string),
         );
-        values.extend([f.p_two_sided, f.p_less, f.p_greater, f.odds_ratio]);
+        values.extend([k.value, k.se, k.lcl, k.ucl, k.z, k.p_one_sided, k.p_two_sided]);
+    }
+    if let Some(b) = t.bowker().filter(|_| same_levels) {
+        names.extend(["Bowker ChiSquare", "Bowker DF", "Bowker Prob>ChiSq"].map(str::to_string));
+        values.extend([b.statistic, b.df, b.p]);
     }
     on_sheet.push(label_column("Statistic", names));
     on_sheet.push(number_column("Value", "", values));
@@ -190,10 +283,15 @@ pub(super) fn crosstab(
         num(spec.alpha)
     )];
     if let Some(f) = fisher {
+        let or = odds.map_or(f64::NAN, |o| o.value);
         notes.push(format!(
             "Fisher's exact test: two-sided p = {}, odds ratio {}.",
             num(f.p_two_sided),
-            num(f.odds_ratio)
+            if or.is_nan() {
+                "not defined (a cell is empty; measured in Origin only for the cell b)".to_string()
+            } else {
+                num(or)
+            }
         ));
     }
     let small = t.cells_expected_below_5();
@@ -204,8 +302,17 @@ pub(super) fn crosstab(
             if fisher.is_some() { "; the exact test is the safer one" } else { "" }
         ));
     }
-    if left_out > 0 {
-        notes.push(format!("{left_out} rows with a level in only one of the two columns were left out."));
+    // (A text cell that is literally "--" merges with the blanks; Origin's handling of that is unmeasured.)
+    if blank_seen {
+        notes.push(
+            "Blank and masked cells form the level \"--\", which is counted like any other level (as Origin does)."
+                .to_string(),
+        );
+    }
+    if rows_ignored {
+        notes.push(
+            "The row range was ignored: the table counts every row of the first column (as a row range given to Origin in one notation was).".to_string(),
+        );
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
@@ -234,60 +341,209 @@ mod tests {
         ws.columns.iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no column {name}")).clone()
     }
 
+    fn value_of(p: &Project, r: &Report, statistic: &str) -> f64 {
+        let names = column(p, r, "Statistic");
+        let at = names.text().unwrap().iter().position(|s| s == statistic).unwrap_or_else(|| panic!("no {statistic}"));
+        column(p, r, "Value").numeric().unwrap()[at]
+    }
+
+    fn has_statistic(p: &Project, r: &Report, prefix: &str) -> bool {
+        column(p, r, "Statistic").text().unwrap().iter().any(|n| n.starts_with(prefix))
+    }
+
     #[test]
     fn crosstab_of_two_text_columns() {
-        // 2 x 2: treated/control against better/same; one row has no second level.
+        // 2 x 2: treated/control against better/same; the last row has no second level.
         let a = ["treated", "treated", "treated", "control", "control", "control", "control", "treated", "control"];
         let b = ["better", "better", "same", "same", "same", "better", "same", "better", ""];
         let (mut p, ids) = project(vec![text(&a), text(&b)]);
         let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
         assert!(r.message.contains("Cross tabulation") && r.message.contains("Crosstab1"), "{}", r.message);
-        // Rows control, treated; columns better, same.
-        let better = column(&p, &r, "better");
-        assert_eq!(better.numeric().unwrap(), [1.0, 3.0, 4.0]);
+        // The blank cell is the level "--" (Origin): columns "--", better, same; rows control, treated.
+        assert_eq!(column(&p, &r, "--").numeric().unwrap(), [1.0, 0.0, 1.0]);
+        assert_eq!(column(&p, &r, "better").numeric().unwrap(), [1.0, 3.0, 4.0]);
         assert_eq!(column(&p, &r, "same").numeric().unwrap(), [3.0, 1.0, 4.0]);
-        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [4.0, 4.0, 8.0]);
-        assert_eq!(column(&p, &r, "Row %").numeric().unwrap(), [25.0, 75.0, 75.0, 25.0]);
-        assert_eq!(column(&p, &r, "Total %").numeric().unwrap(), [12.5, 37.5, 37.5, 12.5]);
-        let stats = column(&p, &r, "Value").numeric().unwrap().to_vec();
-        // Pearson chi-square 2, df 1 for this table, as for the tea tasting table.
-        assert!((stats[0] - 2.0).abs() < 1e-12 && stats[1] == 1.0);
-        let fisher = column(&p, &r, "Statistic")
-            .text()
-            .unwrap()
-            .iter()
-            .position(|s| s.starts_with("Fisher exact Prob (two"))
-            .unwrap();
-        assert!((stats[fisher] - 34.0 / 70.0).abs() < 1e-12);
-        assert!(r.notes.iter().any(|n| n.contains("1 rows with a level in only one")), "{:?}", r.notes);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [5.0, 4.0, 9.0]);
+        assert_eq!(column(&p, &r, "Total %").numeric().unwrap().len(), 6);
+        assert!(r.notes.iter().any(|n| n.contains("form the level")), "{:?}", r.notes);
         assert!(r.notes.iter().any(|n| n.contains("expected count below 5")), "{:?}", r.notes);
+        // Residuals are always written: (O - E) / sqrt(E) for control and "--": E = 5 * 1 / 9.
+        let e: f64 = 5.0 / 9.0;
+        let std = column(&p, &r, "Std. Residual").numeric().unwrap().to_vec();
+        assert!((std[0] - (1.0 - e) / e.sqrt()).abs() < 1e-12);
+        assert_eq!(column(&p, &r, "Residual").numeric().unwrap().len(), 6);
+        assert_eq!(column(&p, &r, "Adj. Residual").numeric().unwrap().len(), 6);
     }
 
     #[test]
-    fn crosstab_levels_are_ordered_and_numbers_may_be_levels() {
+    fn crosstab_two_by_two_numbers_and_labels() {
+        // The tea tasting table: control better 1, same 3; treated better 3, same 1.
+        let a = ["treated", "treated", "treated", "control", "control", "control", "control", "treated"];
+        let b = ["better", "better", "same", "same", "same", "better", "same", "better"];
+        let (mut p, ids) = project(vec![text(&a), text(&b)]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "Row %").numeric().unwrap(), [25.0, 75.0, 75.0, 25.0]);
+        assert_eq!(column(&p, &r, "Total %").numeric().unwrap(), [12.5, 37.5, 37.5, 12.5]);
+        assert!((value_of(&p, &r, "Pearson Chi-Square") - 2.0).abs() < 1e-12);
+        assert_eq!(value_of(&p, &r, "Pearson DF"), 1.0);
+        assert!((value_of(&p, &r, "Fisher Two-sided Prob") - 34.0 / 70.0).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Fisher Left-sided Prob") - 17.0 / 70.0).abs() < 1e-12);
+        // Odds ratio (1 * 1) / (3 * 3) of control against treated, better against same.
+        assert!((value_of(&p, &r, "Odds Ratio control|treated") - 1.0 / 9.0).abs() < 1e-12);
+        assert!(value_of(&p, &r, "Relative Risk P(c1|r1)/P(c1|r2) LCL") < 1.0 / 3.0);
+        // Text levels: no linear association; row and column levels differ: no kappa, no Bowker.
+        assert!(has_statistic(&p, &r, "Continuity Correction Chi-Square"));
+        assert!(
+            !has_statistic(&p, &r, "Linear") && !has_statistic(&p, &r, "Kappa") && !has_statistic(&p, &r, "Bowker")
+        );
+    }
+
+    #[test]
+    fn crosstab_levels_are_ordered_merged_and_numbers_may_be_levels() {
         let a = ColumnData::numeric(vec![10.0, 2.0, 2.0, 10.0, 2.0, 10.0]);
         let (mut p, ids) = project(vec![a, text(&["b", "a", "B", "a", "b", "A"])]);
         let r =
             p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec { expected: false, ..Default::default() }))).unwrap();
         let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
-        // Numbers from small to large (2 before 10), text ignoring case.
+        // Numbers from small to large (2 before 10); text matches ignoring case, shown as first met (b, a).
         assert_eq!(ws.columns[0].text().unwrap(), ["2", "10", "Total"]);
-        let heads: Vec<&str> = ws.columns[1..5].iter().map(|c| c.long_name.as_str()).collect();
-        assert_eq!(heads, ["A", "a", "B", "b"]);
+        let heads: Vec<&str> = ws.columns[1..3].iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(heads, ["a", "b"]);
+        assert_eq!(ws.columns[1].numeric().unwrap(), [1.0, 2.0, 3.0]);
         assert!(ws.columns.iter().all(|c| c.long_name != "Expected"));
+        // The second variable is text: no linear association.
+        assert!(!has_statistic(&p, &r, "Linear"));
     }
 
     #[test]
-    fn crosstab_needs_two_columns_and_two_levels() {
+    fn crosstab_digit_text_mixed_levels_and_missing_first() {
+        // Digit-like text sorts as numbers (1, 2, 10); a text level among them gives plain character order;
+        // the level "--" for a blank cell is always first. Measured in Origin (docs/spec/statistics.md 15.2).
+        let a = text(&["10", "10", "2", "1", "", "2"]);
+        let b = text(&["u", "u", "v", "u", "v", "u"]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["--", "1", "2", "10", "Total"]);
+        let a = text(&["10", "2", "5", "apple", "zeta", "2"]);
+        let b = text(&["u", "u", "u", "u", "u", "u"]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["10", "2", "5", "apple", "zeta", "Total"]);
+        // A number and the same text are one level.
+        let a = ColumnData::mixed(
+            vec![10.0, f64::NAN, 10.0, f64::NAN],
+            [(1, "10".to_string()), (3, "x".to_string())].into_iter().collect(),
+        );
+        let (mut p, ids) = project(vec![a, text(&["u", "u", "v", "v"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["10", "x", "Total"]);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [3.0, 1.0, 4.0]);
+    }
+
+    #[test]
+    fn crosstab_rows_come_from_the_first_column_and_a_blank_pair_is_a_level() {
+        // Both blank in a row: a "--" x "--" cell. Origin: rows "--", a, b; columns "--", x, y; counts
+        // [[1,1,0],[0,1,2],[1,1,1]].
+        let a = text(&["a", "a", "a", "", "b", "b", "", "b"]);
+        let b = text(&["x", "y", "y", "x", "", "x", "", "y"]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "--").numeric().unwrap(), [1.0, 0.0, 1.0, 2.0]);
+        assert_eq!(column(&p, &r, "x").numeric().unwrap(), [1.0, 1.0, 1.0, 3.0]);
+        assert_eq!(column(&p, &r, "y").numeric().unwrap(), [0.0, 2.0, 1.0, 3.0]);
+        // A second column shorter than the first (a, a, b, b, c against x, -, x): N = 5, columns "--", x.
+        let (mut p, ids) = project(vec![text(&["a", "a", "b", "b", "c"]), text(&["x", "", "x"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "--").numeric().unwrap(), [1.0, 1.0, 1.0, 3.0]);
+        assert_eq!(column(&p, &r, "x").numeric().unwrap(), [1.0, 1.0, 0.0, 2.0]);
+        // Data below the end of the first column is ignored.
+        let (mut p, ids) = project(vec![text(&["a", "b"]), text(&["x", "y", "y", "y"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [1.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn crosstab_first_column_ends_at_its_last_filled_cell() {
+        // Trailing blanks of the first column (import padding) are not rows: N = 2, no "--" level.
+        let (mut p, ids) = project(vec![text(&["a", "b", ""]), text(&["x", "y", "z"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["a", "b", "Total"]);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [1.0, 1.0, 2.0]);
+        // A first column of blanks only is empty.
+        let (mut p, ids) = project(vec![text(&["", ""]), text(&["x", "y"])]);
+        assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
+    }
+
+    #[test]
+    fn crosstab_linear_association_for_text_and_numeric_columns_holding_numbers() {
+        let mixed = |v: &[f64]| ColumnData::mixed_numbers(v.to_vec());
+        let (mut p, ids) = project(vec![mixed(&[1.0, 1.0, 2.0, 2.0, 2.0]), mixed(&[1.0, 2.0, 2.0, 1.0, 2.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(has_statistic(&p, &r, "Linear Association Chi-Square"));
+    }
+
+    #[test]
+    fn crosstab_negative_kappa_has_a_two_sided_p_of_at_most_one() {
+        // Counts [[1,5],[5,1]] on the same levels: kappa -0.667, Z -2.309.
+        let a = text(&["a", "b", "b", "b", "b", "b", "a", "a", "a", "a", "a", "b"]);
+        let b = text(&["a", "a", "a", "a", "a", "b", "b", "b", "b", "b", "b", "a"]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(value_of(&p, &r, "Kappa Z") < 0.0);
+        let two = value_of(&p, &r, "Kappa Prob>|z|");
+        assert!(two > 0.0 && two < 0.05, "{two}");
+    }
+
+    #[test]
+    fn crosstab_accepts_one_level_and_a_row_range_is_ignored() {
+        // One level in the row variable: chi-square 0, df 0, p 1 (Origin), adjusted residual undefined.
+        let (mut p, ids) = project(vec![text(&["a", "a", "a"]), text(&["x", "y", "y"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(value_of(&p, &r, "Pearson Chi-Square"), 0.0);
+        assert_eq!(value_of(&p, &r, "Pearson DF"), 0.0);
+        assert_eq!(value_of(&p, &r, "Pearson Prob>ChiSq"), 1.0);
+        assert!(column(&p, &r, "Adj. Residual").numeric().unwrap().iter().all(|v| v.is_nan()));
+        // A row range does not limit the table (Origin ignores it), and a note says so.
+        let (mut p, ids) = project(vec![text(&["a", "a", "b", "b"]), text(&["x", "y", "x", "y"])]);
+        let mut req = request(&ids, Tool::Crosstab(CrosstabSpec::default()));
+        req.rows = RowRange::Rows(1, 2);
+        let r = p.analyze(&req).unwrap();
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [2.0, 2.0, 4.0]);
+        assert!(r.notes.iter().any(|n| n.contains("row range was ignored")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn crosstab_numeric_levels_give_linear_association_and_kappa() {
+        // The numeric 2 x 2 coded 1/2 of the Origin run (counts 5 2 / 3 5): linear association 1.6116071428571.
+        let a: Vec<f64> = [vec![1.0; 7], vec![2.0; 8]].concat();
+        let b: Vec<f64> = vec![1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0];
+        let (mut p, ids) = project(vec![ColumnData::numeric(a), ColumnData::numeric(b)]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!((value_of(&p, &r, "Linear Association Chi-Square") - 1.611_607_142_857_14).abs() < 1e-11);
+        assert!((value_of(&p, &r, "Continuity Correction Chi-Square") - 0.6325733418367347).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Kappa") - 0.33628318584070793).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Bowker ChiSquare") - 0.2).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Odds Ratio 1|2") - 4.166666666666667).abs() < 1e-12);
+        // A blank cell (the level "--") takes the linear association away, even for numbers (Origin).
+        let a = ColumnData::numeric(vec![1.0, 2.0, 1.0, f64::NAN, 2.0, 1.0]);
+        let b = ColumnData::numeric(vec![1.0, 2.0, 2.0, 1.0, 2.0, 1.0]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(!has_statistic(&p, &r, "Linear"));
+    }
+
+    #[test]
+    fn crosstab_needs_two_columns() {
         let (mut p, ids) = project(vec![text(&["a", "b"]), text(&["x", "y"]), text(&["u", "v"])]);
         assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
-        let (mut p, ids) = project(vec![text(&["a", "a"]), text(&["x", "y"])]);
-        let err = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap_err();
-        assert!(err.to_string().contains("at least two levels"), "{err}");
     }
 
     #[test]
-    fn crosstab_leaves_out_filtered_rows_and_masked_cells() {
+    fn crosstab_leaves_out_filtered_rows_and_counts_masked_cells_as_missing() {
         let mut p = Project::new();
         let book = p.add_workbook("tab");
         let a = ["x", "x", "y", "y", "x", "y"];
@@ -303,15 +559,15 @@ mod tests {
             t.rows[0].1[at]
         };
         assert_eq!(n(&mut p), 6.0);
-        // Rows 4 and 5 are hidden by the filter.
+        // Rows 4 and 5 are hidden by the filter and dropped (Origin drops hidden rows).
         let short = p.column(keep).unwrap().short_name.clone();
         assert_eq!(p.set_row_filter(book, 0, &format!("col({short}) > 0.5")).unwrap(), 4);
         assert_eq!(n(&mut p), 4.0);
-        // A masked cell takes its row out of the table as well.
+        // A masked cell is counted as the level "--" (Origin does not exclude it): N stays 4.
         p.column_mut(cb).unwrap().mask.insert(0);
         let r = p.analyze(&request(&[ca, cb], Tool::Crosstab(CrosstabSpec::default()))).unwrap();
-        assert_eq!(r.table.unwrap().rows[0].1[0], 3.0);
-        assert!(r.notes.iter().any(|n| n.contains("1 rows with a level in only one")), "{:?}", r.notes);
+        assert_eq!(r.table.as_ref().unwrap().rows[0].1[0], 4.0);
+        assert_eq!(column(&p, &r, "--").numeric().unwrap(), [1.0, 0.0, 1.0]);
     }
 
     #[test]
@@ -321,7 +577,7 @@ mod tests {
         let (mut p, cols) = project(vec![ColumnData::numeric(ids), text(&few)]);
         let err = p.analyze(&request(&cols, Tool::Crosstab(CrosstabSpec::default()))).unwrap_err();
         assert!(err.to_string().contains("too many for a categorical variable"), "{err}");
-        // Exactly the limit is accepted.
+        // Exactly the limit is accepted (Origin accepted 260 levels, the most it was asked).
         let ids: Vec<f64> = (0..MAX_LEVELS as u32).map(f64::from).collect();
         let few: Vec<&str> = (0..MAX_LEVELS).map(|i| if i % 2 == 0 { "a" } else { "b" }).collect();
         let (mut p, cols) = project(vec![ColumnData::numeric(ids), text(&few)]);

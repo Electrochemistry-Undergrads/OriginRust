@@ -307,12 +307,13 @@ the default project format.
       against Origin (T14 items 1-4, `c44a1a6`)
 - [x] Holm comparisons and power analysis (`d724c40`); 2D frequency counts and binning measured against
       Origin's `twoDBinning`, discrete frequency against `discfreqs` (T14 item 6, statistics.md 13, 14)
-- [x] Cross Tabulation (Statistics menu, `sheaf analyze crosstab`) and Dunnett comparisons (one-way ANOVA,
-      `--control`), checked against scipy, not Origin (T14, statistics.md 15)
+- [x] Cross Tabulation (Statistics menu, `sheaf analyze crosstab`), measured against Origin 2016 (statistics.md
+      15.2), and Dunnett comparisons (one-way ANOVA, `--control`), checked against scipy, not Origin (T14,
+      statistics.md 15.1)
 - [x] Distribution Fit (normal, lognormal, exponential, gamma, Weibull), Probability Plot and Q-Q Plot
-      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`), checked against scipy, not Origin (T14,
-      statistics.md 16)
-- [ ] Statistics breadth left: Origin measurements of cross tabulation, Dunnett, distribution fit and the
+      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`); the fit is measured against Origin 2016
+      (T14, statistics.md 16.1), the plots are in 16.2
+- [ ] Statistics breadth left: Origin measurements of Dunnett and the
       probability plots on the Windows machine (statistics.md 15.3; Origin's library gives no Dunnett
       statistic or p-value, so Dunnett may stay scipy-checked only); documented Kendall/normality
       p-value differences remain (T16)

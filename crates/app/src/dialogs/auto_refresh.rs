@@ -13,6 +13,8 @@ pub enum RefreshOutcome {
     Set {
         book: WindowId,
         refresh: Option<AutoRefresh>,
+        /// Keep the book's data out of the project file (T534).
+        skip_data: bool,
     },
 }
 
@@ -23,6 +25,8 @@ pub struct AutoRefreshDialog {
     pub refresh: AutoRefresh,
     /// The book refreshes already (Stop Refreshing is offered).
     pub active: bool,
+    /// Keep the book's data out of the project file (T534).
+    pub skip_data: bool,
 }
 
 impl AutoRefreshDialog {
@@ -33,6 +37,7 @@ impl AutoRefreshDialog {
             path,
             refresh: book.refresh.unwrap_or_default(),
             active: book.refresh.is_some(),
+            skip_data: book.skip_saving_data,
         })
     }
 
@@ -54,12 +59,18 @@ impl AutoRefreshDialog {
                 ui.checkbox(&mut self.refresh.only_when_changed, "Only when the file has changed");
                 ui.checkbox(&mut self.refresh.paused, "Paused");
                 ui.separator();
+                ui.checkbox(&mut self.skip_data, "Keep the data out of the project file")
+                    .on_hover_text("The project file keeps only the link; opening the project reads the source again");
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
-                        outcome = RefreshOutcome::Set { book: self.book, refresh: Some(self.refresh) };
+                        outcome = RefreshOutcome::Set {
+                            book: self.book,
+                            refresh: Some(self.refresh),
+                            skip_data: self.skip_data,
+                        };
                     }
                     if ui.add_enabled(self.active, egui::Button::new("Stop Refreshing")).clicked() {
-                        outcome = RefreshOutcome::Set { book: self.book, refresh: None };
+                        outcome = RefreshOutcome::Set { book: self.book, refresh: None, skip_data: self.skip_data };
                     }
                     if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = RefreshOutcome::Closed;

@@ -16,4 +16,4 @@ between them. `PlotKind::Chord`, `sheaf_calc::chord`.
 
 ## Left
 
-- Arrow heads, ticks and values round the ring, label rotation, Plot Details. (A matrix as the input: T506.)
+- Arrow heads, label rotation, Plot Details. (A matrix as the input: T506; ticks and values round the ring: T595.)

@@ -253,6 +253,100 @@ fn conditional_heatmap_options_reach_the_rule() {
 }
 
 #[test]
+fn conditional_heatmap_loads_flips_and_reopens_a_palette() {
+    use sheaf_core::condformat::heatmap::Mixing;
+    use sheaf_core::template::color_list;
+
+    let mut h = start_book("cf-heatmap-palette");
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Heatmap..."]);
+    click(&mut h, "Load Palette");
+    click(&mut h, "Select Palette");
+    let _ = h.get_by_label("Load JASC Palette...");
+    click(&mut h, "D01 Pumpkin Patch");
+    click(&mut h, "Flip");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Conditional heatmap"));
+
+    let stored = rules(&h);
+    let Rule::Heatmap(heatmap) = &stored[0].rule else { panic!("expected a heatmap") };
+    let Mixing::Palette(palette) = &heatmap.mixing else { panic!("expected a palette") };
+    let (name, colors) = color_list("D01").unwrap();
+    assert_eq!(palette.list.as_deref(), Some(name));
+    assert_eq!(palette.colors, colors);
+    assert!(heatmap.flip);
+    click_text(&mut h, "C(Y1)");
+    assert!(painted_behind(&h, "2.5", colors[colors.len() - 1]));
+    assert!(painted_behind(&h, "8.5", colors[0]));
+
+    let path = save_dir("cf-heatmap-palette").join("heatmap.sheaf");
+    h.state_mut().path = Some(path.clone());
+    ctrl_s(&mut h);
+    let mut reopened = start(vec![path]);
+    assert_eq!(rules(&reopened), stored);
+    show_window(&mut reopened, "Book1 - sample.csv");
+    open_manager(&mut reopened);
+    click(&mut reopened, "Edit Rule");
+    assert!(reopened.query_by_label(name).is_some(), "the saved palette is selected");
+    click(&mut reopened, "OK");
+    assert_eq!(rules(&reopened), stored);
+    assert!(reopened.state().doc.undo_label().is_none(), "confirming the existing rule adds no undo step");
+}
+
+#[test]
+fn conditional_heatmap_file_palette_survives_edit_flip_and_reopen_without_the_file() {
+    use sheaf_core::color::Color;
+    use sheaf_core::condformat::heatmap::Mixing;
+
+    let dir = save_dir("cf-heatmap-file-palette");
+    let file = dir.join("Generated.pal");
+    std::fs::write(&file, "JASC-PAL\r\n0100\r\n3\r\n3 7 11\r\n73 127 193\r\n250 240 230\r\n").unwrap();
+    let palette = crate::dialogs::cond_format::load_palette_file(&file).unwrap();
+    let mut h = start_book("cf-heatmap-file-palette");
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Heatmap..."]);
+    click(&mut h, "OK");
+    // The native chooser's result goes through the production reader. Exercise the saved custom
+    // colors through the real Manager and heatmap controls without opening a native file picker.
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Fixture palette", |project| {
+        let Rule::Heatmap(heatmap) = &mut project.workbook_mut(book).unwrap().sheet_mut().cond_formats[0].rule else {
+            panic!("expected a heatmap")
+        };
+        heatmap.mixing = Mixing::Palette(palette.clone());
+    });
+    settle(&mut h);
+    open_manager(&mut h);
+    click(&mut h, "Edit Rule");
+    let _ = h.get_by_label("Generated.pal");
+    click(&mut h, "Flip");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit conditional format"));
+    let stored = rules(&h);
+    let Rule::Heatmap(heatmap) = &stored[0].rule else { panic!("expected a heatmap") };
+    assert_eq!(heatmap.mixing, Mixing::Palette(palette));
+    assert!(heatmap.flip);
+    click(&mut h, "Close");
+    click_text(&mut h, "C(Y1)");
+    assert!(painted_behind(&h, "2.5", Color::rgb(250, 240, 230)));
+    assert!(painted_behind(&h, "8.5", Color::rgb(3, 7, 11)));
+
+    let path = dir.join("heatmap.sheaf");
+    h.state_mut().path = Some(path.clone());
+    ctrl_s(&mut h);
+    std::fs::remove_file(file).unwrap();
+    let mut reopened = start(vec![path]);
+    assert_eq!(rules(&reopened), stored);
+    show_window(&mut reopened, "Book1 - sample.csv");
+    open_manager(&mut reopened);
+    click(&mut reopened, "Edit Rule");
+    let _ = reopened.get_by_label("Generated.pal");
+    click(&mut reopened, "OK");
+    assert_eq!(rules(&reopened), stored);
+    assert!(reopened.state().doc.undo_label().is_none());
+}
+
+#[test]
 fn conditional_outliers_colour_the_value_outside_the_fences() {
     let mut h = start_book("cf-outliers");
     // The box-chart probe: 30 is the one outlier of column B by Origin's quartiles.

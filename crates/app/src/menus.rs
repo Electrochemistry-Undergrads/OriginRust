@@ -641,6 +641,8 @@ pub enum Cmd {
     NewTable,
     /// File > Open Sample Projects, Help > Open Sample Projects > Sample Projects (T133).
     SampleProjects,
+    /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
+    CheckForUpdates,
     /// The Data menu's display range and data markers (T118).
     DataMarkers(MarkerOp),
     /// The Text tool of the Tools toolbar.
@@ -1238,11 +1240,6 @@ fn sub(label: &str, entries: Vec<Entry>) -> Entry {
 /// Greyed items; a "-" in the list is a separator.
 fn greys(labels: &[&str]) -> Vec<Entry> {
     labels.iter().map(|l| if *l == "-" { sep() } else { grey(l) }).collect()
-}
-
-/// A submenu of greyed items.
-fn grey_sub(label: &str, labels: &[&str]) -> Entry {
-    sub(label, greys(labels))
 }
 
 fn ctrl(key: Key) -> KeyboardShortcut {
@@ -2474,7 +2471,6 @@ fn tools_menu() -> Vec<Entry> {
         grey("System Variables..."),
         grey("3D OpenGL Settings..."),
         sub("Protection", vec![grey("Protect Project..."), item("Audit Log", Cmd::AuditLog)]),
-        grey("Apps on File Exchange..."),
         sep(),
         keyed("Fitting Function Builder...", plain_key(Key::F8), Cmd::FitBuilder),
         keyed("Fitting Function Organizer...", plain_key(Key::F9), Cmd::FitOrganizer),
@@ -2601,13 +2597,9 @@ fn window_menu(kind: WindowKind) -> Vec<Entry> {
 
 fn help_menu() -> Vec<Entry> {
     vec![
-        grey("Use Online Help"),
-        grey_sub("Origin", &["Help", "X-Functions", "Programming"]),
-        grey_sub("Programming", &["LabTalk", "Origin C", "Python", "Automation Server"]),
         sub("Open Sample Projects", vec![item("Sample Projects", Cmd::SampleProjects)]),
-        grey_sub("Online Resources", &["Web Links"]),
         sep(),
-        grey("Check for Updates..."),
+        item("Check for &Updates...", Cmd::CheckForUpdates),
         item(&format!("&About {APP_NAME}..."), Cmd::About),
     ]
 }
@@ -4139,6 +4131,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Options => Action::Options,
         Cmd::NewTable => Action::NewTable { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::SampleProjects => Action::SampleProjects,
+        Cmd::CheckForUpdates => Action::CheckForUpdates,
         Cmd::DataMarkers(op) => Action::GraphEdit {
             graph: c.graph.ok_or(NEED_GRAPH)?,
             op: GraphOp::DataMarkers { layer: c.layer, op: *op },
@@ -4817,6 +4810,35 @@ mod tests {
             ["File", "Edit", "View", "Graph", "Data", "Analysis", "Gadgets", "Tools", "Format", "Window", "Help"]
         );
         assert_eq!(names(WindowKind::None), ["File", "View", "Tools", "Window", "Help"]);
+    }
+
+    /// Items that only open OriginLab's websites or help are not in the menus, and Check for Updates works.
+    #[test]
+    fn the_help_menu_has_no_origin_website_items_and_can_check_for_updates() {
+        let entries = help_menu();
+        let labels: Vec<String> = entries
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Item(i) => Some(plain(&i.label)),
+                Entry::Submenu(s) => Some(plain(&s.label)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Sheaf..."]);
+        let update = entries.iter().find_map(|e| match e {
+            Entry::Item(i) if plain(&i.label) == "Check for Updates..." => Some(i),
+            _ => None,
+        });
+        assert!(matches!(update.and_then(|i| i.cmd.as_ref()), Some(Cmd::CheckForUpdates)));
+        let tools = tools_menu();
+        let tool_labels: Vec<String> = tools
+            .iter()
+            .filter_map(|e| match e {
+                Entry::Item(i) => Some(plain(&i.label)),
+                _ => None,
+            })
+            .collect();
+        assert!(!tool_labels.iter().any(|l| l.contains("File Exchange")), "{tool_labels:?}");
     }
 
     #[test]

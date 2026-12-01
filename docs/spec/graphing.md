@@ -3540,8 +3540,14 @@ are every numeric column. `--matrix` with another template is refused.
   its part of the target's, curving through the centre, in the source's colour at 65 % opacity. Names sit 4 pt
   outside the middle of their arcs in the X axis tick font at 0.8 of its size (on the left half ending there). No
   axes, no legend. The `.opj` writer saves a column plot of the weight column with a warning.
-- Not done: a matrix as the input, directed arrow heads, ticks and values round the ring, label rotation, Origin's
-  Plot Details.
+- Ticks and values round the ring (T595): a 3 pt dark grey tick outward at every multiple of a step of flow along
+  each arc (0 at its start), the step the smallest 1, 2 or 5 times a power of ten that keeps neighbouring ticks 24 pt
+  apart on the ring; each value is written 2 pt beyond its tick in the X axis tick font at 0.6 of its size (not for a
+  tick within 12 pt of its arc's end, which would run into the next arc's 0), and the names move out beyond the
+  widest value. The ring shrinks (its outer edge from 0.43 down to 0.25 of the frame's shorter side) so that the
+  values and the widest name stay inside the frame.
+- Not done: directed arrow heads, label rotation, turning the ticks off, Origin's Plot Details (a matrix as the
+  input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 

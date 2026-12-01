@@ -369,9 +369,13 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     let book = project(&h).workbooks().next().expect("the imported book").id;
     h.state_mut().apply(Action::AutoRefresh { book }, &ctx);
     settle(&mut h);
+    // T534: keep the data out of the project file.
+    h.get_by_label("Keep the data out of the project file").click();
+    settle(&mut h);
     h.get_by_label("OK").click();
     settle(&mut h);
     assert!(project(&h).workbook(book).unwrap().refresh.is_some());
+    assert!(project(&h).workbook(book).unwrap().skip_saving_data);
     let rows = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().sheets[0].row_count();
     assert_eq!(rows(&h), 4);
     // The clock started with the frames shown so far; nothing is due for about a minute.

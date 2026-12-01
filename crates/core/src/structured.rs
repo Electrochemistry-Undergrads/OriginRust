@@ -8,6 +8,11 @@
 //! standard error of the mean and count of each row's replicates into a new sheet `Summary` (after the sheet's X column, when it has one), the mean
 //! a Y column, its SD a Y error column, so that a graph of the means carries the SDs as error bars.
 //!
+//! A survival data set (T589, as GraphPad Prism's survival tables) has `Role` `Survival`: each of its cells is 1 for
+//! an event (death) or 0 for a censored case at the time in the sheet's X column, and an empty cell is a subject that
+//! is not in the set. Kaplan-Meier of Survival Data Sets stacks them into time, censor and group columns for the
+//! Kaplan-Meier tool.
+//!
 //! Sheaf's choices (Origin 2026b not measured here): missing and masked cells are left out of a row; a row with one
 //! value has a missing SD; a row with none has missing mean and SD and N 0; data sets in the order their first
 //! column stands in the sheet.
@@ -22,6 +27,9 @@ pub struct DataSet {
     pub name: String,
     pub replicates: Vec<ColumnId>,
 }
+
+/// The `Role` of a survival data set's columns: 1 = event, 0 = censored (T589).
+pub const SURVIVAL_ROLE: &str = "Survival";
 
 /// Whether a `Role` is a replicate (as opposed to a summary of them).
 fn is_replicate(role: &str) -> bool {
@@ -49,6 +57,15 @@ impl Project {
     /// Worksheet > Data Sets > Group Selected Columns: `columns` become data set `name`, its replicates in the order
     /// given (`Group` and `Role` parameters; the long name of a column without one becomes the data set's name).
     pub fn group_data_set(&mut self, columns: &[ColumnId], name: &str) -> Result<(), ProjectError> {
+        self.mark_data_set(columns, name, false)
+    }
+
+    /// Like [`Project::group_data_set`], for survival data: every column gets `Role` `Survival` (T589).
+    pub fn group_survival_set(&mut self, columns: &[ColumnId], name: &str) -> Result<(), ProjectError> {
+        self.mark_data_set(columns, name, true)
+    }
+
+    fn mark_data_set(&mut self, columns: &[ColumnId], name: &str, survival: bool) -> Result<(), ProjectError> {
         let name = name.trim();
         if columns.is_empty() || name.is_empty() {
             return Err(ProjectError::DataSet("choose columns and give the data set a name".into()));
@@ -60,7 +77,14 @@ impl Project {
         for (k, id) in columns.iter().enumerate() {
             let c = self.column_mut(*id).expect("checked above");
             c.params.insert("Group".into(), name.to_string());
-            c.params.insert("Role".into(), if one { "Value".into() } else { format!("Replicate {}", k + 1) });
+            let role = if survival {
+                SURVIVAL_ROLE.into()
+            } else if one {
+                "Value".into()
+            } else {
+                format!("Replicate {}", k + 1)
+            };
+            c.params.insert("Role".into(), role);
             if c.long_name.is_empty() {
                 c.long_name = name.to_string();
             }
@@ -204,6 +228,101 @@ impl Project {
     }
 }
 
+impl Project {
+    /// The survival data sets of a sheet: name and columns, in the order their first column stands (T589).
+    pub fn survival_sets(&self, book: WindowId, sheet: usize) -> Vec<DataSet> {
+        let Some(s) = self.workbook(book).and_then(|b| b.sheets.get(sheet)) else { return Vec::new() };
+        let mut out: Vec<DataSet> = Vec::new();
+        for c in &s.columns {
+            let (Some(group), Some(role)) = (c.params.get("Group"), c.params.get("Role")) else { continue };
+            if role != SURVIVAL_ROLE || !c.data.is_numeric() {
+                continue;
+            }
+            match out.iter_mut().find(|d| &d.name == group) {
+                Some(d) => d.replicates.push(c.id),
+                None => out.push(DataSet { name: group.clone(), replicates: vec![c.id] }),
+            }
+        }
+        out
+    }
+
+    /// Kaplan-Meier of Survival Data Sets: a new sheet `Survival Data` (`Survival Data2` ...) of workbook `book` with
+    /// one row per subject of the survival data sets of sheet `sheet`: its time (the X column), Censored (1 for a
+    /// censored case, as the Kaplan-Meier tool's default censoring value, 0 for an event) and its data set. Empty
+    /// and masked cells (and rows without a time) are left out; a cell other than 0 or 1 is refused. Returns the new
+    /// sheet's index, its time, censor and group columns, and the number of data sets.
+    pub fn stack_survival_sets(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+    ) -> Result<(usize, [ColumnId; 3], usize), ProjectError> {
+        let sets = self.survival_sets(book, sheet);
+        if sets.is_empty() {
+            return Err(ProjectError::DataSet(
+                "the sheet has no survival data sets: group columns of 1 (event) and 0 (censored) as survival data"
+                    .into(),
+            ));
+        }
+        let b = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let s = b.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
+        let x = s
+            .columns
+            .iter()
+            .find(|c| c.designation == Designation::X && c.data.is_numeric())
+            .ok_or_else(|| ProjectError::DataSet("survival data sets need an X column of times".into()))?;
+        let times = self.numeric(x.id).unwrap_or(&[]);
+        let x_mask = x.active_mask();
+        let time_name = if x.long_name.is_empty() { "Time".to_string() } else { x.long_name.clone() };
+        let (mut t, mut cens, mut group) = (Vec::new(), Vec::new(), Vec::new());
+        for d in &sets {
+            for id in &d.replicates {
+                let (Some(v), Some(col)) = (self.numeric(*id), s.column(*id)) else { continue };
+                let mask = col.active_mask();
+                for (r, &e) in v.iter().enumerate() {
+                    let left_out = |m: Option<&std::collections::BTreeSet<usize>>| m.is_some_and(|m| m.contains(&r));
+                    let time = times.get(r).copied().unwrap_or(f64::NAN);
+                    if !e.is_finite() || !time.is_finite() || left_out(mask) || left_out(x_mask) {
+                        continue;
+                    }
+                    if e != 0.0 && e != 1.0 {
+                        return Err(ProjectError::DataSet(format!(
+                            "survival data set {} holds {e} in row {}: use 1 for an event and 0 for a censored case",
+                            d.name,
+                            r + 1
+                        )));
+                    }
+                    t.push(time);
+                    cens.push(1.0 - e);
+                    group.push(d.name.clone());
+                }
+            }
+        }
+        if t.is_empty() {
+            return Err(ProjectError::DataSet("the survival data sets have no subjects".into()));
+        }
+        let name = (1..)
+            .map(|k| if k == 1 { "Survival Data".to_string() } else { format!("Survival Data{k}") })
+            .find(|n| !b.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("unbounded");
+        let wb = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        wb.sheets.push(crate::worksheet::Worksheet::new(name));
+        let at = wb.sheets.len() - 1;
+        let mut ids = Vec::new();
+        for (data, designation, long, comment) in [
+            (ColumnData::numeric(t), Designation::X, time_name, ""),
+            (ColumnData::numeric(cens), Designation::Y, "Censored".to_string(), "1 = censored, 0 = event"),
+            (ColumnData::text(group), Designation::Y, "Data set".to_string(), ""),
+        ] {
+            let id = self.add_column(book, at, designation, data)?;
+            let c = self.column_mut(id).expect("just added");
+            c.long_name = long;
+            c.comments = comment.to_string();
+            ids.push(id);
+        }
+        Ok((at, [ids[0], ids[1], ids[2]], sets.len()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,5 +372,29 @@ mod tests {
         let c = p.add_column(one, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
         p.group_data_set(&[c], "Only").unwrap();
         assert!(p.pool_data_sets(one, 0).is_err(), "one data set");
+    }
+
+    #[test]
+    fn survival_sets_stack_into_time_censor_and_group() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![2.0, 4.0, 6.0, 8.0])).unwrap();
+        p.column_mut(x).unwrap().long_name = "Days".into();
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 0.0, f64::NAN, f64::NAN])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN, f64::NAN, 1.0, 1.0])).unwrap();
+        assert!(p.stack_survival_sets(b, 0).is_err(), "no survival sets yet");
+        p.group_survival_set(&[a], "Placebo").unwrap();
+        p.group_survival_set(&[c], "Drug").unwrap();
+        assert!(p.data_sets(b, 0).is_empty(), "survival sets are not replicates");
+        p.column_mut(c).unwrap().mask.insert(3);
+        let (at, [t, cens, g], groups) = p.stack_survival_sets(b, 0).unwrap();
+        assert_eq!(groups, 2);
+        assert_eq!(p.workbook(b).unwrap().sheets[at].name, "Survival Data");
+        assert_eq!(p.numeric(t).unwrap(), [2.0, 4.0, 6.0]);
+        assert_eq!(p.column(t).unwrap().long_name, "Days");
+        assert_eq!(p.numeric(cens).unwrap(), [0.0, 1.0, 0.0], "0 (censored) becomes 1");
+        assert_eq!(p.column(g).unwrap().text().unwrap()[2], "Drug");
+        p.column_mut(a).unwrap().data = ColumnData::numeric(vec![2.0, 0.0, f64::NAN, f64::NAN]);
+        assert!(p.stack_survival_sets(b, 0).unwrap_err().to_string().contains("Placebo holds 2 in row 1"));
     }
 }

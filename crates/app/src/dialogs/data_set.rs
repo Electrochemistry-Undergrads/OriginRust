@@ -7,12 +7,14 @@ use sheaf_core::ColumnId;
 pub enum DataSetOutcome {
     Open,
     Closed,
-    Group { columns: Vec<ColumnId>, name: String },
+    Group { columns: Vec<ColumnId>, name: String, survival: bool },
 }
 
 pub struct DataSetDialog {
     pub columns: Vec<ColumnId>,
     pub name: String,
+    /// Survival data (1 = event, 0 = censored) rather than replicates (T589).
+    pub survival: bool,
 }
 
 impl DataSetDialog {
@@ -30,12 +32,16 @@ impl DataSetDialog {
                     ui.label("Data set name");
                     ui.text_edit_singleline(&mut self.name);
                 });
+                ui.checkbox(&mut self.survival, "Survival data (1 = event, 0 = censored)");
                 ui.separator();
                 ui.horizontal(|ui| {
                     let ok = !self.name.trim().is_empty();
                     if ui.add_enabled(ok, egui::Button::new("OK")).clicked() {
-                        outcome =
-                            DataSetOutcome::Group { columns: self.columns.clone(), name: self.name.trim().to_string() };
+                        outcome = DataSetOutcome::Group {
+                            columns: self.columns.clone(),
+                            name: self.name.trim().to_string(),
+                            survival: self.survival,
+                        };
                     }
                     if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = DataSetOutcome::Closed;

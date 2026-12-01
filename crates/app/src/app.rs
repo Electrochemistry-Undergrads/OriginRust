@@ -2350,7 +2350,7 @@ impl SheafApp {
                 let p = self.doc.project();
                 let first = columns.first().and_then(|c| p.column(*c)).map(|c| c.long_name.clone()).unwrap_or_default();
                 let name = if first.is_empty() { "Data set 1".to_string() } else { first };
-                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name });
+                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name, survival: false });
             }
             Action::SummarizeReplicates { book, plot } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
@@ -2385,6 +2385,30 @@ impl SheafApp {
                     Ok(at) => {
                         self.apply(Action::SelectSheet { book, sheet: at }, ctx);
                         self.say("Compared the data sets: one-way ANOVA with each data set as a group".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
+            Action::SurvivalDataSets(book) => {
+                // The subjects stacked into time, censor and group columns, then the Kaplan-Meier report of them
+                // (with the log-rank test when there are two or more data sets).
+                use sheaf_core::analysis::{KaplanMeierSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Kaplan-Meier of Survival Data Sets", |p| {
+                    let (stacked, [t, c, g], groups) = p.stack_survival_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let columns = if groups > 1 { vec![t, c, g] } else { vec![t, c] };
+                    let spec = KaplanMeierSpec { log_rank: groups > 1, ..KaplanMeierSpec::default() };
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::KaplanMeier(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>((report.new_sheet.unwrap_or(stacked), report.new_graph))
+                });
+                match done {
+                    Ok((at, graph)) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        if let Some(g) = graph {
+                            self.focus(g);
+                        }
+                        self.say("Kaplan-Meier of the survival data sets: report and survival curves".to_string());
                     }
                     Err(e) => self.warn(e),
                 }
@@ -5580,9 +5604,12 @@ impl SheafApp {
         match d.show(ctx) {
             DataSetOutcome::Open => {}
             DataSetOutcome::Closed => self.data_set = None,
-            DataSetOutcome::Group { columns, name } => {
+            DataSetOutcome::Group { columns, name, survival } => {
                 self.data_set = None;
-                match self.doc.edit("Group Data Set", |p| p.group_data_set(&columns, &name)) {
+                let done = self.doc.edit("Group Data Set", |p| {
+                    if survival { p.group_survival_set(&columns, &name) } else { p.group_data_set(&columns, &name) }
+                });
+                match done {
                     Ok(()) => self.say(format!("{} column(s) are now data set {name}", columns.len())),
                     Err(e) => self.warn(e.to_string()),
                 }

@@ -601,3 +601,42 @@ fn compare_data_sets_runs_one_anova_over_the_pooled_replicates_in_one_undo_step(
     h.state_mut().doc.undo();
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
 }
+
+#[test]
+fn survival_data_sets_give_a_kaplan_meier_report_and_curves_in_one_undo_step() {
+    // T589: two columns grouped as survival data (1 = event, 0 = censored) against an X of days.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    let mut cols = Vec::new();
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let x = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(x)).unwrap();
+        for v in [[1.0, 0.0, 1.0, f64::NAN, f64::NAN, f64::NAN], [f64::NAN, f64::NAN, f64::NAN, 1.0, 1.0, 0.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_survival_set(&cols[1..], "Drug").unwrap();
+    });
+    h.state_mut().apply(Action::GroupDataSet(vec![cols[0]]), &ctx);
+    settle(&mut h);
+    h.state_mut().data_set.as_mut().expect("the name window").name = "Placebo".into();
+    h.get_by_label("Survival data (1 = event, 0 = censored)").click();
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert_eq!(project(&h).survival_sets(book, 0).len(), 2);
+    let (sheets, graphs) = (project(&h).workbook(book).unwrap().sheets.len(), project(&h).graphs().count());
+    h.state_mut().apply(Action::SurvivalDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Kaplan-Meier of Survival Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the stacked subjects and the report");
+    assert_eq!(b.sheets[sheets].name, "Survival Data");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    assert_eq!(project(&h).graphs().count(), graphs + 1, "the survival curves");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}

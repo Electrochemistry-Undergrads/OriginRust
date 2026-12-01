@@ -185,6 +185,8 @@ pub enum Cmd {
     DataSetSummary(bool),
     /// Worksheet > Data Sets > Compare Data Sets (One-Way ANOVA) (T588).
     DataSetCompare,
+    /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets (T589).
+    DataSetSurvival,
     /// A data cell's Define Name... (T396).
     DefineName {
         column: ColumnId,
@@ -1971,6 +1973,7 @@ fn worksheet_menu() -> Vec<Entry> {
                 item("Summarize Replicates", Cmd::DataSetSummary(false)),
                 item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary(true)),
                 item("Compare Data Sets (One-Way ANOVA)", Cmd::DataSetCompare),
+                item("Kaplan-Meier of Survival Data Sets", Cmd::DataSetSurvival),
             ],
         ),
         cond_format_menu(),
@@ -3702,6 +3705,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::DataSetSummary(plot) => Action::SummarizeReplicates { book: book?, plot: *plot },
         Cmd::DataSetCompare => Action::CompareDataSets(book?),
+        Cmd::DataSetSurvival => Action::SurvivalDataSets(book?),
         Cmd::RemoveCellGraph { column, row } => Action::SetCellGraph { column: *column, row: *row, graph: None },
         Cmd::InsertCellSparkline { column, row } => Action::PickCellSparkline { column: *column, row: *row },
         Cmd::InsertCellImage { column, row } => Action::PickCellImage { column: *column, row: *row },

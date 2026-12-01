@@ -1743,8 +1743,20 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   name and `Group` = the data set, `Role` = `Values`), then the one-way ANOVA report of those columns (Tukey means
   comparison, alpha 0.05, as Statistics > ANOVA's defaults) on a sheet of its own, shown. Two or more data sets are
   needed. One undo step, "Compare Data Sets".
-- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM as the
-  plotted error bars, and Kaplan-Meier started from the roles.
+- **Survival data sets (T589):** `Role` `Survival` marks a survival data set, as GraphPad Prism's survival tables:
+  each cell is 1 for an event (death) or 0 for a censored case at the time in the sheet's X column, and an empty cell
+  is a subject not in that set. Group Selected Columns... has a "Survival data (1 = event, 0 = censored)" box, and
+  `.pzfx` survival tables import with this role. Survival data sets are not replicates (Summarize and Compare leave
+  them out).
+- **Kaplan-Meier of Survival Data Sets (T589):** a new sheet `Survival Data` (`Survival Data2` ...) with one row per
+  subject: its time (the X column's long name, else "Time"), Censored (1 = censored, 0 = event, the Kaplan-Meier tool's
+  default censoring value) and Data set (text); empty and masked cells and rows without a time are left out, a cell
+  other than 0 or 1 is refused with the data set and row. Then the Kaplan-Meier report of those columns (Statistics >
+  Survival Analysis defaults: quartiles, mean, survival curves graph; log-rank test and the group column when there
+  are two or more data sets) on a sheet of its own, shown, with its graph in front. One undo step, "Kaplan-Meier of
+  Survival Data Sets".
+- **Not built:** time roles beyond survival, Column and Grouped table kinds with their own analysis menus, and SEM as
+  the plotted error bars.
 
 ## 14. Suggested Rust data model (P0)
 

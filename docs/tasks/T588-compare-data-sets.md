@@ -7,8 +7,8 @@ design. **Size:** S. **Source:** T533 "Left".
 
 ## Left
 
-- Time and survival roles, Column and Grouped table kinds with their own menus, SEM as the plotted error bars, and
-  Kaplan-Meier started from the roles.
+- Survival roles and their Kaplan-Meier: done in T589. Still left: Column and Grouped table kinds with their own
+  menus, SEM as the plotted error bars.
 
 ## Tests
 

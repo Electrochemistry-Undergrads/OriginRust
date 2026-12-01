@@ -15,9 +15,9 @@
 //!   threshold, approximation untouched. Smooth: the detail coefficients of the deepest level,
 //!   coarsest first, the last `K` set to 0.
 //!
-//! Open (not reproduced, listed in the spec): the rule behind Origin's `sqtwolog` threshold
-//! (a table fitted to Origin's behaviour is used), Origin's differing first and last `L - 2`
-//! output samples of Denoise in some cases, and Smooth for lengths that are not powers of two.
+//! Periodic Denoise and both Smooth modes pad before transforming; `sqtwolog` uses Origin's
+//! documented detail-count formula. The spec lists measured coverage and remaining reference
+//! gaps for other denoise boundaries and Zero-padded Smooth wavelets and lengths.
 
 use std::f64::consts::SQRT_2;
 
@@ -445,19 +445,20 @@ pub fn reconstruct(d: &Decomposition, wavelet: Wavelet, ext: Extension) -> Resul
 pub enum Threshold {
     /// `custom`: `T = percent / 100 * max |d|` over all thresholded levels.
     Custom(f64),
-    /// `sqtwolog`: a threshold that depends on the length only ([`sqtwolog_threshold`]).
+    /// `sqtwolog`: a threshold based on the number of detail coefficients ([`sqtwolog_threshold`]).
     SqtwoLog,
 }
 
-/// Origin's `sqtwolog` threshold for `n` points. Origin's rule is not found (spec 19.4): it
-/// ignores the threshold percent and does not scale with the data. Measured brackets
-/// (db2, periodic, level 1): n = 128: 1.861 to 1.908; 256: 2.0526 to 2.0600; 512: 2.1847 to
-/// 2.1959; 1024: 2.3269 to 2.3302; 2048: 2.4377 to 2.4593; shorter lengths all contain 1.88.
-/// This is a fit to those brackets (`0.6592 sqrt(2 ln(n/2))` from 256 points, 1.885 below),
-/// not Origin's formula. Only db2, level 1, periodic was measured; for other wavelets, levels,
-/// extensions and lengths above 2048 the value is an extrapolation and may differ from Origin.
+/// The single-level periodic `sqtwolog` threshold for `n` input points after 128-point
+/// block padding. Multilevel and Zero-padded denoising count their actual details instead.
+/// The formula fits the archived Origin 2016 brackets (spec 19.4).
 pub fn sqtwolog_threshold(n: usize) -> f64 {
-    if n < 256 { 1.885 } else { 0.6592 * (2.0 * (n as f64 / 2.0).ln()).sqrt() }
+    sqtwolog_from_details(n.div_ceil(128) * 64)
+}
+
+/// Origin's documented threshold `sqrt(2 log10(N_cd))` for the selected detail coefficients.
+fn sqtwolog_from_details(detail_count: usize) -> f64 {
+    (2.0 * (detail_count.max(1) as f64).log10()).sqrt()
 }
 
 /// Origin's `level` option of Denoise runs from 1 to 7.
@@ -467,8 +468,8 @@ pub const DENOISE_MAX_LEVEL: usize = 7;
 /// threshold with one common `T` (`|d| >= T` stays), approximation untouched. The result has
 /// the length of the input.
 ///
-/// Origin's first and last `L - 2` samples differ from this in some constructed cases (spec
-/// 19.4, unexplained); the other samples agree to rounding.
+/// Periodic mode uses the same working length in 128-point blocks as Smooth. This resolves
+/// the archived short-signal boundary cases (spec 19.4); the result is trimmed to the input.
 pub fn denoise(
     x: &[f64],
     wavelet: Wavelet,
@@ -487,17 +488,20 @@ pub fn denoise(
     if level > allowed {
         return Err(WaveletError::LevelTooHigh(level, allowed));
     }
-    let mut d = decompose(x, wavelet, ext, level)?;
+    let padded_len = if ext == Extension::Periodic { n.div_ceil(128) * 128 } else { n };
+    let mut d = decompose_with_padding(x, wavelet, ext, level, padded_len)?;
     let t = match threshold {
         Threshold::Custom(p) => p / 100.0 * d.details.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs())),
-        Threshold::SqtwoLog => sqtwolog_threshold(n),
+        Threshold::SqtwoLog => sqtwolog_from_details(d.details.iter().map(Vec::len).sum()),
     };
     for v in d.details.iter_mut().flatten() {
         if v.abs() < t {
             *v = 0.0;
         }
     }
-    reconstruct(&d, wavelet, ext)
+    let mut y = reconstruct(&d, wavelet, ext)?;
+    y.truncate(n);
+    Ok(y)
 }
 
 /// Wavelet smoothing as Origin's `wtsmooth`: zero the finest detail coefficients, starting with
@@ -623,9 +627,11 @@ mod tests {
 
     #[test]
     fn denoise_thrd_zero_returns_input() {
-        let x = signal(64);
-        let y = denoise(&x, Wavelet::Db(2), Extension::Periodic, 3, Threshold::Custom(0.0)).unwrap();
-        close(&y, &x, 1e-12);
+        for (n, levels) in [(17, 3), (64, 3), (100, 5)] {
+            let x = signal(n);
+            let y = denoise(&x, Wavelet::Db(2), Extension::Periodic, levels, Threshold::Custom(0.0)).unwrap();
+            close(&y, &x, 1e-12);
+        }
     }
 
     #[test]

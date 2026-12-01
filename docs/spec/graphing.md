@@ -6921,8 +6921,8 @@ the owned temporary file on failure. Oversized snapshots or I/O failures retain
 the current in-memory copy and report once until a save succeeds; the last
 successfully saved snapshot remains available at the next startup.
 
-There is no live file watcher: each app loads once, and the last successful writer
-controls the next startup. Paste, Undo/Redo, closing a project and Apply Formats
+Initially each app loaded once; live accessor refresh now follows 26.19 below.
+Paste, Undo/Redo, closing a project and Apply Formats
 do not save or clear the clipboard. Existing typed paste, scope, no-op and history
 rules remain; no Core/project/IO schema, menu, action or dialog behavior changes.
 Isolated tests exercise graph/partial-axis restarts after explicitly clearing
@@ -7083,6 +7083,29 @@ retain those page settings. Repeating an unchanged paste adds no undo step;
 a changed paste supports Apply Theme Undo/Redo. This implements the
 [documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
 with live Origin 2016 context-menu verification still open as noted in 26.16.
+
+### 26.19 Live format clipboard profile refresh (T72, 2026-12-01)
+
+Sheaf apps sharing the same private profile now observe subsequent Copy Format writes without
+restarting. This is Sheaf policy, not a fresh Origin 2016 cross-instance measurement. The existing
+version-1 envelope, typed graph/axis/legend values and partial-group availability are unchanged.
+
+Clipboard queries check metadata at most once per 250 ms. A changed file is read through one
+opened handle, retaining its matching metadata and a content fingerprint. Unchanged metadata
+still receives a bounded content check after two seconds, covering equal-size writes on coarse
+timestamp filesystems. An open Apply Formats window requests periodic repaint and uses its
+existing group synchronization. This is accessor polling, without an OS clipboard or file watcher.
+Live reads skip a busy file until a later poll; they do not use the startup loader's retry sleeps.
+
+Refresh only changes clipboard memory: no document revision/history or profile write. A missing,
+unreadable, corrupt, oversized or unknown-version record keeps the held value; a later valid
+record replaces it. Failed local saves retain their in-memory copy while the observed disk record
+is unchanged. Successful writes record their own serialized fingerprint, rather than adopting a
+possibly newer writer's bytes as their own. `initialize(None)` remains entirely memory-only.
+
+Tests use independent clipboard instances and a separate thread-local writer, including an
+already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
+restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

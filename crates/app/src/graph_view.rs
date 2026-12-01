@@ -29,6 +29,8 @@ use sheaf_plot::LayerGeometry;
 use sheaf_plot::hit::{Hit, hit_test};
 use sheaf_plot::scene::{Item, ItemList, ObjectKind, Scene};
 
+mod trend_toolbar;
+
 /// The grey round the page (Origin shows the part of the window the page does not fill in grey).
 const GROUND: Color32 = Color32::from_gray(192);
 /// How far from a line, in screen points, a click still picks it.
@@ -273,6 +275,8 @@ pub struct GraphUi {
     label_drag: Option<LabelDrag>,
     /// A computed trendline equation/R-squared label being dragged.
     trendline_label_drag: Option<TrendlineLabelDrag>,
+    /// The plot clicked for the single-plot trendline Mini Toolbar.
+    trendline_toolbar: Option<trend_toolbar::Target>,
     /// A legend being dragged.
     legend_drag: Option<LegendDrag>,
     /// An axis title being dragged (T335).
@@ -498,6 +502,7 @@ impl GraphUi {
         self.shape_drag = None;
         self.label_drag = None;
         self.trendline_label_drag = None;
+        self.trendline_toolbar = None;
         self.legend_drag = None;
         self.title_drag = None;
         self.straight_line_drag = None;
@@ -1849,6 +1854,21 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if shown.is_none() && !response.secondary_clicked() {
         state.menu_on = None;
     }
+    let toolbar_event = trend_toolbar::Event {
+        rect,
+        hit: response.clicked().then(|| response.interact_pointer_pos().map(pick_raw)).flatten(),
+        selected: state.selected,
+        active_layer: state.active_layer,
+        available: state.tool() == GraphTool::Pointer
+            && state.menu_on.is_none()
+            && state.also.is_empty()
+            && !response.dragged()
+            && !response.double_clicked()
+            && !response.secondary_clicked()
+            && !zoom_took_input
+            && !ui.input(|i| i.key_pressed(egui::Key::Escape) || i.modifiers.any()),
+    };
+    trend_toolbar::show(ui, doc, graph_id, &mut state.trendline_toolbar, toolbar_event, actions);
 }
 
 /// The width of a scroll bar, in UI points.

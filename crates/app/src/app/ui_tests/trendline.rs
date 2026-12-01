@@ -161,3 +161,63 @@ fn escape_and_document_edits_cancel_a_trendline_label_drag() {
     assert_eq!(*graph(&h), removed, "a stale drag cannot recreate a removed label");
     assert_eq!(h.state().doc.revision(), revision);
 }
+
+fn show_plot_toolbar(h: &mut Harness<'static, SheafApp>, plot: usize) {
+    pause(h);
+    let at = on(h, 0, ObjectKind::Plot(plot));
+    click_at(h, at);
+    assert!(h.query_by_label("Add Trendline...").is_some(), "single-plot Mini Toolbar");
+}
+
+#[test]
+fn mini_toolbar_adds_to_the_clicked_plot_with_cancel_and_one_undo_step() {
+    let mut h = start(vec![data_file("trend-mini-toolbar")]);
+    let before = graph(&h).clone();
+    let page_and_content = graph_ui(&h).page_and_content().unwrap();
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 1);
+    assert_eq!(graph_ui(&h).page_and_content().unwrap(), page_and_content, "toolbar leaves page geometry intact");
+    assert_eq!(h.state().doc.revision(), revision, "showing the toolbar does not edit the project");
+    click(&mut h, "Add Trendline...");
+    assert!(h.state().trendline.is_some());
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    show_plot_toolbar(&mut h, 1);
+    click(&mut h, "Add Trendline...");
+    click(&mut h, "Type");
+    click(&mut h, "Polynomial");
+    click(&mut h, "OK");
+    assert!(trends(&h, 0).is_empty());
+    assert_eq!(trends(&h, 1), vec![Trendline::new(TrendKind::Polynomial { order: 2 })]);
+    let after = graph(&h).clone();
+    assert_eq!(h.state().doc.undo_label(), Some("Add trendline"));
+    menu(&mut h, "Edit", "Undo Add trendline");
+    assert_eq!(*graph(&h), before);
+    menu(&mut h, "Edit", "Redo Add trendline");
+    assert_eq!(*graph(&h), after);
+}
+
+#[test]
+fn mini_toolbar_dismissal_and_stale_selection_never_add_history() {
+    let mut h = start(vec![data_file("trend-mini-dismiss")]);
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 0);
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    show_plot_toolbar(&mut h, 0);
+    let axis = on(&h, 0, ObjectKind::XAxis);
+    click_at(&mut h, axis);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    assert_eq!(h.state().doc.revision(), revision);
+    show_plot_toolbar(&mut h, 0);
+    edit_graph(&mut h, |g| g.layers[0].legend.visible = false);
+    assert!(h.query_by_label("Add Trendline...").is_none(), "document edits dismiss a stale target");
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 0);
+    h.get_by_label("Tools toolbar: Data Reader").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    assert_eq!(h.state().doc.revision(), revision);
+    assert!(trends(&h, 0).is_empty() && trends(&h, 1).is_empty());
+}

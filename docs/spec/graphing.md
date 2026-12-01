@@ -5532,6 +5532,13 @@ Sheaf's choices (all unmeasured):
   (only when the plot has one). With several, Edit and Remove act on the last one. The dialog has Type, Order
   or Points of Window, Show Equation, Show R2, Color (Auto or fixed), Width, Dash, OK, Cancel; OK is one undo
   step ("Add trendline", "Edit trendline"), Remove is one ("Remove trendline").
+- Single-plot Mini Toolbar entry (2026-12-01): a Pointer click on a visible Cartesian Line, Scatter
+  or Line + Symbol plot shows Add Trendline... at the graph window's top right. It opens the existing
+  dialog for that plot, retaining its validation and one-step history. The toolbar uses the graph's
+  UI layer without changing page geometry. It closes on Escape, another object, context menu, drag,
+  tool/layer/selection change, pointer departure or a document revision; source-column IDs are checked.
+  This text-button layout and dialog route are unmeasured Sheaf choices. Origin's direct type menu,
+  grouped-plot and per-curve Mini Toolbars, global View switch and fade/placement are still open.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5540,7 +5547,7 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: a Mini Toolbar, native default label placement and Panel/Layer positioning controls, a trendline per
+- Not done: grouped/per-curve Mini Toolbars and the direct type menu, native default label placement and Panel/Layer positioning controls, a trendline per
   group of plots, curve hit testing, Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
 ## 20. Data menu tools: Mask, Remove Bad and Move Data Points (T48)

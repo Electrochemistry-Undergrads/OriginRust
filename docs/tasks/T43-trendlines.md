@@ -49,6 +49,27 @@ one label among several, one-step Undo/Redo and SVG restoration, Escape and dele
 stale move rejection, precise hit indices, and unclipped label drawing without curve changes.
 Inventory check passed (64 locations). Full workspace validation/local merge remains pending.
 
+## Single-plot Mini Toolbar entry (2026-12-01, ready for workspace gate)
+
+A normal Pointer click on a visible Cartesian Line, Scatter or Line + Symbol plot shows an
+Add Trendline... button in the graph window. It opens the existing trendline dialog for that
+plot, including all six types and their settings. Cancel leaves the project unchanged; OK uses
+the existing one-step history operation. The toolbar does not resize or move the graph page.
+Its target is discarded after a document revision, source-column change, selection/layer/tool
+change, drag, context menu, Escape, dismissal or pointer departure from the graph.
+
+The top-right text-button layout, lifetime and use of the settings dialog are Sheaf choices,
+without a native look/interaction claim. Origin documents a type menu in the Mini Toolbar for
+single and grouped line/scatter plots. Group-plot entry, direct type menus, per-trendline style
+and label controls, the global View switch and native fade/placement remain open. No fitting,
+model or project-file change is involved.
+
+Validation: App formatting and strict all-target Clippy passed. All 35 selected App interaction
+tests passed, including 15 graph zoom tests, the existing trendline/context tests and the two new
+toolbar cases. Both toolbar cases passed again with an assertion that page/content rectangles
+remain unchanged. Inventory check passed (64 locations). Full workspace validation/local merge
+is pending with this session.
+
 ## Where
 
 - `crates/core/src/graph.rs`: `Vec<Trendline>` on a plot (serde default empty); `.opj` warns.

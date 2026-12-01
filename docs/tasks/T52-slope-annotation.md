@@ -1,6 +1,6 @@
 # T52: Slope annotation
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Decimal-place setting in progress 2026-12-01 (`codex:gmail`, branch `codex/t52-slope-decimals`). Spec: graphing.md 17.6. Left: native look and interaction measurements, label dragging.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `slope-annotation`. Decimal-place setting ready 2026-12-01 (`codex:gmail`, branch `codex/t52-slope-decimals`); full gate and local merge pending. Spec: graphing.md 17.6. Left: native look and interaction measurements, label dragging.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: Slope Annotation, Origin 2026b).
 
 ## Goal
@@ -51,6 +51,11 @@ step; Cancel discards changes made since Apply. The existing `.opj` warning and 
 also cover the setting.
 
 The graphing 17.6 update is deferred while T595 owns that shared file.
+
+Checked: scoped format and strict Core/Plot/App all-target Clippy; 1,111 Core tests (one existing
+skip), 822 Plot tests, and six App slope UI tests. The UI test verifies the applied setting in SVG
+export, whole-graph Undo/Redo, Cancel after Apply, and the legacy automatic format. The existing Core
+serialization test covers the stored precision and absent-field compatibility. Inventory check passes.
 
 ## Done when
 

@@ -23,6 +23,11 @@ plot's context menu.
   fitted-curve/trendline labels start at the end of the line; Label Position can place them relative
   to Panel/Layer. Sheaf's top-left stacked default differs. This is documentation evidence, not a
   native interaction measurement; installed Origin 2016 predates this feature.
+- The Mini Toolbar's linked [2D Smoother reference](https://www.originlab.com/FileExchange/details.aspx?fid=434)
+  documents the transformed Power/Exponential fits with zero Y offset and the logarithmic form with
+  zero X shift, agreeing with Sheaf's formulas. Its optional offsets/shifts are unsupported here;
+  its polynomial limit is 6 rather than the toolbar's 10. This does not establish toolbar defaults,
+  R² calculation space or numeric parity.
 - Not measured (Sheaf's choices): default type (Linear), default order 2, window 2,
   fitting method for Power/Log/Exponential (linearized least squares on ln-transformed data, as
   spreadsheets do; points that cannot be transformed are skipped), R² definition per type, label

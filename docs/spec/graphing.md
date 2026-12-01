@@ -5464,6 +5464,12 @@ Origin facts (documentation only, nothing measured; no Origin on the machine tha
   fitted-curve/trendline labels at the line's end by default; Label Position offers placement relative
   to Panel/Layer. Sheaf's top-left stacked default differs. This follow-up is documentation evidence;
   installed Origin 2016 predates the feature, so no native label-drag measurement is claimed.
+- The Mini Toolbar guide links to OriginLab's [2D Smoother description](https://www.originlab.com/FileExchange/details.aspx?fid=434)
+  for trend types. That app documents transformed linear fits for Power and Exponential when the Y
+  offset is fixed at zero, and `y = a + b ln(x)` when the logarithmic X shift is fixed at zero. It also
+  offers offset/shift variants that Sheaf does not expose. These documented zero-offset forms agree
+  with Sheaf's formulas below; they do not establish the Mini Toolbar defaults, R-squared space or
+  numeric parity. The app's documented polynomial limit (6) differs from the Mini Toolbar's limit (10).
 - Not measured: default type, order and window, how Power, Logarithmic and Exponential are fitted, how
   R-square is defined for them, trailing or centred averaging and default label style.
 

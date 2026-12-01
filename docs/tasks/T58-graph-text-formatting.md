@@ -386,6 +386,20 @@ components share the ordinary sample's layout and use any applicable size
 overrides. Text Color Follows Plot uses the stroke color for line-only samples.
 Graphing 6.4 records the current OriginLab examples and Sheaf's placement rules.
 
+Fixed axis-title font colours (2026-12-01): preset and custom toolbar colours disable
+the selected X or Y title's Follow Plot flag, even when the stored RGB is unchanged.
+The colour and flag share one history step; other font changes keep Follow Plot.
+Graphing 7.4 distinguishes this Sheaf toolbar policy from the documented axis-title
+option and the renderer's existing first-plot limitation. Fmt, strict App all-target
+Clippy, all 26 focused formatting tests and inventory pass, including the regression
+that failed on the baseline, rendered colours, whole-project scope, Undo/Redo, stale
+requests and exact graph/SVG reopen in `.sheaf` and OPJ companion saves. The worksheet
+context dispatch stays fixed. Full workspace verification and local merge remain
+pending; toolbar Auto and the title substitution renderer are unchanged.
+Fresh Origin 2016 fixed-title property reads and EMF colours confirm red X and blue
+Y titles with an unchanged black legend caption; the failed Follow Plot probe step
+is excluded from parity evidence (graphing 7.4).
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

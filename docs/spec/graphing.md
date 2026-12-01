@@ -893,6 +893,26 @@ document generation and revision. Dispatch rechecks active selection and dialog/
 invalid, unchanged or stale requests add no history. Open family/colour lists retain their original
 target rather than following a later selection. No model or file-format fields were added.
 
+Fixed axis-title colours (2026-12-01): choosing a preset or custom Font Color on an
+X or Y title clears that title's saved Follow Plot flag in the same Undo step.
+Choosing its already-stored RGB still clears Follow Plot; repeating the fixed choice
+then adds no history. Other font edits retain the flag. The
+[Title tab reference](https://docs.originlab.com/origin-help/axesref-title/) documents
+title colours and Text Color Follows Plot; the
+[`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
+plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
+Origin 2016 measurement. The existing renderer follows the first drawable plot;
+substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+
+An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
+worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
+and `yl.color=4`, reads back 2 and 4, and exports EMF. Its X title is red (255/0/0)
+at 0 degrees, and its Y title is blue (0/0/255) at 90 degrees; the legend's matching
+Y caption remains black at 0 degrees. These are fixed-property/export controls.
+The later `page -s xb; axis -tt;` step returned failure and supplies no Follow Plot
+or toolbar-switch evidence. A separate visible-instance check completed `page -s xb`
+but returned failure for `axis -tt` alone. Both fresh processes and their callers are terminal.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] describes the first

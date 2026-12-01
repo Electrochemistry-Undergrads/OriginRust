@@ -240,6 +240,14 @@ pub fn import_file(
 /// Reads a replacement file with the settings saved by the workbook's importer.
 /// Old sources without settings use the reader defaults.
 pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
+    // The pages chosen (T601).
+    if source.importer == "pdf"
+        && let Some(options) = source.options.as_deref()
+    {
+        let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
+            .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
+        return import_pdf(path, &saved);
+    }
     let (chi, ascii, excel) = saved_options(source)?;
     import_file_with_excel(path, kind, &chi, &ascii, &excel)
 }
@@ -256,12 +264,7 @@ pub fn saved_options(
             "chi" => serde_json::from_str(options).map(|saved| chi = saved),
             "ascii" => serde_json::from_str(options).map(|saved| ascii = saved),
             "excel" => serde_json::from_str(options).map(|saved| excel = saved),
-            // The pages chosen (T601).
-            "pdf" => {
-                let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
-                    .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
-                return import_pdf(path, &saved);
-            }
+            // A PDF's pages (T601) are read in `import_file_again`.
             _ => Ok(()),
         }
         .map_err(|e| {

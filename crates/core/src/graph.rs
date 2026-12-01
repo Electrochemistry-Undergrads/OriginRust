@@ -2505,6 +2505,10 @@ pub struct SlopeAnnotation {
     /// Moves the label from its default place (points; +x right, +y down).
     #[serde(default, skip_serializing_if = "is_zero_pair")]
     pub label_offset_pt: (f64, f64),
+    /// Fixed decimal places for the slope label (0 to 15). `None` keeps the four-significant-digit
+    /// format of older projects. New annotations use two decimal places, as documented by Origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimal_places: Option<u8>,
     /// `None` is the plot's colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
@@ -2517,7 +2521,8 @@ impl SlopeAnnotation {
         1.0
     }
 
-    /// A slope between two rows (from 0) of the plot with Y column `plot`: legs shown, plot colour, 1 pt.
+    /// A slope between two rows (from 0) of the plot with Y column `plot`: legs shown, plot colour,
+    /// 1 pt, and two decimal places.
     pub fn new(plot: ColumnId, row_a: usize, row_b: usize) -> Self {
         SlopeAnnotation {
             plot,
@@ -2526,6 +2531,7 @@ impl SlopeAnnotation {
             row_b,
             show_legs: true,
             label_offset_pt: (0.0, 0.0),
+            decimal_places: Some(2),
             color: None,
             width_pt: 1.0,
         }
@@ -3157,11 +3163,15 @@ mod tests {
         s.color = Some(Color::rgb(1, 2, 3));
         s.width_pt = 2.5;
         s.label_offset_pt = (3.0, -4.0);
+        s.decimal_places = Some(7);
         let back: SlopeAnnotation = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         // Only the two rows and the column are required; the rest has defaults.
         let min: SlopeAnnotation = serde_json::from_str(r#"{"plot":3,"row_a":0,"row_b":2}"#).unwrap();
-        assert_eq!(min, SlopeAnnotation::new(ColumnId(3), 0, 2));
+        assert_eq!(min, SlopeAnnotation { decimal_places: None, ..SlopeAnnotation::new(ColumnId(3), 0, 2) });
+        assert!(!serde_json::to_string(&min).unwrap().contains("decimal_places"));
+        assert_eq!(back.decimal_places, Some(7));
+        assert_eq!(SlopeAnnotation::new(ColumnId(3), 0, 2).decimal_places, Some(2));
         assert!(min.show_legs && min.width_pt == 1.0 && min.color.is_none());
         // A layer without slopes writes no key, and a layer written without the key loads.
         let mut p = crate::Project::new();

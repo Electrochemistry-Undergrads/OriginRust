@@ -652,13 +652,24 @@ pub struct CrosstabSpec {
     pub total_percent: bool,
     /// Add the counts expected under independence.
     pub expected: bool,
-    /// Level for the sentence about the tests.
+    /// Level for the sentence about the tests; the confidence limits of the odds ratio and the relative risks
+    /// are at `1 - alpha` (kappa's use the same; not measured in Origin).
     pub alpha: f64,
+    /// The last chosen column is a layer variable: a Cochran-Mantel-Haenszel analysis over its levels is added
+    /// for a 2 x 2 table (Origin's `lay`; textbook, not measured in Origin).
+    pub layer: bool,
 }
 
 impl Default for CrosstabSpec {
     fn default() -> Self {
-        CrosstabSpec { row_percent: true, column_percent: true, total_percent: true, expected: true, alpha: 0.05 }
+        CrosstabSpec {
+            row_percent: true,
+            column_percent: true,
+            total_percent: true,
+            expected: true,
+            alpha: 0.05,
+            layer: false,
+        }
     }
 }
 
@@ -2671,7 +2682,15 @@ impl Project {
                 | Tool::XyzArea
                 | Tool::SimulateSurface(_)
         );
-        for id in request.columns.iter().filter(|_| !own_columns) {
+        // T587: Process Capability's subgroup ID column (the last chosen) is read on its own, as text or numbers.
+        let id_column = match &request.tool {
+            Tool::Capability(s) if s.subgroup_column && request.columns.len() >= 2 => request.columns.last().copied(),
+            _ => None,
+        };
+        let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
+            sheet.column(id).map_or_else(Vec::new, |c| (0..c.len()).map(|r| survival::group_cell(c, r)).collect())
+        });
+        for id in request.columns.iter().filter(|_| !own_columns).filter(|id| Some(**id) != id_column) {
             let index = sheet.column_index(*id).ok_or_else(|| {
                 if self.column(*id).is_some() {
                     AnalysisError::DifferentSheets
@@ -3000,7 +3019,7 @@ impl Project {
                 xy_graph = out.graph;
             }
             Tool::Capability(spec) => {
-                let out = capability::run(spec, &inputs)?;
+                let out = capability::run(spec, &inputs, capability_ids.as_deref())?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;

@@ -406,6 +406,55 @@ fn read_page_grid<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<P
     })
 }
 
+/// The page's choice of metadata for implicit plot names in legends.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LegendTranslationMode {
+    #[default]
+    Comments,
+    DataRange,
+    LongNameAndUnits,
+    UserParameter,
+    LongName,
+    ShortName,
+    Parameter,
+    Custom,
+}
+
+impl LegendTranslationMode {
+    pub const ALL: [Self; 8] = [
+        Self::Comments,
+        Self::DataRange,
+        Self::LongNameAndUnits,
+        Self::UserParameter,
+        Self::LongName,
+        Self::ShortName,
+        Self::Parameter,
+        Self::Custom,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Comments => "Comment (first line)",
+            Self::DataRange => "Data Range",
+            Self::LongNameAndUnits => "Long Name & Units",
+            Self::UserParameter => "User Parameter 1",
+            Self::LongName => "Long Name",
+            Self::ShortName => "Short Name",
+            Self::Parameter => "Parameter 1",
+            Self::Custom => "Custom",
+        }
+    }
+}
+
+/// A page-level rule for expanding an unqualified `%(n)` in its legends.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LegendTranslation {
+    pub mode: LegendTranslationMode,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub custom_format: String,
+}
+
 /// The settings of the page beyond its size and colour.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PageStyle {
@@ -457,6 +506,8 @@ pub struct PageStyle {
     /// Layer Management > Display > Drawing Order.
     #[serde(default, skip_serializing_if = "is_default")]
     pub layer_drawing_order: LayerDrawingOrder,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub legend_translation: LegendTranslation,
 }
 
 fn is_false(v: &bool) -> bool {
@@ -481,6 +532,7 @@ impl Default for PageStyle {
             activate_by_icon_only: false,
             icon_double_click_plot_setup: false,
             layer_drawing_order: LayerDrawingOrder::default(),
+            legend_translation: LegendTranslation::default(),
         }
     }
 }
@@ -540,6 +592,10 @@ mod tests {
             activate_by_icon_only: true,
             icon_double_click_plot_setup: true,
             layer_drawing_order: LayerDrawingOrder::Composite,
+            legend_translation: LegendTranslation {
+                mode: LegendTranslationMode::Custom,
+                custom_format: "Curve @LL".into(),
+            },
         };
         let json = serde_json::to_string(&page).unwrap();
         assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
@@ -938,7 +994,8 @@ pub struct SankeyStyle {
     pub upset_sort: sheaf_calc::upset::UpSetSort,
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub upset_limit: usize,
-    /// A network plot (T510): draw the edges as arrows from source to target.
+    /// A network plot (T510): draw the edges as arrows from source to target. A chord diagram (T600): end each
+    /// ribbon in an arrow tip at its target's arc.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub directed: bool,
     /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
@@ -947,6 +1004,13 @@ pub struct SankeyStyle {
     /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub upset_by_set: bool,
+    /// A chord diagram (T598): no ticks and values round the ring; the ring then keeps their room.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_no_ticks: bool,
+    /// A chord diagram (T599): the names are written along the radius (reading outward on the right half, inward
+    /// on the left) instead of level.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_radial_names: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).

@@ -39,6 +39,8 @@ pub enum Group {
     Text,
     /// The page's colour (the page menu's Copy Format > Page Background, T176).
     PageBackground,
+    /// The graph page's legend translation mode and custom format.
+    LegendTranslation,
 }
 
 /// Every group, for a paste of whatever the clipboard holds (the page's Paste Format).
@@ -52,6 +54,7 @@ pub const EVERY_GROUP: &[Group] = &[
     Group::SymbolLineFill,
     Group::Text,
     Group::PageBackground,
+    Group::LegendTranslation,
 ];
 
 /// What Copy Format of a graph copies (Edit menu and page menu of Origin).
@@ -70,6 +73,8 @@ pub enum GraphPart {
     Text,
     /// The page menu's Page Background (T176).
     PageBackground,
+    /// The page menu's Legend Translation Mode.
+    LegendTranslation,
 }
 
 impl GraphPart {
@@ -87,6 +92,7 @@ impl GraphPart {
             GraphPart::SymbolLineFill => &[SymbolLineFill],
             GraphPart::Text => &[Text],
             GraphPart::PageBackground => &[PageBackground],
+            GraphPart::LegendTranslation => &[LegendTranslation],
         }
     }
 }
@@ -155,6 +161,8 @@ pub struct GraphFormat {
     /// The page colour; absent in formats saved before T176.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     page_background: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legend_translation: Option<crate::graph::LegendTranslation>,
     layers: Vec<LayerFormat>,
 }
 
@@ -166,7 +174,7 @@ impl GraphFormat {
 }
 
 /// The format of the selected legend: its styles, and with a Dimensions or All copy (T179) its place
-/// and columns, and with All its text.
+/// and columns, and with All its text and the page's legend translation settings.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LegendStyles {
     font: Font,
@@ -183,6 +191,9 @@ pub struct LegendStyles {
     /// The legend text (All copies); `text: None` inside is the automatic text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     text: Option<LegendText>,
+    /// The page's legend translation settings (All copies).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legend_translation: Option<crate::graph::LegendTranslation>,
 }
 
 fn held() -> bool {
@@ -207,7 +218,7 @@ pub enum LegendPart {
     Styles,
     /// Position and number of columns.
     Dimensions,
-    /// Styles, dimensions and the legend text.
+    /// Styles, dimensions, legend text and the page's legend translation settings.
     All,
 }
 
@@ -238,6 +249,7 @@ pub fn copy_graph(graph: &Graph, part: GraphPart) -> FormatClip {
         groups: part.groups().to_vec(),
         page_width_pt: graph.page.width_pt,
         page_background: Some(graph.page.background),
+        legend_translation: (part == GraphPart::LegendTranslation).then(|| graph.page.style.legend_translation.clone()),
         layers: graph
             .layers
             .iter()
@@ -286,6 +298,7 @@ pub fn copy_legend(graph: &Graph, layer: usize, part: LegendPart) -> Option<Form
             dimensions: (part != LegendPart::Styles)
                 .then_some(LegendDimensions { position: legend.position, columns: legend.columns }),
             text: (part == LegendPart::All).then(|| LegendText { text: legend.text.clone() }),
+            legend_translation: (part == LegendPart::All).then(|| graph.page.style.legend_translation.clone()),
         })
     })
 }
@@ -399,6 +412,11 @@ pub fn paste_graph(graph: &mut Graph, clip: &FormatClip, parts: &[Group]) -> boo
         && let Some(c) = f.page_background
     {
         graph.page.background = c;
+    }
+    if has(Group::LegendTranslation)
+        && let Some(translation) = &f.legend_translation
+    {
+        graph.page.style.legend_translation.clone_from(translation);
     }
     let linked: Vec<bool> = (0..graph.layers.len()).map(|i| graph.link_parent(i).is_some()).collect();
     for ((layer, from), to_linked) in graph.layers.iter_mut().zip(&f.layers).zip(linked) {
@@ -547,6 +565,11 @@ pub fn paste_legend(graph: &mut Graph, layer: usize, clip: &FormatClip, part: Le
         && let Some(t) = &f.text
     {
         legend.text.clone_from(&t.text);
+    }
+    if part == LegendPart::All
+        && let Some(translation) = &f.legend_translation
+    {
+        graph.page.style.legend_translation.clone_from(translation);
     }
     true
 }
@@ -1004,6 +1027,32 @@ mod tests {
     }
 
     #[test]
+    fn legend_translation_is_a_separate_page_format_group() {
+        use crate::graph::{LegendTranslation, LegendTranslationMode};
+
+        let (mut source, mut target) = pair();
+        source.page.style.legend_translation =
+            LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
+        source.layers[0].legend.text = Some("Source text".into());
+        target.layers[0].legend.text = Some("Target text".into());
+
+        let mut expected = target.clone();
+        expected.page.style.legend_translation.clone_from(&source.page.style.legend_translation);
+        let clipboard = copy_graph(&source, GraphPart::LegendTranslation);
+        let saved = serde_json::to_string(&clipboard).unwrap();
+        let restored = serde_json::from_str(&saved).unwrap();
+        assert!(paste_graph(&mut target, &restored, EVERY_GROUP));
+        assert_eq!(target, expected);
+
+        let regular = copy_graph(&source, GraphPart::All);
+        let selected = [Group::LegendTranslation];
+        target.page.style.legend_translation = LegendTranslation::default();
+        let before = target.clone();
+        assert!(paste_graph(&mut target, &regular, &selected));
+        assert_eq!(target, before);
+    }
+
+    #[test]
     fn page_background_symbol_and_text_copy_alone() {
         let (mut src, dst) = pair();
         src.page.background = Color::rgb(9, 8, 7);
@@ -1063,5 +1112,60 @@ mod tests {
         .unwrap();
         let FormatClip::LegendStyles(o) = &old else { panic!("a legend clipboard") };
         assert!(o.has_styles() && !o.has_dimensions() && !o.text_color_follows_plot);
+    }
+
+    #[test]
+    fn legend_all_copies_translation_and_partial_choices_preserve_the_receivers_page() {
+        use crate::graph::{LegendTranslation, LegendTranslationMode};
+
+        let (mut source, mut target) = pair();
+        source.page.style.legend_translation =
+            LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
+        target.page.style.legend_translation.mode = LegendTranslationMode::ShortName;
+        target.page.style.comments = "receiver page".into();
+
+        for (copied, pasted) in [
+            (LegendPart::All, LegendPart::All),
+            (LegendPart::All, LegendPart::Styles),
+            (LegendPart::All, LegendPart::Dimensions),
+            (LegendPart::Styles, LegendPart::All),
+            (LegendPart::Dimensions, LegendPart::All),
+        ] {
+            let clip = copy_legend(&source, 0, copied).unwrap();
+            let saved = serde_json::to_string(&clip).unwrap();
+            let restored = serde_json::from_str(&saved).unwrap();
+            let mut receiver = target.clone();
+            let mut expected_page = target.page.clone();
+            if copied == LegendPart::All && pasted == LegendPart::All {
+                expected_page.style.legend_translation.clone_from(&source.page.style.legend_translation);
+            }
+            assert!(paste_legend(&mut receiver, 0, &restored, pasted));
+            assert_eq!(receiver.page, expected_page, "{copied:?} to {pasted:?}");
+        }
+    }
+
+    #[test]
+    fn old_legend_all_clipboards_and_invalid_targets_preserve_page_translation() {
+        use crate::graph::LegendTranslationMode;
+
+        let (mut source, mut target) = pair();
+        source.page.style.legend_translation.mode = LegendTranslationMode::LongName;
+        target.page.style.legend_translation.mode = LegendTranslationMode::ShortName;
+        let clip = copy_legend(&source, 0, LegendPart::All).unwrap();
+
+        let mut old = serde_json::to_value(&clip).unwrap();
+        old["LegendStyles"].as_object_mut().unwrap().remove("legend_translation");
+        let restored = serde_json::from_value(old).unwrap();
+        let mut receiver = target.clone();
+        assert!(paste_legend(&mut receiver, 0, &restored, LegendPart::All));
+        assert_eq!(receiver.page, target.page, "old All records do not hold page translation settings");
+
+        for layer in [0, usize::MAX] {
+            let mut receiver = target.clone();
+            receiver.layers[0].legend.visible = false;
+            let before = receiver.clone();
+            assert!(!paste_legend(&mut receiver, layer, &clip, LegendPart::All));
+            assert_eq!(receiver, before);
+        }
     }
 }

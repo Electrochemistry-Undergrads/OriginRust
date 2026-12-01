@@ -135,16 +135,64 @@ fn page_menu_copy_colors_then_paste_format_changes_colours_only() {
 }
 
 #[test]
-fn page_menu_copy_format_lists_origins_choices_and_greys_the_unmeasured_ones() {
+fn page_menu_copy_format_lists_the_supported_choices() {
     let mut h = start(vec![data_file("fmt-pagelist")]);
     right_click_page(&mut h);
     pick(&mut h, "Copy Format");
-    for label in
-        ["Page Background", "Dimensions", "Scales", "Colors", "Fonts", "Background", "All Style Formats", "All"]
-    {
+    for label in [
+        "Page Background",
+        "Legend Translation Mode",
+        "Dimensions",
+        "Scales",
+        "Colors",
+        "Fonts",
+        "Background",
+        "All Style Formats",
+        "All",
+    ] {
         assert!(!disabled(&h, label), "{label} is enabled");
     }
-    assert!(disabled(&h, "Legend Translation Mode"), "Legend Translation Mode is greyed");
+}
+
+#[test]
+fn page_legend_translation_paste_keeps_the_target_legend_and_other_format() {
+    use sheaf_core::graph::{LegendTranslation, LegendTranslationMode};
+
+    let mut h = start(vec![data_file("fmt-legend-translation")]);
+    let id = *h.state().graphs.keys().next().unwrap();
+    let translation = LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
+    h.state_mut().doc.apply("source", |p| {
+        let g = p.graph_mut(id).unwrap();
+        g.page.style.legend_translation = translation.clone();
+        g.layers[0].legend.text = Some(r"Source \l(1) %(1)".into());
+    });
+    settle(&mut h);
+    page_copy(&mut h, "Legend Translation Mode");
+
+    h.state_mut().doc.apply("target", |p| {
+        let g = p.graph_mut(id).unwrap();
+        g.page.style.legend_translation = LegendTranslation::default();
+        g.layers[0].legend.text = Some(r"Target \l(1) %(1)".into());
+        g.layers[0].legend.font.color = Color::BLUE;
+        g.page.background = Color::BLUE;
+    });
+    settle(&mut h);
+    let target = graph(&h).clone();
+    let mut expected = target.clone();
+    expected.page.style.legend_translation = translation;
+
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format");
+    assert_eq!(graph(&h), &expected);
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+    menu(&mut h, "Edit", "Undo Apply Theme");
+    assert_eq!(graph(&h), &target);
+
+    menu(&mut h, "Edit", "Paste Format...");
+    click(&mut h, "Apply");
+    assert_eq!(graph(&h), &expected);
+    click(&mut h, "Undo Apply");
+    assert_eq!(graph(&h), &target);
 }
 
 #[test]
@@ -333,6 +381,56 @@ fn legend_menu_copies_and_pastes_styles_as_one_undo_step() {
         pick(&mut h, "Styles");
         assert_eq!(graph(&h), &expected);
     }
+    menu(&mut h, "Edit", "Undo Apply Theme");
+    assert_eq!(graph(&h), &before);
+    menu(&mut h, "Edit", "Redo Apply Theme");
+    assert_eq!(graph(&h), &expected);
+}
+
+#[test]
+fn legend_copy_all_transfers_page_translation_in_one_undo_step() {
+    use sheaf_core::graph::{Font, LegendPosition, LegendTranslation, LegendTranslationMode};
+
+    let mut h = start(vec![data_file("fmt-legend-all-translation")]);
+    let id = *h.state().graphs.keys().next().unwrap();
+    h.state_mut().doc.apply("source", |p| {
+        let g = p.graph_mut(id).unwrap();
+        g.page.style.legend_translation =
+            LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
+        g.page.background = Color::RED;
+        g.layers[0].legend.font = Font { color: Color::RED, ..Font::new("Arial", 16.0) };
+        g.layers[0].legend.text = Some(r"\l(1) %(1)".into());
+    });
+    settle(&mut h);
+    let source = graph(&h).clone();
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Copy Format");
+    let revision = h.state().doc.revision();
+    pick(&mut h, "All");
+    assert_eq!(h.state().doc.revision(), revision);
+
+    h.state_mut().doc.apply("target", |p| {
+        let g = p.graph_mut(id).unwrap();
+        g.page.style.legend_translation.mode = LegendTranslationMode::ShortName;
+        g.page.style.legend_translation.custom_format = "receiver format".into();
+        g.page.background = Color::BLUE;
+        g.layers[0].legend.font = Font { color: Color::BLUE, ..Font::new("Arial", 9.0) };
+        g.layers[0].legend.position = LegendPosition::ManualTopLeft { x: 0.55, y: 0.2 };
+        g.layers[0].legend.text = Some(r"Receiver \l(1) %(1)".into());
+        g.layers[0].legend.columns = 2;
+    });
+    settle(&mut h);
+    let before = graph(&h).clone();
+    let mut expected = before.clone();
+    expected.layers[0].legend = source.layers[0].legend.clone();
+    expected.page.style.legend_translation = source.page.style.legend_translation;
+    for _ in 0..2 {
+        right_click_on(&mut h, ObjectKind::Legend);
+        pick(&mut h, "Paste Format To");
+        pick(&mut h, "All");
+        assert_eq!(graph(&h), &expected);
+    }
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
     menu(&mut h, "Edit", "Undo Apply Theme");
     assert_eq!(graph(&h), &before);
     menu(&mut h, "Edit", "Redo Apply Theme");

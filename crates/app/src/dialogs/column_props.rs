@@ -24,6 +24,8 @@ pub struct ColumnPropsDialog {
     width: u32,
     apply_to_right: bool,
     problem: Option<String>,
+    /// Go To in the Mirror box (T615): the column to show, taken by the app after `show`.
+    pub go_to: Option<ColumnId>,
 }
 
 pub fn designation_label(d: Designation) -> &'static str {
@@ -44,6 +46,16 @@ pub fn designation_label(d: Designation) -> &'static str {
 enum Step {
     Prev,
     Next,
+}
+
+/// The column's source when it is a mirror, and the places of the columns that mirror it (T586).
+pub(crate) type MirrorLines = (Option<(ColumnId, String)>, Vec<(ColumnId, String)>);
+
+pub(crate) fn mirror_lines(project: &Project, column: ColumnId) -> MirrorLines {
+    let place = |c: ColumnId| project.column_place(c).map(|p| (c, p));
+    let source = project.mirror_source(column).and_then(place);
+    let mirrors = project.mirrors_of(column).into_iter().filter_map(place).collect();
+    (source, mirrors)
 }
 
 fn shown_width(sheet: &Worksheet, column: &Column) -> u32 {
@@ -71,6 +83,7 @@ impl ColumnPropsDialog {
             width: shown_width(sheet, c),
             apply_to_right: false,
             problem: None,
+            go_to: None,
         })
     }
 
@@ -130,6 +143,9 @@ impl ColumnPropsDialog {
         let title = self.title(doc.project());
         let (prev, next) = self.neighbours(doc.project());
         let dirty = self.dirty(doc.project());
+        // T586: the column's mirror relationship, both ways, read live.
+        let (source, mirrors) = mirror_lines(doc.project(), self.column);
+        let mut stop_mirroring = false;
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;
         let mut step: Option<Step> = None;
@@ -181,6 +197,35 @@ impl ColumnPropsDialog {
                     ui.checkbox(&mut self.apply_to_right, "Apply to all columns to the right")
                         .on_hover_text("Plot Designation and Format go to every column after this one in the sheet");
                 });
+                if source.is_some() || !mirrors.is_empty() {
+                    group_box(ui, "Mirror", |ui| {
+                        if let Some((id, s)) = &source {
+                            ui.horizontal(|ui| {
+                                ui.label(format!("Mirror of {s}"));
+                                if ui.button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
+                                    self.go_to = Some(*id);
+                                }
+                                stop_mirroring = ui
+                                    .button("Stop Mirroring")
+                                    .on_hover_text(
+                                        "Keep the values as plain data; the column no longer follows its source",
+                                    )
+                                    .clicked();
+                            });
+                        }
+                        if !mirrors.is_empty() {
+                            ui.label("Mirrored by");
+                            for (id, m) in &mirrors {
+                                ui.horizontal(|ui| {
+                                    ui.label(m);
+                                    if ui.button("Go To").on_hover_text(format!("Show {m}")).clicked() {
+                                        self.go_to = Some(*id);
+                                    }
+                                });
+                            }
+                        }
+                    });
+                }
                 if let Some(p) = &self.problem {
                     ui.colored_label(egui::Color32::from_rgb(170, 30, 30), p);
                 }
@@ -188,6 +233,12 @@ impl ColumnPropsDialog {
                 pressed = button_row(ui, dirty || self.apply_to_right);
             });
 
+        if stop_mirroring {
+            let id = self.column;
+            doc.apply("Stop mirroring", move |p| {
+                p.stop_mirroring(id);
+            });
+        }
         if let Some(s) = step {
             // The changes of this column are kept (as Apply does) before the next one is shown.
             let target = match s {

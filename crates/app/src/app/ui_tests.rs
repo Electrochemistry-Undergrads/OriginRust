@@ -5401,6 +5401,52 @@ fn the_cross_tabulation_input_picker_sets_the_variables_and_offers_no_x_range() 
     assert_eq!(r, vec![1.0, 1.0, 2.0]);
 }
 
+/// The Frequencies list of the Cross Tabulation window weights each row by a column of numbers, as Origin's
+/// frequency column (c14: 12 5 / 3 9).
+#[test]
+fn the_cross_tabulation_frequencies_list_weights_the_rows() {
+    let mut h = start(vec![csv_file("crosstab-freq", "weights", "a,x,12\na,y,5\nb,x,3\nb,y,9\n")]);
+    show_window(&mut h, "Book1 - weights.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
+    h.query_all(By::new().role(egui::accesskit::Role::ComboBox).value("(none)")).next().expect("Frequencies").click();
+    settle(&mut h);
+    h.query_all_by_label("C").last().expect("C in the Frequencies list").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let (_, x) = result_column(&h, "x");
+    assert_eq!(x, vec![12.0, 3.0, 15.0], "the rows count with their frequencies");
+}
+
+/// The Layer list of the Cross Tabulation window adds the Cochran-Mantel-Haenszel analysis over its levels
+/// (R's Rabbits example: 3.928571 with the continuity correction).
+#[test]
+fn the_cross_tabulation_layer_list_adds_the_cochran_mantel_haenszel_test() {
+    let mut h = start(vec![csv_file(
+        "crosstab-cmh",
+        "rabbits",
+        "none,cured,0,p1\nnone,died,6,p1\nlater,cured,0,p1\nlater,died,5,p1\nnone,cured,3,p2\nnone,died,3,p2\nlater,cured,0,p2\nlater,died,6,p2\nnone,cured,6,p3\nnone,died,0,p3\nlater,cured,2,p3\nlater,died,4,p3\nnone,cured,5,p4\nnone,died,1,p4\nlater,cured,6,p4\nlater,died,0,p4\nnone,cured,2,p5\nnone,died,0,p5\nlater,cured,5,p5\nlater,died,0,p5\n",
+    )]);
+    show_window(&mut h, "Book1 - rabbits.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
+    // Frequencies (the first "(none)" list) is C, Layer (the second) is D.
+    h.query_all(By::new().role(egui::accesskit::Role::ComboBox).value("(none)")).next().expect("Frequencies").click();
+    settle(&mut h);
+    h.query_all_by_label("C").last().expect("C in the Frequencies list").click();
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("(none)")).click();
+    settle(&mut h);
+    h.query_all_by_label("D").last().expect("D in the Layer list").click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "OK closes the window");
+    let b = project(&h).workbooks().next().unwrap();
+    let ws = b.sheets.last().unwrap();
+    let col = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no {name}"));
+    let at = col("Statistic").text().unwrap().iter().position(|n| n == "CMH Chi-Square").expect("a CMH row");
+    assert!((col("Value").numeric().unwrap()[at] - 3.928571428571429).abs() < 1e-9);
+}
+
 /// Apply again after the row variable changes to one with more levels: the result sheet is replaced, not added
 /// to.
 #[test]
@@ -5452,7 +5498,7 @@ fn the_one_way_anova_window_offers_the_holm_methods_and_dunnett() {
     let ws = project(&h).workbooks().next().unwrap().sheets.last().unwrap().clone();
     let labels =
         ws.columns.iter().find(|c| c.long_name == "Dunnett comparison").expect("the Dunnett table").text().unwrap();
-    assert_eq!(labels, ["down - up"], "the first column is the control");
+    assert_eq!(labels, ["down up"], "the first column is the control");
     assert_eq!(h.state().doc.undo_label(), Some("One-way ANOVA"));
 }
 
@@ -8432,6 +8478,27 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
     assert_eq!((plot.sankey.source, plot.sankey.target), (Some(s), Some(t)));
     assert!(h.state().status.contains("Chord Diagram"), "{}", h.state().status);
+    // T598, T599: Plot Details has a Ring tab that turns the ring's ticks off and the names along the radius, with
+    // Undo.
+    let id = project(&h).graphs().last().unwrap().id;
+    let ticks_off =
+        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_no_ticks;
+    assert!(!ticks_off(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Ring").last().expect("the Ring tab").click();
+    settle(&mut h);
+    click(&mut h, "Ticks and values round the ring");
+    click(&mut h, "Names along the radius");
+    click(&mut h, "Arrow tips at the targets");
+    click(&mut h, "OK");
+    assert!(project(&h).graph(id).unwrap().layers[0].plots[0].sankey.directed, "T600");
+    let radial =
+        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_radial_names;
+    assert!(ticks_off(&h) && radial(&h));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!ticks_off(&h) && !radial(&h));
 }
 
 #[test]

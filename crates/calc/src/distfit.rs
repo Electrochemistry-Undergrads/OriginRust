@@ -12,12 +12,18 @@
 //! | gamma       | shape `k`, scale `theta`                                          |
 //! | Weibull     | shape `c`, scale `lambda`                                         |
 //!
+//! That is what [`estimate`] returns, and what [`prob_plot_params`] and [`quantile`] work with. The
+//! Distribution Fit of Origin ([`fit`]) differs in two ways, both measured: the sigma of the normal and
+//! the lognormal divides by `n - 1` ([`DistFit::params`] has that value, [`DistFit::ml_params`] the
+//! other), and its report lists the Weibull as scale `alpha`, then shape `beta`
+//! ([`Family::report_order`]; the parameters themselves stay in the order of [`estimate`]).
+//!
 //! Normal, lognormal and exponential have closed-form estimates; the gamma shape and the Weibull shape
 //! solve one equation in one unknown (Newton's method and bisection, to machine precision). The
 //! quantile pairs of [`probplot`] are those of `scipy.stats.probplot` (Filliben's estimate of the
 //! uniform order statistic medians). The rules are written down in `docs/spec/statistics.md`, section 16.
 
-use crate::normality::{ad_normal_p, kolmogorov_cdf};
+use crate::normality::{ad_normal_p, kolmogorov_cdf, lilliefors_p};
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
 
@@ -45,14 +51,24 @@ impl Family {
         }
     }
 
-    /// Names of the fitted parameters, in the order of [`DistFit::params`].
+    /// Names of the fitted parameters as Origin writes them, in the order of [`DistFit::params`] (that of
+    /// [`estimate`]; the Weibull has its shape first).
     pub fn param_names(self) -> &'static [&'static str] {
         match self {
-            Family::Normal => &["Mean", "SD"],
-            Family::Lognormal => &["Log mean (mu)", "Log SD (sigma)"],
-            Family::Exponential => &["Scale (mean)"],
-            Family::Gamma => &["Shape", "Scale"],
-            Family::Weibull => &["Shape", "Scale"],
+            Family::Normal | Family::Lognormal => &["Location mu", "Scale sigma"],
+            Family::Exponential => &["Mean theta"],
+            Family::Gamma => &["Shape alpha", "Scale theta"],
+            Family::Weibull => &["Shape beta", "Scale alpha"],
+        }
+    }
+
+    /// The order in which Origin's report lists the parameters: indices into [`DistFit::params`] and
+    /// [`Family::param_names`]. The Weibull is listed scale `alpha`, then shape `beta`; the others as they are.
+    pub fn report_order(self) -> &'static [usize] {
+        match self {
+            Family::Normal | Family::Lognormal | Family::Gamma => &[0, 1],
+            Family::Exponential => &[0],
+            Family::Weibull => &[1, 0],
         }
     }
 
@@ -106,8 +122,31 @@ impl std::fmt::Display for FitError {
 pub struct DistFit {
     pub family: Family,
     pub n: usize,
-    /// The estimates, named by [`Family::param_names`].
+    /// The estimates of Origin's report, in the order of [`estimate`] and named by [`Family::param_names`]
+    /// (list them in [`Family::report_order`]). They are the maximum likelihood estimates, except that the
+    /// sigma of the normal and the log sigma of the lognormal divide by `n - 1` (measured). Every statistic
+    /// below is that of these parameters, except where [`DistFit::ml_params`] is named.
     pub params: Vec<f64>,
+    /// The maximum likelihood estimates of [`estimate`] (divisor `n` for the sigma), the point at which the
+    /// likelihood is largest; the log-likelihood, AIC and BIC are taken there.
+    pub ml_params: Vec<f64>,
+    /// The 95 % limits of each parameter, `(lower, upper)`, in the order of `params` (Origin's formulas, measured):
+    /// the normal and lognormal location `mu +- z s / sqrt(n)` (z the normal quantile, not t); the scale
+    /// `sigma exp(+-z / sqrt(2n - 3))`; the exponential mean `theta exp(+-z / sqrt(n))`; gamma and Weibull:
+    /// `p exp(+-z se(p) / p)` with `se` from the inverse information matrix of the log-likelihood.
+    /// NaN where the formula has no value (`2n - 3 <= 0`, a singular information matrix).
+    pub limits: Vec<(f64, f64)>,
+    /// Origin's plain `K-S test` row: the distance and its p-value (the known-parameter p of `ks_p`). Normal,
+    /// lognormal and exponential against the fitted distribution; the gamma against the method-of-moments gamma
+    /// (shape `mean^2 / var`, scale `var / mean`, divisor `n - 1`), as measured. None for the Weibull (no such row
+    /// in Origin) and for fewer than three numbers (Origin prints `--`).
+    pub ks_plain: Option<(f64, f64)>,
+    /// Origin's `K-S modified test` row: the statistic `max |i / n - F(x_i)|` against the fitted distribution and, for
+    /// the normal and lognormal with five or more numbers, the Lilliefors p-value (Dallal and Wilkinson's formula;
+    /// Origin shows a table value that this approximates). No p for the other families (Origin's table is not
+    /// known).
+    pub ks_modified: Option<(f64, Option<f64>)>,
+    /// Log-likelihood at [`DistFit::ml_params`].
     pub log_likelihood: f64,
     /// Akaike information criterion `2k - 2 ln L`, `k` the number of fitted parameters.
     pub aic: f64,
@@ -124,9 +163,9 @@ pub struct DistFit {
     /// data that contain 0, because the fitted distribution function is 0 there.
     pub ad: f64,
     /// Approximate p-value of `A2`; only for the normal and the lognormal family (the formula of D'Agostino
-    /// and Stephens for estimated mean and standard deviation, applied to A2 computed with the sample
-    /// standard deviation, divisor `n - 1`, so that it equals the p-value of the Normality Test), NaN for
-    /// the others.
+    /// and Stephens for estimated mean and standard deviation; A2 is computed with the sample standard
+    /// deviation, divisor `n - 1`, as Origin does, so it equals the p-value of the Normality Test), NaN for
+    /// the others (Origin shows table bounds there that Sheaf does not have).
     pub ad_p: f64,
 }
 
@@ -417,20 +456,27 @@ pub fn log_likelihood(family: Family, params: &[f64], data: &[f64]) -> f64 {
         .sum()
 }
 
-/// Fits `family` to `data` by maximum likelihood and tests the fit.
+/// Fits `family` to `data` as Origin's Distribution Fit does: the maximum likelihood estimates, with the sigma of the
+/// normal and the lognormal divided by `n - 1`, and tests the fit (see [`DistFit`]).
 pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
-    let params = estimate(family, data)?;
+    let ml_params = estimate(family, data)?;
     let mut x = clean(data);
     x.sort_by(|a, b| a.total_cmp(b));
     let n = x.len();
     let nf = n as f64;
-    let ll = log_likelihood(family, &params, &x);
-    let k = params.len() as f64;
-    let mut ks_d: f64 = 0.0;
-    for (i, v) in x.iter().enumerate() {
-        let f = cdf(family, &params, *v);
-        ks_d = ks_d.max((i as f64 + 1.0) / nf - f).max(f - i as f64 / nf);
+    let mut params = ml_params.clone();
+    if matches!(family, Family::Normal | Family::Lognormal) {
+        // The same sigma as `prob_plot_params`.
+        params[1] *= (nf / (nf - 1.0)).sqrt();
     }
+    if !params.iter().all(|p| p.is_finite()) {
+        return Err(FitError::Degenerate(family));
+    }
+    // The likelihood is largest at the ML estimates, so the criteria are taken there (a sigma with n - 1 would
+    // understate the likelihood of the normal families against the gamma and Weibull).
+    let ll = log_likelihood(family, &ml_params, &x);
+    let k = params.len() as f64;
+    let ks_d = ks_distance_to(family, &params, &x);
     // A2 of the sorted numbers against the distribution with the given parameters.
     let a_squared = |p: &[f64]| {
         let mut a_sum = 0.0;
@@ -449,28 +495,128 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
         return Err(FitError::Degenerate(family));
     }
     // The formula of D'Agostino and Stephens is for A2 computed with the sample standard deviation (divisor
-    // n - 1), as the Normality Test does; the fit's own A2 uses the maximum likelihood value (divisor n).
-    // The p-value is therefore taken from A2 recomputed with the n - 1 value, so that it is the p-value
-    // the Normality Test gives for the same column.
+    // n - 1); the normal and lognormal parameters here use it, as Origin does (measured), so A2 is used as it is.
     let ad_p = match family {
-        Family::Normal | Family::Lognormal => {
-            let ad_sample = a_squared(&[params[0], params[1] * (nf / (nf - 1.0)).sqrt()]);
-            ad_normal_p(ad_sample * (1.0 + 0.75 / nf + 2.25 / (nf * nf)))
-        }
+        Family::Normal | Family::Lognormal => ad_normal_p(ad * (1.0 + 0.75 / nf + 2.25 / (nf * nf))),
         _ => f64::NAN,
     };
+    let ks_p = (1.0 - kolmogorov_cdf(n, ks_d)).clamp(0.0, 1.0);
+    // Origin's plain K-S row: needs three numbers; the gamma is tested against the method-of-moments gamma; no
+    // row for the Weibull.
+    let ks_plain = if n < 3 {
+        None
+    } else {
+        match family {
+            Family::Weibull => None,
+            Family::Gamma => {
+                let m = mean(&x);
+                let var = x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (nf - 1.0);
+                let mom = [m * m / var, var / m];
+                let d = ks_distance_to(family, &mom, &x);
+                d.is_finite().then(|| (d, (1.0 - kolmogorov_cdf(n, d)).clamp(0.0, 1.0)))
+            }
+            _ => Some((ks_d, ks_p)),
+        }
+    };
+    // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
+    // (measured: it equals the plain D when that is the larger side, and is smaller when the distance is at the
+    // bottom of a step). Its p is a table value with the bounds `>0.15` and `<=0.01`; Sheaf has the Dallal and
+    // Wilkinson approximation for the normal and lognormal only.
+    let d_mod = x
+        .iter()
+        .enumerate()
+        .map(|(i, v)| ((i as f64 + 1.0) / nf - cdf(family, &params, *v)).abs())
+        .fold(0.0_f64, f64::max);
+    let ks_modified = Some((
+        d_mod,
+        match family {
+            Family::Normal | Family::Lognormal => lilliefors_p(d_mod, n),
+            _ => None,
+        },
+    ));
+    let limits = confidence_limits(family, &params, &x);
     Ok(DistFit {
         family,
         n,
         params,
+        ml_params,
+        limits,
+        ks_plain,
+        ks_modified,
         log_likelihood: ll,
         aic: 2.0 * k - 2.0 * ll,
         bic: k * nf.ln() - 2.0 * ll,
         ks_d,
-        ks_p: (1.0 - kolmogorov_cdf(n, ks_d)).clamp(0.0, 1.0),
+        ks_p,
         ad,
         ad_p,
     })
+}
+
+/// The Kolmogorov-Smirnov distance of the sorted numbers `x` to the distribution with `params`.
+fn ks_distance_to(family: Family, params: &[f64], x: &[f64]) -> f64 {
+    let nf = x.len() as f64;
+    let mut d: f64 = 0.0;
+    for (i, v) in x.iter().enumerate() {
+        let f = cdf(family, params, *v);
+        d = d.max((i as f64 + 1.0) / nf - f).max(f - i as f64 / nf);
+    }
+    d
+}
+
+/// The 95 % limits of every parameter, in the order of `p`, measured against Origin (see [`DistFit::limits`]).
+fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, f64)> {
+    let n = x.len() as f64;
+    // z of a two-sided 95 % interval: the normal quantile, 1.959963984540054 (Origin's limits fit this, not 1.96).
+    let z = 1.959_963_984_540_054;
+    let nan = (f64::NAN, f64::NAN);
+    let on_log = |est: f64, se_log: f64| (est * (-z * se_log).exp(), est * (z * se_log).exp());
+    match family {
+        Family::Normal | Family::Lognormal => {
+            let half = z * p[1] / n.sqrt();
+            let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(p[1], 1.0 / (2.0 * n - 3.0).sqrt()) } else { nan };
+            vec![(p[0] - half, p[0] + half), sigma]
+        }
+        Family::Exponential => vec![on_log(p[0], 1.0 / n.sqrt())],
+        Family::Gamma => {
+            // Inverse of the information matrix of (shape k, scale theta) (observed = expected here).
+            let (k, th) = (p[0], p[1]);
+            let t1 = trigamma(k);
+            let det = k * t1 - 1.0;
+            if det > 0.0 {
+                let var_k = k / (n * det);
+                let var_th = th * th * t1 / (n * det);
+                vec![on_log(k, var_k.sqrt() / k), on_log(th, var_th.sqrt() / th)]
+            } else {
+                vec![nan; 2]
+            }
+        }
+        Family::Weibull => {
+            // Observed information of (scale a, shape b); Wald limits on the logarithm of each parameter. `p` is
+            // in the order of `estimate`: shape first.
+            let (b, a) = (p[0], p[1]);
+            let (mut su, mut sul, mut sul2) = (0.0, 0.0, 0.0);
+            for v in x {
+                let l = (v / a).ln();
+                let u = (b * l).exp();
+                su += u;
+                sul += u * l;
+                sul2 += u * l * l;
+            }
+            let haa = b / (a * a) * (n - (b + 1.0) * su);
+            let hab = (su - n + b * sul) / a;
+            let hbb = -n / (b * b) - sul2;
+            // Covariance = inverse of -H.
+            let (iaa, iab, ibb) = (-haa, -hab, -hbb);
+            let det = iaa * ibb - iab * iab;
+            if det > 0.0 && iaa > 0.0 && ibb > 0.0 {
+                let (var_a, var_b) = (ibb / det, iaa / det);
+                vec![on_log(b, var_b.sqrt() / b), on_log(a, var_a.sqrt() / a)]
+            } else {
+                vec![nan; 2]
+            }
+        }
+    }
 }
 
 // ----- probability plots -----------------------------------------------------------------------------------

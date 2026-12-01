@@ -1014,8 +1014,26 @@ column, and a text column's mirror shows the same text (Text & Numeric). An empt
 and `Project::mirrors_of` give the relationship both ways while the mirror formula stays; giving the column
 another formula ends it. One undo step ("Mirror columns").
 
+Mirror Sheet (T586) on the sheet tab's menu, after Duplicate: a new last sheet, active, named after the source
+with `_Mirror` (`Sheet1_Mirror`, then `Sheet1_Mirror2`...), whose columns mirror every column of the sheet as
+above (`Project::mirror_sheet`; the long name, when the source has one, gets " (mirror)"). One undo step ("Mirror
+sheet"); refused for a sheet without columns. The sheet is marked as a mirror sheet (`Worksheet::mirror_sheet`,
+saved): a column added to the source later gets its mirror in the same undo step, and the mirror sheet keeps its
+mirrors in the source's column order, its own other columns after them (T615). A column deleted from the source
+leaves its mirror with a broken formula (the red lock); it is not removed.
+
+Mirrors follow renames (T615): after every edit (`Project::sync_mirrors`, before the recalculation) a mirror whose
+source book, sheet or column was renamed gets the new reference, so it keeps following.
+
+The relationship is shown (T586): the lock in a mirror's formula row says "Mirror: follows its source column",
+and Column Properties has a Mirror box while the column has a source or mirrors: "Mirror of [Book1]Sheet1!B"
+with Stop Mirroring, and "Mirrored by" with one line per mirror (`Project::column_place`). Go To Source and each mirror's Go To show
+that column (as Project Browser's Go To does) and leave the window open (T615). Stop Mirroring
+(`Project::stop_mirroring`) keeps the values as plain data: Recalculate None, the formula kept as history, the
+source forgotten; one undo step ("Stop mirroring").
+
 Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
-in the file; there is no window that lists the relationships, and whole-sheet mirrors are not offered.
+in the file. Mirrors made by Copy Columns to do not take new source columns (only Mirror Sheet's sheets do).
 
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 
@@ -1388,8 +1406,13 @@ use the reader defaults. Re-Import... starts its file picker at the recorded pat
 same settings to the chosen file. Origin documents reuse of saved options and an option-editing
 dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
 
-Both commands require an imported source. Editing the reader settings during Re-Import... and
-Selected Range Only for structure-only imports remain open.
+Both commands require an imported source. Re-Import... by changing options (T98, 2026-12-01, Origin's
+`dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
+(Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
+the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,
+"Re-import"), keeping the new settings for the next re-import and Auto Refresh. Only the first file of the window's
+list is used; its Import Mode and plot choices do not apply. Excel books keep their saved settings (the Excel
+window is not offered). Selected Range Only for structure-only imports remains open.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 
@@ -1608,6 +1631,11 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   formula is a number formula (`col(A) + col(B)`, `(col(A) + col(B)) / 2`, `1.8 * col(A) + 32`, `col(A) - 1.5`), the
   values are written without binary noise (12 significant digits: `98.6`, not `98.60000000000001`), and a row whose
   source is not a number stays empty.
+- **Dates in arithmetic** (T594): the arithmetic reads a date or time cell (of a source or of the examples) by its
+  stored value in days, not as shown, so the days between two date columns are their difference (`10` and `28` typed
+  for 2026-01-01/2026-01-11 and 2026-02-01/2026-03-01 is `col(B) - col(A)`), and a date column whose examples are a
+  date column plus a fixed number of days is `col(A) + 7` (two examples fix it; one does not). A date column's
+  results are shown and written as dates; a time of day is a fraction of a day.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
@@ -1666,6 +1694,14 @@ Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
   missing file is not tried again until the user unpauses it.
 - **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.sheaf` file; the timer runs while the
   project is open.
+
+
+Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window
+has "Keep the data out of the project file" (`Workbook::skip_saving_data`, saved with the book). The project file
+then holds the book's columns, labels and link but empty data members; opening the project reads the source again
+with the saved importer settings (`sheaf_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
+and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
+messages. The option works with or without the timer; Stop Refreshing keeps it.
 
 ## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
 
@@ -1733,13 +1769,38 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   start with). A column without a long name takes the data set's name. One undo step, "Group Data Set".
 - **Summarize Replicates:** a new sheet `Summary` (`Summary2` ... when taken) after the others, shown: the sheet's X
   column (copied with its long name and units), then for each data set with replicate columns, in sheet order, its
-  Mean (Y), SD (Y error, n - 1) and N (Disregard) per row, each with the data set as long name, the statistic as
+  Mean (Y), SD (Y error, n - 1), SEM (SD / sqrt(N), Disregard, T588) and N (Disregard) per row, each with the data set as long name, the statistic as
   comment and `Group`/`Role` parameters. Missing and masked cells are left out of a row; one value gives a missing SD,
   none a missing mean and SD and N 0. One undo step, "Summarize Replicates".
 - **Summarize and Plot Mean +/- SD:** the same, then a Line + Symbol graph of the means, each with its SD column as
   error bars, in the same undo step.
-- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM bars, and
-  table-specific analyses (ANOVA, Kaplan-Meier) started from the roles.
+- **Compare Data Sets (One-Way ANOVA) (T588):** a new sheet `Data Set Values` (`Data Set Values2` ... when taken)
+  with one column per data set holding all its replicate values, row by row (missing and masked cells left out; long
+  name and `Group` = the data set, `Role` = `Values`), then the one-way ANOVA report of those columns (Tukey means
+  comparison, alpha 0.05, as Statistics > ANOVA's defaults) on a sheet of its own, shown. Two or more data sets are
+  needed. One undo step, "Compare Data Sets".
+- **Survival data sets (T589):** `Role` `Survival` marks a survival data set, as GraphPad Prism's survival tables:
+  each cell is 1 for an event (death) or 0 for a censored case at the time in the sheet's X column, and an empty cell
+  is a subject not in that set. Group Selected Columns... has a "Survival data (1 = event, 0 = censored)" box, and
+  `.pzfx` survival tables import with this role. Survival data sets are not replicates (Summarize and Compare leave
+  them out).
+- **Kaplan-Meier of Survival Data Sets (T589):** a new sheet `Survival Data` (`Survival Data2` ...) with one row per
+  subject: its time (the X column's long name, else "Time"), Censored (1 = censored, 0 = event, the Kaplan-Meier tool's
+  default censoring value) and Data set (text); empty and masked cells and rows without a time are left out, a cell
+  other than 0 or 1 is refused with the data set and row. Then the Kaplan-Meier report of those columns (Statistics >
+  Survival Analysis defaults: quartiles, mean, survival curves graph; log-rank test and the group column when there
+  are two or more data sets) on a sheet of its own, shown, with its graph in front. One undo step, "Kaplan-Meier of
+  Survival Data Sets".
+- **Summarize and Plot Mean +/- SEM (T590):** the same as Mean +/- SD, but the SEM column is the Y error column (the
+  SD column Disregard), so the graph's error bars are the SEMs.
+- **Two-Way ANOVA of Data Sets (Data Set x Row) (T591, as Prism's grouped tables):** a new sheet `Grouped Values`
+  (`Grouped Values2` ...) in Origin's indexed layout, one row per replicate value: Data set (factor A), Row (factor
+  B: the row's text in the sheet's Label column, else its X value, else "Row k") and Value; missing and masked cells
+  are left out. Then the two-way ANOVA report of those columns (Statistics > ANOVA defaults: Tukey, alpha 0.05), with
+  the interaction when some cell of the design holds two or more values, on a sheet of its own, shown. Two or more
+  data sets and rows are needed. One undo step, "Two-Way ANOVA of Data Sets".
+- **Not built:** time roles beyond survival; separate Column and Grouped table kinds with menus of their own (the
+  analyses above work on any sheet's data sets).
 
 ## 14. Suggested Rust data model (P0)
 

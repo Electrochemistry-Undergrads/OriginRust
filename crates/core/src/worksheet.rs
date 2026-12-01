@@ -83,6 +83,10 @@ pub struct Worksheet {
     /// the report was made from, so that "Multiple Comparisons Plot" (T64) can draw them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison_source: Option<crate::compplot::ComparisonSource>,
+    /// Made by Mirror Sheet (T586): the sheet takes mirrors of columns added to its source later
+    /// (T615, [`crate::Project::sync_mirrors`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirror_sheet: bool,
     /// Add Notes as Sheet (T188): `Some` makes this a Notes sheet, a page of free text with no columns,
     /// shown as a text box in place of the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -244,6 +248,7 @@ impl Worksheet {
             column_label_colors: Default::default(),
             label_colors: Default::default(),
             comparison_source: None,
+            mirror_sheet: false,
             notes_text: None,
             graph_sheet: None,
             cell_graphs: Vec::new(),
@@ -445,6 +450,10 @@ pub struct Workbook {
     /// File > Import > Auto Refresh (T442): re-import the source on a timer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh: Option<crate::auto_refresh::AutoRefresh>,
+    /// A data connector option (T534): the data of this imported book is not written into the project file;
+    /// opening the project reads its source again. Only meaningful with a `source`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_saving_data: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -520,6 +529,7 @@ impl Workbook {
             names: Vec::new(),
             sticky: None,
             refresh: None,
+            skip_saving_data: false,
         }
     }
 

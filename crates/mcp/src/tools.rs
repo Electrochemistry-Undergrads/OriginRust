@@ -1199,6 +1199,8 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
         directed: false,
         upset_by_degree: false,
         upset_by_set: false,
+        chord_no_ticks: false,
+        chord_radial_names: false,
         style: style_from(a.style, a.size.as_ref())?,
         templates_dir: None,
     };
@@ -1762,6 +1764,7 @@ struct FitArgs {
     band_level: Option<f64>,
     max_iterations: Option<usize>,
     tolerance: Option<f64>,
+    rout: Option<f64>,
     scale_errors: Option<bool>,
     covariance_matrix: Option<bool>,
     correlation_matrix: Option<bool>,
@@ -1839,6 +1842,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     if let Some(t) = a.tolerance {
         spec.tolerance = t;
     }
+    spec.rout = a.rout;
     spec.y = a.y.clone();
     spec.book = book_name(project, a.book.as_deref())?;
     check_names(project, spec.book.as_deref(), a.sheet.as_deref(), &a.y)?;

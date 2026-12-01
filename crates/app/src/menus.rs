@@ -182,7 +182,16 @@ pub enum Cmd {
     /// Worksheet > Data Sets > Group Selected Columns... (T533).
     DataSetGroup,
     /// Worksheet > Data Sets > Summarize Replicates (and plot the means when true, T533).
-    DataSetSummary(bool),
+    DataSetSummary {
+        plot: bool,
+        sem: bool,
+    },
+    /// Worksheet > Data Sets > Compare Data Sets (One-Way ANOVA) (T588).
+    DataSetCompare,
+    /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets (T589).
+    DataSetSurvival,
+    /// Worksheet > Data Sets > Two-Way ANOVA of Data Sets (T591).
+    DataSetTwoWay,
     /// A data cell's Define Name... (T396).
     DefineName {
         column: ColumnId,
@@ -1966,8 +1975,12 @@ fn worksheet_menu() -> Vec<Entry> {
             "Data Se&ts",
             vec![
                 item("Group Selected Columns...", Cmd::DataSetGroup),
-                item("Summarize Replicates", Cmd::DataSetSummary(false)),
-                item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary(true)),
+                item("Summarize Replicates", Cmd::DataSetSummary { plot: false, sem: false }),
+                item("Summarize and Plot Mean +/- SD", Cmd::DataSetSummary { plot: true, sem: false }),
+                item("Summarize and Plot Mean +/- SE&M", Cmd::DataSetSummary { plot: true, sem: true }),
+                item("Compare Data Sets (One-Way ANOVA)", Cmd::DataSetCompare),
+                item("Two-Way ANOVA of Data Sets (Data Set x Row)", Cmd::DataSetTwoWay),
+                item("Kaplan-Meier of Survival Data Sets", Cmd::DataSetSurvival),
             ],
         ),
         cond_format_menu(),
@@ -2834,6 +2847,7 @@ pub fn sheet_tab_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
         sep(),
         item("Duplicate Without Data", Cmd::Sheet(SheetOp::DuplicateWithoutData)),
         item("Duplicate", Cmd::Sheet(SheetOp::Duplicate)),
+        item("Mirror Sheet", Cmd::Sheet(SheetOp::Mirror)),
         sep(),
         sub("Sheet Name to Show", names),
         item("Name and Comments...", Cmd::Sheet(SheetOp::RenameDialog)),
@@ -3222,7 +3236,7 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
             false,
             &[
                 ("Page Background", Some(GraphPart::PageBackground)),
-                ("Legend Translation Mode", None),
+                ("Legend Translation Mode", Some(GraphPart::LegendTranslation)),
                 ("Dimensions", Some(GraphPart::Dimensions)),
                 ("Scales", Some(GraphPart::Scales)),
                 ("-", None),
@@ -3704,7 +3718,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             book?;
             Action::GroupDataSet(some()?)
         }
-        Cmd::DataSetSummary(plot) => Action::SummarizeReplicates { book: book?, plot: *plot },
+        Cmd::DataSetSummary { plot, sem } => Action::SummarizeReplicates { book: book?, plot: *plot, sem: *sem },
+        Cmd::DataSetCompare => Action::CompareDataSets(book?),
+        Cmd::DataSetSurvival => Action::SurvivalDataSets(book?),
+        Cmd::DataSetTwoWay => Action::TwoWayDataSets(book?),
         Cmd::RemoveCellGraph { column, row } => Action::SetCellGraph { column: *column, row: *row, graph: None },
         Cmd::InsertCellSparkline { column, row } => Action::PickCellSparkline { column: *column, row: *row },
         Cmd::InsertCellImage { column, row } => Action::PickCellImage { column: *column, row: *row },

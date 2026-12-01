@@ -3,6 +3,9 @@
 //! `wcolorbycr` and `wcolortb`, and its Heatmap dialog). The rule is evaluated live by the grid
 //! (see `sheaf_core::condformat`).
 
+mod palette;
+pub(crate) use palette::load as load_palette_file;
+
 use super::frame::{DialogButton, button_row};
 use super::graph_props::color_button;
 use eframe::egui;
@@ -10,6 +13,8 @@ use sheaf_core::color::Color;
 use sheaf_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
 use sheaf_core::condformat::highlight::{self, Cond, Join};
 use sheaf_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
+use sheaf_core::graph::{Palette, PaletteMode};
+use sheaf_core::template::{ORIGIN_COLOR_LISTS, color_list};
 use sheaf_core::{Document, WindowId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +120,18 @@ enum MiddleMode {
     Value,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColorGeneration {
+    Limited,
+    ThreeColor,
+    Palette,
+}
+
+fn heatmap_palette(name: &str) -> Option<Palette> {
+    let (name, colors) = color_list(name)?;
+    Some(Palette { colors, mode: PaletteMode::Spread, list: Some(name.to_owned()) })
+}
+
 /// The Conditional Heatmap window's settings.
 struct HeatEdit {
     auto_rescale: bool,
@@ -128,7 +145,9 @@ struct HeatEdit {
     first: f64,
     target: Target,
     contrast_text: bool,
-    three: bool,
+    generation: ColorGeneration,
+    palette: Palette,
+    palette_error: Option<String>,
     from_c: Color,
     middle_c: Color,
     to_c: Color,
@@ -157,7 +176,9 @@ impl HeatEdit {
             first: from,
             target: Target::Fill,
             contrast_text: true,
-            three: false,
+            generation: ColorGeneration::Limited,
+            palette: heatmap_palette("Default").expect("the built-in default color list"),
+            palette_error: None,
             from_c: heatmap::DEFAULT_FROM,
             middle_c: heatmap::DEFAULT_MIDDLE,
             to_c: heatmap::DEFAULT_TO,
@@ -188,14 +209,19 @@ impl HeatEdit {
         e.target = heat.target;
         e.contrast_text = heat.contrast_text || heat.target == Target::Text;
         match heat.mixing {
-            Mixing::Limited { from, to } => (e.three, e.from_c, e.to_c) = (false, from, to),
+            Mixing::Limited { from, to } => (e.from_c, e.to_c) = (from, to),
             Mixing::ThreeColor { from, middle, to, position } => {
-                (e.three, e.from_c, e.middle_c, e.to_c) = (true, from, middle, to);
+                e.generation = ColorGeneration::ThreeColor;
+                (e.from_c, e.middle_c, e.to_c) = (from, middle, to);
                 (e.middle_mode, e.middle) = match position {
                     MiddlePosition::Percentile(v) => (MiddleMode::Percentile, v),
                     MiddlePosition::Percent(v) => (MiddleMode::Percent, v),
                     MiddlePosition::Value(v) => (MiddleMode::Value, v),
                 };
+            }
+            Mixing::Palette(ref palette) => {
+                e.generation = ColorGeneration::Palette;
+                e.palette = palette.clone();
             }
         }
         e.flip = heat.flip;
@@ -219,14 +245,26 @@ impl HeatEdit {
             first_level: self.use_first.then_some(self.first),
             target: self.target,
             contrast_text: self.contrast_text && self.target == Target::Fill,
-            mixing: if self.three {
-                Mixing::ThreeColor { from: self.from_c, middle: self.middle_c, to: self.to_c, position }
-            } else {
-                Mixing::Limited { from: self.from_c, to: self.to_c }
+            mixing: match self.generation {
+                ColorGeneration::Limited => Mixing::Limited { from: self.from_c, to: self.to_c },
+                ColorGeneration::ThreeColor => {
+                    Mixing::ThreeColor { from: self.from_c, middle: self.middle_c, to: self.to_c, position }
+                }
+                ColorGeneration::Palette => Mixing::Palette(self.palette.clone()),
             },
             flip: self.flip,
             below: (!self.auto_rescale && self.use_below).then_some(self.below),
             above: (!self.auto_rescale && self.use_above).then_some(self.above),
+        }
+    }
+
+    fn load_palette(&mut self, path: &std::path::Path) {
+        match load_palette_file(path) {
+            Ok(palette) => {
+                self.palette = palette;
+                self.palette_error = None;
+            }
+            Err(error) => self.palette_error = Some(error),
         }
     }
 
@@ -283,22 +321,53 @@ impl HeatEdit {
             egui::Checkbox::new(&mut self.contrast_text, "Contrast Color for Text"),
         );
         ui.label("Color Generation");
-        ui.radio_value(&mut self.three, false, "Limited Mixing");
-        ui.radio_value(&mut self.three, true, "3-Color Limited Mixing");
-        // Not built yet: Origin's complementary-colour mixing and palettes.
+        ui.radio_value(&mut self.generation, ColorGeneration::Limited, "Limited Mixing");
+        ui.radio_value(&mut self.generation, ColorGeneration::ThreeColor, "3-Color Limited Mixing");
         ui.add_enabled(false, egui::RadioButton::new(false, "Introducing Other Colors in Mixing"));
-        ui.add_enabled(false, egui::RadioButton::new(false, "Load Palette"));
-        ui.horizontal(|ui| {
-            ui.label("From");
-            color_button(ui, &mut self.from_c);
-            ui.add_enabled_ui(self.three, |ui| {
-                ui.label("Middle");
-                color_button(ui, &mut self.middle_c);
+        ui.radio_value(&mut self.generation, ColorGeneration::Palette, "Load Palette");
+        if self.generation == ColorGeneration::Palette {
+            ui.horizontal(|ui| {
+                ui.menu_button("Select Palette", |ui| {
+                    let names = std::iter::once("Default").chain(ORIGIN_COLOR_LISTS.iter().map(|(name, _)| *name));
+                    for name in names {
+                        if ui.selectable_label(self.palette.list.as_deref() == Some(name), name).clicked()
+                            && let Some(palette) = heatmap_palette(name)
+                        {
+                            self.palette = palette;
+                            self.palette_error = None;
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Load JASC Palette...").clicked() {
+                        ui.close();
+                        if let Some(path) = rfd::FileDialog::new()
+                            .set_title("Load JASC Palette")
+                            .add_filter("JASC palette", &["pal", "PAL"])
+                            .pick_file()
+                        {
+                            self.load_palette(&path);
+                        }
+                    }
+                });
+                ui.label(self.palette.list.as_deref().unwrap_or("Custom"));
             });
-            ui.label("To");
-            color_button(ui, &mut self.to_c);
-        });
-        ui.add_enabled_ui(self.three, |ui| {
+            if let Some(error) = &self.palette_error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+        } else {
+            ui.horizontal(|ui| {
+                ui.label("From");
+                color_button(ui, &mut self.from_c);
+                ui.add_enabled_ui(self.generation == ColorGeneration::ThreeColor, |ui| {
+                    ui.label("Middle");
+                    color_button(ui, &mut self.middle_c);
+                });
+                ui.label("To");
+                color_button(ui, &mut self.to_c);
+            });
+        }
+        if self.generation == ColorGeneration::ThreeColor {
             ui.horizontal(|ui| {
                 ui.label("Middle Position");
                 let name = |m: MiddleMode| match m {
@@ -313,7 +382,7 @@ impl HeatEdit {
                 });
                 ui.add(egui::DragValue::new(&mut self.middle).speed(0.5));
             });
-        });
+        }
         ui.checkbox(&mut self.flip, "Flip");
         ui.add_enabled_ui(!self.auto_rescale, |ui| {
             ui.horizontal(|ui| {

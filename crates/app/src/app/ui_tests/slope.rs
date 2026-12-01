@@ -30,6 +30,7 @@ fn two_clicks_with_the_slope_tool_add_one_annotation_and_delete_and_undo_work() 
     assert_eq!((s[0].row_a, s[0].row_b), (0, 3));
     assert_eq!(s[0].plot, graph(&h).layers[0].plots[0].y);
     assert!(s[0].show_legs && s[0].color.is_none());
+    assert_eq!(s[0].decimal_places, Some(2));
     assert!(!graph_ui(&h).slope_tool, "the tool returns to the Pointer");
     assert_eq!(graph_ui(&h).selected, Some((0, ObjectKind::Slope(0))));
     assert_eq!(h.state().doc.undo_label(), Some("Add slope annotation"));
@@ -81,6 +82,58 @@ fn double_clicking_an_annotation_opens_its_properties_and_the_change_is_one_undo
     assert_eq!(h.state().doc.undo_label(), Some("Edit slope annotation"));
     menu(&mut h, "Edit", "Undo Edit slope annotation");
     assert!(slopes(&h)[0].show_legs);
+}
+
+#[test]
+fn slope_decimal_places_apply_as_one_undo_step_and_cancel_keeps_the_applied_value() {
+    let mut h = start(vec![data_file("slope-decimals")]);
+    graph_mut_layer(&mut h);
+    let before = graph(&h).clone();
+    let at = data_point(&h, 2.5, 5.5);
+    double_click_at(&mut h, at);
+    h.get_by_label("Fixed decimal places");
+    type_into_number(&mut h, 1, "3");
+    click(&mut h, "Apply");
+    let mut expected = before.clone();
+    expected.layers[0].slopes[0].decimal_places = Some(3);
+    assert_eq!(*graph(&h), expected);
+    let svg = sheaf_plot::render_svg(project(&h), expected.id).unwrap();
+    assert!(svg.contains("slope = 2.000"), "the exported label uses the applied precision");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit slope annotation"));
+    let revision = h.state().doc.revision();
+    click(&mut h, "Apply");
+    assert_eq!(h.state().doc.revision(), revision, "applying the same precision changes nothing");
+    type_into_number(&mut h, 1, "6");
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), expected, "Cancel discards only the pending edit");
+    menu(&mut h, "Edit", "Undo Edit slope annotation");
+    assert_eq!(*graph(&h), before);
+    menu(&mut h, "Edit", "Redo Edit slope annotation");
+    assert_eq!(*graph(&h), expected);
+}
+
+#[test]
+fn legacy_slope_precision_is_retained_until_fixed_decimal_places_are_chosen() {
+    let mut h = start(vec![data_file("slope-legacy-decimals")]);
+    graph_mut_layer(&mut h);
+    let g = graph(&h).id;
+    h.state_mut().doc.apply("Legacy slope", |p| {
+        p.graph_mut(g).unwrap().layers[0].slopes[0].decimal_places = None;
+    });
+    settle(&mut h);
+    let before = graph(&h).clone();
+    let at = data_point(&h, 2.5, 5.5);
+    double_click_at(&mut h, at);
+    h.get_by_label("Fixed decimal places");
+    click(&mut h, "OK");
+    assert_eq!(*graph(&h), before, "opening and accepting preserves the old label format");
+    double_click_at(&mut h, at);
+    click(&mut h, "Fixed decimal places");
+    type_into_number(&mut h, 1, "0");
+    click(&mut h, "OK");
+    assert_eq!(slopes(&h)[0].decimal_places, Some(0));
+    menu(&mut h, "Edit", "Undo Edit slope annotation");
+    assert_eq!(*graph(&h), before);
 }
 
 /// Adds a slope between rows 1 and 4 to the first graph's plot.

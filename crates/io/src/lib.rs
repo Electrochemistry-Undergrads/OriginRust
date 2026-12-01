@@ -155,13 +155,43 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
         // A companion opened by name still saves to the .opj it belongs to.
         let save_path = if project_file::is_companion(path) { save::companion_target(path) } else { None };
         let save_path = save_path.or_else(|| Some(path.to_path_buf()));
-        Ok(OpenedProject {
-            project: project_file::load(path)?,
-            foreign: false,
-            save_path,
-            companion_used: false,
-            warnings: Vec::new(),
-        })
+        let mut project = project_file::load(path)?;
+        let mut warnings = Vec::new();
+        read_skipped_books(&mut project, &mut warnings);
+        Ok(OpenedProject { project, foreign: false, save_path, companion_used: false, warnings })
+    }
+}
+
+/// The importer that reads a book's source again (as Re-Import Directly does); `None` for one that cannot.
+pub fn reimport_kind_of(source: &ImportSource) -> Option<ImportKind> {
+    match source.importer.as_str() {
+        "ascii" => Some(ImportKind::Ascii),
+        "chi" => Some(ImportKind::Chi),
+        "excel" | "pdf" => Some(ImportKind::Auto),
+        _ => None,
+    }
+}
+
+/// Books that keep their data out of the project file (T534) read their source again; a source that cannot be
+/// read leaves the book empty, with a warning.
+pub fn read_skipped_books(project: &mut sheaf_core::Project, warnings: &mut Vec<String>) {
+    let books: Vec<(sheaf_core::WindowId, String, ImportSource)> = project
+        .workbooks()
+        .filter(|b| b.skip_saving_data)
+        .filter_map(|b| Some((b.id, b.name.clone(), b.source.clone()?)))
+        .collect();
+    for (book, name, source) in books {
+        let path = std::path::PathBuf::from(&source.path);
+        let read = reimport_kind_of(&source)
+            .ok_or_else(|| format!("its importer \"{}\" cannot read it again", source.importer))
+            .and_then(|kind| import_file_again(&path, kind, &source).map_err(|e| e.to_string()));
+        match read.and_then(|fresh| project.replace_book_data(book, &fresh.workbook).map_err(|e| e.to_string())) {
+            Ok(_) => {}
+            Err(e) => warnings.push(format!(
+                "{name} keeps its data out of the project file, and its source {} could not be read ({e}); it is empty",
+                path.display()
+            )),
+        }
     }
 }
 
@@ -210,6 +240,15 @@ pub fn import_file(
 /// Reads a replacement file with the settings saved by the workbook's importer.
 /// Old sources without settings use the reader defaults.
 pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
+    let (chi, ascii, excel) = saved_options(source)?;
+    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+}
+
+/// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the
+/// others and for a source saved without settings.
+pub fn saved_options(
+    source: &ImportSource,
+) -> Result<(chi::ChiOptions, ascii::AsciiOptions, excel::ExcelOptions), IoError> {
     let (mut chi, mut ascii, mut excel) =
         (chi::ChiOptions::default(), ascii::AsciiOptions::default(), excel::ExcelOptions::default());
     if let Some(options) = source.options.as_deref() {
@@ -223,7 +262,7 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
             IoError::InvalidOption(format!("saved {} settings for '{}': {e}", source.importer, source.path))
         })?;
     }
-    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+    Ok((chi, ascii, excel))
 }
 
 fn source_with_options<T: serde::Serialize>(

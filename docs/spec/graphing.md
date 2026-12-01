@@ -3579,8 +3579,26 @@ are every numeric column. `--matrix` with another template is refused.
   its part of the target's, curving through the centre, in the source's colour at 65 % opacity. Names sit 4 pt
   outside the middle of their arcs in the X axis tick font at 0.8 of its size (on the left half ending there). No
   axes, no legend. The `.opj` writer saves a column plot of the weight column with a warning.
-- Not done: a matrix as the input, directed arrow heads, ticks and values round the ring, label rotation, Origin's
-  Plot Details.
+- Ticks and values round the ring (T595): a 3 pt dark grey tick outward at every multiple of a step of flow along
+  each arc (0 at its start), the step the smallest 1, 2 or 5 times a power of ten that keeps neighbouring ticks 24 pt
+  apart on the ring; each value is written 2 pt beyond its tick in the X axis tick font at 0.6 of its size (not for a
+  tick within 12 pt of its arc's end, which would run into the next arc's 0), and the names move out beyond the
+  widest value. The ring shrinks (its outer edge from 0.43 down to 0.25 of the frame's shorter side) so that the
+  values and the widest name stay inside the frame.
+- Ticks off (T598): `sheaf plot -t chord --chord-no-ticks` (also with `--matrix`) leaves out the ticks and their
+  values (`SankeyStyle::chord_no_ticks`, saved with the plot); the names then sit 4 pt outside the ring, which grows
+  into the room the values took. In the app, Plot Details has a Ring tab for a chord plot (Sheaf's own) with "Ticks
+  and values round the ring", on by default; OK applies it with Undo.
+- Names along the radius (T599): `--chord-radial-names`, or "Names along the radius" on the Ring tab
+  (`SankeyStyle::chord_radial_names`, saved with the plot), writes each name along the radius through its arc's
+  middle, the middle of the text on the radius, at the same distance outside the ring: on the right half reading
+  outward (rotated 90 degrees less the angle from the top), on the left half reading inward and ending there, so no
+  name is upside down. The room left in the frame is the same as for level names (the widest name).
+- Arrow tips (T600): `--directed` (as for a network plot), or "Arrow tips at the targets" on the Ring tab
+  (`SankeyStyle::directed`), ends each ribbon in a tip at its target: the ribbon's sides stop 0.08 of the ring's
+  inner radius (at most 12 pt) short of the ring and meet on it at the middle of the ribbon's part of the target's
+  arc. The source end is unchanged.
+- Not done: a tick style, Origin's own Plot Details tabs (a matrix as the input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 
@@ -4494,22 +4512,22 @@ A slope marked between two data points of a plot, linked to the data (Origin 202
 - [W:origin-help/tools-toolbar] The Tools toolbar entry reads "Add a slope Annotation object".
 - [W:2026b release notes, ORG-32493, summary only] The slope is computed between two selected points from their coordinate values.
 
-Everything below is Sheaf's own choice, unmeasured, and must be checked against Origin before it is called Origin's behaviour.
+Origin's current [drawing-object guide](https://docs.originlab.com/origin-help/create-draw-objects/#adding-a-slope-annotation), read 2026-12-01, documents two decimal places in the initial slope label and changing its numeric syntax to choose another precision. This is documentation evidence for the newer tool, not a live Origin 2016 measurement. Sheaf exposes precision in its existing Properties window. Other choices below remain Sheaf's own, unmeasured behavior.
 
-**Model.** `Layer::slopes: Vec<SlopeAnnotation>` (saved only when not empty). `SlopeAnnotation { plot, x, row_a, row_b, show_legs, label_offset_pt, color, width_pt }`:
-`plot` is the Y `ColumnId` of the plot and `x` its X `ColumnId` (stable when plots are reordered; `Graph::remap_columns` renumbers both on File > Append, as for the rugs). The annotation belongs to the first plot of the layer with that Y and, when `x` is stored, that X, so two plots that share a Y column (other X, offsets or multipliers) are told apart; `x` of `None` (saved without it, or a plot with no X column) matches any X, and if several plots still match the first one is used. The tool, `--slope` and MCP store both columns. Moving a plot to another layer (Move Plot to Right/Left Y, `move_plot_to_layer`) moves its annotations with it in the same undo step, unless another plot left behind is also theirs; the right Y layer a new right axis creates starts without annotations. the rows count from 0 (the worksheet shows them from 1), `show_legs` defaults to true, `color` `None` is the plot's colour, `width_pt` is 1.
+**Model.** `Layer::slopes: Vec<SlopeAnnotation>` (saved only when not empty). `SlopeAnnotation { plot, x, row_a, row_b, show_legs, label_offset_pt, decimal_places, color, width_pt }`:
+`plot` is the Y `ColumnId` of the plot and `x` its X `ColumnId` (stable when plots are reordered; `Graph::remap_columns` renumbers both on File > Append, as for the rugs). The annotation belongs to the first plot of the layer with that Y and, when `x` is stored, that X, so two plots that share a Y column (other X, offsets or multipliers) are told apart; `x` of `None` (saved without it, or a plot with no X column) matches any X, and if several plots still match the first one is used. The tool, `--slope` and MCP store both columns. Moving a plot to another layer (Move Plot to Right/Left Y, `move_plot_to_layer`) moves its annotations with it in the same undo step, unless another plot left behind is also theirs; the right Y layer a new right axis creates starts without annotations. the rows count from 0 (the worksheet shows them from 1), `show_legs` defaults to true, `color` `None` is the plot's colour, `width_pt` is 1. New annotations have `decimal_places: Some(2)`. Older projects without that field load `None`, retaining their four-significant-digit labels; `None` is omitted on save.
 
 **What is drawn.** The two points are the plot's rows as drawn: multipliers, offsets and stacking applied, masked, filtered and missing rows excluded. A segment joins them (`width_pt`), the optional legs run horizontally from the first point to the second point's X and then vertically to the second point (dashed, 0.75 of the width), and the label sits at the middle of the segment, 8 pt to the upper side of it (plus `label_offset_pt`); on a steep segment (the normal pointing more than 0.1 sideways) the label is anchored beside it, starting to the right of the segment or ending to its left, so it never covers the segment, in the legend's font and the annotation's colour. Nothing is drawn, and no label, when a row is missing, not a number, masked, filtered out or outside the plot's range, when the plot is not in the layer or has no one-point-per-row data (pie, box, violin, ridgeline, hexbin, histogram, parallel, treemap, sunburst), when a value cannot be placed on its axis (not positive on a log axis), when the two X values are equal (dx = 0), when either point is outside the frame, in a waterfall layer, or in a polar or ternary layer. The drawn objects of section 17 keep their order; the annotations are drawn after the data and before the legend and labels.
 
-**The value.** `slope = dy / dx` in the axes' own coordinates: data units on a linear axis; on a log10 axis the logarithm to base 10 of the values, so a slope is per decade of that axis; ln and log2 axes use their base (per e-fold, per octave); other scales (reciprocal, probability, ...) use the data values. A Tafel plot of potential (mV) against current on a log10 X axis therefore reads in mV per decade, whichever two rows are picked. Four significant digits (`sheaf_calc::trend::sig_str`, the trendlines' format). With the axes' units the label is `slope = 118.3 mV/dec`: the numerator is the unit of the column on the drawn Y axis or `dec`, `e-fold` or `oct` on a log Y axis; the denominator is the unit of the column on the drawn X axis (horizontal bars swap the axes: their drawn X axis shows the Y column) or `dec`, `e-fold`, `oct` on a log X axis or `dec`, `e-fold`, `oct` on a log X axis; the unit text is appended only when both parts are known (so a log X axis needs only the Y unit; a linear X axis needs both columns' units). Both axes log10: `dec/dec`.
+**The value.** `slope = dy / dx` in the axes' own coordinates: data units on a linear axis; on a log10 axis the logarithm to base 10 of the values, so a slope is per decade of that axis; ln and log2 axes use their base (per e-fold, per octave); other scales (reciprocal, probability, ...) use the data values. A Tafel plot of potential (mV) against current on a log10 X axis therefore reads in mV per decade, whichever two rows are picked. New annotations show two decimal places, including trailing zeroes. Fixed decimal places can be 0 to 15; stored values above 15 render as 15. Turning off fixed precision uses four significant digits (`sheaf_calc::trend::sig_str`, the trendlines' format), also the format retained by older saved annotations. With the axes' units a two-decimal label is `slope = 118.30 mV/dec`: the numerator is the unit of the column on the drawn Y axis or `dec`, `e-fold` or `oct` on a log Y axis; the denominator is the unit of the column on the drawn X axis (horizontal bars swap the axes: their drawn X axis shows the Y column) or `dec`, `e-fold`, `oct` on a log X axis or `dec`, `e-fold`, `oct` on a log X axis; the unit text is appended only when both parts are known (so a log X axis needs only the Y unit; a linear X axis needs both columns' units). Both axes log10: `dec/dec`.
 
 **Commands.**
 
-- Desktop app: Tools toolbar > Slope (after Circle; the status bar says what to click). A click near a data point (the Data Reader's snapping, 30 screen points, nearest point of the nearest plot) picks the first point; a click near a point of the same plot (the nearest point of that plot only) adds the annotation, selects it and the tool is the Pointer again. A click on the same row, or too far from a point, only repeats the hint. A click on a plot without one point per row (histogram, box, violin, ridgeline, hexbin, parallel, treemap, sunburst, pie) is ignored and the status bar says "Slopes need a plot with one point per row"; a masked, filtered or missing point is refused the same way ("Row N is masked, filtered out or not a number"), the first point staying picked. Esc cancels. The new annotation is one undo step ("Add slope annotation"). A click on the segment or its label selects it; Delete or the right-click menu removes it ("Delete slope annotation"); a double click or Properties... opens a window with Show Legs, colour (Auto is the plot's) and width; OK and Apply are one undo step each ("Edit slope annotation"), and the window closes when its annotation is deleted or undone.
+- Desktop app: Tools toolbar > Slope (after Circle; the status bar says what to click). A click near a data point (the Data Reader's snapping, 30 screen points, nearest point of the nearest plot) picks the first point; a click near a point of the same plot (the nearest point of that plot only) adds the annotation, selects it and the tool is the Pointer again. A click on the same row, or too far from a point, only repeats the hint. A click on a plot without one point per row (histogram, box, violin, ridgeline, hexbin, parallel, treemap, sunburst, pie) is ignored and the status bar says "Slopes need a plot with one point per row"; a masked, filtered or missing point is refused the same way ("Row N is masked, filtered out or not a number"), the first point staying picked. Esc cancels. The new annotation is one undo step ("Add slope annotation"). A click on the segment or its label selects it; Delete or the right-click menu removes it ("Delete slope annotation"); a double click or Properties... opens a window with Show Legs, colour (Auto is the plot's), width, Fixed decimal places and Decimal places (0 to 15); OK and Apply are one undo step each ("Edit slope annotation"), and the window closes when its annotation is deleted or undone.
 - `sheaf plot ... --slope A,B` (also `sheaf export`): worksheet rows from 1, repeatable; every `--slope` applies to the first plot of the first layer. A value that is not two different whole numbers from 1, a row beyond the first plot's data, a first plot without one point per row, or a row that is masked, filtered out or not a number, is an error that quotes the value and writes nothing. The annotations are saved with `--save`. MCP: `style.slope`, a list of `"A,B"` strings or `{row_a, row_b}` objects.
 - `.opj`: not written; the save warns ("layer 1 has 2 slope annotations that an Origin project file written here cannot hold ...") and the `.opj.sheaf` companion keeps them.
 
-**Not done.** Dragging the label, a free decimals setting, a unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
+**Not done.** Dragging the label, a unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
 
 **Object Edit Bring to Front / Send to Back (T63 G).** In Sheaf the two Object Edit toolbar buttons
 dispatch the same `OrderShape` operation as the shape context menu (one undo step, selection follows
@@ -6985,15 +7003,16 @@ plots' lines and symbols (the Symbol, Line and Fill group that All already holds
 the text labels (the Text group of All), each alone; the page menu's **Page Background** copies the page
 colour, which Paste Format (page menu; it now pastes every group the clipboard holds) and Paste Format...
 (Apply Formats, listed as "Page Background") give the target page. All and All Style Formats keep Origin's measured groups and do not carry the page
-colour. Each paste is one undo step ("Apply Theme"). **Legend Translation Mode** stays grey (unknown).
+colour. Each paste is one undo step ("Apply Theme"). Legend Translation Mode follows in 26.18.
 
 ### 26.16 Legend Copy Format Dimensions and All (T179, 2026-11-19)
 
 Origin 2016's legend Copy Format lists Styles, Dimensions | All (26.2); OriginLab's legend guide puts the
 translation mode and custom format strings under All. Sheaf's choices: **Dimensions** copies the legend's
 position (automatic corner or manual place) and its number of columns; **All** copies the styles (26.12),
-the dimensions and the legend text (Sheaf's custom text, `None` for the automatic one). The legend's
-Paste Format To then lists Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
+the dimensions and the legend text (Sheaf's custom text, `None` for the automatic one), plus the page's
+legend translation settings (26.18). The legend's Paste Format To then lists
+Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
 hold them (a Dimensions copy holds no styles), and All pastes whatever the copy holds. Each paste is one
 undo step ("Apply Theme"); hidden legends are left alone. Clipboards saved before this read as Styles copies.
 
@@ -7005,7 +7024,7 @@ to the source values. The target kept its text and 9-point font. Applying the
 the literal legend text. The Dimensions tree did not expose a column count.
 Margins and attachment had equal values in this fixture. These results are for
 the format API. The context-menu field mapping, column layout and transfer of
-the layer's legend translation mode still need live verification.
+the page's legend translation mode still need live verification.
 [Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/) ·
 [Origin C ApplyFormat](https://docs.originlab.com/originc/ref/originobject-applyformat/)
 
@@ -7027,6 +7046,43 @@ Apply Formats checkbox apply the offsets to the chosen axis. A new All
 copy also holds them. An earlier clipboard file without the field retains
 its stored groups. The receiving title keeps its text, font and rotation.
 A changed paste is one Apply Theme undo step.
+
+### 26.18 Page Legend Translation Mode (T72, Origin 2016 format API)
+
+The page's format tree stores `Legends.Type` and `Legends.CustomFormat`.
+In the Origin 2016 probe, `legendupdate` set type 0 for Comments, 4 for
+Long Name and 7 for Custom with `Curve @LL`. The raw legend kept its
+sample and plot-name tokens. Applying those two fields to a graph from
+another workbook rendered the receiving columns' long names and kept
+the receiving legend's text, font, colour and placement.
+[Origin's legendupdate reference](https://docs.originlab.com/x-function/ref/legendupdate/)
+
+In Sheaf, the graph page's **Legends/Titles** tab sets the mode for implicit
+`%(n)` in layer legends and legends that list all plots sharing a frame.
+The eight modes follow the documented type values 0 through 7. Custom
+text can combine literals and supported metadata options such as `@LL`,
+`@LU`, `@R`, `@LDn` and `@LP`. The worksheet's first named parameter row
+other than `Parameter 1` supplies User Parameter 1. The system parameter
+mode reads the named `Parameter 1` row. Direct plot-name options such as
+`%(n,@LS)` keep their existing meaning.
+[Origin's legend substitution reference](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+The page menu's **Copy Format > Legend Translation Mode** captures both
+values. **Paste Format** and **Apply Formats** write the chosen values to
+the receiving page as one Apply Theme undo step. The receiving captions
+use its own plot data. The setting is saved in the Sheaf project and the
+format clipboard. Full Syntax, additional format arguments and the bare
+legacy OPJ field mapping remain open.
+
+**Legend All (2026-12-01, documented contract).** Legend **Copy Format > All**
+also captures these page settings, and legend **Paste Format To > All** applies
+them with the stored legend formatting. **Styles** and **Dimensions** retain
+the receiving page's mode and custom format, including when the clipboard
+holds All. Older legend clipboard records without the translation field also
+retain those page settings. Repeating an unchanged paste adds no undo step;
+a changed paste supports Apply Theme Undo/Redo. This implements the
+[documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
+with live Origin 2016 context-menu verification still open as noted in 26.16.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

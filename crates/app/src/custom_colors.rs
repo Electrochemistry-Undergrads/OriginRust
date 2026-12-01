@@ -214,6 +214,7 @@ pub fn menu(ui: &mut egui::Ui, prefix: &str) -> Option<Color> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     fn file() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -316,19 +317,23 @@ mod tests {
             .into_iter()
             .map(|values| {
                 let path = path.clone();
-                std::thread::spawn(move || {
+                std::thread::spawn(move || -> io::Result<()> {
                     for _ in 0..12 {
-                        save(&path, &values).unwrap();
+                        save(&path, &values)?;
                     }
+                    Ok(())
                 })
             })
             .collect();
+        let deadline = Instant::now() + Duration::from_secs(120);
         while workers.iter().any(|w| !w.is_finished()) {
+            assert!(Instant::now() < deadline, "concurrent color writers did not finish within two minutes");
             let loaded = load(&path);
             assert!(loaded == a || loaded == b);
+            std::thread::sleep(Duration::from_millis(1));
         }
         for worker in workers {
-            worker.join().unwrap();
+            worker.join().expect("color writer thread panicked").expect("atomic color replacement failed");
         }
         let loaded = load(&path);
         assert!(loaded == a || loaded == b);

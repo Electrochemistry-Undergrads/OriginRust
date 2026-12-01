@@ -75,7 +75,15 @@ pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str
         .args(["-t", title, "-o", &format!("media={media}"), "-o", orientation, "-o", "fit-to-page"])
         .arg(&path)
         .output()
-        .map_err(|e| format!("lp could not be started: {e}"));
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                // T526-linux: a Linux desktop without CUPS has no `lp`.
+                "printing needs the lp command (CUPS, for example the cups-client package); export a PDF instead"
+                    .to_string()
+            } else {
+                format!("lp could not be started: {e}")
+            }
+        });
     let _ = std::fs::remove_file(&path);
     let out = out?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }

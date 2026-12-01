@@ -2352,13 +2352,13 @@ impl SheafApp {
                 let p = self.doc.project();
                 let first = columns.first().and_then(|c| p.column(*c)).map(|c| c.long_name.clone()).unwrap_or_default();
                 let name = if first.is_empty() { "Data set 1".to_string() } else { first };
-                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name });
+                self.data_set = Some(crate::dialogs::data_set::DataSetDialog { columns, name, survival: false });
             }
-            Action::SummarizeReplicates { book, plot } => {
+            Action::SummarizeReplicates { book, plot, sem } => {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let label = if plot { "Summarize and Plot Replicates" } else { "Summarize Replicates" };
                 let done = self.doc.edit(label, |p| {
-                    let (at, means) = p.summarize_replicates(book, sheet)?;
+                    let (at, means) = p.summarize_replicates_with(book, sheet, sem)?;
                     let graph = if plot { Some(p.plot_columns(Template::LineSymbol, &means)?) } else { None };
                     Ok::<_, sheaf_core::project::ProjectError>((at, graph))
                 });
@@ -2368,9 +2368,73 @@ impl SheafApp {
                         if let Some(g) = graph {
                             self.focus(g);
                         }
-                        self.say("Summarized the replicates: mean, SD and N of each data set".to_string());
+                        self.say("Summarized the replicates: mean, SD, SEM and N of each data set".to_string());
                     }
                     Err(e) => self.warn(e.to_string()),
+                }
+            }
+            Action::CompareDataSets(book) => {
+                // The pooled values of each data set on a sheet of their own, then the ANOVA report of them.
+                use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Compare Data Sets", |p| {
+                    let (values, columns) = p.pool_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::Anova(AnovaSpec::default()) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(values))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Compared the data sets: one-way ANOVA with each data set as a group".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
+            Action::TwoWayDataSets(book) => {
+                // The values stacked into indexed data (data set, row, value), then the two-way ANOVA report; the
+                // interaction is fitted when some cell holds two or more values.
+                use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool, TwoWayAnovaSpec};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Two-Way ANOVA of Data Sets", |p| {
+                    let (stacked, columns, repeated) =
+                        p.stack_grouped_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let spec = TwoWayAnovaSpec { interaction: repeated, ..TwoWayAnovaSpec::default() };
+                    let request =
+                        Request { columns: columns.to_vec(), rows: RowRange::All, tool: Tool::TwoWayAnova(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(stacked))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Two-way ANOVA of the data sets: data set by row".to_string());
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
+            Action::SurvivalDataSets(book) => {
+                // The subjects stacked into time, censor and group columns, then the Kaplan-Meier report of them
+                // (with the log-rank test when there are two or more data sets).
+                use sheaf_core::analysis::{KaplanMeierSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Kaplan-Meier of Survival Data Sets", |p| {
+                    let (stacked, [t, c, g], groups) = p.stack_survival_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let columns = if groups > 1 { vec![t, c, g] } else { vec![t, c] };
+                    let spec = KaplanMeierSpec { log_rank: groups > 1, ..KaplanMeierSpec::default() };
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::KaplanMeier(spec) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>((report.new_sheet.unwrap_or(stacked), report.new_graph))
+                });
+                match done {
+                    Ok((at, graph)) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        if let Some(g) = graph {
+                            self.focus(g);
+                        }
+                        self.say("Kaplan-Meier of the survival data sets: report and survival curves".to_string());
+                    }
+                    Err(e) => self.warn(e),
                 }
             }
             Action::DeleteName { book, name } => {
@@ -4858,6 +4922,20 @@ impl SheafApp {
                     state.clear_selection();
                 }
             }
+            SheetOp::Mirror => {
+                let source = b.sheets[active].name.clone();
+                match self.doc.edit("Mirror sheet", |p| p.mirror_sheet(book, active)) {
+                    Ok(at) => {
+                        if let Some(state) = self.books.get_mut(&book) {
+                            state.clear_selection();
+                        }
+                        let name =
+                            self.doc.project().workbook(book).and_then(|b| b.sheets.get(at)).map(|s| s.name.clone());
+                        self.say(format!("{} follows {source}", name.unwrap_or_default()));
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             SheetOp::DuplicateWithoutData => {
                 match self.doc.edit("Duplicate sheet without data", |p| p.duplicate_sheet_without_data(book, active)) {
                     Ok(_) => {
@@ -5513,11 +5591,17 @@ impl SheafApp {
         match d.show(ctx) {
             RefreshOutcome::Open => {}
             RefreshOutcome::Closed => self.auto_refresh = None,
-            RefreshOutcome::Set { book, refresh } => {
+            RefreshOutcome::Set { book, refresh, skip_data } => {
                 self.auto_refresh = None;
                 // A new setting starts its timer afresh.
                 self.refresh_clock.remove(&book);
-                match self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, refresh)) {
+                match self.doc.edit("Auto Refresh", |p| {
+                    p.set_auto_refresh(book, refresh)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.skip_saving_data = skip_data;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
                     Ok(()) => self.say(match refresh {
                         Some(r) if r.paused => "Auto refresh is paused".to_string(),
                         Some(r) => format!("The workbook re-imports its file every {} s", r.every_seconds),
@@ -5573,9 +5657,12 @@ impl SheafApp {
         match d.show(ctx) {
             DataSetOutcome::Open => {}
             DataSetOutcome::Closed => self.data_set = None,
-            DataSetOutcome::Group { columns, name } => {
+            DataSetOutcome::Group { columns, name, survival } => {
                 self.data_set = None;
-                match self.doc.edit("Group Data Set", |p| p.group_data_set(&columns, &name)) {
+                let done = self.doc.edit("Group Data Set", |p| {
+                    if survival { p.group_survival_set(&columns, &name) } else { p.group_data_set(&columns, &name) }
+                });
+                match done {
                     Ok(()) => self.say(format!("{} column(s) are now data set {name}", columns.len())),
                     Err(e) => self.warn(e.to_string()),
                 }
@@ -7688,19 +7775,54 @@ impl SheafApp {
             }
             let Some(picked) = chooser.pick_file() else { return };
             path = picked;
+            // T98: ASCII and CH Instruments books then show their reader settings to change.
+            if matches!(source.importer.as_str(), "ascii" | "chi") {
+                self.reimport_with_options(book, path);
+                return;
+            }
         }
         match reimport_book(&mut self.doc, book, &path, kind) {
-            Ok(r) => {
-                let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
-                if r.ignored > 0 {
-                    s.push_str(&format!("; {} more column(s) in the file were not added", r.ignored));
-                }
-                if r.emptied > 0 {
-                    s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
-                }
-                self.say(s);
-            }
+            Ok(r) => self.say(reimport_status(&path, &r)),
             Err(e) => self.message = Some(("Could not re-import".to_string(), e)),
+        }
+    }
+
+    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the import window on `path`,
+    /// started from the book's saved reader settings (not `<last used>`); its OK replaces the book's data.
+    fn reimport_with_options(&mut self, book: WindowId, path: PathBuf) {
+        let Some(source) = self.doc.project().workbook(book).and_then(|b| b.source.clone()) else { return };
+        let (chi, ascii, _) = match sheaf_io::saved_options(&source) {
+            Ok(saved) => saved,
+            Err(e) => {
+                self.message = Some(("Could not re-import".to_string(), e.to_string()));
+                return;
+            }
+        };
+        let mut d = ImportDialog::new(vec![path]);
+        let kind = if source.importer == "chi" { sheaf_io::ImportKind::Chi } else { sheaf_io::ImportKind::Ascii };
+        d.start_from(kind, ascii, chi);
+        d.reimport_into = Some(book);
+        self.import = Some(d);
+    }
+
+    /// The import window's OK for Re-Import... (T98): the first file read with the window's settings replaces the
+    /// data of `book`, one undo step, and its source (with the settings) is kept for the next re-import.
+    fn finish_reimport(&mut self, book: WindowId, request: crate::dialogs::import::ImportRequest) {
+        let Some(item) = request.items.into_iter().next() else {
+            self.message = Some(("Could not re-import".to_string(), request.errors.join("\n")));
+            return;
+        };
+        let path = item.workbook.source.as_ref().map_or_else(PathBuf::new, |s| PathBuf::from(&s.path));
+        let r = self.doc.edit("Re-import", |p| {
+            let r = p.replace_book_data(book, &item.workbook)?;
+            if let Some(b) = p.workbook_mut(book) {
+                b.source = item.workbook.source.clone();
+            }
+            Ok::<_, sheaf_core::project::ProjectError>(r)
+        });
+        match r {
+            Ok(r) => self.say(reimport_status(&path, &r)),
+            Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
         }
     }
 
@@ -8323,8 +8445,12 @@ impl SheafApp {
                     if let Some(warning) = d.take_theme_warning() {
                         self.logs.warn(warning);
                     }
+                    let reimport = d.reimport_into;
                     self.import = None;
-                    self.finish_import(request);
+                    match reimport {
+                        Some(book) => self.finish_reimport(book, request),
+                        None => self.finish_import(request),
+                    }
                 }
             }
         }
@@ -8589,6 +8715,10 @@ impl SheafApp {
             && !d.show(ctx, &mut self.doc)
         {
             self.column_props = None;
+        }
+        // Go To in the Mirror box (T615): the window stays open on the column it shows.
+        if let Some(target) = self.column_props.as_mut().and_then(|d| d.go_to.take()) {
+            self.apply(Action::GoToColumn(target), ctx);
         }
         if let Some(d) = &mut self.text_dialog
             && !d.show(ctx, &mut self.doc)
@@ -10312,6 +10442,18 @@ fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<cr
 /// A PDF file, by its extension (T463).
 pub(crate) fn is_pdf(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
+/// The status line after a re-import (T98): the file, the size, and the columns not added or emptied.
+fn reimport_status(path: &Path, r: &sheaf_core::reimport::ReimportReport) -> String {
+    let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
+    if r.ignored > 0 {
+        s.push_str(&format!("; {} more column(s) in the file were not added", r.ignored));
+    }
+    if r.emptied > 0 {
+        s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
+    }
+    s
 }
 
 pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::ImportKind> {

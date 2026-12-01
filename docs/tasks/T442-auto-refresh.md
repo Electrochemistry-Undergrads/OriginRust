@@ -9,7 +9,8 @@ undo step. Sheaf's own design (Origin 2016 has no periodic refresh).
 
 ## Left
 
-- Data Connectors proper (a connector object per source with a chosen data subset, web and database sources),
+- Data Connectors proper (a connector object per source with a chosen data subset, web and database sources; keeping
+  the data out of the project file: done in T534),
   refreshing while the project is closed, an indicator on the book, and keeping the link after a save as.
 
 ## Tests

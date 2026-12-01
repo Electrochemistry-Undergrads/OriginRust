@@ -69,7 +69,8 @@ impl DistOptions {
                 });
                 ui.weak(
                     "The lognormal, exponential, gamma and Weibull distributions have their threshold fixed at 0, \
-                     so they need positive numbers. A family that cannot take a column is left out for it.",
+                     so they need positive numbers. As in Origin, the run is refused when a distribution that is \
+                     ticked cannot take a column; untick it to fit the others.",
                 );
             }
             _ => {

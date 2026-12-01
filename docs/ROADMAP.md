@@ -51,6 +51,9 @@ owners finish their claimed work without waiting for these waves.
 - [x] `docs/spec/feature-inventory.md` with P0/P1/P2 tags
 - [x] CI: one light job (format, lint, test) with caching; first run passed on 2026-11-11
       (Linux runner, about 7 minutes; the desktop app crate is left out)
+- [ ] Desktop app on Linux (T526-linux, partly done 2026-11-30): Linux-only eframe/winit features and an `app-linux`
+      CI job (clippy, build, UI tests not yet required); type-checked for Linux from Windows only, never built or
+      run on Linux yet (docs/tasks/T526-linux-desktop-app.md)
 - [x] Reference fixtures and validation utilities (`tools/origin-ref/`)
 
 ## Milestone 2: first vertical slice (P0 end to end)
@@ -304,12 +307,13 @@ the default project format.
       against Origin (T14 items 1-4, `c44a1a6`)
 - [x] Holm comparisons and power analysis (`d724c40`); 2D frequency counts and binning measured against
       Origin's `twoDBinning`, discrete frequency against `discfreqs` (T14 item 6, statistics.md 13, 14)
-- [x] Cross Tabulation (Statistics menu, `sheaf analyze crosstab`) and Dunnett comparisons (one-way ANOVA,
-      `--control`), checked against scipy, not Origin (T14, statistics.md 15)
+- [x] Cross Tabulation (Statistics menu, `sheaf analyze crosstab`), measured against Origin 2016 (statistics.md
+      15.2), and Dunnett comparisons (one-way ANOVA, `--control`), checked against scipy, not Origin (T14,
+      statistics.md 15.1)
 - [x] Distribution Fit (normal, lognormal, exponential, gamma, Weibull), Probability Plot and Q-Q Plot
-      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`), checked against scipy, not Origin (T14,
-      statistics.md 16)
-- [ ] Statistics breadth left: Origin measurements of cross tabulation, Dunnett, distribution fit and the
+      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`); the fit is measured against Origin 2016
+      (T14, statistics.md 16.1), the plots are in 16.2
+- [ ] Statistics breadth left: Origin measurements of Dunnett and the
       probability plots on the Windows machine (statistics.md 15.3; Origin's library gives no Dunnett
       statistic or p-value, so Dunnett may stay scipy-checked only); documented Kendall/normality
       p-value differences remain (T16)

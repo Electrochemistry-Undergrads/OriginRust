@@ -171,6 +171,7 @@ pub fn place_workbook_with(
                     column_label_colors: Default::default(),
                     label_colors: Default::default(),
                     comparison_source: None,
+                    mirror_sheet: false,
                     notes_text: None,
                     graph_sheet: None,
                     cell_graphs: Vec::new(),

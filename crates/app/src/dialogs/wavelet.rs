@@ -130,8 +130,8 @@ pub fn denoise_options(ui: &mut egui::Ui, spec: &mut WaveletDenoiseSpec) {
     });
     ui.weak(
         "Hard threshold of the detail coefficients. A level needs a signal of 2^(level+1) points periodic, 2^level \
-         zero-padded. sqtwolog is fitted to Origin's behaviour, whose rule is not known: it ignores the percentage. \
-         The first and last samples can differ from Origin's in some cases.",
+         zero-padded. sqtwolog computes its threshold from the number of detail coefficients and ignores the percentage. \
+         Periodic denoising pads to a multiple of 128 points and returns the original length.",
     );
 }
 
@@ -140,9 +140,8 @@ pub fn smooth_options(ui: &mut egui::Ui, spec: &mut WaveletSmoothSpec) {
     extension_combo(ui, "wt_smooth_ext", "Extension Mode", &mut spec.extension);
     percent_row(ui, "Cutoff (%)", &mut spec.cutoff);
     ui.weak(
-        "Decomposes to the deepest level and zeroes the last cutoff % of the detail coefficients (finest level \
-         first). Exact against Origin for periodic power-of-two lengths; other lengths and the zero-padded mode \
-         can differ.",
+        "Zeros the last cutoff % of the detail coefficients, finest level first. Periodic smoothing pads to a \
+         multiple of 128 points and returns the original length. The Zero-padded mode can differ from Origin.",
     );
 }
 

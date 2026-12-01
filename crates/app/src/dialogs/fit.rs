@@ -214,6 +214,9 @@ pub struct FitDialog {
     algorithm: Algorithm,
     /// Origin's "Auto Parameter Initialization" (on; T331).
     auto_init: bool,
+    /// Robust fit with ROUT outlier removal (T535) and its Q in percent.
+    rout: bool,
+    rout_q: f64,
     /// The tolerance is 10^-digits (Origin's default 1e-9 is 9 digits).
     tolerance_digits: u32,
     row_mode: RowMode,
@@ -362,6 +365,8 @@ impl FitDialog {
             max_iterations: 400,
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
+            rout: false,
+            rout_q: 1.0,
             tolerance_digits: 9,
             row_mode: RowMode::All,
             rows_in_sheet,
@@ -683,6 +688,7 @@ impl FitDialog {
         r.max_iterations = self.max_iterations;
         r.algorithm = self.algorithm;
         r.auto_init = self.auto_init;
+        r.rout = self.rout.then_some(self.rout_q / 100.0);
         r.curve_points = self.curve_points;
         r.curve_range = self.curve_custom.then_some((self.curve_from, self.curve_to));
         r.add_to_graphs = self.plot_on_graph;
@@ -1192,6 +1198,13 @@ impl FitDialog {
             ui.checkbox(&mut self.auto_init, "Auto Parameter Initialization").on_hover_text(
                 "Start from values guessed from the data. Off: start from the typed values, else the function's own (1 for most).",
             );
+            // T535: robust fit and outlier removal.
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.rout, "Robust fit, leave out outliers (ROUT)").on_hover_text(
+                    "A Cauchy-weighted robust fit finds outliers at the false discovery rate Q; the least-squares fit leaves them out.",
+                );
+                ui.add_enabled(self.rout, egui::DragValue::new(&mut self.rout_q).speed(0.1).range(0.01..=50.0).prefix("Q ").suffix(" %"));
+            });
         }
         let global = self.global();
         egui::Grid::new("fit_params").num_columns(if global { 4 } else { 3 }).spacing([14.0, 4.0]).striped(true).show(

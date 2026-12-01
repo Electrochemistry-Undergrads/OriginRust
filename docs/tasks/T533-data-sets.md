@@ -8,8 +8,8 @@ Summary sheet, and Summarize and Plot Mean +/- SD also graphs the means with SD 
 
 ## Left
 
-- Time and survival roles, Column and Grouped table kinds with their own menus, SEM error bars, and analyses
-  (ANOVA, Kaplan-Meier) started from the roles.
+- Done in T588: SEM column and one-way ANOVA across data sets. Still left: time and survival roles, Column and Grouped table kinds with their own menus, SEM bars, and analyses
+  (Kaplan-Meier) started from the roles.
 
 ## Tests
 

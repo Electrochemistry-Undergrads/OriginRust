@@ -212,6 +212,12 @@ take precedence. Label rows retain their derived heights; category-default edits
 do not create minimums. Sheaf projects and OPJ companions retain the minimums; the bare
 legacy OPJ writer reports their omission.
 
+Validation: formatting, strict Core/App/IO Clippy, 71 Core, 58 IO and 66 App
+tests, plus the greyed-item inventory check. The new checks cover retained grid
+heights, Undo/Redo, complete worksheet saves and reopening, compact whole-column
+state, row insertion/deletion, print and selected-image geometry, explicit-size
+precedence and the bare OPJ loss warning.
+
 **Size:** L. **Branch:** `cell-format` (model/dialog), `codex/t59-format-toolbar` (toolbar/font geometry), `codex/t59-worksheet-controls` (underline/fill/keys), `codex/t59-worksheet-dialog` (dialog measurements/More entry), `codex/t59-custom-colors` (one-off RGB chooser), `codex/t59-classic-colors` (24 Classic worksheet presets), `codex/t59-xlsx-formats` (Excel cell styles). **Priority:** P0, wave 1.
 **Spec:** [workbook model](../spec/workbook-model.md), new Cell formats section;
 [GUI](../spec/gui-look.md) 3. **Inventory:** the worksheet-wide `T59` menu location now opens the bounded Data-font dialog; the three unsupported text-control choices are B5.

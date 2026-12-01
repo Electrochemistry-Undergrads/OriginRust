@@ -213,7 +213,9 @@ impl Worksheet {
         self.cond_formats_insert_rows(columns, at, count);
         self.notes_insert_rows(&done, at, count);
         self.formats_insert_rows(&done, at, count);
-        if self.columns.iter().all(|column| done.contains(&column.id)) {
+        if (!self.row_sizes.is_empty() || !self.font_row_sizes.is_empty())
+            && self.columns.iter().all(|column| done.contains(&column.id))
+        {
             self.row_sizes.insert_rows(at, count);
             self.font_row_sizes.insert_rows(at, count);
         }
@@ -244,7 +246,9 @@ impl Worksheet {
         self.cond_formats_delete_rows(columns, rows.clone());
         self.notes_delete_rows(&done, rows.clone());
         self.formats_delete_rows(&done, rows.clone());
-        if self.columns.iter().all(|column| done.contains(&column.id)) {
+        if (!self.row_sizes.is_empty() || !self.font_row_sizes.is_empty())
+            && self.columns.iter().all(|column| done.contains(&column.id))
+        {
             self.row_sizes.delete_rows(rows.clone());
             self.font_row_sizes.delete_rows(rows);
         }

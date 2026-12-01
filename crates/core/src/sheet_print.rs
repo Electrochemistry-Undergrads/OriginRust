@@ -812,6 +812,35 @@ mod tests {
     }
 
     #[test]
+    fn retained_font_heights_reach_print_and_selected_images_beneath_explicit_sizes() {
+        use crate::sheet_view::FittedCells;
+        use crate::worksheet_row_sizes::RowHeight;
+        use std::num::NonZeroU16;
+
+        let mut sheet = sheet();
+        sheet.font_row_sizes.replace(2..3, vec![RowHeight { rows: 2..3, pixels: NonZeroU16::new(40).unwrap() }]);
+        let style = PrintStyle::default();
+        {
+            let table = SheetTable::new(&sheet, style);
+            assert_eq!(table.row_heights.height(1), style.row_h);
+            assert_eq!(table.row_heights.height(2), 30.0);
+            assert_eq!(table.row_heights.height(3), style.row_h);
+            let selection = SheetImageSelection { columns: HashSet::from([sheet.columns[0].id]), rows: 1..4 };
+            let image = SheetTable::with_selected_image_metrics(&sheet, style, &|_, size| size, &selection);
+            assert_eq!(image.row_heights.height(1), 30.0, "selected source row2 keeps its minimum");
+            assert_eq!(image.row_heights.offset(3), 2.0 * style.row_h + 30.0);
+        }
+        sheet.row_sizes.replace(2..3, vec![RowHeight { rows: 2..3, pixels: NonZeroU16::new(10).unwrap() }]);
+        assert_eq!(SheetTable::new(&sheet, style).row_heights.height(2), 7.5);
+        sheet.row_sizes = Default::default();
+        sheet.view.cell_measurements.row_height = Some(100);
+        assert_eq!(SheetTable::new(&sheet, style).row_heights.height(2), style.row_h);
+        sheet.view.cell_measurements.row_height = None;
+        sheet.view.fitted_cells = FittedCells::new(Some(12.0), None);
+        assert_eq!(SheetTable::new(&sheet, style).row_heights.height(2), 9.0);
+    }
+
+    #[test]
     fn rows_go_down_first_then_the_next_columns() {
         // 8 rows fit under the head; 25 rows are 4 bands (8, 8, 8, 1). 100 + 100 + 100 wide
         // columns with a 20 wide row-number column: two fit (20 + 180), the third is a new band.

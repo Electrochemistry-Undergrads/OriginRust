@@ -61,6 +61,12 @@ const MAX_LEVELS: usize = 1000;
 /// Most cells (row levels times column levels) of the table.
 const MAX_CELLS: usize = 250_000;
 
+/// The three Statistic/Value rows of a chi-square test: statistic, DF and Prob>ChiSq.
+fn chi_rows(names: &mut Vec<String>, values: &mut Vec<f64>, label: &str, c: &ChiSquareTest) {
+    names.extend([format!("{label} Chi-Square"), format!("{label} DF"), format!("{label} Prob>ChiSq")]);
+    values.extend([c.statistic, c.df, c.p]);
+}
+
 pub(super) fn crosstab(
     spec: &CrosstabSpec,
     sheet: &Worksheet,
@@ -68,14 +74,42 @@ pub(super) fn crosstab(
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
-    if columns.len() != 2 {
+    // With a layer variable (Origin's `lay`, for the Cochran-Mantel-Haenszel analysis) it is the last column.
+    let (columns, layer_id) = match (spec.layer, columns.split_last()) {
+        (true, Some((last, rest))) => (rest, Some(*last)),
+        _ => (columns, None),
+    };
+    if !(2..=3).contains(&columns.len()) {
         return Err(AnalysisError::BadOption(format!(
-            "a cross tabulation needs exactly two columns (the row variable and the column variable), {} were chosen",
-            columns.len()
+            "a cross tabulation needs two columns (the row variable and the column variable), optionally a third              with the frequencies{}; {} were chosen",
+            if spec.layer { " and then the layer variable" } else { "" },
+            columns.len() + usize::from(layer_id.is_some())
         )));
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let (cr, cc) = (column(columns[0])?, column(columns[1])?);
+    let cl = layer_id.map(column).transpose()?;
+    // Origin's frequency column (`freq`): each row counts with its weight rounded to an integer (2.5 counts 3),
+    // a negative weight is kept and a missing one counts 0 (Origin 2016, c14-c16). A masked weight counts 0 too
+    // (Sheaf's choice; not measured).
+    let freq = columns.get(2).map(|&id| column(id)).transpose()?;
+    if let Some(f) = freq
+        && !f.data.is_numeric()
+        && !f.data.is_mixed()
+    {
+        return Err(AnalysisError::BadOption(format!(
+            "the frequency column {} holds text; it needs the number of cases of each row",
+            f.display_name()
+        )));
+    }
+    let weight = |row: usize| -> i64 {
+        let Some(f) = freq else { return 1 };
+        if f.active_mask().is_some_and(|m| m.contains(&row)) {
+            return 0;
+        }
+        let w = f.numeric().and_then(|v| v.get(row).copied()).unwrap_or(f64::NAN);
+        if w.is_finite() { w.round().clamp(-1e15, 1e15) as i64 } else { 0 }
+    };
     // The rows are the extent of the first (row) variable; a shorter second column counts as blank below its
     // end, and data below the end of the first column is ignored (Origin).
     // It ends at the last filled cell (padding of blanks below, as an import adds, is not data); a masked cell
@@ -108,11 +142,15 @@ pub(super) fn crosstab(
             }
         }
     };
-    let (mut cells_r, mut cells_c) = (Vec::new(), Vec::new());
+    let (mut cells_r, mut cells_c, mut weights, mut cells_l) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for row in 0..len {
         if sheet.analysis_includes_row(row) {
             cells_r.push(level(cr, row));
             cells_c.push(level(cc, row));
+            weights.push(weight(row));
+            if let Some(l) = cl {
+                cells_l.push(level(l, row));
+            }
         }
     }
     if cells_r.is_empty() {
@@ -136,11 +174,12 @@ pub(super) fn crosstab(
             levels_c.keys.len()
         )));
     }
-    let mut counts = vec![vec![0usize; levels_c.keys.len()]; levels_r.keys.len()];
-    for ((a, _), (b, _)) in cells_r.iter().zip(&cells_c) {
-        counts[levels_r.index(a)][levels_c.index(b)] += 1;
+    let mut counts = vec![vec![0i64; levels_c.keys.len()]; levels_r.keys.len()];
+    for (((a, _), (b, _)), w) in cells_r.iter().zip(&cells_c).zip(&weights) {
+        let cell = &mut counts[levels_r.index(a)][levels_c.index(b)];
+        *cell = cell.saturating_add(*w);
     }
-    let t = Crosstab::new(counts).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    let t = Crosstab::weighted(counts).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let (name_r, name_c) = (cr.display_name().to_string(), cc.display_name().to_string());
     let (nr, nc) = (t.rows(), t.cols());
 
@@ -239,6 +278,49 @@ pub(super) fn crosstab(
         names.extend(["Bowker ChiSquare", "Bowker DF", "Bowker Prob>ChiSq"].map(str::to_string));
         values.extend([b.statistic, b.df, b.p]);
     }
+    // Cochran-Mantel-Haenszel over the layers (2 x 2 tables only; textbook, not measured in Origin).
+    let mut cmh_note = None;
+    if let Some(l) = cl {
+        let layers = Levels::collect(&cells_l);
+        if t.rows() == 2 && t.cols() == 2 {
+            let mut strata = vec![[[0.0f64; 2]; 2]; layers.keys.len()];
+            for (((a, _), (b, _)), ((k, _), w)) in cells_r.iter().zip(&cells_c).zip(cells_l.iter().zip(&weights)) {
+                strata[layers.index(k)][levels_r.index(a)][levels_c.index(b)] += *w as f64;
+            }
+            if let Some(m) = sheaf_calc::cmh(&strata, spec.alpha) {
+                chi_rows(&mut names, &mut values, "CMH", &m.corrected);
+                chi_rows(&mut names, &mut values, "CMH (no continuity correction)", &m.uncorrected);
+                names.extend(
+                    ["MH Common Odds Ratio", "MH Common Odds Ratio LCL", "MH Common Odds Ratio UCL"]
+                        .map(str::to_string),
+                );
+                values.extend([m.odds_ratio, m.odds_ratio_limits.0, m.odds_ratio_limits.1]);
+                if let Some(bd) = &m.breslow_day {
+                    chi_rows(&mut names, &mut values, "Breslow-Day", bd);
+                }
+                cmh_note = Some(format!(
+                    "Cochran-Mantel-Haenszel over the {} levels of {}: chi-square(1) = {}, p = {} (with continuity correction); common odds ratio {}{}.",
+                    layers.keys.len(),
+                    l.display_name(),
+                    num(m.corrected.statistic),
+                    num(m.corrected.p),
+                    num(m.odds_ratio),
+                    m.breslow_day
+                        .map_or(String::new(), |b| format!("; Breslow-Day test of equal odds ratios p = {}", num(b.p)))
+                ));
+            } else {
+                cmh_note = Some(format!(
+                    "No Cochran-Mantel-Haenszel test: no level of {} has a table with information about the association (or a count is negative).",
+                    l.display_name()
+                ));
+            }
+        } else {
+            cmh_note = Some(format!(
+                "The Cochran-Mantel-Haenszel analysis over {} is made for a 2 x 2 table only; this one is {nr} x {nc}.",
+                l.display_name()
+            ));
+        }
+    }
     on_sheet.push(label_column("Statistic", names));
     on_sheet.push(number_column("Value", "", values));
 
@@ -308,6 +390,18 @@ pub(super) fn crosstab(
             "Blank and masked cells form the level \"--\", which is counted like any other level (as Origin does)."
                 .to_string(),
         );
+    }
+    if let Some(f) = freq {
+        notes.push(format!(
+            "Each row counts with its weight in {} (rounded to a whole number; a missing weight counts 0), as Origin's frequency column does.",
+            f.display_name()
+        ));
+        if t.counts.iter().flatten().any(|c| *c < 0) {
+            notes.push("A cell has a negative count (negative weights are kept, as in Origin); Fisher's exact test is not made.".to_string());
+        }
+    }
+    if let Some(n) = cmh_note {
+        notes.push(n);
     }
     if rows_ignored {
         notes.push(
@@ -538,7 +632,130 @@ mod tests {
 
     #[test]
     fn crosstab_needs_two_columns() {
+        let (mut p, ids) = project(vec![text(&["a", "b"]), text(&["x", "y"])]);
+        assert!(p.analyze(&request(&ids[..1], Tool::Crosstab(CrosstabSpec::default()))).is_err());
+        // A third column is the frequency column: it must hold numbers.
         let (mut p, ids) = project(vec![text(&["a", "b"]), text(&["x", "y"]), text(&["u", "v"])]);
+        let e = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap_err();
+        assert!(e.to_string().contains("frequency column"), "{e}");
+    }
+
+    /// `a` within `tol` of `b`, relative to `|b|` (at least 1). Origin's report shows 6 significant digits, so its
+    /// printed values are compared at 5e-6.
+    fn close(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol * b.abs().max(1.0)
+    }
+
+    #[test]
+    fn crosstab_frequency_column_weights_each_row_as_origin() {
+        // Origin 2016 c14: rows a,a,b,b by x,y,x,y with frequencies 12, 5, 3, 9 (re-workspace/scratch/stats-origin,
+        // shots/c14_freq): counts 12 5 / 3 9, N = 29, Pearson 5.85483, likelihood ratio 6.07489, Yates 4.17146.
+        let ab = text(&["a", "a", "b", "b"]);
+        let xy = text(&["x", "y", "x", "y"]);
+        let (mut p, ids) = project(vec![ab, xy, ColumnData::numeric(vec![12.0, 5.0, 3.0, 9.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "x").numeric().unwrap(), [12.0, 3.0, 15.0]);
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [17.0, 12.0, 29.0]);
+        assert!(close(value_of(&p, &r, "Pearson Chi-Square"), 5.85483, 5e-6));
+        assert!(close(value_of(&p, &r, "Likelihood Ratio Chi-Square"), 6.07489, 5e-6));
+        assert!(close(value_of(&p, &r, "Continuity Correction Chi-Square"), 4.17146, 5e-6));
+        assert!(has_statistic(&p, &r, "Fisher"));
+        assert!(r.notes.iter().any(|n| n.contains("weight")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn crosstab_frequencies_are_rounded_and_a_negative_one_is_kept() {
+        // Origin 2016 c15: a,a,b,b,c by x,y,x,y,x with frequencies 0, 5, 2.5, 9, -1: 2.5 counts 3, the -1 is kept
+        // (row c: Count -1, Row % 100, Column % -50, Total % -6.25, Std./Adj. residual "--"); Pearson -4.57143
+        // with p 1, likelihood ratio 2.71948 (df 2, p 0.25673).
+        let rows = text(&["a", "a", "b", "b", "c"]);
+        let cols = text(&["x", "y", "x", "y", "x"]);
+        let (mut p, ids) = project(vec![rows, cols, ColumnData::numeric(vec![0.0, 5.0, 2.5, 9.0, -1.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "x").numeric().unwrap(), [0.0, 3.0, -1.0, 2.0]);
+        assert_eq!(column(&p, &r, "Count").numeric().unwrap(), [0.0, 5.0, 3.0, 9.0, -1.0, 0.0]);
+        let at = |name: &str, i: usize| column(&p, &r, name).numeric().unwrap()[i];
+        assert!(close(at("Row %", 4), 100.0, 1e-12) && close(at("Column %", 4), -50.0, 1e-12));
+        assert!(close(at("Total %", 4), -6.25, 1e-12));
+        assert!(at("Std. Residual", 4).is_nan() && at("Adj. Residual", 4).is_nan());
+        assert!(close(value_of(&p, &r, "Pearson Chi-Square"), -4.57143, 5e-6));
+        assert_eq!(value_of(&p, &r, "Pearson Prob>ChiSq"), 1.0);
+        assert!(close(value_of(&p, &r, "Likelihood Ratio Chi-Square"), 2.71948, 5e-6));
+        assert!((value_of(&p, &r, "Likelihood Ratio Prob>ChiSq") / 0.25673 - 1.0).abs() < 2e-5);
+        assert!(r.notes.iter().any(|n| n.contains("negative count")), "{:?}", r.notes);
+    }
+
+    #[test]
+    fn crosstab_layer_variable_adds_the_cochran_mantel_haenszel_analysis() {
+        // R's Rabbits data (mantelhaen.test help): Delay x Response in 5 penicillin levels, as weighted rows.
+        let strata = [
+            [[0.0, 6.0], [0.0, 5.0]],
+            [[3.0, 3.0], [0.0, 6.0]],
+            [[6.0, 0.0], [2.0, 4.0]],
+            [[5.0, 1.0], [6.0, 0.0]],
+            [[2.0, 0.0], [5.0, 0.0]],
+        ];
+        let (mut delay, mut response, mut freq, mut level) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (k, t) in strata.iter().enumerate() {
+            for (i, d) in ["1 none", "2 later"].iter().enumerate() {
+                for (j, r) in ["cured", "died"].iter().enumerate() {
+                    delay.push(*d);
+                    response.push(*r);
+                    freq.push(t[i][j]);
+                    level.push(["p1", "p2", "p3", "p4", "p5"][k]);
+                }
+            }
+        }
+        let (mut p, ids) = project(vec![text(&delay), text(&response), ColumnData::numeric(freq), text(&level)]);
+        let spec = CrosstabSpec { layer: true, ..CrosstabSpec::default() };
+        let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
+        assert!(close(value_of(&p, &r, "CMH Chi-Square"), 3.928571428571429, 1e-12));
+        assert!(close(value_of(&p, &r, "CMH Prob>ChiSq"), 0.047472255142918154, 1e-12));
+        assert!(close(value_of(&p, &r, "CMH (no continuity correction) Chi-Square"), 5.6571428571428575, 1e-12));
+        assert!(close(value_of(&p, &r, "MH Common Odds Ratio"), 7.0, 1e-12));
+        assert!(close(value_of(&p, &r, "MH Common Odds Ratio LCL"), 1.026713, 1e-6));
+        assert!(close(value_of(&p, &r, "MH Common Odds Ratio UCL"), 47.725133, 1e-7));
+        assert!(close(value_of(&p, &r, "Breslow-Day Chi-Square"), 8.627331762365145, 1e-9));
+        assert_eq!(value_of(&p, &r, "Breslow-Day DF"), 2.0);
+        assert!(r.notes.iter().any(|n| n.contains("Cochran-Mantel-Haenszel over the 5 levels")), "{:?}", r.notes);
+        // The pooled table is still the plain cross tabulation of all layers: 26 without delay, 28 with, 54 rabbits.
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [26.0, 28.0, 54.0]);
+        // Without the switch, the fourth column is too many.
+        assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
+        // A larger table gets a note instead of the analysis.
+        let (mut p, ids) =
+            project(vec![text(&["a", "b", "c", "a"]), text(&["x", "y", "x", "y"]), text(&["k", "k", "l", "l"])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
+        assert!(
+            !has_statistic(&p, &r, "CMH") && r.notes.iter().any(|n| n.contains("2 x 2 table only")),
+            "{:?}",
+            r.notes
+        );
+    }
+
+    #[test]
+    fn crosstab_missing_frequency_counts_zero_and_a_negative_two_by_two_has_no_fisher() {
+        // Origin 2016 c16: frequencies 12, missing, 3, 9: the cell a,y is 0, N = 24; Pearson 14.4 (p 1.47802e-4),
+        // likelihood ratio 18.25899, continuity correction 11.37778.
+        let ab = text(&["a", "a", "b", "b"]);
+        let xy = text(&["x", "y", "x", "y"]);
+        let (mut p, ids) = project(vec![ab.clone(), xy.clone(), ColumnData::numeric(vec![12.0, f64::NAN, 3.0, 9.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [12.0, 12.0, 24.0]);
+        assert!(close(value_of(&p, &r, "Pearson Chi-Square"), 14.4, 1e-9));
+        assert!((value_of(&p, &r, "Pearson Prob>ChiSq") / 1.47802e-4 - 1.0).abs() < 5e-6);
+        assert!(close(value_of(&p, &r, "Likelihood Ratio Chi-Square"), 18.25899, 5e-6));
+        assert!(close(value_of(&p, &r, "Continuity Correction Chi-Square"), 11.37778, 5e-6));
+        // A negative cell in a 2 x 2 table: no hypergeometric distribution, so no Fisher rows (not measured).
+        let (mut p, ids) = project(vec![ab, xy, ColumnData::numeric(vec![12.0, -2.0, 3.0, 9.0])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        assert!(!has_statistic(&p, &r, "Fisher"));
+        // Weights adding up to 0 in a row are refused like an empty margin.
+        let (mut p, ids) = project(vec![
+            text(&["a", "a", "b", "b"]),
+            text(&["x", "y", "x", "y"]),
+            ColumnData::numeric(vec![2.0, -2.0, 3.0, 9.0]),
+        ]);
         assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
     }
 

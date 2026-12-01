@@ -11,7 +11,7 @@ blot"; T397 Left.
 ## Left
 
 - Band detection and densitometry on a blot image (lanes, rolling-ball background), several loading controls or
-  total-protein normalization, one-way ANOVA with post hoc tests across groups.
+  total-protein normalization (one-way ANOVA and Dunnett's test: T593).
 
 ## Tests
 

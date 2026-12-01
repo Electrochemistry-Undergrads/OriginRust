@@ -40,8 +40,9 @@ fn abs(name: &str, what: &str, got: f64, want: f64, tol: f64) {
 
 /// The exact hypergeometric probabilities of every table with the margins of `t`.
 fn pmf(t: &Crosstab) -> (Vec<f64>, usize) {
-    let (a, b, c) = (t.counts[0][0], t.counts[0][1], t.counts[1][0]);
-    let (n, row1, col1) = (t.total, a + b, a + c);
+    let u = |i: usize, j: usize| usize::try_from(t.counts[i][j]).expect("a count");
+    let (a, b, c) = (u(0, 0), u(0, 1), u(1, 0));
+    let (n, row1, col1) = (usize::try_from(t.total).expect("a total"), a + b, a + c);
     let lo = col1.saturating_sub(n - row1);
     let hi = row1.min(col1);
     let lc = |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);

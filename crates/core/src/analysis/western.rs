@@ -96,6 +96,7 @@ pub(super) fn run(
         &low,
         &high,
         "Prob (Welch)",
+        "Prob (Dunnett)",
     ]);
     for (name, g) in &w.groups {
         table.push_row(
@@ -110,8 +111,9 @@ pub(super) fn run(
                 g.fold_low,
                 g.fold_high,
                 g.p,
+                g.p_dunnett,
             ],
-            vec![String::new(); 9],
+            vec![String::new(); 10],
         );
     }
     let mut notes = vec![format!(
@@ -121,13 +123,23 @@ pub(super) fn run(
         w.groups.len(),
         b = num(spec.background),
     )];
+    // T593: across the groups.
+    notes.push(format!(
+        "One-way ANOVA of the fold changes: F({}, {}) = {}, Prob {}; Dunnett's test against {control} uses the pooled \
+         variance.",
+        num(w.anova.df_between),
+        num(w.anova.df_within),
+        num(w.anova.f),
+        num(w.anova.p)
+    ));
     for (name, g) in w.groups.iter().filter(|(n, _)| *n != control) {
         notes.push(format!(
-            "{name}: fold change {} ({pct}% {} to {}), Prob {}.",
+            "{name}: fold change {} ({pct}% {} to {}), Prob {} (Welch), {} (Dunnett).",
             num(g.mean_fold),
             num(g.fold_low),
             num(g.fold_high),
-            num(g.p)
+            num(g.p),
+            num(g.p_dunnett)
         ));
     }
     let names: Vec<String> = w.groups.iter().map(|(n, _)| n.clone()).collect();
@@ -191,6 +203,13 @@ mod tests {
         // Ratios 0.5, 0.55, 0.6 and 1, 1.1, 1.2: twice the control.
         assert!((tab.rows[0].1[1] - 0.55).abs() < 1e-12 && (tab.rows[1].1[3] - 2.0).abs() < 1e-12, "{:?}", tab.rows);
         assert!(tab.rows[1].1[8] < 0.01);
+        // T593: with two groups Dunnett's test is the pooled two-sample t test, and the ANOVA's F is its square.
+        assert!(tab.rows[0].1[9].is_nan() && tab.rows[1].1[9] < 0.01, "{:?}", tab.rows[1]);
+        assert!(
+            out.notes.iter().any(|n| n.starts_with("One-way ANOVA of the fold changes: F(1, 4)")),
+            "{:?}",
+            out.notes
+        );
         let graph = out.new_graph.unwrap();
         let cols = super::super::dist::plot_columns(&p, graph);
         assert_eq!(cols[0].1, "Fold change (plot)");

@@ -422,6 +422,8 @@ pub struct SheafApp {
     /// The pixel size of the last page put on the clipboard by Copy Page.
     copied_page: Option<[usize; 2]>,
     about: bool,
+    /// Help > Check for Updates...: the running check, which reports through this channel.
+    update_check: Option<std::sync::mpsc::Receiver<crate::update_check::Outcome>>,
     /// Which toolbars are shown.
     toolbars: Toolbars,
     worksheet_format: crate::worksheet_format::Cache,
@@ -628,6 +630,7 @@ impl SheafApp {
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
             about: false,
+            update_check: None,
             toolbars: Toolbars::default(),
             worksheet_format: Default::default(),
             status_bar_hidden: false,
@@ -4489,6 +4492,11 @@ impl SheafApp {
                 n => self.say(format!("Arrange Icons: {n} minimised window(s) lined up along the bottom")),
             },
             Action::About => self.about = true,
+            Action::CheckForUpdates => {
+                if self.update_check.is_none() {
+                    self.update_check = Some(crate::update_check::start());
+                }
+            }
             Action::Toolbars => self.toolbars.dialog = true,
             Action::Options => {
                 let s = &self.startup;
@@ -9529,6 +9537,29 @@ impl SheafApp {
             }
         }
         self.toolbars.show_dialog(ctx);
+        let polled = self.update_check.as_ref().map(|rx| rx.try_recv());
+        match polled {
+            None => {}
+            Some(Err(std::sync::mpsc::TryRecvError::Empty)) => {
+                egui::Window::new("Check for Updates")
+                    .collapsible(false)
+                    .resizable(false)
+                    .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                    .show(ctx, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Checking for updates. A new version is built on this computer, which can take several minutes.");
+                        });
+                    });
+                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            }
+            Some(result) => {
+                let outcome = result.unwrap_or(crate::update_check::Outcome::Failed);
+                let (title, text) = outcome.message();
+                self.message = Some((title.to_string(), text.to_string()));
+                self.update_check = None;
+            }
+        }
         if self.about {
             egui::Window::new(format!("About {APP_NAME}"))
                 .open(&mut self.about)

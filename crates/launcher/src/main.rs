@@ -21,12 +21,22 @@ use std::time::{Duration, SystemTime};
 
 const APP: &str = if cfg!(windows) { "sheaf-app.exe" } else { "sheaf-app" };
 const INSTALLER: &str = if cfg!(windows) { "install.ps1" } else { "install.sh" };
+/// `sheaf-launcher --update-now`: run the update now, wait for it and exit with an [`UpdateOutcome`] code.
+const UPDATE_NOW: &str = "--update-now";
 
 fn main() {
     let args: Vec<OsString> = std::env::args_os().skip(1).filter(|a| !is_process_serial_number(a)).collect();
     let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
         fail("Sheaf could not find the folder it was started from.");
     };
+    if args.first().is_some_and(|a| a == UPDATE_NOW) {
+        let home = sheaf_home(
+            &dir,
+            std::env::var_os("SHEAF_HOME"),
+            default_home(Platform::current(), &|n| std::env::var_os(n)),
+        );
+        std::process::exit(update_now(home.as_deref()).code());
+    }
     let app = dir.join(APP);
     if !app.is_file() {
         fail(&format!(
@@ -111,6 +121,129 @@ fn spawn_update(script: &Path) -> std::io::Result<()> {
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
         .spawn()
         .map(drop)
+}
+
+/// What `sheaf-launcher --update-now` did. The app's Help > Check for Updates runs it and reads the exit
+/// code, so the numbers are part of the contract with `crates/app/src/update_check.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UpdateOutcome {
+    /// The installed commit is the newest one.
+    UpToDate,
+    /// A newer commit was built and installed; the next start of Sheaf runs it.
+    Updated,
+    /// The newest commit does not build, so the installed version stays.
+    BuildFailed,
+    /// No installer script was found: this copy was not set up by the installer.
+    NotInstalled,
+    /// Another update holds the lock; it finishes on its own.
+    Busy,
+    /// The installer could not be run, or stopped with an error (for example git could not sign in).
+    Failed,
+}
+
+impl UpdateOutcome {
+    fn code(self) -> i32 {
+        match self {
+            UpdateOutcome::UpToDate => 0,
+            UpdateOutcome::Updated => 10,
+            UpdateOutcome::BuildFailed => 11,
+            UpdateOutcome::NotInstalled => 12,
+            UpdateOutcome::Busy => 13,
+            UpdateOutcome::Failed => 14,
+        }
+    }
+}
+
+/// The facts about an update run that decide its [`UpdateOutcome`].
+struct UpdateRun {
+    /// The installer exited with success.
+    ok: bool,
+    /// `commit` in `state/installed.txt` before and after the run.
+    before: Option<String>,
+    after: Option<String>,
+    /// `state/failed-commit` exists after the run (the installer deletes it after a good build).
+    failed_commit: bool,
+    /// `update.lock` still exists after the run (the installer removes its own).
+    locked: bool,
+}
+
+fn classify(run: &UpdateRun) -> UpdateOutcome {
+    if run.after.is_some() && run.after != run.before {
+        return UpdateOutcome::Updated;
+    }
+    if run.locked {
+        return UpdateOutcome::Busy;
+    }
+    if run.failed_commit {
+        return UpdateOutcome::BuildFailed;
+    }
+    if run.ok { UpdateOutcome::UpToDate } else { UpdateOutcome::Failed }
+}
+
+/// `commit=...` from the `key=value` lines of `state/installed.txt`.
+fn installed_commit(home: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(home.join("state").join("installed.txt")).ok()?;
+    text.lines().find_map(|l| l.strip_prefix("commit=")).map(|c| c.trim().to_string()).filter(|c| !c.is_empty())
+}
+
+/// Runs the installer's update now and waits for it. Unlike the check at start it ignores `auto_update`
+/// and the time since the last check.
+fn update_now(home: Option<&Path>) -> UpdateOutcome {
+    let Some(home) = home else { return UpdateOutcome::NotInstalled };
+    let script = home.join(INSTALLER);
+    if !script.is_file() {
+        return UpdateOutcome::NotInstalled;
+    }
+    let before = installed_commit(home);
+    let ok = run_update_and_wait(&script).unwrap_or(false);
+    classify(&UpdateRun {
+        ok,
+        before,
+        after: installed_commit(home),
+        failed_commit: std::fs::metadata(home.join("state").join("failed-commit")).is_ok_and(|m| m.len() > 0),
+        locked: home.join("update.lock").exists(),
+    })
+}
+
+#[cfg(unix)]
+fn run_update_and_wait(script: &Path) -> std::io::Result<bool> {
+    let nice = Command::new("nice").arg("-n").arg("0").arg("true").stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let mut cmd = if nice.is_ok_and(|s| s.success()) {
+        let mut c = Command::new("nice");
+        c.args(["-n", "10", "bash"]);
+        c
+    } else {
+        Command::new("bash")
+    };
+    Ok(cmd
+        .arg(script)
+        .args(["--update", "--background"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?
+        .success())
+}
+
+#[cfg(windows)]
+fn run_update_and_wait(script: &Path) -> std::io::Result<bool> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+    let powershell = std::env::var_os("SystemRoot")
+        .map(|root| PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| PathBuf::from("powershell.exe"));
+    Ok(Command::new(powershell)
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script)
+        .args(["-Update", "-Background"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
+        .status()?
+        .success())
 }
 
 /// macOS before 10.9 passed `-psn_0_12345` to apps started from Finder; it is not a file to open.
@@ -387,5 +520,83 @@ mod tests {
 
         fs::write(home.join("settings.conf"), "auto_update = off\n").unwrap();
         assert_eq!(installer_if_due(home, now), None, "updates turned off");
+    }
+
+    fn run(ok: bool, before: Option<&str>, after: Option<&str>, failed_commit: bool, locked: bool) -> UpdateRun {
+        UpdateRun { ok, before: before.map(String::from), after: after.map(String::from), failed_commit, locked }
+    }
+
+    #[test]
+    fn update_outcome_from_what_the_installer_left() {
+        use UpdateOutcome::*;
+        assert_eq!(classify(&run(true, Some("a"), Some("a"), false, false)), UpToDate);
+        assert_eq!(classify(&run(true, Some("a"), Some("b"), false, false)), Updated);
+        assert_eq!(classify(&run(true, None, Some("b"), false, false)), Updated, "first install");
+        assert_eq!(classify(&run(false, Some("a"), Some("a"), true, false)), BuildFailed);
+        assert_eq!(classify(&run(true, Some("a"), Some("a"), true, false)), BuildFailed, "skipped a known bad commit");
+        assert_eq!(classify(&run(true, Some("a"), Some("a"), false, true)), Busy);
+        assert_eq!(classify(&run(false, Some("a"), Some("a"), false, false)), Failed);
+        assert_eq!(classify(&run(false, None, None, false, false)), Failed);
+        let codes: Vec<i32> =
+            [UpToDate, Updated, BuildFailed, NotInstalled, Busy, Failed].map(UpdateOutcome::code).into();
+        assert_eq!(codes, [0, 10, 11, 12, 13, 14]);
+    }
+
+    #[test]
+    fn installed_commit_reads_the_state_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(installed_commit(tmp.path()), None);
+        fs::create_dir(tmp.path().join("state")).unwrap();
+        fs::write(
+            tmp.path().join("state").join("installed.txt"),
+            "branch=main
+commit=abc123
+version=0.1.0
+",
+        )
+        .unwrap();
+        assert_eq!(installed_commit(tmp.path()).as_deref(), Some("abc123"));
+        fs::write(
+            tmp.path().join("state").join("installed.txt"),
+            "commit=
+",
+        )
+        .unwrap();
+        assert_eq!(installed_commit(tmp.path()), None);
+    }
+
+    #[test]
+    fn update_now_without_an_installer() {
+        assert_eq!(update_now(None), UpdateOutcome::NotInstalled);
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(update_now(Some(tmp.path())), UpdateOutcome::NotInstalled);
+    }
+
+    /// A stand-in `install.sh` that "installs" the commit in `next-commit`, to run the whole path.
+    #[cfg(unix)]
+    #[test]
+    fn update_now_runs_the_installer_and_reports() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        fs::create_dir(home.join("state")).unwrap();
+        fs::write(
+            home.join(INSTALLER),
+            "#!/bin/bash
+home=\"$(dirname \"$0\")\"
+[[ $1 == --update && $2 == --background ]] || exit 2
+             next=\"$(cat \"$home/next-commit\")\"
+             [[ $next == bad ]] && { echo bad > \"$home/state/failed-commit\"; exit 1; }
+             echo \"commit=$next\" > \"$home/state/installed.txt\"
+",
+        )
+        .unwrap();
+        fs::write(home.join("next-commit"), "c1").unwrap();
+        assert_eq!(update_now(Some(home)), UpdateOutcome::Updated);
+        assert_eq!(update_now(Some(home)), UpdateOutcome::UpToDate);
+        fs::write(home.join("next-commit"), "bad").unwrap();
+        assert_eq!(update_now(Some(home)), UpdateOutcome::BuildFailed);
+        fs::remove_file(home.join("state").join("failed-commit")).unwrap();
+        fs::create_dir(home.join("update.lock")).unwrap();
+        assert_eq!(update_now(Some(home)), UpdateOutcome::Busy);
     }
 }

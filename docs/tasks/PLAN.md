@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Sheaf yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 63 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 52 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -223,13 +223,14 @@ Backlog packages: write the brief first (step 3 above).
 - **B16** needs an ADR first (which language, how it reaches the document; T18 "embedded language").
   Sheaf already exposes its commands through the CLI and the MCP server (ADR 0011, 0013).
 
-## Not planned (`N`, 20 items)
+## Not planned (`N`, 9 items)
 
 These stay grey until the owner asks for them: OLE and Office links (Insert New Object, Links,
-Update Client, Add Word Bookmarks to Analysis Template), OriginLab's online services and help
-(Apps on File Exchange, Use Online Help, Check for Updates, the Origin and Programming help items,
-Web Links), Quick Help, Smart Hint Log, and the View > Menu and Format > Menu choices of menu sets.
-Sheaf has no help files of its own yet; when it gets them, Help > Origin > Help can open them.
+Update Client, Add Word Bookmarks to Analysis Template), Quick Help, Smart Hint Log, and the
+View > Menu and Format > Menu choices of menu sets. OriginLab's online services and help (Apps on File
+Exchange, Use Online Help, the Origin and Programming help items, Web Links) are not in the menus at
+all (2026-12-01): they only open OriginLab's websites and help. Help > Check for Updates... is a working
+item that updates Sheaf through the installer (`crates/app/src/update_check.rs`).
 Graph > Fit Layer to Graph is here too (T60, 2026-11-15): in Origin 2016 it changed nothing measurable
 on one- and two-layer graphs (graphing 15.7d); it waits for a case where Origin's item does something.
 

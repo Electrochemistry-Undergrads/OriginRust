@@ -377,7 +377,7 @@ tables, 386 pairs.
   step-down rule: significant only if this pair and every pair before it in the list have `p < level`. (The four
   searched inputs have a second p-value below its level after a first that is not; Origin says "not significant"
   for both.)
-- No confidence limits (Sheaf shows the level column in their place); the degrees-of-freedom column is empty (0).
+- No confidence limits; the level column (Alpha) is shown for every method, before Sig (section 15.1); the degrees-of-freedom column is empty (0).
 - Constant data (error mean square 0): the statistic and p-value are blank and every pair is "significant"; Sheaf
   says p = 1 and not significant, as for the other methods.
 - Agreement: mean differences and standard errors to 1e-12 relative; the statistic to 1e-12; p-values to 9.1e-6
@@ -387,7 +387,7 @@ tables, 386 pairs.
   analyze anova --comparison holm-bonferroni | holm-sidak`) and refuses it in the two-way ANOVA.
 - **Dunnett** (method 6): the same call returns the differences and standard errors but no statistic, p-value or
   limits for any input, in the one-way and the two-way library functions, and the library has no way to name the
-  control group. The installed Origin gave nothing to copy; Sheaf's Dunnett is the textbook test checked against scipy (section 15).
+  control group. The library gave nothing to copy; Origin's own Dunnett (repeated-measures ANOVA only) was measured through the dialog, section 15.
 
 ## 12 Power and sample size
 
@@ -560,27 +560,78 @@ on columns we wrote (`tools/origin-ref/stats5/g1.py`, parsed by `parse1.py`; `ma
   Statistics > Descriptive Statistics > Discrete Frequency...; `sheaf analyze discfreq FILE --y COLS [--relative]
   [--cumulative] [--percent] [--no-count] [--case-sensitive] [--sort cdesc|casc|vasc|vdesc]`.
 
-## 15 Dunnett comparisons (scipy-checked, not Origin) and cross tabulation (measured against Origin 2016)
+## 15 Dunnett comparisons and cross tabulation (measured against Origin 2016)
 
-Dunnett (15.1) is built from textbook definitions and scipy 1.18.1 (`stats.dunnett`); nothing in 15.1 was measured
-against Origin. The cross tabulation (15.2) was measured against Origin 2016 (numbers and data semantics) and
-keeps the scipy checks of its earlier version. The Dunnett fixtures are named `scipy_stats_compare` and say scipy
+Sources: Origin 2016 measurements for Dunnett and the layout of the one-way means-comparison tables (15.1; runs in
+`re-workspace/scratch/stats-origin/m2/dunnett/`, test `crates/calc/tests/origin_dunnett.rs`) and for the cross
+tabulation (15.2: numbers and data semantics; runs in `re-workspace/scratch/stats-origin/m2/crosstab/`, test
+`crates/calc/tests/origin_crosstab.rs`); textbook definitions with scipy 1.18.1 (`stats.dunnett`, `chi2_contingency`,
+`fisher_exact`) for the rest, kept as a second check. The scipy fixtures are named `scipy_stats_compare` and say scipy
 everywhere; the generator is `tools/scipy_stats_compare.py`, which prints
 `crates/calc/tests/fixtures/scipy_stats_compare.rs`; the tests are `crates/calc/tests/scipy_stats_compare.rs`. Every
-Origin detail that is a guess is listed under "Not measured". (Holm comparisons, 2D frequency counts and discrete
-frequency are measured against Origin: sections 11, 13 and 14.)
+Origin detail below that is a guess is listed under "Not measured". (Holm comparisons, 2D frequency counts and
+discrete frequency are measured against Origin: sections 11, 13 and 14.)
 
 ### 15.1 Dunnett in One-Way ANOVA
 
 Dunnett is an option of "Means comparison" next to Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe and the two Holm
 methods of section 11 (menu: Statistics > ANOVA > One-Way ANOVA; `sheaf analyze anova --comparison dunnett
-[--control N]`). It is refused in the two-way ANOVA because it needs one control group. Origin's library has a
-method number for Dunnett (6) but the call gave only differences and standard errors, no statistic, p-value or interval (section 11), so what follows is the textbook
-definition checked against scipy.
+[--control N]`). It is refused in the two-way ANOVA because it needs one control group.
+
+**Sheaf extension.** Origin 2016's independent One-Way ANOVA dialog has no Dunnett (measured, run d3: Means Comparison
+tab = Tukey, Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe', Holm-Bonferroni, Holm-Sidak; the word Dunnett appears nowhere).
+Dunnett exists only in Origin's One-Way Repeated Measures ANOVA (run r1: Tukey ... Scheffe', Dunnett, Holm-Bonferroni,
+Holm-Sidak, with a "Control Level" combo). So Dunnett in the independent one-way ANOVA is a Sheaf extension, and its control
+choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Sheaf builds no
+repeated-measures ANOVA. The library call of section 11 gave no Dunnett statistic, so it is no help either.
+
+Measured in the repeated-measures Dunnett (8 subjects x 3 levels A, B, C; error MS 0.17136904761904606 on 14 df; runs
+r6, r9, r10 in `m2/dunnett`) and followed by Sheaf:
+
+- The control defaults to the first level; the "Control Level" combo lists the levels in data order (run r8). Sheaf: the
+  first chosen column, or `--control` / "Control group".
+- Rows are the levels in data order with the control skipped, labelled "level control" (a space between the names:
+  "A B", "C B" for control B), and `MeanDiff = mean(level) - mean(control)` (positive when the level is larger).
+- `SEM = sqrt(2 MSE / n)` (0.20698372376774343), statistic `|t| = |MeanDiff| / SEM` (the absolute value, positive also for
+  negative differences; control A: 13.104895160953332 and 2.8987786531141144; control B: 13.1049 and 10.2061; control C:
+  2.8988 and 10.2061), titled "|t|value" there.
+- P-values are the two-sided multivariate-t (Dunnett) p with common correlation 0.5: control A 5.850308792965109e-09 and
+  0.021491818079307112, control B/C for B vs C 1.412933109401493e-07 (identical for control B and C: balanced design).
+  Limits are simultaneous: `MeanDiff -/+ 2.45696220298678 SEM` (control A: 2.2039488140692 to 3.221051185930804 and
+  0.09144881406920113 to 1.1085511859308053). The Alpha column is the nominal 0.05; Sig is 1 where significant.
+- Sheaf agrees with all of these: statistic, difference and SEM to 1e-12 relative, p-values to 1.3e-6 relative, limits to
+  3.1e-8 absolute (`origin_dunnett.rs`, three controls; the tolerances in that file are the gaps found, rounded up).
+  The old scipy tests still pass unchanged, so the textbook definition below equals Origin's on these numbers.
+
+**Layout of the one-way means-comparison table** (measured, independent One-Way ANOVA run o1, repeated measures run r4;
+Sheaf follows it for every method as far as it was measured): columns MeanDiff, SEM, statistic, Prob, Alpha, Sig, then LCL
+and UCL (the Holm tables have no limits). The statistic is titled "q Value" for Tukey
+(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (measured with Holm-Bonferroni only, run o4; Holm-Sidak's title was never observed and Sheaf gives it the same; signed `t`, sorted by p; the other methods show the size);
+rows are labelled "later earlier" ("B A", "C A", "C B": later level minus earlier level; Holm sorted: "B A", "C B", "C A");
+Alpha is the nominal level for Tukey (0.05) and `alpha / (m - rank + 1)` for Holm (0.016666666666666666, 0.025, 0.05); Sig is
+1/0. Numbers (data of the run: A, B, C above, error MS 0.6929761904761907 on 21 df): Tukey MeanDiff 2.7125000000000004,
+0.6000000000000014, -2.112499999999999; SEM 0.4162259574066083; q 9.216278369178225, 2.0386237867306716, 7.177654582447554;
+Prob 5.369597519733205e-06, 0.3385770722314926, 0.00014296086610077197; limits 1.6634 to 3.7616, -0.4491 to 1.6491,
+-3.1616 to -1.0634. Sheaf: row labels, titles, column order, Alpha and Sig follow this (`anova_comparison_tables_follow_origins_layout`
+in `statistics.rs`); the pair standard error column is titled "SE", not "SEM", because the group table on the same sheet
+already has a "SEM" column. Sheaf's Tukey p-value and limits differ slightly from Origin's (p 5.3999e-6 against
+5.3696e-6, limits 8.6e-6). Sheaf agrees with scipy's studentized range here (scipy sf(9.216278369178225; 3, 21) =
+5.399866909283624e-6; row 3 1.43006e-4 against Origin 1.42961e-4; scipy's critical value 3.5646248 gives the upper limit
+1.663373185 against Origin 1.663381823), so the gap is Origin's far tail, not a Sheaf defect: Sheaf is kept. Mid range the
+two agree (row 2: scipy 0.338577150830649, Origin 0.3385770722314926, relative gap 2.3e-7); `origin_dunnett.rs` uses
+per-row tolerances 1e-2, 1e-6, 1e-3.
+Only Tukey and Holm-Bonferroni were measured. For Bonferroni, Dunn-Sidak, Fisher LSD and Scheffe the column order, the Alpha
+column (nominal alpha here; whether Origin shows alpha or the per-pair level alpha/m for Bonferroni and Sidak is unknown), Sig,
+the limits and the "later earlier" labels are extrapolated, and the statistic titles keep Sheaf's "Statistic (|t|)" /
+"Statistic (F)". Origin's sub-table titles are "Tukey Test" and "Bonholm Test" (repeated measures "Dunnett Test"); Sheaf
+keeps its label-column titles "Tukey comparison" etc. A one-way ANOVA saved with the old column layout and recalculated
+loses its old result columns (the column count changed from 8 to 9, so `analyze_into` replaces them rather than updating in
+place); no migration is built. The repeated-measures tables differ from the independent ones (Index and DF columns,
+"|t|value", "Prob>|t|", "Sig Flag", "95.00% LCL", Tukey rows earlier minus later) and are not built.
 
 - **Dunnett** (`MeansComparison::Dunnett`, `calc::dunnett`, `compare_to_control`): each group other than the control is compared with the
   control group (the first chosen column, or the one named by `--control` / "Control group"). Rows are listed in the
-  order of the groups, labelled "group - control"; `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
+  order of the groups, labelled "level control" (a space, as measured); `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
   1/n_c))`, `t = diff / SE` (shown as `|t|`). The p-value is two-sided and adjusted for the whole family:
   `P(max_j |T_j| >= |t|)` for the multivariate t with `df` error degrees of freedom whose correlations are
   `corr(T_i, T_j) = l_i l_j`, `l_j = sqrt(n_j / (n_j + n_c))` (this holds for unequal group sizes too). The simultaneous
@@ -687,11 +738,14 @@ on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::
 
 ### 15.3 Not measured against Origin, or not built
 
-Dunnett (to check on the Windows machine with `tools/origin-ref` before it is called Origin behaviour):
+Dunnett and the one-way means-comparison tables:
 
-- Whether Origin's one-way ANOVA tool offers Dunnett at all (the library call gave no statistic, p-value or
-  interval), the order and labelling of its rows, how it chooses the control group, its p-values and limits (Origin may
-  use a different integration accuracy, as it does for the t quantile), and the statistic column it shows.
+- Independent one-way tables other than Tukey and Holm-Bonferroni (layout, Alpha content and statistic titles of
+  Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe; the Holm-Sidak title) and Origin's sub-table titles (section 15.1).
+- Dunnett (the rest of 15.1 that is not measured): unbalanced or missing cells in the repeated-measures Dunnett, an
+  alpha other than 0.05, four or more levels, large samples, and how Origin's repeated-measures Dunnett treats the sign
+  of a negative difference with control A (all measured negative differences came with control B or C and were shown
+  as absolute values, which Sheaf does). The independent-groups Dunnett cannot be measured: Origin has none.
 
 Cross tabulation:
 
@@ -2867,4 +2921,4 @@ Not verified or not done:
 - Several of the new Origin numbers were produced with a normal tail that returned 0 at 8.5 standard
   deviations; those are compared with an absolute tolerance.
 - The app window was checked with automated click tests, not looked at by the owner.
-- Section 15 (Dunnett, cross tabulation) is checked against scipy, not Origin.
+- Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is a Sheaf extension); the cross tabulation is checked against scipy, not Origin.

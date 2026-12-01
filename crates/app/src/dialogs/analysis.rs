@@ -835,7 +835,7 @@ impl Default for StatsOptions {
     }
 }
 
-/// The means comparisons of the one-way ANOVA (Dunnett's is checked against scipy, not Origin), then "None".
+/// The means comparisons of the one-way ANOVA (Dunnett is a Sheaf extension: Origin has it only in the repeated-measures ANOVA), then "None".
 const COMPARISONS_ONE_WAY: [Option<MeansComparison>; 9] = [
     Some(MeansComparison::Tukey),
     Some(MeansComparison::Bonferroni),

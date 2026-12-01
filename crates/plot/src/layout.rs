@@ -14,7 +14,7 @@ use crate::fill;
 use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::legend;
-use crate::plots::{draw_plot, line_stroke, symbol_item, symbol_path};
+use crate::plots::{VariedSymbols, draw_plot, line_stroke, push_symbols};
 use crate::polar;
 use crate::scene::{
     Anchor, Cap, Item, ItemList, Join, LayerScene, ObjectKind, Scene, SceneObject, Stroke, line_to, move_to,
@@ -26,14 +26,46 @@ use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, PlotError, Rect};
 use sheaf_core::Color;
 use sheaf_core::graph::{
-    Axis, AxisSide, Font, Graph, Layer, Legend, LegendPosition, LegendScope, LineStyle, Page, PlotKind, ScaleLink,
-    TickDirection,
+    Axis, AxisSide, Font, Graph, Layer, LayerDrawingOrder, Legend, LegendPosition, LegendScope, LineStyle, Page, Plot,
+    PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection,
 };
 use sheaf_core::{Project, WindowId};
+use std::borrow::Cow;
 
 /// Builds the scene of a graph.
 pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasurer) -> Result<Scene, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    Ok(build_scene_with_master(project, g, project.master_graph_for(g), m))
+}
+
+pub(crate) fn build_scene_with_master(
+    project: &Project,
+    graph: &Graph,
+    master: Option<&Graph>,
+    m: &dyn TextMeasurer,
+) -> Scene {
+    let mut scene = build_graph_scene(project, graph, m);
+    if let (Some(master), Some(first)) = (master, scene.layers.first_mut()) {
+        // The annotations keep their physical positions when the receiving page is resized.
+        let shared = build_graph_scene(project, master, m);
+        let mut items = Vec::new();
+        for layer in shared.layers {
+            let annotations = layer.objects.into_iter().filter(|object| {
+                matches!(object.kind, ObjectKind::Label(_) | ObjectKind::Shape(_)) && object.list == ItemList::Overlay
+            });
+            for object in annotations {
+                items.extend_from_slice(&layer.overlay[object.items]);
+            }
+        }
+        // The first unclipped draw pass puts the shared annotations below the graph.
+        first.grid.splice(..0, items);
+    }
+    scene
+}
+
+fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> Scene {
+    let styled = graph.scaled_layer_elements();
+    let g = styled.as_ref();
     let pds: Vec<LayerData> = data::collect_graph(project, g);
     let geoms = graph_geometry(project, g, &pds, m);
     let x_titles = title_places(project, g, &geoms, &pds, Dim::X, m);
@@ -47,18 +79,42 @@ pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasur
                 .filter(|&j| j < i && g.layers[j].display.show_data)
                 .map(|j| crate::trend::label_lines(&pds[j].plots, &geoms[j]))
                 .sum();
-            layer_scene(project, g, i, &geoms[i], &pds[i].plots, (x_titles[i], y_titles[i]), first_line, m)
+            layer_scene(
+                project,
+                g,
+                i,
+                &geoms[i],
+                &pds[i],
+                (x_titles[i], y_titles[i]),
+                first_line,
+                pds[i].bracket_step.get(),
+                m,
+            )
         })
         .collect();
+    if g.page.style.layer_drawing_order == LayerDrawingOrder::Composite
+        && let Some(first) = layers.first_mut()
+    {
+        // The first layer's unclipped grid is the first paint pass in every backend.
+        let mut backgrounds = Vec::new();
+        for (layer, geom) in g.layers.iter().zip(&geoms).filter(|(layer, _)| !layer.display.hidden) {
+            draw_layer_background(&mut backgrounds, layer, geom.frame, layer_border_frame(layer, geom.frame));
+        }
+        backgrounds.append(&mut first.grid);
+        first.grid = backgrounds;
+    }
     // A legend that lists the plots of every layer drawn in its frame (a layer and its right Y
     // layer) is drawn after all layers, so that no layer's curves cover it.
     for (i, layer) in g.layers.iter().enumerate() {
-        if layer.legend.scope == LegendScope::Graph
+        if !layer.display.hidden
+            && layer.display.show_labels
+            && layer.legend.scope == LegendScope::Graph
             && let Some(last) = layers.last_mut()
         {
             let entries: Vec<&PlotData> = g.same_frame(i).into_iter().flat_map(|j| pds[j].plots.iter()).collect();
             let start = last.overlay.len();
-            let ids = legend::ids(g, i, &|j| pds[j].plots.len());
+            let ids = g
+                .legend_ids_by_slot(i, |j| legend::plot_slots(&g.layers[j], &pds[j].plots, layer.legend.stock_multi_y));
             draw_legend(
                 &mut last.overlay,
                 project,
@@ -68,8 +124,29 @@ pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasur
                 &ids,
                 &edge_ticks(g, i),
                 m,
+                (i, &layer.plots),
             );
             hit::record(&mut last.objects, &last.overlay, start, ObjectKind::Legend, i, ItemList::Overlay, &[], m);
+        }
+    }
+    // An axis title brought to the front is drawn last in its layer (T153).
+    for (i, layer) in g.layers.iter().enumerate() {
+        for (on_top, kind) in
+            [(layer.x_axis.title_on_top, ObjectKind::XTitle), (layer.y_axis.title_on_top, ObjectKind::YTitle)]
+        {
+            if on_top {
+                for ls in layers.iter_mut() {
+                    move_to_top(ls, kind, i);
+                }
+            }
+        }
+    }
+    // A legend pushed to the back of the data is drawn before the plots of the layer it is in.
+    for (i, layer) in g.layers.iter().enumerate() {
+        if layer.legend.behind_data {
+            for ls in layers.iter_mut() {
+                legend_behind_data(ls, i);
+            }
         }
     }
     // The page's border line, over everything, inside the page edge.
@@ -78,7 +155,7 @@ pub(crate) fn build_scene(project: &Project, graph: WindowId, m: &dyn TextMeasur
         let rect = Rect { x: inset, y: inset, w: g.page.width_pt - 2.0 * inset, h: g.page.height_pt - 2.0 * inset };
         last.overlay.push(Item::Rect { rect, fill: None, stroke: Some(fill::border_stroke(border)) });
     }
-    Ok(Scene { width: g.page.width_pt, height: g.page.height_pt, background: g.page.background, layers })
+    Scene { width: g.page.width_pt, height: g.page.height_pt, background: g.page.background, layers }
 }
 
 /// Smallest distance in points kept between any label or title and the page edge.
@@ -119,6 +196,23 @@ pub(crate) fn graph_geometry(
         }
         geoms = graph_geometry_once(project, g, pds, m);
     }
+    // Significance brackets: a label needs a fixed height in points, which is a number of data units only at the
+    // final scale of the axis. Convert it with the frame just laid out and resolve the axes again until the level
+    // step stops growing (the axis grows with the step, and so does the step).
+    for _ in 0..30 {
+        let mut grew = false;
+        for ((layer, d), geom) in g.layers.iter().zip(pds).zip(&geoms) {
+            let need = crate::brackets::required_step(layer, geom);
+            if need > d.bracket_step.get() * (1.0 + 1e-4) + 1e-12 {
+                d.bracket_step.set(need);
+                grew = true;
+            }
+        }
+        if !grew {
+            break;
+        }
+        geoms = graph_geometry_once(project, g, pds, m);
+    }
     geoms
 }
 
@@ -142,9 +236,49 @@ fn graph_geometry_once(project: &Project, g: &Graph, pds: &[LayerData], m: &dyn 
 ///   that the end bars are not cut; a linear Y axis over column plots reaches down to their base.
 /// - An X axis over a date or time column gets date tick labels (see [`data::date_axis`]).
 /// - An axis with a label column shows that column's cells at whole-number ticks.
-fn resolve_dim(project: &Project, axis: &Axis, dim: Dim, sources: &[&data::PlotData]) -> ResolvedAxis {
+pub(crate) fn resolve_dim(
+    project: &Project,
+    axis: &Axis,
+    dim: Dim,
+    sources: &[&data::PlotData],
+    (layer, bracket_step): (&sheaf_core::graph::Layer, f64),
+    fields: &[&crate::field::FieldGrid],
+) -> ResolvedAxis {
     let first = sources.first().copied();
     let mut range = data::axis_range(sources.iter().copied(), dim, axis.scale);
+    // The extent of a heat map or contour plot counts as data (T192).
+    for f in fields {
+        let (lo, hi) = f.extent(dim == Dim::X);
+        if lo.is_finite()
+            && hi.is_finite()
+            && (matches!(axis.scale, ScaleKind::Linear | ScaleKind::Discrete) || lo > 0.0)
+        {
+            range = Some(range.map_or((lo, hi), |(a, b)| (a.min(lo), b.max(hi))));
+        }
+    }
+    // An axis that shows only a heat map or contour plot takes the tick step nearest to a seventh
+    // of its range (Origin 2016 puts a tick every 1 on -3..3, every 0.5 on 0..4 and on 0..3).
+    let field_axis;
+    let axis = match range {
+        Some((lo, hi))
+            if sources.is_empty()
+                && !fields.is_empty()
+                && axis.major_step.is_none()
+                && axis.scale == sheaf_core::graph::ScaleKind::Linear
+                && hi > lo =>
+        {
+            field_axis = Axis { major_step: Some(crate::ticks::nearest_nice_step((hi - lo) / 7.0)), ..axis.clone() };
+            &field_axis
+        }
+        _ => axis,
+    };
+    // Significance brackets (T64) are above the data: the Y axis grows to hold them (a log axis in log space),
+    // unless its top is fixed, when they stand in a band above the frame.
+    if dim == Dim::Y
+        && let Some(top) = crate::brackets::needed_top(layer, sources, bracket_step)
+    {
+        range = range.map(|(lo, hi)| (lo, hi.max(top)));
+    }
     let boxes: Vec<&data::BoxStats> = sources.iter().filter_map(|pd| pd.boxed.as_ref()).collect();
     let ridges: Vec<&crate::ridgeline::RidgeData> = sources.iter().filter_map(|pd| pd.ridge.as_ref()).collect();
     let mut resolved = if dim == Dim::Y && !ridges.is_empty() && axis.scale == sheaf_core::graph::ScaleKind::Linear {
@@ -159,17 +293,40 @@ fn resolve_dim(project: &Project, axis: &Axis, dim: Dim, sources: &[&data::PlotD
         let names: Vec<String> = ridges.iter().map(|r| r.label.clone()).collect();
         crate::ticks::label_from_cells(&mut r, &names);
         r
+    } else if dim == Dim::X && sources.iter().any(|pd| pd.categories.is_some()) {
+        // Indexed data (T76): one category per level of the main group, at 1, 2, ...
+        let names = sources.iter().find_map(|pd| pd.categories.clone()).unwrap_or_default();
+        let mut r = crate::ticks::resolve_category(axis, Some((1.0, names.len() as f64)));
+        crate::ticks::label_from_cells(&mut r, &names);
+        r
+    } else if dim == Dim::X && sources.iter().any(|pd| pd.slot_label.is_some()) {
+        // Interval plot (T83): one category per plotted column, named by it.
+        let names: Vec<String> = sources.iter().filter_map(|pd| pd.slot_label.clone()).collect();
+        let mut r = crate::ticks::resolve_category(axis, Some((1.0, names.len() as f64)));
+        crate::ticks::label_from_cells(&mut r, &names);
+        r
     } else if dim == Dim::X && !boxes.is_empty() {
         // Box charts: one category per box, named by its column.
         let mut r = crate::ticks::resolve_category(axis, Some((1.0, boxes.len() as f64)));
         let names: Vec<String> = boxes.iter().map(|b| b.label.clone()).collect();
         crate::ticks::label_from_cells(&mut r, &names);
         r
+    } else if dim == Dim::X && sources.iter().any(|pd| pd.column_at.is_some()) {
+        // Column scatter: one category per plot, named by its column (0.5 .. n + 0.5).
+        let names: Vec<String> = sources.iter().filter_map(|pd| pd.column_at.as_ref().map(|c| c.1.clone())).collect();
+        let mut r = crate::ticks::resolve_category(axis, Some((1.0, names.len() as f64)));
+        crate::ticks::label_from_cells(&mut r, &names);
+        r
     } else if dim == Dim::X && data::is_category(project, axis, first) {
         crate::ticks::resolve_category(axis, range)
     } else {
-        let mut drawn = if dim == Dim::X { data::date_axis(axis, sources.iter().copied()) } else { None };
-        let linear = axis.scale == sheaf_core::graph::ScaleKind::Linear;
+        let discrete = axis.scale == ScaleKind::Discrete && layer.coords.is_cartesian();
+        let mut drawn = if dim == Dim::X {
+            data::date_axis(axis, sources.iter().copied().take(if discrete { 1 } else { sources.len() }))
+        } else {
+            None
+        };
+        let linear = matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete);
         let mut free = (true, true);
         let bars: Vec<&data::PlotData> = sources.iter().copied().filter(|pd| pd.bar.is_some()).collect();
         if linear && let (Some((lo, hi)), Some(pd)) = (range, bars.first()) {
@@ -249,12 +406,36 @@ fn resolve_dim(project: &Project, axis: &Axis, dim: Dim, sources: &[&data::PlotD
             range = Some((0.0, 100.0));
             free = (false, false);
         }
-        resolve_axis_edges(drawn.as_ref().unwrap_or(axis), range, free)
+        let drawn = drawn.as_ref().unwrap_or(axis);
+        if discrete && let Some(pd) = first {
+            let values = pd.rows().map(|row| match dim {
+                Dim::X => pd.x_at(row),
+                Dim::Y => pd.y_at(row),
+            });
+            crate::ticks::resolve_discrete(drawn, range, free, values)
+        } else {
+            resolve_axis_edges(drawn, range, free)
+        }
     };
     if let Some(column) = data::label_column(project, axis, dim, first) {
         crate::ticks::label_from_cells(&mut resolved, &data::cell_texts(column));
     }
     resolved
+}
+
+/// The smallest and largest Y of `plots` at an X from `x0` to `x1` (the row number for a plot without X), or
+/// `None` without any (T488).
+fn interval_y_extent(plots: &[data::PlotData], x0: f64, x1: f64) -> Option<(f64, f64)> {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in plots {
+        for (r, &y) in p.y.iter().enumerate() {
+            let x = p.x.as_ref().map_or((r + 1) as f64, |xs| xs.get(r).copied().unwrap_or(f64::NAN));
+            if y.is_finite() && x >= x0 && x <= x1 && p.filters.iter().all(|f| f.passes(r)) {
+                (lo, hi) = (lo.min(y), hi.max(y));
+            }
+        }
+    }
+    (hi >= lo).then_some(if hi > lo { (lo, hi) } else { (lo - 0.5, hi + 0.5) })
 }
 
 fn group_geometry(
@@ -268,16 +449,19 @@ fn group_geometry(
     let rl = &g.layers[root];
     // Does layer `i` use the root's scale on this axis?
     let shares = |i: usize, dim: Dim| {
-        i == root || g.valid_link(i).is_some_and(|l| (if dim == Dim::X { l.x } else { l.y }) == ScaleLink::Straight)
+        i == root || g.valid_link(i).is_some_and(|l| *(if dim == Dim::X { &l.x } else { &l.y }) == ScaleLink::Straight)
     };
     let shared = |dim: Dim, axis: &Axis| {
         let sources: Vec<&data::PlotData> =
             members.iter().filter(|&&i| shares(i, dim)).flat_map(|&i| pds[i].plots.iter()).collect();
-        resolve_dim(project, axis, dim, &sources)
+        let fields: Vec<&crate::field::FieldGrid> =
+            members.iter().filter(|&&i| shares(i, dim)).filter_map(|&i| pds[i].field.as_ref()).collect();
+        resolve_dim(project, axis, dim, &sources, (rl, pds[root].bracket_step.get()), &fields)
     };
     let own = |i: usize, dim: Dim, axis: &Axis| {
         let sources: Vec<&data::PlotData> = pds[i].plots.iter().collect();
-        resolve_dim(project, axis, dim, &sources)
+        let fields: Vec<&crate::field::FieldGrid> = pds[i].field.iter().collect();
+        resolve_dim(project, axis, dim, &sources, (&g.layers[i], pds[i].bracket_step.get()), &fields)
     };
     let spoke_axis = |i: usize, axis: &Axis| match g.layers[i].coords.polar() {
         Some(p) if p.radar => {
@@ -309,6 +493,16 @@ fn group_geometry(
     } else {
         (shared(Dim::X, &rl.x_axis), shared(Dim::Y, &rl.y_axis))
     };
+    let child_axis = |i: usize, dim: Dim, axis: &Axis| {
+        let limits = g.valid_link(i).and_then(|link| {
+            let scale_link = if dim == Dim::X { &link.x } else { &link.y };
+            scale_link.formula_limits(root_x.endpoints(), root_y.endpoints(), axis.scale)
+        });
+        match limits {
+            Some((from, to)) => own(i, dim, &Axis { min: Some(from), max: Some(to), reverse: false, ..axis.clone() }),
+            None => own(i, dim, axis),
+        }
+    };
     let axes: Vec<(ResolvedAxis, ResolvedAxis)> = members
         .iter()
         .map(|&i| {
@@ -321,9 +515,34 @@ fn group_geometry(
             } else if shares(i, Dim::X) {
                 root_x.clone()
             } else {
-                own(i, Dim::X, &l.x_axis)
+                child_axis(i, Dim::X, &l.x_axis)
             };
-            let y = if shares(i, Dim::Y) { root_y.clone() } else { own(i, Dim::Y, &l.y_axis) };
+            let y = if shares(i, Dim::Y) { root_y.clone() } else { child_axis(i, Dim::Y, &l.y_axis) };
+            // A zoom layer (T112) shows the extent of the root's region rectangle.
+            if i != root
+                && let Some(r) = l.zoom.and_then(|k| rl.shapes.get(k))
+            {
+                let span = |a: &ResolvedAxis, u1: f64, u2: f64| {
+                    let (v1, v2) = (a.from_unit(u1), a.from_unit(u2));
+                    (v1.min(v2), v1.max(v2))
+                };
+                let (x0, x1) = span(&root_x, r.x1, r.x2);
+                // Frame fractions run down from the top; axis units run up from the bottom.
+                let (mut y0, mut y1) = span(&root_y, 1.0 - r.y1, 1.0 - r.y2);
+                // T488: a Time Series Explorer with Rescale Y fits the detail's Y axis to the interval's data
+                if g.explorer.is_some_and(|e| e.rescale_y)
+                    && let Some((lo, hi)) = interval_y_extent(&pds[i].plots, x0, x1)
+                {
+                    let (a, b, _) = sheaf_core::autorange::linear_range(lo, hi, l.y_axis.rescale_margin_pct);
+                    if b > a && a.is_finite() && b.is_finite() {
+                        (y0, y1) = (a, b);
+                    }
+                }
+                if x1 > x0 && y1 > y0 && [x0, x1, y0, y1].iter().all(|v| v.is_finite()) {
+                    let fixed = |a: &Axis, lo: f64, hi: f64| Axis { min: Some(lo), max: Some(hi), ..a.clone() };
+                    return (own(i, Dim::X, &fixed(&l.x_axis, x0, x1)), own(i, Dim::Y, &fixed(&l.y_axis, y0, y1)));
+                }
+            }
             (x, y)
         })
         .collect();
@@ -375,7 +594,7 @@ fn group_geometry(
             crate::parallel::label_edges(&mut edges, &g.layers[i], &pds[i].plots, f, m);
             continue;
         }
-        label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some());
+        label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some(), &pds[i].plots);
     }
     // A linked X:Y ratio is not given up to keep the labels on the page.
     let fitted = if linked_height.is_some() { bounds } else { fit_on_page(bounds, &edges, &g.page) };
@@ -432,6 +651,26 @@ impl LabelEdges {
         LabelEdges { left: f64::INFINITY, right: f64::NEG_INFINITY, top: f64::INFINITY, bottom: f64::NEG_INFINITY };
 }
 
+/// Lay out the labels and title on the facing side using the shared data scale.
+fn paired_axis<'a>(axis: &Axis, resolved: &'a ResolvedAxis) -> Option<(Axis, Cow<'a, ResolvedAxis>)> {
+    let show_title = axis.opposite_title_visible();
+    let show_labels = axis.opposite_labels_visible();
+    let visible_edge = (axis.show_opposite || axis.opposite_ticks_shown())
+        && (axis.opposite_offset_pct.is_some() || !axis.opposite_style.is_default());
+    if axis.side == AxisSide::Hidden || !(visible_edge || show_title || show_labels) {
+        return None;
+    }
+    let mut other = axis.clone();
+    other.side = if axis.side == AxisSide::Opposite { AxisSide::Normal } else { AxisSide::Opposite };
+    other.offset_pct = axis.opposite_offset_pct.unwrap_or_default();
+    other.rug = axis.rug_opposite.clone();
+    other.show_title = show_title;
+    other.show_tick_labels = show_labels;
+    [other.major_tick, other.minor_tick] = axis.opposite_tick_directions();
+    let labels = if show_labels { crate::ticks::opposite_labels(axis, resolved) } else { Cow::Borrowed(resolved) };
+    Some((other, labels))
+}
+
 /// Widens `e` by the tick labels and titles of one layer laid out at frame `f`.
 ///
 /// `waterfall` is true for a layer drawn as a waterfall, which draws no ticks on the opposite edges, so
@@ -444,6 +683,7 @@ fn label_edges(
     y: &ResolvedAxis,
     m: &dyn TextMeasurer,
     waterfall: bool,
+    pds: &[PlotData],
 ) {
     let mut scratch = Vec::new();
     let (xa, ya) = (&layer.x_axis, &layer.y_axis);
@@ -467,19 +707,25 @@ fn label_edges(
         e.bottom = e.bottom.max(b);
         return;
     }
-    let x_size = xa.title_font.size_pt;
-    match xa.side {
-        AxisSide::Normal => {
-            let below = draw_x_labels(&mut scratch, xa, x, f, &xa.tick_font, m);
-            let edge = if xa.show_title { below + 0.6 * x_size + (ASCENT + DESCENT) * x_size } else { below };
-            e.bottom = e.bottom.max(edge);
+    let pairs = !waterfall && layer.coords.is_cartesian();
+    let x_pair = (pairs && layer.display.show_x_axes).then(|| paired_axis(xa, x)).flatten();
+    for (axis, labels) in std::iter::once((xa, x)).chain(x_pair.as_ref().map(|(a, r)| (a, r.as_ref()))) {
+        if axis.side == AxisSide::Hidden {
+            continue;
         }
-        AxisSide::Opposite => {
-            let above = draw_x_labels(&mut scratch, xa, x, f, &xa.tick_font, m);
-            let edge = if xa.show_title { above - 0.6 * x_size - (ASCENT + DESCENT) * x_size } else { above };
-            e.top = e.top.min(edge);
+        let edge = draw_x_labels(&mut scratch, axis, labels, f, &axis.tick_font, m);
+        let size = if axis.show_title { axis.title_font.size_pt } else { 0.0 };
+        if axis.side == AxisSide::Opposite {
+            e.top = e.top.min(edge - 0.6 * size - (ASCENT + DESCENT) * size);
+        } else {
+            e.bottom = e.bottom.max(edge + 0.6 * size + (ASCENT + DESCENT) * size);
         }
-        AxisSide::Hidden => {}
+    }
+    // The band of significance brackets over the frame (or over the labels and title of a top X axis).
+    if layer.display.show_data
+        && let Some(h) = crate::brackets::band_height_pt(layer)
+    {
+        e.top = e.top.min(band_base(layer, x, f, m) - h);
     }
     let across = crate::rug::opposite_reach(xa, f, !waterfall);
     if across > 0.0 {
@@ -496,19 +742,25 @@ fn label_edges(
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind == PlotKind::Sunburst) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
     }
-    let y_size = ya.title_font.size_pt;
-    match ya.side {
-        AxisSide::Normal => {
-            let left = draw_y_labels(&mut scratch, ya, y, f, &ya.tick_font, m);
-            let edge = if ya.show_title { left - 0.6 * y_size - (ASCENT + DESCENT) * y_size } else { left };
-            e.left = e.left.min(edge);
+    // The colour scales and bubble scales of the layer, side by side beside the frame.
+    if layer.display.show_data && layer.coords.polar().is_none() && layer.coords.ternary().is_none() {
+        let room = crate::layer_scale::reserve(layer, pds);
+        if room > 0.0 {
+            e.right = e.right.max(f.x + f.w + room);
         }
-        AxisSide::Opposite => {
-            let right = draw_y_labels(&mut scratch, ya, y, f, &ya.tick_font, m);
-            let edge = if ya.show_title { right + 0.6 * y_size + (ASCENT + DESCENT) * y_size } else { right };
-            e.right = e.right.max(edge);
+    }
+    let y_pair = (pairs && layer.display.show_y_axes).then(|| paired_axis(ya, y)).flatten();
+    for (axis, labels) in std::iter::once((ya, y)).chain(y_pair.as_ref().map(|(a, r)| (a, r.as_ref()))) {
+        if axis.side == AxisSide::Hidden {
+            continue;
         }
-        AxisSide::Hidden => {}
+        let edge = draw_y_labels(&mut scratch, axis, labels, f, &axis.tick_font, m);
+        let size = if axis.show_title { axis.title_font.size_pt } else { 0.0 };
+        if axis.side == AxisSide::Opposite {
+            e.right = e.right.max(edge + 0.6 * size + (ASCENT + DESCENT) * size);
+        } else {
+            e.left = e.left.min(edge - 0.6 * size - (ASCENT + DESCENT) * size);
+        }
     }
     let across = crate::rug::opposite_reach(ya, f, !waterfall);
     if across > 0.0 {
@@ -517,6 +769,27 @@ fn label_edges(
             _ => e.left = e.left.min(f.x - across),
         }
     }
+}
+
+/// The page Y a band of significance brackets starts at: the top of the frame, or, with the X axis on the top, the
+/// outer edge of its tick labels and title.
+fn band_base(layer: &Layer, x: &ResolvedAxis, f: Rect, m: &dyn TextMeasurer) -> f64 {
+    let xa = &layer.x_axis;
+    let top;
+    let (xa, labels) = if xa.side == AxisSide::Opposite {
+        (xa, x)
+    } else if layer.display.show_x_axes
+        && let Some(pair) = paired_axis(xa, x)
+    {
+        top = pair;
+        (&top.0, top.1.as_ref())
+    } else {
+        return f.y;
+    };
+    let above = draw_x_labels(&mut Vec::new(), xa, labels, f, &xa.tick_font, m);
+    let size = xa.title_font.size_pt;
+    let edge = if xa.show_title { above - 0.6 * size - (ASCENT + DESCENT) * size } else { above };
+    edge.min(f.y)
 }
 
 /// The smallest rectangle that holds `b` and `f`; `b` itself when `f` lies inside it (so that a
@@ -586,7 +859,7 @@ fn title_places(
     let axis = |i: usize| if dim == Dim::X { &g.layers[i].x_axis } else { &g.layers[i].y_axis };
     let title = |i: usize| {
         let a = axis(i);
-        a.title.clone().unwrap_or_else(|| first_title(project, a, &pds[i].plots, dim == Dim::Y))
+        resolved_title(project, a, &pds[i].plots, dim == Dim::Y)
     };
     // Along the axis: start and length of a frame; across it: start and length.
     let along = |f: Rect| if dim == Dim::X { (f.x, f.w) } else { (f.y, f.h) };
@@ -646,16 +919,35 @@ fn title_places(
     out
 }
 
+fn layer_border_frame(layer: &Layer, frame: Rect) -> Rect {
+    let relative = layer.border.relative_frame();
+    Rect {
+        x: frame.x + relative.left * frame.w,
+        y: frame.y + relative.top * frame.h,
+        w: relative.width * frame.w,
+        h: relative.height * frame.h,
+    }
+}
+
+fn draw_layer_background(out: &mut Vec<Item>, layer: &Layer, frame: Rect, border_frame: Rect) {
+    if let Some(color) = layer.border.fill {
+        out.push(Item::Rect { rect: border_frame, fill: Some(color), stroke: None });
+    }
+    fill::draw_background(out, layer.background, &layer.background_style, frame);
+}
+
 fn layer_scene(
     project: &Project,
     g: &Graph,
     index: usize,
     geom: &LayerGeometry,
-    pds: &[PlotData],
+    layer_data: &LayerData,
     (x_title, y_title): (TitlePlace, TitlePlace),
     first_label_line: usize,
+    bracket_step: f64,
     m: &dyn TextMeasurer,
 ) -> LayerScene {
+    let pds: &[PlotData] = &layer_data.plots;
     let layer = &g.layers[index];
     let mut scene = LayerScene {
         clip: geom.clip,
@@ -663,10 +955,20 @@ fn layer_scene(
         plots: Vec::new(),
         overlay: Vec::new(),
         underlay_len: 0,
+        data_on_top: false,
         objects: Vec::new(),
     };
-    // The layer's Background colour fills the frame behind the grid and the data.
-    fill::draw_background(&mut scene.grid, layer.background, &layer.background_style, geom.frame);
+    if layer.display.hidden {
+        // Keep scene indices and the resolved geometry of linked layers stable, but expose no
+        // drawing or pickable frame. A zero-sized clip is valid in each export backend.
+        scene.clip = Rect { x: geom.clip.x, y: geom.clip.y, w: 0.0, h: 0.0 };
+        return scene;
+    }
+    let border = layer.border;
+    let border_frame = layer_border_frame(layer, geom.frame);
+    if g.page.style.layer_drawing_order == LayerDrawingOrder::LayerByLayer {
+        draw_layer_background(&mut scene.grid, layer, geom.frame, border_frame);
+    }
     let background_items = scene.grid.len();
     let plot_index = |pd: &PlotData| layer.plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(0);
     let waterfall = stack::waterfall(g, index);
@@ -684,13 +986,41 @@ fn layer_scene(
             polar::draw_grid(&mut scene.grid, layer, geom);
         } else if geom.ternary.is_some() {
             ternary::draw_grid(&mut scene.grid, layer, geom);
+        } else if layer.coords.smith().is_some() {
+            crate::smith::draw_grid(&mut scene.grid, layer, geom);
+        } else if let Some(c) = layer.coords.space3d() {
+            crate::space3d::draw_box(&mut scene.grid, &mut scene.overlay, project, layer, geom, c, m);
         } else {
             draw_grid(&mut scene.grid, layer, geom);
         }
         (&layer.x_axis, &layer.y_axis)
     };
+    // A field that has labels gives its axes the titles of the matrix when they have none (T192).
+    let (field_x, field_y);
+    let (xa, ya) = match &layer_data.field {
+        Some(f) => {
+            let titled = |a: &Axis, label: &str| {
+                if a.title.is_none() && !label.is_empty() {
+                    Axis { title: Some(label.to_string()), ..a.clone() }
+                } else {
+                    a.clone()
+                }
+            };
+            field_x = titled(xa, &f.x_label);
+            field_y = titled(ya, &f.y_label);
+            (&field_x, &field_y)
+        }
+        None => (xa, ya),
+    };
+    if let (Some(grid), Some(field)) = (&layer_data.field, &layer.field)
+        && layer.display.show_data
+    {
+        let env = crate::field::Env { page: &g.page, measurer: m };
+        crate::field::draw(&mut scene.plots, &mut scene.overlay, field, grid, geom, &env);
+    }
     // Display tab: Show Elements Data off draws no plot.
     let drawn: &[PlotData] = if layer.display.show_data { pds } else { &[] };
+    let label_plot_color = |slot| layer.plots.get(slot).map(crate::rug::plot_color);
     crate::hexbin::share_max(drawn, geom);
     match waterfall {
         None => {
@@ -713,7 +1043,7 @@ fn layer_scene(
                     n => Some(&drawn[(k + 1) % n]),
                 };
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, geom, next, m);
+                draw_plot(&mut scene.plots, pd, geom, next, m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -726,7 +1056,7 @@ fn layer_scene(
                 moved.frame.x += k * sx * geom.frame.w;
                 moved.frame.y -= k * sy * geom.frame.h;
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, &moved, None, m);
+                draw_plot(&mut scene.plots, pd, &moved, None, m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -748,7 +1078,13 @@ fn layer_scene(
     let objects = &mut scene.objects;
     let out = &mut scene.overlay;
     let f = geom.frame;
+    if let Some(color) = border.outline {
+        out.push(Item::Rect { rect: border_frame, fill: None, stroke: Some(Stroke::solid(color, 0.75)) });
+    }
     fill::draw_border(out, &layer.background_style, f);
+    if layer.coords.is_cartesian() && layer.display.show_frame {
+        out.push(Item::Rect { rect: f, fill: None, stroke: Some(Stroke::solid(Color::BLACK, 0.5)) });
+    }
     // Display tab: X Axes or Y Axes off draws nothing of that axis (line, ticks, labels, title).
     let (hidden_x, hidden_y);
     let hide = |a: &Axis| Axis { side: AxisSide::Hidden, show_opposite: false, opposite_ticks: false, ..a.clone() };
@@ -785,6 +1121,7 @@ fn layer_scene(
         }
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
+            scene.data_on_top = true;
         }
         draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
         return scene;
@@ -795,6 +1132,7 @@ fn layer_scene(
         rec(objects, out, start, ObjectKind::XAxis, &[]);
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
+            scene.data_on_top = true;
         }
         draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
         return scene;
@@ -808,62 +1146,120 @@ fn layer_scene(
         rec(objects, out, start, ObjectKind::YAxis, &[]);
         if layer.display.data_on_top {
             scene.underlay_len = out.len();
+            scene.data_on_top = true;
         }
         draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
         return scene;
     }
+    // Axis Position "At Position =" (T243): the line where the other axis has that value, drawn as an
+    // inward offset from the axis' edge (line, ticks, labels and title move together).
+    let (at_x, at_y);
+    let xa = match crate::axis_offset::at_position_pct(xa, &geom.y) {
+        Some(pct) => {
+            at_x = Axis { offset_pct: pct, ..xa.clone() };
+            &at_x
+        }
+        None => xa,
+    };
+    let ya = match crate::axis_offset::at_position_pct(ya, &geom.x) {
+        Some(pct) => {
+            at_y = Axis { offset_pct: pct, ..ya.clone() };
+            &at_y
+        }
+        None => ya,
+    };
     // The edge each axis line is drawn on, as a box of no height or width.
-    let x_line = Rect { y: if xa.side == AxisSide::Opposite { f.y } else { f.y + f.h }, h: 0.0, ..f };
-    let y_line = Rect { x: if ya.side == AxisSide::Opposite { f.x + f.w } else { f.x }, w: 0.0, ..f };
+    let x_line = Rect { y: crate::axis_offset::x_line_y(xa, f), h: 0.0, ..f };
+    let y_line = Rect { x: crate::axis_offset::y_line_x(ya, f), w: 0.0, ..f };
+    let paint_pairs = waterfall.is_none() && layer.coords.is_cartesian();
+    let x_pair = paint_pairs.then(|| paired_axis(xa, &geom.x)).flatten();
+    let y_pair = paint_pairs.then(|| paired_axis(ya, &geom.y)).flatten();
+    let x_lines = [x_line, Rect { y: crate::axis_offset::opposite_line(xa, f, true).0, ..x_line }];
+    let y_lines = [y_line, Rect { x: crate::axis_offset::opposite_line(ya, f, false).0, ..y_line }];
     let spans = |r: &ResolvedAxis| r.gaps.iter().map(|g| g.span(r.reversed)).collect::<Vec<_>>();
     let gaps = (spans(&geom.x), spans(&geom.y));
     draw_axis_lines(out, xa, ya, f, xp.line, yp.line, &gaps);
     draw_additional_lines(out, xa, ya, geom, xp.line, yp.line);
     let start = out.len();
     draw_ticks(out, xa, &geom.x, f, true, xp.line);
+    draw_axis_arrows(out, xa, f, true, xp.line);
     if xa.side != AxisSide::Hidden {
-        rec(objects, out, start, ObjectKind::XAxis, &[x_line]);
+        rec(objects, out, start, ObjectKind::XAxis, &x_lines[..1 + usize::from(x_pair.is_some() && xa.show_opposite)]);
     }
     let start = out.len();
     draw_ticks(out, ya, &geom.y, f, false, yp.line);
+    draw_axis_arrows(out, ya, f, false, yp.line);
     if ya.side != AxisSide::Hidden {
-        rec(objects, out, start, ObjectKind::YAxis, &[y_line]);
+        rec(objects, out, start, ObjectKind::YAxis, &y_lines[..1 + usize::from(y_pair.is_some() && ya.show_opposite)]);
     }
     crate::rug::draw(out, layer, xa, ya, geom, pds, xp.line, yp.line);
     let start = out.len();
     let x_edge = (xa.side != AxisSide::Hidden).then(|| draw_x_labels(out, xa, &geom.x, f, &xp.labels, m));
+    let x_pair_edge = x_pair.as_ref().map(|(axis, labels)| draw_x_labels(out, axis, labels, f, &xp.labels, m));
     rec(objects, out, start, ObjectKind::XAxis, &[]);
     let start = out.len();
     let y_edge = (ya.side != AxisSide::Hidden).then(|| draw_y_labels(out, ya, &geom.y, f, &yp.labels, m));
+    let y_pair_edge = y_pair.as_ref().map(|(axis, labels)| draw_y_labels(out, axis, labels, f, &yp.labels, m));
     rec(objects, out, start, ObjectKind::YAxis, &[]);
+    let plot_color = |slot| layer.plots.get(slot).map(crate::rug::plot_color);
+    let place_title = |out: &mut Vec<Item>, title: &str, font: &Font, pos, angle| {
+        let segments = crate::markup::plot_segments(title, &|name| m.expand_inline_family(name), &plot_color);
+        text::place_segments(out, m, &segments, font, font.size_pt, pos, Anchor::Middle, angle);
+    };
     let start = out.len();
-    if let Some(edge) = x_edge {
+    if x_edge.is_some() && xa.offset_pct < 0.0 && xa.offset_pct.is_finite() && x_title == TitlePlace::Own {
+        draw_x_title_inward(out, project, xa, f, pds, crate::axis_offset::x_line_y(xa, f), &xp.title, &place_title);
+    } else if let Some(edge) = x_edge {
         match x_title {
-            TitlePlace::Own => draw_x_title(out, project, xa, f, pds, edge, &xp.title, m),
+            TitlePlace::Own => draw_x_title(out, project, xa, f, pds, edge, &xp.title, &place_title),
             TitlePlace::Shared => {}
             TitlePlace::Span { from, to, edge } => {
-                draw_x_title(out, project, xa, Rect { x: from, w: to - from, ..f }, pds, edge, &xp.title, m)
+                draw_x_title(out, project, xa, Rect { x: from, w: to - from, ..f }, pds, edge, &xp.title, &place_title)
             }
         }
     }
     rec(objects, out, start, ObjectKind::XTitle, &[]);
+    if let Some(((axis, _), edge)) = x_pair.as_ref().zip(x_pair_edge) {
+        let start = out.len();
+        draw_x_title(out, project, axis, f, pds, edge, &xp.title, &place_title);
+        rec(objects, out, start, ObjectKind::XTitle, &[]);
+    }
     let start = out.len();
-    if let Some(edge) = y_edge {
+    if y_edge.is_some() && ya.offset_pct < 0.0 && ya.offset_pct.is_finite() && y_title == TitlePlace::Own {
+        draw_y_title_inward(out, project, ya, f, pds, crate::axis_offset::y_line_x(ya, f), &yp.title, &place_title);
+    } else if let Some(edge) = y_edge {
         match y_title {
-            TitlePlace::Own => draw_y_title(out, project, ya, f, pds, edge, &yp.title, m),
+            TitlePlace::Own => draw_y_title(out, project, ya, f, pds, edge, &yp.title, &place_title),
             TitlePlace::Shared => {}
             TitlePlace::Span { from, to, edge } => {
-                draw_y_title(out, project, ya, Rect { y: from, h: to - from, ..f }, pds, edge, &yp.title, m)
+                draw_y_title(out, project, ya, Rect { y: from, h: to - from, ..f }, pds, edge, &yp.title, &place_title)
             }
         }
     }
     rec(objects, out, start, ObjectKind::YTitle, &[]);
+    if let Some(((axis, _), edge)) = y_pair.as_ref().zip(y_pair_edge) {
+        let start = out.len();
+        draw_y_title(out, project, axis, f, pds, edge, &yp.title, &place_title);
+        rec(objects, out, start, ObjectKind::YTitle, &[]);
+    }
     if layer.display.data_on_top {
         scene.underlay_len = out.len();
+        scene.data_on_top = true;
     }
     if layer.display.show_data {
         crate::hexbin::draw_scale(out, layer, pds, geom, m);
         crate::sunburst::draw_scale(out, layer, pds, geom, m);
+        stack::draw_scale(out, layer, pds, geom, m);
+    }
+    if waterfall.is_none() && layer.display.show_data {
+        crate::slope::draw(out, objects, project, layer, index, pds, geom, m);
+        crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
+    }
+    if layer.display.show_data {
+        crate::layer_scale::draw(out, objects, project, layer, index, pds, geom, m);
+    }
+    if waterfall.is_none() {
+        crate::straight_line::draw(out, objects, project, layer, index, geom, m);
     }
     draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
     scene
@@ -881,28 +1277,141 @@ fn draw_legend_and_labels(
     m: &dyn TextMeasurer,
 ) {
     let layer = &g.layers[index];
+    // View > Show > Labels off (T177): no legend, free labels or drawn objects.
+    if !layer.display.show_labels {
+        return;
+    }
+    let label_plot_color = |slot| layer.plots.get(slot).map(crate::rug::plot_color);
     let rec = |objects: &mut Vec<SceneObject>, out: &Vec<Item>, start: usize, kind: ObjectKind, extra: &[Rect]| {
         hit::record(objects, out, start, kind, index, ItemList::Overlay, extra, m)
     };
-    if layer.legend.scope == LegendScope::Layer {
-        let entries: Vec<&PlotData> = pds.iter().collect();
-        let start = out.len();
-        let ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
-        draw_legend(out, project, &layer.legend, f, &entries, &ids, &edge_ticks(g, index), m);
-        rec(objects, out, start, ObjectKind::Legend, &[]);
+    // The legend is under the free labels and drawn objects, or over them after Bring to the front (T152).
+    let legend = |objects: &mut Vec<SceneObject>, out: &mut Vec<Item>| {
+        if layer.legend.scope == LegendScope::Layer {
+            let entries: Vec<&PlotData> = pds.iter().collect();
+            let start = out.len();
+            let ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
+            draw_legend(
+                out,
+                project,
+                &layer.legend,
+                f,
+                &entries,
+                &ids,
+                &edge_ticks(g, index),
+                m,
+                (index, &layer.plots),
+            );
+            rec(objects, out, start, ObjectKind::Legend, &[]);
+        }
+    };
+    if !layer.legend.on_top {
+        legend(objects, out);
     }
     for (k, label) in layer.labels.iter().enumerate() {
         let start = out.len();
+        if label.table {
+            // Graph > New Table (T136): the whole grid is the object, not only its lines and text.
+            let r = crate::table::draw_table(out, m, label, f);
+            rec(objects, out, start, ObjectKind::Label(k), &[r]);
+            continue;
+        }
         let size = label.font.size_pt;
+        // A label that names plots with \l(n) or %(n), as Origin's text objects may (a pasted copy of
+        // the legend, T178): drawn with the legend's line layout and the layer's plots, without the
+        // legend's frame or fill, the top of its first row at the anchor's text middle. Turned labels
+        // keep the plain text path.
+        if label.rotation_deg == 0.0 && !pds.is_empty() && f.h > 0.0 && legend::has_plot_refs(&label.text) {
+            let lg = Legend {
+                visible: true,
+                position: LegendPosition::ManualTopLeft { x: label.x, y: label.y - 0.5 * size / f.h },
+                font: label.font.clone(),
+                text_color_follows_plot: false,
+                frame: false,
+                background: None,
+                columns: 1,
+                stock_multi_y: false,
+                text: Some(label.text.clone()),
+                ..layer.legend.clone()
+            };
+            let entries: Vec<&PlotData> = pds.iter().collect();
+            let ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
+            draw_legend(out, project, &lg, f, &entries, &ids, &edge_ticks(g, index), m, (index, &layer.plots));
+            rec(objects, out, start, ObjectKind::Label(k), &[]);
+            continue;
+        }
         let anchor = (f.x + label.x * f.w, f.y + label.y * f.h);
         // The anchor is the vertical middle of the text's first character.
         let (sin, cos) = label.rotation_deg.to_radians().sin_cos();
         let dy = (ASCENT - DESCENT) / 2.0 * size;
         let pos = (anchor.0 + dy * sin, anchor.1 + dy * cos);
-        text::place(out, m, &label.text, &label.font, size, pos, Anchor::Start, label.rotation_deg);
+        text::place_label(out, m, &label.text, &label.font, pos, label.rotation_deg, &label_plot_color);
         rec(objects, out, start, ObjectKind::Label(k), &[]);
     }
     crate::shapes::draw_shapes(out, objects, layer, index, f, m);
+    if layer.legend.on_top {
+        legend(objects, out);
+    }
+}
+
+/// Moves items of kind `kind` of model layer `model` to the end of `scene`'s overlay, over everything else of
+/// the layer, keeping every object's item range right (T153).
+fn move_to_top(scene: &mut LayerScene, kind: ObjectKind, model: usize) {
+    for at in 0..scene.objects.len() {
+        let object = &scene.objects[at];
+        if object.kind != kind || object.layer != model || object.list != ItemList::Overlay || object.items.is_empty() {
+            continue;
+        }
+        let range = object.items.clone();
+        let n = range.len();
+        let items: Vec<Item> = scene.overlay.drain(range.clone()).collect();
+        if range.end <= scene.underlay_len {
+            scene.underlay_len -= n;
+        }
+        let to = scene.overlay.len();
+        scene.overlay.extend(items);
+        for (i, o) in scene.objects.iter_mut().enumerate() {
+            if o.list != ItemList::Overlay {
+                continue;
+            }
+            if i == at {
+                o.items = to..to + n;
+            } else if o.items.start >= range.end {
+                o.items = o.items.start - n..o.items.end - n;
+            }
+        }
+    }
+}
+
+/// Moves the legend of model layer `model` into the part of `scene`'s overlay drawn before the data
+/// (Push to back of data, T152), keeping every object's item range right.
+fn legend_behind_data(scene: &mut LayerScene, model: usize) {
+    let Some(at) = scene
+        .objects
+        .iter()
+        .position(|o| o.kind == ObjectKind::Legend && o.layer == model && o.list == ItemList::Overlay)
+    else {
+        return;
+    };
+    let range = scene.objects[at].items.clone();
+    let to = scene.underlay_len;
+    if range.start < to || range.is_empty() {
+        return;
+    }
+    let n = range.len();
+    let items: Vec<Item> = scene.overlay.drain(range.clone()).collect();
+    scene.overlay.splice(to..to, items);
+    scene.underlay_len += n;
+    for (i, o) in scene.objects.iter_mut().enumerate() {
+        if o.list != ItemList::Overlay {
+            continue;
+        }
+        if i == at {
+            o.items = to..to + n;
+        } else if o.items.start >= to && o.items.start < range.start {
+            o.items = o.items.start + n..o.items.end + n;
+        }
+    }
 }
 
 // ----- axis colors ---------------------------------------------------------------------------
@@ -910,7 +1419,7 @@ fn draw_legend_and_labels(
 /// The color of the first drawable plot of a layer: its line color, or the symbol (fill) color
 /// for scatter and column plots, which have no line of their own to show.
 fn plot_color(pds: &[PlotData]) -> Option<Color> {
-    pds.first().map(crate::rug::plot_color)
+    pds.first().map(|pd| crate::rug::plot_color(pd.plot))
 }
 
 /// The colors an axis is drawn in: its own, or that of the layer's first plot when the axis
@@ -982,6 +1491,50 @@ const BREAK_MARK_PT: f64 = 8.0;
 
 /// Draws the axis lines of a layer: each shown axis on its own edge and, with `show_opposite`,
 /// on the edge across. `xc` and `yc` are the axes' line colors.
+/// Length and half width in points of the arrowhead of an axis line `width` points thick (T245): 5 and
+/// 1.75 times the width, at least 6 and 2 points. Sheaf's own sizes; Origin's are not measured.
+pub(crate) fn arrow_size(width: f64) -> (f64, f64) {
+    let w = if width.is_finite() { width.max(0.0) } else { 0.0 };
+    ((5.0 * w).max(6.0), (1.75 * w).max(2.0))
+}
+
+/// Arrow at Begin / Arrow at End (T245): a filled arrowhead whose base sits on the chosen end of the
+/// axis line (left or bottom is the beginning, right or top the end, as the page shows them) and whose
+/// tip points outward, in the line's colour.
+fn draw_axis_arrows(out: &mut Vec<Item>, axis: &Axis, f: Rect, horizontal: bool, color: Color) {
+    if axis.side == AxisSide::Hidden || !(axis.arrow_begin || axis.arrow_end) {
+        return;
+    }
+    let (len, half) = arrow_size(axis.line_width_pt);
+    let head = |out: &mut Vec<Item>, base: (f64, f64), dir: (f64, f64)| {
+        let tip = (base.0 + dir.0 * len, base.1 + dir.1 * len);
+        let n = (-dir.1 * half, dir.0 * half);
+        let mut d = String::new();
+        move_to(&mut d, tip.0, tip.1);
+        line_to(&mut d, base.0 + n.0, base.1 + n.1);
+        line_to(&mut d, base.0 - n.0, base.1 - n.1);
+        d.push('Z');
+        out.push(Item::Path { d, fill: Some(color), stroke: None });
+    };
+    if horizontal {
+        let y = crate::axis_offset::x_line_y(axis, f);
+        if axis.arrow_begin {
+            head(out, (f.x, y), (-1.0, 0.0));
+        }
+        if axis.arrow_end {
+            head(out, (f.x + f.w, y), (1.0, 0.0));
+        }
+    } else {
+        let x = crate::axis_offset::y_line_x(axis, f);
+        if axis.arrow_begin {
+            head(out, (x, f.y + f.h), (0.0, 1.0));
+        }
+        if axis.arrow_end {
+            head(out, (x, f.y), (0.0, -1.0));
+        }
+    }
+}
+
 fn draw_axis_lines(
     out: &mut Vec<Item>,
     xa: &Axis,
@@ -994,7 +1547,21 @@ fn draw_axis_lines(
     let (l, r, t, b) = (f.x, f.x + f.w, f.y, f.y + f.h);
     let shown = |a: &Axis| a.side != AxisSide::Hidden;
     let same = xa.line_width_pt == ya.line_width_pt && xc == yc;
-    if shown(xa) && shown(ya) && xa.show_opposite && ya.show_opposite && same && gaps.0.is_empty() && gaps.1.is_empty()
+    let y_main_x = crate::axis_offset::y_line_x(ya, f);
+    let x_other = crate::axis_offset::opposite_line(xa, f, true).0;
+    let y_other = crate::axis_offset::opposite_line(ya, f, false).0;
+    let displaced = y_main_x != if ya.side == AxisSide::Opposite { r } else { l }
+        || crate::axis_offset::x_line_y(xa, f) != if xa.side == AxisSide::Opposite { t } else { b }
+        || x_other != if xa.side == AxisSide::Opposite { b } else { t }
+        || y_other != if ya.side == AxisSide::Opposite { l } else { r };
+    if shown(xa)
+        && shown(ya)
+        && xa.show_opposite
+        && ya.show_opposite
+        && same
+        && gaps.0.is_empty()
+        && gaps.1.is_empty()
+        && !displaced
     {
         // All four edges in one stroke, so that the corners join cleanly.
         let mut d = String::new();
@@ -1051,8 +1618,8 @@ fn draw_axis_lines(
     let gap_y: Vec<(f64, f64)> = gaps.1.iter().map(|&(lo, hi)| (1.0 - hi, 1.0 - lo)).collect();
     let gap_x = &gaps.0;
     // The edge each axis is drawn on, and the edge across from it.
-    let (x_main, x_other) = if xa.side == AxisSide::Opposite { (t, b) } else { (b, t) };
-    let (y_main, y_other) = if ya.side == AxisSide::Opposite { (r, l) } else { (l, r) };
+    let x_main = crate::axis_offset::x_line_y(xa, f);
+    let y_main = y_main_x;
     if shown(xa) {
         line(out, (l, x_main), (r, x_main), xa, xc, gap_x);
     }
@@ -1064,6 +1631,16 @@ fn draw_axis_lines(
     }
     if shown(ya) && ya.show_opposite {
         line(out, (y_other, t), (y_other, b), ya, yc, &gap_y);
+    }
+    // An axis moved into the frame (Scatter Central) leaves its own edge bare; with the box shown, that
+    // edge is drawn as part of the frame.
+    let x_home = if xa.side == AxisSide::Opposite { t } else { b };
+    if shown(xa) && xa.show_opposite && xa.opposite_offset_pct.is_none() && xa.offset_pct < 0.0 && x_main != x_home {
+        line(out, (l, x_home), (r, x_home), xa, xc, gap_x);
+    }
+    let y_home = if ya.side == AxisSide::Opposite { r } else { l };
+    if shown(ya) && ya.show_opposite && ya.opposite_offset_pct.is_none() && ya.offset_pct < 0.0 && y_main != y_home {
+        line(out, (y_home, t), (y_home, b), ya, yc, &gap_y);
     }
 }
 
@@ -1128,19 +1705,22 @@ pub(crate) fn outward_extent(axis: &Axis) -> f64 {
 /// Draws the ticks of one axis on its own edge and, with `opposite_ticks`, on the edge across
 /// (mirrored, so an `In` tick still points into the frame). `horizontal` is true for X.
 fn draw_ticks(out: &mut Vec<Item>, axis: &Axis, resolved: &ResolvedAxis, f: Rect, horizontal: bool, color: Color) {
+    let other = crate::axis_offset::opposite_line(axis, f, horizontal);
+    let f =
+        if horizontal { crate::axis_offset::x_axis_frame(axis, f) } else { crate::axis_offset::y_axis_frame(axis, f) };
     // (position of the edge, +1 when "into the frame" is the positive page direction).
-    let (main, other) = match (horizontal, axis.side) {
+    let main = match (horizontal, axis.side) {
         (_, AxisSide::Hidden) => return,
-        (true, AxisSide::Normal) => ((f.y + f.h, -1.0), (f.y, 1.0)),
-        (true, AxisSide::Opposite) => ((f.y, 1.0), (f.y + f.h, -1.0)),
-        (false, AxisSide::Normal) => ((f.x, 1.0), (f.x + f.w, -1.0)),
-        (false, AxisSide::Opposite) => ((f.x + f.w, -1.0), (f.x, 1.0)),
+        (true, AxisSide::Normal) => (f.y + f.h, -1.0),
+        (true, AxisSide::Opposite) => (f.y, 1.0),
+        (false, AxisSide::Normal) => (f.x, 1.0),
+        (false, AxisSide::Opposite) => (f.x + f.w, -1.0),
     };
-    let side = |out: &mut Vec<Item>, (line_pos, inward): (f64, f64)| {
+    let side = |out: &mut Vec<Item>, (line_pos, inward): (f64, f64), [major, minor]: [TickDirection; 2]| {
         let mut d = String::new();
         let sets = [
-            (&resolved.major, axis.major_tick, axis.major_tick_len_pt),
-            (&resolved.minor, axis.minor_tick, if axis.minor_ticks > 0 { axis.minor_tick_len_pt } else { 0.0 }),
+            (&resolved.major, major, axis.major_tick_len_pt),
+            (&resolved.minor, minor, if axis.minor_ticks > 0 { axis.minor_tick_len_pt } else { 0.0 }),
         ];
         for (values, dir, len) in sets {
             let Some((a, b)) = tick_span(dir, len) else { continue };
@@ -1166,9 +1746,9 @@ fn draw_ticks(out: &mut Vec<Item>, axis: &Axis, resolved: &ResolvedAxis, f: Rect
             out.push(Item::Path { d, fill: None, stroke: Some(stroke) });
         }
     };
-    side(out, main);
-    if axis.opposite_ticks {
-        side(out, other);
+    side(out, main, [axis.major_tick, axis.minor_tick]);
+    if axis.opposite_ticks_shown() {
+        side(out, other, axis.opposite_tick_directions());
     }
 }
 
@@ -1210,6 +1790,8 @@ fn draw_x_labels(
     font: &Font,
     m: &dyn TextMeasurer,
 ) -> f64 {
+    // A displaced axis (graphing spec 21.3) carries its labels with it.
+    let f = crate::axis_offset::x_axis_frame(axis, f);
     let size = axis.tick_font.size_pt;
     let top_side = axis.side == AxisSide::Opposite;
     let rug = crate::rug::main_extent(axis, f);
@@ -1267,6 +1849,8 @@ fn draw_y_labels(
     font: &Font,
     m: &dyn TextMeasurer,
 ) -> f64 {
+    // A displaced axis (graphing spec 21.3) carries its labels outward with it.
+    let f = crate::axis_offset::y_axis_frame(axis, f);
     let right_side = axis.side == AxisSide::Opposite;
     let rug = crate::rug::main_extent(axis, f);
     let tick_end = if right_side { f.x + f.w + outward_extent(axis) + rug } else { f.x - outward_extent(axis) - rug };
@@ -1296,36 +1880,191 @@ fn draw_y_labels(
 /// The title of an axis without a title of its own, from the layer's first plot: its Y column for
 /// a Y axis; for an X axis its X column (numbers or text), else the column that labels the ticks,
 /// else `Row`.
-fn first_title(project: &Project, axis: &Axis, pds: &[PlotData], y_axis: bool) -> String {
-    let Some(pd) = pds.first() else { return String::new() };
-    if pd.plot.kind == PlotKind::Histogram {
-        // The counts up the page, the binned column along it.
-        return if y_axis {
-            "Count".to_string()
-        } else {
-            project.column(pd.plot.y).map(|c| c.axis_title()).unwrap_or_default()
-        };
-    }
-    if pd.boxed.is_some() && !y_axis {
-        return String::new();
-    }
-    if pd.ridge.is_some() {
-        // The columns name the baselines; the values along X have no column of their own.
-        return if y_axis { String::new() } else { "Value".to_string() };
-    }
-    // Horizontal bars show their values on the X axis and their positions on the Y axis.
-    if y_axis != pd.transposed() {
-        return project.column(pd.plot.y).map(|c| c.axis_title()).unwrap_or_default();
-    }
-    let x = pd.plot.x.and_then(|id| project.column(id));
-    match x.or_else(|| data::label_column(project, axis, Dim::X, Some(pd))) {
-        Some(c) => c.axis_title(),
-        None => "Row".to_string(),
+/// The title an axis shows: its own text with Origin's `%(?X)` and `%(?Y)` (with any options after
+/// a comma, such as `%(?X,@LG)`) replaced by the title built from the plotted X or Y column (T246),
+/// or that built title when the axis has no text of its own.
+pub(crate) fn resolved_title(project: &Project, axis: &Axis, pds: &[PlotData], y_axis: bool) -> String {
+    match &axis.title {
+        None => first_title(project, axis, pds, y_axis),
+        Some(text) => substitute_axis_tokens(text, |y, option| match title_source(project, axis, pds, y) {
+            TitleSource::Column(c) => token_option_text(project, c, option),
+            TitleSource::Text(s) => s,
+        }),
     }
 }
 
+/// What `%(?X,option)` / `%(?Y,option)` shows for the column that names the axis, as Origin 2016
+/// draws it (T281, measured with `yl.text$` and exported pictures, `re-workspace/scratch/t281`):
+/// no option, `@LG` and `@U` the built title (long name, else short name, then ` (units)`); `@LL`
+/// and `@L` the long name; `@LU` the units; `@LC` the comments; `@LS` and `@C` the short name; `@LA`
+/// the long name, else the short name; `@LN` the comments, else the long name, else the short name,
+/// then ` (units)`; `@D` `Book_Column`; `@W` the book's short name, `@WL` its long name, `@WS` the
+/// sheet's name; `@LP` (a parameter row Sheaf has not) nothing; any other option `###`.
+pub(crate) fn token_option_text(project: &Project, c: &sheaf_core::Column, option: &str) -> String {
+    let units = |name: &str| if c.units.is_empty() { name.to_string() } else { format!("{name} ({})", c.units) };
+    let first = |names: &[&str]| names.iter().find(|n| !n.is_empty()).map(|n| n.to_string()).unwrap_or_default();
+    let place = project.locate(c.id);
+    match option.trim().to_ascii_uppercase().as_str() {
+        "" | "@LG" | "@U" => c.axis_title(),
+        "@LL" | "@L" => c.long_name.clone(),
+        "@LU" => c.units.clone(),
+        "@LC" => c.comments.clone(),
+        "@LS" | "@C" => c.short_name.clone(),
+        "@LA" => first(&[&c.long_name, &c.short_name]),
+        "@LN" => units(&first(&[&c.comments, &c.long_name, &c.short_name])),
+        "@D" => place.map(|(b, _, _)| format!("{}_{}", b.name, c.short_name)).unwrap_or_default(),
+        "@W" => place.map(|(b, _, _)| b.name.clone()).unwrap_or_default(),
+        "@WL" => place.map(|(b, _, _)| b.long_name.clone()).unwrap_or_default(),
+        "@WS" => place.map(|(_, s, _)| s.name.clone()).unwrap_or_default(),
+        "@LP" => String::new(),
+        _ => "###".to_string(),
+    }
+}
+
+/// What `%(n)` or `%(n, option)` shows in a legend for plot `plot`, as Origin 2016 substitutes it in a
+/// graph (T339, measured with `string s$ = "%(1,@LL)"` on a graph window, `re-workspace/scratch/t338`):
+/// without an option the plot's name ([`Project::plot_label`]: the comment's first line, else the long
+/// name, else the short name); `@LM` the same from the column alone; `@R` the plotted range,
+/// `[Book1]Sheet1!Col("Volt")[1:5]` (the long name quoted, else the short name); every other option as
+/// in an axis title ([`token_option_text`]: `@LL`, `@LU`, `@LC`, `@LS`, `@LG`, `@LA`, `@LN`, `@L`, `@U`,
+/// `@C`, `@D`, `@W`, `@WS`, `@WL`, `@LP`; unknown ones `###`).
+pub(crate) fn legend_name(project: &Project, plot: &sheaf_core::graph::Plot, option: &str) -> String {
+    let option = option.trim();
+    if option.is_empty() {
+        return project.plot_label(plot);
+    }
+    let Some(c) = project.column(plot.y) else { return project.plot_label(plot) };
+    match option.to_ascii_uppercase().as_str() {
+        "@LM" => c.comments.lines().next().filter(|l| !l.is_empty()).unwrap_or(c.display_name()).to_string(),
+        "@R" => {
+            let name = if c.long_name.is_empty() { c.short_name.clone() } else { format!("\"{}\"", c.long_name) };
+            let (from, to) = plot.rows.map_or((1, c.len()), |(a, b)| (a + 1, b.min(c.len())));
+            match project.locate(c.id) {
+                Some((b, s, _)) => format!("[{}]{}!Col({name})[{from}:{to}]", b.name, s.name),
+                None => format!("Col({name})[{from}:{to}]"),
+            }
+        }
+        _ => token_option_text(project, c, option),
+    }
+}
+
+/// Replaces each `%(?X...)` and `%(?Y...)` of `text` (letter case ignored) by `built(is_y, option)`,
+/// `option` being the text after the comma (empty without one); other text, and a `%(?` not followed
+/// by X or Y and a closing parenthesis, stay as they are.
+pub(crate) fn substitute_axis_tokens(text: &str, mut built: impl FnMut(bool, &str) -> String) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("%(?") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + 3..];
+        let which = after.chars().next().map(|c| c.to_ascii_uppercase());
+        match (which, after.find(')')) {
+            (Some(w @ ('X' | 'Y')), Some(close)) if after[1..close].is_empty() || after[1..close].starts_with(',') => {
+                let option = after[1..close].strip_prefix(',').unwrap_or("");
+                out.push_str(&built(w == 'Y', option));
+                rest = &after[close + 1..];
+            }
+            _ => {
+                out.push_str("%(?");
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub(crate) fn first_title(project: &Project, axis: &Axis, pds: &[PlotData], y_axis: bool) -> String {
+    match title_source(project, axis, pds, y_axis) {
+        TitleSource::Column(c) => c.axis_title(),
+        TitleSource::Text(s) => s,
+    }
+}
+
+/// What names an axis: a column (its labels make the title) or a fixed text.
+pub(crate) enum TitleSource<'a> {
+    Column(&'a sheaf_core::Column),
+    Text(String),
+}
+
+pub(crate) fn title_source<'a>(
+    project: &'a Project,
+    axis: &Axis,
+    pds: &[PlotData<'a>],
+    y_axis: bool,
+) -> TitleSource<'a> {
+    let column = |id| project.column(id).map_or(TitleSource::Text(String::new()), TitleSource::Column);
+    let text = |s: &str| TitleSource::Text(s.to_string());
+    let Some(pd) = pds.first() else {
+        return text(if axis.opposite_offset_pct.is_none() {
+            ""
+        } else if y_axis {
+            "Y Axis Title"
+        } else {
+            "X Axis Title"
+        });
+    };
+    if pd.plot.kind == PlotKind::Histogram {
+        // The counts up the page, the binned column along it.
+        return if y_axis { text("Count") } else { column(pd.plot.y) };
+    }
+    if !y_axis && let Some(ix) = &pd.plot.indexed {
+        // Indexed data: the X axis is named by the main group column.
+        return column(ix.group);
+    }
+    if (pd.boxed.is_some() || pd.column_at.is_some()) && !y_axis {
+        return text("");
+    }
+    match (&pd.plot.stat, y_axis) {
+        (Some(StatPlot::Interval { .. }), false) => return text(""),
+        (Some(StatPlot::Pareto | StatPlot::ParetoCumulative), false) => return column(pd.plot.y),
+        _ => {}
+    }
+    if pd.column_at.is_some() {
+        return text("Range");
+    }
+    if pd.ridge.is_some() {
+        // The columns name the baselines; the values along X have no column of their own.
+        return if y_axis { text("") } else { text("Value") };
+    }
+    // Horizontal bars show their values on the X axis and their positions on the Y axis.
+    if y_axis != pd.transposed() {
+        return column(pd.plot.y);
+    }
+    if let Some(s) = project.column(pd.plot.y).and_then(|c| c.sampling.as_ref()) {
+        // A sampling interval names the X axis by its long name and units (T84), even beside an X
+        // column (T304).
+        return TitleSource::Text(s.title());
+    }
+    let x = pd.plot.x.and_then(|id| project.column(id));
+    match x.or_else(|| data::label_column(project, axis, Dim::X, Some(pd))) {
+        Some(c) => TitleSource::Column(c),
+        None => text("Row"),
+    }
+}
+
+type PlaceTitle<'a> = dyn Fn(&mut Vec<Item>, &str, &Font, (f64, f64), f64) + 'a;
+
 /// X title, centred on the frame, `0.6 * size` beyond the labels' outer edge `labels_edge`.
 #[allow(clippy::too_many_arguments)]
+/// Where a title placed at `pos` (the middle of its baseline) with the default angle `default_deg`
+/// goes, and at which angle, once the axis' rotation and offset are applied (T291): it turns about
+/// its own middle, as Origin turns a title, then moves by the offset.
+pub(crate) fn turned_title(axis: &Axis, pos: (f64, f64), default_deg: f64) -> ((f64, f64), f64) {
+    let angle = axis.title_rotation_deg.filter(|a| a.is_finite()).unwrap_or(default_deg);
+    // From the baseline to the middle of the letters, along "up" of the text (y grows downwards).
+    let half = 0.5 * (ASCENT - DESCENT) * axis.title_font.size_pt;
+    let up = |deg: f64| {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        (-sin, -cos)
+    };
+    let (u0, u1) = (up(default_deg), up(angle));
+    let middle = (pos.0 + half * u0.0, pos.1 + half * u0.1);
+    let (dx, dy) = axis.title_offset_pt;
+    let (dx, dy) = (if dx.is_finite() { dx } else { 0.0 }, if dy.is_finite() { dy } else { 0.0 });
+    ((middle.0 - half * u1.0 + dx, middle.1 - half * u1.1 + dy), angle)
+}
+
 fn draw_x_title(
     out: &mut Vec<Item>,
     project: &Project,
@@ -1334,20 +2073,23 @@ fn draw_x_title(
     pds: &[PlotData],
     labels_edge: f64,
     font: &Font,
-    m: &dyn TextMeasurer,
+    place: &PlaceTitle<'_>,
 ) {
     if !axis.show_title {
         return;
     }
-    let title = axis.title.clone().unwrap_or_else(|| first_title(project, axis, pds, false));
+    let title = resolved_title(project, axis, pds, false);
     let size = axis.title_font.size_pt;
+    // T484: tall math in the title keeps the gap from its own ink
+    let (ascent, descent) = text::tall_extent(&title);
     let baseline = if axis.side == AxisSide::Opposite {
         // The text's bottom edge (baseline plus descent) faces the labels below it.
-        labels_edge - 0.6 * size - DESCENT * size
+        labels_edge - 0.6 * size - descent * size
     } else {
-        labels_edge + 0.6 * size + ASCENT * size
+        labels_edge + 0.6 * size + ascent * size
     };
-    text::place(out, m, &title, font, size, (f.x + f.w / 2.0, baseline), Anchor::Middle, 0.0);
+    let (pos, angle) = turned_title(axis, (f.x + f.w / 2.0, baseline), 0.0);
+    place(out, &title, font, pos, angle);
 }
 
 /// Y title, rotated 90 degrees counter-clockwise (read from bottom to top) on either side, centred
@@ -1361,21 +2103,69 @@ fn draw_y_title(
     pds: &[PlotData],
     labels_edge: f64,
     font: &Font,
-    m: &dyn TextMeasurer,
+    place: &PlaceTitle<'_>,
 ) {
     if !axis.show_title {
         return;
     }
-    let title = axis.title.clone().unwrap_or_else(|| first_title(project, axis, pds, true));
+    let title = resolved_title(project, axis, pds, true);
     let size = axis.title_font.size_pt;
+    let (ascent, descent) = text::tall_extent(&title);
     let x = if axis.side == AxisSide::Opposite {
         // The tops of the letters (the ascent side) face the labels on the left.
-        labels_edge + 0.6 * size + ASCENT * size
+        labels_edge + 0.6 * size + ascent * size
     } else {
         // The text's bottom edge (baseline plus descent) faces the axis.
-        labels_edge - 0.6 * size - DESCENT * size
+        labels_edge - 0.6 * size - descent * size
     };
-    text::place(out, m, &title, font, size, (x, f.y + f.h / 2.0), Anchor::Middle, 90.0);
+    let (pos, angle) = turned_title(axis, (x, f.y + f.h / 2.0), 90.0);
+    place(out, &title, font, pos, angle);
+}
+
+/// Title of an X axis moved into the frame (Origin's Scatter Central): rotated 90 degrees like a Y
+/// title, just left of the frame's left edge, centred on the axis line's page y `line_y`.
+#[allow(clippy::too_many_arguments)]
+fn draw_x_title_inward(
+    out: &mut Vec<Item>,
+    project: &Project,
+    axis: &Axis,
+    f: Rect,
+    pds: &[PlotData],
+    line_y: f64,
+    font: &Font,
+    place: &PlaceTitle<'_>,
+) {
+    if !axis.show_title {
+        return;
+    }
+    let title = resolved_title(project, axis, pds, false);
+    let size = axis.title_font.size_pt;
+    let x = f.x - 0.6 * size - DESCENT * size;
+    let (pos, angle) = turned_title(axis, (x, line_y), 90.0);
+    place(out, &title, font, pos, angle);
+}
+
+/// Title of a Y axis moved into the frame (Origin's Scatter Central): horizontal, centred on the axis
+/// line's page x `line_x`, just above the frame's top edge.
+#[allow(clippy::too_many_arguments)]
+fn draw_y_title_inward(
+    out: &mut Vec<Item>,
+    project: &Project,
+    axis: &Axis,
+    f: Rect,
+    pds: &[PlotData],
+    line_x: f64,
+    font: &Font,
+    place: &PlaceTitle<'_>,
+) {
+    if !axis.show_title {
+        return;
+    }
+    let title = resolved_title(project, axis, pds, true);
+    let size = axis.title_font.size_pt;
+    let baseline = f.y - 0.6 * size - DESCENT * size;
+    let (pos, angle) = turned_title(axis, (line_x, baseline), 0.0);
+    place(out, &title, font, pos, angle);
 }
 
 // ----- legend --------------------------------------------------------------------------------
@@ -1398,10 +2188,10 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
     // `across` is `None` when the axis draws no ticks on the edge across (a waterfall never does).
     fn axis(a: &Axis, main: &mut Option<f64>, across: Option<&mut Option<f64>>) {
         let inward =
-            if matches!(a.major_tick, TickDirection::In | TickDirection::Both) { a.major_tick_len_pt } else { 0.0 };
-        add(main, inward);
-        if let Some(across) = across.filter(|_| a.opposite_ticks) {
-            add(across, inward);
+            |tick| if matches!(tick, TickDirection::In | TickDirection::Both) { a.major_tick_len_pt } else { 0.0 };
+        add(main, inward(a.major_tick));
+        if let Some(across) = across.filter(|_| a.opposite_ticks_shown()) {
+            add(across, inward(a.opposite_tick_directions()[0]));
         }
     }
     let mut e = EdgeTicks::default();
@@ -1424,15 +2214,74 @@ fn edge_ticks(g: &Graph, index: usize) -> EdgeTicks {
 
 /// One piece of a legend row, resolved against the plots.
 enum Cell {
-    /// The line and symbol sample of entry `n`.
-    Sample(usize),
+    /// A plot sample and its effective length, plus any per-sample style overrides.
+    Sample {
+        entry: usize,
+        row: Option<usize>,
+        size: Option<f64>,
+        length: f64,
+        line_width: Option<f64>,
+        style: legend::LineSampleStyle,
+    },
     /// Text with the label markup, and its width in points.
     Text(String, f64),
+    /// A text span already parsed around its tab boundaries.
+    Styled(Vec<crate::markup::Segment>, f64),
+    /// Literal caption lines and their maximum width. Starts with one unwrapped caption.
+    Wrapped(Vec<String>, f64),
+    /// A tab with its measured advance, including trailing blank space in the frame.
+    Tab(f64),
 }
 
-/// Draws legend `lg` inside frame `f`: one row per line of its text (the automatic text has one
+struct LegendRow {
+    cells: Vec<Cell>,
+    width: f64,
+    line_count: usize,
+    separation_before: f64,
+}
+
+fn legend_sample_advance(length: f64, standard: f64) -> f64 {
+    // The shortened Origin example advances the caption by about half the change in length.
+    length + (standard - length).max(0.0) / 2.0
+}
+
+fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: impl Fn(f64) -> f64) -> f64 {
+    let mut width = 0.0;
+    let mut after_symbol = false;
+    for cell in cells {
+        width += match cell {
+            Cell::Sample { length, .. } => legend_sample_advance(*length, sample),
+            Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
+            Cell::Tab(advance) => {
+                *advance = tab_advance(width);
+                *advance
+            }
+        };
+        after_symbol = matches!(cell, Cell::Sample { .. });
+    }
+    width
+}
+
+fn legend_sample_color(entry: &PlotData) -> Color {
+    let plot = entry.plot;
+    if entry.vector.is_some() {
+        plot.line.color
+    } else if plot.kind == PlotKind::Line {
+        legend_line_sample_fill(plot).unwrap_or(plot.line.color)
+    } else {
+        plot.symbol.color
+    }
+}
+
+fn legend_line_sample_fill(plot: &Plot) -> Option<Color> {
+    plot.decor
+        .fill_under
+        .filter(|_| plot.kind.has_line() && !plot.kind.is_area() && !plot.decor.fill_under_mode.is_sidelines())
+}
+
+/// Draws legend `lg` inside frame `f`: one row per entry line (the automatic text has one
 /// line per plot), in `lg.columns` columns filled top to bottom. `ids` name the entries as
-/// `\l(n)` and `%(n)` refer to them.
+/// `\l(n)` and `%(n)` refer to them. `owner` identifies the legend's layer and its plot colors.
 #[allow(clippy::too_many_arguments)]
 fn draw_legend(
     out: &mut Vec<Item>,
@@ -1443,40 +2292,62 @@ fn draw_legend(
     ids: &[String],
     ticks: &EdgeTicks,
     m: &dyn TextMeasurer,
+    owner: (usize, &[Plot]),
 ) {
+    use legend::LineSampleStyle;
+
     // A parallel plot's legend lists its groups, not its axes (`parallel::draw_legend`).
     if !lg.visible || entries.is_empty() || entries.iter().any(|pd| pd.plot.kind.is_parallel()) {
         return;
     }
+    if let LegendPosition::ManualTopLeft { x, y } = lg.position {
+        crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
+            let mut legend = lg.clone();
+            legend.position = position;
+            draw_legend(out, project, &legend, f, entries, ids, ticks, m, owner);
+        });
+        return;
+    }
     let fs = lg.font.size_pt;
-    let sample = 2.2 * fs;
-    let gap = 0.5 * fs;
+    let (sample, gap, row_step) = if lg.stock_multi_y { (2.22, 0.275, 1.22) } else { (2.2, 0.5, 1.3) };
+    let (sample, gap, row_h) = (sample * fs, gap * fs, row_step * fs);
     let pad = 0.4 * fs;
-    let row_h = 1.3 * fs;
     let col_gap = fs;
+    // Origin 2016 Arial exports place stops about 3.5 base font sizes apart (graphing 7.11).
+    let tab_step = (3.5 * fs).max(0.0);
+    let tab_advance = |offset| legend::tab_advance(offset, tab_step);
+    let (owner_layer, owner_plots) = owner;
+    let plot_color = |slot| owner_plots.get(slot).map(crate::rug::plot_color);
+    let segments = |t: &str| crate::markup::plot_segments(t, &|name| m.expand_inline_family(name), &plot_color);
+    let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
+    let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
     // Piled, floating and lying bars list the last plot first (measured, spec 14.12).
     let reversed = entries.first().is_some_and(|pd| {
         pd.plot.kind.is_stacked_column() || pd.plot.kind.is_floating() || pd.plot.kind == PlotKind::Bar
     });
     let text = lg.text.clone().unwrap_or_else(|| {
-        if reversed {
+        if reversed && !lg.stock_multi_y {
             let rev: Vec<String> = ids.iter().rev().cloned().collect();
             Legend::automatic_text(&rev)
         } else {
-            Legend::automatic_text(ids)
+            lg.default_text(owner_layer, ids)
         }
     });
-    let mut rows: Vec<(Vec<Cell>, f64)> = Vec::new();
+    let mut rows = Vec::new();
+    let mut separation_before = 0.0;
     for line in legend::lines(&text) {
+        if let Some(percent) = legend::separation_percent(&line) {
+            separation_before += f64::from(percent) / 100.0 * fs;
+            continue;
+        }
         let mut cells: Vec<Cell> = Vec::new();
         let mut pending = String::new();
         let mut after_symbol = false;
         let flush = |pending: &mut String, cells: &mut Vec<Cell>, after_symbol: &mut bool| {
-            let t = if *after_symbol { pending.trim_start() } else { pending.as_str() };
+            let t = if *after_symbol { pending.trim_start_matches(outer_space) } else { pending.as_str() };
             if !t.is_empty() {
-                let w = text::width(m, t, &lg.font, fs);
-                cells.push(Cell::Text(t.to_string(), w));
+                cells.push(Cell::Text(t.to_string(), text_width(t)));
             }
             pending.clear();
             *after_symbol = false;
@@ -1484,15 +2355,46 @@ fn draw_legend(
         for part in legend::parse_line(&line) {
             match part {
                 legend::Part::Text(t) => pending.push_str(t),
-                legend::Part::Name(id) => {
+                legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
-                        pending.push_str(&project.plot_label(entries[k].plot));
+                        pending.push_str(&legend_name(project, entries[k].plot, option));
                     }
                 }
-                legend::Part::Symbol(id) => {
+                legend::Part::Wrap(text) => {
+                    if !text.trim().is_empty() {
+                        flush(&mut pending, &mut cells, &mut after_symbol);
+                        cells.push(Cell::Wrapped(vec![text.to_string()], 0.0));
+                    }
+                }
+                legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
-                    if let Some(k) = legend::resolve(ids, id) {
-                        cells.push(Cell::Sample(k));
+                    if let Some(entry) = legend::resolve(ids, id) {
+                        let plot = entries[entry].plot;
+                        let has_line_sample = entries[entry].vector.is_none()
+                            && plot.kind.has_line()
+                            && plot.line.width_pt > 0.0
+                            && legend_line_sample_fill(plot).is_none();
+                        let style = if has_line_sample && plot.kind == PlotKind::LineSymbol {
+                            legend::line_sample_style(options)
+                        } else {
+                            LineSampleStyle::Standard
+                        };
+                        let (length, line_width) = if has_line_sample && style != LineSampleStyle::MarkerOnly {
+                            (
+                                sample * legend::line_length_scale(options).unwrap_or(1.0),
+                                legend::line_width(options, plot.line.width_pt),
+                            )
+                        } else {
+                            (sample, None)
+                        };
+                        cells.push(Cell::Sample {
+                            entry,
+                            row: legend::symbol_row(options),
+                            size: legend::symbol_size(options, fs),
+                            length,
+                            line_width,
+                            style,
+                        });
                     }
                     // The space after an escape is dropped even when the escape drew nothing.
                     after_symbol = true;
@@ -1501,31 +2403,76 @@ fn draw_legend(
         }
         flush(&mut pending, &mut cells, &mut after_symbol);
         if let Some(Cell::Text(t, w)) = cells.last_mut() {
-            let trimmed = t.trim_end();
+            let trimmed = t.trim_end_matches(outer_space);
             if trimmed.len() != t.len() {
                 *t = trimmed.to_string();
-                *w = text::width(m, t, &lg.font, fs);
+                *w = text_width(t);
             }
         }
-        let mut width = 0.0;
-        for (i, c) in cells.iter().enumerate() {
-            width += match c {
-                Cell::Sample(_) => sample,
-                Cell::Text(_, w) => *w + if i > 0 && matches!(cells[i - 1], Cell::Sample(_)) { gap } else { 0.0 },
-            };
+        if cells.iter().any(|cell| matches!(cell, Cell::Text(t, _) if t.contains('\t'))) {
+            let mut expanded = Vec::new();
+            for cell in cells {
+                if let Cell::Text(t, _) = &cell
+                    && t.contains('\t')
+                {
+                    let runs = crate::markup::legend_segments(t, &|name| m.expand_inline_family(name), &plot_color);
+                    for (i, part) in runs.split(|segment| matches!(segment, crate::markup::Segment::Tab)).enumerate() {
+                        if i > 0 {
+                            expanded.push(Cell::Tab(0.0));
+                        }
+                        if !part.is_empty() {
+                            expanded.push(Cell::Styled(part.to_vec(), text::segments_width(m, part, &lg.font, fs)));
+                        }
+                    }
+                } else {
+                    expanded.push(cell);
+                }
+            }
+            cells = expanded;
         }
-        rows.push((cells, width));
+        // Reserve up to one stop per tab before assigning width to wrapped captions.
+        let wraps = cells.iter().any(|cell| matches!(cell, Cell::Wrapped(..)));
+        let width =
+            measure_legend_cells(&mut cells, sample, gap, |offset| if wraps { tab_step } else { tab_advance(offset) });
+        rows.push(LegendRow { cells, width, line_count: 1, separation_before: std::mem::take(&mut separation_before) });
     }
     if rows.is_empty() {
         return;
     }
     let per_col = rows.len().div_ceil((lg.columns.max(1) as usize).min(rows.len()));
     let n_cols = rows.len().div_ceil(per_col);
-    let col_w: Vec<f64> = (0..n_cols)
-        .map(|c| rows[c * per_col..((c + 1) * per_col).min(rows.len())].iter().map(|r| r.1).fold(0.0, f64::max))
-        .collect();
+    let column_budget = (f.w - 2.0 * pad - col_gap * (n_cols - 1) as f64) / n_cols as f64;
+    for row in &mut rows {
+        let wraps = row.cells.iter().filter(|cell| matches!(cell, Cell::Wrapped(..))).count();
+        if wraps > 0 {
+            let available = (column_budget - row.width).max(0.0) / wraps as f64;
+            for cell in &mut row.cells {
+                if let Cell::Wrapped(lines, width) = cell {
+                    (*lines, *width) = legend::wrap_literal(&lines[0], available, |s| m.width(s, &lg.font, fs));
+                    row.line_count = row.line_count.max(lines.len());
+                }
+            }
+            row.width = measure_legend_cells(&mut row.cells, sample, gap, tab_advance);
+        }
+    }
+    let mut col_w = Vec::with_capacity(n_cols);
+    let mut row_centers = Vec::with_capacity(rows.len());
+    let mut content_height: f64 = 0.0;
+    for column in rows.chunks(per_col) {
+        let mut extra = 0.0;
+        let mut lines = 0;
+        for (i, row) in column.iter().enumerate() {
+            if i > 0 {
+                extra += row.separation_before;
+            }
+            row_centers.push(row_h * (lines as f64 + 0.5) + extra);
+            lines += row.line_count;
+        }
+        col_w.push(column.iter().map(|row| row.width).fold(0.0, f64::max));
+        content_height = content_height.max(row_h * lines as f64 + extra);
+    }
     let w = 2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64;
-    let h = 2.0 * pad + row_h * per_col as f64;
+    let h = 2.0 * pad + content_height;
 
     // Margin from the nearest frame edges; ticks pointing in push the legend further.
     let m_left = 0.8 * fs + ticks.left.unwrap_or(0.0);
@@ -1541,41 +2488,84 @@ fn draw_legend(
         LegendPosition::TopRight => (f.x + f.w - m_right - w, f.y + m_top),
         LegendPosition::BottomLeft => (f.x + m_left, f.y + f.h - m_bottom - h),
         LegendPosition::BottomRight => (f.x + f.w - m_right - w, f.y + f.h - m_bottom - h),
+        LegendPosition::ManualTopLeft { x, y } => (f.x + x * f.w, f.y + y * f.h),
         LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
     };
     if lg.background.is_some() || lg.frame {
         let stroke = lg.frame.then(|| Stroke::solid(lg.font.color, 0.75));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
-    for (r, (cells, _)) in rows.iter().enumerate() {
-        let (col, row) = (r / per_col, r % per_col);
+    let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
+    let mut marker_styles = vec![None; entries.len()];
+    let mut font = lg.font.clone();
+    for (r, row) in rows.iter().enumerate() {
+        font.color = row_color;
+        let col = r / per_col;
         let col_x = x0 + pad + col_w[..col].iter().sum::<f64>() + col_gap * col as f64;
-        let cy = y0 + pad + row_h * (row as f64 + 0.5);
+        let cy = y0 + pad + row_centers[r];
         let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;
         let mut x = col_x;
         let mut after_symbol = false;
-        for cell in cells {
+        for cell in &row.cells {
             match cell {
-                Cell::Sample(k) => {
-                    let (sx0, sx1) = (x, x + sample);
-                    let plot = entries[*k].plot;
+                &Cell::Sample { entry: k, row, size, length, line_width, style } => {
+                    let (sx0, sx1) = (x, x + length);
+                    let entry = entries[k];
+                    let plot = entry.plot;
+                    let symbol = if plot.kind.has_symbols() && style != LineSampleStyle::LineOnly {
+                        let styles = marker_styles[k].get_or_insert_with(|| VariedSymbols::new(entry));
+                        let row = row.or_else(|| entry.point_rows().next()).filter(|&row| row < entry.y.len());
+                        styles.for_legend(row).map(|mut sym| {
+                            sym.size_pt = size.unwrap_or(sym.size_pt);
+                            // Origin 2016 shows "1" for Number and "a" for either letter shape (T323).
+                            if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
+                                sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;
+                            }
+                            sym
+                        })
+                    } else {
+                        None
+                    };
+                    if lg.text_color_follows_plot {
+                        font.color = if style == LineSampleStyle::LineOnly {
+                            plot.line.color
+                        } else {
+                            symbol.as_ref().map_or_else(|| legend_sample_color(entry), |sym| sym.color)
+                        };
+                    }
+                    x += legend_sample_advance(length, sample);
+                    after_symbol = true;
+                    if let Some(vector) = &entry.vector {
+                        crate::vector_plot::draw_legend_sample(out, (sx0, cy), sample, fs, &plot.line, &vector.spec);
+                        continue;
+                    }
+                    let (line_start, line_end) = if style == LineSampleStyle::EndMarkers
+                        && let Some(sym) = &symbol
+                    {
+                        // Inset the end markers so their outer edges fit the sample at ordinary sizes.
+                        let inset = (sym.size_pt / 2.0).min(length / 4.0);
+                        (sx0 + inset, sx1 - inset)
+                    } else {
+                        (sx0, sx1)
+                    };
                     // A line plot filled under its curve shows a filled box, as Origin's legend does.
-                    let filled = plot.decor.fill_under.filter(|_| {
-                        plot.kind.has_line() && !plot.kind.is_area() && !plot.decor.fill_under_mode.is_sidelines()
-                    });
                     let mut front_line = None;
-                    if let Some(fill) = filled {
+                    if let Some(fill) = legend_line_sample_fill(plot) {
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
                             fill: Some(fill),
                             stroke: (plot.line.width_pt > 0.0)
                                 .then(|| Stroke::solid(plot.line.color, plot.line.width_pt.min(fs / 4.0))),
                         });
-                    } else if plot.kind.has_line() && plot.line.width_pt > 0.0 {
+                    } else if plot.kind.has_line() && plot.line.width_pt > 0.0 && style != LineSampleStyle::MarkerOnly {
                         let mut d = String::new();
-                        move_to(&mut d, sx0, cy);
-                        line_to(&mut d, sx1, cy);
-                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&plot.line)) };
+                        move_to(&mut d, line_start, cy);
+                        line_to(&mut d, line_end, cy);
+                        let mut line_style = plot.line.clone();
+                        if let Some(width) = line_width {
+                            line_style.width_pt = width;
+                        }
+                        let line = Item::Path { d, fill: None, stroke: Some(line_stroke(&line_style)) };
                         if plot.kind == PlotKind::LineSymbol
                             && plot.decor.symbol_line.draw_in_front
                             && !plot.decor.symbol_line.gap_to_symbol
@@ -1585,10 +2575,12 @@ fn draw_legend(
                             out.push(line);
                         }
                     }
-                    if plot.kind.has_symbols() {
-                        let mut d = String::new();
-                        symbol_path(&mut d, plot.symbol.shape, (sx0 + sx1) / 2.0, cy, plot.symbol.size_pt);
-                        out.push(symbol_item(d, &plot.symbol));
+                    if let Some(sym) = symbol {
+                        if style == LineSampleStyle::EndMarkers {
+                            push_symbols(out, &sym, &[(line_start, cy), (line_end, cy)], &[0, 0]);
+                        } else {
+                            push_symbols(out, &sym, &[((sx0 + sx1) / 2.0, cy)], &[0]);
+                        }
                     }
                     out.extend(front_line);
                     if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {
@@ -1619,7 +2611,7 @@ fn draw_legend(
                             },
                             Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         );
-                    } else if plot.kind.is_bar() || plot.kind.is_area() {
+                    } else if plot.kind.is_bar() || plot.kind.is_area() || plot.kind == PlotKind::WindRose {
                         // A small bar: as long as a line sample, one font size high, filled and
                         // outlined like the bars (an area plot is shown the same way).
                         fill::fill_rect(
@@ -1630,15 +2622,35 @@ fn draw_legend(
                             (plot.line.width_pt > 0.0).then(|| Stroke::solid(plot.line.color, plot.line.width_pt)),
                         );
                     }
-                    x = sx1;
-                    after_symbol = true;
                 }
                 Cell::Text(t, w) => {
                     if after_symbol {
                         x += gap;
                     }
-                    text::place(out, m, t, &lg.font, fs, (x, baseline), Anchor::Start, 0.0);
+                    text::place_segments(out, m, &segments(t), &font, fs, (x, baseline), Anchor::Start, 0.0);
                     x += w;
+                    after_symbol = false;
+                }
+                Cell::Styled(runs, w) => {
+                    if after_symbol {
+                        x += gap;
+                    }
+                    text::place_segments(out, m, runs, &font, fs, (x, baseline), Anchor::Start, 0.0);
+                    x += w;
+                    after_symbol = false;
+                }
+                Cell::Wrapped(lines, width) => {
+                    if after_symbol {
+                        x += gap;
+                    }
+                    for (i, line) in lines.iter().enumerate() {
+                        text::place_literal(out, m, line, &font, (x, baseline + i as f64 * row_h));
+                    }
+                    x += width;
+                    after_symbol = false;
+                }
+                Cell::Tab(advance) => {
+                    x += advance;
                     after_symbol = false;
                 }
             }

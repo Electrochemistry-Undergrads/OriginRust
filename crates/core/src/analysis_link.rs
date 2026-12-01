@@ -6,17 +6,17 @@
 //! edit) and a Manual link is marked pending until [`Project::recalculate_analysis`] is called. The
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
 //! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
-//! manipulation tools (T23) and Simulate Curve (T47, which follows the column its X values come from)
-//! can be linked; the other tools run once.
+//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from) and
+//! the IIR and FIR filters (T55) can be linked; the other tools run once.
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
-use sheaf_calc::{PeakOptions, ReduceOptions, SmoothOptions};
+use sheaf_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 
 use crate::analysis::{
-    AnalysisError, AverageSpec, IntegrateSpec, IntersectSpec, MedianFilterSpec, OutputTarget, ReduceDupSpec, Report,
-    Request, RowRange, SimulateCurveSpec, SubtractLineSpec, Tool, TranslateSpec,
+    AnalysisError, AverageSpec, FsdOptions, IntegrateSpec, IntersectSpec, MedianFilterSpec, OutputTarget,
+    ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::{ColumnId, Project};
@@ -35,7 +35,10 @@ pub enum LinkTool {
     ReduceDup(ReduceDupSpec),
     Translate(TranslateSpec),
     MedianFilter(MedianFilterSpec),
+    Fsd(FsdOptions),
     SimulateCurve(SimulateCurveSpec),
+    IirFilter(IirSpec),
+    FirFilter(FirSpec),
 }
 
 impl LinkTool {
@@ -52,8 +55,11 @@ impl LinkTool {
             Tool::ReduceDup(s) => Some(LinkTool::ReduceDup(*s)),
             Tool::Translate(s) => Some(LinkTool::Translate(*s)),
             Tool::MedianFilter(s) => Some(LinkTool::MedianFilter(*s)),
+            Tool::Fsd(s) => Some(LinkTool::Fsd(*s)),
             // The graph of the first run stays; a repeated run does not draw another.
             Tool::SimulateCurve(s) => Some(LinkTool::SimulateCurve(SimulateCurveSpec { plot: false, ..s.clone() })),
+            Tool::IirFilter(s) => Some(LinkTool::IirFilter(*s)),
+            Tool::FirFilter(s) => Some(LinkTool::FirFilter(*s)),
             _ => None,
         }
     }
@@ -71,7 +77,10 @@ impl LinkTool {
             LinkTool::ReduceDup(s) => Tool::ReduceDup(*s),
             LinkTool::Translate(s) => Tool::Translate(*s),
             LinkTool::MedianFilter(s) => Tool::MedianFilter(*s),
+            LinkTool::Fsd(s) => Tool::Fsd(*s),
             LinkTool::SimulateCurve(s) => Tool::SimulateCurve(s.clone()),
+            LinkTool::IirFilter(s) => Tool::IirFilter(*s),
+            LinkTool::FirFilter(s) => Tool::FirFilter(*s),
         }
     }
 }
@@ -95,7 +104,41 @@ impl AnalysisLink {
     }
 }
 
+/// The analysis lock a graph layer shows (T186): the plot whose data an analysis that follows it
+/// reads, and whether a result waits for Recalculate.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct PlotLock {
+    pub plot: usize,
+    /// The first such link, an index into `Project::analysis_links` (its lock menu acts on it, T195).
+    pub link: usize,
+    pub mode: RecalcMode,
+    pub pending: bool,
+}
+
+/// Whether two long names are the same label with a different number at the end
+/// (`Intersection X1` and `Intersection X2`).
+fn same_numbered_label(old: &str, new: &str) -> bool {
+    let stem = |s: &str| s.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let (a, b) = (stem(old), stem(new));
+    a < old.len() && b < new.len() && old[..a] == new[..b]
+}
+
 impl Project {
+    /// The lock of `layer` (T186): its first visible plot whose Y column is read by an Auto or Manual
+    /// analysis link. Pending when a result column of such a link is not current.
+    pub fn layer_analysis_lock(&self, layer: &crate::graph::Layer) -> Option<PlotLock> {
+        layer.plots.iter().enumerate().filter(|(_, p)| p.visible).find_map(|(i, plot)| {
+            let links: Vec<(usize, &AnalysisLink)> =
+                self.analysis_links.iter().enumerate().filter(|(_, l)| l.columns.contains(&plot.y)).collect();
+            let &(link, first) = links.first()?;
+            let pending = links
+                .iter()
+                .flat_map(|(_, l)| &l.outputs)
+                .any(|id| self.column(*id).and_then(|c| c.analysis).is_some_and(|m| m.state != FormulaState::Current));
+            Some(PlotLock { plot: i, link, mode: first.mode, pending })
+        })
+    }
+
     /// True if the tool can be run with Recalculate Auto or Manual.
     pub fn can_link(tool: &Tool) -> bool {
         LinkTool::from_tool(tool).is_some()
@@ -194,7 +237,11 @@ impl Project {
             };
             let c = self.column_mut(*old).expect("checked above");
             c.data = data;
-            c.long_name = long_name;
+            // A numbered label (Normalized1, Intersection X1, ...) keeps its number: the run counted the
+            // old column itself and gave the next one (T322).
+            if !same_numbered_label(&c.long_name, &long_name) {
+                c.long_name = long_name;
+            }
             c.units = units;
             c.comments = comments;
             c.designation = designation;
@@ -261,6 +308,7 @@ impl Project {
             if sheet.columns.len() != had {
                 sheet.remap_cond_format_columns(&|c| (!stale.contains(&c)).then_some(c));
                 sheet.remap_note_columns(&|c| (!stale.contains(&c)).then_some(c));
+                sheet.remap_format_columns(&|c| (!stale.contains(&c)).then_some(c));
             }
             // A sheet that held only old results is gone; the indices in the report move with it.
             keep.push(sheet.columns.len() == had || !sheet.columns.is_empty() || i == report.sheet);
@@ -323,8 +371,9 @@ impl Project {
     }
 
     /// Brings the links up to date after an edit that turned `before` into `self`: Auto links whose
-    /// input columns changed (their values or their mask) run again, Manual links are marked pending. Used by
-    /// [`crate::Document`] inside the undo step of the edit. Returns what could not run.
+    /// input columns changed (their values, masks or Ignore Hidden Rows setting) run again.
+    /// Manual links are marked pending. Used by [`crate::Document`] inside the undo step of the edit.
+    /// Returns what could not run.
     pub fn update_analysis_links(&mut self, before: &Project) -> Vec<String> {
         if self.analysis_links.is_empty() {
             return Vec::new();
@@ -333,10 +382,13 @@ impl Project {
         for b in self.workbooks() {
             for s in &b.sheets {
                 for c in &s.columns {
-                    if before
-                        .column(c.id)
-                        .is_some_and(|o| o.data != c.data || o.mask != c.mask || o.mask_disabled != c.mask_disabled)
-                    {
+                    if before.locate(c.id).is_some_and(|(_, old_sheet, old)| {
+                        old.data != c.data
+                            || old.mask != c.mask
+                            || old.mask_disabled != c.mask_disabled
+                            || (old_sheet.view.ignore_hidden_rows != s.view.ignore_hidden_rows
+                                && (old_sheet.ignores_any_rows() || s.ignores_any_rows()))
+                    }) {
                         changed.insert(c.id);
                     }
                 }
@@ -388,6 +440,16 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_numbered_label_keeps_its_number_when_the_run_is_replaced() {
+        // T322: a run that sees its own old column counts on (Intersection X2); the old name stays.
+        assert!(same_numbered_label("Intersection X1", "Intersection X2"));
+        assert!(same_numbered_label("Normalized3", "Normalized4"));
+        assert!(!same_numbered_label("Normalized B", "Normalized C"));
+        assert!(!same_numbered_label("Intersection X1", "Intersection Y2"));
+        assert!(!same_numbered_label("Area", "Area"));
+    }
     use crate::{ColumnData, Designation};
     use sheaf_calc::{Boundary, SmoothMethod};
 
@@ -422,6 +484,24 @@ mod tests {
         assert!(problems.is_empty(), "{problems:?}");
         assert_eq!(p.numeric(out).unwrap(), vec![9.0; 20].as_slice(), "same column, new values");
         assert_eq!(p.workbook(book).unwrap().sheets[0].columns.len(), 3, "no column was added");
+        assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
+    }
+
+    #[test]
+    fn an_auto_link_follows_the_worksheet_hidden_rows_setting() {
+        let (mut p, _x, y, book) = setup();
+        let mut values = vec![0.0; 20];
+        values[4] = 90.0;
+        p.column_mut(y).unwrap().data = ColumnData::numeric(values);
+        p.set_row_filter(book, 0, "i != 5").unwrap();
+        let report = p.analyze_linked(&smooth_request(y), &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
+        let out = report.new_columns[0];
+        assert!(!p.numeric(out).unwrap().iter().any(|&value| value > 0.0));
+        let before = p.clone();
+        p.workbook_mut(book).unwrap().sheet_mut().view.ignore_hidden_rows = false;
+        let problems = p.update_analysis_links(&before);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert!(p.numeric(out).unwrap().iter().any(|&value| value > 0.0));
         assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
     }
 
@@ -464,6 +544,30 @@ mod tests {
         p.recalculate_analysis(link).unwrap();
         assert_eq!(p.numeric(out).unwrap(), vec![9.0; 20].as_slice());
         assert_eq!(p.column(out).unwrap().analysis.unwrap().state, FormulaState::Current);
+    }
+
+    #[test]
+    fn a_graph_layer_shows_the_lock_of_an_analysis_of_its_plot() {
+        // T186: the lock follows the plot whose data a linked analysis reads.
+        let (mut p, _x, y, _) = setup();
+        let g = p.plot_columns(crate::template::Template::Line, &[y]).unwrap();
+        let layer = |p: &Project| p.graph(g).unwrap().layers[0].clone();
+        assert_eq!(p.layer_analysis_lock(&layer(&p)), None, "no linked analysis yet");
+        // A run made once (no link) shows none either.
+        p.analyze_linked(&smooth_request(y), &OutputTarget::NextToInput, RecalcMode::None).unwrap();
+        assert_eq!(p.layer_analysis_lock(&layer(&p)), None);
+        p.analyze_linked(&smooth_request(y), &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        assert_eq!(
+            p.layer_analysis_lock(&layer(&p)),
+            Some(PlotLock { plot: 0, link: 0, mode: RecalcMode::Manual, pending: false })
+        );
+        let before = p.clone();
+        p.column_mut(y).unwrap().data = ColumnData::numeric(vec![9.0; 20]);
+        p.update_analysis_links(&before);
+        assert!(p.layer_analysis_lock(&layer(&p)).unwrap().pending, "yellow until recalculated");
+        // A hidden plot shows no lock.
+        p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
+        assert_eq!(p.layer_analysis_lock(&layer(&p)), None);
     }
 
     #[test]
@@ -546,6 +650,27 @@ mod tests {
         assert_eq!(s.notes.len(), 1);
         assert_eq!(s.cond_formats.len(), 1);
         let _ = (keep, second);
+    }
+
+    #[test]
+    fn retiring_result_columns_drops_their_cell_formats() {
+        use crate::cellformat::{CellFormat, FormatTarget};
+        let (mut p, _x, y, book) = setup();
+        let y2 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 20])).unwrap();
+        let two = Request { columns: vec![y, y2], ..smooth_request(y) };
+        let (_, first) = p.analyze_linked_into(None, &two, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
+        let (keep, gone) = (first[0], first[1]);
+        let bold = CellFormat { bold: Some(true), ..Default::default() };
+        let s = p.workbook_mut(book).unwrap().sheet_mut();
+        s.apply_cell_format(FormatTarget::whole_columns(vec![y, keep, gone]), bold);
+        let _ = p
+            .analyze_linked_into(Some(&first), &smooth_request(y), &OutputTarget::NextToInput, RecalcMode::Manual)
+            .unwrap();
+        let s = p.workbook(book).unwrap().sheet();
+        assert!(
+            s.cell_formats.iter().all(|r| !r.target.columns().contains(&gone) && !r.target.columns().contains(&keep))
+        );
+        assert!(s.cell_format_at(y, 0).bold, "the input column keeps its format");
     }
 
     #[test]

@@ -33,44 +33,91 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 
 pub use sheaf_calc::{
+    AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
+    FsdOptions, LimitMode,
+};
+pub use sheaf_calc::{
     AreaType, Boundary, CurveOp, DiffOptions, Extrapolation, InterpMethod, LocalSpan, NormalizeMethod, PeakDirection,
-    PeakFilter, PeakOptions, SmoothMethod, SmoothOptions, SplineBoundary,
+    PeakFilter, PeakOptions, RefStat, SmoothMethod, SmoothOptions, SplineBoundary, StemLeafOptions,
 };
 pub use sheaf_calc::{AxisBins, Bin2dOptions, Bin2dStat, BinSize, DiscSort, FreqOptions, MeansComparison, Tail};
-pub use sheaf_calc::{BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions, LimitMode};
 pub use sheaf_calc::{
     CoherenceOptions, CoherenceWindow, DecimateFilter, DecimateOptions, FftFilterOptions, FftFilterType, FftOptions,
     FftWindow, IfftOptions, PowerNorm, TraceMethod, WindowCorrection,
 };
 pub use sheaf_calc::{EnvelopeOptions, EnvelopeType};
+pub use sheaf_calc::{
+    FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirSpec,
+    MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
+};
+pub use sheaf_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
+pub use sheaf_calc::{StftOptions, StftOutput};
 pub use sheaf_fit::multipeak::{FitBaseline, PeakShape};
 
+pub use acf::AcfSpec;
+pub use arima::ArimaSpec;
+pub use arima::{ArimaMethod, ArimaSeasonal};
+pub use binscatter::{BinError, BinScatterSpec};
+pub use calc::binscatter::BinRule;
+pub use calc::changepoint::{ChangeKind, Penalty as ChangePenalty};
+pub use capability::{CapModel, CapabilitySpec, WithinSigma};
+pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
+pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
+pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
+pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
+pub use forest::{ForestTask, RandomForestSpec};
+pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
+pub use manhattan::ManhattanSpec;
+pub use montecarlo::{MONTE_CARLO_MAX, MONTE_CARLO_MAX_CONTROLS, MONTE_CARLO_SEARCH_DRAWS, MonteCarloSpec};
 pub use multivariate::{KmeansSpec, PcaSpec};
+pub use qpcr::{QpcrCurveSpec, QpcrSpec};
+pub use quantreg::QuantRegSpec;
+pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use roc::RocSpec;
 pub use sheaf_calc::Family as DistFamily;
+pub use sheaf_calc::PlotScores;
+pub use sheaf_calc::cox::PhTransform;
+/// What [`Tool::MixtureDesign`] makes (T386).
+pub use sheaf_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
+pub use sheaf_calc::montecarlo::{
+    InputDist, McControl, McGoal, parse_controls as parse_monte_carlo_controls,
+    parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
+};
+pub use sheaf_calc::quantreg::SeKind as QuantRegSe;
 pub use sheaf_calc::{AverageMethod, AverageOptions, CommonX, XRange};
+pub use sheaf_calc::{CwtWavelet, Wavelet, WaveletExtension};
 pub use sheaf_fit::simulate::Spacing as SimulateSpacing;
+pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
+pub use stability::StabilitySpec;
+pub use stationarity::{AdfTerms, KpssNull, StationaritySpec};
 pub use summary::{GraphArrangement, GraphSummarySpec};
 pub use survival::KaplanMeierSpec;
+pub use timepivot::{PivotBy, PivotPeriod, PivotStat, TimePivotSpec};
+pub use wavelet::{
+    CwtSpec, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
+};
+pub use xyzarea::default_columns as xyz_default_columns;
 
 /// The multi-peak fit of [`PeakChainSpec`]: a sum of peaks on `baseline`, one peak for every peak
 /// the search found, started at the found centre, width and height. Peak `k` (0-based) has the
 /// shape `shapes[k]`; peaks beyond the list have the shape `shape`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PeakFitSpec {
     pub shape: PeakShape,
     pub baseline: FitBaseline,
     /// A function per peak, in the order found (empty: every peak is `shape`).
     pub shapes: Vec<PeakShape>,
+    /// Also add a column per fitted peak: the peak on the fitted baseline (Multiple Peak Fit).
+    pub peak_curves: bool,
 }
 
 impl PeakFitSpec {
     /// Every peak of one shape.
     pub fn of(shape: PeakShape, baseline: FitBaseline) -> PeakFitSpec {
-        PeakFitSpec { shape, baseline, shapes: Vec::new() }
+        PeakFitSpec { shape, baseline, shapes: Vec::new(), peak_curves: false }
     }
 
     /// The shape of each of `n` peaks.
@@ -79,15 +126,31 @@ impl PeakFitSpec {
     }
 }
 
+/// What [`Tool::PeakBaseline`] does: the Peak Analyzer's goals Create Baseline and Subtract
+/// Baseline (analysis-tools.md 11.5). The baseline of each curve is written beside it as Origin's
+/// `Baseline_Data Y<n>`; with `subtract`, the data minus the baseline come first as
+/// `Subtracted_Data Y<n>`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PeakBaselineSpec {
+    pub baseline: ChainBaseline,
+    pub subtract: bool,
+}
+
 /// What [`Tool::PeakChain`] does: baseline, peak search, per-peak integration and (optionally)
 /// a multi-peak fit, in one run with one result sheet.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PeakChainSpec {
     pub chain: ChainOptions,
     /// Add the integration columns (area, area percent, FWHM, limits).
     pub integrate: bool,
     /// Fit all found peaks together and add the fit columns.
     pub fit: Option<PeakFitSpec>,
+    /// Peak centres (X) given by the user instead of the search (Multiple Peak Fit); empty: search.
+    pub centers: Vec<f64>,
+    /// Piecewise peak fitting (T352): X intervals, each run as its own chain (baseline, search,
+    /// integration, fit) on the first unbroken run of rows inside it; empty: the whole range.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regions: Vec<(f64, f64)>,
 }
 
 /// Which rows of the chosen columns a tool works on.
@@ -183,6 +246,22 @@ pub struct IntegrateRangesSpec {
     pub end_point_baseline: bool,
 }
 
+/// What [`Tool::CvCharge`] does (T296): a cyclic voltammogram (X the potential, Y the current) split
+/// into its anodic and cathodic sweeps, and the charge of each, `integral of I |dE| / scan rate`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CvChargeSpec {
+    /// Potential units per second (V/s for a potential in V).
+    pub scan_rate: f64,
+    /// Subtract the line through each sweep's first and last point first.
+    pub end_point_baseline: bool,
+}
+
+impl Default for CvChargeSpec {
+    fn default() -> Self {
+        CvChargeSpec { scan_rate: 0.1, end_point_baseline: false }
+    }
+}
+
 /// The second operand of [`Tool::CurveMath`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CurveOperand {
@@ -223,6 +302,36 @@ pub struct ConvolutionSpec {
     pub normalize: bool,
     /// Sampling interval of the result's X; `None` is Origin's `<auto>`, the X step of the input.
     pub interval: Option<f64>,
+}
+
+/// What [`Tool::Deconvolution`] does (Origin's Signal Processing > Deconvolution, `deconv`,
+/// documented, not measured; analysis-tools.md 20.1): each input column deconvolved by the
+/// response column with the FFT, as many values as the input.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DeconvolutionSpec {
+    pub response: ColumnId,
+    /// Divide the response by its Euclidean norm first, as Convolution's `norm` (Origin's default).
+    pub normalize: bool,
+    /// Circular (the FFT over the input's points) rather than Origin's default Linear (T292).
+    pub circular: bool,
+    /// Sampling interval of the result's X; `None` is the X step of the input.
+    pub interval: Option<f64>,
+}
+
+/// What [`Tool::Stft`] does (Origin's Signal Processing > STFT, `stft`, documented, not measured;
+/// analysis-tools.md 20.2): a frequency column and one spectrum column per segment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StftSpec {
+    pub options: StftOptions,
+    /// Take the sampling interval from the input's X column (its mean step; 1 without X) instead of
+    /// `options.interval`.
+    pub auto_interval: bool,
+}
+
+impl Default for StftSpec {
+    fn default() -> Self {
+        StftSpec { options: StftOptions::default(), auto_interval: true }
+    }
 }
 
 /// What [`Tool::SignalCorrelation`] does (Origin's Signal Processing > Correlation, `corr1`,
@@ -462,6 +571,51 @@ impl Default for PropTestSpec {
     }
 }
 
+/// Which Poisson rate test [`PoissonTestSpec`] runs (T267). The counts are typed in (Origin's
+/// "Summarized" input): the total occurrence over `size` observations of `exposure` each.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PoissonTestKind {
+    /// The rate `total / (size exposure)` against `rate`.
+    OneSample { total: u64, size: u64, exposure: f64, rate: f64 },
+    /// `(total occurrence, sample size)` and the exposure of each sample; the difference of the rates
+    /// (first minus second) against `difference`.
+    TwoSample { first: (u64, u64), second: (u64, u64), exposures: (f64, f64), difference: f64 },
+}
+
+/// What [`Tool::PoissonTest`] does (Origin 2026b's One-Sample and Two-Sample Poisson Rate Test, T267; the
+/// formulas are the textbook ones, see `sheaf_calc::poisson`). It reads no data: the chosen column only
+/// says which workbook the result sheet goes to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoissonTestSpec {
+    pub kind: PoissonTestKind,
+    pub tail: Tail,
+    pub alpha: f64,
+    /// Report confidence intervals of `levels` percent.
+    pub intervals: bool,
+    pub levels: Vec<f64>,
+    /// Normal approximation (Origin: always computed; default on).
+    pub normal: bool,
+    /// Exact test (default on).
+    pub exact: bool,
+    /// Two samples: the standard error from the pooled rate when the hypothesized difference is 0.
+    pub pooled: bool,
+}
+
+impl Default for PoissonTestSpec {
+    fn default() -> Self {
+        PoissonTestSpec {
+            kind: PoissonTestKind::OneSample { total: 0, size: 1, exposure: 1.0, rate: 1.0 },
+            tail: Tail::Two,
+            alpha: 0.05,
+            intervals: false,
+            levels: vec![90.0, 95.0, 99.0],
+            normal: true,
+            exact: true,
+            pooled: true,
+        }
+    }
+}
+
 /// What [`Tool::Anova`] does: one-way ANOVA with each chosen column as a group.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnovaSpec {
@@ -581,6 +735,98 @@ impl Default for TwoWayAnovaSpec {
     }
 }
 
+/// What [`Tool::PartialCorrelation`] does (Origin's Partial Correlation Coefficient, `pcorrcoef`): the chosen
+/// columns are the variables; `controls` are the controlling variables, read from the same sheet. Pearson only.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PartialCorrSpec {
+    pub controls: Vec<ColumnId>,
+    /// Leave out every row where any variable or control has no number (default: pair by pair).
+    pub listwise: bool,
+    /// One-tailed instead of the default two-tailed test.
+    pub one_tailed: bool,
+    /// "Show Significance in Result Table": the p-value and df blocks (default off).
+    pub show_significance: bool,
+    /// "Flag Significant Correlations": a `*` after the coefficients whose p-value is below 0.05 (default off).
+    pub flag_significant: bool,
+}
+
+/// What [`Tool::ThreeWayAnova`] does (Origin's Three-Way ANOVA, `ANOVAThreeWay`) on indexed data: four chosen
+/// columns, the level of factor A, of factor B, of factor C and the data of each row. The Raw layout and the mean
+/// plot of Origin's dialog are not built.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ThreeWayAnovaSpec {
+    /// The interactions in the model (Origin's Model tab; all on by default).
+    pub terms: calc::ThreeWayTerms,
+    /// Levene's test of equal variances ("Homogeneity Tests").
+    pub levene: bool,
+    /// Descriptive statistics of the effects ticked here (`calc::ThreeWayEffect`), and of all data.
+    pub descriptive: Vec<calc::ThreeWayEffect>,
+    pub descriptive_overall: bool,
+    /// Means comparison methods (Origin lists the seven without Dunnett; several can be ticked).
+    pub comparisons: Vec<MeansComparison>,
+    pub comparison_alpha: f64,
+    /// Power of the F tests for the actual sample size.
+    pub power_actual: bool,
+    /// Power for these hypothetical sample sizes (Origin's default `50 100 200`; empty: not asked).
+    pub power_sizes: Vec<f64>,
+    pub power_alpha: f64,
+    /// Significance level of the F tests (Input tab).
+    pub alpha: f64,
+}
+
+impl Default for ThreeWayAnovaSpec {
+    /// Sheaf's own defaults (Origin's were not read from its dialog): all descriptive statistics, Tukey, no
+    /// Levene and no power.
+    fn default() -> Self {
+        ThreeWayAnovaSpec {
+            terms: calc::ThreeWayTerms::default(),
+            levene: false,
+            descriptive: calc::ThreeWayEffect::ALL.to_vec(),
+            descriptive_overall: true,
+            comparisons: vec![MeansComparison::Tukey],
+            comparison_alpha: 0.05,
+            power_actual: false,
+            power_sizes: Vec::new(),
+            power_alpha: 0.05,
+            alpha: 0.05,
+        }
+    }
+}
+
+/// What [`Tool::RmAnova`] does (Origin's One-Way and Two-Way Repeated Measures ANOVA) on indexed data: the chosen
+/// columns are the level column(s) (one for the one-way design, factor A and factor B for the two-way design), the
+/// data and the subject of each row, in this order. Every subject needs one number in every cell. The Raw layout,
+/// the plots and the Output tab of Origin's dialogs are not built.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RmAnovaSpec {
+    /// Two repeated factors (columns A, B, data, subject) instead of one (factor, data, subject).
+    pub two_way: bool,
+    /// The A*B interaction of the two-way design (Origin's "Interactions" box, off by default).
+    pub interaction: bool,
+    /// Descriptive statistics of the levels of A, of B (two-way) and of the A*B cells (two-way, with the interaction).
+    pub descriptive: Vec<RmTerm>,
+    /// Means comparison methods of the one-way design (the seven of Origin's dialog without Dunnett).
+    pub comparisons: Vec<MeansComparison>,
+    pub comparison_alpha: f64,
+    /// Significance level (Input tab): the confidence limits of the descriptive statistics and the verdicts.
+    pub alpha: f64,
+}
+
+impl RmAnovaSpec {
+    /// Origin's defaults as far as measured: the one-way run lists the descriptive statistics and Origin's
+    /// two-way dialog starts with Interactions off; the comparison methods start with Tukey (Sheaf's own).
+    pub fn new(two_way: bool) -> Self {
+        RmAnovaSpec {
+            two_way,
+            interaction: false,
+            descriptive: if two_way { vec![RmTerm::A, RmTerm::B] } else { vec![RmTerm::A] },
+            comparisons: if two_way { Vec::new() } else { vec![MeansComparison::Tukey] },
+            comparison_alpha: 0.05,
+            alpha: 0.05,
+        }
+    }
+}
+
 /// What [`Tool::MannWhitney`] does: two chosen columns, two independent samples.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MannWhitneySpec {
@@ -639,7 +885,7 @@ impl Default for KruskalWallisSpec {
 /// What [`Tool::Statistics`] (Origin's Statistics on Columns) writes: one flag per column of the result
 /// table. The default is the original eleven columns; the others are the quantities that `sheaf_calc::stats`
 /// computes as well and the confidence limits of the mean.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatisticsSpec {
     pub n: bool,
     pub missing: bool,
@@ -662,6 +908,10 @@ pub struct StatisticsSpec {
     pub confidence_limits: bool,
     /// Confidence level of the limits, for example 0.95.
     pub level: f64,
+    /// Percentiles in percent (0 to 100), one result column each, `P5`, `P97.5`, ... in the order given,
+    /// after the other quantities (T244; Origin's quartile rule applied to any p, see
+    /// [`sheaf_calc::quantile_origin`]).
+    pub percentiles: Vec<f64>,
 }
 
 impl Default for StatisticsSpec {
@@ -685,6 +935,7 @@ impl Default for StatisticsSpec {
             cv: false,
             confidence_limits: false,
             level: 0.95,
+            percentiles: Vec::new(),
         }
     }
 }
@@ -811,19 +1062,39 @@ impl Default for CorrelationSpec {
 pub enum Tool {
     Integrate(IntegrateSpec),
     IntegrateRanges(IntegrateRangesSpec),
+    /// Charge of each sweep of a cyclic voltammogram (T296).
+    CvCharge(CvChargeSpec),
     CurveMath(CurveMathSpec),
     ColumnMath(ColumnMathSpec),
     Convolution(ConvolutionSpec),
+    /// Signal Processing > Deconvolution (T57).
+    Deconvolution(DeconvolutionSpec),
     SignalCorrelation(SignalCorrelationSpec),
     LevelCrossing(LevelCrossingSpec),
     /// Signal Processing > Hilbert Transform (Origin's `hilbert`, measured; analysis-tools.md 13).
     Hilbert,
     Fft(FftSpec),
+    /// Signal Processing > STFT (T57).
+    Stft(StftSpec),
     Ifft(IfftSpec),
     FftFilter(FftFilterSpec),
+    /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; documented, not measured; analysis-tools.md 17).
+    IirFilter(IirSpec),
+    /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app; documented, not measured; analysis-tools.md 17).
+    FirFilter(FirSpec),
     Envelope(EnvelopeSpec),
     Coherence(CoherenceSpec),
     Decimate(DecimateSpec),
+    /// Signal Processing > Wavelet > Decompose (Origin's `dwt`, measured; analysis-tools.md 19.2).
+    WaveletDecompose(WaveletDecomposeSpec),
+    /// Signal Processing > Wavelet > Reconstruction (Origin's `idwt`, measured; analysis-tools.md 19.3).
+    WaveletReconstruct(WaveletReconstructSpec),
+    /// Signal Processing > Wavelet > Denoise (Origin's `wtdenoise`, measured; analysis-tools.md 19.4).
+    WaveletDenoise(WaveletDenoiseSpec),
+    /// Signal Processing > Wavelet > Smooth (Origin's `wtsmooth`, measured; analysis-tools.md 19.5).
+    WaveletSmooth(WaveletSmoothSpec),
+    /// Signal Processing > Wavelet > Continuous Wavelet (Origin's `cwt`, measured; analysis-tools.md 19.6).
+    ContinuousWavelet(CwtSpec),
     /// Mathematics > Trace Interpolation (Origin's `interp1trace`, measured; analysis-tools.md 16).
     TraceInterp(TraceInterpSpec),
     /// Data Manipulation: subtract the straight line through two points.
@@ -836,17 +1107,25 @@ pub enum Tool {
     Translate(TranslateSpec),
     /// Mathematics: running median.
     MedianFilter(MedianFilterSpec),
+    /// Fourier self-deconvolution: narrower bands beside each curve (T341, Sheaf's own).
+    Fsd(FsdOptions),
     Differentiate(DiffOptions),
     Smooth(SmoothOptions),
     Normalize(NormalizeMethod),
+    /// Origin's `normalize` with a reference (T260): `ref` (match a statistic of a column) or `cell`.
+    NormalizeRef(NormalizeRef),
     SubtractBaseline(BaselineSpec),
     Interpolate(InterpSpec),
     FindPeaks(PeakOptions),
     PeakChain(PeakChainSpec),
+    /// The Peak Analyzer's Create Baseline and Subtract Baseline goals.
+    PeakBaseline(PeakBaselineSpec),
     Statistics(StatisticsSpec),
     TTest(TTestSpec),
     VarTest(VarTestSpec),
     PropTest(PropTestSpec),
+    /// One- and two-sample Poisson rate tests (T267).
+    PoissonTest(PoissonTestSpec),
     Anova(AnovaSpec),
     Histogram(HistogramSpec),
     /// Statistics > Descriptive Statistics > 2D Frequency Counts/Binning (Origin's `twoDBinning`): the
@@ -856,8 +1135,16 @@ pub enum Tool {
     /// Statistics > Descriptive Statistics > Discrete Frequency.
     DiscreteFrequency(DiscreteFreqSpec),
     Normality(NormalitySpec),
+    /// Stem-and-leaf display (Origin 2026's app, T275).
+    StemLeaf(calc::StemLeafOptions),
     Crosstab(CrosstabSpec),
     TwoWayAnova(TwoWayAnovaSpec),
+    /// Statistics > ANOVA > Three-Way ANOVA.
+    ThreeWayAnova(ThreeWayAnovaSpec),
+    /// Statistics > ANOVA > One-Way and Two-Way Repeated Measures ANOVA.
+    RmAnova(RmAnovaSpec),
+    /// Statistics > Descriptive Statistics > Partial Correlation Coefficient.
+    PartialCorrelation(PartialCorrSpec),
     MannWhitney(MannWhitneySpec),
     SignedRank(SignedRankSpec),
     KruskalWallis(KruskalWallisSpec),
@@ -879,6 +1166,80 @@ pub enum Tool {
     Kmeans(KmeansSpec),
     /// Statistics > ROC Curve (T29, `docs/spec/statistics.md` section 19): test variables, then the state column.
     Roc(RocSpec),
+    /// Statistics > Regression > Quantile Regression (T342, `docs/spec/statistics.md` section 29): the
+    /// independent columns, then the dependent column.
+    QuantReg(QuantRegSpec),
+    /// Statistics > Change Point Analysis (T346, `docs/spec/statistics.md` section 30): every chosen column is a
+    /// series of its own.
+    ChangePoint(ChangePointSpec),
+    /// Statistics > Descriptive Statistics > Binned Scatter (T356, `docs/spec/statistics.md` section 31): X cut
+    /// into bins, the mean Y of each.
+    BinScatter(BinScatterSpec),
+    /// Worksheet > Time Series Pivot (T358, `docs/spec/statistics.md` section 32): the Y columns summarized per
+    /// calendar period of their date-time X.
+    TimePivot(TimePivotSpec),
+    /// Statistics > Manhattan Plot (T362, `docs/spec/statistics.md` section 33): group, position and p-value columns.
+    Manhattan(ManhattanSpec),
+    /// Statistics > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and Ljung-Box of every
+    /// chosen column.
+    Acf(AcfSpec),
+    /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
+    /// every chosen column.
+    RareChart(RareChartSpec),
+    /// Statistics > Process Capability (T365, `docs/spec/statistics.md` section 36): normal or nonnormal capability
+    /// of every chosen column.
+    Capability(CapabilitySpec),
+    /// Statistics > Survival Analysis > Distribution Overview Plot (T366, `docs/spec/statistics.md` section 37):
+    /// time and censor columns.
+    LifeDist(LifeDistSpec),
+    /// Statistics > Survival Analysis > Distribution Analysis (Arbitrary Censoring) (T384, `docs/spec/statistics.md`
+    /// section 47): start and end columns.
+    LifeDistArbitrary(LifeDistArbitrarySpec),
+    /// Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary Censoring) (T409, `docs/spec/statistics.md`
+    /// section 53): Turnbull's estimate from start and end columns.
+    Turnbull(TurnbullSpec),
+    /// Statistics > Survival Analysis > Life Data Regression (T391, `docs/spec/statistics.md` section 48): covariates,
+    /// then the time and the censor column.
+    LifeRegression(LifeRegressionSpec),
+    /// Statistics > Survival Analysis > Cox Proportional Hazards (T408, `docs/spec/statistics.md` section 52):
+    /// covariates, then the time and the censor column.
+    Cox(CoxSpec),
+    /// Statistics > qPCR > Relative Quantification (T397, `docs/spec/statistics.md` section 50): group, target Ct and
+    /// reference Ct columns.
+    Qpcr(QpcrSpec),
+    /// Statistics > qPCR > Standard Curve (T397): quantity and Ct columns of a dilution series.
+    QpcrCurve(QpcrCurveSpec),
+    /// Statistics > Stability Study (T368, `docs/spec/statistics.md` section 38): time, response and, optionally,
+    /// batch columns.
+    Stability(StabilitySpec),
+    /// Statistics > Seasonal Decomposition (T370, `docs/spec/statistics.md` section 40): trend, seasonal and
+    /// residual of every chosen column.
+    Decompose(DecomposeSpec),
+    /// Statistics > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and KPSS of every chosen
+    /// column.
+    Stationarity(StationaritySpec),
+    /// Statistics > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42): simple, Holt or
+    /// Holt-Winters smoothing and forecasts of every chosen column.
+    ExpSmooth(ExpSmoothSpec),
+    /// Statistics > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q) by conditional least
+    /// squares and forecasts of every chosen column.
+    Arima(ArimaSpec),
+    /// Statistics > Random Forest (T377, `docs/spec/statistics.md` section 44): predictor columns, then the
+    /// response.
+    RandomForest(RandomForestSpec),
+    /// Statistics > Design of Experiments > Two-Level Factorial Design (T380, `docs/spec/statistics.md` section 45):
+    /// reads no data; the design goes to a new sheet.
+    FactorialDesign(FactorialDesignSpec),
+    /// Mixture design: simplex lattice or centroid for one or more totals (T386).
+    MixtureDesign(MixtureDesignSpec),
+    /// Monte Carlo simulation: inputs drawn from distributions through a formula (T393).
+    MonteCarlo(MonteCarloSpec),
+    /// Statistics > Design of Experiments > Factorial Effects (T380): factor columns, then the response.
+    FactorialEffects(FactorialEffectsSpec),
+    /// Statistics > Two-Level Experiments > Split-Plot Design (T382): reads no data; the design goes to a new sheet.
+    SplitPlotDesign(SplitPlotDesignSpec),
+    /// Statistics > Two-Level Experiments > Split-Plot Effects (T382): whole plot, factors, response.
+    SplitPlotEffects(SplitPlotEffectsSpec),
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (T29, `docs/spec/statistics.md` section 20): time,
     /// censor and, optionally, group columns.
     KaplanMeier(KaplanMeierSpec),
@@ -890,6 +1251,12 @@ pub enum Tool {
     /// Analysis > Fitting > Simulate Curve (T47, `docs/spec/fitting.md` section 13): a built-in fit function at typed
     /// parameters, as an X and a Y column on a new sheet. Reads no data except an optional X column.
     SimulateCurve(SimulateCurveSpec),
+    /// Analysis > Mathematics > XYZ Surface Area (T91, `docs/spec/analysis-tools.md` section 18): the columns are X, Y
+    /// and Z, in this order; one row of results (area, points, triangles).
+    XyzArea,
+    /// Analysis > Fitting > Simulate Surface (T91, `docs/spec/fitting.md` section 16): XYZ data of a surface fit function
+    /// on a grid, with noise, as X, Y and Z columns on a new sheet. Reads no data.
+    SimulateSurface(SimulateSurfaceSpec),
 }
 
 impl Tool {
@@ -898,21 +1265,31 @@ impl Tool {
         match self {
             Tool::Integrate(_) => "Integrate",
             Tool::IntegrateRanges(_) => "Integrate ranges",
+            Tool::CvCharge(_) => "CV charge",
             Tool::CurveMath(spec) => match (spec.operand, spec.op) {
                 (CurveOperand::Reference(_), CurveOp::Subtract) => "Subtract reference",
                 _ => "Curve math",
             },
             Tool::ColumnMath(_) => "Column math",
             Tool::Convolution(_) => "Convolution",
+            Tool::Deconvolution(_) => "Deconvolution",
+            Tool::Stft(_) => "STFT",
             Tool::SignalCorrelation(_) => "Signal correlation",
             Tool::LevelCrossing(_) => "Level crossing",
             Tool::Hilbert => "Hilbert transform",
             Tool::Fft(_) => "FFT",
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFT filter",
+            Tool::IirFilter(_) => "IIR filter",
+            Tool::FirFilter(_) => "FIR filter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimation",
+            Tool::WaveletDecompose(_) => "Wavelet decomposition",
+            Tool::WaveletReconstruct(_) => "Wavelet reconstruction",
+            Tool::WaveletDenoise(_) => "Wavelet denoising",
+            Tool::WaveletSmooth(_) => "Wavelet smoothing",
+            Tool::ContinuousWavelet(_) => "Continuous wavelet transform",
             Tool::TraceInterp(_) => "Trace interpolation",
             Tool::SubtractLine(_) => "Subtract straight line",
             Tool::ReduceDup(_) => "Reduce duplicate X data",
@@ -922,13 +1299,21 @@ impl Tool {
                 TranslateAxis::Y => "Translate Y",
             },
             Tool::MedianFilter(_) => "Median filter",
+            Tool::Fsd(_) => "Fourier self-deconvolution",
             Tool::Differentiate(_) => "Differentiate",
             Tool::Smooth(_) => "Smooth",
-            Tool::Normalize(_) => "Normalize",
+            Tool::Normalize(_) | Tool::NormalizeRef(_) => "Normalize",
             Tool::SubtractBaseline(_) => "Subtract baseline",
             Tool::Interpolate(_) => "Interpolate",
             Tool::FindPeaks(_) => "Find peaks",
             Tool::PeakChain(_) => "Analyze peaks",
+            Tool::PeakBaseline(s) => {
+                if s.subtract {
+                    "Subtract baseline"
+                } else {
+                    "Create baseline"
+                }
+            }
             Tool::Statistics(_) => "Statistics",
             Tool::TTest(spec) => match spec.kind {
                 TTestKind::OneSample { .. } => "One-sample t-test",
@@ -940,8 +1325,13 @@ impl Tool {
             Tool::Binning2D(_) => "2D frequency counts",
             Tool::DiscreteFrequency(_) => "Discrete frequency",
             Tool::Normality(_) => "Normality test",
+            Tool::StemLeaf(_) => "Stem-and-leaf plot",
             Tool::Crosstab(_) => "Cross tabulation",
             Tool::TwoWayAnova(_) => "Two-way ANOVA",
+            Tool::ThreeWayAnova(_) => "Three-way ANOVA",
+            Tool::RmAnova(spec) if spec.two_way => "Two-way repeated measures ANOVA",
+            Tool::RmAnova(_) => "One-way repeated measures ANOVA",
+            Tool::PartialCorrelation(_) => "Partial correlation",
             Tool::MannWhitney(_) => "Mann-Whitney test",
             Tool::SignedRank(spec) => match spec.kind {
                 SignedRankKind::OneSample { .. } => "One-sample Wilcoxon signed rank test",
@@ -964,6 +1354,10 @@ impl Tool {
                 PropTestKind::OneSample { .. } => "One-sample proportion test",
                 PropTestKind::TwoSample { .. } => "Two-sample proportion test",
             },
+            Tool::PoissonTest(spec) => match spec.kind {
+                PoissonTestKind::OneSample { .. } => "One-sample Poisson rate test",
+                PoissonTestKind::TwoSample { .. } => "Two-sample Poisson rate test",
+            },
             Tool::DistFit(_) => "Distribution fit",
             Tool::ProbPlot(spec) => match spec.kind {
                 ProbPlotKind::Probability => "Probability plot",
@@ -972,47 +1366,92 @@ impl Tool {
             Tool::Pca(_) => "Principal component analysis",
             Tool::Kmeans(_) => "K-means cluster analysis",
             Tool::Roc(_) => "ROC curve",
+            Tool::QuantReg(_) => "Quantile regression",
+            Tool::ChangePoint(_) => "Change point analysis",
+            Tool::BinScatter(_) => "Binned scatter",
+            Tool::TimePivot(_) => "Time series pivot",
+            Tool::Manhattan(_) => "Manhattan plot",
+            Tool::Acf(_) => "Autocorrelation",
+            Tool::RareChart(_) => "Rare event chart",
+            Tool::Capability(_) => "Process capability",
+            Tool::LifeDist(_) => "Distribution overview",
+            Tool::LifeDistArbitrary(_) => "Distribution analysis (arbitrary censoring)",
+            Tool::Turnbull(_) => "Nonparametric analysis (arbitrary censoring)",
+            Tool::LifeRegression(_) => "Life data regression",
+            Tool::Cox(_) => "Cox proportional hazards",
+            Tool::Qpcr(_) => "qPCR relative quantification",
+            Tool::QpcrCurve(_) => "qPCR standard curve",
+            Tool::Stability(_) => "Stability study",
+            Tool::Decompose(_) => "Seasonal decomposition",
+            Tool::Stationarity(_) => "Stationarity tests",
+            Tool::ExpSmooth(_) => "Exponential smoothing forecast",
+            Tool::Arima(_) => "ARIMA forecast",
+            Tool::RandomForest(_) => "Random forest",
+            Tool::FactorialDesign(_) => "Two-level factorial design",
+            Tool::MixtureDesign(_) => "Mixture design",
+            Tool::MonteCarlo(_) => "Monte Carlo simulation",
+            Tool::FactorialEffects(_) => "Factorial effects",
+            Tool::SplitPlotDesign(_) => "Split-plot design",
+            Tool::SplitPlotEffects(_) => "Split-plot effects",
             Tool::KaplanMeier(_) => "Kaplan-Meier estimator",
             Tool::GraphSummary(_) => "Graphical summary",
             Tool::AverageCurves(_) => "Average multiple curves",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "Polygon area",
             Tool::SimulateCurve(_) => "Simulate curve",
+            Tool::XyzArea => "XYZ surface area",
+            Tool::SimulateSurface(_) => "Simulate surface",
         }
     }
 
     fn sheet_prefix(&self) -> &'static str {
         match self {
             Tool::Integrate(_) | Tool::IntegrateRanges(_) => "Integrate",
+            Tool::CvCharge(_) => "CVCharge",
             Tool::CurveMath(_) | Tool::ColumnMath(_) => "Math",
             Tool::Convolution(_) => "Convolution",
+            Tool::Deconvolution(_) => "Deconvolution",
+            Tool::Stft(_) => "STFT",
             Tool::SignalCorrelation(_) => "Correlation",
             Tool::LevelCrossing(_) => "LevelCrossing",
             Tool::Hilbert => "Hilbert",
             Tool::Fft(_) => "FFT",
             Tool::Ifft(_) => "IFFT",
             Tool::FftFilter(_) => "FFTFilter",
+            Tool::IirFilter(_) => "IIRFilter",
+            Tool::FirFilter(_) => "FIRFilter",
             Tool::Envelope(_) => "Envelope",
             Tool::Coherence(_) => "Coherence",
             Tool::Decimate(_) => "Decimate",
+            Tool::WaveletDecompose(_) => "DWT",
+            Tool::WaveletReconstruct(_) => "IDWT",
+            Tool::WaveletDenoise(_) => "WTDenoise",
+            Tool::WaveletSmooth(_) => "WTSmooth",
+            Tool::ContinuousWavelet(_) => "CWTResults",
             Tool::TraceInterp(_) => "TraceInterp",
             Tool::ReduceX(_) => "Reduced",
             Tool::ReduceDup(_) => "ReduceDup",
             Tool::Translate(_) => "Translate",
             Tool::Interpolate(_) => "Interpolate",
             Tool::FindPeaks(_) => "Peaks",
-            Tool::PeakChain(_) => "PeakAnalysis",
+            Tool::PeakChain(_) | Tool::PeakBaseline(_) => "PeakAnalysis",
             Tool::Statistics(_) => "Statistics",
             Tool::TTest(_) => "TTest",
             Tool::VarTest(_) => "VarTest",
             Tool::PropTest(_) => "PropTest",
+            Tool::PoissonTest(_) => "PoissonRate",
             Tool::Anova(_) => "ANOVA",
             Tool::Histogram(_) => "Histogram",
             Tool::Binning2D(_) => "Binning2D",
             Tool::DiscreteFrequency(_) => "DiscretFreq",
             Tool::Normality(_) => "Normality",
+            Tool::StemLeaf(_) => "StemLeaf",
             Tool::Crosstab(_) => "Crosstab",
             Tool::TwoWayAnova(_) => "ANOVA2Way",
+            Tool::ThreeWayAnova(_) => "ANOVA3Way",
+            Tool::RmAnova(spec) if spec.two_way => "ANOVATwoWayRM",
+            Tool::RmAnova(_) => "ANOVAOneWayRM",
+            Tool::PartialCorrelation(_) => "PartialCorr",
             Tool::MannWhitney(_) => "MannWhitney",
             Tool::SignedRank(_) => "SignedRank",
             Tool::KruskalWallis(_) => "KruskalWallis",
@@ -1031,12 +1470,41 @@ impl Tool {
             Tool::Pca(_) => "PCA",
             Tool::Kmeans(_) => "KMeans",
             Tool::Roc(_) => "ROC",
+            Tool::QuantReg(_) => "QuantReg",
+            Tool::ChangePoint(_) => "ChangePoint",
+            Tool::BinScatter(_) => "BinScatter",
+            Tool::TimePivot(_) => "TimePivot",
+            Tool::Manhattan(_) => "Manhattan",
+            Tool::Acf(_) => "ACF",
+            Tool::RareChart(_) => "RareChart",
+            Tool::Capability(_) => "Capability",
+            Tool::LifeDist(_) => "LifeDist",
+            Tool::LifeDistArbitrary(_) => "LifeInterval",
+            Tool::Turnbull(_) => "Turnbull",
+            Tool::LifeRegression(_) => "LifeReg",
+            Tool::Cox(_) => "Cox",
+            Tool::Qpcr(_) => "qPCR",
+            Tool::QpcrCurve(_) => "qPCRCurve",
+            Tool::Stability(_) => "Stability",
+            Tool::Decompose(_) => "Decompose",
+            Tool::Stationarity(_) => "Stationarity",
+            Tool::ExpSmooth(_) => "Forecast",
+            Tool::Arima(_) => "ARIMA",
+            Tool::RandomForest(_) => "RandomForest",
+            Tool::FactorialDesign(_) => "Design",
+            Tool::MixtureDesign(_) => "Mixture",
+            Tool::MonteCarlo(_) => "MonteCarlo",
+            Tool::FactorialEffects(_) => "Effects",
+            Tool::SplitPlotDesign(_) => "SplitPlot",
+            Tool::SplitPlotEffects(_) => "SplitEffects",
             Tool::KaplanMeier(_) => "KaplanMeier",
             Tool::GraphSummary(_) => "GraphSummary",
             Tool::AverageCurves(_) => "AverageResult",
             Tool::Intersect(_) => "Intersect",
             Tool::PolygonArea => "PolygonArea",
             Tool::SimulateCurve(_) => "Simulate",
+            Tool::XyzArea => "XYZArea",
+            Tool::SimulateSurface(_) => "SimulateSurface",
             _ => "Result",
         }
     }
@@ -1054,6 +1522,15 @@ pub enum OutputTarget {
     /// Existing columns of the input sheet, one per result column in order; their values and
     /// labels are replaced.
     Existing(Vec<ColumnId>),
+}
+
+/// What Origin's `normalize` methods `ref` and `cell` refer to (T260).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NormalizeRef {
+    /// Scale each column so that its statistic equals that of `column` (Origin's `ref` with `type`).
+    Column { column: ColumnId, stat: RefStat },
+    /// Divide each column by the value of `column` at `row` (0-based; Origin's `cell`).
+    Cell { column: ColumnId, row: usize },
 }
 
 /// One run of a tool: the Y columns to work on (all in one sheet), the rows
@@ -1128,6 +1605,10 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     }
     l.x_axis.major_step = look.x_step.or(l.x_axis.major_step);
     l.y_axis.major_step = look.y_step.or(l.y_axis.major_step);
+    if !look.x_ticks.is_empty() {
+        l.x_axis.special_ticks.clone_from(&look.x_ticks);
+        l.x_axis.special_ticks_only = true;
+    }
     if look.no_legend {
         l.legend.visible = false;
     }
@@ -1233,6 +1714,54 @@ fn local_span_text(span: calc::LocalSpan, npts: usize) -> String {
     }
 }
 
+/// The words Origin 2016 writes for a normalize method in the result's comments (T300, measured with
+/// `rnormalize method:=0..10`): "Divided by 1", "Normalize to [0, 1]", "Transfer to N(0, 1)",
+/// "Divided by Max", ... The [0, 100] wording is Sheaf's (that method was not in the probe).
+fn normalize_method_text(method: NormalizeMethod) -> String {
+    match method {
+        NormalizeMethod::Divide(v) => format!("Divided by {v}"),
+        NormalizeMethod::ZeroToOne => "Normalize to [0, 1]".into(),
+        NormalizeMethod::ZeroToHundred => "Normalize to [0, 100]".into(),
+        NormalizeMethod::ZScore => "Transfer to N(0, 1)".into(),
+        NormalizeMethod::Max => "Divided by Max".into(),
+        NormalizeMethod::Min => "Divided by Min".into(),
+        NormalizeMethod::Mean => "Divided by Mean".into(),
+        NormalizeMethod::Median => "Divided by Median".into(),
+        NormalizeMethod::Sd => "Divided by SD".into(),
+        NormalizeMethod::Norm => "Divided by Norm".into(),
+        NormalizeMethod::Mode => "Divided by Mode".into(),
+        NormalizeMethod::Sum => "Divided by Sum".into(),
+        NormalizeMethod::MatchStat { stat, .. } => format!("Matched {} of a reference", stat.label()),
+    }
+}
+
+/// The number after the highest long name `Normalized<n>` in the sheet, 1 when there is none: Origin
+/// went on with Normalized3 after a first run made Normalized1 and Normalized2 (T300).
+fn next_normalized_index(sheet: &Worksheet) -> usize {
+    next_label_index(sheet, "Normalized")
+}
+
+/// The number after the highest long name `<prefix><n>` in the sheet, 1 when there is none.
+fn next_label_index(sheet: &Worksheet, prefix: &str) -> usize {
+    sheet
+        .columns
+        .iter()
+        .filter_map(|c| c.long_name.strip_prefix(prefix)?.parse::<usize>().ok())
+        .max()
+        .map_or(1, |n| n + 1)
+}
+
+/// Origin 2016's word for an interpolation method in the result's comment (T302, measured with
+/// `interp1xy method:=0..3`).
+fn interp_method_text(method: InterpMethod) -> &'static str {
+    match method {
+        InterpMethod::Linear => "Linear",
+        InterpMethod::CubicSpline => "Spline",
+        InterpMethod::BSpline => "B-Spline",
+        InterpMethod::Akima => "Akima spline",
+    }
+}
+
 /// A column to add next to its source column.
 struct NewColumn {
     after: ColumnId,
@@ -1264,6 +1793,13 @@ fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
         return Err(AnalysisError::BadOption(format!("column {name} has missing values")));
     }
     Ok(v.to_vec())
+}
+
+/// A segment time for an STFT column name, without float noise (`0.30000000000000004` is `0.3`).
+fn calc_time(t: f64) -> String {
+    let s = format!("{:.12}", t);
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.to_string() }
 }
 
 /// "2nd", "3rd", "12th" for the comment of a decimated column.
@@ -1406,6 +1942,67 @@ pub(crate) fn resolve_rows(rows: RowRange, short: &str, x: &[f64], n: usize) -> 
     }
 }
 
+/// The groups behind the report of a one-way ANOVA with a means comparison and of a two-sample t-test, kept on the
+/// report sheet for the Multiple Comparisons Plot (T64).
+fn comparison_source(
+    tool: &Tool,
+    inputs: &[Input<'_>],
+    pairs: Vec<(usize, usize)>,
+) -> Option<crate::compplot::ComparisonSource> {
+    use crate::compplot::{ComparisonGroup, ComparisonKind, ComparisonSource, StepDown};
+    let (kind, alpha, step_down) = match tool {
+        Tool::Anova(spec) if spec.comparison.is_some() => {
+            let step_down = match spec.comparison {
+                Some(MeansComparison::HolmBonferroni) => Some(StepDown::Bonferroni),
+                Some(MeansComparison::HolmSidak) => Some(StepDown::Sidak),
+                _ => None,
+            };
+            (ComparisonKind::OneWayAnova, spec.alpha, step_down)
+        }
+        Tool::TTest(TTestSpec { kind: TTestKind::TwoSample { .. }, alpha, .. }) => {
+            (ComparisonKind::TwoSampleTTest, *alpha, None)
+        }
+        Tool::TTest(TTestSpec { kind: TTestKind::Paired { .. }, alpha, .. }) => {
+            (ComparisonKind::PairedTTest, *alpha, None)
+        }
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { .. }, alpha, .. }) => {
+            (ComparisonKind::OneSampleTTest, *alpha, None)
+        }
+        _ => return None,
+    };
+    let test_mean = match tool {
+        Tool::TTest(TTestSpec { kind: TTestKind::OneSample { mean }, .. }) => Some(*mean),
+        _ => None,
+    };
+    let units = match inputs.first() {
+        Some(f) if inputs.iter().all(|i| i.units == f.units) => f.units.clone(),
+        _ => String::new(),
+    };
+    let groups = if kind == ComparisonKind::PairedTTest && inputs.len() == 2 {
+        // The pairs the test used: the rows where both columns have a number, kept in step.
+        let (a, b): (Vec<f64>, Vec<f64>) = inputs[0]
+            .ys()
+            .iter()
+            .zip(inputs[1].ys())
+            .filter(|(x, y)| x.is_finite() && y.is_finite())
+            .map(|(x, y)| (*x, *y))
+            .unzip();
+        vec![
+            ComparisonGroup { name: inputs[0].name.clone(), values: a },
+            ComparisonGroup { name: inputs[1].name.clone(), values: b },
+        ]
+    } else {
+        inputs
+            .iter()
+            .map(|i| ComparisonGroup {
+                name: i.name.clone(),
+                values: i.ys().iter().copied().filter(|v| v.is_finite()).collect(),
+            })
+            .collect()
+    };
+    Some(ComparisonSource { kind, groups, units, pairs, alpha, step_down, test_mean, sets: Vec::new() })
+}
+
 /// A sheet name that the workbook does not use yet: `prefix` followed by the smallest free number.
 pub(crate) fn free_sheet_name(sheets: &[Worksheet], prefix: &str) -> String {
     (1..)
@@ -1415,12 +2012,19 @@ pub(crate) fn free_sheet_name(sheets: &[Worksheet], prefix: &str) -> String {
 }
 
 /// The table of Statistics on Columns: one row per input column, the columns chosen in `spec`.
-fn statistics_table(spec: &StatisticsSpec, inputs: &[Input<'_>]) -> Result<ResultTable, AnalysisError> {
+fn statistics_table(
+    spec: &StatisticsSpec,
+    inputs: &[Input<'_>],
+    sheet: &Worksheet,
+) -> Result<ResultTable, AnalysisError> {
     if spec.confidence_limits && !(spec.level > 0.0 && spec.level < 1.0) {
         return Err(AnalysisError::BadOption(format!(
             "the confidence level must be between 0 and 1, not {}",
             spec.level
         )));
+    }
+    if let Some(p) = spec.percentiles.iter().find(|p| !(0.0..=100.0).contains(*p)) {
+        return Err(AnalysisError::BadOption(format!("a percentile must be between 0 and 100, not {p}")));
     }
     let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
     // (header, is a count, value of one column)
@@ -1450,6 +2054,7 @@ fn statistics_table(spec: &StatisticsSpec, inputs: &[Input<'_>]) -> Result<Resul
     let headers: Vec<String> = picks
         .iter()
         .map(|p| p.0.clone())
+        .chain(spec.percentiles.iter().map(|p| format!("P{}", (p * 1e6).round() / 1e6)))
         .chain(
             spec.confidence_limits
                 .then(|| [format!("Lower {percent}% CL of Mean"), format!("Upper {percent}% CL of Mean")])
@@ -1459,12 +2064,29 @@ fn statistics_table(spec: &StatisticsSpec, inputs: &[Input<'_>]) -> Result<Resul
         .collect();
     let mut t = ResultTable { headers, ..Default::default() };
     for inp in inputs {
-        let s = calc::stats(inp.ys());
+        let values = match sheet.column(inp.id).and_then(|c| c.data_range) {
+            Some(range) => {
+                let end = range.end.map_or(inp.last + 1, |r| r.saturating_add(1).min(inp.last + 1)).max(inp.first);
+                let start = inp.first.max(range.begin).min(end);
+                &inp.y[start..end]
+            }
+            None => inp.ys(),
+        };
+        let data = values;
+        let s = calc::stats(data);
         let mut values: Vec<f64> = picks.iter().map(|p| (p.2)(&s)).collect();
         // The unit goes with the numbers that carry the data's unit: not the counts, skewness, kurtosis
         // and the coefficient of variation, which have none, and not the variance (unit squared).
         let mut units: Vec<String> =
             picks.iter().map(|p| if p.1 || p.0 == "Variance" { String::new() } else { inp.units.clone() }).collect();
+        if !spec.percentiles.is_empty() {
+            let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
+            sorted.sort_by(f64::total_cmp);
+            for p in &spec.percentiles {
+                values.push(calc::quantile_origin(&sorted, p / 100.0));
+                units.push(inp.units.clone());
+            }
+        }
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
             values.extend([lcl, ucl]);
@@ -1479,6 +2101,7 @@ fn statistics_table(spec: &StatisticsSpec, inputs: &[Input<'_>]) -> Result<Resul
 fn row_statistics(
     spec: &RowStatsSpec,
     inputs: &[Input<'_>],
+    sheet: &Worksheet,
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
@@ -1500,9 +2123,10 @@ fn row_statistics(
     }
     let rows = inputs.iter().map(|i| i.y.len()).max().unwrap_or(0);
     let mut cells = vec![Vec::with_capacity(inputs.len()); rows];
-    for (r, row) in cells.iter_mut().enumerate() {
-        for inp in inputs {
-            let inside = r >= inp.first && r <= inp.last;
+    for inp in inputs {
+        let range = sheet.column(inp.id).and_then(|c| c.data_range);
+        for (r, row) in cells.iter_mut().enumerate() {
+            let inside = r >= inp.first && r <= inp.last && range.is_none_or(|range| range.contains(r));
             row.push(if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN });
         }
     }
@@ -1528,12 +2152,132 @@ fn row_statistics(
 
 /// The peak chain for every input column: one table row per peak, a baseline column beside each
 /// source and, with a fit, the fitted curve.
+/// The number Origin gives the next column named `<prefix><n>` in a sheet: one more than the
+/// largest in use.
+fn next_numbered(sheet: &Worksheet, prefix: &str) -> usize {
+    sheet
+        .columns
+        .iter()
+        .filter_map(|c| c.long_name.strip_prefix(prefix)?.parse::<usize>().ok())
+        .max()
+        .map_or(1, |n| n + 1)
+}
+
+/// The Create Baseline and Subtract Baseline goals: Origin's column names and comments (measured,
+/// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Sheaf's columns use
+/// the input's X.
+fn run_peak_baseline(
+    spec: &PeakBaselineSpec,
+    inputs: &[Input<'_>],
+    sheet: &Worksheet,
+    beside: &mut Vec<NewColumn>,
+    notes: &mut Vec<String>,
+) -> Result<(), AnalysisError> {
+    let opts = ChainOptions { baseline: spec.baseline.clone(), ..ChainOptions::default() };
+    let (first_b, first_s) = (next_numbered(sheet, "Baseline_Data Y"), next_numbered(sheet, "Subtracted_Data Y"));
+    for (k, inp) in inputs.iter().enumerate() {
+        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &opts).map_err(|e| match e {
+            calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
+                "column {}: the baseline could not be made (it needs at least two points)",
+                inp.short
+            )),
+            calc::ChainError::UnsortedX => {
+                AnalysisError::BadOption(format!("column {}: X is not sorted; sort the rows along X first", inp.short))
+            }
+            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+        })?;
+        if spec.subtract {
+            beside.push(NewColumn {
+                after: inp.id,
+                long_name: format!("Subtracted_Data Y{}", first_s + k),
+                units: inp.units.clone(),
+                comments: format!("Subtracted from {}{}", inp.short, inp.range_note()),
+                data: inp.aligned(&r.corrected),
+            });
+        }
+        let comments = if spec.subtract {
+            format!("Baseline to Subtract for {}{}", inp.short, inp.range_note())
+        } else {
+            format!("Baseline of {}{}", inp.short, inp.range_note())
+        };
+        beside.push(NewColumn {
+            after: inp.id,
+            long_name: format!("Baseline_Data Y{}", first_b + k),
+            units: inp.units.clone(),
+            comments,
+            data: inp.aligned(&r.baseline),
+        });
+        let anchors = match &spec.baseline {
+            ChainBaseline::SecondDerivative { points, .. } => {
+                let n = calc::second_derivative_anchors(inp.xs(), inp.ys(), *points).len();
+                format!(" through {n} anchor points")
+            }
+            _ => String::new(),
+        };
+        notes.push(format!("baseline of {}{anchors}", inp.short));
+    }
+    Ok(())
+}
+
+/// The inputs cut to the regions of a piecewise peak analysis (T352): for each input and region, the
+/// first unbroken run of its rows whose X lies in the region, labelled "region k".
+fn region_inputs<'b>(inputs: &'b [Input<'_>], regions: &[(f64, f64)]) -> Result<Vec<Input<'b>>, AnalysisError> {
+    let mut out = Vec::new();
+    for inp in inputs {
+        for (k, &(a, b)) in regions.iter().enumerate() {
+            let (lo, hi) = (a.min(b), a.max(b));
+            if !(lo.is_finite() && hi.is_finite()) || lo == hi {
+                return Err(AnalysisError::BadOption(format!("region {} needs two different X limits", k + 1)));
+            }
+            let inside = |i: usize| inp.x[i] >= lo && inp.x[i] <= hi;
+            let Some(first) = (inp.first..=inp.last).find(|&i| inside(i)) else {
+                return Err(AnalysisError::BadOption(format!(
+                    "region {} ({lo} to {hi}) holds no rows of column {}",
+                    k + 1,
+                    inp.short
+                )));
+            };
+            let last = (first..=inp.last).take_while(|&i| inside(i)).last().expect("first is inside");
+            if last < first + 2 {
+                return Err(AnalysisError::BadOption(format!(
+                    "region {} ({lo} to {hi}) holds fewer than 3 rows of column {}",
+                    k + 1,
+                    inp.short
+                )));
+            }
+            out.push(Input {
+                id: inp.id,
+                short: inp.short.clone(),
+                label: format!("{}, region {}", inp.label, k + 1),
+                name: format!("{} (region {})", inp.name, k + 1),
+                units: inp.units.clone(),
+                x_name: inp.x_name.clone(),
+                x_short: inp.x_short.clone(),
+                x_units: inp.x_units.clone(),
+                x: inp.x.clone(),
+                y: Cow::Borrowed(inp.y.as_ref()),
+                first,
+                last,
+            });
+        }
+    }
+    Ok(out)
+}
+
 fn run_peak_chain(
     spec: &PeakChainSpec,
     inputs: &[Input<'_>],
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<ResultTable, AnalysisError> {
+    let split;
+    let inputs: &[Input<'_>] = if spec.regions.is_empty() {
+        inputs
+    } else {
+        split = region_inputs(inputs, &spec.regions)?;
+        notes.push(format!("{} regions, each with its own baseline and peaks", spec.regions.len()));
+        &split
+    };
     let mut headers: Vec<&str> = vec!["Row", "Center", "Height"];
     if spec.integrate {
         headers.extend(["Area", "Area %", "FWHM", "Left limit", "Right limit"]);
@@ -1544,7 +2288,12 @@ fn run_peak_chain(
     let mut t = ResultTable::new(&headers);
     for inp in inputs {
         let (xs, ys) = (inp.xs(), inp.ys());
-        let result = calc::analyze_peaks(xs, ys, &spec.chain).map_err(|e| match e {
+        let result = if spec.centers.is_empty() {
+            calc::analyze_peaks(xs, ys, &spec.chain)
+        } else {
+            calc::analyze_peaks_at(xs, ys, &spec.chain, &spec.centers)
+        }
+        .map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
                 "column {}: the baseline could not be made (anchor points need at least two different X values, and the data at least two points)",
                 inp.short
@@ -1553,6 +2302,7 @@ fn run_peak_chain(
                 "column {}: X is not sorted; sort the rows along X before analysing peaks",
                 inp.short
             )),
+            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
         })?;
         if result.peaks.is_empty() {
             return Err(AnalysisError::BadOption(format!(
@@ -1643,6 +2393,30 @@ fn run_peak_chain(
                 ),
                 data: inp.aligned(&report.fitted),
             });
+            if fs.peak_curves {
+                let (y0f, mf) =
+                    (get("y0".into()), if fs.baseline == FitBaseline::Linear { get("m".into()) } else { 0.0 });
+                for (k, shape) in shapes.iter().enumerate() {
+                    let p: Vec<f64> = shape.param_names(k + 1).into_iter().map(get).collect();
+                    let curve: Vec<f64> = xs
+                        .iter()
+                        .map(|&x| if x.is_finite() { y0f + mf * x + shape.eval(&p, x) } else { f64::NAN })
+                        .collect();
+                    beside.push(NewColumn {
+                        after: inp.id,
+                        long_name: format!("Peak {} of {}", k + 1, inp.name),
+                        units: inp.units.clone(),
+                        comments: format!(
+                            "{} peak {} of the multi-peak fit of {}{}",
+                            shape.name(),
+                            k + 1,
+                            inp.short,
+                            inp.range_note()
+                        ),
+                        data: inp.aligned(&curve),
+                    });
+                }
+            }
         }
         let xu = &inp.x_units;
         let area_unit = unit_product(&inp.units, xu);
@@ -1663,17 +2437,44 @@ fn run_peak_chain(
     Ok(t)
 }
 
+mod acceptance;
+mod acf;
+mod anova3;
+mod arima;
+mod binscatter;
+mod capability;
 mod categorical;
+mod changepoint;
 mod curves;
+mod decompose;
 mod dist;
+mod doe;
+mod expsmooth;
+mod filters;
+mod forest;
+mod lifedist;
+mod manhattan;
 mod manip;
+mod montecarlo;
 mod multivariate;
+mod partcorr;
 mod power;
+mod qpcr;
+mod quantreg;
+mod rarechart;
+mod rmanova;
 mod roc;
+mod simsurface;
 mod simulate;
+mod stability;
+mod stationarity;
 mod statistics;
 mod summary;
 mod survival;
+mod timepivot;
+mod wavelet;
+mod xyzarea;
+pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
 pub use manip::{
     MedianFilterSpec, ReduceDupSpec, Shift, SubtractLineSpec, TranslateAxis, TranslateSpec, dup_method_name,
 };
@@ -1685,7 +2486,7 @@ pub use sheaf_calc::{
 impl Project {
     /// A new graph with a column plot of each (bin centre, count) pair of columns.
     fn histogram_graph(&mut self, ids: &[ColumnId], plots: &[(usize, usize)]) -> WindowId {
-        let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
         for &(x, y) in plots {
             self.add_plot_xy(graph, 0, Some(ids[x]), ids[y], None).expect("the graph and the new columns exist");
@@ -1711,10 +2512,12 @@ impl Project {
     /// A new graph with the scatter and line plots of a probability plot; the plan names columns of the
     /// new result sheet by position.
     fn xy_graph(&mut self, ids: &[ColumnId], plan: &dist::XyGraph) -> WindowId {
-        let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = ids.first().and_then(|c| self.locate(*c)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(crate::template::Template::Scatter);
-        for p in &plan.plots {
-            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], None).expect("the graph and the new columns exist");
+        for (k, p) in plan.plots.iter().enumerate() {
+            // T501: a plot's Y error bars from a column of the sheet.
+            let err = plan.look.y_errors.iter().find(|(i, _)| *i == k).map(|(_, c)| ids[*c]);
+            self.add_plot_xy(graph, 0, Some(ids[p.x]), ids[p.y], err).expect("the graph and the new columns exist");
         }
         if let Some(g) = self.graph_mut(graph) {
             if let Some(l) = g.layers.first_mut() {
@@ -1830,13 +2633,36 @@ impl Project {
         let own_columns = matches!(
             request.tool,
             Tool::TwoWayAnova(_)
+                | Tool::ThreeWayAnova(_)
+                | Tool::RmAnova(_)
+                | Tool::PartialCorrelation(_)
                 | Tool::Crosstab(_)
                 | Tool::DiscreteFrequency(_)
                 | Tool::PropTest(_)
+                | Tool::PoissonTest(_)
                 | Tool::Roc(_)
+                | Tool::QuantReg(_)
+                | Tool::Manhattan(_)
                 | Tool::KaplanMeier(_)
+                | Tool::LifeDist(_)
+                | Tool::LifeDistArbitrary(_)
+                | Tool::Turnbull(_)
+                | Tool::LifeRegression(_)
+                | Tool::Cox(_)
+                | Tool::Qpcr(_)
+                | Tool::QpcrCurve(_)
+                | Tool::Stability(_)
+                | Tool::RandomForest(_)
+                | Tool::FactorialDesign(_)
+                | Tool::MixtureDesign(_)
+                | Tool::MonteCarlo(_)
+                | Tool::FactorialEffects(_)
+                | Tool::SplitPlotDesign(_)
+                | Tool::SplitPlotEffects(_)
                 | Tool::GraphSummary(_)
                 | Tool::SimulateCurve(_)
+                | Tool::XyzArea
+                | Tool::SimulateSurface(_)
         );
         for id in request.columns.iter().filter(|_| !own_columns) {
             let index = sheet.column_index(*id).ok_or_else(|| {
@@ -1851,11 +2677,16 @@ impl Project {
             if y.is_empty() {
                 return Err(AnalysisError::Empty(c.short_name.clone()));
             }
-            let x_col = sheet.x_for(index).filter(|x| x.id != c.id && x.data.is_numeric());
-            let x: Vec<f64> = match x_col.and_then(Column::numeric) {
-                Some(v) => (0..y.len()).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect(),
-                None => (1..=y.len()).map(|i| i as f64).collect(),
+            // T304: a column with a sampling interval is analysed at its interval, not at the sheet's X
+            // column (Origin writes it as belonging to no X column, T303).
+            let x_col = sheet.x_for(index).filter(|x| x.id != c.id && x.data.is_numeric() && c.sampling.is_none());
+            let x: Vec<f64> = match (&c.sampling, x_col.and_then(Column::numeric)) {
+                (Some(s), _) => s.values(y.len()),
+                (None, Some(v)) => (0..y.len()).map(|i| v.get(i).copied().unwrap_or(f64::NAN)).collect(),
+                (None, None) => (1..=y.len()).map(|i| i as f64).collect(),
             };
+            let sampled_name =
+                c.sampling.as_ref().map(|s| if s.long_name.is_empty() { "X".to_string() } else { s.long_name.clone() });
             let (first, last) = resolve_rows(request.rows, &c.short_name, &x, y.len())?;
             inputs.push(Input {
                 id: c.id,
@@ -1863,9 +2694,15 @@ impl Project {
                 label: column_label(c),
                 name: c.display_name().to_string(),
                 units: c.units.clone(),
-                x_name: x_col.map_or_else(|| "Row".to_string(), |x| x.display_name().to_string()),
-                x_short: x_col.map_or_else(|| "Row".to_string(), |x| x.short_name.clone()),
-                x_units: x_col.map_or_else(String::new, |x| x.units.clone()),
+                x_name: sampled_name
+                    .clone()
+                    .unwrap_or_else(|| x_col.map_or_else(|| "Row".to_string(), |x| x.display_name().to_string())),
+                x_short: sampled_name
+                    .unwrap_or_else(|| x_col.map_or_else(|| "Row".to_string(), |x| x.short_name.clone())),
+                x_units: match &c.sampling {
+                    Some(s) => s.units.clone(),
+                    None => x_col.map_or_else(String::new, |x| x.units.clone()),
+                },
                 x,
                 y,
                 first,
@@ -1874,11 +2711,18 @@ impl Project {
         }
 
         let mut beside: Vec<NewColumn> = Vec::new();
+        // T300: Normalize Columns puts its columns at the end of the sheet, each with the designation of
+        // its source, as Origin 2016's rnormalize and normalize do; empty for the other tools.
+        // T302: Interpolate too, with the even grid kept as the column's sampling interval.
+        let mut at_end: Vec<(Designation, Option<crate::sampling::SamplingInterval>)> = Vec::new();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
         let mut table: Option<ResultTable> = None;
         let mut notes: Vec<String> = Vec::new();
         // Plots of a new graph: indices into `on_sheet` of the X and the Y column.
         let mut graph_plots: Vec<(usize, usize)> = Vec::new();
+        let mut comparison_pairs: Vec<(usize, usize)> = Vec::new();
+        // The two-way ANOVA builds its own source of the Multiple Comparisons Plot (T520).
+        let mut two_way_source: Option<crate::compplot::ComparisonSource> = None;
         // A graph of scatter and line plots (probability plots).
         let mut xy_graph: Option<dist::XyGraph> = None;
         // Further graphs of the same tool (loading plot, biplot).
@@ -1888,7 +2732,26 @@ impl Project {
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
-                let out = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                let (out, source) = statistics::two_way_anova(spec, sheet, &request.columns, request.rows)?;
+                two_way_source = source;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::ThreeWayAnova(spec) => {
+                let out = anova3::three_way_anova(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::RmAnova(spec) => {
+                let out = rmanova::rm_anova(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::PartialCorrelation(spec) => {
+                let out = partcorr::partial_correlation(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -1910,11 +2773,27 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
             }
+            Tool::PoissonTest(spec) => {
+                let out = statistics::poisson_test(spec)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
             Tool::SimulateCurve(spec) => {
                 let out = simulate::run(spec, self)?;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+            }
+            Tool::SimulateSurface(spec) => {
+                let out = simsurface::run(spec)?;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::XyzArea => {
+                let out = xyzarea::xyz_area(sheet, &request.columns, request.rows)?;
+                table = out.table;
+                notes = out.notes;
             }
             Tool::TTest(_)
             | Tool::VarTest(_)
@@ -1922,6 +2801,7 @@ impl Project {
             | Tool::Histogram(_)
             | Tool::Binning2D(_)
             | Tool::Normality(_)
+            | Tool::StemLeaf(_)
             | Tool::MannWhitney(_)
             | Tool::SignedRank(_)
             | Tool::KruskalWallis(_)
@@ -1937,9 +2817,24 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 graph_plots = out.plots;
+                comparison_pairs = out.comparison_pairs;
             }
             Tool::DistFit(_) | Tool::ProbPlot(_) => {
                 let out = dist::run(&request.tool, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Manhattan(spec) => {
+                let out = manhattan::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::QuantReg(spec) => {
+                let out = quantreg::run(spec, sheet, &request.columns, request.rows)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -1951,6 +2846,110 @@ impl Project {
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 xy_graph = out.graph;
+            }
+            Tool::SplitPlotDesign(spec) => {
+                let out = doe::run_split_design(spec)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::SplitPlotEffects(spec) => {
+                let out = doe::run_split_effects(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::MonteCarlo(spec) => {
+                let out = montecarlo::run(spec)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::MixtureDesign(spec) => {
+                let out = doe::run_mixture(spec)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::FactorialDesign(spec) => {
+                let out = doe::run_design(spec)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::FactorialEffects(spec) => {
+                let out = doe::run_effects(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::RandomForest(spec) => {
+                let out = forest::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Stability(spec) => {
+                let out = stability::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Qpcr(spec) => {
+                let out = qpcr::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::QpcrCurve(spec) => {
+                let out = qpcr::run_curve(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Cox(spec) => {
+                let out = lifedist::run_cox(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::LifeRegression(spec) => {
+                let out = lifedist::run_regression(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Turnbull(spec) => {
+                let out = lifedist::run_turnbull(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::LifeDistArbitrary(spec) => {
+                let out = lifedist::run_arbitrary(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::LifeDist(spec) => {
+                let out = lifedist::run(spec, sheet, &request.columns, request.rows)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
             }
             Tool::KaplanMeier(spec) => {
                 let out = survival::run(spec, sheet, &request.columns, request.rows)?;
@@ -1966,6 +2965,80 @@ impl Project {
                 notes = out.notes;
                 summary_graphs = out.graphs;
             }
+            Tool::TimePivot(spec) => {
+                let out = timepivot::run(spec, &inputs)?;
+                table = Some(out.table);
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::BinScatter(spec) => {
+                let out = binscatter::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::ChangePoint(spec) => {
+                let out = changepoint::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+            }
+            Tool::Capability(spec) => {
+                let out = capability::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::RareChart(spec) => {
+                let out = rarechart::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::Arima(spec) => {
+                let out = arima::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::ExpSmooth(spec) => {
+                let out = expsmooth::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::Stationarity(spec) => {
+                let out = stationarity::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+            }
+            Tool::Decompose(spec) => {
+                let out = decompose::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
+            Tool::Acf(spec) => {
+                let out = acf::run(spec, &inputs)?;
+                table = out.table;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                xy_graph = out.graph;
+                more_xy_graphs = out.more_graphs;
+            }
             Tool::Pca(_) | Tool::Kmeans(_) => {
                 let out = multivariate::run(&request.tool, &inputs)?;
                 table = out.table;
@@ -1974,22 +3047,69 @@ impl Project {
                 xy_graph = out.graph;
                 more_xy_graphs = out.more_graphs;
             }
+            Tool::Intersect(spec) if !spec.include_touching && *output == OutputTarget::NextToInput => {
+                // T322, measured in Origin 2016: intersect adds "Intersection X1" (X) and "Intersection
+                // Y1" (Y) at the end of the input sheet, without comments; a second run adds X2 and Y2.
+                let out = curves::run(&request.tool, &inputs)?;
+                notes = out.notes;
+                let n = next_label_index(sheet, "Intersection X");
+                let first = inputs.first().map(|i| i.id).expect("two input columns");
+                for sc in out.on_sheet {
+                    let axis = if sc.designation == Designation::X { "X" } else { "Y" };
+                    beside.push(NewColumn {
+                        after: first,
+                        long_name: format!("Intersection {axis}{n}"),
+                        units: sc.units,
+                        comments: String::new(),
+                        data: match sc.data {
+                            ColumnData::Numeric(v) => std::sync::Arc::unwrap_or_clone(v),
+                            _ => Vec::new(),
+                        },
+                    });
+                    at_end.push((sc.designation, None));
+                }
+            }
             Tool::AverageCurves(_) | Tool::Intersect(_) | Tool::PolygonArea => {
                 let out = curves::run(&request.tool, &inputs)?;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
             }
-            Tool::SubtractLine(_)
-            | Tool::ReduceDup(_)
-            | Tool::ReduceX(_)
-            | Tool::Translate(_)
-            | Tool::MedianFilter(_) => {
+            Tool::ReduceDup(_) => {
+                // T321: Origin's reducedup adds its columns at the end of the input sheet (measured,
+                // analysis-tools 12.1), numbered on after the columns of earlier runs.
+                let mut columns = Vec::new();
+                manip::run(&request.tool, &inputs, &mut beside, &mut columns)?;
+                let shift = next_label_index(sheet, "ReduceDupX") - 1;
+                let first = inputs.first().map(|i| i.id);
+                for sc in columns {
+                    let long_name = ["ReduceDupX", "ReduceDupY", "DupXCount", "DupX"]
+                        .iter()
+                        .find_map(|prefix| {
+                            let n: usize = sc.long_name.strip_prefix(prefix)?.parse().ok()?;
+                            Some(format!("{prefix}{}", n + shift))
+                        })
+                        .unwrap_or(sc.long_name);
+                    beside.push(NewColumn {
+                        after: first.expect("an input column"),
+                        long_name,
+                        units: sc.units,
+                        comments: sc.comments,
+                        data: match sc.data {
+                            ColumnData::Numeric(v) => std::sync::Arc::unwrap_or_clone(v),
+                            _ => Vec::new(),
+                        },
+                    });
+                    at_end.push((sc.designation, None));
+                }
+            }
+            Tool::SubtractLine(_) | Tool::ReduceX(_) | Tool::Translate(_) | Tool::MedianFilter(_) | Tool::Fsd(_) => {
                 manip::run(&request.tool, &inputs, &mut beside, &mut on_sheet)?;
             }
             Tool::PeakChain(spec) => {
                 table = Some(run_peak_chain(spec, &inputs, &mut beside, &mut notes)?);
             }
+            Tool::PeakBaseline(spec) => run_peak_baseline(spec, &inputs, sheet, &mut beside, &mut notes)?,
             Tool::Integrate(spec) => {
                 let mut t =
                     ResultTable::new(&["Area", "X start", "X end", "Peak X", "Peak height", "Width at half height"]);
@@ -2100,6 +3220,55 @@ impl Project {
                 }
                 table = Some(t);
             }
+            Tool::CvCharge(spec) => {
+                let mut t = ResultTable::new(&["First row", "Last row", "E start", "E end", "Charge"]);
+                for inp in &inputs {
+                    let segments = calc::cv_charge(inp.xs(), inp.ys(), spec.scan_rate, spec.end_point_baseline)
+                        .ok_or_else(|| {
+                            if spec.scan_rate.is_finite() && spec.scan_rate > 0.0 {
+                                AnalysisError::TooFewPoints(inp.short.clone())
+                            } else {
+                                AnalysisError::BadOption("the scan rate must be a number above 0".into())
+                            }
+                        })?;
+                    let q_unit = unit_product(&inp.units, "s");
+                    let xu = &inp.x_units;
+                    let units = || vec![String::new(), String::new(), xu.clone(), xu.clone(), q_unit.clone()];
+                    let (mut anodic, mut cathodic) = (0.0, 0.0);
+                    for (k, s) in segments.iter().enumerate() {
+                        if s.anodic {
+                            anodic += s.charge;
+                        } else {
+                            cathodic += s.charge;
+                        }
+                        let dir = if s.anodic { "anodic" } else { "cathodic" };
+                        t.push_row(
+                            format!("{}, sweep {} ({dir})", inp.label, k + 1),
+                            vec![
+                                (inp.first + s.first + 1) as f64,
+                                (inp.first + s.last + 1) as f64,
+                                s.e_start,
+                                s.e_end,
+                                s.charge,
+                            ],
+                            units(),
+                        );
+                    }
+                    for (what, q) in [("anodic", anodic), ("cathodic", cathodic)] {
+                        t.push_row(
+                            format!("{}, all {what} sweeps", inp.label),
+                            vec![f64::NAN, f64::NAN, f64::NAN, f64::NAN, q],
+                            units(),
+                        );
+                    }
+                }
+                notes.push(format!(
+                    "Charge = integral of I dE / scan rate, scan rate {}{}",
+                    statistics::num(spec.scan_rate),
+                    if spec.end_point_baseline { "; the line through each sweep's ends subtracted" } else { "" }
+                ));
+                table = Some(t);
+            }
             Tool::CurveMath(spec) => {
                 let reference = match spec.operand {
                     CurveOperand::Constant(c) => {
@@ -2113,7 +3282,9 @@ impl Project {
                     }
                     CurveOperand::Reference(id) => {
                         let (_, rsheet, rcol) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
-                        let ry = rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rcol.short_name.clone()))?;
+                        // A masked or filter-hidden reference point is left out of the reference (T258).
+                        let ry =
+                            rsheet.values_of(rcol).ok_or_else(|| AnalysisError::NotNumeric(rcol.short_name.clone()))?;
                         let at = rsheet.column_index(id).expect("the column was located in this sheet");
                         let x_col = rsheet.x_for(at).filter(|x| x.id != id && x.data.is_numeric());
                         let rx: Vec<f64> = match x_col.and_then(Column::numeric) {
@@ -2242,6 +3413,78 @@ impl Project {
                     });
                 }
             }
+            Tool::Deconvolution(spec) => {
+                let (_, _, rcol) = self.locate(spec.response).ok_or(AnalysisError::NoSuchColumn(spec.response))?;
+                let rshort = rcol.short_name.clone();
+                let response =
+                    signal_values(rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rshort.clone()))?, &rshort)?;
+                for inp in &inputs {
+                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let step = match spec.interval {
+                        Some(d) if d.is_finite() && d > 0.0 => d,
+                        Some(d) => return Err(AnalysisError::BadOption(format!("{d} is not a usable interval"))),
+                        None => auto_interval(inp.xs()),
+                    };
+                    let v = calc::deconvolve(&y, &response, spec.normalize, spec.circular)
+                        .map_err(|e| AnalysisError::BadOption(format!("{}: {e}", inp.short)))?;
+                    on_sheet.push(SheetColumn {
+                        designation: Designation::X,
+                        long_name: inp.x_name.clone(),
+                        units: inp.x_units.clone(),
+                        comments: String::new(),
+                        data: ColumnData::numeric((0..v.len()).map(|k| k as f64 * step).collect()),
+                    });
+                    // Origin 2016 (T292): no Long Name, Comments "deconvolution of B, C".
+                    on_sheet.push(SheetColumn {
+                        designation: Designation::Y,
+                        long_name: String::new(),
+                        units: String::new(),
+                        comments: format!("deconvolution of {}, {rshort}", inp.short),
+                        data: ColumnData::numeric(v),
+                    });
+                }
+            }
+            Tool::Stft(spec) => {
+                for inp in &inputs {
+                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let mut o = spec.options;
+                    if spec.auto_interval {
+                        o.interval = auto_interval(inp.xs());
+                    }
+                    let r = calc::stft(&y, &o).map_err(|e| AnalysisError::BadOption(format!("{}: {e}", inp.short)))?;
+                    if r.spectra.len() > 2000 {
+                        return Err(AnalysisError::BadOption(format!(
+                            "{}: {} segments are too many columns; use a longer window or less overlap",
+                            inp.short,
+                            r.spectra.len()
+                        )));
+                    }
+                    let what = match o.output {
+                        StftOutput::Amplitude => "amplitude",
+                        StftOutput::Db => "dB",
+                    };
+                    let note = format!("STFT {what} of {}{}", inp.short, inp.range_note());
+                    on_sheet.push(SheetColumn {
+                        designation: Designation::X,
+                        long_name: "Frequency".into(),
+                        units: String::new(),
+                        comments: note.clone(),
+                        data: ColumnData::numeric(r.frequency),
+                    });
+                    let x0 =
+                        inp.xs().iter().copied().find(|v| v.is_finite()).filter(|_| spec.auto_interval).unwrap_or(0.0);
+                    for (t, s) in r.time.iter().zip(r.spectra) {
+                        let t = calc_time(x0 + t);
+                        on_sheet.push(SheetColumn {
+                            designation: Designation::Y,
+                            long_name: format!("{} at {} = {t}", inp.name, inp.x_name),
+                            units: if o.output == StftOutput::Db { "dB".into() } else { inp.units.clone() },
+                            comments: note.clone(),
+                            data: ColumnData::numeric(s),
+                        });
+                    }
+                }
+            }
             Tool::Fft(spec) => {
                 for inp in &inputs {
                     let y = signal_values(inp.ys(), &inp.short)?;
@@ -2297,6 +3540,8 @@ impl Project {
                     });
                 }
             }
+            Tool::IirFilter(spec) => filters::run_iir(spec, &inputs, &mut beside)?,
+            Tool::FirFilter(spec) => filters::run_fir(spec, &inputs, &mut beside)?,
             Tool::Envelope(spec) => {
                 for inp in &inputs {
                     // Rows without an X or a Y value drop out before the extremes are searched.
@@ -2402,6 +3647,21 @@ impl Project {
                     });
                 }
             }
+            Tool::WaveletDecompose(spec) => wavelet::run_decompose(spec, &inputs, &mut on_sheet)?,
+            Tool::WaveletReconstruct(spec) => {
+                let (_, _, dcol) = self.locate(spec.detail).ok_or(AnalysisError::NoSuchColumn(spec.detail))?;
+                let dshort = dcol.short_name.clone();
+                let detail = dcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(dshort.clone()))?;
+                wavelet::run_reconstruct(spec, &inputs, detail, &dshort, &mut on_sheet)?
+            }
+            Tool::WaveletDenoise(spec) => wavelet::run_denoise(spec, &inputs, &mut on_sheet)?,
+            Tool::WaveletSmooth(spec) => wavelet::run_smooth(spec, &inputs, &mut on_sheet)?,
+            Tool::ContinuousWavelet(spec) => {
+                let (_, _, scol) = self.locate(spec.scales).ok_or(AnalysisError::NoSuchColumn(spec.scales))?;
+                let sshort = scol.short_name.clone();
+                let scales = scol.numeric().ok_or_else(|| AnalysisError::NotNumeric(sshort.clone()))?;
+                wavelet::run_cwt(spec, &inputs, scales, &sshort, &mut on_sheet)?
+            }
             Tool::TraceInterp(spec) => {
                 if spec.points < 2 {
                     return Err(AnalysisError::BadOption(format!(
@@ -2415,11 +3675,16 @@ impl Project {
                         spec.points
                     )));
                 }
+                // Origin 2016's words in the comment (T326, measured with interp1trace method 0 to 2).
                 let word = match spec.method {
-                    TraceMethod::Linear => "linear",
-                    TraceMethod::CubicSpline => "cubic spline",
-                    TraceMethod::CubicBSpline => "cubic B-spline",
+                    TraceMethod::Linear => "Linear",
+                    TraceMethod::CubicSpline => "Spline",
+                    TraceMethod::CubicBSpline => "B-Spline",
                 };
+                // T326: as Origin, InterpolatedX1 (X) and InterpolatedY1 (Y) at the end of the input sheet,
+                // numbered on across inputs and runs; "New sheet" in the window still makes a sheet.
+                let in_sheet = *output == OutputTarget::NextToInput;
+                let mut n = next_label_index(sheet, "InterpolatedX");
                 for inp in &inputs {
                     let (x, y) = calc::trace_interp(inp.xs(), inp.ys(), spec.method, spec.points).ok_or_else(|| {
                         let need = if spec.method == TraceMethod::CubicBSpline { 4 } else { 2 };
@@ -2428,20 +3693,42 @@ impl Project {
                             inp.short
                         ))
                     })?;
+                    let comment = format!("{word} trace interp of {}{}", inp.short, inp.range_note());
+                    if in_sheet {
+                        beside.push(NewColumn {
+                            after: inp.id,
+                            long_name: format!("InterpolatedX{n}"),
+                            units: inp.x_units.clone(),
+                            comments: String::new(),
+                            data: x,
+                        });
+                        at_end.push((Designation::X, None));
+                        beside.push(NewColumn {
+                            after: inp.id,
+                            long_name: format!("InterpolatedY{n}"),
+                            units: inp.units.clone(),
+                            comments: comment,
+                            data: y,
+                        });
+                        at_end.push((Designation::Y, None));
+                        n += 1;
+                        continue;
+                    }
                     on_sheet.push(SheetColumn {
                         designation: Designation::X,
-                        long_name: inp.x_name.clone(),
+                        long_name: format!("InterpolatedX{n}"),
                         units: inp.x_units.clone(),
                         comments: String::new(),
                         data: ColumnData::numeric(x),
                     });
                     on_sheet.push(SheetColumn {
                         designation: Designation::Y,
-                        long_name: format!("{} trace", inp.name),
+                        long_name: format!("InterpolatedY{n}"),
                         units: inp.units.clone(),
-                        comments: format!("{word} trace interpolation of {}{}", inp.short, inp.range_note()),
+                        comments: comment,
                         data: ColumnData::numeric(y),
                     });
+                    n += 1;
                 }
             }
             Tool::Ifft(spec) => {
@@ -2572,8 +3859,10 @@ impl Project {
                         None
                     }
                     CurveOperand::Reference(id) => {
-                        let (_, _, rcol) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
-                        let r = rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rcol.short_name.clone()))?;
+                        let (_, rsheet, rcol) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
+                        // A masked or filter-hidden operand cell gives a missing result in its row (T258).
+                        let r =
+                            rsheet.values_of(rcol).ok_or_else(|| AnalysisError::NotNumeric(rcol.short_name.clone()))?;
                         Some((rcol.short_name.clone(), rcol.display_name().to_string(), r.to_vec()))
                     }
                 };
@@ -2676,6 +3965,63 @@ impl Project {
                     });
                 }
             }
+            Tool::NormalizeRef(reference) => {
+                // T260: the reference is read as analysis reads data (masked and filtered cells left out).
+                let column = match *reference {
+                    NormalizeRef::Column { column, .. } | NormalizeRef::Cell { column, .. } => column,
+                };
+                let (_, rsheet, rcol) = self.locate(column).ok_or(AnalysisError::NoSuchColumn(column))?;
+                let values =
+                    rsheet.values_of(rcol).ok_or_else(|| AnalysisError::NotNumeric(rcol.short_name.clone()))?;
+                let rshort = rcol.short_name.clone();
+                let usable = |v: f64| v.is_finite() && v != 0.0;
+                let (method, describe, units) = match *reference {
+                    NormalizeRef::Column { stat, .. } => {
+                        let target = calc::ref_stat(&values, stat);
+                        if !usable(target) {
+                            return Err(AnalysisError::BadOption(format!(
+                                "the {} of the reference column {rshort} is {target}; it cannot be matched",
+                                stat.label()
+                            )));
+                        }
+                        (
+                            NormalizeMethod::MatchStat { stat, target },
+                            format!("its {} matched to that of {rshort}", stat.label()),
+                            Some(rcol.units.clone()),
+                        )
+                    }
+                    NormalizeRef::Cell { row, .. } => {
+                        let v = values.get(row).copied().unwrap_or(f64::NAN);
+                        if !usable(v) {
+                            return Err(AnalysisError::BadOption(format!(
+                                "the reference cell {rshort}[{}] holds no number other than 0 (or is masked)",
+                                row + 1
+                            )));
+                        }
+                        (NormalizeMethod::Divide(v), format!("divided by {rshort}[{}] = {v}", row + 1), None)
+                    }
+                };
+                for inp in &inputs {
+                    if let NormalizeMethod::MatchStat { stat, .. } = method {
+                        let own = calc::ref_stat(inp.ys(), stat);
+                        if !usable(own) {
+                            return Err(AnalysisError::BadOption(format!(
+                                "the {} of {} is {own}; it cannot be scaled to the reference",
+                                stat.label(),
+                                inp.short
+                            )));
+                        }
+                    }
+                    let v = calc::normalize(inp.ys(), method);
+                    beside.push(NewColumn {
+                        after: inp.id,
+                        long_name: format!("Normalized {}", inp.name),
+                        units: units.clone().unwrap_or_default(),
+                        comments: format!("{} normalized, {describe}{}", inp.short, inp.range_note()),
+                        data: inp.aligned(&v),
+                    });
+                }
+            }
             Tool::Normalize(method) => {
                 if let NormalizeMethod::Divide(d) = method
                     && (*d == 0.0 || !d.is_finite())
@@ -2684,17 +4030,20 @@ impl Project {
                         "cannot divide by {d}; give a finite value other than 0"
                     )));
                 }
-                for inp in &inputs {
+                // T300, measured in Origin 2016: long names Normalized1, Normalized2, ... after the highest
+                // such name already in the sheet, comments "<method> of <column>".
+                for (next, inp) in (next_normalized_index(sheet)..).zip(inputs.iter()) {
                     let v = calc::normalize(inp.ys(), *method);
                     let units =
                         if matches!(method, NormalizeMethod::Divide(_)) { inp.units.clone() } else { String::new() };
                     beside.push(NewColumn {
                         after: inp.id,
-                        long_name: format!("Normalized {}", inp.name),
+                        long_name: format!("Normalized{next}"),
                         units,
-                        comments: format!("{} normalized{}", inp.short, inp.range_note()),
+                        comments: format!("{} of {}{}", normalize_method_text(*method), inp.short, inp.range_note()),
                         data: inp.aligned(&v),
                     });
+                    at_end.push((sheet.column(inp.id).map_or(Designation::Y, |c| c.designation), None));
                 }
             }
             Tool::SubtractBaseline(spec) => {
@@ -2762,7 +4111,11 @@ impl Project {
                     smoothing: spec.smoothing,
                 };
                 let needed = if spec.method == InterpMethod::BSpline { 4 } else { 2 };
-                for inp in &inputs {
+                // T302, measured in Origin 2016: interp1xy and interp1 write one Y column per input at
+                // the end of the input's sheet, "Interpolated Y1", "Interpolated Y2", ..., with the comment
+                // "Linear interp of B"; the even grid is the column's sampling interval (no X column).
+                let first_index = next_label_index(sheet, "Interpolated Y");
+                for (n, inp) in (first_index..).zip(inputs.iter()) {
                     let valid = inp.xs().iter().zip(inp.ys()).filter(|(a, b)| a.is_finite() && b.is_finite()).count();
                     if valid < needed {
                         return Err(if needed == 2 {
@@ -2782,23 +4135,28 @@ impl Project {
                         Some(at) => (at.clone(), calc::interp1(inp.xs(), inp.ys(), at, &options)),
                         None => calc::interp1xy(inp.xs(), inp.ys(), spec.npts, lo, hi, &options),
                     };
-                    on_sheet.push(SheetColumn {
-                        designation: Designation::X,
-                        long_name: inp.x_name.clone(),
-                        units: inp.x_units.clone(),
-                        comments: String::new(),
-                        data: ColumnData::numeric(gx),
-                    });
-                    on_sheet.push(SheetColumn {
-                        designation: Designation::Y,
-                        long_name: inp.name.clone(),
+                    let sampling = match (&at_values, gx.first(), gx.last()) {
+                        (None, Some(&x0), Some(&x1)) if gx.len() > 1 => Some(crate::sampling::SamplingInterval {
+                            x0,
+                            inc: (x1 - x0) / (gx.len() - 1) as f64,
+                            long_name: String::new(),
+                            units: inp.x_units.clone(),
+                        }),
+                        _ => None,
+                    };
+                    beside.push(NewColumn {
+                        after: inp.id,
+                        long_name: format!("Interpolated Y{n}"),
                         units: inp.units.clone(),
-                        comments: match &at_values {
-                            Some(at) => format!("{} at {} given X values{}", inp.label, at.len(), inp.range_note()),
-                            None => format!("{} interpolated to {} points{}", inp.label, spec.npts, inp.range_note()),
-                        },
-                        data: ColumnData::numeric(gy),
+                        comments: format!(
+                            "{} interp of {}{}",
+                            interp_method_text(spec.method),
+                            inp.short,
+                            inp.range_note()
+                        ),
+                        data: gy,
                     });
+                    at_end.push((Designation::Y, sampling));
                 }
             }
             Tool::FindPeaks(options) => {
@@ -2840,10 +4198,10 @@ impl Project {
                 table = Some(t);
             }
             Tool::Statistics(spec) => {
-                table = Some(statistics_table(spec, &inputs)?);
+                table = Some(statistics_table(spec, &inputs, sheet)?);
             }
             Tool::RowStatistics(spec) => {
-                row_statistics(spec, &inputs, &mut beside, &mut notes)?;
+                row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;
             }
         }
 
@@ -2936,6 +4294,7 @@ impl Project {
 
         // Everything was computed; now change the project.
         let count = request.columns.len();
+        let comparison_source = two_way_source.or_else(|| comparison_source(&request.tool, &inputs, comparison_pairs));
         drop(inputs);
         let mut new_columns = Vec::with_capacity(beside.len());
         let mut added_names: Vec<String> = Vec::new();
@@ -2953,6 +4312,20 @@ impl Project {
             }
             let id = self.new_column_id();
             let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
+            if let Some((designation, sampling)) = at_end.get(k).cloned() {
+                // T300, T302: at the end of the sheet, with the source's designation.
+                let name = ws.next_short_name();
+                added_names.push(format!("{name} \"{}\"", nc.long_name));
+                let mut column = Column::new(id, name, designation, ColumnData::numeric(nc.data)).with_labels(
+                    &nc.long_name,
+                    &nc.units,
+                    &nc.comments,
+                );
+                column.sampling = sampling;
+                ws.columns.push(column);
+                new_columns.push(id);
+                continue;
+            }
             let source = ws.column_index(nc.after).expect("source column exists");
             // Stay behind the error and label columns that belong to the source column, and behind
             // result columns added for it earlier in this run.
@@ -2996,6 +4369,7 @@ impl Project {
                 sheet_column_ids.push(id);
             }
             sheet_name = ws.name.clone();
+            ws.comparison_source = comparison_source;
             let b = self.workbook_mut(book_id).expect("workbook exists");
             b.sheets.push(ws);
             new_sheet = Some(b.sheets.len() - 1);
@@ -3110,6 +4484,7 @@ impl Project {
             }
         }
         ws.notes_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
+        ws.formats_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
         Ok(())
@@ -3152,6 +4527,7 @@ impl Project {
         }
         for (id, order) in orders {
             ws.notes_reorder_rows(&|c| c == id, &order, n);
+            ws.formats_reorder_rows(&|c| c == id, &order, n);
         }
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
@@ -3195,6 +4571,7 @@ impl Project {
                 c.id = self.new_column_id();
                 c.reorder_rows(&keep, n);
                 c.formula = None;
+                c.before_formula = None;
                 c.recalc = crate::column::RecalcMode::None;
                 c.formula_state = crate::column::FormulaState::Current;
                 c.formula_rows = None;
@@ -3209,6 +4586,7 @@ impl Project {
                 c.reorder_rows(&keep, n);
             }
             ws.notes_reorder_rows(&|_| true, &keep, n);
+            ws.formats_reorder_rows(&|_| true, &keep, n);
             Ok((kept, sheet))
         }
     }
@@ -3377,6 +4755,21 @@ mod tests {
     }
 
     #[test]
+    fn a_sampling_interval_is_the_x_of_its_column_even_beside_an_x_column() {
+        // T304: y = x on 0..10 is analysed at its interval (0, 0.5, ..., 5) rather than at A = 0..10,
+        // as Origin treats a column with an interval as belonging to no X column (T303).
+        let (mut p, _, _, ramp) = sample();
+        p.column_mut(ramp).unwrap().sampling = Some(crate::sampling::SamplingInterval {
+            x0: 0.0,
+            inc: 0.5,
+            long_name: String::new(),
+            units: String::new(),
+        });
+        let r = p.analyze(&request(&[ramp], Tool::Integrate(IntegrateSpec::default()))).unwrap();
+        assert_eq!(r.table.as_ref().unwrap().rows[0].1[0], 25.0, "half of the area over 0..10");
+    }
+
+    #[test]
     fn integrate_gives_a_table_a_result_sheet_and_running_integrals_next_to_the_sources() {
         let (mut p, book, flat, ramp) = sample();
         let r = p.analyze(&request(&[flat, ramp], Tool::Integrate(IntegrateSpec::default()))).unwrap();
@@ -3480,18 +4873,19 @@ mod tests {
         let at = p.add_column(book, 0, Designation::Disregard, ColumnData::numeric(vec![0.5, 2.25, 12.0])).unwrap();
         let spec = InterpSpec { at: Some(at), ..Default::default() };
         let r = p.analyze(&request(&[ramp], Tool::Interpolate(spec))).unwrap();
-        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert_eq!(ws.columns[0].numeric().unwrap(), [0.5, 2.25, 12.0], "X is the given column");
-        assert_eq!(ws.columns[1].numeric().unwrap(), [0.5, 2.25, 12.0], "y = x, extrapolated past 10");
-        assert!(ws.columns[1].comments.contains("3 given X values"), "{}", ws.columns[1].comments);
+        // T302: as Origin's interp1, only the Y column, at the end, without a sampling interval.
+        let c = p.column(r.new_columns[0]).unwrap();
+        assert_eq!(c.numeric().unwrap(), [0.5, 2.25, 12.0], "y = x, extrapolated past 10");
+        assert!(c.sampling.is_none());
+        assert_eq!(c.long_name, "Interpolated Y1");
+        let _ = book;
         let missing = InterpSpec { at: Some(ColumnId(9999)), ..Default::default() };
         assert!(p.analyze(&request(&[ramp], Tool::Interpolate(missing))).is_err());
         // Outside the data (X 0..10): missing, or the end value repeated.
         for (extrapolation, want) in [(Extrapolation::Missing, f64::NAN), (Extrapolation::Repeat, 10.0)] {
             let spec = InterpSpec { at: Some(at), extrapolation, ..Default::default() };
             let r = p.analyze(&request(&[ramp], Tool::Interpolate(spec))).unwrap();
-            let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-            let y = ws.columns[1].numeric().unwrap();
+            let y = p.column(r.new_columns[0]).unwrap().numeric().unwrap().to_vec();
             assert_eq!(&y[..2], [0.5, 2.25], "{extrapolation:?}: inside the data as before");
             assert!(y[2] == want || (want.is_nan() && y[2].is_nan()), "{extrapolation:?}: {}", y[2]);
         }
@@ -3507,13 +4901,14 @@ mod tests {
         assert!(p.numeric(r.new_columns[0]).unwrap().iter().all(|v| v.is_finite()));
         let spec = InterpSpec { method: InterpMethod::BSpline, npts: 21, ..Default::default() };
         let r = p.analyze(&request(&[ramp], Tool::Interpolate(spec))).unwrap();
-        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert_eq!(ws.columns.len(), 2);
+        assert_eq!(r.new_columns.len(), 1);
+        assert_eq!(p.column(r.new_columns[0]).unwrap().comments, "B-Spline interp of C");
         // a positive smoothing factor is accepted; a negative one is refused
         let smoothing = InterpSpec { smoothing: 0.5, ..spec };
         let r = p.analyze(&request(&[ramp], Tool::Interpolate(smoothing))).unwrap();
-        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert!(ws.columns[1].numeric().unwrap().iter().all(|v| v.is_finite()));
+        assert_eq!(p.column(r.new_columns[0]).unwrap().long_name, "Interpolated Y2", "numbering goes on");
+        assert!(p.numeric(r.new_columns[0]).unwrap().iter().all(|v| v.is_finite()));
+        let _ = book;
         let negative = InterpSpec { smoothing: -0.5, ..spec };
         let err = p.analyze(&request(&[ramp], Tool::Interpolate(negative))).unwrap_err();
         assert!(err.to_string().contains("smoothing factor"), "{err}");
@@ -3522,14 +4917,21 @@ mod tests {
     #[test]
     fn interpolate_peaks_and_statistics_write_a_new_sheet() {
         let (mut p, book, flat, ramp) = sample();
+        // T302: Interpolate writes a Y column at the end of the input's sheet, its even X grid kept as
+        // the column's sampling interval, as Origin 2016's interp1xy does.
         let spec = InterpSpec { npts: 21, ..Default::default() };
         let r = p.analyze(&request(&[ramp], Tool::Interpolate(spec))).unwrap();
-        let ws = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert_eq!(ws.name, "Interpolate1");
-        assert_eq!(ws.columns[0].designation, Designation::X);
-        assert_eq!(ws.columns[0].numeric().unwrap()[1], 0.5);
-        assert_eq!(ws.columns[1].numeric().unwrap()[1], 0.5);
-        assert_eq!((ws.columns[0].long_name.as_str(), ws.columns[1].units.as_str()), ("Time", "A"));
+        assert!(r.new_sheet.is_none());
+        let c = p.column(r.new_columns[0]).unwrap();
+        assert_eq!(
+            (c.long_name.as_str(), c.comments.as_str(), c.units.as_str()),
+            ("Interpolated Y1", "Linear interp of C", "A")
+        );
+        assert_eq!(c.numeric().unwrap()[1], 0.5);
+        let s = c.sampling.as_ref().unwrap();
+        assert_eq!((s.x0, s.inc), (0.0, 0.5));
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert_eq!(ws.columns.last().unwrap().id, r.new_columns[0], "at the end of the sheet");
 
         // A triangle has one peak, at x = 3.
         let tri = p
@@ -3576,6 +4978,19 @@ mod tests {
         let r = p.analyze(&request(&[col], Tool::Statistics(spec))).unwrap();
         assert!(r.table.unwrap().headers.iter().any(|h| h == "Lower 90% CL of Mean"));
         let bad = StatisticsSpec { confidence_limits: true, level: 1.5, ..StatisticsSpec::default() };
+        let percentiles = StatisticsSpec { percentiles: vec![-1.0], ..StatisticsSpec::default() };
+        assert!(p.analyze(&request(&[col], Tool::Statistics(percentiles))).is_err());
+        // T244: percentiles by Origin's quartile rule, after the other quantities.
+        let spec = StatisticsSpec { percentiles: vec![25.0, 50.0, 5.0, 97.5], ..StatisticsSpec::default() };
+        let t = p.analyze(&request(&[col], Tool::Statistics(spec))).unwrap().table.unwrap();
+        let at = |name: &str| t.headers.iter().position(|h| h == name).unwrap_or_else(|| panic!("{name}"));
+        let row = &t.rows[0].1;
+        assert_eq!(&t.headers[11..], ["P25", "P50", "P5", "P97.5"]);
+        assert_eq!((row[at("P25")], row[at("P50")]), (row[at("Q1")], row[at("Median")]));
+        let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
+        sorted.sort_by(f64::total_cmp);
+        assert_eq!(row[at("P5")], calc::quantile_origin(&sorted, 0.05));
+        assert_eq!(row[at("P97.5")], calc::quantile_origin(&sorted, 0.975));
         assert!(p.analyze(&request(&[col], Tool::Statistics(bad))).is_err());
     }
 
@@ -3595,6 +5010,51 @@ mod tests {
         let (m, n) = mean(&mut p);
         assert_eq!(m, 2.0);
         assert!(n.is_none_or(|n| n == 3.0));
+    }
+
+    #[test]
+    fn masked_rows_and_empty_rows_give_origins_statistics() {
+        // T264, measured in Origin 2016 on 2026-11-20 (re-workspace/scratch/origin-diff/
+        // worksheet-formulas/mask.out.txt and rowedge*.out.txt).
+        // stats of A = 1, 4, ..., 36 with row 3 masked: n 5, sum 82.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric((1..=6).map(|i| f64::from(i * i)).collect()));
+        let a = a.unwrap();
+        p.column_mut(a).unwrap().mask.insert(2);
+        let spec = StatisticsSpec { n: true, sum: true, ..StatisticsSpec::default() };
+        let t = p.analyze(&request(&[a], Tool::Statistics(spec))).unwrap().table.unwrap();
+        let at = |name: &str| t.rows[0].1[t.headers.iter().position(|h| h == name).unwrap()];
+        assert_eq!((at("N"), at("Sum")), (5.0, 82.0));
+        // rowstats over A, B, C with rows (5, 5, 5), (-, 2, 3), (-, -, -), (7, -, -).
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let n = f64::NAN;
+        let cols: Vec<ColumnId> = [vec![5.0, n, n, 7.0], vec![5.0, 2.0, n, n], vec![5.0, 3.0, n, n]]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let spec = RowStatsSpec { mean: true, sd: true, sem: true, min: true, max: true, n: true, sum: true };
+        p.analyze(&request(&cols, Tool::RowStatistics(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        let col = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
+        let blank = f64::NAN;
+        let want: [(&str, [f64; 4]); 7] = [
+            ("Mean", [5.0, 2.5, blank, 7.0]),
+            ("Standard Deviation", [0.0, std::f64::consts::FRAC_1_SQRT_2, blank, blank]),
+            ("SE of Mean", [0.0, 0.5, blank, blank]),
+            ("Minimum", [5.0, 2.0, blank, 7.0]),
+            ("Maximum", [5.0, 3.0, blank, 7.0]),
+            ("Number of Points", [3.0, 2.0, blank, 1.0]),
+            ("Sum", [15.0, 5.0, blank, 7.0]),
+        ];
+        for (name, rows) in want {
+            let got = col(name);
+            for (r, w) in rows.iter().enumerate() {
+                let ok = if w.is_nan() { got.get(r).is_none_or(|g| g.is_nan()) } else { (got[r] - w).abs() < 1e-12 };
+                assert!(ok, "{name} row {}: {:?}, Origin {w}", r + 1, got.get(r));
+            }
+        }
     }
 
     #[test]
@@ -3661,13 +5121,43 @@ mod tests {
     }
 
     #[test]
+    fn normalize_columns_writes_what_origins_rnormalize_writes() {
+        // T300, measured in Origin 2016 (re-workspace/scratch/t299): A = 1 2 3 4 (X), B = 2 4 6 0,
+        // C = 5 1 9 2; rnormalize of A:C appends Normalized1..3 at the end, each with its source's
+        // designation and the comment "Normalize to [0, 1] of A"; a second run goes on with 4.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let a = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 6.0, 0.0])).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 1.0, 9.0, 2.0])).unwrap();
+        p.analyze(&request(&[a, b, c], Tool::Normalize(NormalizeMethod::ZeroToOne))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        let names: Vec<&str> = ws.columns.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names, ["", "", "", "Normalized1", "Normalized2", "Normalized3"]);
+        assert_eq!(ws.columns[3].designation, Designation::X, "the source's designation");
+        assert_eq!(ws.columns[3].comments, "Normalize to [0, 1] of A");
+        let near = |got: &[f64], want: &[f64]| got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-12);
+        assert!(near(ws.columns[3].numeric().unwrap(), &[0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0]));
+        assert!(near(ws.columns[4].numeric().unwrap(), &[1.0 / 3.0, 2.0 / 3.0, 1.0, 0.0]));
+        assert!(near(ws.columns[5].numeric().unwrap(), &[0.5, 0.0, 1.0, 0.125]));
+        p.analyze(&request(&[b], Tool::Normalize(NormalizeMethod::Max))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert_eq!(ws.columns[6].long_name, "Normalized4");
+        assert_eq!(ws.columns[6].comments, "Divided by Max of B");
+        assert_eq!(normalize_method_text(NormalizeMethod::ZScore), "Transfer to N(0, 1)");
+        assert_eq!(normalize_method_text(NormalizeMethod::Divide(1.0)), "Divided by 1");
+    }
+
+    #[test]
     fn result_columns_stay_behind_the_error_column_of_their_source() {
         let (mut p, book, flat, _) = sample();
         // Give B an error column directly after it: A(X) B err C.
         let err = p.new_column_id();
         let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
         ws.columns.insert(2, Column::new(err, "E", Designation::YError, ColumnData::numeric(vec![0.1; 11])));
-        let r = p.analyze(&request(&[flat], Tool::Normalize(NormalizeMethod::Max))).unwrap();
+        // A tool that writes beside its source (Normalize goes to the end of the sheet since T300).
+        let cumulative = Tool::Integrate(IntegrateSpec { cumulative: true, ..Default::default() });
+        let r = p.analyze(&request(&[flat], cumulative)).unwrap();
         let ws = &p.workbook(book).unwrap().sheets[0];
         assert_eq!(ws.column_index(r.new_columns[0]), Some(3));
         assert_eq!(ws.y_error_for(1).map(|c| c.id), Some(err), "B keeps its error column");
@@ -3824,6 +5314,90 @@ mod tests {
         };
         let tool = curve_math(CurveOp::Add, CurveOperand::Reference(far), true);
         assert!(matches!(p.analyze(&request(&[ramp], tool)), Err(AnalysisError::BadOption(_))));
+    }
+
+    #[test]
+    fn normalize_ref_and_cell_give_origins_numbers() {
+        // T269, measured in Origin 2016 on 2026-11-20 (re-workspace/scratch/t269/norm.out.txt):
+        // normalize iy:=A method:=ref refcol:=B type:=0..4 and method:=cell cell:=B[2].
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 6.0])).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 6.0, 8.0, 10.0])).unwrap();
+        let origin: [(NormalizeRef, [f64; 5]); 6] = [
+            (NormalizeRef::Column { column: b, stat: RefStat::Min }, [2.0, 4.0, 6.0, 8.0, 12.0]),
+            (
+                NormalizeRef::Column { column: b, stat: RefStat::Max },
+                [1.6666666666666667, 3.3333333333333335, 5.0, 6.666666666666667, 10.0],
+            ),
+            (NormalizeRef::Column { column: b, stat: RefStat::Mean }, [1.875, 3.75, 5.625, 7.5, 11.25]),
+            (NormalizeRef::Column { column: b, stat: RefStat::Median }, [2.0, 4.0, 6.0, 8.0, 12.0]),
+            (NormalizeRef::Column { column: b, stat: RefStat::Sum }, [1.875, 3.75, 5.625, 7.5, 11.25]),
+            (NormalizeRef::Cell { column: b, row: 1 }, [0.25, 0.5, 0.75, 1.0, 1.5]),
+        ];
+        for (reference, want) in origin {
+            let r = p.analyze(&request(&[a], Tool::NormalizeRef(reference))).unwrap();
+            let got = p.numeric(r.new_columns[0]).unwrap();
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() < 1e-12 * w.abs().max(1.0), "{reference:?}: {got:?} vs Origin {want:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn normalize_matches_a_reference_statistic_or_divides_by_a_reference_cell() {
+        // T260: Origin's normalize methods ref and cell.
+        let (mut p, book, _, ramp) = sample();
+        let reference = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 6.0])).unwrap();
+        p.column_mut(reference).unwrap().units = "mA".into();
+        // The mean of the ramp 0..10 (5) is made the reference's mean (4): times 0.8.
+        let tool = Tool::NormalizeRef(NormalizeRef::Column { column: reference, stat: RefStat::Mean });
+        let r = p.analyze(&request(&[ramp], tool)).unwrap();
+        let out = p.numeric(r.new_columns[0]).unwrap();
+        for (i, v) in out.iter().enumerate() {
+            assert!((v - 0.8 * i as f64).abs() < 1e-12, "row {i}: {v}");
+        }
+        let c = p.column(r.new_columns[0]).unwrap();
+        assert_eq!(c.units, "mA", "the values are now in the reference's terms");
+        assert!(c.comments.contains("mean matched to that of D"), "{}", c.comments);
+        // Divide by the reference cell D[2] = 4.
+        let tool = Tool::NormalizeRef(NormalizeRef::Cell { column: reference, row: 1 });
+        let r = p.analyze(&request(&[ramp], tool)).unwrap();
+        assert_eq!(p.numeric(r.new_columns[0]).unwrap()[8], 2.0);
+        // A masked or empty reference cell, and a statistic of 0, are refused.
+        p.column_mut(reference).unwrap().mask.insert(1);
+        let bad = Tool::NormalizeRef(NormalizeRef::Cell { column: reference, row: 1 });
+        assert!(p.analyze(&request(&[ramp], bad)).is_err());
+        let past = Tool::NormalizeRef(NormalizeRef::Cell { column: reference, row: 9 });
+        assert!(p.analyze(&request(&[ramp], past)).is_err());
+        let min = Tool::NormalizeRef(NormalizeRef::Column { column: reference, stat: RefStat::Min });
+        assert!(p.analyze(&request(&[ramp], min)).is_err(), "the ramp's minimum is 0");
+    }
+
+    #[test]
+    fn masked_reference_and_operand_cells_are_left_out() {
+        // T258: a masked reference point leaves the reference curve; a masked operand cell gives a
+        // missing result in its row.
+        let (mut p, _, _, ramp) = sample();
+        let reference = add_reference(&mut p);
+        // Reference 1, 5, 3 at X 2, 4, 6: with the middle point masked it is the line x / 2 again.
+        p.column_mut(reference).unwrap().numeric_mut().unwrap()[1] = 5.0;
+        let tool = curve_math(CurveOp::Subtract, CurveOperand::Reference(reference), false);
+        let mut q = p.clone();
+        let unmasked = q.analyze(&request(&[ramp], tool.clone())).unwrap();
+        assert!((q.numeric(unmasked.new_columns[0]).unwrap()[4] - 4.0 + 5.0).abs() < 1e-12, "the bump is used");
+        p.column_mut(reference).unwrap().mask.insert(1);
+        let r = p.analyze(&request(&[ramp], tool)).unwrap();
+        for (i, v) in p.numeric(r.new_columns[0]).unwrap().iter().enumerate() {
+            assert!((v - i as f64 / 2.0).abs() < 1e-12, "row {i}: {v}");
+        }
+        // Column math: row 1 of the operand (2) is masked, so row 1 of the result is missing.
+        let tool =
+            Tool::ColumnMath(ColumnMathSpec { op: CurveOp::Subtract, operand: CurveOperand::Reference(reference) });
+        let r = p.analyze(&request(&[ramp], tool)).unwrap();
+        let out = p.numeric(r.new_columns[0]).unwrap();
+        assert!(out[1].is_nan(), "{out:?}");
+        assert_eq!((out[0], out[2]), (-1.0, -1.0));
     }
 
     #[test]
@@ -4019,6 +5593,77 @@ mod tests {
     }
 
     #[test]
+    fn an_iir_filter_goes_beside_its_column() {
+        let (mut p, book, flat, ramp) = sample();
+        // X runs 0 to 10 in steps of 1: Fs = 1 Hz, Nyquist 0.5 Hz. A forward-backward low pass keeps a constant.
+        let spec = IirSpec { order: Some(2), cutoff: Some(0.2), forward_backward: true, ..IirSpec::default() };
+        let r = p.analyze(&request(&[flat, ramp], Tool::IirFilter(spec))).unwrap();
+        assert_eq!(r.new_columns.len(), 2);
+        let out = p.numeric(r.new_columns[0]).unwrap();
+        assert!(out.iter().all(|v| (v - 2.0).abs() < 1e-9), "{out:?}");
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert_eq!(
+            ws.columns[2].comments,
+            "Butterworth low pass IIR filter of B (order 2, Fc 0.2 Hz, forward-backward)"
+        );
+        assert_eq!(ws.columns[2].units, "A");
+        assert!(ws.columns[2].long_name.ends_with("IIR filtered"), "{}", ws.columns[2].long_name);
+        assert!(r.message.starts_with("IIR filter"), "{}", r.message);
+        // a ramp is a straight line for a zero-phase low pass with odd extension
+        let ramp_out = p.numeric(r.new_columns[1]).unwrap();
+        let ramp_in = p.numeric(ramp).unwrap();
+        for (a, b) in ramp_out.iter().zip(ramp_in.iter()) {
+            assert!((a - b).abs() < 1e-3, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn iir_and_fir_filters_refuse_what_cannot_be_designed_or_applied() {
+        let (mut p, _, flat, _) = sample();
+        // 0.7 Hz is above the Nyquist frequency of 0.5 Hz
+        let bad = IirSpec { cutoff: Some(0.7), ..IirSpec::default() };
+        let e = p.analyze(&request(&[flat], Tool::IirFilter(bad))).unwrap_err();
+        assert!(e.to_string().contains("Nyquist"), "{e}");
+        // 11 points are too few for forward-backward filtering at order 10
+        let short = IirSpec { forward_backward: true, cutoff: Some(0.1), ..IirSpec::default() };
+        let e = p.analyze(&request(&[flat], Tool::IirFilter(short))).unwrap_err();
+        assert!(e.to_string().contains("more than"), "{e}");
+        let odd =
+            FirSpec { response: FilterResponse::HighPass, order: Some(5), cutoff: Some(0.2), ..FirSpec::default() };
+        let e = p.analyze(&request(&[flat], Tool::FirFilter(odd))).unwrap_err();
+        assert!(e.to_string().contains("even order"), "{e}");
+    }
+
+    #[test]
+    fn a_fir_filter_goes_beside_its_column_and_keeps_a_constant() {
+        let (mut p, book, flat, _) = sample();
+        let spec = FirSpec { order: Some(4), cutoff: Some(0.2), ..FirSpec::default() };
+        let r = p.analyze(&request(&[flat], Tool::FirFilter(spec))).unwrap();
+        let out = p.numeric(r.new_columns[0]).unwrap();
+        assert!(out.iter().all(|v| (v - 2.0).abs() < 1e-9), "{out:?}");
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert_eq!(ws.columns[2].comments, "Hamming window low pass FIR filter of B (order 4, Fc 0.2 Hz)");
+        let ls = FirSpec {
+            method: FirMethod::LeastSquares,
+            order: Some(4),
+            pass: Some(0.1),
+            stop: Some(0.3),
+            ..FirSpec::default()
+        };
+        let r = p.analyze(&request(&[flat], Tool::FirFilter(ls))).unwrap();
+        let out = p.numeric(r.new_columns[0]).unwrap();
+        assert!(out.iter().all(|v| (v - 2.0).abs() < 1e-9), "{out:?}");
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        assert!(
+            ws.columns[2]
+                .comments
+                .starts_with("least squares low pass FIR filter of B (order 4, pass 0.1 Hz, stop 0.3 Hz"),
+            "{}",
+            ws.columns[2].comments
+        );
+    }
+
+    #[test]
     fn an_envelope_goes_to_a_new_sheet_with_its_own_x() {
         let (mut p, book, _, _) = sample();
         let y = [0.0, 2.0, 1.0, 3.0, 0.5, 4.0, 0.2, 2.0, 1.0, 5.0, 4.0, 3.0];
@@ -4049,7 +5694,7 @@ mod tests {
     }
 
     #[test]
-    fn a_trace_interpolation_goes_to_a_new_sheet_with_its_own_x() {
+    fn a_trace_interpolation_goes_to_the_end_of_the_sheet_with_its_own_x() {
         let mut p = Project::new();
         let book = p.add_workbook("loop");
         let x = [0.0, 2.0, 3.0, 2.0, 0.0, -1.0];
@@ -4060,14 +5705,21 @@ mod tests {
         p.column_mut(yc).unwrap().units = "A".into();
         let spec = TraceInterpSpec { method: TraceMethod::Linear, points: 10 };
         let r = p.analyze(&request(&[yc], Tool::TraceInterp(spec))).unwrap();
-        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert!(rs.name.starts_with("TraceInterp"), "{}", rs.name);
+        // T326: as Origin's interp1trace, InterpolatedX1 (X) and InterpolatedY1 (Y) at the end of the sheet.
+        assert!(r.new_sheet.is_none());
+        let all = &p.workbook(book).unwrap().sheets[0];
+        let rs = Worksheet { columns: all.columns[2..].to_vec(), ..Worksheet::new("added") };
+        assert_eq!(
+            (rs.columns[0].long_name.as_str(), rs.columns[1].long_name.as_str()),
+            ("InterpolatedX1", "InterpolatedY1")
+        );
+        assert_eq!(rs.columns[0].designation, Designation::X);
         // Origin's numbers for this loop (analysis-tools.md 16): the diamond (1,0) (3,1) (1,2) (-1,1)
         let (ox, oy) = (rs.columns[0].numeric().unwrap(), rs.columns[1].numeric().unwrap());
         assert_eq!((ox.len(), oy.len()), (10, 10));
         assert_eq!((ox[0], oy[0], ox[3], oy[3], ox[9], oy[9]), (1.0, 0.0, 3.0, 1.0, -1.0, 1.0));
         assert_eq!((rs.columns[0].units.as_str(), rs.columns[1].units.as_str()), ("V", "A"));
-        assert_eq!(rs.columns[1].comments, "linear trace interpolation of B");
+        assert_eq!(rs.columns[1].comments, "Linear trace interp of B");
         assert!(r.message.starts_with("Trace interpolation"), "{}", r.message);
         // The B-spline needs four points after merging; the diamond has four.
         let spline = TraceInterpSpec { method: TraceMethod::CubicBSpline, points: 10 };
@@ -4082,6 +5734,38 @@ mod tests {
     }
 
     #[test]
+    fn deconvolution_and_stft_write_new_sheets() {
+        let (mut p, book, _, ramp) = sample();
+        let response = add_reference(&mut p);
+        let conv = Tool::Convolution(ConvolutionSpec { response, circular: true, normalize: false, interval: None });
+        let r = p.analyze(&request(&[ramp], conv)).unwrap();
+        let convolved = p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()].columns[1].id;
+        let spec = DeconvolutionSpec { response, normalize: false, circular: true, interval: None };
+        let r = p.analyze(&request(&[convolved], Tool::Deconvolution(spec))).unwrap();
+        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(rs.name.starts_with("Deconvolution"), "{}", rs.name);
+        let back = rs.columns[1].numeric().unwrap();
+        assert_eq!(back.len(), 11);
+        assert!(back.iter().zip(0..=10).all(|(g, w)| (g - f64::from(w)).abs() < 1e-9), "the ramp again: {back:?}");
+        assert!(rs.columns[1].comments.starts_with("deconvolution of "), "{}", rs.columns[1].comments);
+        assert!(r.message.starts_with("Deconvolution"), "{}", r.message);
+
+        let options =
+            StftOptions { window_len: 4, fft_len: 8, overlap: 2, output: StftOutput::Amplitude, ..Default::default() };
+        let r = p.analyze(&request(&[ramp], Tool::Stft(StftSpec { options, auto_interval: true }))).unwrap();
+        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(rs.name.starts_with("STFT"), "{}", rs.name);
+        // Segments start at rows 0, 2, 4, 6 (11 points, 4 per window, 2 shared): centres 1.5, 3.5, ...
+        assert_eq!(rs.columns.len(), 1 + 4);
+        assert_eq!(rs.columns[0].numeric().unwrap().len(), 5);
+        assert!(rs.columns[1].long_name.ends_with("= 1.5"), "{}", rs.columns[1].long_name);
+        assert_eq!(rs.columns[1].comments, "STFT amplitude of C");
+        let bad = StftOptions { window_len: 40, fft_len: 64, ..Default::default() };
+        let bad = Tool::Stft(StftSpec { options: bad, auto_interval: true });
+        assert!(matches!(p.analyze(&request(&[ramp], bad)), Err(AnalysisError::BadOption(_))));
+    }
+
+    #[test]
     fn the_hilbert_transform_goes_beside_its_column() {
         let (mut p, book, _, ramp) = sample();
         let r = p.analyze(&request(&[ramp], Tool::Hilbert)).unwrap();
@@ -4092,6 +5776,37 @@ mod tests {
         let want = sheaf_calc::hilbert(&(0..=10).map(f64::from).collect::<Vec<_>>());
         assert_eq!(h, want);
         assert!(r.message.starts_with("Hilbert transform"), "{}", r.message);
+    }
+
+    #[test]
+    fn peak_baseline_goals_write_origins_columns() {
+        // Origin's Create and Subtract Baseline goals on two peaks over a sloped line (analysis-tools 11.5).
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let x: Vec<f64> = (0..401).map(|i| i as f64 * 0.05).collect();
+        let g = |t: f64, c: f64, w: f64| (-(t - c) * (t - c) / w).exp();
+        let y: Vec<f64> = x.iter().map(|&t| 0.2 + 0.01 * t + g(t, 5.0, 0.5) + 0.6 * g(t, 12.0, 0.8)).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y.clone())).unwrap();
+        let baseline = ChainBaseline::SecondDerivative { points: 8, method: InterpMethod::Linear };
+        let create = Tool::PeakBaseline(PeakBaselineSpec { baseline: baseline.clone(), subtract: false });
+        let r = p.analyze(&request(&[b], create)).unwrap();
+        let col = p.column(r.new_columns[0]).unwrap();
+        assert_eq!((col.long_name.as_str(), col.comments.as_str()), ("Baseline_Data Y1", "Baseline of B"));
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        assert!((base[1] - 0.200_500_000_002_844_2).abs() < 1e-12, "{}", base[1]);
+        assert_eq!(r.notes, ["baseline of B through 8 anchor points"]);
+        let subtract = Tool::PeakBaseline(PeakBaselineSpec { baseline, subtract: true });
+        let r = p.analyze(&request(&[b], subtract)).unwrap();
+        let names: Vec<(String, String)> = r
+            .new_columns
+            .iter()
+            .map(|&id| p.column(id).map(|c| (c.long_name.clone(), c.comments.clone())).unwrap())
+            .collect();
+        assert_eq!(names[0], ("Subtracted_Data Y1".to_string(), "Subtracted from B".to_string()));
+        assert_eq!(names[1], ("Baseline_Data Y2".to_string(), "Baseline to Subtract for B".to_string()));
+        let sub = p.numeric(r.new_columns[0]).unwrap();
+        assert!((sub[100] - (y[100] - base[100])).abs() < 1e-12);
     }
 
     #[test]
@@ -4131,6 +5846,34 @@ mod tests {
             ranges: list.iter().map(|&(a, b)| RowRange::XBetween(a, b)).collect(),
             end_point_baseline,
         })
+    }
+
+    #[test]
+    fn cv_charge_gives_each_sweep_and_the_totals() {
+        let mut p = Project::new();
+        let book = p.add_workbook("cv");
+        let e = vec![0.0, 0.25, 0.5, 0.75, 1.0, 0.75, 0.5, 0.25, 0.0];
+        let i = vec![2.0, 2.0, 2.0, 2.0, 2.0, -1.0, -1.0, -1.0, -1.0];
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(e)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(i)).unwrap();
+        if let Some(c) = p.column_mut(y) {
+            c.units = "A".into();
+        }
+        let spec = CvChargeSpec { scan_rate: 0.1, end_point_baseline: false };
+        let r = p.analyze(&request(&[y], Tool::CvCharge(spec))).unwrap();
+        let t = r.table.as_ref().unwrap();
+        assert_eq!(t.rows.len(), 4, "two sweeps and two totals");
+        assert!(t.rows[0].0.ends_with("sweep 1 (anodic)"), "{}", t.rows[0].0);
+        assert!(t.rows[1].0.ends_with("sweep 2 (cathodic)"), "{}", t.rows[1].0);
+        let col = |name: &str| t.headers.iter().position(|h| h == name).unwrap();
+        assert!((t.rows[0].1[col("Charge")] - 20.0).abs() < 1e-12);
+        assert_eq!((t.rows[0].1[col("First row")], t.rows[0].1[col("Last row")]), (1.0, 5.0));
+        assert_eq!(t.unit(0, col("Charge")), "C");
+        assert!((t.rows[2].1[col("Charge")] - 20.0).abs() < 1e-12, "all anodic sweeps");
+        let bad = CvChargeSpec { scan_rate: 0.0, end_point_baseline: false };
+        assert!(p.analyze(&request(&[y], Tool::CvCharge(bad))).is_err());
+        let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(rs.name.starts_with("CVCharge"), "{}", rs.name);
     }
 
     #[test]
@@ -4241,6 +5984,8 @@ mod tests {
 
     fn chain(integrate: bool, fit: Option<PeakFitSpec>) -> Tool {
         Tool::PeakChain(PeakChainSpec {
+            centers: Vec::new(),
+            regions: Vec::new(),
             chain: ChainOptions {
                 baseline: ChainBaseline::AutoMinima(4),
                 find: FindOptions { filter: PeakFilter::Height(0.3), ..FindOptions::default() },
@@ -4288,6 +6033,98 @@ mod tests {
         assert!(r.notes[0].contains("R^2"));
     }
 
+    /// T352: piecewise peak fitting. Two peaks on different background levels: each region has its
+    /// own constant baseline, so both heights are right; one baseline for the whole curve is not.
+    #[test]
+    fn piecewise_regions_have_their_own_baseline_and_peaks() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..401).map(|i| f64::from(i) * 0.05).collect();
+        let g = |v: f64, c: f64| (-(v - c) * (v - c) / 0.5).exp();
+        let y: Vec<f64> = x.iter().map(|&v| if v < 10.0 { 0.2 + g(v, 5.0) } else { 1.0 + 0.5 * g(v, 15.0) }).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        let tool = |regions: Vec<(f64, f64)>| {
+            Tool::PeakChain(PeakChainSpec {
+                chain: ChainOptions {
+                    baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum),
+                    ..ChainOptions::default()
+                },
+                integrate: true,
+                fit: None,
+                centers: Vec::new(),
+                regions,
+            })
+        };
+        let r = p.analyze(&request(&[yc], tool(vec![(0.0, 9.95), (10.0, 20.0)]))).unwrap();
+        let t = r.table.unwrap();
+        assert_eq!(t.rows.len(), 2, "{:?}", t.rows);
+        let h = |n: &str| t.headers.iter().position(|h| h == n).unwrap();
+        assert!(t.rows[0].0.contains("region 1") && t.rows[1].0.contains("region 2"), "{:?}", t.rows);
+        assert!((t.rows[0].1[h("Height")] - 1.0).abs() < 1e-6, "{:?}", t.rows[0]);
+        assert!((t.rows[1].1[h("Height")] - 0.5).abs() < 1e-6, "{:?}", t.rows[1]);
+        assert_eq!(t.rows[1].1[h("Row")], 301.0, "rows are the sheet's");
+        assert!(r.notes.iter().any(|n| n.contains("2 regions")), "{:?}", r.notes);
+        let bad = p.analyze(&request(&[yc], tool(vec![(30.0, 40.0)]))).unwrap_err().to_string();
+        assert!(bad.contains("holds no rows"), "{bad}");
+    }
+
+    #[test]
+    fn multiple_peak_fit_starts_at_the_given_centres() {
+        // Multiple Peak Fit: no baseline, Gauss peaks with a constant y0, the centres picked a
+        // little off the true ones. The sloped background is taken up by y0 only, so the fitted
+        // centres are close, not exact.
+        let (mut p, book, y) = two_peaks();
+        let tool = Tool::PeakChain(PeakChainSpec {
+            chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
+            integrate: false,
+            fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+            centers: vec![12.8, 6.1],
+            regions: Vec::new(),
+        });
+        let r = p.analyze(&request(&[y], tool)).unwrap();
+        let t = r.table.unwrap();
+        assert_eq!(t.rows.len(), 2, "one row per picked centre, in X order");
+        let h = |n: &str| t.headers.iter().position(|h| h == n).unwrap();
+        assert!((t.rows[0].1[h("Fit center")] - 6.0).abs() < 0.05, "{}", t.rows[0].1[h("Fit center")]);
+        assert!((t.rows[1].1[h("Fit center")] - 13.0).abs() < 0.05);
+        // The found centre is the picked point, and only the fit column goes beside the data.
+        assert!((t.rows[0].1[1] - 6.1).abs() < 1e-9);
+        let ws = &p.workbook(book).unwrap().sheets;
+        assert_eq!(ws[0].columns.len(), 3, "the fit curve beside the source, no baseline column");
+        assert!(ws[0].columns[2].long_name.starts_with("Peak fit of"));
+    }
+
+    #[test]
+    fn peak_curves_add_a_column_per_fitted_peak_on_the_baseline() {
+        let (mut p, book, y) = two_peaks();
+        let fit = PeakFitSpec { peak_curves: true, ..PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Linear) };
+        let tool = Tool::PeakChain(PeakChainSpec {
+            chain: ChainOptions { baseline: ChainBaseline::None, ..ChainOptions::default() },
+            integrate: false,
+            fit: Some(fit),
+            centers: vec![6.0, 13.0],
+            regions: Vec::new(),
+        });
+        p.analyze(&request(&[y], tool)).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        let names: Vec<&str> = ws.columns.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names[2..], ["Peak fit of B", "Peak 1 of B", "Peak 2 of B"][..], "{names:?}");
+        // Peak 1 tops out near x = 6 at its baseline (0.1 + 0.06) plus its height 1.
+        let col = |i: usize| ws.columns[i].numeric().unwrap().to_vec();
+        let (fit, p1, p2) = (col(2), col(3), col(4));
+        let x: Vec<f64> = ws.columns[0].numeric().unwrap().to_vec();
+        // Each peak column carries the baseline once, so the two peaks less the fit is the
+        // baseline y0 + m x: a straight line.
+        let base: Vec<f64> = (0..x.len()).map(|i| p1[i] + p2[i] - fit[i]).collect();
+        let slope = (base[300] - base[0]) / (x[300] - x[0]);
+        for i in (0..x.len()).step_by(37) {
+            assert!((base[i] - (base[0] + slope * (x[i] - x[0]))).abs() < 1e-9);
+        }
+        let i6 = x.iter().position(|v| (*v - 6.0).abs() < 1e-9).unwrap();
+        assert!((p1[i6] - 1.16).abs() < 1e-3, "{}", p1[i6]);
+    }
+
     #[test]
     fn peak_chain_voigt_fit_of_gauss_peaks_gives_their_center_width_and_area() {
         // Gaussian peaks: the Voigt's Lorentzian width goes to its bound 0 and the Voigt FWHM
@@ -4311,8 +6148,12 @@ mod tests {
         // Peak 1 Gauss, peak 2 (beyond the list) the spec's Voigt: the note and the parameters
         // follow each peak's function, and both Gaussian peaks keep their centre and area.
         let (mut p, _, y) = two_peaks();
-        let fit =
-            PeakFitSpec { shape: PeakShape::Voigt, baseline: FitBaseline::Linear, shapes: vec![PeakShape::Gauss] };
+        let fit = PeakFitSpec {
+            peak_curves: false,
+            shape: PeakShape::Voigt,
+            baseline: FitBaseline::Linear,
+            shapes: vec![PeakShape::Gauss],
+        };
         assert_eq!(fit.shapes_for(3), [PeakShape::Gauss, PeakShape::Voigt, PeakShape::Voigt]);
         let r = p.analyze(&request(&[y], chain(true, Some(fit)))).unwrap();
         let t = r.table.unwrap();
@@ -4329,6 +6170,8 @@ mod tests {
         let (mut p, _, y) = two_peaks();
         let before = p.clone();
         let none = Tool::PeakChain(PeakChainSpec {
+            centers: Vec::new(),
+            regions: Vec::new(),
             chain: ChainOptions {
                 find: FindOptions { filter: PeakFilter::Height(50.0), ..FindOptions::default() },
                 ..ChainOptions::default()
@@ -4338,6 +6181,8 @@ mod tests {
         });
         assert!(matches!(p.analyze(&request(&[y], none)), Err(AnalysisError::BadOption(m)) if m.contains("no peaks")));
         let bad = Tool::PeakChain(PeakChainSpec {
+            centers: Vec::new(),
+            regions: Vec::new(),
             chain: ChainOptions {
                 baseline: ChainBaseline::Anchors(vec![(1.0, 0.0)], InterpMethod::Linear),
                 ..ChainOptions::default()
@@ -4357,6 +6202,8 @@ mod tests {
         y0[0] = f64::NAN;
         y0[120] = f64::NAN; // inside the first peak
         let end = Tool::PeakChain(PeakChainSpec {
+            centers: Vec::new(),
+            regions: Vec::new(),
             chain: ChainOptions {
                 baseline: ChainBaseline::EndPoints,
                 find: FindOptions { filter: PeakFilter::Height(0.3), ..FindOptions::default() },

@@ -1,17 +1,56 @@
 //! The text of a legend: Origin's notation with `\l(n)` for the symbol of plot n and `%(n)` for
 //! its name, and the ids those numbers refer to.
 
-use sheaf_core::graph::Graph;
+use crate::data::PlotData;
+use sheaf_core::Project;
+use sheaf_core::graph::{Graph, Layer};
+
+/// Substitutes plot names and metadata in plain text, as used by batch graph names.
+/// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.
+pub fn substitute_plot_names(project: &Project, graph: &Graph, text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    let index = |number: &str| number.trim().parse::<usize>().ok()?.checked_sub(1);
+    while let Some((literal, after_open)) = rest.split_once("%(") {
+        let Some((body, after_close)) = after_open.split_once(')') else { break };
+        result.push_str(literal);
+        let (id, option) = body.split_once(',').unwrap_or((body, ""));
+        let plot = if let Some((layer, plot)) = id.split_once('.') {
+            index(layer).and_then(|n| graph.layers.get(n)).and_then(|l| l.plots.get(index(plot)?))
+        } else {
+            index(id).and_then(|n| graph.layers.iter().flat_map(|l| &l.plots).nth(n))
+        };
+        if let Some(plot) = plot {
+            result.push_str(&crate::layout::legend_name(project, plot, option));
+        } else {
+            result.push_str("%(");
+            result.push_str(body);
+            result.push(')');
+        }
+        rest = after_close;
+    }
+    result.push_str(rest);
+    result
+}
 
 /// One piece of a legend line.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Part<'a> {
     /// Literal text (with the label markup).
     Text(&'a str),
-    /// `\l(id)`: the line and symbol sample of a plot.
-    Symbol(&'a str),
-    /// `%(id)`: the name of a plot. Options after a comma, such as `%(1,@LG)`, are ignored.
-    Name(&'a str),
+    /// `\ww(text)`: a wrapped caption whose contents are kept literal.
+    Wrap(&'a str),
+    /// `\l(id, options)`: the line and symbol sample of a plot, with optional arguments.
+    Symbol(&'a str, &'a str),
+    /// `%(id)` or `%(id, option)`: the name of a plot, or what the option names (`@LL` the long
+    /// name, ...; T339). The option is empty without a comma.
+    Name(&'a str, &'a str),
+}
+
+/// Whether `text` refers to a plot with `\l(n)` or `%(n)` on any line: a free text label with such a
+/// reference is drawn with the legend's line layout (T178).
+pub(crate) fn has_plot_refs(text: &str) -> bool {
+    lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(..) | Part::Name(..))))
 }
 
 /// Splits one legend line into its pieces. An escape that is not closed, or that holds anything
@@ -20,14 +59,36 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
     let mut out = Vec::new();
     let mut text_from = 0;
     let mut i = 0;
+    let mut parens = 0usize;
     let bytes = line.as_bytes();
     while i < bytes.len() {
         let rest = &line[i..];
+        if let Some(skip) = literal_block_len(rest) {
+            i += skip;
+            continue;
+        }
+        if parens == 0
+            && let Some(body) = rest.strip_prefix("\\ww(")
+        {
+            let Some(close) = closing_parenthesis(body) else { break };
+            if text_from < i {
+                out.push(Part::Text(&line[text_from..i]));
+            }
+            out.push(Part::Wrap(&body[..close]));
+            i += 5 + close;
+            text_from = i;
+            continue;
+        }
         let (kind, skip) = if rest.starts_with("\\l(") || rest.starts_with("\\L(") {
             (0, 3)
         } else if rest.starts_with("%(") {
             (1, 2)
         } else {
+            match bytes[i] {
+                b'(' => parens += 1,
+                b')' => parens = parens.saturating_sub(1),
+                _ => {}
+            }
             i += rest.chars().next().map_or(1, char::len_utf8);
             continue;
         };
@@ -36,7 +97,8 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
             continue;
         };
         let inner = &rest[skip..skip + close];
-        let id = inner.split(',').next().unwrap_or("").trim();
+        let (id, option) = inner.split_once(',').unwrap_or((inner, ""));
+        let (id, option) = (id.trim(), option.trim());
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit() || c == '.') {
             i += skip;
             continue;
@@ -44,7 +106,7 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
         if text_from < i {
             out.push(Part::Text(&line[text_from..i]));
         }
-        out.push(if kind == 0 { Part::Symbol(id) } else { Part::Name(id) });
+        out.push(if kind == 0 { Part::Symbol(id, option) } else { Part::Name(id, option) });
         i += skip + close + 1;
         text_from = i;
     }
@@ -54,8 +116,145 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
     out
 }
 
-/// The lines of a legend text (CR LF, LF or CR end a line); a final empty line is dropped.
+/// The optional one-based source row in the first argument after the plot.
+pub(crate) fn symbol_row(options: &str) -> Option<usize> {
+    options.split(',').next()?.trim().parse::<usize>().ok()?.checked_sub(1)
+}
+
+/// A custom marker size in a plot's sample. The size limits approximate the Origin 2016
+/// measurements in graphing 6.4. Other sample arguments can precede or follow the size.
+pub(crate) fn symbol_size(options: &str, font_pt: f64) -> Option<f64> {
+    if !font_pt.is_finite() || font_pt <= 0.0 {
+        return None;
+    }
+    sample_values(options, "s").find_map(|value| {
+        if let Some(relative) = value.strip_prefix(['p', 'P']) {
+            let percent = relative.trim().parse::<u32>().ok()?;
+            (1..=1000).contains(&percent).then(|| 0.87 * font_pt * (f64::from(percent.max(18)) / 100.0))
+        } else {
+            let points = value.parse::<u32>().ok()?;
+            (points > 0).then(|| f64::from(points).min(0.8 * font_pt))
+        }
+    })
+}
+
+fn sample_values<'a>(options: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
+    options.split(',').filter_map(move |option| {
+        let (key, value) = option.split_once(':')?;
+        key.trim().eq_ignore_ascii_case(name).then(|| value.trim())
+    })
+}
+
+fn sample_dimension(value: &str) -> Option<f64> {
+    let value = value.trim().parse::<f64>().ok()?;
+    (value > 0.0 && value <= 1000.0).then_some(value)
+}
+
+/// A line sample's absolute width in points or a percentage of the plotted line's width.
+pub(crate) fn line_width(options: &str, original: f64) -> Option<f64> {
+    sample_values(options, "linewidth").find_map(|value| {
+        let width = if let Some(percent) = value.strip_prefix(['p', 'P']) {
+            original * (sample_dimension(percent)? / 100.0)
+        } else {
+            sample_dimension(value)?
+        };
+        (width.is_finite() && width > 0.0).then_some(width)
+    })
+}
+
+/// The fraction of the standard sample length to draw.
+pub(crate) fn line_length_scale(options: &str) -> Option<f64> {
+    sample_values(options, "length").find_map(|value| Some(sample_dimension(value.strip_prefix(['p', 'P'])?)? / 100.0))
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LineSampleStyle {
+    #[default]
+    Standard,
+    MarkerOnly,
+    LineOnly,
+    EndMarkers,
+}
+
+/// The optional selection of line and marker components for a Line+Symbol sample.
+pub(crate) fn line_sample_style(options: &str) -> LineSampleStyle {
+    sample_values(options, "style")
+        .find_map(|value| {
+            if value.eq_ignore_ascii_case("s") {
+                Some(LineSampleStyle::MarkerOnly)
+            } else if value.eq_ignore_ascii_case("l") {
+                Some(LineSampleStyle::LineOnly)
+            } else if value.eq_ignore_ascii_case("sls") {
+                Some(LineSampleStyle::EndMarkers)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+}
+
+/// Leaves a protected block whole so the markup renderer can draw its literal contents.
+fn literal_block_len(rest: &str) -> Option<usize> {
+    let body = rest.strip_prefix("\\h(").or_else(|| rest.strip_prefix("\\v("))?;
+    Some(closing_parenthesis(body).map_or(rest.len(), |i| i + 4))
+}
+
+fn closing_parenthesis(body: &str) -> Option<usize> {
+    let mut depth = 1;
+    for (i, byte) in body.bytes().enumerate() {
+        if byte == b'(' {
+            depth += 1;
+        } else if byte == b')' {
+            depth -= 1;
+            if depth == 0 {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+/// Wraps a literal caption at whitespace and returns its lines and maximum measured width.
+/// A word wider than the available space is kept whole.
+pub(crate) fn wrap_literal(text: &str, available: f64, measure: impl Fn(&str) -> f64) -> (Vec<String>, f64) {
+    let text = text.trim();
+    let mut lines = Vec::new();
+    let mut widest: f64 = 0.0;
+    let (mut line_start, mut word_start, mut last_word_end) = (0, 0, 0);
+    let mut current_width = 0.0;
+    for part in text.split_inclusive(char::is_whitespace) {
+        let word_end = word_start + part.trim_end().len();
+        if word_end > word_start {
+            let width = measure(&text[line_start..word_end]);
+            if width > available && word_start > line_start {
+                lines.push(text[line_start..last_word_end].to_string());
+                widest = widest.max(current_width);
+                line_start = word_start;
+                current_width = measure(&text[line_start..word_end]);
+            } else {
+                current_width = width;
+            }
+            last_word_end = word_end;
+        }
+        word_start += part.len();
+    }
+    if !text.is_empty() {
+        lines.push(text[line_start..].to_string());
+        widest = widest.max(current_width);
+    }
+    (lines, widest)
+}
+
+/// The lines of a legend text. Authored line-break and tab tokens are expanded before resolving
+/// plot references. CR LF, LF and CR end a line, and a final empty line is dropped.
 pub(crate) fn lines(text: &str) -> Vec<String> {
+    let expanded;
+    let text = if text.contains("%(") {
+        expanded = expand_keywords(text);
+        expanded.as_str()
+    } else {
+        text
+    };
     let normal = text.replace("\r\n", "\n").replace('\r', "\n");
     let mut out: Vec<String> = normal.split('\n').map(str::to_string).collect();
     if out.last().is_some_and(String::is_empty) {
@@ -64,10 +263,68 @@ pub(crate) fn lines(text: &str) -> Vec<String> {
     out
 }
 
-/// The ids of the plots the legend of layer `index` lists, given the number of drawable plots of
-/// each layer (see [`Graph::legend_ids`]).
-pub(crate) fn ids(g: &Graph, index: usize, plots_in: &dyn Fn(usize) -> usize) -> Vec<String> {
-    g.legend_ids(index, plots_in)
+fn expand_keywords(text: &str) -> String {
+    let mut expanded = String::with_capacity(text.len());
+    for mut line in text.split_inclusive(['\r', '\n']) {
+        while let Some(start) = line.find(['%', '\\']) {
+            expanded.push_str(&line[..start]);
+            line = &line[start..];
+            let protected = literal_block_len(line).or_else(|| {
+                let body = line.strip_prefix("\\ww(")?;
+                Some(closing_parenthesis(body).map_or(line.len(), |end| end + 5))
+            });
+            if let Some(len) = protected {
+                expanded.push_str(&line[..len]);
+                line = &line[len..];
+            } else if let Some((value, rest)) = keyword_token(line) {
+                expanded.push_str(value);
+                line = rest;
+            } else {
+                // Both starting characters are one byte.
+                expanded.push_str(&line[..1]);
+                line = &line[1..];
+            }
+        }
+        expanded.push_str(line);
+    }
+    expanded
+}
+
+fn keyword_token(text: &str) -> Option<(&'static str, &str)> {
+    let (keyword, rest) = text.strip_prefix("%(")?.split_once(')')?;
+    let keyword = keyword.trim();
+    let value = if keyword.eq_ignore_ascii_case("CRLF") {
+        "\r\n"
+    } else if keyword.eq_ignore_ascii_case("CR") {
+        "\r"
+    } else if keyword.eq_ignore_ascii_case("LF") {
+        "\n"
+    } else if keyword.eq_ignore_ascii_case("TAB") {
+        "\t"
+    } else {
+        return None;
+    };
+    Some((value, rest))
+}
+
+/// The next strictly greater tab stop, measured from the start of the legend row.
+pub(crate) fn tab_advance(offset: f64, step: f64) -> f64 {
+    if step.is_finite() && step > 0.0 { ((offset / step).floor() + 1.0) * step - offset } else { 0.0 }
+}
+
+/// A standalone `\sep:nn` adds this percentage of font height before the next entry.
+pub(crate) fn separation_percent(line: &str) -> Option<u32> {
+    let number = line.trim().strip_prefix("\\sep:")?;
+    if !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    number.parse().ok()
+}
+
+/// Ordinary legends number the drawable plots consecutively. Stock multi-Y legends
+/// preserve model slots so that hiding a first plot does not change its layer's other rows.
+pub(crate) fn plot_slots(layer: &Layer, plots: &[PlotData], stock_multi_y: bool) -> Vec<usize> {
+    if stock_multi_y { layer.stock_legend_plot_slots(plots.iter().map(|p| p.plot)) } else { (0..plots.len()).collect() }
 }
 
 /// The entry that `id` names among `ids`: an exact match, or else a plain number counts the
@@ -91,16 +348,76 @@ mod tests {
     }
 
     #[test]
+    fn legend_line_break_tokens_act_like_authored_cr_and_lf() {
+        assert_eq!(lines("a%(crlf)b%( CR )%(lF)c%(CRLF)%(LF)d%(CRLF)"), ["a", "b", "c", "", "d"]);
+        assert_eq!(lines("α%(LF)β\r\nγ%(cr)δ"), ["α", "β", "γ", "δ"]);
+        assert_eq!(lines(r"start %(CRLFX) end %(CRLF"), ["start %(CRLFX) end %(CRLF"]);
+    }
+
+    #[test]
+    fn literal_legend_spans_protect_line_break_tokens() {
+        let text = r"\v(a%(CRLF))\h(b%(CR))\ww(c%(LF))%(CRLF)end";
+        assert_eq!(lines(text), [r"\v(a%(CRLF))\h(b%(CR))\ww(c%(LF))", "end"]);
+        assert_eq!(lines(r"\h(unclosed %(CRLF)"), [r"\h(unclosed %(CRLF)"]);
+    }
+
+    #[test]
+    fn legend_tabs_are_tokens_and_respect_literal_spans() {
+        let text = r"\l(1) %(1)%( TaB )\h(%(TAB))%(TAB)\ww(%(TAB))";
+        let expanded = lines(text);
+        assert_eq!(
+            parse_line(&expanded[0]),
+            [
+                Part::Symbol("1", ""),
+                Part::Text(" "),
+                Part::Name("1", ""),
+                Part::Text("\t\\h(%(TAB))\t"),
+                Part::Wrap("%(TAB)"),
+            ]
+        );
+        assert_eq!(lines("A%(TAB)%(TAB)B%(TAB)"), ["A\t\tB\t"]);
+        assert_eq!(tab_advance(24.0, 20.0), 16.0);
+        assert_eq!(tab_advance(40.0, 20.0), 20.0);
+    }
+
+    #[test]
     fn symbols_names_and_text_are_found() {
         assert_eq!(
             parse_line("\\l(1) %(1) at 5\\+(2) K"),
-            vec![Part::Symbol("1"), Part::Text(" "), Part::Name("1"), Part::Text(" at 5\\+(2) K")]
+            vec![Part::Symbol("1", ""), Part::Text(" "), Part::Name("1", ""), Part::Text(" at 5\\+(2) K")]
         );
-        assert_eq!(parse_line("%(2.1,@LG)"), vec![Part::Name("2.1")]);
-        assert_eq!(parse_line("\\L(2.1)"), vec![Part::Symbol("2.1")], "the capital form is the same");
+        assert_eq!(parse_line("%(2.1,@LG)"), vec![Part::Name("2.1", "@LG")]);
+        assert_eq!(parse_line("\\L(2.1)"), vec![Part::Symbol("2.1", "")], "the capital form is the same");
+        assert_eq!(parse_line(r"\L(2.1, 3, S:P50)"), [Part::Symbol("2.1", "3, S:P50")]);
         // Not plot ids, or not closed: literal.
         assert_eq!(parse_line("%(x) \\l(1"), vec![Part::Text("%(x) \\l(1")]);
-        assert_eq!(parse_line("\u{b0}C \u{3b1}%(1)"), vec![Part::Text("\u{b0}C \u{3b1}"), Part::Name("1")]);
+        assert_eq!(parse_line("\u{b0}C \u{3b1}%(1)"), vec![Part::Text("\u{b0}C \u{3b1}"), Part::Name("1", "")]);
+    }
+
+    #[test]
+    fn sample_size_options_use_a_legend_font_relative_cap_and_floor() {
+        let near = |option, font, expected: f64| {
+            assert!((symbol_size(option, font).unwrap() - expected).abs() < 1e-9, "{option}");
+        };
+        near("2, s : 5", 22.0, 5.0);
+        near("s:24", 11.0, 8.8);
+        near("s:24", 33.0, 24.0);
+        near("2,, S:P50", 22.0, 9.57);
+        near("s:p1", 22.0, 3.4452);
+        near("s:p150", 33.0, 43.065);
+        near("s:p1000", 22.0, 191.4);
+        for option in ["", "2", "s:0", "s:-1", "s:8.5", "s:p0", "s:p1001", "s:bad", "width:12"] {
+            assert_eq!(symbol_size(option, 22.0), None, "{option}");
+        }
+    }
+
+    #[test]
+    fn symbol_rows_are_one_based_and_precede_other_options() {
+        assert_eq!(symbol_row(" 2 , s:p50"), Some(1));
+        assert_eq!(symbol_row("1"), Some(0));
+        for options in ["", "s:3", "0", "-1", "1.5", "s:3, 2"] {
+            assert_eq!(symbol_row(options), None, "{options}");
+        }
     }
 
     #[test]
@@ -110,5 +427,44 @@ mod tests {
         assert_eq!(resolve(&ids, "2"), Some(1));
         assert_eq!(resolve(&ids, "3"), None);
         assert_eq!(resolve(&ids, "0"), None);
+    }
+
+    #[test]
+    fn literal_blocks_keep_legend_references_together() {
+        let protected = r"\b(\h(μ \l(1) %(1))) \v(\L(2) %(2)) ";
+        let line = format!("{protected}\\l(1) %(2)");
+        assert_eq!(
+            parse_line(&line),
+            [Part::Text(protected), Part::Symbol("1", ""), Part::Text(" "), Part::Name("2", "")],
+        );
+        let open = r"\h(Text %(1)";
+        assert_eq!(parse_line(open), [Part::Text(open)]);
+    }
+
+    #[test]
+    fn wrapped_captions_are_balanced_and_protect_literal_plot_references() {
+        let text = r"\l(1) \ww(α (%(2)) \l(3)) %(1)";
+        assert_eq!(
+            parse_line(text),
+            [
+                Part::Symbol("1", ""),
+                Part::Text(" "),
+                Part::Wrap(r"α (%(2)) \l(3)"),
+                Part::Text(" "),
+                Part::Name("1", "")
+            ],
+        );
+        assert!(!has_plot_refs(r"\ww(%(2))"));
+        let protected = r"\v(\ww(text))";
+        let unclosed = r"\ww(caption %(1)";
+        assert_eq!(parse_line(protected), [Part::Text(protected)]);
+        assert_eq!(parse_line(unclosed), [Part::Text(unclosed)]);
+    }
+
+    #[test]
+    fn literal_wrap_keeps_internal_spacing_and_does_not_split_long_words() {
+        let (lines, width) = wrap_literal("élan  A Longword tail", 7.0, |text| text.chars().count() as f64);
+        assert_eq!(lines, ["élan  A", "Longword", "tail"]);
+        assert_eq!(width, 8.0);
     }
 }

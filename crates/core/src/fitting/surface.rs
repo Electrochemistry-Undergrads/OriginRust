@@ -13,7 +13,7 @@ use sheaf_fit::{FitError, nlsf};
 
 use super::{
     BandChoice, FitData, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo, Project,
-    apply_settings, linspace, scale_errors, sheet_column, stats_rows, weighting,
+    apply_settings, linspace, matrix_columns, scale_errors, sheet_column, stats_rows, weighting,
 };
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
@@ -125,7 +125,11 @@ impl Project {
                 "the X, Y and Z columns of a surface fit must be three different columns".into(),
             ));
         }
-        let func = surface_function(&request.model, &request.params)?;
+        let mut func = surface_function(&request.model, &request.params)?;
+        if !request.auto_init {
+            func.init = None;
+            func.init2 = None;
+        }
 
         // ----- gather the input (no changes yet) ----------------------------------------
         let (book, sheet, z_col) = self.locate(z_id).ok_or(AnalysisError::NoSuchColumn(z_id))?;
@@ -190,6 +194,7 @@ impl Project {
             tolerance: request.tolerance,
             scale_errors: request.scale_errors,
             algorithm: request.algorithm,
+            auto_init: request.auto_init,
         };
         let ys = pick(&y_all);
         let source_label = format!("{}, {}, {}", column_label(x_col), column_label(y_col), column_label(z_col));
@@ -316,6 +321,7 @@ impl Project {
         for (designation, name, data) in param_columns {
             sheet_column(self, &mut param_ws, designation, &name, "", data);
         }
+        matrix_columns(self, &mut param_ws, &report, request);
         let rows = stats_rows(&report, &derived, &source_label, &rows_note);
         sheet_column(
             self,

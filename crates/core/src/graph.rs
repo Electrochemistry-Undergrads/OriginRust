@@ -9,6 +9,7 @@
 use crate::color::Color;
 pub use crate::graph_style::*;
 use crate::ids::{ColumnId, WindowId};
+pub use crate::opposite_axis::OppositeAxisStyle;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -20,9 +21,51 @@ pub struct Graph {
     pub long_name: String,
     pub page: Page,
     pub layers: Vec<Layer>,
+    /// Graph > Graph Slicer (T406): the rows the plots from one sheet show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slicer: Option<Box<crate::slicer::GraphSlicer>>,
+    /// Graph > Browser Graph (T410): the datasets one plot steps through.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<crate::browser::GraphBrowser>,
+    /// Plot > Specialized > Time Series Explorer (T416): the interval the zoom layer shows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explorer: Option<crate::explorer::SeriesExplorer>,
+    /// The graph window's sticky note (T421).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sticky: Option<crate::sticky::StickyNote>,
 }
 
 impl Graph {
+    /// Change X / Change Y: plot `index` of layer `layer` reads `column` as its X (`y` false) or Y
+    /// column. Nothing else changes, the axis limits included. Returns false for a plot that is not
+    /// there or is in a plot group (Origin greys the commands then).
+    pub fn set_plot_column(&mut self, layer: usize, index: usize, y: bool, column: ColumnId) -> bool {
+        let Some(p) = self.layers.get_mut(layer).and_then(|l| l.plots.get_mut(index)) else { return false };
+        if p.group.is_some() {
+            return false;
+        }
+        if y {
+            p.y = column;
+        } else {
+            p.x = Some(column);
+        }
+        true
+    }
+
+    /// Ungroup: every plot of the group of plot `index` leaves it. Each plot keeps the colours,
+    /// symbols and lines it is drawn with; a colour that came from the layer's palette becomes a
+    /// colour of its own, so that later recolouring does not move it. Returns false when the plot
+    /// is in no group.
+    pub fn ungroup_plots(&mut self, layer: usize, index: usize) -> bool {
+        let Some(l) = self.layers.get_mut(layer) else { return false };
+        let Some(group) = l.plots.get(index).and_then(|p| p.group) else { return false };
+        for p in l.plots.iter_mut().filter(|p| p.group == Some(group)) {
+            p.group = None;
+            p.auto_color = false;
+        }
+        true
+    }
+
     pub fn title(&self) -> String {
         if self.long_name.is_empty() {
             return self.name.clone();
@@ -51,6 +94,9 @@ impl Graph {
                     out.push(column);
                 }
             }
+            if let Some(f) = &layer.field {
+                out.extend(f.referenced_columns());
+            }
         }
         out
     }
@@ -58,9 +104,16 @@ impl Graph {
     /// Renumbers every column id stored anywhere in this graph through `f`: the plots' X, Y, error,
     /// base, size and colour columns, label columns, treemap and sunburst categories, the treemap order column, the
     /// parallel colour/group column, the plot offsets and their follows, the tick-label columns of
-    /// the axes and the plot choice of the rugs. Every path that renumbers columns (File > Append,
+    /// the axes, the plot choice of the rugs and the plot of the slope annotations. Every path that renumbers columns (File > Append,
     /// ...) goes through this; a new field that holds a [`ColumnId`] is added here.
     pub fn remap_columns(&mut self, f: &dyn Fn(ColumnId) -> ColumnId) {
+        if let Some(s) = &mut self.slicer {
+            s.column = f(s.column);
+            for m in &mut s.more {
+                m.column = f(m.column);
+            }
+        }
+        self.remap_browser(f);
         for layer in &mut self.layers {
             for p in &mut layer.plots {
                 p.y = f(p.y);
@@ -79,6 +132,10 @@ impl Graph {
                 for c in &mut p.sunburst.categories {
                     *c = f(*c);
                 }
+            }
+            for sl in &mut layer.slopes {
+                sl.plot = f(sl.plot);
+                sl.x = sl.x.map(f);
             }
             for o in &mut layer.plot_offsets {
                 o.column = f(o.column);
@@ -99,13 +156,14 @@ impl Graph {
     /// the list and is not linked itself. A layer with an invalid link (to itself, to a later or
     /// missing layer, or to a linked layer) is drawn as an independent layer.
     pub fn link_parent(&self, index: usize) -> Option<usize> {
-        let link = self.layers.get(index)?.link?;
+        let link = self.layers.get(index)?.link.as_ref()?;
         (link.parent < index && self.layers[link.parent].link.is_none()).then_some(link.parent)
     }
 
     /// The link of layer `index` when it is valid (see [`Graph::link_parent`]).
-    pub fn valid_link(&self, index: usize) -> Option<LayerLink> {
-        self.link_parent(index).and(self.layers[index].link)
+    pub fn valid_link(&self, index: usize) -> Option<&LayerLink> {
+        self.link_parent(index)?;
+        self.layers[index].link.as_ref()
     }
 
     /// The layer that layer `index` follows: its parent when validly linked, else itself.
@@ -172,7 +230,7 @@ impl Graph {
             None => self.layers[index].frame,
         };
         let layer = &mut self.layers[index];
-        let (x, y) = layer.link.map_or((ScaleLink::None, ScaleLink::None), |k| (k.x, k.y));
+        let (x, y) = layer.link.take().map_or((ScaleLink::None, ScaleLink::None), |k| (k.x, k.y));
         layer.link = parent.map(|parent| LayerLink { parent, x, y });
         let frame = match parent {
             Some(p) => on_page.relative_to(self.layers[p].frame),
@@ -184,7 +242,7 @@ impl Graph {
 
     /// Whether another layer is linked to layer `index`.
     pub fn has_children(&self, index: usize) -> bool {
-        self.layers.iter().enumerate().any(|(i, l)| i != index && l.link.is_some_and(|k| k.parent == index))
+        self.layers.iter().enumerate().any(|(i, l)| i != index && l.link.as_ref().is_some_and(|k| k.parent == index))
     }
 
     /// The layers of layer `index`'s group that are drawn in the same frame as it (the same
@@ -203,15 +261,29 @@ impl Graph {
     /// `l.p` (layer and plot, both from 1) when the legend lists the plots of several layers; they
     /// are what `\l(n)` and `%(n)` in the legend text refer to ([`Legend::text`]).
     pub fn legend_ids(&self, index: usize, plots_in: &dyn Fn(usize) -> usize) -> Vec<String> {
+        self.legend_ids_by_slot(index, |layer| 0..plots_in(layer))
+    }
+
+    /// The legend ID for each selected zero-based plot slot, in layer and slot order.
+    pub fn legend_ids_by_slot<I: IntoIterator<Item = usize>>(
+        &self,
+        index: usize,
+        slots_in: impl Fn(usize) -> I,
+    ) -> Vec<String> {
         let Some(layer) = self.layers.get(index) else { return Vec::new() };
         if layer.legend.scope == LegendScope::Graph {
             let layers = self.same_frame(index);
             if layers.len() > 1 {
-                return layers.iter().flat_map(|&l| (1..=plots_in(l)).map(move |k| format!("{}.{k}", l + 1))).collect();
+                return layers
+                    .into_iter()
+                    .flat_map(|l| slots_in(l).into_iter().map(move |slot| format!("{}.{}", l + 1, slot + 1)))
+                    .collect();
             }
-            return layers.first().map_or_else(Vec::new, |&l| (1..=plots_in(l)).map(|k| k.to_string()).collect());
+            return layers
+                .first()
+                .map_or_else(Vec::new, |&l| slots_in(l).into_iter().map(|slot| (slot + 1).to_string()).collect());
         }
-        (1..=plots_in(index)).map(|k| k.to_string()).collect()
+        slots_in(index).into_iter().map(|slot| (slot + 1).to_string()).collect()
     }
 
     /// The panels of the graph, in layer order: every layer except those drawn in the frame of an
@@ -304,6 +376,22 @@ pub struct Layer {
     /// Drawn lines, arrows, rectangles and ellipses (graphing spec section 17), above the data.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shapes: Vec<crate::shape::Shape>,
+    /// Slope annotations (graphing spec 17.6, T52): a slope marked between two rows of a plot.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slopes: Vec<SlopeAnnotation>,
+    /// Straight lines at an axis value with a value label (T67, graphing spec "Straight lines").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub straight_lines: Vec<crate::straight_line::StraightLine>,
+    /// Colour scales and bubble scales beside the frame (T80, graphing spec 27).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scales: Vec<crate::layer_scale::LayerScale>,
+    /// Significance brackets between groups of a multiple comparisons plot (T64, graphing spec 17.7): the pairs
+    /// that are shown, drawn above the groups at positions 1, 2, 3, ...
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub brackets: Vec<crate::compplot::SignificanceBracket>,
+    /// The settings of a multiple comparisons plot with every compared pair, so that the labels can be re-styled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<crate::compplot::ComparisonPlotOptions>,
     /// The colors given to new plots, in order. See [`Layer::next_color`].
     pub palette: Palette,
     /// Style copied to each new plot added to this layer.
@@ -316,10 +404,20 @@ pub struct Layer {
     /// of the parent's frame instead of the page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<LayerLink>,
+    /// Origin's Zoom graph (T112): the index of a rectangle among the shapes of the layer's link root whose
+    /// extent, in the root's data, is this layer's X and Y range. Moving the rectangle moves the zoom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<usize>,
+    /// Data > Analysis Markers (T135): when and how large the data markers are drawn.
+    #[serde(default, skip_serializing_if = "crate::data_markers::MarkerDisplay::is_default")]
+    pub markers: crate::data_markers::MarkerDisplay,
     /// How the plots are moved against each other so that they do not overlap (stacked lines,
     /// waterfall). Only the drawing moves; the data stay as they are.
     #[serde(default, skip_serializing_if = "Stack::is_none")]
     pub stack: Stack,
+    /// Colour mapping of the curves of a [`Stack::Waterfall`] layer (graphing spec 13.17).
+    #[serde(default, skip_serializing_if = "WaterfallColor::is_none")]
+    pub waterfall_color: WaterfallColor,
     /// Settings of single curves for [`Layer::stack`], found by the curve's Y column: the offsets
     /// of [`Stack::Individual`] mode and which curve a fitted curve moves with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -339,6 +437,12 @@ pub struct Layer {
     /// A gradient from that colour and a border line around the frame (the rest of the Background tab).
     #[serde(default, skip_serializing_if = "BackgroundStyle::is_default")]
     pub background_style: BackgroundStyle,
+    /// Layer Management's independent rectangle around the plot frame.
+    #[serde(default, skip_serializing_if = "LayerBorder::is_default")]
+    pub border: LayerBorder,
+    /// Render scale for the layer's styled elements.
+    #[serde(default, skip_serializing_if = "LayerElementScale::is_default")]
+    pub element_scale: LayerElementScale,
     /// The Group tab of the layer's plots: edit mode and increments (the colour increment is
     /// [`Layer::palette`]'s mode).
     #[serde(default, skip_serializing_if = "GroupStyle::is_default")]
@@ -353,6 +457,111 @@ pub struct Layer {
     /// a break and in polar and ternary layers. `None` (off) by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xy_ratio: Option<f64>,
+    /// A heat map or contour plot of a matrix (or of XYZ columns) that fills the layer. A layer
+    /// with a field draws it instead of curves. See [`FieldPlot`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<FieldPlot>,
+}
+
+/// Where the numbers of a heat map or contour plot come from.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum FieldSource {
+    /// One sheet of a matrix book.
+    Matrix { window: WindowId, sheet: usize },
+    /// Three worksheet columns. XYZ values on a regular grid are used as the grid; scattered
+    /// points are triangulated (Delaunay) and the surface is read off a grid (a contour plot only).
+    Xyz { x: ColumnId, y: ColumnId, z: ColumnId },
+    /// Ternary Contour (T226): the compositions `a`, `b`, `c` (any common total; each point is
+    /// normalized to fractions) and the value `z`, read like scattered XYZ points over the
+    /// fractions of `a` and `b`.
+    Ternary { a: ColumnId, b: ColumnId, c: ColumnId, z: ColumnId },
+}
+
+/// How the cells of the field are drawn.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldKind {
+    /// Contours: filled bands between the level lines and/or the lines.
+    #[default]
+    Contour,
+    /// A heat map: one coloured block per matrix cell, coloured by the level its value is in.
+    Cells,
+}
+
+/// The colour ramp of the bands, from the lowest level to the highest.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldPalette {
+    /// Blue, cyan, green, yellow, red (the colour fill of Origin's contour plot).
+    #[default]
+    Rainbow,
+    /// Blue, white, red (Origin's heat map).
+    BlueWhiteRed,
+    /// Black to white.
+    Gray,
+    /// Red, yellow, green, cyan, blue: Origin 2016's polar contour, blue at the highest value (measured, T399).
+    RainbowReversed,
+}
+
+/// The levels of a field: the range of Z that the colour scale covers, split into `major` equal
+/// steps, each split again into `minor` bands. Level lines are drawn at the major levels.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldLevels {
+    /// Lowest level; `None` takes the lowest value of the data, rounded down (see the matrices spec).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    /// Highest level; `None` takes the highest value of the data, rounded up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    /// Number of major steps between the lowest and the highest level.
+    pub major: u32,
+    /// Number of bands in each major step (1 = the major levels are the only levels).
+    pub minor: u32,
+}
+
+/// The colour scale drawn at the right of a field.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ColorScale {
+    pub visible: bool,
+    /// Title above the scale; `None` takes the Z label of the matrix (long name, units).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub font: Font,
+    pub title_font: Font,
+}
+
+/// A heat map or contour plot that fills a layer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldPlot {
+    pub source: FieldSource,
+    pub kind: FieldKind,
+    /// Fill the bands with the palette's colours.
+    pub fill: bool,
+    /// Draw the level lines (at the major levels, without the lowest and the highest).
+    pub lines: bool,
+    /// Write the level on the lines.
+    pub labels: bool,
+    pub palette: FieldPalette,
+    pub levels: FieldLevels,
+    pub line: LineStyle,
+    pub label_font: Font,
+    pub scale: ColorScale,
+    /// The colour of values above the scale when it is not the palette's (Origin 2016's ternary contour
+    /// paints them light gray, measured by T401).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above_color: Option<Color>,
+}
+
+impl FieldPlot {
+    /// Every column this plot reads.
+    pub fn referenced_columns(&self) -> Vec<ColumnId> {
+        match &self.source {
+            FieldSource::Xyz { x, y, z } => vec![*x, *y, *z],
+            FieldSource::Ternary { a, b, c, z } => vec![*a, *b, *c, *z],
+            FieldSource::Matrix { .. } => Vec::new(),
+        }
+    }
 }
 
 /// The height (in the units of `width`) a frame of that width needs so that one unit of an X axis spanning
@@ -381,10 +590,44 @@ impl Layer {
     }
 }
 
+/// Layer Management > Display border, expressed as outsets from the plot frame.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LayerBorder {
+    pub fill: Option<Color>,
+    pub outline: Option<Color>,
+    /// Left, top, right and bottom, as percentages of the layer width or height.
+    pub dimensions_pct: [f64; 4],
+}
+
+impl Default for LayerBorder {
+    fn default() -> Self {
+        Self { fill: None, outline: None, dimensions_pct: [16.6, 10.0, 12.4, 15.2] }
+    }
+}
+
+impl LayerBorder {
+    pub const MAX_OUTSET_PERCENT: f64 = 1000.0;
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Border frame as fractions of the plot frame, including the outward offsets.
+    pub fn relative_frame(self) -> Frame {
+        let [left, top, right, bottom] = self
+            .dimensions_pct
+            .map(|pct| if pct.is_finite() { pct.clamp(0.0, Self::MAX_OUTSET_PERCENT) / 100.0 } else { 0.0 });
+        Frame { left: -left, top: -top, width: 1.0 + left + right, height: 1.0 + top + bottom }
+    }
+}
+
 /// What a layer draws and how (Origin's Display tab; defaults measured: data shown, clipped to the
 /// frame, grid under the data).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerDisplay {
+    /// Hide Layer: suppress the entire layer without changing its element or plot settings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     /// Show Elements: Data.
     pub show_data: bool,
     /// Clip Data to Frame.
@@ -401,6 +644,13 @@ pub struct LayerDisplay {
     /// Show Elements: Y Axes.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub show_y_axes: bool,
+    /// View > Show > Labels (T177, LabTalk `layer.showLabels`): off hides the layer's free text
+    /// labels, its legend and its drawn objects.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub show_labels: bool,
+    /// Show Elements: Frame, the outline of the Cartesian plotting rectangle.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_frame: bool,
 }
 
 fn is_true(v: &bool) -> bool {
@@ -410,12 +660,15 @@ fn is_true(v: &bool) -> bool {
 impl Default for LayerDisplay {
     fn default() -> Self {
         LayerDisplay {
+            hidden: false,
             show_data: true,
             clip_data: true,
             grid_on_top: false,
             data_on_top: false,
             show_x_axes: true,
             show_y_axes: true,
+            show_labels: true,
+            show_frame: false,
         }
     }
 }
@@ -439,6 +692,105 @@ pub enum Coords {
     /// An equilateral triangle: three fractions that sum to 1 give the position of a point
     /// (graphing spec section 14.20). Plots take their X, Y and Z columns as the three parts.
     Ternary(TernaryCoords),
+    /// A Smith chart (T115): the plots read X as resistance and Y as reactance, normalised by `z0`, and are
+    /// drawn as the reflection coefficient inside the unit circle over the Smith grid.
+    Smith(SmithCoords),
+    /// A 3D XYZ layer (T155): the plots take X, Y and the Z column named in `Plot::size_from` (as a
+    /// ternary plot does) and are drawn as a fixed view of the XYZ box.
+    Space3d(Space3dCoords),
+}
+
+/// The view of a 3D layer (T155; Sheaf's default angles, Origin's are not measured).
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Space3dCoords {
+    /// Turn about the vertical Z axis, in degrees.
+    pub azimuth_deg: f64,
+    /// Tilt towards the viewer, in degrees (0: seen from the side, 90: from above).
+    pub elevation_deg: f64,
+    /// 3D XYY (T158): each plot's values are Z and the plot stands at its own depth along Y, the first
+    /// farthest back; no Z column is read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub xyy: bool,
+    /// 3D Ribbons (T161): in an XYY layer, each Area plot is a ribbon, a strip half a depth step
+    /// wide, instead of a wall down to the floor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ribbons: bool,
+    /// The scales of the X, Y and Z data axes (T164, the 3D Axis window); automatic when unset.
+    #[serde(default, skip_serializing_if = "Space3dCoords::auto_scales")]
+    pub scales: [Space3dScale; 3],
+    /// 3D Surface (T166): each plot's points are joined into a surface of triangles over X and Y.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Surface3d>,
+    /// 3D Ternary (T173): X, Y and Z are the three parts of a composition, placed in a triangle on
+    /// the floor; the height is the plot's `color_from` column.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ternary: bool,
+}
+
+/// How a 3D surface layer (T166) draws its triangles.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Surface3d {
+    /// Filled by the colour map at their mean Z, with mesh lines (Color Map Surface).
+    ColorMap,
+    /// Color Map, with the colour map also flat on the floor of the box (Colormap Surface with
+    /// Projection, T168).
+    ColorMapProjection,
+    /// Filled with the plot's colour, with mesh lines (Color Fill Surface).
+    ColorFill,
+    /// Mesh lines only, all of them seen (Wire Frame).
+    WireFrame,
+    /// Mesh lines over a white fill, which hides the lines behind the surface (Wire Surface).
+    WireSurface,
+    /// The points of each X value joined along Y into a curve of Z, filled down to the floor of
+    /// the box (X Constant with Base, T170).
+    XConstant,
+    /// The same with the points of each Y value joined along X (Y Constant with Base, T170).
+    YConstant,
+}
+
+impl Space3dCoords {
+    fn auto_scales(scales: &[Space3dScale; 3]) -> bool {
+        scales.iter().all(|s| *s == Space3dScale::default())
+    }
+}
+
+impl Default for Space3dCoords {
+    fn default() -> Self {
+        Space3dCoords {
+            azimuth_deg: 40.0,
+            elevation_deg: 25.0,
+            xyy: false,
+            ribbons: false,
+            scales: Default::default(),
+            surface: None,
+            ternary: false,
+        }
+    }
+}
+
+/// The scale of one data axis of a 3D layer (T164): `None` takes the automatic value.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Space3dScale {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<f64>,
+    /// The step between major ticks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<f64>,
+}
+
+/// The settings of a Smith chart layer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SmithCoords {
+    /// The characteristic impedance the data are divided by (1: the data are normalised already).
+    pub z0: f64,
+}
+
+impl Default for SmithCoords {
+    fn default() -> Self {
+        SmithCoords { z0: 1.0 }
+    }
 }
 
 impl Coords {
@@ -458,6 +810,22 @@ impl Coords {
     pub fn ternary(&self) -> Option<&TernaryCoords> {
         match self {
             Coords::Ternary(t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// The Smith chart settings, `None` for any other layer.
+    pub fn smith(&self) -> Option<&SmithCoords> {
+        match self {
+            Coords::Smith(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// The view of a 3D layer, `None` for any other layer (T155).
+    pub fn space3d(&self) -> Option<&Space3dCoords> {
+        match self {
+            Coords::Space3d(s) => Some(s),
             _ => None,
         }
     }
@@ -635,10 +1003,34 @@ pub enum Stack {
     Constant { step: f64 },
     /// Each member is moved by its own offset from [`Layer::plot_offsets`].
     Individual,
+    /// Each member's drawn Y is its Y plus the sum of the Y values of all members before it at the
+    /// same row (graphing spec 13.15). Pointwise by row index, so it is not a pair of offsets: see
+    /// [`crate::stack::cumulative_add`]. Lines, scatter and line + symbol plots only.
+    Cumulative,
     /// A simple two-dimensional waterfall: member k is drawn moved right by `k * dx_percent` and
     /// up by `k * dy_percent` percent of the front frame, which shrinks to make room. Drawn only
     /// for a layer that is not linked to another and has no linked layers.
     Waterfall { dx_percent: f64, dy_percent: f64 },
+}
+
+/// How the curves of a waterfall layer are coloured (Origin's Waterfall Y:Color Mapping and Waterfall Z:Color
+/// Mapping). Sheaf's rules are in graphing spec 13.17.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum WaterfallColor {
+    /// Each curve has the colour of its plot.
+    #[default]
+    None,
+    /// Each curve is coloured along its points by their Y values through the colour ramp.
+    Y,
+    /// Each curve is coloured as a whole by its Z value (see [`crate::stack::waterfall_z`]).
+    Z,
+}
+
+impl WaterfallColor {
+    pub fn is_none(&self) -> bool {
+        *self == WaterfallColor::None
+    }
 }
 
 impl Stack {
@@ -700,7 +1092,7 @@ fn is_zero(v: &f64) -> bool {
 }
 
 /// How a layer follows its parent layer.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerLink {
     /// Index of the parent in [`Graph::layers`]; it must be smaller than the layer's own index.
     pub parent: usize,
@@ -711,7 +1103,7 @@ pub struct LayerLink {
 }
 
 /// How one axis scale of a linked layer relates to the parent's.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ScaleLink {
     /// The layer's own scale.
@@ -720,6 +1112,8 @@ pub enum ScaleLink {
     /// Exactly the parent's scale: limits, scale type, ticks and direction. The automatic range
     /// covers the data of the parent and of every layer linked this way.
     Straight,
+    /// The child's own scale with endpoints computed from the parent's visible limits.
+    Custom { from: String, to: String },
 }
 
 /// Which edge of the frame an axis is drawn on.
@@ -797,15 +1191,16 @@ impl Layer {
     /// spreads its colors over the number of plots, every automatic color moves along.
     ///
     /// A column plot gets the color as its fill only; its outline keeps its own color (black in
-    /// the column template, as in Origin).
+    /// the column template, as in Origin). So does a 3D surface's mesh (T166).
     pub fn recolor_automatic(&mut self) {
         let n = self.plots.len();
         let g = self.group_style;
+        let surface = self.coords.space3d().is_some_and(|c| c.surface.is_some());
         for (i, p) in self.plots.iter_mut().enumerate().filter(|(_, p)| p.auto_color) {
             // With subgroups the colour list runs over the plots of a subgroup (or over the subgroups).
             let ((ci, cn), _, _) = group_steps(g.subgrouping, g.subgroup_on, i, n);
             let c = self.palette.color(ci, cn);
-            if !p.kind.is_bar() {
+            if !p.kind.is_bar() && !surface {
                 p.line.color = c;
             }
             p.symbol.color = c;
@@ -819,6 +1214,7 @@ impl Layer {
         let dash0 = Dash::ALL.iter().position(|d| *d == first.line.dash).unwrap_or(0);
         let shape0 = SymbolShape::ALL.iter().position(|s| *s == first.symbol.shape).unwrap_or(0);
         let filled0 = first.symbol.filled;
+        let first_shape = first.symbol.shape;
         let g = self.group_style;
         let n = self.plots.len();
         for (i, p) in self.plots.iter_mut().enumerate() {
@@ -826,11 +1222,14 @@ impl Layer {
             if g.line_style == Increment::ByOne {
                 p.line.dash = Dash::ALL[(dash0 + line_step) % Dash::ALL.len()];
             }
-            if g.symbol_type == Increment::ByOne {
+            // A shape outside the increment list (Origin's shapes 9-20) stays on the first plot
+            // and the others step from the start of the list.
+            if g.symbol_type == Increment::ByOne && (shape_step > 0 || SymbolShape::ALL.contains(&first_shape)) {
                 p.symbol.shape = SymbolShape::ALL[(shape0 + shape_step) % SymbolShape::ALL.len()];
             }
             if g.symbol_interior == Increment::ByOne {
                 p.symbol.filled = if shape_step % 2 == 0 { filled0 } else { !filled0 };
+                p.symbol.interior = None;
             }
         }
         self.recolor_automatic();
@@ -859,7 +1258,9 @@ impl Layer {
             }
             if g.symbol_interior == Increment::None {
                 q.symbol.filled = src.symbol.filled;
+                q.symbol.interior = src.symbol.interior;
             }
+            q.symbol.fill_color = src.symbol.fill_color;
             q.decor.drop = src.decor.drop.clone();
             q.decor.symbol_line = src.decor.symbol_line;
             q.decor.labels = src.decor.labels.clone();
@@ -928,6 +1329,10 @@ pub enum ScaleKind {
     Logit,
     /// Percent values placed by `ln(-ln(1 - p))`.
     Weibull,
+    /// A nonlinear scale defined by the axis' direct and inverse formulas.
+    CustomFormula,
+    /// Equal spacing between distinct coordinates of the first plot.
+    Discrete,
 }
 
 /// How an axis picks its limits when `min`/`max` are not fixed.
@@ -978,12 +1383,16 @@ pub struct Font {
     pub bold: bool,
     #[serde(default)]
     pub italic: bool,
+    /// Underline the whole text (Origin's Underline beside Bold and Italic, T293); `\u(..)` markup
+    /// underlines a part.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub underline: bool,
     pub color: Color,
 }
 
 impl Font {
     pub fn new(family: &str, size_pt: f64) -> Self {
-        Font { family: family.to_string(), size_pt, bold: false, italic: false, color: Color::BLACK }
+        Font { family: family.to_string(), size_pt, bold: false, italic: false, underline: false, color: Color::BLACK }
     }
 }
 
@@ -991,6 +1400,9 @@ impl Font {
 pub struct Axis {
     #[serde(default)]
     pub scale: ScaleKind,
+    /// Direct and inverse transforms when the scale type is Custom Formula.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_scale: Option<crate::scales::CustomScale>,
     /// Fixed lower limit; `None` means automatic.
     pub min: Option<f64>,
     /// Fixed upper limit; `None` means automatic.
@@ -1025,14 +1437,50 @@ pub struct Axis {
     /// Draw the axis line on the opposite side too (top for X, right for Y).
     /// With both axes set this closes the box around the plot.
     pub show_opposite: bool,
-    /// Draw ticks (without labels) on the opposite side.
+    /// Draw ticks on the opposite side. Ordinary mirrored ticks have no labels.
     pub opposite_ticks: bool,
+    /// The outward offset of a paired axis on the facing edge, measured in percent of the same
+    /// frame dimension as the main offset. When set, a visible facing axis also shares the
+    /// main axis' tick labels and title. `None` keeps the ordinary line-and-ticks mirror.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opposite_offset_pct: Option<f64>,
+    /// Independent display settings for the facing edge in Layer Management.
+    #[serde(default, skip_serializing_if = "OppositeAxisStyle::is_default")]
+    pub opposite_style: OppositeAxisStyle,
     pub major_grid: Option<LineStyle>,
     pub minor_grid: Option<LineStyle>,
     /// The edge the axis is drawn on. With [`AxisSide::Opposite`], `show_opposite` and
     /// `opposite_ticks` refer to the bottom (X) or left (Y) edge.
     #[serde(default, skip_serializing_if = "AxisSide::is_normal")]
     pub side: AxisSide,
+    /// How far the axis line stands outward from its edge of the frame, in percent of the frame's
+    /// width (Origin's axis position "% From Left" / "% From Right", measured in percent of the X axis
+    /// length, graphing spec 21.3). Negative values move it inward: -50 puts a Y axis in the middle.
+    /// Used by both axes (the X axis in percent of the frame's height, "% From Bottom"); the line,
+    /// ticks, tick labels and title move together; the frame, grid and the line on the opposite edge stay. 0 (the default) is the edge itself.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub offset_pct: f64,
+    /// Origin's Axis Position "At Position =" (T243): the axis line stands where the OTHER axis has
+    /// this value (an X axis at Y = value, a Y axis at X = value), with its ticks, tick labels and
+    /// title; it follows the other axis' range and stays inside the frame (a value outside it puts the
+    /// axis on the nearer edge). `None` is the edge with [`Axis::offset_pct`]; a value wins over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_position: Option<f64>,
+    /// Origin's Line and Ticks "Arrow at Begin" / "Arrow at End" (T245): a filled arrowhead past the
+    /// left (bottom) end / the right (top) end of the axis line, in the line's colour.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arrow_begin: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arrow_end: bool,
+    /// The title's counter-clockwise rotation in degrees (Origin's Rotate of the title object, T291);
+    /// `None` keeps the default (0 for an X title, 90 for a Y title). Origin turns the title about its
+    /// middle (measured in Origin 2016).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_rotation_deg: Option<f64>,
+    /// How far the title is moved from where Sheaf puts it, in points (right, down) (T291): Origin
+    /// keeps a dragged title where it was put.
+    #[serde(default, skip_serializing_if = "is_zero_pair")]
+    pub title_offset_pt: (f64, f64),
     /// Draw the axis line, its ticks and its tick labels in the color of the layer's first
     /// visible plot instead of `color` and the tick font's color.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -1040,6 +1488,10 @@ pub struct Axis {
     /// Draw the title in that color too.
     #[serde(default, skip_serializing_if = "is_false")]
     pub title_color_follows_plot: bool,
+    /// The title is drawn over the layer's labels, drawn objects and legend (its right-click Bring to the
+    /// front; Push to the back puts it under them again, the default; T153).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub title_on_top: bool,
     /// Where the tick labels come from: numbers, or the cells of a text column such as sample names.
     #[serde(default, skip_serializing_if = "TickLabelSource::is_auto")]
     pub tick_label_source: TickLabelSource,
@@ -1078,6 +1530,9 @@ pub struct Axis {
     /// Extra ticks at chosen values, each with its own label (the Special Ticks tab of Origin).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub special_ticks: Vec<SpecialTick>,
+    /// Use the special tick positions in place of automatic major and minor ticks when the list has entries.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub special_ticks_only: bool,
     /// An expression of `x` (the tick value) whose result is written as the tick label, for example
     /// `x*100` or `1/x`; empty means the value itself.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1305,6 +1760,20 @@ pub enum Connect {
     StepHorizontal,
     /// Vertical first, then horizontal.
     StepVertical,
+    /// Origin's "Step Horizontal Center" (line connection 13, T252, drawing measured in T268):
+    /// horizontal to halfway between two points, vertical, then horizontal on to the next point.
+    StepHorizontalCenter,
+    /// "Step Vertical Center" (T252; line connection 14, measured in T268): vertical to halfway
+    /// between the two values, horizontal, then vertical on to the next point.
+    StepVerticalCenter,
+    /// Origin's "2 Point Segment": points 1-2, 3-4, ... are joined, the pairs are not (LabTalk line
+    /// connection 2, measured 2026-11-15).
+    Segment2,
+    /// Origin's "3 Point Segment": points 1-2-3, 4-5-6, ... are joined (line connection 3).
+    Segment3,
+    /// k-point segments for k >= 4 (what Line Series makes with more than three columns); not offered in the
+    /// pickers. A plain tuple variant, so the unit variants keep their string form in saved files.
+    Segments(u16),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1338,10 +1807,28 @@ pub enum SymbolShape {
     Diamond,
     Plus,
     Cross,
+    /// Origin's "star(*)": an asterisk of eight strokes.
     Star,
+    /// Origin 2016's shapes 9 to 20 (graphing 5.4, drawn as measured in T323): a horizontal and a
+    /// vertical bar (strokes as wide as the symbol), the row number, the row's capital and small
+    /// letter (A to Z, then again), a triangle pointing left and one pointing right, a hexagon
+    /// with a point up, a five-pointed star, a pentagon with a point up and a shaded sphere.
+    HBar,
+    VBar,
+    Number,
+    CapitalLetter,
+    SmallLetter,
+    TriangleLeft,
+    TriangleRight,
+    Hexagon,
+    FivePointStar,
+    Pentagon,
+    Sphere,
 }
 
 impl SymbolShape {
+    /// The shapes the Symbol Type increment steps through, in Origin's order (the first 8 of the
+    /// default list; the rest are chosen one by one).
     pub const ALL: [SymbolShape; 8] = [
         SymbolShape::Square,
         SymbolShape::Circle,
@@ -1352,6 +1839,155 @@ impl SymbolShape {
         SymbolShape::Cross,
         SymbolShape::Star,
     ];
+
+    /// Every shape with Origin's number (`set -k`, the Plot Details list and the .opj curve byte
+    /// 0x17), in that order. 14 (right arrow) drew nothing in Origin 2016 and is left out.
+    pub const ORIGIN: [(u8, SymbolShape); 19] = [
+        (1, SymbolShape::Square),
+        (2, SymbolShape::Circle),
+        (3, SymbolShape::TriangleUp),
+        (4, SymbolShape::TriangleDown),
+        (5, SymbolShape::Diamond),
+        (6, SymbolShape::Plus),
+        (7, SymbolShape::Cross),
+        (8, SymbolShape::Star),
+        (9, SymbolShape::HBar),
+        (10, SymbolShape::VBar),
+        (11, SymbolShape::Number),
+        (12, SymbolShape::CapitalLetter),
+        (13, SymbolShape::SmallLetter),
+        (15, SymbolShape::TriangleLeft),
+        (16, SymbolShape::TriangleRight),
+        (17, SymbolShape::Hexagon),
+        (18, SymbolShape::FivePointStar),
+        (19, SymbolShape::Pentagon),
+        (20, SymbolShape::Sphere),
+    ];
+
+    /// Origin's number of the shape.
+    pub fn origin_code(self) -> u8 {
+        Self::ORIGIN.iter().find(|(_, s)| *s == self).map_or(1, |(c, _)| *c)
+    }
+
+    /// The shape of an Origin number, if Sheaf draws it.
+    pub fn from_origin_code(code: u8) -> Option<SymbolShape> {
+        Self::ORIGIN.iter().find(|(c, _)| *c == code).map(|(_, s)| *s)
+    }
+
+    /// The name in the Plot Details list.
+    pub fn label(self) -> &'static str {
+        match self {
+            SymbolShape::Square => "Square",
+            SymbolShape::Circle => "Circle",
+            SymbolShape::TriangleUp => "Up Triangle",
+            SymbolShape::TriangleDown => "Down Triangle",
+            SymbolShape::Diamond => "Diamond",
+            SymbolShape::Plus => "Plus",
+            SymbolShape::Cross => "Cross",
+            SymbolShape::Star => "Star (*)",
+            SymbolShape::HBar => "Horizontal Bar",
+            SymbolShape::VBar => "Vertical Bar",
+            SymbolShape::Number => "Number",
+            SymbolShape::CapitalLetter => "Capital Letter",
+            SymbolShape::SmallLetter => "Small Letter",
+            SymbolShape::TriangleLeft => "Left Triangle",
+            SymbolShape::TriangleRight => "Right Triangle",
+            SymbolShape::Hexagon => "Hexagon",
+            SymbolShape::FivePointStar => "Star",
+            SymbolShape::Pentagon => "Pentagon",
+            SymbolShape::Sphere => "Sphere",
+        }
+    }
+
+    /// Drawn with strokes only (no inside to fill).
+    pub fn is_stroke_only(self) -> bool {
+        matches!(
+            self,
+            SymbolShape::Plus | SymbolShape::Cross | SymbolShape::Star | SymbolShape::HBar | SymbolShape::VBar
+        )
+    }
+
+    /// Drawn as text: the row number or its letter.
+    pub fn is_text(self) -> bool {
+        matches!(self, SymbolShape::Number | SymbolShape::CapitalLetter | SymbolShape::SmallLetter)
+    }
+
+    /// The text of a text shape at source row `row` (0-based): `1`, `A`, `a` for the first row;
+    /// letters start again after Z. `None` for a drawn shape.
+    pub fn text_at(self, row: usize) -> Option<String> {
+        let letter = |base: u8| char::from(base + (row % 26) as u8).to_string();
+        match self {
+            SymbolShape::Number => Some((row + 1).to_string()),
+            SymbolShape::CapitalLetter => Some(letter(b'A')),
+            SymbolShape::SmallLetter => Some(letter(b'a')),
+            _ => None,
+        }
+    }
+}
+
+/// Origin's symbol interiors (`set -kf`, Plot Details > Symbol > Interior), measured in Origin 2016
+/// (T323, graphing 5.4): Open is filled with the fill colour (white by default) and hides what is
+/// under it; Hollow is not filled. The "centre" interiors are Open with a mark in the edge colour
+/// (a dot; a plus or a bar reaching the edge; an x reaching the corners of the symbol's square);
+/// the halves fill that half of the symbol with the edge colour and the rest as Open.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolInterior {
+    Solid,
+    Open,
+    DotCenter,
+    Hollow,
+    PlusCenter,
+    XCenter,
+    MinusCenter,
+    BarCenter,
+    HalfUp,
+    HalfRight,
+    HalfDown,
+    HalfLeft,
+}
+
+impl SymbolInterior {
+    /// In Origin's order: the position is its number.
+    pub const ALL: [SymbolInterior; 12] = [
+        SymbolInterior::Solid,
+        SymbolInterior::Open,
+        SymbolInterior::DotCenter,
+        SymbolInterior::Hollow,
+        SymbolInterior::PlusCenter,
+        SymbolInterior::XCenter,
+        SymbolInterior::MinusCenter,
+        SymbolInterior::BarCenter,
+        SymbolInterior::HalfUp,
+        SymbolInterior::HalfRight,
+        SymbolInterior::HalfDown,
+        SymbolInterior::HalfLeft,
+    ];
+
+    pub fn origin_code(self) -> u8 {
+        Self::ALL.iter().position(|i| *i == self).unwrap_or(0) as u8
+    }
+
+    pub fn from_origin_code(code: u8) -> Option<SymbolInterior> {
+        Self::ALL.get(usize::from(code)).copied()
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SymbolInterior::Solid => "Solid",
+            SymbolInterior::Open => "Open",
+            SymbolInterior::DotCenter => "Dot Center",
+            SymbolInterior::Hollow => "Hollow",
+            SymbolInterior::PlusCenter => "+ Center",
+            SymbolInterior::XCenter => "x Center",
+            SymbolInterior::MinusCenter => "- Center",
+            SymbolInterior::BarCenter => "| Center",
+            SymbolInterior::HalfUp => "Half Up",
+            SymbolInterior::HalfRight => "Half Right",
+            SymbolInterior::HalfDown => "Half Down",
+            SymbolInterior::HalfLeft => "Half Left",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1360,8 +1996,16 @@ pub struct SymbolStyle {
     /// Width of the symbol's bounding box.
     pub size_pt: f64,
     pub color: Color,
-    /// Filled with the color, or drawn as an outline.
+    /// Filled with the color, or drawn as an outline (used when `interior` is `None`).
     pub filled: bool,
+    /// One of Origin's interiors; `None` draws by `filled` (solid, or an unfilled outline).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interior: Option<SymbolInterior>,
+    /// Origin's Fill Color: the colour of the open part of an Open, centre or half interior;
+    /// `None` is white (Origin 2016's default; `set -cf` did not change it, so other colours are
+    /// Sheaf's reading of the dialog).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_color: Option<Color>,
     pub edge_width_pt: f64,
     /// Drop Lines > Skip Points: draw point decorations (symbols, drop lines, errors and labels)
     /// on the first of every n source points in the plot range (0 or 1 = every point).
@@ -1371,6 +2015,13 @@ pub struct SymbolStyle {
 
 fn one() -> u32 {
     1
+}
+
+impl SymbolStyle {
+    /// The interior drawn: `interior`, or Solid / Hollow from `filled`.
+    pub fn effective_interior(&self) -> SymbolInterior {
+        self.interior.unwrap_or(if self.filled { SymbolInterior::Solid } else { SymbolInterior::Hollow })
+    }
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1419,6 +2070,10 @@ pub enum PlotKind {
     /// A box chart of the plot's Y column (Origin's plot type 206): one box per plot, standing at
     /// 1, 2, 3, ... in plot order, with the median, the mean, whiskers and outliers.
     Box,
+    /// Origin's Column Scatter (2016): each plot's Y column as points standing at 1, 2, 3, ... in plot
+    /// order like [`PlotKind::Box`], spread sideways by a small deterministic jitter so equal values do
+    /// not hide each other. Symbols only, no line, no box.
+    ColumnScatter,
     /// Origin's violin plot (2019, template Violin.otpu): each plot's Y column as a mirrored
     /// kernel density silhouette standing at 1, 2, 3, ... in plot order like [`PlotKind::Box`],
     /// with the median marked inside.
@@ -1444,6 +2099,37 @@ pub enum PlotKind {
     /// Origin's hexbin plot (2027, Hexbin.OTPU): the plot's X and Y columns binned into hexagons coloured by
     /// the number of points in each (graphing spec 14.24).
     Hexbin,
+    /// Origin's Vector XYAM (T107): an arrow at each (X, Y) with the angle and magnitude of the columns of
+    /// [`PlotDecor::vector`].
+    VectorXyam,
+    /// Origin's Vector XYXY (T107): an arrow from (X, Y) to the X and Y end columns of [`PlotDecor::vector`].
+    VectorXyxy,
+    /// Origin's Plot > Stock > High-Low-Close (T108): a high-low line and a close tick per row, from the
+    /// columns of [`PlotDecor::stock`].
+    HighLowClose,
+    /// Origin's Japanese Candlestick (T108): an open-close body with high and low wicks per row.
+    Candlestick,
+    /// Origin's OHLC Bar Chart (T108): a high-low line with open (left) and close (right) ticks per row.
+    OhlcBar,
+    /// A marginal histogram (T110): the bins of the plot's Y column drawn along the margin of
+    /// [`PlotDecor::marginal`] (lying on their side in the right margin).
+    MarginalHistogram,
+    /// A marginal box chart (T110): the box of the plot's Y column, lying in the top margin or standing in the
+    /// right one.
+    MarginalBox,
+    /// The subgroup means of an X bar R chart (T111): squares with a line to the centre line
+    /// [`PlotDecor::qc_center`].
+    QcMeans,
+    /// The subgroup ranges of an X bar R chart (T111): bars from the centre line [`PlotDecor::qc_center`].
+    QcRanges,
+    /// A Piper diagram (T117): each row's cation and anion triangles' points and its diamond point, from the
+    /// plot's Y column (Ca) and the columns of [`PlotDecor::piper`].
+    Piper,
+    /// A 2D kernel density (T116): the bivariate density of the plot's X and Y columns as a colour map.
+    Kde2d,
+    /// One speed band of a wind rose (T113): wedges per direction sector, piled on the bands before it in the
+    /// layer ([`PlotDecor::wind_rose`]).
+    WindRose,
     /// Origin's Parallel Plot (2019, Parallel.otpu): the plot's Y column is one vertical axis; every row is a
     /// line through the axes of all the layer's parallel plots, coloured by a numeric column (graphing spec 14.25).
     Parallel,
@@ -1456,6 +2142,19 @@ pub enum PlotKind {
     /// Origin's Sunburst plot (2022, Sunburst.OTP): the plot's Y column is the value, the category columns of its
     /// [`SunburstStyle`] the rings, the first innermost (graphing spec 14.27).
     Sunburst,
+    /// A Sankey diagram (Origin 2020, T379): the plot's Y column is the flow, the source and target columns of its
+    /// [`SankeyStyle`] the nodes (graphing spec 14.32).
+    Sankey,
+    /// A network plot (Origin 2021b, T383): nodes and edges from the source and target columns of the plot's
+    /// [`SankeyStyle`], weighted by its Y column (1 per row when that is not numeric) (graphing spec 14.33).
+    Network,
+    /// A chord diagram (Origin 2021, T402): arcs round a circle for the names of the source and target columns of
+    /// the plot's [`SankeyStyle`], ribbons for the flows between them, weighted by its Y column (1 per row when that
+    /// is not numeric) (graphing spec 14.34).
+    Chord,
+    /// An UpSet plot (Origin 2027, T403): the set columns of the plot's [`SankeyStyle`] (`stages`) hold a membership
+    /// flag per row; drawn as intersection bars over a dot matrix with set-size bars (graphing spec 14.35).
+    UpSet,
     /// A pie chart of the plot's Y column (Origin's plot type 225): one slice per row, clockwise
     /// from 12 o'clock, each labelled with its share. The layer draws no axes.
     Pie,
@@ -1493,6 +2192,22 @@ impl PlotKind {
     }
 
     /// True for [`PlotKind::Parallel`] and [`PlotKind::ParallelIndex`].
+    pub fn is_qc(&self) -> bool {
+        matches!(self, PlotKind::QcMeans | PlotKind::QcRanges)
+    }
+
+    pub fn is_marginal(&self) -> bool {
+        matches!(self, PlotKind::MarginalHistogram | PlotKind::MarginalBox)
+    }
+
+    pub fn is_stock(&self) -> bool {
+        matches!(self, PlotKind::HighLowClose | PlotKind::Candlestick | PlotKind::OhlcBar)
+    }
+
+    pub fn is_vector(&self) -> bool {
+        matches!(self, PlotKind::VectorXyam | PlotKind::VectorXyxy)
+    }
+
     pub fn is_parallel(&self) -> bool {
         matches!(self, PlotKind::Parallel | PlotKind::ParallelIndex)
     }
@@ -1589,7 +2304,7 @@ impl PlotKind {
     }
 
     pub fn has_symbols(&self) -> bool {
-        matches!(self, PlotKind::Scatter | PlotKind::LineSymbol)
+        matches!(self, PlotKind::Scatter | PlotKind::LineSymbol | PlotKind::ColumnScatter)
     }
 }
 
@@ -1670,6 +2385,15 @@ pub struct Plot {
     /// The settings of a sunburst plot (graphing spec 14.27).
     #[serde(default, skip_serializing_if = "SunburstStyle::is_default")]
     pub sunburst: SunburstStyle,
+    /// The source and target columns of a Sankey diagram (T379).
+    #[serde(default, skip_serializing_if = "SankeyStyle::is_default")]
+    pub sankey: SankeyStyle,
+    /// Indexed data of a column or box plot: the rows of `y` split by group columns (T76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub indexed: Option<Indexed>,
+    /// Interval plot point or Pareto bars/curve computed from the Y column (T83).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stat: Option<StatPlot>,
     /// A bubble plot: the symbol of each point is as wide as this column's value says (Origin's
     /// Z column of a Bubble plot).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1710,6 +2434,30 @@ pub struct PlotDecor {
     /// added; each is recomputed from the plotted data when drawn.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trendlines: Vec<Trendline>,
+    /// The extra columns and arrow settings of a vector plot (T107).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector: Option<crate::vector::VectorSpec>,
+    /// The price columns and colours of a stock plot (T108).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stock: Option<crate::stock::StockSpec>,
+    /// The margin a marginal histogram or box stands in (T110).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marginal: Option<crate::marginal::MarginalSide>,
+    /// A grouped marginal box chart's position in its margin layer, 1 for the first group (T373); `None` is 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marginal_slot: Option<u32>,
+    /// The centre line of an X bar R chart's means or ranges (T111).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qc_center: Option<f64>,
+    /// The speed band of a wind rose plot (T113).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_rose: Option<crate::windrose::WindRoseSpec>,
+    /// The other five columns of a Piper diagram (T117).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piper: Option<crate::piper::PiperSpec>,
+    /// Data > Mark Data Range (T118): the two marked rows, first <= last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markers: Option<(usize, usize)>,
 }
 
 pub use sheaf_calc::trend::TrendKind;
@@ -1734,6 +2482,64 @@ pub struct Trendline {
     /// Moves the label from its default place (points; +x right, +y down).
     #[serde(default, skip_serializing_if = "is_zero_pair")]
     pub label_offset_pt: (f64, f64),
+}
+
+/// A slope marked between two rows of one plot of a layer (Origin 2026b's Slope Annotation tool;
+/// graphing spec 17.6). It is tied to the plot by its Y column (stable under File > Append) and to
+/// the data by the two row numbers, so it is recomputed whenever the data or the axes change.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SlopeAnnotation {
+    /// The Y column of the plot the two points belong to.
+    pub plot: ColumnId,
+    /// The X column of that plot, which tells apart plots of one layer that share a Y column. `None`
+    /// (annotations saved without it, or a plot without an X column) matches any X. When several plots
+    /// still match, the first one is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<ColumnId>,
+    /// The two rows, counted from 0 (the worksheet shows them from 1).
+    pub row_a: usize,
+    pub row_b: usize,
+    /// Draw the horizontal run and the vertical rise as dashed legs.
+    #[serde(default = "yes")]
+    pub show_legs: bool,
+    /// Moves the label from its default place (points; +x right, +y down).
+    #[serde(default, skip_serializing_if = "is_zero_pair")]
+    pub label_offset_pt: (f64, f64),
+    /// `None` is the plot's colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    #[serde(default = "SlopeAnnotation::default_width")]
+    pub width_pt: f64,
+}
+
+impl SlopeAnnotation {
+    fn default_width() -> f64 {
+        1.0
+    }
+
+    /// A slope between two rows (from 0) of the plot with Y column `plot`: legs shown, plot colour, 1 pt.
+    pub fn new(plot: ColumnId, row_a: usize, row_b: usize) -> Self {
+        SlopeAnnotation {
+            plot,
+            x: None,
+            row_a,
+            row_b,
+            show_legs: true,
+            label_offset_pt: (0.0, 0.0),
+            color: None,
+            width_pt: 1.0,
+        }
+    }
+
+    /// A slope between two rows of `plot`, tied to both its Y and its X column.
+    pub fn for_plot(plot: &Plot, row_a: usize, row_b: usize) -> Self {
+        SlopeAnnotation { x: plot.x, ..SlopeAnnotation::new(plot.y, row_a, row_b) }
+    }
+
+    /// Whether this annotation belongs to `plot` (same Y column, and the same X column when one is stored).
+    pub fn matches(&self, plot: &Plot) -> bool {
+        self.plot == plot.y && self.x.is_none_or(|x| plot.x == Some(x))
+    }
 }
 
 fn is_zero_pair(v: &(f64, f64)) -> bool {
@@ -2099,7 +2905,7 @@ fn yes() -> bool {
     true
 }
 
-/// Where the legend sits inside the layer frame.
+/// Where the legend sits relative to the layer frame.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum LegendPosition {
@@ -2109,6 +2915,12 @@ pub enum LegendPosition {
     TopLeft,
     BottomRight,
     BottomLeft,
+    /// Legend top-left at these fractions of the layer frame (negative y is above it).
+    /// The anchor stays fixed as text grows; stock multi-Y defaults use this (graphing 21.12).
+    ManualTopLeft {
+        x: f64,
+        y: f64,
+    },
     /// Legend centre at these fractions of the layer frame (0,0 = top-left).
     Manual {
         x: f64,
@@ -2121,6 +2933,9 @@ pub struct Legend {
     pub visible: bool,
     pub position: LegendPosition,
     pub font: Font,
+    /// Inherit the plot sample's color for legend text before inline color overrides.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub text_color_follows_plot: bool,
     /// Draw a box around the legend.
     pub frame: bool,
     pub background: Option<Color>,
@@ -2130,6 +2945,9 @@ pub struct Legend {
     /// list.
     #[serde(default = "one_column", skip_serializing_if = "is_one_column")]
     pub columns: u32,
+    /// Use the stock 3Ys/4Ys legend's measured spacing and first-plot membership.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stock_multi_y: bool,
     /// The legend text in Origin's notation, one entry per line: `\l(n)` draws the symbol of
     /// plot n, `%(n)` is its name, any other text is shown as it is (with the label markup). `n`
     /// counts the plots the legend lists (`l.p`, layer and plot, when it lists several layers).
@@ -2137,6 +2955,14 @@ pub struct Legend {
     /// plots as they come and go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,
+    /// T152).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub behind_data: bool,
+    /// Drawn over the layer's free text labels and drawn objects (the right-click Bring to the front;
+    /// Push to the back puts it under them again, the default; T152).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_top: bool,
 }
 
 fn one_column() -> u32 {
@@ -2169,20 +2995,53 @@ pub struct TextLabel {
     /// Counter-clockwise rotation in degrees.
     #[serde(default)]
     pub rotation_deg: f64,
+    /// Graph > New Table (T136): the label is a table; its text lines are the rows and tabs part the
+    /// cells, and it is drawn as a grid whose top-left corner is the anchor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub table: bool,
+    /// The Object Edit group the label belongs to (T162): labels and drawn objects of one layer
+    /// with the same number are selected and moved together. Saved only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<u32>,
 }
 
 impl TextLabel {
     /// A label with no rotation.
     pub fn new(text: impl Into<String>, x: f64, y: f64, font: Font) -> Self {
-        TextLabel { text: text.into(), x, y, font, rotation_deg: 0.0 }
+        TextLabel { text: text.into(), x, y, font, rotation_deg: 0.0, table: false, group: None }
     }
+
+    /// A table of these cells (rows of cells), with its top-left corner at (x, y) of the layer frame.
+    pub fn table(cells: &[Vec<String>], x: f64, y: f64, font: Font) -> Self {
+        TextLabel { table: true, ..TextLabel::new(table_text(cells), x, y, font) }
+    }
+
+    /// A table's cells: a row per text line, a cell per tab-separated part.
+    pub fn cells(&self) -> Vec<Vec<String>> {
+        self.text.split('\n').map(|row| row.split('\t').map(str::to_string).collect()).collect()
+    }
+}
+
+/// The text of a table label: rows on lines, cells parted by tabs, every row as wide as the widest.
+pub fn table_text(cells: &[Vec<String>]) -> String {
+    let cols = cells.iter().map(Vec::len).max().unwrap_or(1).max(1);
+    cells
+        .iter()
+        .map(|row| {
+            (0..cols)
+                .map(|c| row.get(c).map_or("", |s| s.as_str()).replace(['\t', '\n'], " "))
+                .collect::<Vec<_>>()
+                .join("\t")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 impl Layer {
     /// The font a new free text label of this layer starts with: the layer's legend font (the
     /// text size the figure already uses), black and upright.
     pub fn new_label_font(&self) -> Font {
-        Font { bold: false, italic: false, color: Color::BLACK, ..self.legend.font.clone() }
+        Font { bold: false, italic: false, underline: false, color: Color::BLACK, ..self.legend.font.clone() }
     }
 }
 
@@ -2191,6 +3050,11 @@ impl Layer {
 pub struct Palette {
     pub colors: Vec<Color>,
     pub mode: PaletteMode,
+    /// The named colour list `colors` was taken from (Origin's Details of the Line Color increment,
+    /// for example `Q03 Rainbow7`; see [`crate::template::color_list`]); `None` for the default
+    /// list or colours chosen one by one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2286,8 +3150,37 @@ impl Palette {
 mod tests {
     use super::*;
 
+    #[test]
+    fn slope_annotations_round_trip_and_old_layers_load_without_them() {
+        let mut s = SlopeAnnotation::new(ColumnId(7), 1, 4);
+        s.show_legs = false;
+        s.color = Some(Color::rgb(1, 2, 3));
+        s.width_pt = 2.5;
+        s.label_offset_pt = (3.0, -4.0);
+        let back: SlopeAnnotation = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+        // Only the two rows and the column are required; the rest has defaults.
+        let min: SlopeAnnotation = serde_json::from_str(r#"{"plot":3,"row_a":0,"row_b":2}"#).unwrap();
+        assert_eq!(min, SlopeAnnotation::new(ColumnId(3), 0, 2));
+        assert!(min.show_legs && min.width_pt == 1.0 && min.color.is_none());
+        // A layer without slopes writes no key, and a layer written without the key loads.
+        let mut p = crate::Project::new();
+        let g = p.add_graph(crate::template::Template::Scatter);
+        let mut layer = p.graph(g).unwrap().layers[0].clone();
+        let json = serde_json::to_string(&layer).unwrap();
+        assert!(!json.contains("slopes"));
+        assert!(serde_json::from_str::<Layer>(&json).unwrap().slopes.is_empty());
+        layer.slopes.push(s);
+        let back: Layer = serde_json::from_str(&serde_json::to_string(&layer).unwrap()).unwrap();
+        assert_eq!(back.slopes, layer.slopes);
+    }
+
     fn pal(mode: PaletteMode) -> Palette {
-        Palette { colors: vec![Color::rgb(0, 0, 0), Color::rgb(100, 100, 100), Color::rgb(200, 200, 200)], mode }
+        Palette {
+            colors: vec![Color::rgb(0, 0, 0), Color::rgb(100, 100, 100), Color::rgb(200, 200, 200)],
+            mode,
+            list: None,
+        }
     }
 
     #[test]
@@ -2393,12 +3286,24 @@ mod tests {
     }
 
     #[test]
+    fn waterfall_colour_mapping_is_saved_with_the_layer_and_defaults_to_none() {
+        let mut layer: Layer = serde_json::from_str(OLD_LAYER).unwrap();
+        assert_eq!(layer.waterfall_color, WaterfallColor::None);
+        assert!(!serde_json::to_string(&layer).unwrap().contains("waterfall_color"));
+        layer.waterfall_color = WaterfallColor::Z;
+        let json = serde_json::to_string(&layer).unwrap();
+        assert!(json.contains(r#""waterfall_color":"z""#), "{json}");
+        assert_eq!(serde_json::from_str::<Layer>(&json).unwrap().waterfall_color, WaterfallColor::Z);
+    }
+
+    #[test]
     fn stack_modes_are_written_with_a_kind_and_read_back() {
         let cases = [
             (Stack::None, r#"{"kind":"none"}"#),
             (Stack::Auto { gap_percent: 10.0 }, r#"{"kind":"auto","gap_percent":10.0}"#),
             (Stack::Constant { step: -500.0 }, r#"{"kind":"constant","step":-500.0}"#),
             (Stack::Individual, r#"{"kind":"individual"}"#),
+            (Stack::Cumulative, r#"{"kind":"cumulative"}"#),
             (
                 Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 },
                 r#"{"kind":"waterfall","dx_percent":5.0,"dy_percent":10.0}"#,
@@ -2470,6 +3375,19 @@ mod tests {
     }
 
     #[test]
+    fn connect_keeps_its_old_representation_and_round_trips_segments() {
+        for (c, json) in [
+            (Connect::Straight, r#""straight""#),
+            (Connect::Segment2, r#""segment2""#),
+            (Connect::Segment3, r#""segment3""#),
+            (Connect::Segments(5), r#"{"segments":5}"#),
+        ] {
+            assert_eq!(serde_json::to_string(&c).unwrap(), json);
+            assert_eq!(serde_json::from_str::<Connect>(json).unwrap(), c);
+        }
+    }
+
+    #[test]
     fn a_layer_saved_before_panels_shows_every_end_label_and_is_written_as_before() {
         let layer: Layer = serde_json::from_str(OLD_LAYER).expect("an old layer loads");
         assert!(!layer.x_axis.hide_end_label && !layer.y_axis.hide_end_label);
@@ -2509,7 +3427,7 @@ mod tests {
     #[test]
     fn an_automatic_color_fills_a_column_plot_and_leaves_its_outline() {
         let mut layer: Layer = serde_json::from_str(OLD_LAYER).unwrap();
-        layer.palette = Palette { colors: vec![Color::BLACK, Color::RED], mode: PaletteMode::Cycle };
+        layer.palette = Palette { colors: vec![Color::BLACK, Color::RED], mode: PaletteMode::Cycle, list: None };
         let plot = |kind: PlotKind| Plot {
             x: None,
             y: ColumnId(1),
@@ -2530,7 +3448,10 @@ mod tests {
             hexbin: Default::default(),
             parallel: Default::default(),
             treemap: Default::default(),
+            indexed: None,
+            stat: None,
             sunburst: Default::default(),
+            sankey: Default::default(),
             size_from: None,
             color_from: None,
             decor: Default::default(),
@@ -2554,7 +3475,8 @@ mod tests {
     #[test]
     fn group_increments_run_from_the_first_plot_and_dependent_edits_reach_every_plot() {
         let mut layer: Layer = serde_json::from_str(OLD_LAYER).unwrap();
-        layer.palette = Palette { colors: vec![Color::BLACK, Color::RED, Color::BLUE], mode: PaletteMode::Cycle };
+        layer.palette =
+            Palette { colors: vec![Color::BLACK, Color::RED, Color::BLUE], mode: PaletteMode::Cycle, list: None };
         let plot = Plot {
             x: None,
             y: ColumnId(1),
@@ -2575,7 +3497,10 @@ mod tests {
             hexbin: Default::default(),
             parallel: Default::default(),
             treemap: Default::default(),
+            indexed: None,
+            stat: None,
             sunburst: Default::default(),
+            sankey: Default::default(),
             size_from: None,
             color_from: None,
             decor: Default::default(),
@@ -2602,6 +3527,12 @@ mod tests {
         layer.palette.mode = PaletteMode::Same;
         layer.apply_group_increments();
         assert!(layer.plots.iter().all(|q| q.line.color == Color::BLACK));
+        // A first shape outside the increment list (Origin's 9-20, T323) is kept; the others
+        // step from the start of the list.
+        layer.plots[0].symbol.shape = SymbolShape::Hexagon;
+        layer.apply_group_increments();
+        let shapes: Vec<SymbolShape> = layer.plots.iter().map(|q| q.symbol.shape).collect();
+        assert_eq!(shapes, [SymbolShape::Hexagon, SymbolShape::ALL[1], SymbolShape::ALL[2]]);
     }
 
     #[test]
@@ -2620,7 +3551,17 @@ mod tests {
                 ..base.clone()
             })
             .collect();
-        Graph { id: WindowId(1), name: "G".into(), long_name: String::new(), page: Page::inches(6.4, 4.8), layers }
+        Graph {
+            id: WindowId(1),
+            name: "G".into(),
+            long_name: String::new(),
+            page: Page::inches(6.4, 4.8),
+            layers,
+            slicer: None,
+            browser: None,
+            explorer: None,
+            sticky: None,
+        }
     }
 
     #[test]
@@ -2697,7 +3638,10 @@ mod tests {
             hexbin: Default::default(),
             parallel: Default::default(),
             treemap: Default::default(),
+            indexed: None,
+            stat: None,
             sunburst: Default::default(),
+            sankey: Default::default(),
             size_from: None,
             color_from: None,
             decor: Default::default(),
@@ -2709,6 +3653,61 @@ mod tests {
         let back: Plot = serde_json::from_str(&json).unwrap();
         assert_eq!(back.group, Some(2));
         layer.plots.push(back);
+    }
+
+    #[test]
+    fn change_xy_sets_the_column_only_and_ungroup_keeps_the_drawn_colours() {
+        let mut layer: Layer = serde_json::from_str(OLD_LAYER).unwrap();
+        let mk = |y: u64, color: Color, group: Option<u32>| Plot {
+            x: None,
+            y: ColumnId(y),
+            y_error: None,
+            rows: None,
+            indexed: None,
+            stat: None,
+            kind: PlotKind::Line,
+            line: LineStyle::solid(color, 0.5),
+            symbol: layer.default_symbol.clone(),
+            label: None,
+            visible: true,
+            auto_color: true,
+            group,
+            x_error: None,
+            y_base: None,
+            error: ErrorStyle::default(),
+            hist: Default::default(),
+            ridge: Default::default(),
+            hexbin: Default::default(),
+            parallel: Default::default(),
+            treemap: Default::default(),
+            sunburst: Default::default(),
+            sankey: Default::default(),
+            size_from: None,
+            color_from: None,
+            decor: Default::default(),
+        };
+        let red = Color::rgb(255, 0, 0);
+        layer.plots = vec![mk(1, Color::BLACK, Some(1)), mk(2, red, Some(1)), mk(3, red, None)];
+        layer.plots[2].auto_color = false;
+        let mut g = crate::template::Template::Line.new_graph(crate::ids::WindowId(1), "Graph1");
+        g.layers = vec![layer];
+        // A grouped plot keeps its columns; a plot outside a group takes them.
+        assert!(!g.set_plot_column(0, 0, true, ColumnId(9)));
+        assert_eq!(g.layers[0].plots[0].y, ColumnId(1));
+        assert!(g.set_plot_column(0, 2, true, ColumnId(9)));
+        assert!(g.set_plot_column(0, 2, false, ColumnId(8)));
+        assert_eq!((g.layers[0].plots[2].x, g.layers[0].plots[2].y), (Some(ColumnId(8)), ColumnId(9)));
+        assert!(!g.set_plot_column(0, 7, true, ColumnId(9)));
+        // Ungroup frees every plot of the group, with the colours as drawn.
+        let before: Vec<_> = g.layers[0].plots.iter().map(|p| (p.line.color, p.symbol.color)).collect();
+        assert!(!g.ungroup_plots(0, 2), "a plot in no group");
+        assert!(g.ungroup_plots(0, 1));
+        assert!(g.layers[0].plots.iter().all(|p| p.group.is_none()));
+        let after: Vec<_> = g.layers[0].plots.iter().map(|p| (p.line.color, p.symbol.color)).collect();
+        assert_eq!(before, after);
+        g.layers[0].recolor_automatic();
+        let again: Vec<_> = g.layers[0].plots.iter().map(|p| (p.line.color, p.symbol.color)).collect();
+        assert_eq!(before, again, "the colours are explicit now");
     }
 }
 
@@ -2877,6 +3876,8 @@ mod style_tests {
                 size_pt: 5.0,
                 color: Color::BLACK,
                 filled: true,
+                interior: None,
+                fill_color: None,
                 edge_width_pt: 0.5,
                 every: 1,
             },
@@ -2892,7 +3893,10 @@ mod style_tests {
             hexbin: Default::default(),
             parallel: Default::default(),
             treemap: Default::default(),
+            indexed: None,
+            stat: None,
             sunburst: Default::default(),
+            sankey: Default::default(),
             size_from: None,
             color_from: None,
             decor: Default::default(),
@@ -2901,8 +3905,11 @@ mod style_tests {
 
     fn layer_of(n: u64) -> Layer {
         let mut layer = Template::Line.new_graph(WindowId(1), "G").layers.remove(0);
-        layer.palette =
-            Palette { colors: vec![Color::BLACK, Color::RED, Color::BLUE, Color::WHITE], mode: PaletteMode::Cycle };
+        layer.palette = Palette {
+            colors: vec![Color::BLACK, Color::RED, Color::BLUE, Color::WHITE],
+            mode: PaletteMode::Cycle,
+            list: None,
+        };
         layer.plots = (1..=n).map(plot).collect();
         layer
     }
@@ -3081,5 +4088,72 @@ mod trendline_tests {
         // A minimal record reads with the defaults.
         let old: Trendline = serde_json::from_str(r#"{"kind":"linear"}"#).unwrap();
         assert_eq!(old, Trendline::new(TrendKind::Linear));
+    }
+}
+
+#[cfg(test)]
+mod layer_visibility_tests {
+    use super::*;
+
+    #[test]
+    fn visibility_is_compatible_with_older_display_records_and_saved_projects() {
+        let legacy: LayerDisplay = serde_json::from_str(r#"{"show_data":true,"clip_data":true}"#).unwrap();
+        assert_eq!(legacy, LayerDisplay::default());
+        assert!(!serde_json::to_string(&legacy).unwrap().contains("hidden"));
+        let mut g = crate::template::Template::Line.new_graph(WindowId(1), "fixture");
+        g.layers[0].display.hidden = true;
+        let back: Graph = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
+        assert_eq!(back, g);
+    }
+
+    #[test]
+    fn a_new_layer_starts_visible_even_when_its_parent_is_hidden() {
+        for kind in crate::layers::NewLayerKind::ALL {
+            let mut g = crate::template::Template::Line.new_graph(WindowId(1), "fixture");
+            g.layers[0].display.hidden = true;
+            let added = g.add_layer(kind, 0).unwrap();
+            assert!(!g.layers[added].display.hidden, "{kind:?}");
+            assert!(g.layers[0].display.hidden);
+        }
+    }
+}
+
+#[cfg(test)]
+mod symbol_code_tests {
+    use super::*;
+
+    #[test]
+    fn origin_numbers_name_every_shape_and_interior_once() {
+        for (code, s) in SymbolShape::ORIGIN {
+            assert_eq!((s.origin_code(), SymbolShape::from_origin_code(code)), (code, Some(s)));
+        }
+        assert_eq!(SymbolShape::from_origin_code(14), None, "the right arrow drew nothing in Origin 2016");
+        for (k, i) in SymbolInterior::ALL.iter().enumerate() {
+            assert_eq!(usize::from(i.origin_code()), k);
+            assert_eq!(SymbolInterior::from_origin_code(k as u8), Some(*i));
+        }
+        assert_eq!(SymbolShape::Number.text_at(9), Some("10".into()));
+        assert_eq!(SymbolShape::CapitalLetter.text_at(11), Some("L".into()), "Origin's row 12");
+        assert_eq!(SymbolShape::Square.text_at(0), None);
+    }
+
+    #[test]
+    fn a_symbol_saved_before_interiors_reads_as_it_was_and_new_fields_are_written_only_when_set() {
+        // A symbol without the two fields, as every file written before T323 holds it.
+        let mut value = serde_json::to_value(
+            crate::template::Template::Scatter.new_graph(WindowId(1), "G").layers[0].default_symbol.clone(),
+        )
+        .unwrap();
+        value["filled"] = serde_json::Value::Bool(false);
+        assert!(value.get("interior").is_none() && value.get("fill_color").is_none());
+        let s: SymbolStyle = serde_json::from_value(value).unwrap();
+        assert_eq!((s.interior, s.fill_color, s.effective_interior()), (None, None, SymbolInterior::Hollow));
+        assert!(!serde_json::to_string(&s).unwrap().contains("interior"));
+        let mut s = s;
+        s.shape = SymbolShape::Hexagon;
+        s.interior = Some(SymbolInterior::HalfLeft);
+        s.fill_color = Some(Color::rgb(1, 2, 3));
+        let back: SymbolStyle = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
     }
 }

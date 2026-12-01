@@ -2,8 +2,10 @@
 //! organizes them.
 
 use crate::column::{Column, ColumnData, Designation};
-use crate::graph::{ErrorStyle, Graph, LegendScope, Plot};
+use crate::graph::{ErrorStyle, Graph, Indexed, IndexedError, IntervalError, LegendScope, Plot, StatPlot};
 use crate::ids::{ColumnId, WindowId};
+use crate::matrix::{MatrixBook, MatrixSheet};
+use crate::multi_y::{MultiYError, MultiYKind, MultiYOptions, MultiYPlan};
 use crate::panels::{PanelError, PanelLayout, PanelPage, panel_layers};
 use crate::template::{Template, right_y_layer};
 use crate::worksheet::{Workbook, Worksheet};
@@ -15,6 +17,11 @@ use serde::{Deserialize, Serialize};
 pub enum Window {
     Workbook(Workbook),
     Graph(Graph),
+    /// File > New > Notes (T154).
+    Notes(crate::notes_window::Notes),
+    Matrix(MatrixBook),
+    /// File > New > Layout (T237).
+    Layout(crate::layout_page::LayoutPage),
 }
 
 impl Window {
@@ -22,6 +29,9 @@ impl Window {
         match self {
             Window::Workbook(b) => b.id,
             Window::Graph(g) => g.id,
+            Window::Notes(n) => n.id,
+            Window::Layout(l) => l.id,
+            Window::Matrix(m) => m.id,
         }
     }
 
@@ -29,6 +39,9 @@ impl Window {
         match self {
             Window::Workbook(b) => &b.name,
             Window::Graph(g) => &g.name,
+            Window::Notes(n) => &n.name,
+            Window::Layout(l) => &l.name,
+            Window::Matrix(m) => &m.name,
         }
     }
 
@@ -36,6 +49,40 @@ impl Window {
         match self {
             Window::Workbook(b) => b.title(),
             Window::Graph(g) => g.title(),
+            Window::Notes(n) => n.title(),
+            Window::Layout(l) => l.title(),
+            Window::Matrix(m) => m.title(),
+        }
+    }
+}
+
+/// View > View Windows (T100): which windows the workspace shows when the Project Explorer's active
+/// folder changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ViewWindows {
+    /// Every window, whatever folder is active.
+    None,
+    /// Only the windows of the active folder (Origin's default).
+    #[default]
+    ActiveFolder,
+    /// The windows of the active folder and of the folders inside it.
+    ActiveFolderAndSubfolders,
+}
+
+impl ViewWindows {
+    pub const ALL: [ViewWindows; 3] =
+        [ViewWindows::None, ViewWindows::ActiveFolder, ViewWindows::ActiveFolderAndSubfolders];
+
+    pub fn is_default(&self) -> bool {
+        *self == ViewWindows::default()
+    }
+
+    /// The menu text, as Origin's.
+    pub fn name(self) -> &'static str {
+        match self {
+            ViewWindows::None => "None",
+            ViewWindows::ActiveFolder => "Windows in Active Folder",
+            ViewWindows::ActiveFolderAndSubfolders => "Active Folder and Subfolders",
         }
     }
 }
@@ -45,6 +92,9 @@ impl Window {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct Folder {
     pub name: String,
+    /// The folder's Comments (Folder Properties, T100).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub comments: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub folders: Vec<Folder>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -55,6 +105,10 @@ pub struct Folder {
 pub struct Project {
     /// Windows in creation order.
     pub windows: Vec<Window>,
+    /// Which windows the workspace shows for the Project Explorer's active folder (View > View
+    /// Windows, T100; Origin 2016 starts with Windows in Active Folder).
+    #[serde(default, skip_serializing_if = "ViewWindows::is_default")]
+    pub view_windows: ViewWindows,
     #[serde(default)]
     pub root: Folder,
     /// Where the windows were in the workspace when the project was saved, bottom of the stack
@@ -63,6 +117,9 @@ pub struct Project {
     /// it on opening; it is view state, not data, so editing it is never an undo step.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub window_places: Vec<WindowPlace>,
+    /// Window Properties' Comments of the windows that have them (T249), one entry per window.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub window_comments: Vec<WindowComment>,
     /// Analysis runs whose results follow their input (Recalculate Auto or Manual).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub analysis_links: Vec<crate::analysis_link::AnalysisLink>,
@@ -84,6 +141,18 @@ pub struct Project {
     /// gaps like missing values, instead of drawing them in the mask colour. Analysis is unchanged.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_masked: bool,
+    /// The view mode of graph windows that are not in Page View (View > Print View, Window View,
+    /// Draft View); a graph that is not listed is in Page View. View state: it is saved with the
+    /// project but setting it is never an undo step (see [`Project::set_view_mode`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub view_modes: Vec<(WindowId, ViewMode)>,
+    /// The Project Explorer's Favorites folder (T130): shortcuts to windows, in the order they were
+    /// added. A window stays in its own folder; deleting it removes its shortcut.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub favorites: Vec<WindowId>,
+    /// Tools > Protection > Audit Log (T131): the log of changes, `None` while it is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit: Option<crate::audit::AuditLog>,
     /// The next unused identifier (shared by windows and columns).
     next_id: u64,
 }
@@ -117,6 +186,33 @@ fn replace_book_reference(formula: &str, old: &str, new: &str) -> String {
     out
 }
 
+/// `formula` with every `[old]` (any case) of `renames` replaced by `[new]`, in one pass over the
+/// text, so a name that is the new name of another is not changed twice.
+fn replace_book_references(formula: &str, renames: &[(String, String)]) -> String {
+    let mut out = String::with_capacity(formula.len());
+    let mut rest = formula;
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find(']') else {
+            out.push_str(&rest[open..]);
+            return out;
+        };
+        let name = &after[..close];
+        match renames.iter().find(|(old, _)| old.eq_ignore_ascii_case(name)) {
+            Some((_, new)) => {
+                out.push('[');
+                out.push_str(new);
+                out.push(']');
+            }
+            None => out.push_str(&rest[open..open + close + 2]),
+        }
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn default_mask_color() -> u8 {
     1
 }
@@ -127,6 +223,13 @@ fn is_default_mask_color(c: &u8) -> bool {
 
 fn is_default_page_setup(s: &crate::page_setup::PageSetup) -> bool {
     *s == crate::page_setup::PageSetup::default()
+}
+
+/// The Comments of one window (Window Properties, T249).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowComment {
+    pub window: WindowId,
+    pub text: String,
 }
 
 /// The place of one window in the desktop app's workspace (ADR 0007 point 1).
@@ -155,6 +258,46 @@ pub enum WindowState {
     Hidden,
 }
 
+/// How a graph window shows its page (View > Print View, Page View, Window View, Draft View; measured
+/// in Origin 2016, graphing spec 22). The numbers are LabTalk's `page.viewmode`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewMode {
+    /// 1: the page at its own size (looked the same as Page View).
+    Print,
+    /// 2: the page at its own size on a grey ground; the default.
+    #[default]
+    Page,
+    /// 3: the page stretched over the whole window.
+    Window,
+    /// 4: as Window View, with plain text.
+    Draft,
+}
+
+impl ViewMode {
+    pub const ALL: [ViewMode; 4] = [ViewMode::Print, ViewMode::Page, ViewMode::Window, ViewMode::Draft];
+
+    /// LabTalk's `page.viewmode`.
+    pub fn number(self) -> u8 {
+        match self {
+            ViewMode::Print => 1,
+            ViewMode::Page => 2,
+            ViewMode::Window => 3,
+            ViewMode::Draft => 4,
+        }
+    }
+
+    /// The mode of a `page.viewmode` value (other values are ignored by Origin).
+    pub fn from_number(n: u8) -> Option<ViewMode> {
+        ViewMode::ALL.into_iter().find(|m| m.number() == n)
+    }
+
+    /// Window and Draft View stretch the page over the whole window.
+    pub fn fills_window(self) -> bool {
+        matches!(self, ViewMode::Window | ViewMode::Draft)
+    }
+}
+
 impl Default for Project {
     fn default() -> Self {
         Self::new()
@@ -171,16 +314,56 @@ pub enum ProjectError {
     NotAWorkbook(String),
     #[error("window '{0}' is not a graph")]
     NotAGraph(String),
+    #[error("window '{0}' is not a matrix")]
+    NotAMatrix(String),
+    #[error("the matrix book has no sheet {0}")]
+    NoSuchMatrixSheet(usize),
     #[error("there is no column with id {0:?}")]
     NoSuchColumn(ColumnId),
+    #[error("stacked histograms need at least one Y column that holds numbers")]
+    StackedHistogramsNeedNumbers,
     #[error("column '{0}' was not found")]
     NoSuchColumnName(String),
+    #[error("a Line Series needs two or more Y columns, not {0}")]
+    LineSeriesNeedsTwoColumns(usize),
+    #[error("the columns of a Line Series must all be of one sheet")]
+    LineSeriesOneSheet,
     #[error("the graph has no layer {0}")]
     NoSuchLayer(usize),
     #[error("the layer has no plot {0}")]
     NoSuchPlot(usize),
     #[error("{0}")]
     Panels(#[from] PanelError),
+    #[error("{0}")]
+    MultiY(#[from] MultiYError),
+    #[error("the {0} template puts one Y column on each axis by itself; leave out --y2 and the left/right split")]
+    MultiYNoRightAxis(&'static str),
+    #[error("{0}")]
+    VectorColumns(&'static str),
+    #[error("a workbook keeps at least one sheet")]
+    LastSheet,
+    #[error("{0}")]
+    StockColumns(&'static str),
+    #[error("{0}")]
+    MarginalColumns(&'static str),
+    #[error("a scatter matrix needs 2 to {max} numeric columns (got {0}); select two or more columns", max = crate::scatter_matrix::MAX_VARIABLES)]
+    ScatterMatrixColumns(usize),
+    #[error("a scatter matrix plots numbers; column {0} holds text")]
+    ScatterMatrixText(String),
+    #[error("the gap between scatter matrix cells must be from 0 to 10 percent of the page")]
+    ScatterMatrixGap,
+    #[error("an X bar R chart takes subgroups of 2 to 10 values and a column with numbers (asked for {0})")]
+    QcSubgroup(usize),
+    #[error("a zoom graph needs a Y column; select one or more")]
+    ZoomNeedsColumn,
+    #[error("{0}")]
+    WindRoseColumns(&'static str),
+    #[error("a 2D kernel density needs one Y column with an X column")]
+    Kde2dColumns,
+    #[error("the function graph cannot be made: {0}")]
+    FunctionGraph(String),
+    #[error("a Piper diagram needs six Y columns: Ca, Mg, Na+K, Cl, SO4, HCO3+CO3 (got {0})")]
+    PiperColumns(usize),
     #[error("a lollipop plot needs two or more Y columns (got {0}); select at least two Y columns")]
     LollipopNeedsTwoColumns(usize),
     #[error("a lollipop plot cannot have a right Y axis; use one Y axis or another template")]
@@ -213,8 +396,80 @@ pub enum ProjectError {
     SunburstNeedsCategory,
     #[error("a sunburst plot needs a numeric value column; select one")]
     SunburstNeedsValue,
+    #[error("a cause-and-effect diagram needs one or more category columns; select them")]
+    FishboneColumns,
+    #[error("a Sankey diagram needs a source and a target column (text) and a numeric value column; select them")]
+    SankeyColumns,
+    #[error("an alluvial diagram needs two or more category columns (its stages); select them")]
+    AlluvialColumns,
+    #[error("a network plot or a chord diagram needs a source and a target column; select them")]
+    NetworkColumns,
+    #[error("a chord diagram from a matrix needs a column of source names and two or more numeric columns of flows")]
+    ChordMatrixColumns,
+    #[error("an UpSet plot needs two or more set columns (1 or 0 in each row for in or out of the set); select them")]
+    UpSetColumns,
+    #[error("{0}")]
+    BadName(String),
     #[error("a sunburst plot cannot have a right Y axis; use one Y axis or another template")]
     SunburstNoRightAxis,
+    #[error("tick at least one value for the graph slicer to show")]
+    SlicerNothingShown,
+    #[error("a browser graph needs at least two similar columns to step through")]
+    BrowserNeedsTwo,
+    #[error("the graph has no browser")]
+    NoBrowser,
+    #[error("no sticky note there (notes go on graphs, workbooks and sheets)")]
+    NoStickyNote,
+    #[error("{0}")]
+    CellFormula(String),
+    #[error("the cell has no formula to fill down")]
+    NoCellFormula,
+    #[error("{0}")]
+    DataSet(String),
+    #[error("the graph has no slicer")]
+    NoSlicer,
+    #[error("no such operation")]
+    NoSuchOperation,
+    #[error("{0}")]
+    Analysis(String),
+    #[error("this workbook was not imported from a file, so it has nothing to refresh from")]
+    NotImported,
+    #[error("type an example of what the column should hold in one of its cells first")]
+    FlashFillNoExample,
+    #[error("no rule builds the examples from the other columns; type another example")]
+    FlashFillNoRule,
+    #[error("the graph is no time series explorer, or has no such interval")]
+    NoExplorer,
+    #[error("that interval length gives no intervals or more than 1000")]
+    ExplorerLength,
+    #[error(
+        "a grouped plot of indexed data needs exactly one numeric data column (designated Y; a numeric group column must be designated X or Group); select one"
+    )]
+    IndexedNeedsData,
+    #[error(
+        "a grouped plot of indexed data needs one or two group columns with levels besides the data column; select them"
+    )]
+    IndexedNeedsGroup,
+    #[error(
+        "a grouped plot of indexed data takes at most two group columns (got {0}); deeper hierarchies are not made yet"
+    )]
+    IndexedTooManyGroups(usize),
+    #[error("a grouped plot of indexed data cannot have a right Y axis; use one Y axis or another template")]
+    IndexedNoRightAxis,
+    #[error("an interval plot needs at least one numeric data column; select one")]
+    IntervalNeedsData,
+    #[error("an interval plot cannot have a right Y axis; use one Y axis or another template")]
+    IntervalNoRightAxis,
+    #[error("a Pareto chart needs exactly one column with cells to count; select one")]
+    ParetoNeedsColumn,
+    #[error("Histogram + Probabilities needs exactly one column of numbers; select one")]
+    HistogramProbabilitiesNeedsColumn,
+    #[error("a Pareto chart has its own right Y axis (the cumulative percent); use one column and no right axis")]
+    ParetoNoRightAxis,
+    #[error("a stacked histograms graph cannot have a right Y axis; use one Y axis or another template")]
+    StackedHistogramsNoRightAxis,
+    #[error("{0}")]
+    Matrix(#[from] crate::matrix::MatrixError),
 }
 
 impl Project {
@@ -259,14 +514,66 @@ impl Project {
     pub fn new() -> Self {
         Project {
             windows: Vec::new(),
+            view_windows: ViewWindows::default(),
             root: Folder { name: "Project".into(), ..Folder::default() },
             window_places: Vec::new(),
+            window_comments: Vec::new(),
             analysis_links: Vec::new(),
             page_setup: crate::page_setup::PageSetup::default(),
             mask_color: default_mask_color(),
             masking_off: false,
             hide_masked: false,
+            view_modes: Vec::new(),
+            favorites: Vec::new(),
+            audit: None,
             next_id: 1,
+        }
+    }
+
+    /// The Comments of window `id` (Window Properties, T249); empty when it has none.
+    pub fn window_comments(&self, id: WindowId) -> &str {
+        self.window_comments.iter().find(|c| c.window == id).map_or("", |c| c.text.as_str())
+    }
+
+    /// Sets the Comments of window `id`; empty text removes them. A window the project does not hold
+    /// is left alone. Returns whether anything changed.
+    pub fn set_window_comments(&mut self, id: WindowId, text: &str) -> bool {
+        if self.window(id).is_none() || self.window_comments(id) == text {
+            return false;
+        }
+        self.window_comments.retain(|c| c.window != id);
+        if !text.is_empty() {
+            self.window_comments.push(WindowComment { window: id, text: text.to_string() });
+        }
+        true
+    }
+
+    /// Add Shortcut to Favorites (T130): true when the window was added (it exists and was not there yet).
+    pub fn add_favorite(&mut self, id: WindowId) -> bool {
+        if self.window(id).is_none() || self.favorites.contains(&id) {
+            return false;
+        }
+        self.favorites.push(id);
+        true
+    }
+
+    /// Removes a window's shortcut from Favorites; true when it was there.
+    pub fn remove_favorite(&mut self, id: WindowId) -> bool {
+        let before = self.favorites.len();
+        self.favorites.retain(|w| *w != id);
+        self.favorites.len() != before
+    }
+
+    /// The view mode of a graph window (Page View unless set).
+    pub fn view_mode(&self, graph: WindowId) -> ViewMode {
+        self.view_modes.iter().find(|(w, _)| *w == graph).map_or(ViewMode::Page, |(_, m)| *m)
+    }
+
+    /// Sets the view mode of a graph window; Page View, the default, is not stored.
+    pub fn set_view_mode(&mut self, graph: WindowId, mode: ViewMode) {
+        self.view_modes.retain(|(w, _)| *w != graph);
+        if mode != ViewMode::Page {
+            self.view_modes.push((graph, mode));
         }
     }
 
@@ -274,6 +581,11 @@ impl Project {
         let id = self.next_id;
         self.next_id += 1;
         id
+    }
+
+    /// A fresh window identifier.
+    pub fn new_window_id(&mut self) -> WindowId {
+        WindowId(self.fresh_id())
     }
 
     pub fn new_column_id(&mut self) -> ColumnId {
@@ -293,6 +605,9 @@ impl Project {
                     }
                 }
             }
+            if let Window::Matrix(m) = w {
+                max = m.sheets.iter().fold(max, |max, s| max.max(s.data_id));
+            }
         }
         self.next_id = self.next_id.max(max + 1);
     }
@@ -310,6 +625,9 @@ impl Project {
         match self.windows.iter_mut().find(|w| w.id() == id) {
             Some(Window::Workbook(b)) => b.name = new.clone(),
             Some(Window::Graph(g)) => g.name = new.clone(),
+            Some(Window::Notes(n)) => n.name = new.clone(),
+            Some(Window::Layout(l)) => l.name = new.clone(),
+            Some(Window::Matrix(m)) => m.name = new.clone(),
             None => {}
         }
         if old != new {
@@ -335,6 +653,18 @@ impl Project {
             .expect("the name sequence is unbounded")
     }
 
+    /// A free window name made from `wanted` (a file's name, for example): `wanted` cleaned by Origin's
+    /// rule ([`clean_window_name`]), followed by the smallest free number when another window has it
+    /// (Origin's File > Import > Image names books `gray`, `gray1`, `gray2`, measured).
+    pub fn unique_name_from(&self, wanted: &str) -> String {
+        let base = clean_window_name(wanted);
+        let taken = |name: &str| self.windows.iter().any(|w| w.name().eq_ignore_ascii_case(name));
+        if !taken(&base) {
+            return base;
+        }
+        (1..).map(|n| format!("{base}{n}")).find(|name| !taken(name)).expect("the name sequence is unbounded")
+    }
+
     // ----- windows -------------------------------------------------------
 
     pub fn window(&self, id: WindowId) -> Option<&Window> {
@@ -353,21 +683,88 @@ impl Project {
         }
         forget(&mut self.root, id);
         self.window_places.retain(|p| p.window != id);
+        self.window_comments.retain(|c| c.window != id);
+        self.favorites.retain(|w| *w != id);
         Some(self.windows.remove(i))
     }
 
     pub fn workbooks(&self) -> impl Iterator<Item = &Workbook> {
         self.windows.iter().filter_map(|w| match w {
             Window::Workbook(b) => Some(b),
-            Window::Graph(_) => None,
+            Window::Graph(_) | Window::Notes(_) | Window::Matrix(_) | Window::Layout(_) => None,
         })
     }
 
     pub fn graphs(&self) -> impl Iterator<Item = &Graph> {
         self.windows.iter().filter_map(|w| match w {
             Window::Graph(g) => Some(g),
-            Window::Workbook(_) => None,
+            Window::Workbook(_) | Window::Notes(_) | Window::Matrix(_) | Window::Layout(_) => None,
         })
+    }
+
+    /// The named Master page used by another graph (T66).
+    pub fn master_graph_for(&self, graph: &Graph) -> Option<&Graph> {
+        if !graph.page.style.use_master_items {
+            return None;
+        }
+        match self.window_by_name("Master")? {
+            Window::Graph(master) if master.id != graph.id => Some(master),
+            _ => None,
+        }
+    }
+
+    /// The Notes windows (T154).
+    pub fn notes(&self) -> impl Iterator<Item = &crate::notes_window::Notes> {
+        self.windows.iter().filter_map(|w| match w {
+            Window::Notes(n) => Some(n),
+            _ => None,
+        })
+    }
+
+    pub fn notes_window(&self, id: WindowId) -> Option<&crate::notes_window::Notes> {
+        self.notes().find(|n| n.id == id)
+    }
+
+    pub fn notes_mut(&mut self, id: WindowId) -> Option<&mut crate::notes_window::Notes> {
+        self.windows.iter_mut().find_map(|w| match w {
+            Window::Notes(n) if n.id == id => Some(n),
+            _ => None,
+        })
+    }
+
+    /// Adds an empty layout page (`Layout1`, `Layout2`, ...) and returns its id (T237).
+    pub fn add_layout(&mut self) -> WindowId {
+        let id = WindowId(self.fresh_id());
+        let page = crate::layout_page::LayoutPage::new(id, self.unique_name("Layout"));
+        self.windows.push(Window::Layout(page));
+        id
+    }
+
+    /// The layout pages (T237).
+    pub fn layouts(&self) -> impl Iterator<Item = &crate::layout_page::LayoutPage> {
+        self.windows.iter().filter_map(|w| match w {
+            Window::Layout(l) => Some(l),
+            _ => None,
+        })
+    }
+
+    pub fn layout(&self, id: WindowId) -> Option<&crate::layout_page::LayoutPage> {
+        self.layouts().find(|l| l.id == id)
+    }
+
+    pub fn layout_mut(&mut self, id: WindowId) -> Option<&mut crate::layout_page::LayoutPage> {
+        self.windows.iter_mut().find_map(|w| match w {
+            Window::Layout(l) if l.id == id => Some(l),
+            _ => None,
+        })
+    }
+
+    /// Adds an empty Notes window (`Notes1`, `Notes2`, ...) and returns its id (T154).
+    pub fn add_notes(&mut self) -> WindowId {
+        let id = WindowId(self.fresh_id());
+        let notes = crate::notes_window::Notes::new(id, self.unique_name("Notes"));
+        self.windows.push(Window::Notes(notes));
+        id
     }
 
     pub fn workbook(&self, id: WindowId) -> Option<&Workbook> {
@@ -381,6 +778,23 @@ impl Project {
         })
     }
 
+    /// Makes the sheet called `name` (any case, as Origin's sheet names) the active sheet of each of
+    /// `books` that has one (Origin 2027's same sheet across the workbooks of a folder, T277); books
+    /// without such a sheet are left as they are. Returns the books whose active sheet changed.
+    pub fn activate_sheet_named(&mut self, books: &[WindowId], name: &str) -> Vec<WindowId> {
+        let mut changed = Vec::new();
+        for &id in books {
+            if let Some(b) = self.workbook_mut(id)
+                && let Some(i) = b.sheets.iter().position(|s| s.name.eq_ignore_ascii_case(name))
+                && b.active_sheet != i
+            {
+                b.active_sheet = i;
+                changed.push(id);
+            }
+        }
+        changed
+    }
+
     pub fn graph(&self, id: WindowId) -> Option<&Graph> {
         self.graphs().find(|g| g.id == id)
     }
@@ -390,6 +804,55 @@ impl Project {
             Window::Graph(g) if g.id == id => Some(g),
             _ => None,
         })
+    }
+
+    pub fn matrix_books(&self) -> impl Iterator<Item = &MatrixBook> {
+        self.windows.iter().filter_map(|w| match w {
+            Window::Matrix(m) => Some(m),
+            _ => None,
+        })
+    }
+
+    pub fn matrix_book(&self, id: WindowId) -> Option<&MatrixBook> {
+        self.matrix_books().find(|m| m.id == id)
+    }
+
+    pub fn matrix_book_mut(&mut self, id: WindowId) -> Option<&mut MatrixBook> {
+        self.windows.iter_mut().find_map(|w| match w {
+            Window::Matrix(m) if m.id == id => Some(m),
+            _ => None,
+        })
+    }
+
+    /// A fresh identifier for the numbers of a matrix sheet.
+    pub fn new_matrix_data_id(&mut self) -> u64 {
+        self.fresh_id()
+    }
+
+    /// Adds a matrix book with one sheet of Origin's default size (32 x 32 missing values).
+    pub fn add_matrix_book(&mut self, long_name: &str) -> WindowId {
+        let id = WindowId(self.fresh_id());
+        let data_id = self.fresh_id();
+        let mut book = MatrixBook::new(id, self.unique_name("MBook"), data_id);
+        book.long_name = long_name.to_string();
+        self.windows.push(Window::Matrix(book));
+        id
+    }
+
+    /// Adds a matrix book that a conversion or an importer built from `sheets`. The book gets a
+    /// fresh window id and name, and every sheet a fresh data id.
+    pub fn adopt_matrix_book(&mut self, long_name: &str, mut sheets: Vec<MatrixSheet>) -> WindowId {
+        let id = WindowId(self.fresh_id());
+        for s in &mut sheets {
+            s.data_id = self.fresh_id();
+        }
+        let mut book = MatrixBook::new(id, self.unique_name("MBook"), 0);
+        book.long_name = long_name.to_string();
+        if !sheets.is_empty() {
+            book.sheets = sheets;
+        }
+        self.windows.push(Window::Matrix(book));
+        id
     }
 
     /// Adds an empty workbook (one empty sheet) and returns its id.
@@ -404,10 +867,19 @@ impl Project {
     /// Adds a workbook that an importer built. The importer does not know
     /// which identifiers and names are free, so the workbook and all its
     /// columns get fresh ones here. Returns the new window id.
-    pub fn adopt_workbook(&mut self, mut book: Workbook) -> WindowId {
+    pub fn adopt_workbook(&mut self, book: Workbook) -> WindowId {
+        self.adopt_workbook_mapped(book).0
+    }
+
+    /// Like [`Project::adopt_workbook`], and also returns which new column id each old one got.
+    pub(crate) fn adopt_workbook_mapped(
+        &mut self,
+        mut book: Workbook,
+    ) -> (WindowId, std::collections::HashMap<ColumnId, ColumnId>) {
         let id = WindowId(self.fresh_id());
         book.id = id;
         book.name = self.unique_name("Book");
+        let mut all = std::collections::HashMap::new();
         for sheet in &mut book.sheets {
             let mut renamed = std::collections::HashMap::new();
             for col in &mut sheet.columns {
@@ -417,9 +889,11 @@ impl Project {
             }
             sheet.remap_cond_format_columns(&|c| renamed.get(&c).copied());
             sheet.remap_note_columns(&|c| renamed.get(&c).copied());
+            sheet.remap_format_columns(&|c| renamed.get(&c).copied());
+            all.extend(renamed);
         }
         self.windows.push(Window::Workbook(book));
-        id
+        (id, all)
     }
 
     /// Like [`Project::adopt_workbook`], but keeps the workbook's own short
@@ -453,9 +927,21 @@ impl Project {
     /// File > Append: brings every window of `other` into this project, in a new folder named
     /// `folder` that holds `other`'s folder tree. Window and column ids of `other` are moved past
     /// this project's ids (graphs keep plotting their own columns); window names that are taken
-    /// here get free names. `other`'s analysis results that recalculate are kept as plain values.
+    /// here get free names, and the formulas of the appended workbooks follow the new names.
+    /// `other`'s analysis results that recalculate are kept as plain values.
     /// Returns the new windows' ids and how many recalculation links were dropped.
-    pub fn append(&mut self, mut other: Project, folder: &str) -> (Vec<WindowId>, usize) {
+    pub fn append(&mut self, other: Project, folder: &str) -> (Vec<WindowId>, usize) {
+        self.append_into(other, Some(folder))
+    }
+
+    /// Opening a window file (File > Save Window As): like [`Project::append`], but the windows
+    /// join this project's root folder and no folder is made (Origin adds a window to the active
+    /// folder; Sheaf has no active folder yet). `other`'s folders are dropped.
+    pub fn append_windows(&mut self, other: Project) -> (Vec<WindowId>, usize) {
+        self.append_into(other, None)
+    }
+
+    fn append_into(&mut self, mut other: Project, folder: Option<&str>) -> (Vec<WindowId>, usize) {
         let shift = self.next_id;
         let w = |id: WindowId| WindowId(id.0 + shift);
         let c = |id: ColumnId| ColumnId(id.0 + shift);
@@ -472,11 +958,29 @@ impl Project {
                         }
                         sheet.remap_cond_format_columns(&|id| Some(c(id)));
                         sheet.remap_note_columns(&|id| Some(c(id)));
+                        sheet.remap_format_columns(&|id| Some(c(id)));
+                        // A graph sheet (T190) follows its graph's new id.
+                        sheet.graph_sheet = sheet.graph_sheet.map(w);
+                        for g in &mut sheet.cell_graphs {
+                            g.graph = w(g.graph);
+                        }
                     }
                 }
                 Window::Graph(graph) => {
                     graph.id = w(graph.id);
                     graph.remap_columns(&c);
+                }
+                Window::Notes(notes) => notes.id = w(notes.id),
+                Window::Layout(l) => {
+                    l.id = w(l.id);
+                    l.remap_windows(&w);
+                }
+                Window::Matrix(m) => {
+                    m.id = w(m.id);
+                    // Data ids come from the same counter as window ids.
+                    for s in &mut m.sheets {
+                        s.data_id += shift;
+                    }
                 }
             }
         }
@@ -490,24 +994,50 @@ impl Project {
         }
         shift_folder(&mut other.root, &w);
         self.next_id = shift + other.next_id;
+        let first_new = self.windows.len();
+        let mut renames: Vec<(String, String)> = Vec::new();
         for window in other.windows {
             let wanted = window.name().to_string();
             let taken = self.windows.iter().any(|x| x.name().eq_ignore_ascii_case(&wanted));
             let mut window = window;
             if taken {
-                let prefix = if matches!(window, Window::Graph(_)) { "Graph" } else { "Book" };
+                let prefix = match window {
+                    Window::Graph(_) => "Graph",
+                    Window::Notes(_) => "Notes",
+                    Window::Layout(_) => "Layout",
+                    Window::Workbook(_) => "Book",
+                    Window::Matrix(_) => "MBook",
+                };
                 let name = self.unique_name(prefix);
+                if matches!(window, Window::Workbook(_)) {
+                    renames.push((wanted, name.clone()));
+                }
                 match &mut window {
                     Window::Workbook(b) => b.name = name,
                     Window::Graph(g) => g.name = name,
+                    Window::Notes(n) => n.name = name,
+                    Window::Layout(l) => l.name = name,
+                    Window::Matrix(m) => m.name = name,
                 }
             }
             new_ids.push(window.id());
             self.windows.push(window);
         }
-        let mut sub = other.root;
-        sub.name = folder.to_string();
-        self.root.folders.push(sub);
+        if !renames.is_empty() {
+            for window in &mut self.windows[first_new..] {
+                let Window::Workbook(book) = window else { continue };
+                for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {
+                    if let Some(f) = &mut col.formula {
+                        *f = replace_book_references(f, &renames);
+                    }
+                }
+            }
+        }
+        if let Some(folder) = folder {
+            let mut sub = other.root;
+            sub.name = folder.to_string();
+            self.root.folders.push(sub);
+        }
         (new_ids, dropped_links)
     }
 
@@ -523,6 +1053,21 @@ impl Project {
                 Some(self.adopt_workbook(book))
             }
             Window::Graph(graph) => Some(self.adopt_graph(graph)),
+            Window::Notes(mut notes) => {
+                notes.id = WindowId(self.fresh_id());
+                notes.name = self.unique_name("Notes");
+                let id = notes.id;
+                self.windows.push(Window::Notes(notes));
+                Some(id)
+            }
+            Window::Matrix(m) => Some(self.adopt_matrix_book(&m.long_name, m.sheets)),
+            Window::Layout(mut l) => {
+                l.id = WindowId(self.fresh_id());
+                l.name = self.unique_name("Layout");
+                let id = l.id;
+                self.windows.push(Window::Layout(l));
+                Some(id)
+            }
         }
     }
 
@@ -595,12 +1140,13 @@ impl Project {
     // ----- plots ---------------------------------------------------------
 
     /// Adds a plot of column `y` to a layer of a graph. The X column and a
-    /// Y-error column are found from the column designations of the sheet.
+    /// Y-error column are found from the column designations of the sheet; a column with a
+    /// sampling interval gets no X column, its plot uses the interval (as Origin's does).
     /// The plot takes the layer's default style and its next palette color.
     pub fn add_plot(&mut self, graph: WindowId, layer: usize, y: ColumnId) -> Result<(), ProjectError> {
         let (_, sheet, _) = self.locate(y).ok_or(ProjectError::NoSuchColumn(y))?;
         let index = sheet.column_index(y).expect("column is in this sheet");
-        let x = sheet.x_for(index).map(|c| c.id);
+        let x = if sheet.columns[index].sampling.is_some() { None } else { sheet.x_for(index).map(|c| c.id) };
         let y_error = sheet.y_error_for(index).map(|c| c.id);
         let x_error = sheet.x_error_for(index).map(|c| c.id);
         self.add_plot_xy(graph, layer, x, y, y_error)?;
@@ -622,6 +1168,13 @@ impl Project {
             .take_while(|c| !matches!(c.designation, Designation::X | Designation::Y))
             .find(|c| c.designation == Designation::Z)
             .map(|c| c.id)
+    }
+
+    /// The numeric column right after `c` in its sheet, if any (not an X column).
+    pub fn next_numeric_column(&self, c: ColumnId) -> Option<ColumnId> {
+        let (_, sheet, _) = self.locate(c)?;
+        let next = sheet.columns.get(sheet.column_index(c)? + 1)?;
+        (next.data.is_numeric() && next.designation != Designation::X).then_some(next.id)
     }
 
     /// The column that holds the third part of a ternary plot of the Y column `y`: its Z column,
@@ -666,7 +1219,10 @@ impl Project {
             hexbin: Default::default(),
             parallel: Default::default(),
             treemap: Default::default(),
+            indexed: None,
+            stat: None,
             sunburst: Default::default(),
+            sankey: Default::default(),
             size_from: None,
             color_from: None,
             decor: Default::default(),
@@ -728,10 +1284,19 @@ impl Project {
         };
         let ys: Vec<&Column> =
             ws.columns.iter().filter(|c| c.designation == Designation::Y && c.data.is_numeric()).collect();
-        if template == Template::DoubleY {
+        // A scatter matrix compares variables of any unit (T114).
+        if template == Template::DoubleY || template == Template::ScatterMatrix || template.multi_y().is_some() {
             return ys.iter().map(|c| c.id).collect();
         }
-        if template == Template::Ternary {
+        if matches!(
+            template,
+            Template::Ternary
+                | Template::Scatter3d
+                | Template::Trajectory3d
+                | Template::Scatter3dError
+                | Template::Bars3d
+        ) || template.is_surface3d()
+        {
             // The plots that have a third column; without a Z column the first Y column and the
             // column after it.
             let with_z: Vec<ColumnId> = ys.iter().map(|c| c.id).filter(|&y| self.z_column_for(y).is_some()).collect();
@@ -773,6 +1338,9 @@ impl Project {
     /// Origin's Double-Y command: the 1st, 3rd, 5th ... go on the left axis and
     /// the 2nd, 4th ... on the right axis.
     pub fn plot_columns(&mut self, template: Template, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        if let Some(kind) = template.multi_y() {
+            return self.plot_multi_y_template(kind, ys);
+        }
         if template == Template::DoubleY {
             let left: Vec<ColumnId> = ys.iter().step_by(2).copied().collect();
             let right: Vec<ColumnId> = ys.iter().skip(1).step_by(2).copied().collect();
@@ -780,6 +1348,48 @@ impl Project {
         }
         for y in ys {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
+        }
+        if template == Template::StackedHistograms {
+            return self.plot_stacked_histograms(ys);
+        }
+        if matches!(template, Template::VectorXyam | Template::VectorXyxy) {
+            return self.plot_vectors(template, ys);
+        }
+        if matches!(template, Template::Vector3dXyz | Template::Vector3dDelta) {
+            let Some(&y) = ys.first() else {
+                return Err(ProjectError::VectorColumns("a 3D vector plot needs a Y column"));
+            };
+            return self.plot_vectors_3d(template, y);
+        }
+        if matches!(template, Template::HighLowClose | Template::Candlestick | Template::OhlcBar | Template::OhlcVolume)
+        {
+            return self.plot_stock(template, ys);
+        }
+        if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+            return self.plot_marginal(template, ys);
+        }
+        // An X bar R chart of the first column in Origin's default subgroups of 3 (the app asks for the size).
+        if template == Template::Piper {
+            return self.plot_piper(ys);
+        }
+        if template == Template::Kde2d {
+            return self.plot_kde2d(ys);
+        }
+        if matches!(template, Template::WindRoseBinned | Template::WindRoseRaw) {
+            return self.plot_wind_rose(template, ys);
+        }
+        if template == Template::Zoom {
+            return self.plot_zoom(ys);
+        }
+        if template == Template::TimeSeriesExplorer {
+            return self.plot_time_series_explorer(ys);
+        }
+        if template == Template::QcXbarR {
+            let y = *ys.first().ok_or(ProjectError::QcSubgroup(crate::qc::DEFAULT_GROUP))?;
+            return self.plot_qc_xbar_r(y, crate::qc::DEFAULT_GROUP).map(|(_, g)| g);
+        }
+        if template == Template::ScatterMatrix {
+            return self.plot_scatter_matrix(ys, &crate::scatter_matrix::ScatterMatrixOptions::default());
         }
         if template == Template::Lollipop && ys.len() < 2 {
             return Err(ProjectError::LollipopNeedsTwoColumns(ys.len()));
@@ -803,24 +1413,104 @@ impl Project {
         if template == Template::Treemap {
             // The category columns are the columns of text, in selection order (else those of the value column's
             // sheet); the value is the last numeric column.
-            let value =
-                ys.iter().rev().copied().find(|y| self.numeric(*y).is_some()).ok_or(ProjectError::TreemapNeedsValue)?;
             let mut categories: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_none()).collect();
+            // No numeric column: a nested frequency treemap, every row counts 1 (T392).
+            let Some(value) = ys.iter().rev().copied().find(|y| self.numeric(*y).is_some()) else {
+                let first = *categories.first().ok_or(ProjectError::TreemapNeedsValue)?;
+                return self.plot_treemap(&categories, first);
+            };
             if categories.is_empty() {
                 categories = self.treemap_default_categories(value);
             }
             return self.plot_treemap(&categories, value);
         }
+        if template == Template::IntervalPlot {
+            return self.plot_interval(ys);
+        }
+        if template == Template::Pareto {
+            let [y] = ys else { return Err(ProjectError::ParetoNeedsColumn) };
+            return self.plot_pareto(*y);
+        }
+        if template == Template::HistogramProbabilities {
+            let [y] = ys else { return Err(ProjectError::HistogramProbabilitiesNeedsColumn) };
+            return self.plot_histogram_probabilities(*y);
+        }
+        if matches!(template, Template::GroupedColumns | Template::GroupedBox) {
+            // The data is the one numeric column designated Y; every other given column is a group column.
+            let is_data = |p: &Self, c: ColumnId| {
+                p.numeric(c).is_some() && p.column(c).is_some_and(|c| c.designation == Designation::Y)
+            };
+            let data: Vec<ColumnId> = ys.iter().copied().filter(|c| is_data(self, *c)).collect();
+            let [y] = data[..] else { return Err(ProjectError::IndexedNeedsData) };
+            let groups: Vec<ColumnId> = ys.iter().copied().filter(|c| *c != y).collect();
+            return self.plot_indexed(template, &groups, y);
+        }
+        if template == Template::Fishbone {
+            return self.plot_fishbone(ys, crate::fishbone::DEFAULT_EFFECT);
+        }
+        if template == Template::UpSet {
+            // The columns are the sets; one column stands for the flag columns of its sheet.
+            let mut sets = ys.to_vec();
+            if sets.len() < 2
+                && let Some((_, sheet, _)) = ys.first().and_then(|y| self.locate(*y))
+            {
+                sets = flag_columns(sheet);
+            }
+            return self.plot_upset(&sets);
+        }
+        if matches!(template, Template::Network | Template::Chord) {
+            // The first two columns of text are the ends of the edges; the last numeric one, if any, weighs them.
+            let weight = ys.iter().rev().copied().find(|y| self.numeric(*y).is_some());
+            let mut ends: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_none()).collect();
+            if ends.len() < 2
+                && let Some(w) = weight
+            {
+                ends = self
+                    .locate(w)
+                    .map(|(_, sheet, _)| sheet.columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default();
+            }
+            let [source, target, ..] = ends[..] else { return Err(ProjectError::NetworkColumns) };
+            return self.plot_links(template, source, target, weight);
+        }
+        if template == Template::Alluvial {
+            // The columns of text are the stages, in order; the last numeric one, if any, weights the rows.
+            let value = ys.iter().rev().copied().find(|y| self.numeric(*y).is_some());
+            let mut stages: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_none()).collect();
+            if stages.len() < 2
+                && let Some(v) = value
+            {
+                stages = self
+                    .locate(v)
+                    .map(|(_, sheet, _)| sheet.columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default();
+            }
+            return self.plot_alluvial(&stages, value);
+        }
+        if template == Template::Sankey {
+            // The first two columns of text are the source and the target, the last numeric one the flow.
+            let value =
+                ys.iter().rev().copied().find(|y| self.numeric(*y).is_some()).ok_or(ProjectError::SankeyColumns)?;
+            let mut names: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_none()).collect();
+            if names.len() < 2 {
+                // None chosen: the text columns of the value column's sheet.
+                names = self
+                    .locate(value)
+                    .map(|(_, sheet, _)| sheet.columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default();
+            }
+            let [source, target, ..] = names[..] else { return Err(ProjectError::SankeyColumns) };
+            return self.plot_sankey(source, target, value);
+        }
         if template == Template::Sunburst {
             // Like the treemap: the columns of text are the rings, in selection order (else those of the value
             // column's sheet); the value is the last numeric column.
-            let value = ys
-                .iter()
-                .rev()
-                .copied()
-                .find(|y| self.numeric(*y).is_some())
-                .ok_or(ProjectError::SunburstNeedsValue)?;
             let mut categories: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_none()).collect();
+            // No numeric column: a nested frequency doughnut, every row counts 1 (T392).
+            let Some(value) = ys.iter().rev().copied().find(|y| self.numeric(*y).is_some()) else {
+                let first = *categories.first().ok_or(ProjectError::SunburstNeedsValue)?;
+                return self.plot_sunburst(&categories, first);
+            };
             if categories.is_empty() {
                 categories = self.treemap_default_categories(value);
             }
@@ -828,7 +1518,7 @@ impl Project {
         }
         // One hexbin plot per layer: the colour scale and the hexagons of a second plot would cover the first's.
         let ys = if template == Template::Hexbin { &ys[..ys.len().min(1)] } else { ys };
-        let long_name = ys.first().and_then(|y| self.locate(*y)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = ys.first().and_then(|y| self.locate(*y)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(template);
         if matches!(template, Template::FloatingColumn | Template::FloatingBar) {
             // Origin chains the columns: each plot is a bar from the column before it to its own
@@ -854,7 +1544,23 @@ impl Project {
                 self.add_plot(graph, 0, *y)?;
                 // Bubble and colour mapped plots take their third variable from the Z column.
                 let z = self.z_column_for(*y);
-                let ternary_z = if template == Template::Ternary { self.ternary_z_for(*y) } else { None };
+                let xyz = matches!(
+                    template,
+                    Template::Ternary
+                        | Template::Scatter3d
+                        | Template::Trajectory3d
+                        | Template::Scatter3dError
+                        | Template::Bars3d
+                ) || template.is_surface3d();
+                let ternary_z = if xyz { self.ternary_z_for(*y) } else { None };
+                // 3D Scatter + Error Bar (T156): the numeric column after Z holds the Z errors.
+                let z_error = (template == Template::Scatter3dError)
+                    .then(|| ternary_z.and_then(|z| self.next_numeric_column(z)))
+                    .flatten();
+                // 3D Ternary Colormap Surface (T173): the numeric column after Z is the height.
+                let height = (template == Template::TernarySurface3d)
+                    .then(|| ternary_z.and_then(|z| self.next_numeric_column(z)))
+                    .flatten();
                 let z_name = ternary_z.and_then(|z| self.column(z)).map(|c| c.display_name().to_string());
                 let (size, color) = match template {
                     Template::Bubble => (true, false),
@@ -870,12 +1576,43 @@ impl Project {
                         // legend names the plot after it (measured).
                         p.size_from = ternary_z;
                         p.label = z_name;
+                    } else if xyz {
+                        // The Z column of a 3D plot (T155), and its Z errors (T156).
+                        p.size_from = ternary_z;
+                        if z_error.is_some() {
+                            p.y_error = z_error;
+                        }
+                        if height.is_some() {
+                            p.color_from = height;
+                        }
                     }
                 }
             }
         }
         if template == Template::Lollipop {
             self.make_lollipop(graph, ys);
+        }
+        // Origin's DROPLINE and ColumnLabel templates (graphing 18.12): the scatter with vertical drop lines,
+        // the column plot with its values written above.
+        if matches!(template, Template::VerticalDropLine | Template::ColumnLabel)
+            && let Some(g) = self.graph_mut(graph)
+        {
+            if template == Template::VerticalDropLine {
+                // DROPLINE steps the symbol shape through the group (square, circle, ...), the plain
+                // scatter does not (both measured).
+                for l in &mut g.layers {
+                    l.group_style.symbol_type = crate::graph::Increment::ByOne;
+                    l.apply_group_increments();
+                }
+            }
+            for p in g.layers.iter_mut().flat_map(|l| l.plots.iter_mut()) {
+                if template == Template::VerticalDropLine {
+                    p.decor.drop.vertical.on = true;
+                } else {
+                    p.decor.labels.enable = true;
+                    p.decor.labels.position = crate::graph::LabelPosition::Above;
+                }
+            }
         }
         if let Some(g) = self.graph_mut(graph) {
             // A new graph has no colors chosen by the user, so spread the palette over all plots.
@@ -902,19 +1639,21 @@ impl Project {
         for c in categories.iter().chain([&value]) {
             self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
         }
-        if self.numeric(value).is_none() {
+        // A value column of text counts the rows (nested frequencies, T392); it must then be a category.
+        let counted = self.numeric(value).is_none();
+        if counted && !categories.contains(&value) {
             return Err(ProjectError::TreemapNeedsValue);
         }
         let mut cats: Vec<ColumnId> = Vec::new();
         for c in categories {
-            if *c != value && !cats.contains(c) {
+            if (counted || *c != value) && !cats.contains(c) {
                 cats.push(*c);
             }
         }
         if cats.is_empty() {
             return Err(ProjectError::TreemapNeedsCategory);
         }
-        let long_name = self.locate(value).map(|(b, _, _)| b.long_name.clone());
+        let long_name = self.locate(value).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(Template::Treemap);
         self.add_plot(graph, 0, value)?;
         if let Some(g) = self.graph_mut(graph) {
@@ -931,25 +1670,486 @@ impl Project {
         Ok(graph)
     }
 
+    /// Creates an interval plot ([`Template::IntervalPlot`], T83): one plot per numeric column in `ys`, each the
+    /// mean of its column at the next position 1, 2, ... with a 95 % confidence interval as error bar.
+    pub fn plot_interval(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        for y in ys {
+            self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
+        }
+        if ys.is_empty() || ys.iter().any(|y| self.numeric(*y).is_none()) {
+            return Err(ProjectError::IntervalNeedsData);
+        }
+        let long_name = self.locate(ys[0]).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::IntervalPlot);
+        for y in ys {
+            if let Err(e) = self.add_plot(graph, 0, *y) {
+                let _ = self.remove_window(graph);
+                return Err(e);
+            }
+            if let Some(p) = self.graph_mut(graph).and_then(|g| g.layers[0].plots.last_mut()) {
+                p.x = None;
+                p.y_error = None;
+                p.x_error = None;
+                p.stat = Some(StatPlot::Interval { error: IntervalError::Ci, level: 95.0 });
+            }
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            g.layers[0].apply_palette();
+            // Origin 2016's Y title (measured, T316).
+            g.layers[0].y_axis.title = Some("Range".to_string());
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// Creates Plot > Statistics > Histogram + Probabilities ([`Template::HistogramProbabilities`], T85) of
+    /// column `y`: its histogram in layer 1 (Y titled "Counts", as Origin), and in a right-Y layer linked to
+    /// it, fixed to 0 - 100, the cumulative percent of the same bins as a blue step line.
+    pub fn plot_histogram_probabilities(&mut self, y: ColumnId) -> Result<WindowId, ProjectError> {
+        if self.numeric(y).is_none() {
+            return Err(ProjectError::HistogramProbabilitiesNeedsColumn);
+        }
+        let long_name = self.locate(y).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::HistogramProbabilities);
+        let right = self.add_right_y_layer(graph, 0)?;
+        for layer in [0, right] {
+            if let Err(e) = self.add_plot(graph, layer, y) {
+                let _ = self.remove_window(graph);
+                return Err(e);
+            }
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            g.layers[0].apply_palette();
+            g.layers[0].y_axis.title = Some("Counts".to_string());
+            let l = &mut g.layers[right];
+            let cumulative_label = "Cumulative Percent";
+            if let Some(p) = l.plots.last_mut() {
+                p.x = None;
+                p.y_error = None;
+                p.x_error = None;
+                p.kind = crate::graph::PlotKind::Line;
+                p.stat = Some(StatPlot::HistogramCumulative);
+                p.label = Some(cumulative_label.to_string());
+                p.auto_color = false;
+                p.line.color = crate::color::Color::rgb(0, 0, 255);
+                p.line.connect = crate::graph::Connect::StepVertical;
+            }
+            l.y_axis.title = Some(cumulative_label.to_string());
+            l.y_axis.min = Some(0.0);
+            l.y_axis.max = Some(100.0);
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// Creates a Pareto chart ([`Template::Pareto`], T83) of the cells of column `y` (text or numbers): columns of
+    /// the count of each distinct value, most frequent first, in the left layer, and the cumulative percent as a
+    /// line with symbols in a right-axis layer. As Origin 2016 draws it (measured, T316): red bars with a black
+    /// outline under "Count" from 0 to 1.1 times the total; the cumulative percent a blue line with blue squares
+    /// at the bar centres, each labelled with its value, on a right axis "Cumulative Frequency" from 0 to 110
+    /// with a tick every 20 labelled in percent, so that 100 % stands level with the total count; no X title.
+    pub fn plot_pareto(&mut self, y: ColumnId) -> Result<WindowId, ProjectError> {
+        let column = self.column(y).ok_or(ProjectError::NoSuchColumn(y))?;
+        if crate::indexed::levels(column).is_empty() {
+            return Err(ProjectError::ParetoNeedsColumn);
+        }
+        let total: usize = crate::indexed::counts_descending(column).iter().map(|(_, n)| *n).sum();
+        let long_name = self.locate(y).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::Pareto);
+        let right = self.add_right_y_layer(graph, 0)?;
+        for layer in [0, right] {
+            if let Err(e) = self.add_plot(graph, layer, y) {
+                let _ = self.remove_window(graph);
+                return Err(e);
+            }
+            if let Some(g) = self.graph_mut(graph) {
+                let l = &mut g.layers[layer];
+                if let Some(p) = l.plots.last_mut() {
+                    p.x = None;
+                    p.y_error = None;
+                    p.x_error = None;
+                    p.stat = Some(if layer == 0 { StatPlot::Pareto } else { StatPlot::ParetoCumulative });
+                    p.label = Some(if layer == 0 { "Count" } else { "Cumulative Frequency" }.to_string());
+                    if layer != 0 {
+                        p.kind = crate::graph::PlotKind::LineSymbol;
+                    }
+                }
+                l.y_axis.title = Some(if layer == 0 { "Count" } else { "Cumulative Frequency" }.to_string());
+                l.y_axis.min = Some(0.0);
+                if layer == 0 {
+                    l.y_axis.max = Some(1.1 * total as f64);
+                    l.x_axis.show_title = false;
+                } else {
+                    l.y_axis.max = Some(110.0);
+                    l.y_axis.major_step = Some(20.0);
+                    l.y_axis.tick_suffix = "%".to_string();
+                }
+            }
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            style_pareto(g, right);
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// Plot > Statistics > Pareto with a category column and a count column selected (Origin 2016's Pareto Chart -
+    /// Binned Data, measured by T319): the categories sorted by count, most first (equal counts in their order in
+    /// the sheet), written to a new sheet "ParetoBinN" of the categories' book with the columns Data, Count and
+    /// Cumulative Frequency (their comments the category column's name), and drawn from it as the raw-data Pareto
+    /// chart is. Rows without a category or a count are left out (Sheaf's choice).
+    pub fn plot_pareto_binned(&mut self, data: ColumnId, counts: ColumnId) -> Result<WindowId, ProjectError> {
+        let dcol = self.column(data).ok_or(ProjectError::NoSuchColumn(data))?;
+        let values = self.numeric(counts).ok_or(ProjectError::ParetoNeedsColumn)?.to_vec();
+        let source = dcol.display_name().to_string();
+        let mut rows: Vec<(String, f64)> = (0..dcol.data.len().min(values.len()))
+            .filter_map(|r| {
+                let v = values[r];
+                crate::indexed::level_text(dcol, r).filter(|_| v.is_finite()).map(|t| (t, v))
+            })
+            .collect();
+        if rows.is_empty() {
+            return Err(ProjectError::ParetoNeedsColumn);
+        }
+        rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let total: f64 = rows.iter().map(|r| r.1).sum();
+        let mut running = 0.0;
+        let cumulative: Vec<f64> = rows
+            .iter()
+            .map(|r| {
+                running += r.1;
+                100.0 * running / total
+            })
+            .collect();
+        let (book, long_name) =
+            self.locate(data).map(|(b, _, _)| (b.id, b.title_for_graph())).ok_or(ProjectError::NoSuchColumn(data))?;
+        let wb = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let name = (1..)
+            .map(|k| format!("ParetoBin{k}"))
+            .find(|n| !wb.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("unbounded");
+        wb.sheets.push(crate::worksheet::Worksheet::new(&name));
+        let sheet = wb.sheets.len() - 1;
+        let labels: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
+        let x = self.add_column(book, sheet, Designation::X, ColumnData::text(labels))?;
+        let y =
+            self.add_column(book, sheet, Designation::Y, ColumnData::numeric(rows.iter().map(|r| r.1).collect()))?;
+        let cum = self.add_column(book, sheet, Designation::Y, ColumnData::numeric(cumulative))?;
+        for (id, long) in [(x, "Data"), (y, "Count"), (cum, "Cumulative Frequency")] {
+            if let Some(c) = self.column_mut(id) {
+                c.long_name = long.to_string();
+                c.comments = source.clone();
+            }
+        }
+        let graph = self.add_graph(Template::Pareto);
+        let right = self.add_right_y_layer(graph, 0)?;
+        self.add_plot_xy(graph, 0, Some(x), y, None)?;
+        self.add_plot_xy(graph, right, Some(x), cum, None)?;
+        if let Some(g) = self.graph_mut(graph) {
+            for (layer, title) in [(0, "Count"), (right, "Cumulative Frequency")] {
+                let l = &mut g.layers[layer];
+                if let Some(p) = l.plots.last_mut() {
+                    p.kind =
+                        if layer == 0 { crate::graph::PlotKind::Column } else { crate::graph::PlotKind::LineSymbol };
+                    p.label = Some(title.to_string());
+                }
+                l.y_axis.title = Some(title.to_string());
+                l.y_axis.min = Some(0.0);
+                if layer == 0 {
+                    l.y_axis.max = Some(1.1 * total);
+                    l.x_axis.show_title = false;
+                } else {
+                    l.y_axis.max = Some(110.0);
+                    l.y_axis.major_step = Some(20.0);
+                    l.y_axis.tick_suffix = "%".to_string();
+                }
+            }
+            style_pareto(g, right);
+            g.long_name = long_name;
+        }
+        Ok(graph)
+    }
+
+    /// Creates a grouped column plot ([`Template::GroupedColumns`]) or grouped box chart ([`Template::GroupedBox`])
+    /// of indexed data (T76): the rows of the numeric column `y` are split by the levels of one or two `groups`
+    /// columns. One group column gives one plot; with two, there is one plot per sorted level of the second, named
+    /// after the level, so the legend lists the subgroups and the first column's levels are on the X axis.
+    pub fn plot_indexed(
+        &mut self,
+        template: Template,
+        groups: &[ColumnId],
+        y: ColumnId,
+    ) -> Result<WindowId, ProjectError> {
+        for c in groups.iter().chain([&y]) {
+            self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
+        }
+        if self.numeric(y).is_none() {
+            return Err(ProjectError::IndexedNeedsData);
+        }
+        let mut cols: Vec<ColumnId> = Vec::new();
+        for c in groups {
+            if *c != y && !cols.contains(c) {
+                cols.push(*c);
+            }
+        }
+        match cols.len() {
+            0 => return Err(ProjectError::IndexedNeedsGroup),
+            1 | 2 => {}
+            n => return Err(ProjectError::IndexedTooManyGroups(n)),
+        }
+        // One plot for the whole data, or one per level of the second group column.
+        let subsets: Vec<Option<(ColumnId, String)>> = match cols.get(1) {
+            None => vec![None],
+            Some(second) => {
+                let levels = self.column(*second).map(crate::indexed::levels).unwrap_or_default();
+                levels.into_iter().map(|l| Some((*second, l))).collect()
+            }
+        };
+        if subsets.is_empty()
+            || cols.first().and_then(|c| self.column(*c)).is_none_or(|c| crate::indexed::levels(c).is_empty())
+        {
+            return Err(ProjectError::IndexedNeedsGroup);
+        }
+        let long_name = self.locate(y).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(template);
+        for subset in subsets {
+            if let Err(e) = self.add_plot(graph, 0, y) {
+                let _ = self.remove_window(graph);
+                return Err(e);
+            }
+            if let Some(p) = self.graph_mut(graph).and_then(|g| g.layers[0].plots.last_mut()) {
+                // The categories are the group levels, not an X column; error columns do not apply.
+                p.x = None;
+                p.y_error = None;
+                p.x_error = None;
+                p.label = subset.as_ref().map(|(_, l)| l.clone());
+                p.indexed = Some(Indexed { group: cols[0], subset, error: IndexedError::None });
+            }
+        }
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(l) = g.layers.first_mut() {
+                l.apply_palette();
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
     /// Creates a sunburst plot of `value` (a numeric column; the angles) with a ring per `categories` column (the
     /// first innermost) and returns its id. One plot, the value column's; the categories live in its style.
+    /// A Sankey diagram (T379): the flows of `value` from the nodes named in `source` to those named in `target`.
+    pub fn plot_sankey(
+        &mut self,
+        source: ColumnId,
+        target: ColumnId,
+        value: ColumnId,
+    ) -> Result<WindowId, ProjectError> {
+        for c in [source, target, value] {
+            self.column(c).ok_or(ProjectError::NoSuchColumn(c))?;
+        }
+        if self.numeric(value).is_none() || source == target {
+            return Err(ProjectError::SankeyColumns);
+        }
+        let long_name = self.locate(value).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::Sankey);
+        self.add_plot(graph, 0, value)?;
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(l) = g.layers.first_mut() {
+                for p in &mut l.plots {
+                    p.sankey.source = Some(source);
+                    p.sankey.target = Some(target);
+                }
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// An alluvial diagram (T381): the rows flow through their cells of `stages`, left to right, weighted by
+    /// `value` or, without one, counted (the plot's Y column is then the first stage, which is not numeric).
+    pub fn plot_alluvial(&mut self, stages: &[ColumnId], value: Option<ColumnId>) -> Result<WindowId, ProjectError> {
+        for c in stages.iter().chain(value.as_ref()) {
+            self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
+        }
+        if stages.len() < 2 {
+            return Err(ProjectError::AlluvialColumns);
+        }
+        let y = value.unwrap_or(stages[0]);
+        let long_name = self.locate(y).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::Alluvial);
+        self.add_plot(graph, 0, y)?;
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(l) = g.layers.first_mut() {
+                for p in &mut l.plots {
+                    p.sankey.stages = stages.to_vec();
+                }
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// A network plot (T383): an edge per row between the nodes named in `source` and `target`, weighted by
+    /// `weight` or, without one, counted (the plot's Y column is then `source`, which is not numeric).
+    pub fn plot_network(
+        &mut self,
+        source: ColumnId,
+        target: ColumnId,
+        weight: Option<ColumnId>,
+    ) -> Result<WindowId, ProjectError> {
+        self.plot_links(Template::Network, source, target, weight)
+    }
+
+    /// A chord diagram (T402): a flow per row from the node named in `source` to the one in `target`, weighted by
+    /// `weight` or, without one, counted (the plot's Y column is then `source`, which is not numeric).
+    pub fn plot_chord(
+        &mut self,
+        source: ColumnId,
+        target: ColumnId,
+        weight: Option<ColumnId>,
+    ) -> Result<WindowId, ProjectError> {
+        self.plot_links(Template::Chord, source, target, weight)
+    }
+
+    /// A chord diagram from a flow matrix (T506): row `r` of `labels` names a source, each column of `flows` a target
+    /// (its long name, else its short name), and the cell the flow from that source to that target; a missing, zero
+    /// or negative cell is no flow. The flows are written to a new sheet `ChordFlows` of the book (Source, Target,
+    /// Weight), which the diagram plots.
+    pub fn plot_chord_matrix(&mut self, labels: ColumnId, flows: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        let (book, lab) = {
+            let (b, _, c) = self.locate(labels).ok_or(ProjectError::NoSuchColumn(labels))?;
+            let lab: Vec<String> = (0..c.len()).map(|r| c.cell_text(r).trim().to_string()).collect();
+            (b.id, lab)
+        };
+        if flows.len() < 2 {
+            return Err(ProjectError::ChordMatrixColumns);
+        }
+        let (mut sources, mut targets, mut weights) = (Vec::new(), Vec::new(), Vec::new());
+        for f in flows {
+            let c = self.column(*f).ok_or(ProjectError::NoSuchColumn(*f))?;
+            let name = c.display_name().to_string();
+            let v = self.numeric(*f).ok_or(ProjectError::ChordMatrixColumns)?.to_vec();
+            for (r, w) in v.iter().enumerate() {
+                let Some(from) = lab.get(r).filter(|s| !s.is_empty()) else { continue };
+                if w.is_finite() && *w > 0.0 {
+                    sources.push(from.clone());
+                    targets.push(name.clone());
+                    weights.push(*w);
+                }
+            }
+        }
+        if weights.is_empty() {
+            return Err(ProjectError::ChordMatrixColumns);
+        }
+        let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let name = crate::analysis::free_sheet_name(&b.sheets, "ChordFlows");
+        b.sheets.push(crate::worksheet::Worksheet::new(&name));
+        let sheet = b.sheets.len() - 1;
+        let s = self.add_column(book, sheet, Designation::Y, ColumnData::text(sources))?;
+        let t = self.add_column(book, sheet, Designation::Y, ColumnData::text(targets))?;
+        let w = self.add_column(book, sheet, Designation::Y, ColumnData::numeric(weights))?;
+        for (id, long) in [(s, "Source"), (t, "Target"), (w, "Weight")] {
+            if let Some(c) = self.column_mut(id) {
+                c.long_name = long.to_string();
+            }
+        }
+        self.plot_chord(s, t, Some(w))
+    }
+
+    /// An UpSet plot (T403) of the set columns `sets` (two or more): a row is in a set when its cell holds a
+    /// number other than 0 or text other than empty, 0, false or no. The plot's Y column is the first set.
+    pub fn plot_upset(&mut self, sets: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        for c in sets {
+            self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
+        }
+        let mut unique: Vec<ColumnId> = Vec::new();
+        for c in sets {
+            if !unique.contains(c) {
+                unique.push(*c);
+            }
+        }
+        if unique.len() < 2 {
+            return Err(ProjectError::UpSetColumns);
+        }
+        let long_name = self.locate(unique[0]).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(Template::UpSet);
+        self.add_plot(graph, 0, unique[0])?;
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(l) = g.layers.first_mut() {
+                for p in &mut l.plots {
+                    p.sankey.stages = unique.clone();
+                }
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// A network plot or a chord diagram of the rows of `source` and `target`.
+    fn plot_links(
+        &mut self,
+        template: Template,
+        source: ColumnId,
+        target: ColumnId,
+        weight: Option<ColumnId>,
+    ) -> Result<WindowId, ProjectError> {
+        for c in [source, target].iter().chain(weight.as_ref()) {
+            self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
+        }
+        if source == target {
+            return Err(ProjectError::NetworkColumns);
+        }
+        let y = weight.unwrap_or(source);
+        let long_name = self.locate(y).map(|(b, _, _)| b.title_for_graph());
+        let graph = self.add_graph(template);
+        self.add_plot(graph, 0, y)?;
+        if let Some(g) = self.graph_mut(graph) {
+            if let Some(l) = g.layers.first_mut() {
+                for p in &mut l.plots {
+                    p.sankey.source = Some(source);
+                    p.sankey.target = Some(target);
+                }
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
     pub fn plot_sunburst(&mut self, categories: &[ColumnId], value: ColumnId) -> Result<WindowId, ProjectError> {
         for c in categories.iter().chain([&value]) {
             self.column(*c).ok_or(ProjectError::NoSuchColumn(*c))?;
         }
-        if self.numeric(value).is_none() {
+        // A value column of text counts the rows (nested frequencies, T392); it must then be a category.
+        let counted = self.numeric(value).is_none();
+        if counted && !categories.contains(&value) {
             return Err(ProjectError::SunburstNeedsValue);
         }
         let mut cats: Vec<ColumnId> = Vec::new();
         for c in categories {
-            if *c != value && !cats.contains(c) {
+            if (counted || *c != value) && !cats.contains(c) {
                 cats.push(*c);
             }
         }
         if cats.is_empty() {
             return Err(ProjectError::SunburstNeedsCategory);
         }
-        let long_name = self.locate(value).map(|(b, _, _)| b.long_name.clone());
+        let long_name = self.locate(value).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(Template::Sunburst);
         self.add_plot(graph, 0, value)?;
         if let Some(g) = self.graph_mut(graph) {
@@ -997,7 +2197,7 @@ impl Project {
             Template::Parallel | Template::ParallelIndex => {}
             _ => return self.plot_columns(template, axes),
         }
-        let long_name = axes.first().and_then(|y| self.locate(*y)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = axes.first().and_then(|y| self.locate(*y)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(template);
         for y in axes {
             self.add_plot(graph, 0, *y)?;
@@ -1051,6 +2251,9 @@ impl Project {
         left: &[ColumnId],
         right: &[ColumnId],
     ) -> Result<WindowId, ProjectError> {
+        if template.multi_y().is_some() {
+            return Err(ProjectError::MultiYNoRightAxis(template.name()));
+        }
         if template == Template::Lollipop {
             return Err(ProjectError::LollipopNoRightAxis);
         }
@@ -1072,11 +2275,32 @@ impl Project {
         if template == Template::Sunburst {
             return Err(ProjectError::SunburstNoRightAxis);
         }
+        if template == Template::Fishbone {
+            return Err(ProjectError::FishboneColumns);
+        }
+        if matches!(
+            template,
+            Template::Sankey | Template::Alluvial | Template::Network | Template::Chord | Template::UpSet
+        ) {
+            return Err(ProjectError::SankeyColumns);
+        }
+        if matches!(template, Template::GroupedColumns | Template::GroupedBox) {
+            return Err(ProjectError::IndexedNoRightAxis);
+        }
+        if template == Template::IntervalPlot {
+            return Err(ProjectError::IntervalNoRightAxis);
+        }
+        if template == Template::Pareto {
+            return Err(ProjectError::ParetoNoRightAxis);
+        }
+        if template == Template::StackedHistograms {
+            return Err(ProjectError::StackedHistogramsNoRightAxis);
+        }
         for y in left.iter().chain(right) {
             self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
         }
         let first = left.first().or(right.first());
-        let long_name = first.and_then(|y| self.locate(*y)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = first.and_then(|y| self.locate(*y)).map(|(b, _, _)| b.title_for_graph());
         let graph = self.add_graph(template);
         let right_layer = self.add_right_y_layer(graph, 0)?;
         for y in left {
@@ -1094,6 +2318,58 @@ impl Project {
             }
         }
         Ok(graph)
+    }
+
+    /// Creates one of the 3Ys / 4Ys graphs (graphing spec 21.5): Y column *i* (from 0) goes into layer
+    /// *i* mod the number of layers, so that with fewer columns than layers the last layers stay empty,
+    /// as in Origin. At least one column is needed.
+    pub fn plot_multi_y_template(&mut self, kind: MultiYKind, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        if ys.is_empty() {
+            return Err(MultiYError::NoColumns.into());
+        }
+        let n = kind.layers();
+        let assignment: Vec<usize> = (0..ys.len()).map(|i| i % n).collect();
+        let id = self.plot_multi_y_plan(&kind.plan(), Template::Line, ys, &assignment)?;
+        kind.apply_legend_defaults(self.graph_mut(id).expect("new multi-Y graph"));
+        Ok(id)
+    }
+
+    /// Creates a graph from Plot > Multi-Y > Multiple Y Axes... : the columns in order fill the layers with
+    /// the numbers of plots of `options` (one each when none are given).
+    pub fn plot_multi_y(&mut self, options: &MultiYOptions, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        let per_layer = options.plots_per_layer(ys.len())?;
+        let plan = options.plan(per_layer.len())?;
+        let assignment: Vec<usize> =
+            per_layer.iter().enumerate().flat_map(|(l, &k)| std::iter::repeat_n(l, k)).collect();
+        self.plot_multi_y_plan(&plan, options.plot_type.template(), ys, &assignment)
+    }
+
+    fn plot_multi_y_plan(
+        &mut self,
+        plan: &MultiYPlan,
+        base: Template,
+        ys: &[ColumnId],
+        assignment: &[usize],
+    ) -> Result<WindowId, ProjectError> {
+        for y in ys {
+            self.column(*y).ok_or(ProjectError::NoSuchColumn(*y))?;
+        }
+        let long_name = ys.first().and_then(|y| self.locate(*y)).map(|(b, _, _)| b.long_name.clone());
+        let id = WindowId(self.fresh_id());
+        let name = self.unique_name("Graph");
+        self.windows.push(Window::Graph(plan.graph(base, id, &name)));
+        for (y, &layer) in ys.iter().zip(assignment) {
+            self.add_plot(id, layer, *y)?;
+        }
+        if let Some(g) = self.graph_mut(id) {
+            for l in &mut g.layers {
+                l.apply_palette();
+            }
+            if let Some(name) = long_name {
+                g.long_name = name;
+            }
+        }
+        Ok(id)
     }
 
     /// Gives layer `parent` of a graph a right Y axis and returns the index of the layer that
@@ -1137,7 +2413,7 @@ impl Project {
         let base = g.layers[0].clone();
         let count = groups.len().min(cells);
         let first = groups.iter().flatten().next();
-        let long_name = first.and_then(|y| self.locate(*y)).map(|(b, _, _)| b.long_name.clone());
+        let long_name = first.and_then(|y| self.locate(*y)).map(|(b, _, _)| b.title_for_graph());
         let (w, h) = (g.page.width_pt, g.page.height_pt);
         match layout.page {
             PanelPage::Keep => {}
@@ -1167,6 +2443,46 @@ impl Project {
             }
             if let Some(name) = long_name {
                 g.long_name = name;
+            }
+        }
+        Ok(graph)
+    }
+
+    /// Stacked Histograms (graphing spec 13.16): one histogram panel for each Y column that holds numbers, from the
+    /// top in the order of `ys`, linked to share one X scale, and drawn with the same bins in every panel: the
+    /// bins the usual rule gives for all the values together (Sheaf's choice, not measured in Origin). Each
+    /// panel has its own count axis. Columns without numbers are left out; with none left it is an error.
+    pub fn plot_stacked_histograms(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        use crate::graph::HistogramStyle;
+        use crate::panels::{PanelLayout, PanelOrder};
+        let columns: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_some()).collect();
+        // The bins cover the values each panel's histogram uses: the rows that show (passing the sheet's filter,
+        // and not masked while Hide Masked Points is on).
+        let all: Vec<f64> = columns.iter().flat_map(|y| self.shown_values(*y)).filter(|v| v.is_finite()).collect();
+        let opts = sheaf_calc::freq::FreqOptions {
+            min: None,
+            max: None,
+            size: sheaf_calc::freq::BinSize::Auto,
+            below: false,
+            above: false,
+        };
+        let freq = sheaf_calc::freq::freq_counts(&all, &opts).ok_or(ProjectError::StackedHistogramsNeedNumbers)?;
+        let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
+        let style = HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) };
+        let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
+        let mut layout = PanelLayout::stack(groups.len());
+        layout.order = PanelOrder::TopDown;
+        let graph = self.plot_panels(Template::StackedHistograms, &groups, &layout)?;
+        if let Some(g) = self.graph_mut(graph) {
+            for (k, layer) in g.layers.iter_mut().enumerate() {
+                if !layer.palette.colors.is_empty() {
+                    let n = layer.palette.colors.len();
+                    layer.palette.colors.rotate_left(k % n);
+                    layer.apply_palette();
+                }
+                for plot in &mut layer.plots {
+                    plot.hist = style;
+                }
             }
         }
         Ok(graph)
@@ -1235,6 +2551,12 @@ impl Graph {
             let settings = g.layers[from].plot_offsets.remove(i);
             *g.layers[to].plot_offset_mut(column) = settings;
         }
+        // Its slope annotations go with it, unless another plot left behind is also theirs.
+        let (stay, go): (Vec<_>, Vec<_>) = std::mem::take(&mut g.layers[from].slopes)
+            .into_iter()
+            .partition(|s| !s.matches(&plot) || g.layers[from].plots.iter().any(|p| s.matches(p)));
+        g.layers[from].slopes = stay;
+        g.layers[to].slopes.extend(go);
         g.layers[to].plots.push(plot);
         g.layers[from].recolor_automatic();
         g.layers[to].recolor_automatic();
@@ -1261,9 +2583,128 @@ impl Graph {
     }
 }
 
+/// Origin 2016's Pareto colours (measured, T316): red bars with a black outline; the cumulative percent a thin
+/// blue line with blue squares, each labelled above.
+fn style_pareto(g: &mut crate::graph::Graph, right: usize) {
+    use crate::color::Color;
+    for layer in [0, right] {
+        g.layers[layer].apply_palette();
+    }
+    if let Some(p) = g.layers[0].plots.last_mut() {
+        p.auto_color = false;
+        p.symbol.color = Color::rgb(255, 0, 0);
+        p.line.color = Color::BLACK;
+    }
+    if let Some(p) = g.layers[right].plots.last_mut() {
+        let blue = Color::rgb(0, 0, 255);
+        p.auto_color = false;
+        p.line.color = blue;
+        p.line.width_pt = 0.5;
+        p.symbol.color = blue;
+        p.symbol.shape = crate::graph::SymbolShape::Square;
+        p.symbol.filled = true;
+        p.decor.labels.enable = true;
+        p.decor.labels.position = crate::graph::LabelPosition::Above;
+    }
+}
+
+/// The columns of `sheet` that hold membership flags (T403): numeric, with at least one value, every value 0 or 1
+/// (missing cells allowed).
+pub fn flag_columns(sheet: &Worksheet) -> Vec<ColumnId> {
+    sheet
+        .columns
+        .iter()
+        .filter(|c| {
+            c.numeric().is_some_and(|v| {
+                v.iter().any(|x| !x.is_nan()) && v.iter().all(|x| x.is_nan() || *x == 0.0 || *x == 1.0)
+            })
+        })
+        .map(|c| c.id)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_chord_diagram_from_a_flow_matrix() {
+        // T506: rows are sources (A, B), columns targets (X, Y); empty, zero and negative cells are no flow.
+        use crate::column::{ColumnData, Designation};
+        let mut p = super::Project::new();
+        let b = p.add_workbook("flows");
+        let lab = p.add_column(b, 0, Designation::Label, ColumnData::text(vec!["A".into(), "B".into()])).unwrap();
+        let x = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![3.0, 0.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        p.column_mut(x).unwrap().long_name = "X".into();
+        p.column_mut(y).unwrap().long_name = "Y".into();
+        let g = p.plot_chord_matrix(lab, &[x, y]).unwrap();
+        let book = p.workbook(b).unwrap();
+        let flows = book.sheets.last().unwrap();
+        assert!(flows.name.starts_with("ChordFlows"), "{}", flows.name);
+        let text = |k: usize| flows.columns[k].text().unwrap().to_vec();
+        assert_eq!(text(0), ["A", "A", "B"]);
+        assert_eq!(text(1), ["X", "Y", "Y"]);
+        assert_eq!(flows.columns[2].numeric().unwrap(), &[3.0, 1.0, 2.0]);
+        let plot = &p.graph(g).unwrap().layers[0].plots[0];
+        assert_eq!(plot.y, flows.columns[2].id);
+        assert!(p.plot_chord_matrix(lab, &[x]).is_err(), "one target column is no matrix");
+    }
+
+    #[test]
+    fn the_sheet_of_one_name_becomes_active_in_every_book_that_has_it() {
+        // T277: by name, in any case; a book without the sheet keeps its active sheet.
+        use crate::Worksheet;
+        let mut p = super::Project::new();
+        let books: Vec<_> = (0..3).map(|i| p.add_workbook(&format!("Book{i}"))).collect();
+        for (k, &b) in books.iter().enumerate() {
+            let wb = p.workbook_mut(b).unwrap();
+            wb.sheets.push(Worksheet::new(if k == 1 { "results" } else { "Results" }));
+            if k == 2 {
+                wb.sheets[1].name = "Other".into();
+            }
+        }
+        let changed = p.activate_sheet_named(&books, "Results");
+        assert_eq!(changed, [books[0], books[1]]);
+        let active: Vec<usize> = books.iter().map(|b| p.workbook(*b).unwrap().active_sheet).collect();
+        assert_eq!(active, [1, 1, 0]);
+        assert!(p.activate_sheet_named(&books, "Results").is_empty(), "already active");
+    }
+
     use super::*;
+
+    #[test]
+    fn window_comments_are_kept_per_window_and_go_with_the_window() {
+        // T249: Window Properties' Comments.
+        let mut p = Project::new();
+        let a = p.add_workbook("A");
+        let b = p.add_workbook("B");
+        assert_eq!(p.window_comments(a), "");
+        assert!(p.set_window_comments(a, "run of 3 May\nsecond line"));
+        assert!(!p.set_window_comments(a, "run of 3 May\nsecond line"), "no change");
+        assert!(!p.set_window_comments(WindowId(999), "x"), "an unknown window is left alone");
+        assert!(p.set_window_comments(b, "B notes"));
+        assert_eq!(p.window_comments(a), "run of 3 May\nsecond line");
+        let json = serde_json::to_string(&p).unwrap();
+        let back: Project = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.window_comments(b), "B notes");
+        assert!(p.set_window_comments(a, ""));
+        assert_eq!(p.window_comments.len(), 1, "empty text removes the entry");
+        p.remove_window(b);
+        assert!(p.window_comments.is_empty(), "the comments go with the window");
+    }
+
+    #[test]
+    fn favorites_hold_shortcuts_once_and_lose_deleted_windows() {
+        let mut p = Project::new();
+        let a = p.add_workbook("");
+        let b = p.add_workbook("");
+        assert!(p.add_favorite(b) && p.add_favorite(a));
+        assert!(!p.add_favorite(a), "once");
+        assert!(!p.add_favorite(WindowId(999)), "no such window");
+        assert_eq!(p.favorites, [b, a]);
+        p.remove_window(b);
+        assert_eq!(p.favorites, [a]);
+        assert!(p.remove_favorite(a) && !p.remove_favorite(a));
+    }
 
     fn sample() -> (Project, WindowId, ColumnId, ColumnId) {
         let mut p = Project::new();
@@ -1422,6 +2863,12 @@ mod tests {
         assert_eq!(clean_window_name("123"), "A123");
         assert_eq!(clean_window_name("12345678901234"), "A123456789012");
         assert_eq!(clean_window_name("___"), "A");
+        // A file's name as a window name: cleaned, then numbered when taken (Origin's gray, gray1).
+        let mut p = Project::new();
+        assert_eq!(p.unique_name_from("my photo"), "myphoto");
+        let a = p.add_workbook("");
+        p.rename_window(a, "myphoto").unwrap();
+        assert_eq!(p.unique_name_from("my photo"), "myphoto1");
         let mut p = Project::new();
         let a = p.add_workbook("Data");
         let b = p.add_workbook("Other");
@@ -1513,6 +2960,66 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_plot_takes_its_slope_annotations_along() {
+        let (mut p, ys) = four_ys();
+        let g = p.plot_columns(Template::Line, &ys[..2]).unwrap();
+        let right = p.add_right_y_layer(g, 0).unwrap();
+        {
+            let l = &mut p.graph_mut(g).unwrap().layers[0];
+            let (a, b) = (l.plots[0].clone(), l.plots[1].clone());
+            l.slopes.push(crate::graph::SlopeAnnotation::for_plot(&a, 0, 2));
+            l.slopes.push(crate::graph::SlopeAnnotation::for_plot(&b, 1, 2));
+        }
+        p.move_plot_to_layer(g, 0, 0, right).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!(graph.layers[right].slopes.len(), 1);
+        assert_eq!(graph.layers[right].slopes[0].plot, ys[0]);
+        assert_eq!(graph.layers[0].slopes.len(), 1);
+        assert_eq!(graph.layers[0].slopes[0].plot, ys[1]);
+    }
+
+    #[test]
+    fn multi_y_templates_deal_the_columns_out_round_and_round() {
+        let (mut p, mut ys) = four_ys();
+        let book = p.workbooks().next().unwrap().id;
+        ys.push(p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![9.0; 3])).unwrap());
+        let g = p.plot_columns(Template::Multi3YYy, &ys).unwrap();
+        assert_eq!(p.graph(g).unwrap().layers.len(), 3);
+        assert_eq!(plot_ys(&p, g, 0), vec![ys[0], ys[3]]);
+        assert_eq!(plot_ys(&p, g, 1), vec![ys[1], ys[4]]);
+        assert_eq!(plot_ys(&p, g, 2), vec![ys[2]]);
+        // The first plot of a layer has the layer's template colour; the second the next one of its list.
+        let graph = p.graph(g).unwrap();
+        assert_eq!(graph.layers[1].plots[0].line.color, crate::Color::rgb(255, 0, 0));
+        assert_ne!(graph.layers[1].plots[1].line.color, crate::Color::rgb(255, 0, 0));
+        let g = p.plot_columns(Template::Multi4YyYy, &ys[..2]).unwrap();
+        let graph = p.graph(g).unwrap();
+        assert_eq!(graph.layers.len(), 4, "all layers are made whatever the number of columns");
+        assert!(graph.layers[2].plots.is_empty() && graph.layers[3].plots.is_empty());
+    }
+
+    #[test]
+    fn multi_y_needs_a_column_and_no_right_axis_split() {
+        let (mut p, ys) = four_ys();
+        assert_eq!(p.plot_columns(Template::Multi4YYyy, &[]), Err(MultiYError::NoColumns.into()));
+        assert_eq!(
+            p.plot_columns_double_y(Template::Multi3YYY, &ys[..1], &ys[1..2]),
+            Err(ProjectError::MultiYNoRightAxis("3ys-y-y-y"))
+        );
+    }
+
+    #[test]
+    fn multiple_y_axes_fills_the_layers_with_the_given_numbers() {
+        let (mut p, ys) = four_ys();
+        let o = MultiYOptions { per_layer: vec![2, 1, 1], ..MultiYOptions::default() };
+        let g = p.plot_multi_y(&o, &ys).unwrap();
+        assert_eq!(plot_ys(&p, g, 0), vec![ys[0], ys[1]]);
+        assert_eq!(plot_ys(&p, g, 2), vec![ys[3]]);
+        let bad = MultiYOptions { per_layer: vec![2, 1], ..MultiYOptions::default() };
+        assert_eq!(p.plot_multi_y(&bad, &ys), Err(MultiYError::PlotsPerLayer { sum: 3, columns: 4 }.into()));
+    }
+
+    #[test]
     fn moving_a_plot_recolors_both_layers() {
         let (mut p, ys) = four_ys();
         let g = p.plot_columns(Template::Line, &ys[..3]).unwrap();
@@ -1580,6 +3087,10 @@ mod tests {
         }
         let missing = ColumnId(999);
         assert_eq!(p.plot_columns_double_y(Template::Line, &[missing], &[]), Err(ProjectError::NoSuchColumn(missing)));
+        assert_eq!(
+            p.plot_columns_double_y(Template::StackedHistograms, &[missing], &[missing]),
+            Err(ProjectError::StackedHistogramsNoRightAxis)
+        );
     }
 
     /// A sheet with X and the Y columns B to G.
@@ -1763,6 +3274,56 @@ mod tests {
         assert!(fresh.0 > y.0, "new ids come after the appended ones");
     }
 
+    #[test]
+    fn append_windows_puts_the_windows_in_the_root_folder_without_a_new_folder() {
+        let mut here = Project::new();
+        here.add_workbook("");
+        let mut other = Project::new();
+        let ob = other.add_workbook("");
+        other.add_column(ob, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+        let (ids, dropped) = here.append_windows(other);
+        assert_eq!((ids.len(), dropped), (1, 0));
+        assert!(here.root.folders.is_empty());
+        assert_eq!(here.windows.len(), 2);
+        assert_ne!(here.windows[1].name(), here.windows[0].name(), "a clash is renamed");
+    }
+
+    #[test]
+    fn append_renames_the_books_that_formulas_of_the_appended_windows_read() {
+        let mut here = Project::new();
+        here.add_workbook("");
+        here.add_workbook("");
+        let mut other = Project::new();
+        let a = other.add_workbook("");
+        let b = other.add_workbook("");
+        other.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let ca = other.add_column(a, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0])).unwrap();
+        other.set_column_values(ca, "[Book2]Sheet1!col(A) * 10", None).unwrap();
+        let (ids, _) = here.append(other, "x");
+        let names: Vec<String> = ids.iter().map(|i| here.window(*i).unwrap().name().to_string()).collect();
+        assert_eq!(names, ["Book3", "Book4"]);
+        let formula = here
+            .windows
+            .iter()
+            .flat_map(|w| match w {
+                Window::Workbook(b) => {
+                    b.sheets.iter().flat_map(|s| s.columns.iter()).filter_map(|c| c.formula.clone()).collect()
+                }
+                Window::Graph(_) | Window::Notes(_) | Window::Matrix(_) | Window::Layout(_) => Vec::new(),
+            })
+            .next();
+        assert_eq!(formula.as_deref(), Some("[Book4]Sheet1!col(A) * 10"));
+    }
+
+    #[test]
+    fn replacing_book_names_in_one_pass_never_changes_a_name_twice() {
+        let renames = [("Book1".to_string(), "Book2".to_string()), ("Book2".to_string(), "Book3".to_string())];
+        assert_eq!(
+            replace_book_references("[book1]S!col(A) + [Book2]S!col(A) + [Other]S!col(A) + [x", &renames),
+            "[Book2]S!col(A) + [Book3]S!col(A) + [Other]S!col(A) + [x"
+        );
+    }
+
     fn book_with_rule(p: &mut Project) -> (WindowId, ColumnId) {
         let b = p.add_workbook("");
         let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
@@ -1818,6 +3379,33 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_window_and_append_remap_the_cell_formats() {
+        use crate::cellformat::{CellFormat, FormatTarget, LabelKind};
+        let bold = CellFormat { bold: Some(true), ..Default::default() };
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+        s.apply_cell_format(FormatTarget::cells(vec![c], 1, None), bold.clone());
+        s.apply_cell_format(FormatTarget::label_rows(vec![c], vec![LabelKind::Units]), bold.clone());
+        let copy = p.duplicate_window(b).unwrap();
+        let sheet = &p.workbook(copy).unwrap().sheets[0];
+        let col = sheet.columns[0].id;
+        assert_ne!(col, c);
+        assert!(sheet.cell_format_at(col, 1).bold && !sheet.cell_format_at(col, 0).bold);
+        assert!(sheet.format_index().resolve_label(sheet, col, &LabelKind::Units).bold);
+        assert!(p.workbook(b).unwrap().sheets[0].cell_format_at(c, 1).bold, "the original keeps its own ids");
+
+        let mut other = Project::new();
+        let ob = other.add_workbook("");
+        let oc = other.add_column(ob, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+        other.workbook_mut(ob).unwrap().sheets[0].apply_cell_format(FormatTarget::whole_columns(vec![oc]), bold);
+        let (new, _) = p.append(other, "f");
+        let sheet = &p.workbook(new[0]).unwrap().sheets[0];
+        assert!(sheet.cell_format_at(sheet.columns[0].id, 0).bold);
+    }
+
+    #[test]
     fn append_remaps_the_column_ids_inside_plot_styles() {
         use crate::graph::PlotKind;
         let mut here = Project::new();
@@ -1846,6 +3434,9 @@ mod tests {
             let l = &mut other.graph_mut(g).unwrap().layers[0];
             l.x_axis.rug.plot = Some(cols[0]);
             l.y_axis.rug_opposite.plot = Some(cols[0]);
+            let mut sl = crate::graph::SlopeAnnotation::new(cols[0], 0, 2);
+            sl.x = Some(cols[1]);
+            l.slopes.push(sl);
         }
         let (new, _) = here.append(other, "f");
         let graph = here.graph(new[1]).unwrap();
@@ -1861,5 +3452,7 @@ mod tests {
         assert_eq!(data(l.x_axis.rug.plot.unwrap()), want(0));
         assert_eq!(data(l.y_axis.rug_opposite.plot.unwrap()), want(0));
         assert_eq!(l.x_axis.rug_opposite.plot, None, "an unset rug choice stays unset");
+        assert_eq!(data(l.slopes[0].plot), want(0), "a slope annotation follows its plot's column");
+        assert_eq!(data(l.slopes[0].x.unwrap()), want(1), "and its plot's X column");
     }
 }

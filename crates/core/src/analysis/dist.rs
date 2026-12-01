@@ -40,6 +40,8 @@ pub(super) struct Look {
     pub y_min: Option<f64>,
     pub x_step: Option<f64>,
     pub y_step: Option<f64>,
+    /// Labeled X tick positions to use in place of the numeric ticks.
+    pub x_ticks: Vec<crate::graph::SpecialTick>,
     /// Draw the axes on all four sides (a closed box).
     pub box_frame: bool,
     /// The line and symbol colour of a plot, by index in `plots`.
@@ -50,6 +52,8 @@ pub(super) struct Look {
     pub symbols: Vec<(usize, crate::graph::SymbolShape, f64, Option<crate::color::Color>)>,
     /// Plots drawn with a dotted line, by index in `plots`.
     pub dotted: Vec<usize>,
+    /// Y error bars of a plot (index in `plots`) from a column of the result sheet (position) (T501).
+    pub y_errors: Vec<(usize, usize)>,
     /// The long name of the graph window (Origin: "Scree Plot", "Loading Plot", "Biplot", "Scores Plot").
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
@@ -65,6 +69,38 @@ pub(super) struct Overlay {
     pub color: crate::color::Color,
     /// Data labels of a plot (index in `plots`) from a column of the result sheet.
     pub labels: Vec<(usize, usize)>,
+}
+
+impl Output {
+    /// Moves the column positions of the graph plots by `by`, for a tool that writes `by` columns (the row labels
+    /// and the result table) in front of the columns its plots were counted in.
+    pub(super) fn shift_graphs(mut self, by: usize) -> Self {
+        for g in self.graph.iter_mut().chain(self.more_graphs.iter_mut()) {
+            for p in &mut g.plots {
+                p.x += by;
+                p.y += by;
+            }
+            for (_, c) in &mut g.look.y_errors {
+                *c += by;
+            }
+            for (_, c, _) in &mut g.look.labels {
+                *c += by;
+            }
+        }
+        self
+    }
+}
+
+/// The long names of the X and Y columns of the plots of a graph's first layer (tests of the tools that build
+/// their graphs from a result sheet).
+#[cfg(test)]
+pub(super) fn plot_columns(p: &Project, graph: WindowId) -> Vec<(String, String)> {
+    let name = |id: ColumnId| p.column(id).map(|c| c.long_name.clone()).unwrap_or_default();
+    p.graph(graph).expect("the graph exists").layers[0]
+        .plots
+        .iter()
+        .map(|pl| (pl.x.map(name).unwrap_or_default(), name(pl.y)))
+        .collect()
 }
 
 pub(super) struct GraphPlot {
@@ -248,11 +284,27 @@ pub struct ProbPlotSpec {
     pub family: Family,
     /// Make the graph (default); without it only the result sheet is made.
     pub graph: bool,
+    /// How the plotting positions are estimated (T151): Filliben's by default, as scipy; Origin's
+    /// `plot_prob` documents Blom's as its default.
+    pub scores: calc::PlotScores,
+    /// Probability plot: a confidence band of this level (0.95 for 95 %) round the fitted line, Origin
+    /// 2016's for every family (T151, measured by T308; `sheaf_calc::distfit::confidence_band`).
+    pub band: Option<f64>,
+    /// Q-Q plot: the ordered data on X and the quantiles on Y, as Origin's guide describes (T151);
+    /// scipy's order (quantiles on X) without it.
+    pub data_on_x: bool,
 }
 
 impl Default for ProbPlotSpec {
     fn default() -> Self {
-        ProbPlotSpec { kind: ProbPlotKind::Probability, family: Family::Normal, graph: true }
+        ProbPlotSpec {
+            kind: ProbPlotKind::Probability,
+            family: Family::Normal,
+            graph: true,
+            scores: calc::PlotScores::Filliben,
+            band: None,
+            data_on_x: false,
+        }
     }
 }
 
@@ -279,7 +331,7 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
         && (matches!(family, Family::Lognormal | Family::Weibull) || (family == Family::Exponential && all_positive));
     for inp in inputs {
         let bad = |e: calc::FitError| AnalysisError::BadOption(format!("{}: {e}", inp.name));
-        let pp = calc::probplot(family, inp.ys(), None).map_err(bad)?;
+        let pp = calc::probplot_with(family, inp.ys(), None, spec.scores).map_err(bad)?;
         let n = pp.ordered.len();
         let first = on_sheet.len();
         let u = &inp.units;
@@ -289,30 +341,42 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
         };
         match kind {
             ProbPlotKind::Probability => {
-                let fit = calc::dist_fit(family, inp.ys()).map_err(bad)?;
+                // Origin's estimates (T308): maximum likelihood, the normal SDs dividing by n - 1.
+                let params = calc::distfit::prob_plot_params(family, inp.ys()).map_err(bad)?;
                 let percent: Vec<f64> = pp.positions.iter().map(|p| p * 100.0).collect();
-                // The fitted distribution function over the range of the data, where its percent stays
-                // inside what the probability axes can show.
-                let (lo, hi) = (pp.ordered[0], pp.ordered[n - 1]);
+                // The fitted quantiles between Origin's reference-line ends: half the first point's
+                // percent and 100 minus that (measured). Origin joins the two ends with a straight line,
+                // which is the fit on the family's own axes; Sheaf samples the quantile between them so
+                // that a gamma fit, curved on a probability axis, is drawn as it is.
+                let p_lo = pp.positions[0] / 2.0;
+                let (z_lo, z_hi) = (
+                    calc::standard_quantile(Family::Normal, 1.0, p_lo),
+                    calc::standard_quantile(Family::Normal, 1.0, 1.0 - p_lo),
+                );
                 let (mut rx, mut ry) = (Vec::new(), Vec::new());
                 for i in 0..=100 {
-                    let t = f64::from(i) / 100.0;
-                    let x = if log_x && lo > 0.0 { lo * (hi / lo).powf(t) } else { lo + (hi - lo) * t };
-                    let p = calc::dist_cdf(family, &fit.params, x) * 100.0;
-                    if (0.01..=99.99).contains(&p) {
-                        rx.push(x);
-                        ry.push(p);
-                    }
+                    let z = z_lo + (z_hi - z_lo) * f64::from(i) / 100.0;
+                    let p = calc::dist_cdf(Family::Normal, &[0.0, 1.0], z).clamp(p_lo, 1.0 - p_lo);
+                    rx.push(calc::distfit::quantile(family, &params, p));
+                    ry.push(p * 100.0);
                 }
+                let band = match spec.band {
+                    Some(level) => {
+                        Some(calc::distfit::confidence_band(family, &params, inp.ys(), level).ok_or_else(|| {
+                            AnalysisError::BadOption(format!("{level} is not a confidence level between 0 and 1"))
+                        })?)
+                    }
+                    None => None,
+                };
                 on_sheet.push(with(number_column("Data (ordered)", u, Designation::X, pp.ordered.clone())));
                 on_sheet.push(with(number_column("Percent", "%", Designation::Y, percent)));
                 on_sheet.push(with(number_column("Fit X", u, Designation::X, rx)));
-                on_sheet.push(with(number_column("Fit percent", "%", Designation::Y, ry)));
+                on_sheet.push(with(number_column("Fit percent", "%", Designation::Y, ry.clone())));
                 let units = param_units(family, u);
-                let p2 = fit.params.get(1).copied().unwrap_or(f64::NAN);
+                let p2 = params.get(1).copied().unwrap_or(f64::NAN);
                 table.push_row(
                     inp.label.clone(),
-                    vec![n as f64, fit.params[0], p2, pp.r],
+                    vec![n as f64, params[0], p2, pp.r],
                     vec![String::new(), units[0].clone(), units[1].clone(), String::new()],
                 );
                 plots.push(GraphPlot {
@@ -329,29 +393,68 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
                     label: format!("{} fit of {}", family.name(), inp.name),
                     line_of: Some(plots.len() - 1),
                 });
+                if let Some((lower, upper)) = band {
+                    let points = plots.len() - 2;
+                    let level = spec.band.unwrap_or(0.95) * 100.0;
+                    for (name, x) in [("Lower", lower), ("Upper", upper)] {
+                        let at = on_sheet.len();
+                        on_sheet.push(with(number_column(&format!("{name} {} % X", num(level)), u, Designation::X, x)));
+                        on_sheet.push(with(number_column(
+                            &format!("{name} percent"),
+                            "%",
+                            Designation::Y,
+                            calc::distfit::BAND_PERCENTS.to_vec(),
+                        )));
+                        plots.push(GraphPlot {
+                            x: at,
+                            y: at + 1,
+                            kind: PlotKind::Line,
+                            label: format!("{name} {} % confidence of {}", num(level), inp.name),
+                            line_of: Some(points),
+                        });
+                    }
+                }
                 notes.push(format!(
                     "{}: {} probability plot of {n} values, fitted {}.",
                     inp.label,
                     family.name(),
-                    param_text(family, &fit.params)
+                    param_text(family, &params)
                 ));
             }
             ProbPlotKind::QQ => {
-                let (tmin, tmax) = (pp.theoretical[0], pp.theoretical[n - 1]);
-                on_sheet.push(with(number_column(
-                    &format!("{} quantile", family.name()),
-                    "",
-                    Designation::X,
-                    pp.theoretical.clone(),
-                )));
-                on_sheet.push(with(number_column("Data (ordered)", u, Designation::Y, pp.ordered.clone())));
-                on_sheet.push(with(number_column("Line X", "", Designation::X, vec![tmin, tmax])));
-                on_sheet.push(with(number_column(
-                    "Line Y",
-                    u,
-                    Designation::Y,
-                    vec![pp.slope * tmin + pp.intercept, pp.slope * tmax + pp.intercept],
-                )));
+                // Origin 2016's Q-Q plot (measured by T311): the expected values are the fitted
+                // quantiles at the scores, the reference line is y = x between rounded ends, and the
+                // band (when asked for) stands round that line on 51 even points.
+                let params = calc::distfit::prob_plot_params(family, inp.ys()).map_err(bad)?;
+                let expected: Vec<f64> = pp
+                    .positions
+                    .iter()
+                    .map(|&q| calc::distfit::quantile(family, &params, q))
+                    .map(|v| if v.is_finite() { v } else { f64::NAN })
+                    .collect();
+                let (lo, hi) = calc::distfit::qq_line_ends(&expected);
+                let name = format!("Expected {} value", family.name());
+                let line = vec![lo, hi];
+                if spec.data_on_x {
+                    on_sheet.push(with(number_column("Data (ordered)", u, Designation::X, pp.ordered.clone())));
+                    on_sheet.push(with(number_column(&name, u, Designation::Y, expected)));
+                } else {
+                    on_sheet.push(with(number_column(&name, u, Designation::X, expected)));
+                    on_sheet.push(with(number_column("Data (ordered)", u, Designation::Y, pp.ordered.clone())));
+                }
+                on_sheet.push(with(number_column("Line X", u, Designation::X, line.clone())));
+                on_sheet.push(with(number_column("Line Y", u, Designation::Y, line)));
+                let band = match spec.band {
+                    Some(level) => {
+                        let grid: Vec<f64> = (1..=51).map(|k| lo + (hi - lo) * f64::from(k) / 51.0).collect();
+                        let (lower, upper) = calc::distfit::qq_band(family, &params, inp.ys(), level, &grid)
+                            .ok_or_else(|| {
+                                AnalysisError::BadOption(format!("{level} is not a confidence level between 0 and 1"))
+                            })?;
+                        Some((level, grid, lower, upper))
+                    }
+                    None => None,
+                };
                 table.push_row(
                     inp.label.clone(),
                     vec![n as f64, pp.shape.unwrap_or(f64::NAN), pp.slope, pp.intercept, pp.r],
@@ -368,16 +471,43 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
                     x: first + 2,
                     y: first + 3,
                     kind: PlotKind::Line,
-                    label: format!("Line through the points of {}", inp.name),
+                    label: format!("Reference line of {}", inp.name),
                     line_of: Some(plots.len() - 1),
                 });
-                let shape = pp.shape.map_or(String::new(), |s| format!(" with shape {}", num(s)));
+                if let Some((level, grid, lower, upper)) = band {
+                    let points = plots.len() - 2;
+                    for (side, y) in [("Lower", lower), ("Upper", upper)] {
+                        let at = on_sheet.len();
+                        let (bx, by) = if spec.data_on_x { (grid.clone(), y) } else { (y, grid.clone()) };
+                        on_sheet.push(with(number_column(
+                            &format!("{side} {} % X", num(level * 100.0)),
+                            u,
+                            Designation::X,
+                            bx,
+                        )));
+                        on_sheet.push(with(number_column(
+                            &format!("{side} {} % Y", num(level * 100.0)),
+                            u,
+                            Designation::Y,
+                            by,
+                        )));
+                        plots.push(GraphPlot {
+                            x: at,
+                            y: at + 1,
+                            kind: PlotKind::Line,
+                            label: format!("{side} {} % confidence of {}", num(level * 100.0), inp.name),
+                            line_of: Some(points),
+                        });
+                    }
+                }
                 notes.push(format!(
-                    "{}: {} Q-Q plot of {n} values{shape}; line y = {} x + {}, r = {}.",
+                    "{}: {} Q-Q plot of {n} values against the fitted {} ({}); reference line y = x from {} to {}; r = {}.",
                     inp.label,
                     family.name(),
-                    num(pp.slope),
-                    num(pp.intercept),
+                    family.name(),
+                    param_text(family, &params),
+                    num(lo),
+                    num(hi),
                     num(pp.r)
                 ));
             }
@@ -396,14 +526,18 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
             y_title: "Cumulative probability (%)".to_string(),
             look: Look::default(),
         },
-        ProbPlotKind::QQ => XyGraph {
-            plots,
-            x_scale: ScaleKind::Linear,
-            y_scale: ScaleKind::Linear,
-            x_title: format!("{} quantile", family.name()),
-            y_title: data_title,
-            look: Look::default(),
-        },
+        ProbPlotKind::QQ => {
+            let quantile = format!("Expected {} value", family.name());
+            let (x_title, y_title) = if spec.data_on_x { (data_title, quantile) } else { (quantile, data_title) };
+            XyGraph {
+                plots,
+                x_scale: ScaleKind::Linear,
+                y_scale: ScaleKind::Linear,
+                x_title,
+                y_title,
+                look: Look::default(),
+            }
+        }
     });
     Ok(Output { table: Some(table), on_sheet, notes, graph, more_graphs: Vec::new() })
 }
@@ -489,7 +623,8 @@ mod tests {
     #[test]
     fn a_probability_plot_makes_a_graph_with_points_a_fit_line_and_a_probability_axis() {
         let (mut p, ids) = project();
-        let spec = ProbPlotSpec { kind: ProbPlotKind::Probability, family: Family::Normal, graph: true };
+        let spec =
+            ProbPlotSpec { kind: ProbPlotKind::Probability, family: Family::Normal, graph: true, ..Default::default() };
         let r = run(&mut p, &ids[1..2], Tool::ProbPlot(spec));
         assert!(r.message.contains("Probability plot") && r.message.contains("ProbPlot1"), "{}", r.message);
         let ordered = cell(&p, &r, "Data (ordered)");
@@ -517,7 +652,12 @@ mod tests {
     #[test]
     fn weibull_and_lognormal_plots_use_log_x_and_the_matching_percent_axis() {
         let (mut p, ids) = project();
-        let w = ProbPlotSpec { kind: ProbPlotKind::Probability, family: Family::Weibull, graph: true };
+        let w = ProbPlotSpec {
+            kind: ProbPlotKind::Probability,
+            family: Family::Weibull,
+            graph: true,
+            ..Default::default()
+        };
         let r = run(&mut p, &ids[..1], Tool::ProbPlot(w));
         let l = &p.graph(r.new_graph.unwrap()).unwrap().layers[0];
         assert_eq!((l.x_axis.scale, l.y_axis.scale), (ScaleKind::Log10, ScaleKind::Weibull));
@@ -534,7 +674,12 @@ mod tests {
     #[test]
     fn an_exponential_plot_has_a_log_x_axis_only_when_every_number_is_positive() {
         let (mut p, ids) = project();
-        let spec = ProbPlotSpec { kind: ProbPlotKind::Probability, family: Family::Exponential, graph: true };
+        let spec = ProbPlotSpec {
+            kind: ProbPlotKind::Probability,
+            family: Family::Exponential,
+            graph: true,
+            ..Default::default()
+        };
         // all positive: log X and the Weibull percent scale
         let r = run(&mut p, &ids[..1], Tool::ProbPlot(spec));
         let l = &p.graph(r.new_graph.unwrap()).unwrap().layers[0];
@@ -562,7 +707,7 @@ mod tests {
     #[test]
     fn a_qq_plot_has_the_quantiles_the_ordered_data_and_the_least_squares_line() {
         let (mut p, ids) = project();
-        let spec = ProbPlotSpec { kind: ProbPlotKind::QQ, family: Family::Normal, graph: true };
+        let spec = ProbPlotSpec { kind: ProbPlotKind::QQ, family: Family::Normal, graph: true, ..Default::default() };
         let r = run(&mut p, &ids[..2], Tool::ProbPlot(spec));
         let g = p.graph(r.new_graph.unwrap()).unwrap();
         assert_eq!(g.layers[0].plots.len(), 4, "points and a line for each of the two columns");
@@ -573,7 +718,52 @@ mod tests {
         assert!(rr > 0.9 && rr <= 1.0 && slope > 0.0);
         assert!((intercept - 10.0).abs() < 1.0);
         assert!(table.rows[0].1[1].is_nan(), "the normal family has no shape");
-        assert_eq!(cell(&p, &r, "Normal quantile").len(), 24, "the first column has 24 numbers");
+        assert_eq!(cell(&p, &r, "Expected Normal value").len(), 24, "the first column has 24 numbers");
+    }
+
+    #[test]
+    fn origins_documented_options_blom_scores_a_band_and_data_on_x() {
+        let (mut p, ids) = project();
+        let spec = ProbPlotSpec { scores: calc::PlotScores::Blom, band: Some(0.95), ..Default::default() };
+        let r = run(&mut p, &ids[1..2], Tool::ProbPlot(spec));
+        let percent = cell(&p, &r, "Percent");
+        let blom = calc::PlotScores::Blom.positions(20);
+        assert!(percent.iter().zip(&blom).all(|(a, b)| (a - b * 100.0).abs() < 1e-9), "Blom positions");
+        let (lo, hi) = (cell(&p, &r, "Lower 95 % X"), cell(&p, &r, "Upper 95 % X"));
+        assert_eq!((lo.len(), cell(&p, &r, "Lower percent")), (27, calc::distfit::BAND_PERCENTS.to_vec()));
+        assert!(lo.iter().zip(&hi).all(|(l, h)| l < h), "a band at Origin's 27 percents");
+        // The fit line runs between Origin's ends: half the first Blom percent and 100 minus that.
+        let fit_pct = cell(&p, &r, "Fit percent");
+        assert!((fit_pct[0] - blom[0] * 50.0).abs() < 1e-9 && (fit_pct[100] - (100.0 - blom[0] * 50.0)).abs() < 1e-9);
+        let g = p.graph(r.new_graph.unwrap()).unwrap();
+        assert_eq!(g.layers[0].plots.len(), 4, "points, fit and the two band lines");
+        // Q-Q with the data on X: the columns swap, the line stays the same least-squares line.
+        let qq = ProbPlotSpec { kind: ProbPlotKind::QQ, data_on_x: true, ..Default::default() };
+        let r = run(&mut p, &ids[1..2], Tool::ProbPlot(qq));
+        let g = p.graph(r.new_graph.unwrap()).unwrap();
+        assert_eq!(g.layers[0].x_axis.title.as_deref().map(|t| t.contains("quantile")), Some(false));
+        let data = cell(&p, &r, "Data (ordered)");
+        assert!(data.windows(2).all(|w| w[0] <= w[1]));
+        // Origin's Q-Q (T311): expected values at the fitted normal, a line y = x, and a band of 51 points.
+        let qq = ProbPlotSpec {
+            kind: ProbPlotKind::QQ,
+            data_on_x: true,
+            scores: calc::PlotScores::Blom,
+            band: Some(0.95),
+            ..Default::default()
+        };
+        let r = run(&mut p, &ids[1..2], Tool::ProbPlot(qq));
+        let (lx, ly) = (cell(&p, &r, "Line X"), cell(&p, &r, "Line Y"));
+        assert_eq!(lx, ly, "the reference line is y = x");
+        let expected = cell(&p, &r, "Expected Normal value");
+        assert!(lx[0] <= expected[0] && lx[1] >= expected[19]);
+        assert_eq!(cell(&p, &r, "Lower 95 % X").len(), 51);
+        // Every family has Origin's band (T308).
+        for family in [Family::Weibull, Family::Gamma, Family::Exponential, Family::Lognormal] {
+            let w = ProbPlotSpec { family, band: Some(0.95), ..Default::default() };
+            let r = run(&mut p, &ids[..1], Tool::ProbPlot(w));
+            assert_eq!(cell(&p, &r, "Upper 95 % X").len(), 27, "{family:?}");
+        }
     }
 
     #[test]

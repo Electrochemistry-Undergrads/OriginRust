@@ -51,6 +51,15 @@ pub(crate) enum StrFn {
     Text,
     Format,
     Value,
+    /// `NumExtract(s[, count, decimal])` (Origin 2026 SR1, T265): the count-th run of a number in `s`.
+    NumExtract,
+    /// `NumBreak(s[, offset, decimal])` (Origin 2026 SR1, T265): where number and text first change.
+    NumBreak,
+    /// `token(s, n)` (Sheaf's own, T430 Flash Fill): the n-th word of `s`, a word being a run of letters and
+    /// digits; a negative n counts from the end (-1 the last); empty text when there is no such word.
+    Token,
+    /// Internal lowering of %([Book]Sheet,column,row[,format]); evaluated against the host.
+    WorksheetCell,
 }
 
 impl StrFn {
@@ -63,6 +72,9 @@ impl StrFn {
             StrFn::Replace => (4, 4),
             StrFn::Substitute => (3, 4),
             StrFn::Text | StrFn::Format => (1, 2),
+            StrFn::WorksheetCell => (2, 3),
+            StrFn::NumExtract | StrFn::NumBreak => (1, 3),
+            StrFn::Token => (2, 2),
         }
     }
 }
@@ -72,7 +84,14 @@ impl StrFn {
     pub(crate) fn returns_text(self) -> bool {
         !matches!(
             self,
-            StrFn::Len | StrFn::Find | StrFn::Search | StrFn::Compare | StrFn::Exact | StrFn::Value | StrFn::Code
+            StrFn::Len
+                | StrFn::Find
+                | StrFn::Search
+                | StrFn::Compare
+                | StrFn::Exact
+                | StrFn::Value
+                | StrFn::Code
+                | StrFn::NumBreak
         )
     }
 
@@ -86,6 +105,7 @@ impl StrFn {
             StrFn::Replace => i == 0 || i == 3,
             StrFn::Substitute => i < 3,
             StrFn::Find | StrFn::Search | StrFn::Compare => i <= 1,
+            StrFn::NumExtract | StrFn::NumBreak | StrFn::Token => i == 0,
             _ => true,
         }
     }
@@ -103,6 +123,71 @@ fn chars_of(n: f64) -> usize {
 /// A 1-based start position; anything below 1 counts as 1 (Origin: `mid(s,0,3)` is `mid(s,1,3)`).
 fn start_of(n: f64) -> usize {
     if n.is_nan() { 1 } else { n.round().clamp(1.0, 1.0e9) as usize }
+}
+
+/// Which characters of `s` belong to a number (T265): the digits, and the decimal separator when it
+/// stands between two digits. The separator is the period, or the comma when `comma` is set (Origin's
+/// `decimal` argument: the separator opposite to the system's, which is the period for Sheaf).
+fn numeric_mask(s: &[char], comma: bool) -> Vec<bool> {
+    let sep = if comma { ',' } else { '.' };
+    (0..s.len())
+        .map(|i| {
+            s[i].is_ascii_digit()
+                || (s[i] == sep && i > 0 && i + 1 < s.len() && s[i - 1].is_ascii_digit() && s[i + 1].is_ascii_digit())
+        })
+        .collect()
+}
+
+/// The words of `s` for `token(s, n)`: its runs of letters and digits, in order.
+pub fn tokens(s: &str) -> Vec<&str> {
+    s.split(|c: char| !c.is_alphanumeric()).filter(|t| !t.is_empty()).collect()
+}
+
+/// `token(s, n)`: word `n` of `s` (1 the first, -1 the last), or empty text.
+pub fn token(s: &str, n: f64) -> String {
+    let words = tokens(s);
+    if !n.is_finite() || n.fract() != 0.0 || n == 0.0 || n.abs() > words.len() as f64 {
+        return String::new();
+    }
+    let k = n.abs() as usize;
+    let at = if n > 0.0 { k - 1 } else { words.len() - k };
+    words[at].to_string()
+}
+
+/// `NumExtract(s, count, decimal)`: the `count`-th run of number characters (1 the first, the
+/// default; 0 the last), as text; empty text when there is no such run. A `-` is not a sign.
+fn num_extract(s: &str, count: f64, comma: bool) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mask = numeric_mask(&chars, comma);
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for (i, &m) in mask.iter().enumerate() {
+        if m {
+            match runs.last_mut() {
+                Some(r) if r.1 == i => r.1 = i + 1,
+                _ => runs.push((i, i + 1)),
+            }
+        }
+    }
+    let pick = if count.is_nan() { 1.0 } else { count.round() };
+    let run = if pick == 0.0 {
+        runs.last()
+    } else if pick >= 1.0 && pick <= runs.len() as f64 {
+        runs.get(pick as usize - 1)
+    } else {
+        None
+    };
+    run.map_or_else(String::new, |&(a, b)| chars[a..b].iter().collect())
+}
+
+/// `NumBreak(s, offset, decimal)`: from the 1-based `offset` (default 1), the 1-based position of
+/// the first character whose kind (number or not) differs from the character at `offset`; 0 when
+/// the kind does not change before the end, or when `offset` is past the end.
+fn num_break(s: &str, offset: f64, comma: bool) -> f64 {
+    let chars: Vec<char> = s.chars().collect();
+    let mask = numeric_mask(&chars, comma);
+    let start = start_of(offset) - 1;
+    let Some(&kind) = mask.get(start) else { return 0.0 };
+    mask[start..].iter().position(|&m| m != kind).map_or(0.0, |k| (start + k + 1) as f64)
 }
 
 /// Applies a string function to already evaluated arguments.
@@ -213,7 +298,16 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                     Value::Num(f64::from(if case { s == other } else { s.to_lowercase() == other.to_lowercase() }))
                 }
                 StrFn::Exact => Value::Num(f64::from(s == text_arg(0))),
-                StrFn::Text | StrFn::Format | StrFn::Value | StrFn::Char => unreachable!("handled above"),
+                StrFn::Token => Value::Text(token(&s, rest.first().map_or(1.0, Value::number))),
+                StrFn::NumExtract => {
+                    Value::Text(num_extract(&s, rest.first().map_or(1.0, Value::number), flag(rest.get(1), false)))
+                }
+                StrFn::NumBreak => {
+                    Value::Num(num_break(&s, rest.first().map_or(1.0, Value::number), flag(rest.get(1), false)))
+                }
+                StrFn::Text | StrFn::Format | StrFn::Value | StrFn::Char | StrFn::WorksheetCell => {
+                    unreachable!("handled above or by the worksheet evaluator")
+                }
             }
         }
     }
@@ -284,14 +378,17 @@ pub(crate) fn format_general(x: f64) -> String {
 }
 
 /// A number written by one of Origin's format codes: `*` (general), `*n` (n significant digits),
-/// `.n` (n decimals), `E*n` (engineering notation with a unit prefix). Other codes fall back to
-/// the general form.
+/// `.n` (n decimals), `E*n` (engineering notation with a unit prefix), or empty (the default
+/// @SD precision of 14 significant digits). Other codes fall back to the general form.
 pub(crate) fn format_number(x: f64, fmt: &str) -> String {
     if x.is_nan() {
         return "--".into();
     }
     if x.is_infinite() {
         return format_general(x);
+    }
+    if fmt.is_empty() {
+        return format_precision(x, 14);
     }
     let fmt = fmt.trim();
     let (neg, a) = (x < 0.0, x.abs());
@@ -321,6 +418,22 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
         return if is_fixed(a, e, 6) { format!("{sign}{:.*}", n, round_to(a, n)) } else { sci_text(neg, a, n, false) };
     }
     format_general(x)
+}
+
+/// Default precision without fractional trailing zeros: Text/Format use 14, worksheet
+/// substitution uses 15. Both choose small scientific notation before rounding to 0.001.
+pub(crate) fn format_precision(x: f64, digits: usize) -> String {
+    if !x.is_finite() {
+        return format_general(x);
+    }
+    let formatted = if x != 0.0 && x.abs() < 0.001 {
+        sci_text(x < 0.0, x.abs(), digits - 1, true)
+    } else {
+        format_number(x, &format!("*{digits}"))
+    };
+    let (mantissa, exponent) = formatted.split_once('E').map_or((formatted.as_str(), None), |(m, e)| (m, Some(e)));
+    let mantissa = if mantissa.contains('.') { mantissa.trim_end_matches('0').trim_end_matches('.') } else { mantissa };
+    exponent.map_or_else(|| mantissa.to_string(), |e| format!("{mantissa}E{}", e.parse::<i32>().unwrap_or(0)))
 }
 
 fn engineering(neg: bool, a: f64, n: usize) -> String {

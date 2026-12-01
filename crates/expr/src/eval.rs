@@ -34,6 +34,13 @@ pub trait Host {
         true
     }
 
+    /// Whether a column is called `name` (its short name), so that an unknown variable of that
+    /// name can say how to read the column (`col(A)`; T338: Origin 2016 has no bare column names
+    /// either). The default knows no columns.
+    fn names_column(&self, _name: &str) -> bool {
+        false
+    }
+
     /// The column's values as one slice, if the host stores them that way. This is the fast
     /// path for column formulas; return `None` to have [`cell`](Host::cell) called per value.
     fn column_data(&self, _col: &ColumnRef) -> Option<&[f64]> {
@@ -97,6 +104,18 @@ pub trait Host {
     fn row(&self) -> usize {
         0
     }
+
+    /// A named range of cells (T400): the column and the first and last rows (1-based, inclusive) that `name`
+    /// stands for, so that `mean(Name)` means `mean(col(A)[first:last])`. The default knows no ranges.
+    fn named_range(&self, _name: &str) -> Option<(ColumnRef, usize, usize)> {
+        None
+    }
+
+    /// A named block of several columns (T432): the columns, in order, and the first and last rows (1-based,
+    /// inclusive), so that `mean(Name)` takes every cell of the block. The default knows no blocks.
+    fn named_block(&self, _name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
+        None
+    }
 }
 
 /// A host built from plain data: named variables and columns that are borrowed slices.
@@ -114,6 +133,8 @@ pub trait Host {
 pub struct SimpleHost<'a> {
     vars: Vec<(String, f64)>,
     cols: Vec<(ColumnRef, &'a [f64])>,
+    ranges: Vec<(String, ColumnRef, usize, usize)>,
+    blocks: Vec<(String, Vec<ColumnRef>, usize, usize)>,
     row: usize,
 }
 
@@ -167,6 +188,20 @@ impl<'a> SimpleHost<'a> {
         self.column(ColumnRef::Long(name.to_string()), data)
     }
 
+    /// Adds a named range: `name` stands for rows `first..=last` (1-based) of `col` (T400).
+    #[must_use]
+    pub fn range(mut self, name: &str, col: ColumnRef, first: usize, last: usize) -> Self {
+        self.ranges.push((name.to_string(), col, first, last));
+        self
+    }
+
+    /// Adds a named block: `name` stands for rows `first..=last` (1-based) of the columns `cols` (T432).
+    #[must_use]
+    pub fn block(mut self, name: &str, cols: Vec<ColumnRef>, first: usize, last: usize) -> Self {
+        self.blocks.push((name.to_string(), cols, first, last));
+        self
+    }
+
     /// Sets the 0-based row used by [`Expr::eval`].
     #[must_use]
     pub fn at_row(mut self, row: usize) -> Self {
@@ -204,6 +239,14 @@ impl Host for SimpleHost<'_> {
 
     fn row(&self) -> usize {
         self.row
+    }
+
+    fn named_range(&self, name: &str) -> Option<(ColumnRef, usize, usize)> {
+        self.ranges.iter().find(|(n, ..)| n.eq_ignore_ascii_case(name)).map(|(_, c, a, b)| (c.clone(), *a, *b))
+    }
+
+    fn named_block(&self, name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
+        self.blocks.iter().find(|(n, ..)| n.eq_ignore_ascii_case(name)).map(|(_, c, a, b)| (c.clone(), *a, *b))
     }
 }
 
@@ -267,6 +310,13 @@ enum C<'h> {
         kind: Agg,
         col: Col<'h>,
         range: Option<(Box<C<'h>>, Box<C<'h>>)>,
+    },
+    /// A statistic over every cell of rows `first..=last` (1-based) of several columns: a named block (T432).
+    AggBlock {
+        kind: Agg,
+        cols: Vec<Col<'h>>,
+        first: usize,
+        last: usize,
     },
     /// Column-in, column-out; `cache` holds the whole result when nothing depends on the row.
     Vector {
@@ -383,6 +433,57 @@ impl Expr {
     }
 }
 
+/// The column, and the rows if limited, of a statistics or vector function's first argument: `col(A)`,
+/// `col(A)[1:10]` or the name of a named range (T400).
+type ColumnArg<'h> = (Col<'h>, Option<(Box<C<'h>>, Box<C<'h>>)>);
+
+/// The statistic `kind` over a named block (T432), when `n` names one.
+fn build_block<'h>(host: &'h dyn Host, kind: Agg, n: &Node) -> Option<Result<C<'h>, ExprError>> {
+    let Kind::Var { name, pos } = &n.kind else { return None };
+    let (refs, first, last) = host.named_block(name)?;
+    let mut cols = Vec::with_capacity(refs.len());
+    for r in refs {
+        if !host.has_column(&r) {
+            return Some(Err(ExprError::at(*pos, format!("a column of the named block '{name}' is gone"))));
+        }
+        cols.push(match host.column_data(&r) {
+            Some(d) => Col::Slice(d),
+            None => Col::Cell(r),
+        });
+    }
+    Some(Ok(C::AggBlock { kind, cols, first: first.max(1), last }))
+}
+
+fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<ColumnArg<'h>, ExprError> {
+    let b = |n: &Node| build(host, seeds, n).map(Box::new);
+    match &n.kind {
+        Kind::Range { base, from, to, .. } => Ok((build_col(host, base)?, Some((b(from)?, b(to)?)))),
+        Kind::Var { name, pos } => {
+            if host.named_block(name).is_some() {
+                return Err(ExprError::at(
+                    *pos,
+                    format!("'{name}' names a block of several columns; only statistics such as mean({name}) take it"),
+                ));
+            }
+            let Some((r, first, last)) = host.named_range(name) else {
+                return Err(ExprError::at(
+                    *pos,
+                    format!("'{name}' is not a named range; give a column such as col(A) or col(A)[1:10]"),
+                ));
+            };
+            if !host.has_column(&r) {
+                return Err(ExprError::at(*pos, format!("the column of the named range '{name}' is gone")));
+            }
+            let col = match host.column_data(&r) {
+                Some(d) => Col::Slice(d),
+                None => Col::Cell(r),
+            };
+            Ok((col, Some((Box::new(C::Num(first as f64)), Box::new(C::Num(last as f64))))))
+        }
+        _ => Ok((build_col(host, n)?, None)),
+    }
+}
+
 fn build_col<'h>(host: &'h dyn Host, n: &Node) -> Result<Col<'h>, ExprError> {
     let Kind::Col { r, pos } = &n.kind else {
         return Err(ExprError::general("internal error: expected a column reference"));
@@ -422,6 +523,20 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         Kind::Var { name, pos } => match host.variable(name) {
             Some(v) => C::Num(v),
             None if name == "i" => C::Row,
+            None if host.named_range(name).is_some() || host.named_block(name).is_some() => {
+                return Err(ExprError::at(
+                    *pos,
+                    format!(
+                        "'{name}' names a range of cells; use it in a function of a column such as mean({name}) or total({name})"
+                    ),
+                ));
+            }
+            None if host.names_column(name) => {
+                return Err(ExprError::at(
+                    *pos,
+                    format!("unknown variable '{name}'; to read column {name}, write col({name})"),
+                ));
+            }
             None => return Err(ExprError::at(*pos, format!("unknown variable '{name}'"))),
         },
         Kind::Col { .. } => C::Col(build_col(host, n)?),
@@ -447,6 +562,17 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         Kind::Call { func, args, .. } => match *func {
             Func::U(f) => C::U(f, b(&args[0])?),
             Func::B(f) => C::B(f, b(&args[0])?, b(&args[1])?),
+            // `max(Name)` of a named range is its largest value, as `max(col(A)[1:10])` (T400).
+            Func::MinMax { max } if args.len() == 1 && build_block(host, Agg::Max, &args[0]).is_some() => {
+                build_block(host, if max { Agg::Max } else { Agg::Min }, &args[0]).unwrap_or(Ok(C::Num(NA)))?
+            }
+            Func::MinMax { max }
+                if args.len() == 1
+                    && matches!(&args[0].kind, Kind::Var { name, .. } if host.named_range(name).is_some()) =>
+            {
+                let (col, range) = build_column_arg(host, seeds, &args[0])?;
+                C::Agg { kind: if max { Agg::Max } else { Agg::Min }, col, range }
+            }
             Func::MinMax { max } => {
                 let list = args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?;
                 if list.len() == 1 {
@@ -471,19 +597,15 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             }
             Func::Vec(kind) => {
                 let arg = args.get(1).map(b).transpose()?;
-                let cache = OnceCell::new();
-                match &args[0].kind {
-                    Kind::Range { base, from, to, .. } => {
-                        C::Vector { kind, col: build_col(host, base)?, range: Some((b(from)?, b(to)?)), arg, cache }
-                    }
-                    _ => C::Vector { kind, col: build_col(host, &args[0])?, range: None, arg, cache },
-                }
+                let (col, range) = build_column_arg(host, seeds, &args[0])?;
+                C::Vector { kind, col, range, arg, cache: OnceCell::new() }
             }
-            Func::Agg(kind) => match &args[0].kind {
-                Kind::Range { base, from, to, .. } => {
-                    C::Agg { kind, col: build_col(host, base)?, range: Some((b(from)?, b(to)?)) }
+            Func::Agg(kind) => match build_block(host, kind, &args[0]) {
+                Some(block) => block?,
+                None => {
+                    let (col, range) = build_column_arg(host, seeds, &args[0])?;
+                    C::Agg { kind, col, range }
                 }
-                _ => C::Agg { kind, col: build_col(host, &args[0])?, range: None },
             },
         },
     };
@@ -495,7 +617,7 @@ fn fold<'h>(host: &'h dyn Host, c: C<'h>) -> C<'h> {
     let constant = match &c {
         C::Unary(_, a) | C::U(_, a) => matches!(**a, C::Num(_)),
         C::Bin(_, a, b) | C::B(_, a, b) => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
-        C::Agg { range: None, .. } => true,
+        C::Agg { range: None, .. } | C::AggBlock { .. } => true,
         C::Agg { range: Some((a, b)), .. } => matches!((&**a, &**b), (C::Num(_), C::Num(_))),
         C::N(_, a) => a.iter().all(|x| matches!(x, C::Num(_))),
         _ => false,
@@ -605,6 +727,14 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 compute().get(row).copied().unwrap_or(NA)
             }
         }
+        C::AggBlock { kind, cols, first, last } => {
+            let mut all = Vec::new();
+            for col in cols {
+                let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
+                all.extend(col.rows(host, *first, (*last).min(len)));
+            }
+            funcs::aggregate(*kind, &all)
+        }
         C::Agg { kind, col, range } => {
             let len = if *kind == Agg::Rows { col.used_len(host) } else { col.len(host) };
             let (lo, hi) = match range {
@@ -699,6 +829,7 @@ enum V<'h> {
     TextOf(ColumnRef, Option<Box<V<'h>>>),
     /// A numeric cell formatted according to its column (`text(col(A))`).
     Displayed(ColumnRef, Option<Box<V<'h>>>),
+    WorksheetCell(ColumnRef, Box<V<'h>>, Option<String>),
     Unary(UnOp, Box<V<'h>>),
     Bin(BinOp, Box<V<'h>>, Box<V<'h>>),
     Cond(Box<V<'h>>, Box<V<'h>>, Box<V<'h>>),
@@ -767,7 +898,16 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
         Kind::Cond(c, x, y) => V::Cond(b(c, false)?, b(x, free)?, b(y, free)?),
         Kind::Call { func, args } => match *func {
             Func::Str(f) => {
-                if f == StrFn::Text && args.len() == 1 && matches!(args[0].kind, Kind::Col { .. } | Kind::Index { .. })
+                if f == StrFn::WorksheetCell {
+                    let (r, _) = cell_ref(host, &args[0])?;
+                    let format = args.get(2).map(|n| match &n.kind {
+                        Kind::Str(s) => s.clone(),
+                        _ => unreachable!("worksheet formats are static strings"),
+                    });
+                    V::WorksheetCell(r, b(&args[1], false)?, format)
+                } else if f == StrFn::Text
+                    && args.len() == 1
+                    && matches!(args[0].kind, Kind::Col { .. } | Kind::Index { .. })
                 {
                     let (r, idx) = cell_ref(host, &args[0])?;
                     V::Displayed(r, idx.map(|i| b(&i, false)).transpose()?)
@@ -837,6 +977,25 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
                 host.formatted_numeric_cell(r, k)
                     .unwrap_or_else(|| text::format_general(host.cell(r, k).unwrap_or(NA))),
             )
+        }
+        V::WorksheetCell(r, index, format) => {
+            let index = num(index);
+            if !(1.0..=4.0e15).contains(&index) {
+                return Value::Text("###".into());
+            }
+            let k = index.round() as usize - 1;
+            if let Some(text) = host.text_cell(r, k) {
+                return Value::Text(text);
+            }
+            let Some(x) = host.cell(r, k) else { return Value::Text(String::new()) };
+            let format = format.as_deref().unwrap_or("").trim();
+            Value::Text(if format.is_empty() {
+                text::format_precision(x, 15)
+            } else if format.eq_ignore_ascii_case("W") {
+                host.formatted_numeric_cell(r, k).unwrap_or_else(|| text::format_general(x))
+            } else {
+                text::format_number(x, format)
+            })
         }
         V::Unary(op, a) => {
             let x = num(a);

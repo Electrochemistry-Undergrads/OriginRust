@@ -8,6 +8,7 @@ use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use sheaf_core::graph::{Graph, LineStyle, Stack, TextLabel, TickDirection, TickLabelSource, TrendKind, Trendline};
 use sheaf_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
+use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
 use sheaf_core::template::{STACK_AUTO_DEFAULT, Template};
 use sheaf_core::{Color, ColumnId, Project, WindowId};
 
@@ -68,6 +69,9 @@ pub struct Style {
     /// Leave the equation and R-squared label off the trendlines.
     pub no_trendline_label: bool,
     pub colors: Vec<String>,
+    /// One of Origin's named colour lists (`Q03 Rainbow7`, `Q03`, `Default`; graphing 1.5) for the
+    /// automatic colours of the plots, applied before `colors`.
+    pub color_list: Option<String>,
     pub labels: Vec<String>,
     pub no_legend: bool,
     /// none, auto, auto:GAP or step:STEP.
@@ -91,6 +95,20 @@ pub struct Style {
     pub treemap_depth: Option<usize>,
     /// Treemaps: the gap between rectangles in pt (default 1.5).
     pub treemap_gap: Option<f64>,
+    /// Grouped columns: the error bars, none (default), sd or se.
+    pub group_error: Option<String>,
+    /// Interval plots: the error bar, ci (default), sd or se.
+    pub interval_error: Option<String>,
+    /// Interval plots: the confidence level in percent for ci, above 0 and below 100 (default 95).
+    pub interval_level: Option<f64>,
+    /// Scatter matrices: the cells shown, square (default), upper or lower.
+    pub matrix_display: Option<String>,
+    /// Scatter matrices: what the diagonal cells show, none (default) or histogram.
+    pub matrix_diagonal: Option<String>,
+    /// Scatter matrices: the gap between cells in percent of the page, 0 to 10 (default 0).
+    pub matrix_gap: Option<f64>,
+    /// Scatter matrices: false leaves the column names out of the diagonal cells (default true).
+    pub matrix_names: Option<bool>,
     /// Sunburst plots: the start angle in degrees counter-clockwise from 3 o'clock (default 90).
     pub sunburst_start: Option<f64>,
     /// Sunburst plots: the hole as a percentage of the radius, 0 to 90 (default 30).
@@ -105,6 +123,12 @@ pub struct Style {
     pub label: Vec<String>,
     /// Shapes, each "KIND@X1,Y1,X2,Y2".
     pub draw: Vec<String>,
+    /// Slope annotations on the first plot of the first layer, each "ROW_A,ROW_B" (worksheet rows from 1).
+    pub slope: Vec<String>,
+    /// Vertical straight lines on the first layer, each "VALUE" or "VALUE,LOCATION".
+    pub vline: Vec<String>,
+    /// Horizontal straight lines on the first layer, each "VALUE" or "VALUE,LOCATION".
+    pub hline: Vec<String>,
 }
 
 /// A graph with several panels.
@@ -141,7 +165,49 @@ pub struct PlotSpec {
     /// Parallel plots: a parallel index's group column (default: the first text column of the sheet) or a parallel
     /// plot's numeric colour column (default: the last Y column); `none` colours every line in the plot colour.
     pub group: Option<String>,
+    /// A cause-and-effect diagram's effect text (T375; default "Effect").
+    pub effect: Option<String>,
+    /// A chord diagram from a flow matrix (T506): `group` the source names, `y` the target columns.
+    pub matrix: bool,
+    /// An UpSet plot's order and number of intersections (T507).
+    pub upset_sort: sheaf_core::graph::UpSetSort,
+    pub upset_limit: usize,
+    /// A network plot's directed arrows (T510).
+    pub directed: bool,
+    /// An UpSet plot coloured by degree (T511) or by set (T512).
+    pub upset_by_degree: bool,
+    pub upset_by_set: bool,
     pub style: Style,
+    /// The folder of the user graph templates (T56) that a template name not among the built-in ones
+    /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
+    /// line fills it from `--templates-dir`, `$SHEAF_TEMPLATES_DIR` or the settings folder.
+    #[serde(skip)]
+    pub templates_dir: Option<std::path::PathBuf>,
+}
+
+/// The variable that names the folder of the user graph templates for the command line.
+pub const TEMPLATES_DIR_ENV: &str = "SHEAF_TEMPLATES_DIR";
+
+/// The folder of the user graph templates: the flag, else `$SHEAF_TEMPLATES_DIR`, else `templates` in
+/// the settings folder; `None` when there is no settings folder.
+pub fn templates_dir(flag: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    if let Some(dir) = flag {
+        return Some(dir.to_path_buf());
+    }
+    if let Some(dir) = std::env::var_os(TEMPLATES_DIR_ENV).filter(|v| !v.is_empty()) {
+        return Some(std::path::PathBuf::from(dir));
+    }
+    sheaf_io::user_templates::default_dir()
+}
+
+/// The saved user template a `-t` name stands for: only a name that is not a built-in template, and
+/// only with a template folder.
+fn user_template_for(a: &PlotSpec) -> Result<Option<sheaf_core::UserTemplate>> {
+    let (Some(name), Some(dir)) = (a.template.as_deref(), a.templates_dir.as_deref()) else { return Ok(None) };
+    if Template::from_name(name).is_some() || !sheaf_io::user_templates::exists(dir, name) {
+        return Ok(None);
+    }
+    Ok(Some(sheaf_io::user_templates::load(dir, name)?))
 }
 
 impl PlotSpec {
@@ -202,6 +268,60 @@ impl PlotSpec {
         } else if treemap_option {
             bail!("--treemap-layout, --treemap-order, --treemap-depth and --treemap-gap need -t treemap");
         }
+        let is_grouped = matches!(
+            self.template.as_deref().and_then(Template::from_name),
+            Some(Template::GroupedColumns | Template::GroupedBox)
+        );
+        if is_grouped {
+            if !self.y2.is_empty() {
+                bail!(
+                    "a grouped plot of indexed data cannot have a right Y axis; leave out --y2 or choose another template"
+                );
+            }
+            if self.panels.is_some() || self.graph.is_some() || self.overlay {
+                bail!(
+                    "a grouped plot of indexed data cannot be made in panels, as an overlay or by styling a graph; leave those options out"
+                );
+            }
+            if self.group.is_none() {
+                bail!("-t grouped-columns and -t grouped-box need --group with one or two group columns");
+            }
+        }
+        if st.group_error.is_some()
+            && self.template.as_deref().and_then(Template::from_name) != Some(Template::GroupedColumns)
+        {
+            bail!("--group-error needs -t grouped-columns");
+        }
+        let special = self.template.as_deref().and_then(Template::from_name);
+        if matches!(special, Some(Template::IntervalPlot | Template::Pareto)) {
+            if !self.y2.is_empty() {
+                bail!("an interval plot or Pareto chart cannot have a --y2 axis; leave it out");
+            }
+            if self.panels.is_some() || self.graph.is_some() || self.overlay {
+                bail!(
+                    "an interval plot or Pareto chart cannot be made in panels, as an overlay or by styling a graph; leave those options out"
+                );
+            }
+        }
+        if (st.interval_error.is_some() || st.interval_level.is_some()) && special != Some(Template::IntervalPlot) {
+            bail!("--interval-error and --interval-level need -t interval-plot");
+        }
+        let matrix_option = st.matrix_display.is_some()
+            || st.matrix_diagonal.is_some()
+            || st.matrix_gap.is_some()
+            || st.matrix_names.is_some();
+        if special == Some(Template::ScatterMatrix) {
+            if !self.y2.is_empty() {
+                bail!("a scatter matrix cannot have a --y2 axis; leave it out");
+            }
+            if self.panels.is_some() || self.graph.is_some() || self.overlay {
+                bail!(
+                    "a scatter matrix cannot be made in panels, as an overlay or by styling a graph; leave those options out"
+                );
+            }
+        } else if matrix_option {
+            bail!("--matrix-display, --matrix-diagonal, --matrix-gap and --matrix-no-names need -t scatter-matrix");
+        }
         let sunburst_option = st.sunburst_start.is_some()
             || st.sunburst_hole.is_some()
             || st.sunburst_gap.is_some()
@@ -224,8 +344,18 @@ impl PlotSpec {
         if self.group.is_some() && (self.graph.is_some() || self.panels.is_some()) {
             bail!("--group cannot be combined with --graph or --panels");
         }
-        if !self.y2.is_empty() && self.template.as_deref().and_then(Template::from_name) == Some(Template::Waterfall) {
+        if !self.y2.is_empty()
+            && matches!(
+                self.template.as_deref().and_then(Template::from_name),
+                Some(Template::Waterfall | Template::WaterfallY | Template::WaterfallZ)
+            )
+        {
             bail!("a waterfall cannot have a right Y axis; leave out --y2 or choose another template");
+        }
+        if !self.y2.is_empty()
+            && self.template.as_deref().and_then(Template::from_name) == Some(Template::StackedHistograms)
+        {
+            bail!("stacked histograms cannot have a right Y axis; leave out --y2 or choose another template");
         }
         Ok(())
     }
@@ -237,17 +367,150 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
     a.validate()?;
     let graph = if let Some(name) = &a.graph {
         pick_graph(project, Some(name))?
+    } else if let Some(user) = user_template_for(a)? {
+        if a.panels.is_some() || a.overlay || !a.y2.is_empty() || a.group.is_some() {
+            bail!(
+                "a user template plots one sheet's Y columns; leave out --panels, --y2, --group and extra input files"
+            );
+        }
+        let book = pick_book(project, a.book.as_deref())?;
+        let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
+        let (left, _) = axis_columns(project, book, sheet, Template::Line, a)?;
+        if left.is_empty() {
+            bail!("there are no numeric Y columns to plot");
+        }
+        project.plot_with_user_template(&user, &left)?
     } else if let Some(p) = &a.panels {
         panel_graph(project, template_from(a.template.as_deref(), suggested)?, p, a)?
     } else if a.overlay {
         overlay_files(project, template_from(a.template.as_deref(), suggested)?, a)?
+    } else if template_from(a.template.as_deref(), suggested)? == Template::UpSet {
+        // An UpSet plot (T403): -y names the set columns (default: every column of the sheet holding only 0 and 1).
+        let book = pick_book(project, a.book.as_deref())?;
+        let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
+        let sets: Vec<ColumnId> = if a.y.is_empty() {
+            project.workbook(book).map(|b| sheaf_core::project::flag_columns(&b.sheets[sheet])).unwrap_or_default()
+        } else {
+            named_columns(project, book, sheet, &a.y)?
+        };
+        if sets.len() < 2 {
+            bail!("an UpSet plot needs two or more set columns: -y A -y B ... (or columns of only 0 and 1)");
+        }
+        let g = project.plot_upset(&sets)?;
+        // T507: the order and number of the intersections.
+        if let Some(pl) = project.graph_mut(g).and_then(|gr| gr.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
+            pl.sankey.upset_sort = a.upset_sort;
+            pl.sankey.upset_limit = a.upset_limit;
+            pl.sankey.upset_by_degree = a.upset_by_degree;
+            pl.sankey.upset_by_set = a.upset_by_set;
+        }
+        g
+    } else if matches!(template_from(a.template.as_deref(), suggested)?, Template::Network | Template::Chord) {
+        // A network plot (T383) or a chord diagram (T402): --group names the source and target columns (default:
+        // the sheet's first two text columns), -y the weight column (default: none, every row counts 1).
+        let template = template_from(a.template.as_deref(), suggested)?;
+        let what = if template == Template::Chord { "a chord diagram" } else { "a network plot" };
+        let book = pick_book(project, a.book.as_deref())?;
+        let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
+        if a.matrix {
+            // T506: a flow matrix, sources down a text column and one numeric column per target.
+            if template != Template::Chord {
+                bail!("--matrix is for chord diagrams");
+            }
+            let columns = &project.workbook(book).expect("picked").sheets[sheet].columns;
+            let labels = match a.group.as_deref() {
+                Some(g) => named_columns(project, book, sheet, &[g.trim().to_string()])?[0],
+                None => columns
+                    .iter()
+                    .find(|c| !c.data.is_numeric())
+                    .map(|c| c.id)
+                    .ok_or_else(|| anyhow::anyhow!("--matrix needs a text column of source names (--group)"))?,
+            };
+            let flows: Vec<ColumnId> = if a.y.is_empty() {
+                columns.iter().filter(|c| c.data.is_numeric() && c.id != labels).map(|c| c.id).collect()
+            } else {
+                named_columns(project, book, sheet, &a.y)?
+            };
+            project.plot_chord_matrix(labels, &flows)?
+        } else {
+            let ends: Vec<ColumnId> = match a.group.as_deref() {
+                Some(g) => {
+                    let names: Vec<String> =
+                        g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+                    named_columns(project, book, sheet, &names)?
+                }
+                None => project
+                    .workbook(book)
+                    .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default(),
+            };
+            let [source, target, ..] = ends[..] else {
+                bail!("{what} needs a source and a target column: --group SOURCE,TARGET (or two text columns)")
+            };
+            let weight = match a.y.as_slice() {
+                [] => None,
+                [one] => Some(named_columns(project, book, sheet, std::slice::from_ref(one))?[0]),
+                _ => bail!("{what} takes one -y column (the weight of each row)"),
+            };
+            if template == Template::Chord {
+                project.plot_chord(source, target, weight)?
+            } else {
+                let g = project.plot_network(source, target, weight)?;
+                // T510: arrows from source to target.
+                let first = project.graph_mut(g).and_then(|gr| gr.layers.first_mut()).and_then(|l| l.plots.first_mut());
+                if let Some(pl) = first {
+                    pl.sankey.directed = a.directed;
+                }
+                g
+            }
+        }
+    } else if template_from(a.template.as_deref(), suggested)? == Template::Alluvial {
+        // An alluvial diagram (T381): --group names the stage columns (default: every text column of the
+        // sheet), -y the weight column (default: none, every row counts 1).
+        let book = pick_book(project, a.book.as_deref())?;
+        let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
+        let stages: Vec<ColumnId> = match a.group.as_deref() {
+            Some(g) => {
+                let names: Vec<String> = g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+                named_columns(project, book, sheet, &names)?
+            }
+            None => project
+                .workbook(book)
+                .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                .unwrap_or_default(),
+        };
+        if stages.len() < 2 {
+            bail!("an alluvial diagram needs two or more stage columns: --group A,B,... (or two text columns)");
+        }
+        let value = match a.y.as_slice() {
+            [] => None,
+            [one] => Some(named_columns(project, book, sheet, std::slice::from_ref(one))?[0]),
+            _ => bail!("an alluvial diagram takes one -y column (the weight of each row)"),
+        };
+        project.plot_alluvial(&stages, value)?
+    } else if template_from(a.template.as_deref(), suggested)? == Template::Fishbone {
+        // A cause-and-effect diagram (T375): the -y columns (any kind) are the categories, else every
+        // column of the sheet.
+        let book = pick_book(project, a.book.as_deref())?;
+        let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
+        let columns = if a.y.is_empty() {
+            project.workbook(book).map(|b| b.sheets[sheet].columns.iter().map(|c| c.id).collect()).unwrap_or_default()
+        } else {
+            named_columns(project, book, sheet, &a.y)?
+        };
+        let effect = a.effect.as_deref().unwrap_or(sheaf_core::fishbone::DEFAULT_EFFECT);
+        project.plot_fishbone(&columns, effect)?
     } else {
+        if a.effect.is_some() {
+            bail!("--effect is for -t fishbone (a cause-and-effect diagram)");
+        }
         let template = template_from(a.template.as_deref(), suggested)?;
         let book = pick_book(project, a.book.as_deref())?;
         let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
         let (left, right) = axis_columns(project, book, sheet, template, a)?;
         let ys: Vec<ColumnId> = left.iter().chain(&right).copied().collect();
-        if ys.is_empty() {
+        // A treemap or sunburst plot without a numeric column counts its rows (T392).
+        if ys.is_empty() && !matches!(template, Template::Treemap | Template::Sunburst) {
             bail!("there are no numeric Y columns to plot");
         }
         if template.is_parallel() {
@@ -256,8 +519,43 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
             treemap_graph(project, book, sheet, &ys, a.group.as_deref(), &a.style)?
         } else if template == Template::Sunburst {
             sunburst_graph(project, book, sheet, &ys, a.group.as_deref(), &a.style)?
-        } else if a.group.is_some() {
-            bail!("--group needs -t parallel, -t parallel-index, -t treemap or -t sunburst");
+        } else if template == Template::Sankey {
+            sankey_graph(project, book, sheet, &ys, a.group.as_deref(), !a.y2.is_empty())?
+        } else if matches!(template, Template::GroupedColumns | Template::GroupedBox) {
+            grouped_graph(project, book, sheet, template, &ys, a.group.as_deref(), &a.style)?
+        } else if template == Template::IntervalPlot {
+            interval_graph(project, &ys, &a.style)?
+        } else if template == Template::ScatterMatrix {
+            scatter_matrix_graph(project, &ys, &a.style)?
+        } else if let Some(name) = a.group.as_deref() {
+            // Plot by group (Origin's plotgroup, T224): one curve per value of the group column.
+            if !a.y2.is_empty() || template == Template::DoubleY {
+                bail!("--group with an XY template cannot have a right Y axis; leave out --y2");
+            }
+            let key = named_columns(project, book, sheet, &[name.to_string()])?[0];
+            let ys: Vec<ColumnId> = ys.into_iter().filter(|y| *y != key).collect();
+            if ys.is_empty() {
+                bail!("--group {name}: there are no Y columns left to plot besides the group column");
+            }
+            let (_, grouped) = project.group_columns(book, sheet, &ys, key)?;
+            let graph = if matches!(template, Template::MarginalHistograms | Template::MarginalBoxCharts) {
+                // Grouped marginal plots (T373): a scatter and a histogram or box per group.
+                project.plot_marginal_groups(template, &grouped)?
+            } else {
+                project.plot_columns(template, &grouped)?
+            };
+            // The grouped columns are named after the group values; the Y axis is named after the Y
+            // column itself (T373; the automatic title would show the first group's value).
+            if let [y] = ys.as_slice()
+                && let Some(c) = project.column(*y)
+            {
+                let base = if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() };
+                let title = if c.units.is_empty() { base } else { format!("{base} ({})", c.units) };
+                if let Some(layer) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()) {
+                    layer.y_axis.title = Some(title);
+                }
+            }
+            graph
         } else if a.y2.is_empty() && template != Template::DoubleY {
             project.plot_columns(template, &ys)?
         } else {
@@ -266,6 +564,7 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
         }
     };
     apply_style(project, graph, &a.style, a.panels.is_some())?;
+    sheaf_plot::place_zoom_regions(project, graph);
     Ok(graph)
 }
 
@@ -309,9 +608,7 @@ fn treemap_graph(
     style: &Style,
 ) -> Result<WindowId> {
     use sheaf_core::graph::{TreemapLayout, TreemapOrder};
-    let value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some()).ok_or_else(|| {
-        anyhow!("a treemap needs a numeric value column (the last numeric --y column; default: the last Y column)")
-    })?;
+    let numeric_value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some());
     let mut categories: Vec<ColumnId> = match group {
         Some(g) => {
             let names: Vec<String> = g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
@@ -322,12 +619,28 @@ fn treemap_graph(
         }
         None => ys.iter().copied().filter(|y| project.numeric(*y).is_none()).collect(),
     };
-    if categories.is_empty() {
-        categories = project.treemap_default_categories(value);
-    }
-    if categories.contains(&value) {
-        bail!("the value column of a treemap cannot also be a category column");
-    }
+    // Without a numeric column the rows are counted (nested frequencies, T392): the categories are the
+    // --group columns, else every text column of the sheet, and the value is the first of them.
+    let value = match numeric_value {
+        Some(v) => {
+            if categories.is_empty() {
+                categories = project.treemap_default_categories(v);
+            }
+            if categories.contains(&v) {
+                bail!("the value column of a treemap cannot also be a category column");
+            }
+            v
+        }
+        None => {
+            if categories.is_empty() {
+                categories = project
+                    .workbook(book)
+                    .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default();
+            }
+            *categories.first().ok_or_else(|| anyhow!("a treemap needs category columns (text) to count"))?
+        }
+    };
     let layout = match &style.treemap_layout {
         Some(name) => Some(TreemapLayout::from_name(name).ok_or_else(|| {
             let all: Vec<&str> = TreemapLayout::ALL.iter().map(|l| l.name()).collect();
@@ -369,8 +682,130 @@ fn treemap_graph(
     Ok(graph)
 }
 
+/// An interval plot of the columns `ys`, with the error bar the style names.
+fn interval_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -> Result<WindowId> {
+    use sheaf_core::graph::{IntervalError, StatPlot};
+    let error = match style.interval_error.as_deref().map(str::trim) {
+        None => IntervalError::Ci,
+        Some(e) if e.eq_ignore_ascii_case("ci") => IntervalError::Ci,
+        Some(e) if e.eq_ignore_ascii_case("sd") => IntervalError::Sd,
+        Some(e) if e.eq_ignore_ascii_case("se") => IntervalError::Se,
+        Some(e) => bail!("--interval-error {e}: choose ci, sd or se"),
+    };
+    let level = style.interval_level.unwrap_or(95.0);
+    if !(level > 0.0 && level < 100.0) {
+        bail!("--interval-level {level}: the confidence level is a percent above 0 and below 100");
+    }
+    let graph = project.plot_interval(ys)?;
+    if let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()) {
+        for p in &mut l.plots {
+            p.stat = Some(StatPlot::Interval { error, level });
+        }
+    }
+    Ok(graph)
+}
+
+/// A scatter matrix of the columns `ys`, with the display, diagonal, names and gap the style names.
+fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -> Result<WindowId> {
+    use sheaf_core::scatter_matrix::{MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
+    let mut options = ScatterMatrixOptions::default();
+    if let Some(d) = style.matrix_display.as_deref().map(str::trim) {
+        options.display = MatrixDisplay::from_name(d)
+            .ok_or_else(|| anyhow!("--matrix-display {d}: choose square, upper or lower"))?;
+    }
+    if let Some(d) = style.matrix_diagonal.as_deref().map(str::trim) {
+        options.diagonal =
+            MatrixDiagonal::from_name(d).ok_or_else(|| anyhow!("--matrix-diagonal {d}: choose none or histogram"))?;
+    }
+    if let Some(g) = style.matrix_gap {
+        if !(0.0..=sheaf_core::scatter_matrix::MAX_GAP_PCT).contains(&g) {
+            bail!("--matrix-gap {g}: the gap is 0 to 10 percent of the page");
+        }
+        options.gap_pct = g;
+    }
+    options.names = style.matrix_names.unwrap_or(true);
+    Ok(project.plot_scatter_matrix(ys, &options)?)
+}
+
+/// Grouped columns or grouped box charts of indexed data: the last numeric column among `ys` is the data, the one or
+/// two columns named by `group` (comma-separated, the first on the X axis) split its rows.
+fn grouped_graph(
+    project: &mut Project,
+    book: WindowId,
+    sheet: usize,
+    template: Template,
+    ys: &[ColumnId],
+    group: Option<&str>,
+    style: &Style,
+) -> Result<WindowId> {
+    use sheaf_core::graph::IndexedError;
+    let value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some()).ok_or_else(|| {
+        anyhow!("a grouped plot needs a numeric data column (the last numeric --y column; default: the last Y column)")
+    })?;
+    let names: Vec<String> =
+        group.unwrap_or("").split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+    if names.is_empty() {
+        bail!("--group needs one or two group columns for a grouped plot");
+    }
+    let groups = named_columns(project, book, sheet, &names)?;
+    if groups.contains(&value) {
+        bail!("the data column of a grouped plot cannot also be a group column");
+    }
+    let error = match style.group_error.as_deref().map(str::trim) {
+        None => IndexedError::None,
+        Some(e) if e.eq_ignore_ascii_case("none") => IndexedError::None,
+        Some(e) if e.eq_ignore_ascii_case("sd") => IndexedError::Sd,
+        Some(e) if e.eq_ignore_ascii_case("se") => IndexedError::Se,
+        Some(e) => bail!("--group-error {e}: choose none, sd or se"),
+    };
+    let graph = project.plot_indexed(template, &groups, value)?;
+    if let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()) {
+        for p in &mut l.plots {
+            if let Some(i) = p.indexed.as_mut() {
+                i.error = error;
+            }
+        }
+    }
+    Ok(graph)
+}
+
 /// A sunburst plot: the last numeric column among `ys` is the value, the category columns (first = innermost ring)
 /// are those named by `group` (comma-separated), else the text columns among `ys`, else every text column of the sheet.
+/// A Sankey diagram (T379): the flow is the last numeric Y column; `group` names the source and target columns
+/// ("Source,Target"), else they are the first two text columns of the sheet.
+fn sankey_graph(
+    project: &mut Project,
+    book: WindowId,
+    sheet: usize,
+    ys: &[ColumnId],
+    group: Option<&str>,
+    right_axis: bool,
+) -> Result<WindowId> {
+    if right_axis {
+        bail!("a Sankey diagram cannot have a right Y axis; leave out --y2");
+    }
+    let value = ys
+        .iter()
+        .rev()
+        .copied()
+        .find(|y| project.numeric(*y).is_some())
+        .ok_or_else(|| anyhow!("a Sankey diagram needs a numeric flow column (the last --y column)"))?;
+    let ends: Vec<ColumnId> = match group {
+        Some(g) => {
+            let names: Vec<String> = g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+            named_columns(project, book, sheet, &names)?
+        }
+        None => project
+            .workbook(book)
+            .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+            .unwrap_or_default(),
+    };
+    let [source, target, ..] = ends[..] else {
+        bail!("a Sankey diagram needs a source and a target column: --group SOURCE,TARGET (or two text columns)")
+    };
+    Ok(project.plot_sankey(source, target, value)?)
+}
+
 fn sunburst_graph(
     project: &mut Project,
     book: WindowId,
@@ -380,11 +815,7 @@ fn sunburst_graph(
     style: &Style,
 ) -> Result<WindowId> {
     use sheaf_core::graph::SunburstOrder;
-    let value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some()).ok_or_else(|| {
-        anyhow!(
-            "a sunburst plot needs a numeric value column (the last numeric --y column; default: the last Y column)"
-        )
-    })?;
+    let numeric_value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some());
     let mut categories: Vec<ColumnId> = match group {
         Some(g) => {
             let names: Vec<String> = g.split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
@@ -395,12 +826,28 @@ fn sunburst_graph(
         }
         None => ys.iter().copied().filter(|y| project.numeric(*y).is_none()).collect(),
     };
-    if categories.is_empty() {
-        categories = project.treemap_default_categories(value);
-    }
-    if categories.contains(&value) {
-        bail!("the value column of a sunburst plot cannot also be a category column");
-    }
+    // Without a numeric column the rows are counted (nested frequencies, T392): the categories are the
+    // --group columns, else every text column of the sheet, and the value is the first of them.
+    let value = match numeric_value {
+        Some(v) => {
+            if categories.is_empty() {
+                categories = project.treemap_default_categories(v);
+            }
+            if categories.contains(&v) {
+                bail!("the value column of a sunburst plot cannot also be a category column");
+            }
+            v
+        }
+        None => {
+            if categories.is_empty() {
+                categories = project
+                    .workbook(book)
+                    .map(|b| b.sheets[sheet].columns.iter().filter(|c| !c.data.is_numeric()).map(|c| c.id).collect())
+                    .unwrap_or_default();
+            }
+            *categories.first().ok_or_else(|| anyhow!("a sunburst plot needs category columns (text) to count"))?
+        }
+    };
     if let Some(s) = style.sunburst_start
         && !s.is_finite()
     {
@@ -499,6 +946,13 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     check_limits("y2", s.y2_min, s.y2_max)?;
     let colors: Vec<Color> =
         s.colors.iter().map(|c| c.parse::<Color>().map_err(|e| anyhow!("{e}"))).collect::<Result<_>>()?;
+    let color_list = match &s.color_list {
+        Some(n) => Some(sheaf_core::template::color_list(n).ok_or_else(|| {
+            let names: Vec<&str> = sheaf_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n).collect();
+            anyhow!("--color-list: no colour list {n:?}; the lists are Default, {}", names.join(", "))
+        })?),
+        None => None,
+    };
     let stack = stack_option(s)?;
     let trends: Vec<TrendKind> = s
         .trendline
@@ -515,6 +969,28 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     }
     let labels: Vec<(String, f64, f64)> = s.label.iter().map(|v| parse_label(v)).collect::<Result<_>>()?;
     let shapes: Vec<sheaf_core::shape::Shape> = s.draw.iter().map(|v| parse_draw(v)).collect::<Result<_>>()?;
+    let slopes: Vec<(usize, usize)> = s.slope.iter().map(|v| parse_slope(v)).collect::<Result<_>>()?;
+    let mut straight: Vec<StraightLine> = Vec::new();
+    for (option, vertical, values) in [("--vline", true, &s.vline), ("--hline", false, &s.hline)] {
+        for v in values {
+            straight.push(parse_straight_line(option, v, vertical)?);
+        }
+    }
+    let slope_plot = project.graph(graph).and_then(|g| g.layers.first()).and_then(|l| l.plots.first()).cloned();
+    if !slopes.is_empty() {
+        let Some(plot) = &slope_plot else { bail!("--slope needs a plot in the first layer to mark the slope on") };
+        let rows = project.column(plot.y).map_or(0, |c| c.len());
+        for (v, &(a, b)) in s.slope.iter().zip(&slopes) {
+            if a >= rows || b >= rows {
+                bail!("--slope \"{v}\": the first plot has only {rows} rows");
+            }
+            for row in [a, b] {
+                if let Err(why) = sheaf_plot::slope_check_point(project, graph, 0, 0, Some(row)) {
+                    bail!("--slope \"{v}\": {why}");
+                }
+            }
+        }
+    }
     let x_labels = s.x_labels.as_deref().map(|text| x_label_source(project, graph, text)).transpose()?;
     let g = project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?;
     // The layers the options act on, in legend order, and the panels among them.
@@ -565,6 +1041,14 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
             }
         }
     }
+    if let Some((name, list)) = &color_list {
+        for &i in &styled {
+            let layer = &mut g.layers[i];
+            layer.palette.colors = list.clone();
+            layer.palette.list = (*name != "Default").then(|| name.to_string());
+            layer.apply_palette();
+        }
+    }
     style_plots(g, &styled, s, &colors, &trends);
     for &i in &mains {
         let layer = &mut g.layers[i];
@@ -605,6 +1089,13 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     }
     if let Some(layer) = g.layers.first_mut() {
         layer.shapes.extend(shapes);
+        for mut line in straight {
+            line.name = StraightLine::next_name(&layer.straight_lines, line.vertical);
+            layer.straight_lines.push(line);
+        }
+        if let Some(plot) = &slope_plot {
+            layer.slopes.extend(slopes.iter().map(|&(a, b)| sheaf_core::graph::SlopeAnnotation::for_plot(plot, a, b)));
+        }
         for (text, x, y) in labels {
             let font = layer.new_label_font();
             layer.labels.push(TextLabel::new(text, x, y, font));
@@ -632,6 +1123,42 @@ pub fn parse_draw(value: &str) -> Result<sheaf_core::shape::Shape> {
         bail!("--draw \"{value}\": \"{at}\" is not four numbers X1,Y1,X2,Y2; {usage}");
     }
     Ok(Shape::new(kind, (n[0], n[1]), (n[2], n[3])))
+}
+
+/// Reads one `--vline` or `--hline` value, "VALUE" or "VALUE,LOCATION" (top, bottom, left or right).
+pub fn parse_straight_line(option: &str, value: &str, vertical: bool) -> Result<StraightLine> {
+    let usage = format!(
+        "{option} must look like \"VALUE\" or \"VALUE,LOCATION\" with LOCATION top, bottom, left or right, for example {option} 0.5,bottom"
+    );
+    let (number, location) = match value.split_once(',') {
+        Some((n, l)) => (n, Some(l)),
+        None => (value, None),
+    };
+    let Some(at) = number.trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+        bail!("{option} \"{value}\": \"{}\" is not a number; {usage}", number.trim());
+    };
+    let mut line = StraightLine::new(vertical, at);
+    if let Some(l) = location {
+        let Some(loc) = StraightLineLabel::parse(l) else {
+            bail!("{option} \"{value}\": \"{}\" is not a label location; {usage}", l.trim());
+        };
+        line.location = loc;
+    }
+    Ok(line)
+}
+
+/// Reads one `--slope` value, "ROW_A,ROW_B": two different row numbers as the worksheet shows them (from 1);
+/// the result counts from 0.
+pub fn parse_slope(value: &str) -> Result<(usize, usize)> {
+    let usage = "--slope must look like \"ROW_A,ROW_B\" with two different worksheet row numbers (counted from 1), for example --slope 3,8";
+    let row = |s: &str| s.trim().parse::<usize>().ok().filter(|&r| r >= 1);
+    let Some((a, b)) = value.split_once(',').and_then(|(a, b)| Some((row(a)?, row(b)?))) else {
+        bail!("--slope \"{value}\": not two row numbers; {usage}");
+    };
+    if a == b {
+        bail!("--slope \"{value}\": the two rows are the same; {usage}");
+    }
+    Ok((a - 1, b - 1))
 }
 
 /// Reads one `--label` value, "TEXT@X,Y": the text up to the last `@`, then two fractions of the
@@ -712,12 +1239,15 @@ fn stack_option(s: &Style) -> Result<Option<Stack>> {
     Ok(Some(Stack::Waterfall { dx_percent: dx, dy_percent: dy }))
 }
 
-/// Reads the value of `--stack`: `none`, `auto`, `auto:GAP` or `step:STEP`.
+/// Reads the value of `--stack`: `none`, `cumulative`, `auto`, `auto:GAP` or `step:STEP`.
 pub fn parse_stack(text: &str) -> Result<Stack> {
     let t = text.trim().to_ascii_lowercase();
     let number = |v: &str| v.trim().parse::<f64>().ok().filter(|v| v.is_finite());
     if t == "none" {
         return Ok(Stack::None);
+    }
+    if t == "cumulative" {
+        return Ok(Stack::Cumulative);
     }
     if t == "auto" {
         return Ok(STACK_AUTO_DEFAULT);
@@ -734,7 +1264,7 @@ pub fn parse_stack(text: &str) -> Result<Stack> {
             None => bail!("--stack step:STEP needs a step that is a number (got '{step}')"),
         };
     }
-    bail!("--stack must be none, auto, auto:GAP or step:STEP (got '{text}')")
+    bail!("--stack must be none, cumulative, auto, auto:GAP or step:STEP (got '{text}')")
 }
 
 /// The Y columns that have a place of their own in a layer's stack, in plot order: every plotted
@@ -816,7 +1346,11 @@ pub fn template_from(name: Option<&str>, fallback: Template) -> Result<Template>
         None => Ok(fallback),
         Some(n) => Template::from_name(n).ok_or_else(|| {
             let names: Vec<&str> = Template::ALL.iter().map(Template::name).collect();
-            anyhow!("unknown template '{}'; choose one of: {}", n, names.join(", "))
+            anyhow!(
+                "unknown template '{}'; choose one of: {} (or a user template saved with File > Save Template As)",
+                n,
+                names.join(", ")
+            )
         }),
     }
 }
@@ -988,7 +1522,17 @@ fn panel_layout(shape: PanelShape, panels: usize, template: Template, p: &Panels
 /// One graph with several panels (`--panels`), graphing spec section 15.6.
 fn panel_graph(project: &mut Project, template: Template, p: &PanelsSpec, a: &PlotSpec) -> Result<WindowId> {
     let shape = parse_panels(&p.shape)?;
-    if matches!(template, Template::DoubleY | Template::Waterfall | Template::Lollipop) {
+    if template.multi_y().is_some()
+        || matches!(
+            template,
+            Template::DoubleY
+                | Template::Waterfall
+                | Template::WaterfallY
+                | Template::WaterfallZ
+                | Template::Lollipop
+                | Template::StackedHistograms
+        )
+    {
         bail!("the {} template cannot be used with --panels; choose another template", template.name());
     }
     let (groups, labels) = panel_groups(project, template, p, a)?;
@@ -1063,7 +1607,7 @@ fn require_two_axes(left: &[ColumnId], right: &[ColumnId]) -> Result<()> {
 /// The legend text of each column of one file in an overlay: the file name, plus the column when
 /// the file gives several curves.
 fn overlay_labels(project: &Project, book: WindowId, columns: &[ColumnId]) -> Vec<String> {
-    let file = project.workbook(book).map(|b| b.long_name.clone()).unwrap_or_default();
+    let file = project.workbook(book).map(|b| b.title_for_graph()).unwrap_or_default();
     columns
         .iter()
         .map(|y| {

@@ -20,6 +20,27 @@ Every column has exactly one data member; an empty numeric column has a zero-len
 Members are stored with DEFLATE compression. `manifest.json` is the first member so that a reader
 can check the format without reading the rest.
 
+## Matrix windows (optional)
+
+`project.json` windows may also be `{"type": "matrix", "id", "name", "long_name", "sheets": [...], "active_sheet"}`
+(a matrix book; see `matrices.md`). Each sheet is `{"name", "data_id", "rows", "cols", "x_from", "x_to",
+"y_from", "y_to"}` plus the optional label objects `x`, `y` and `z` (`long_name`, `units`, `comments`, each
+omitted when empty). The sheet's numbers are the archive member `data/m<data_id>.f64`: `rows * cols`
+IEEE-754 doubles, little-endian, row by row, a missing value is NaN. `data_id` shares the identifier counter with
+windows and columns. A reader checks that the member has exactly `rows * cols` values and names the sheet when
+it does not; a matrix without a data member is an error. A file with no matrix window has no `data/m*.f64`
+member, so files written before matrix windows existed read as before and the format version stays 1 (a reader
+that does not know matrices would fail on the unknown window type, so a file with matrices should be opened
+with a version of Sheaf that has them).
+
+## Heat maps and contour plots (optional key of a graph layer)
+
+A layer of a graph in `project.json` may carry `field`: `{"source": {"kind": "matrix", "window", "sheet"} or
+{"kind": "xyz", "x", "y", "z"} (column ids), "kind": "contour" or "cells", "fill", "lines", "labels",
+"palette" (`rainbow`, `blue_white_red`, `gray`), "levels": {"min", "max" (optional), "major", "minor"}, "line",
+"label_font", "scale": {"visible", "title" (optional), "font", "title_font"}}`. A layer without `field` is an
+ordinary layer, so older files read as before.
+
 ## Companion file of an `.opj` (optional manifest key)
 
 `manifest.json` may carry `"companion": true`. Sheaf sets it only on the file it writes as
@@ -28,6 +49,13 @@ can check the format without reading the rest.
 so the format version stays 1. The key tells Sheaf that it wrote the file itself: only such a file
 is opened in place of the `.opj`, and only such a file is deleted when a later save to the `.opj`
 loses nothing. A project the user saved as `<name>.sheaf` never has the key and is never deleted.
+
+## Window files (optional manifest key)
+
+`manifest.json` may carry `"window": "workbook"` or `"graph"`. Sheaf sets it on the file that File > Save
+Window As writes (`.sheafbook`, `.sheafgraph`): the archive of a small project that holds one window (and,
+for a graph, the workbooks it reads). Such a file is never opened as a project (it is appended; see
+`window-files.md`). A reader that does not know the key ignores it, so the format version stays 1.
 
 ## Window places (optional key of `project.json`)
 
@@ -56,6 +84,27 @@ companion gets the cascade.
 Write to a temporary file in the same folder, then rename it over the target, so a crash while
 saving never leaves a half-written project. JSON is pretty-printed (two-space indent) so that it is
 readable and diffs are small.
+
+Deflating the data members is most of the time of a save. With more than 4 MB of data, Sheaf (T426)
+cuts the members, in order, into runs of about the same size, deflates each run on its own thread (at
+most 8, one per processor) into an archive in memory, and copies the compressed members into the file
+in the same order. The file is the same as one written member by member: the same members, order,
+compression and contents. On 8 books of 32 columns of 50 000 rows (24 numeric, 4 text, 4 Text &
+Numeric; a 76 MB file, `crates/io/tests/save_speed.rs`) a save went from 4.6 s to 1.15 s on the 8-core
+test machine; loading takes 0.6 to 0.7 s.
+
+## Projects without data (T77)
+
+File > Save Project without Data... and File > Duplicate Project without Data use `Project::without_data()`.
+Origin 2016 does not document the two items; the nearest documented feature is Clone Project
+(`clrAllData`, mode 0: clear all data, keep windows and operations). [W]
+(Origin help, X-Function `clrAllData`: https://www.originlab.com/doc/X-Function/ref/clrAllData) The rest is an UNMEASURED
+Sheaf choice. Kept: windows and places, names, column labels, units, designations, number formats,
+formulas, graphs. Removed: every value (a column keeps its storage kind), masks, cell notes, cell and
+conditional formats, row filters, analysis marks and links, report comparison sources.
+Save writes this copy to a file of the person's choice (`.opj` or `.sheaf`) and leaves the open
+project, its file name and its unsaved state alone. Duplicate asks about unsaved changes, then the
+copy replaces the open project as an unsaved UNTITLED project; the old file is not touched.
 
 ## Compatibility promise
 

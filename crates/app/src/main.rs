@@ -21,7 +21,7 @@
 //! a moment and quits, and `--show ITEM` opens a dialog first (`graph-settings:x`,
 //! `graph-settings:plots`, `panel:explorer` (also `-docked`, `-hidden`; `objects`, `messages`,
 //! `results`), `hide-plot:2`, `text:1` (the Text window of the first label), `shape:1` (the window of the first drawn object), `column`, `set-values-multiple` (or `set-values-multiple:B,C,D`; the columns of the first workbook, default all but the first), `export`, `import:FILE`, `import-excel:FILE` (with `import-excel-page:mode|header|columns|partial|misc`), `export-excel` (the first workbook), `import-wizard:FILE` (with `import-wizard-page:header|names|file|data|save`), `analysis:smooth`, `analysis-preview:smooth`, `focus:Book1`, `menu:Plot` to
-//! hold a top-level menu open (`menu:File>Recent Projects` also opens a submenu), `select-column:B` and `column-menu:B` for the first workbook, `autosave` for Tools > Autosave, `simulate` or `simulate:FUNCTION` for Analysis > Fitting > Simulate Curve).
+//! hold a top-level menu open (`menu:File>Recent Projects` also opens a submenu), `select-column:B` and `column-menu:B` for the first workbook, `autosave` for Tools > Autosave, `merge-graphs`, `layer-management` and `fit-page` for those windows (the first graph), `zoom:2` (the first graph's window zoomed), `simulate` or `simulate:FUNCTION` for Analysis > Fitting > Simulate Curve).
 
 // In release builds on Windows, do not open a console window next to the app.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -29,24 +29,43 @@
 mod actions;
 mod app;
 mod autosave;
+mod custom_colors;
 mod data_tools;
 mod dialogs;
+mod format_clip_ui;
+mod formula_bar;
 mod gadget;
+mod graph_scale;
 mod graph_view;
+mod graph_zoom;
 mod grid;
+mod layout_view;
 mod live;
 #[cfg(target_os = "macos")]
 mod macprint;
+mod matrix_view;
 mod menus;
+mod mru;
+mod notes_view;
+mod obj_align;
+mod object_format;
 mod panels;
+mod project_find;
 mod reader;
 mod recent;
+mod shape_clip;
+mod sticky_view;
 mod switcher;
+mod text_format;
 mod theme;
 mod toolbar;
+mod view_modes;
 mod winclip;
 mod winprint;
 mod wks_clipboard;
+mod worksheet_fonts;
+mod worksheet_format;
+mod worksheet_layout;
 mod workspace;
 
 use std::path::PathBuf;
@@ -64,7 +83,16 @@ fn main() -> eframe::Result {
         recovery_dir: sheaf_io::recovery::default_dir(),
         settings_path: sheaf_io::recovery::default_settings_path(),
         recent_path: sheaf_io::recent::default_path(),
+        format_clipboard_path: format_clip_ui::default_path(),
+        custom_colors_path: custom_colors::default_path(),
         themes_dir: sheaf_io::themes::default_dir(),
+        import_filters_path: sheaf_io::recovery::default_settings_path()
+            .map(|p| p.with_file_name("import-filters.json")),
+        templates_dir: sheaf_io::user_templates::default_dir(),
+        graph_themes_dir: sheaf_io::graph_themes::default_dir(),
+        peak_themes_path: sheaf_io::peak_themes::default_path(),
+        fit_functions_dir: sheaf_io::recovery::default_settings_path()
+            .and_then(|p| p.parent().map(|d| d.join("fitfunc"))),
         mcp_dirs: Some(sheaf_io::recovery::run_dir_candidates()),
         ..Default::default()
     };
@@ -77,6 +105,9 @@ fn main() -> eframe::Result {
             "--show" => startup.show.extend(args.next()),
             "--themes-dir" => startup.themes_dir = args.next().map(PathBuf::from),
             "--no-themes" => startup.themes_dir = None,
+            "--templates-dir" => startup.templates_dir = args.next().map(PathBuf::from),
+            "--no-templates" => startup.templates_dir = None,
+            "--graph-themes-dir" => startup.graph_themes_dir = args.next().map(PathBuf::from),
             "--mcp" => startup.mcp = true,
             _ => startup.paths.push(PathBuf::from(arg)),
         }

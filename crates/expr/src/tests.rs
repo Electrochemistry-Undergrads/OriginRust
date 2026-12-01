@@ -181,6 +181,25 @@ fn longest_accepted_formulas_run_on_a_small_stack() {
 }
 
 #[test]
+fn before_formula_scripts_define_names_for_the_formula() {
+    // T307: each name stands for its expression, in the formula and in later statements.
+    let host = SimpleHost::from_vars([("x", 3.0)]);
+    let e = Expr::parse_with_script("double k = 2; m = k*10\n// a comment\nint n = m + 1;", "x*k + n").unwrap();
+    assert_eq!(e.eval(&host).unwrap(), 3.0 * 2.0 + 21.0);
+    assert_eq!(e.variables(), ["x"], "only the formula's own free names are left");
+    assert_eq!(e.source(), "x*k + n");
+    // A later statement may redefine a name; comparisons are not assignments.
+    let e = Expr::parse_with_script("k = 1; k = k + 1; t = (k == 2)", "t").unwrap();
+    assert_eq!(e.eval(&host).unwrap(), 1.0);
+    // An empty script is the formula alone.
+    assert_eq!(Expr::parse_with_script("", "x+1").unwrap().eval(&host).unwrap(), 4.0);
+    for bad in ["mean(col(B))", "2k = 3", "k = (1"] {
+        let err = Expr::parse_with_script(bad, "x").unwrap_err();
+        assert!(err.to_string().contains("before-formula script"), "{bad}: {err}");
+    }
+}
+
+#[test]
 fn variables_and_hosts() {
     let host = SimpleHost::from_vars([("A", 2.0), ("t", 4.0)]);
     let e = Expr::parse("A*exp(-x/t) + y0").unwrap();
@@ -595,7 +614,49 @@ fn dates_match_origin_numbers() {
     // unrelated number, which we do not copy).
     assert!(ev("date(2021,14,1)").is_nan());
     assert!(ev("date(2021,2,30)").is_nan());
-    assert!(ev("year(na())").is_nan());
+    // T262: a missing input and a number with no date give -1, as Origin 2016 writes.
+    assert_eq!(ev("year(na())"), -1.0);
+}
+
+#[test]
+fn date_and_time_parts_follow_origins_range_and_give_minus_one_without_a_date() {
+    // Measured in Origin 2016 on 2026-11-20 (T262, re-workspace/scratch/t262/range*.out.txt): the
+    // value, then year, month, day, weekday, hour, minute, second.
+    let rows: [(f64, [f64; 7]); 22] = [
+        (-1_000_000.0, [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]),
+        (-100.0, [-1.0, -1.0, -1.0, -1.0, 0.0, 0.0, 0.0]),
+        (-0.25, [-1.0, -1.0, -1.0, -1.0, 18.0, 0.0, 0.0]),
+        (-1.25, [-1.0, -1.0, -1.0, -1.0, 18.0, 0.0, 0.0]),
+        (-2.75, [-1.0, -1.0, -1.0, -1.0, 6.0, 0.0, 0.0]),
+        (0.999, [-1.0, -1.0, -1.0, -1.0, 23.0, 58.0, 33.6]),
+        (1.0, [-1.0; 7]),
+        (1_721_426.0, [-1.0; 7]),
+        (1_757_582.0, [-1.0; 7]),
+        (1_757_583.0, [99.0, 12.0, 31.0, 4.0, 0.0, 0.0, 0.0]),
+        (1_757_583.99, [99.0, 12.0, 31.0, 4.0, 0.0, 14.0, 24.0]),
+        (1_757_584.25, [100.0, 1.0, 1.0, 5.0, 18.0, 0.0, 0.0]),
+        (2_299_159.25, [1582.0, 10.0, 14.0, 4.0, 18.0, 0.0, 0.0]),
+        (2_299_160.0, [1582.0, 10.0, 15.0, 5.0, 0.0, 0.0, 0.0]),
+        (2_415_016.9, [1899.0, 12.0, 28.0, 4.0, 2.0, 24.0, 0.0]),
+        (2_415_017.75, [1899.0, 12.0, 29.0, 5.0, 6.0, 0.0, 0.0]),
+        (2_415_018.25, [1899.0, 12.0, 30.0, 6.0, 6.0, 0.0, 0.0]),
+        (2_415_019.5, [1899.0, 12.0, 31.0, 0.0, 12.0, 0.0, 0.0]),
+        (2_000_000.1, [763.0, 9.0, 19.0, 4.0, 21.0, 36.0, 0.0]),
+        (5_373_483.0, [9999.0, 12.0, 31.0, 5.0, 0.0, 0.0, 0.0]),
+        (5_373_483.25, [-1.0; 7]),
+        (40_000_000.0, [-1.0; 7]),
+    ];
+    let names = ["year", "month", "day", "weekday", "hour", "minute", "second"];
+    for (v, want) in rows {
+        for (name, w) in names.iter().zip(want) {
+            let got = ev(&format!("{name}({v})"));
+            assert!((got - w).abs() < 1e-9, "{name}({v}) = {got}, Origin {w}");
+        }
+    }
+    // An empty cell: -1 from all seven.
+    for name in names {
+        assert_eq!(ev(&format!("{name}(na())")), -1.0, "{name}");
+    }
 }
 
 #[test]
@@ -1220,4 +1281,124 @@ fn a_relative_column_is_found_by_a_host_that_registers_it() {
     assert_eq!(e.eval_rows(&host, 3).unwrap(), [2.0, 4.0, 6.0]);
     let e = Expr::parse("col(j+5)").unwrap().eval_rows(&host, 3).unwrap_err();
     assert!(e.to_string().contains("unknown column col(j+5)"), "{e}");
+}
+
+#[test]
+fn hour_minute_and_second_of_a_date_time_number() {
+    // T239, Sheaf's rule (not measured): the time of day rounded to the millisecond.
+    assert_eq!(ev("hour(date(2020,1,1)+0.75)"), 18.0);
+    assert_eq!(ev("minute(date(2020,1,1)+0.75)"), 0.0);
+    assert_eq!(ev("hour(date(2020,1,1)+time(12,0,30))"), 12.0);
+    assert_eq!(ev("second(date(2020,1,1)+time(12,0,30))"), 30.0);
+    let t = "date(2020,1,1)+time(12,34,56.789)";
+    assert_eq!((ev(&format!("hour({t})")), ev(&format!("minute({t})"))), (12.0, 34.0));
+    assert_eq!(ev(&format!("second({t})")), 56.789);
+    // A pure time and a negative number: the fraction of the day.
+    assert_eq!(ev("hour(time(13,30,15))"), 13.0);
+    assert_eq!(ev("minute(time(13,30,15))"), 30.0);
+    assert_eq!(ev("hour(-0.25)"), 18.0);
+    // A hair below midnight rounds to the next day's 0:00:00.
+    assert_eq!(ev("hour(date(2020,1,1)+0.999999999999)"), 0.0);
+    assert_eq!(ev("second(date(2020,1,1)+0.9999999)"), 59.991);
+    assert_eq!((ev("hour(na())"), ev("second(na())")), (-1.0, -1.0), "T262: -1 as Origin");
+}
+
+/// Text result of a formula.
+fn ev_text(src: &str) -> String {
+    let v = Expr::parse(src).unwrap_or_else(|e| panic!("{src}: {e}")).eval_values(&SimpleHost::new(), 1).unwrap();
+    v.into_iter().next().map(crate::Value::into_text).unwrap_or_default()
+}
+
+#[test]
+fn numextract_and_numbreak_follow_origins_reference() {
+    // T265: OriginLab's NumExtract and NumBreak pages (Origin 2026 SR1), their examples.
+    assert_eq!(ev_text(r#"numextract("1-413-586-2013",2)"#), "413");
+    assert_eq!(ev_text(r#"numextract("1-413-586-2013",0)"#), "2013", "0 is the last run");
+    assert_eq!(ev_text(r#"NumExtract("Jan-12")"#), "12", "a - is not a minus sign");
+    assert_eq!(ev_text(r#"NumExtract("abcd12,343")"#), "12");
+    assert_eq!(ev_text(r#"NumExtract("abcd12,343", 1, 1)"#), "12,343", "decimal 1: the comma joins");
+    assert_eq!(ev_text(r#"numextract("v1.25x")"#), "1.25", "the period between digits joins");
+    assert_eq!(ev_text(r#"numextract("abc", 1)"#), "", "no run: empty text");
+    assert_eq!(ev_text(r#"numextract("a1b2", 3)"#), "");
+    assert_eq!(ev(r#"value(numextract("T=37.5 C"))"#), 37.5);
+    assert_eq!(ev(r#"Numbreak("Jan-12")"#), 5.0);
+    assert_eq!(ev(r#"Numbreak("Club45North")"#), 5.0);
+    assert_eq!(ev(r#"Numbreak("Club45North", 5)"#), 7.0);
+    assert_eq!(ev(r#"Numbreak("Club45North", 3)"#), 5.0);
+    assert_eq!(ev(r#"Numbreak("Club45North", 7)"#), 0.0, "no change to the end");
+    assert_eq!(ev(r#"NumBreak("abcd12,3", 5)"#), 7.0);
+    // The page says -1 here but 0 in its Return section; Sheaf gives 0, as for every other run.
+    assert_eq!(ev(r#"NumBreak("abcd12,343", 5, 1)"#), 0.0);
+    assert_eq!(ev(r#"numbreak("abc", 9)"#), 0.0, "an offset past the end");
+}
+
+#[test]
+fn hour_minute_and_second_match_origins_worksheet_column() {
+    // Origin 2016, 2026-11-22 (T239 probe, a worksheet column): hour, minute, second.
+    let hms = |x: &str| [format!("hour({x})"), format!("minute({x})"), format!("second({x})")].map(|e| ev(&e));
+    assert_eq!(hms("date(2020,1,1)+0.75"), [18.0, 0.0, 0.0]);
+    assert_eq!(hms("date(2020,1,1)+0.5+30/86400"), [12.0, 0.0, 30.0]);
+    assert_eq!(hms("date(2020,1,1)+(12*3600+34*60+56.789)/86400"), [12.0, 34.0, 56.789]);
+    assert_eq!(hms("date(2020,1,1)+0.9999999"), [23.0, 59.0, 59.991]);
+    assert_eq!(hms("date(2020,1,1)+59.6/86400"), [0.0, 0.0, 59.6]);
+    assert_eq!(hms("time(13,30,15)"), [13.0, 30.0, 15.0]);
+    assert_eq!(hms("-0.25"), [18.0, 0.0, 0.0]);
+    assert_eq!(hms("1.5"), [-1.0, -1.0, -1.0]);
+    assert_eq!(hms("na()"), [-1.0, -1.0, -1.0]);
+}
+
+#[test]
+fn a_named_range_stands_for_rows_of_a_column() {
+    // T400: `Name` is `col(A)[2:4]` inside statistics and vector functions.
+    let a = [1.0, 2.0, 3.0, 4.0, 5.0];
+    let host = SimpleHost::new().short("A", &a).range("Mid", ColumnRef::Short("A".into()), 2, 4);
+    let one = |src: &str| Expr::parse(src).unwrap_or_else(|e| panic!("{src}: {e}")).eval(&host);
+    assert_eq!(one("total(Mid)").unwrap(), 9.0);
+    assert_eq!(one("mean(mid)").unwrap(), 3.0, "letter case is ignored");
+    assert_eq!(one("count(Mid)").unwrap(), 3.0);
+    assert_eq!(one("max(Mid) - min(Mid)").unwrap(), 2.0);
+    assert_eq!(one("total(Mid) == total(col(A)[2:4])").unwrap(), 1.0);
+    let cum = Expr::parse("cumsum(Mid)").unwrap().eval_rows(&host, 3).unwrap();
+    assert_eq!(cum, [2.0, 5.0, 9.0]);
+    // A range is not a single value; an unknown name in a statistics function says what it needs.
+    let bare = one("Mid + 1").unwrap_err().to_string();
+    assert!(bare.contains("names a range of cells"), "{bare}");
+    let unknown = one("mean(Nope)").unwrap_err().to_string();
+    assert!(unknown.contains("is not a named range"), "{unknown}");
+    // A named range past the column's end reads the rows that exist.
+    let host = SimpleHost::new().short("A", &a).range("Tail", ColumnRef::Short("A".into()), 4, 9);
+    assert_eq!(Expr::parse("total(Tail)").unwrap().eval(&host).unwrap(), 9.0);
+    // A plain scalar min(x) keeps its meaning.
+    assert_eq!(Expr::parse("min(x)").unwrap().eval(&SimpleHost::new().var("x", 7.0)).unwrap(), 7.0);
+}
+
+#[test]
+fn a_named_block_takes_every_cell_of_its_columns_in_statistics() {
+    // T432: Blk is rows 2..3 of A and B.
+    let (a, b) = ([1.0, 2.0, 3.0, 4.0], [10.0, 20.0, 30.0]);
+    let cols = vec![ColumnRef::Short("A".into()), ColumnRef::Short("B".into())];
+    let host = SimpleHost::new().short("A", &a).short("B", &b).block("Blk", cols, 2, 3);
+    let one = |src: &str| Expr::parse(src).unwrap_or_else(|e| panic!("{src}: {e}")).eval(&host);
+    assert_eq!(one("total(Blk)").unwrap(), 55.0);
+    assert_eq!(one("count(blk)").unwrap(), 4.0);
+    assert_eq!(one("mean(Blk)").unwrap(), 13.75);
+    assert_eq!(one("max(Blk) - min(Blk)").unwrap(), 28.0);
+    let bare = one("Blk * 2").unwrap_err().to_string();
+    assert!(bare.contains("names a range of cells"), "{bare}");
+    let vector = one("cumsum(Blk)").unwrap_err().to_string();
+    assert!(vector.contains("block of several columns"), "{vector}");
+}
+
+#[test]
+fn token_takes_the_nth_word_from_either_end() {
+    // T430 (Sheaf's own): words are runs of letters and digits.
+    assert_eq!(ev_text(r#"token("Smith, John A.", 2)"#), "John");
+    assert_eq!(ev_text(r#"token("Smith, John A.", -1)"#), "A");
+    assert_eq!(ev_text(r#"token("2024-03-17", 2)"#), "03");
+    assert_eq!(ev_text(r#"token("a b", 3)"#), "", "no third word");
+    assert_eq!(ev_text(r#"token("a b", 0)"#), "");
+    assert_eq!(
+        ev_text(r#"upper(left(token("ada lovelace", 1), 1)) + ". " + token("ada lovelace", -1)"#),
+        "A. lovelace"
+    );
 }

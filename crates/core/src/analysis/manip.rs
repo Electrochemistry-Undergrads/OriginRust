@@ -268,6 +268,26 @@ pub(super) fn run(
                 });
             }
         }
+        Tool::Fsd(spec) => {
+            for inp in inputs {
+                let v = calc::fourier_self_deconvolution(inp.xs(), inp.ys(), spec)
+                    .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
+                beside.push(NewColumn {
+                    after: inp.id,
+                    long_name: format!("FSD of {}", inp.name),
+                    units: inp.units.clone(),
+                    comments: format!(
+                        "{} Fourier self-deconvolution, FWHM {}, K {}, {} apodization{}",
+                        inp.short,
+                        spec.fwhm,
+                        spec.enhancement,
+                        spec.apodization.label().to_lowercase(),
+                        inp.range_note()
+                    ),
+                    data: inp.aligned(&v),
+                });
+            }
+        }
         _ => unreachable!("only the data manipulation tools are sent here"),
     }
     Ok(())
@@ -309,25 +329,30 @@ mod tests {
     }
 
     #[test]
-    fn reduce_duplicates_writes_origins_columns_on_a_new_sheet() {
+    fn reduce_duplicates_writes_origins_columns_at_the_end_of_the_sheet() {
         let mut p = Project::new();
         let book = p.add_workbook("Book1");
         p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![3.0, 1.0, 2.0, 3.0, 2.0])).unwrap();
         let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
         // reducedup4/5 in Origin: X 1 2 3, Mean 2 4 2.5, SD 2 1.414 2.121 (a lone point keeps its Y).
+        // T321: two columns at the end of the input sheet, X and Y, as Origin's reducedup.
         let r = p.analyze(&req(y, Tool::ReduceDup(ReduceDupSpec::default()))).unwrap();
-        let sheet = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(r.new_sheet.is_none());
+        let all = &p.workbook(book).unwrap().sheets[0];
+        let sheet = Worksheet { columns: all.columns[2..].to_vec(), ..Worksheet::new("added") };
         assert_eq!(sheet.columns.len(), 2);
+        assert_eq!(sheet.columns[0].designation, Designation::X);
         assert_eq!(sheet.columns[0].numeric().unwrap(), [1.0, 2.0, 3.0]);
         assert_eq!(sheet.columns[1].numeric().unwrap(), [2.0, 4.0, 2.5]);
         assert_eq!(sheet.columns[0].long_name, "ReduceDupX1");
         assert_eq!(sheet.columns[1].long_name, "ReduceDupY1");
         assert_eq!(sheet.columns[1].comments, "Duplicates replaced with Mean of B");
         let spec = ReduceDupSpec { method: DupMethod::Sd, count: true, ..ReduceDupSpec::default() };
-        let r = p.analyze(&req(y, Tool::ReduceDup(spec))).unwrap();
-        let sheet = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+        p.analyze(&req(y, Tool::ReduceDup(spec))).unwrap();
+        let all = &p.workbook(book).unwrap().sheets[0];
+        let sheet = Worksheet { columns: all.columns[4..].to_vec(), ..Worksheet::new("added") };
         let names: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
-        assert_eq!(names, ["ReduceDupX1", "ReduceDupY1", "DupX1", "DupXCount1"]);
+        assert_eq!(names, ["ReduceDupX2", "ReduceDupY2", "DupX2", "DupXCount2"], "the number counts up with each run");
         let sd = sheet.columns[1].numeric().unwrap();
         assert_eq!(sd[0], 2.0);
         assert!(
@@ -375,6 +400,34 @@ mod tests {
             let spec = TranslateSpec { axis: TranslateAxis::Y, shift: Shift::PointTo { at: 1.0, to } };
             assert!(p.analyze(&req(y, Tool::Translate(spec))).is_err(), "to = {to}");
         }
+    }
+
+    /// T341: Fourier self-deconvolution writes the narrowed curve beside the input.
+    #[test]
+    fn fourier_self_deconvolution_separates_two_bands() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..512).map(|i| f64::from(i) * 0.05).collect();
+        let l = |v: f64, c: f64| 1.0 / ((v - c) * (v - c) + 1.0);
+        let yv: Vec<f64> = x.iter().map(|&v| l(v, 12.3) + l(v, 13.3)).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(yv)).unwrap();
+        let spec = FsdOptions { fwhm: 2.0, enhancement: 3.0, ..Default::default() };
+        let r = p.analyze(&req(y, Tool::Fsd(spec))).unwrap();
+        let out = p.column(r.new_columns[0]).unwrap();
+        assert_eq!(out.long_name, format!("FSD of {}", p.column(y).unwrap().display_name()));
+        assert!(out.comments.contains("FWHM 2, K 3"), "{}", out.comments);
+        let v = out.numeric().unwrap();
+        let tops = (1..v.len() - 1).filter(|&i| v[i] > v[i - 1] && v[i] >= v[i + 1] && v[i] > 0.5).count();
+        assert_eq!(tops, 2);
+        // Uneven X is refused with the column named.
+        p.column_mut(y).unwrap().data = ColumnData::numeric(vec![1.0; 512]);
+        let xs = p.workbook(book).unwrap().sheets[0].columns[0].id;
+        let mut uneven = x;
+        uneven[10] += 0.01;
+        p.column_mut(xs).unwrap().data = ColumnData::numeric(uneven);
+        let e = p.analyze(&req(y, Tool::Fsd(spec))).unwrap_err().to_string();
+        assert!(e.contains("evenly spaced"), "{e}");
     }
 
     #[test]

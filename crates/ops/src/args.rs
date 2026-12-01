@@ -34,6 +34,121 @@ pub enum Command {
     /// Simulate Curve: the values of a built-in fit function for typed parameters, at X values from a range
     /// or from a column. Writes X and Y as delimited text or an Excel workbook, or adds them to a project.
     Simulate(SimulateArgs),
+    /// Simulate Surface: XYZ data of a surface fit function (the 22 of Origin's window) for typed parameters on a
+    /// grid, with optional noise. Writes X, Y and Z as delimited text or an Excel workbook, or adds them to a project.
+    SimulateSurface(SimulateSurfaceArgs),
+    /// Nonlinear Implicit Curve Fit: a circle or an ellipse fitted to the points of two columns by orthogonal
+    /// distance regression. Prints the parameters and statistics.
+    FitImplicit(FitImplicitArgs),
+    /// Compare Datasets: the same model fitted to two Y columns and compared (Sheaf's F-test of one parameter set
+    /// for both). Prints the report.
+    CompareDatasets(CompareDatasetsArgs),
+    /// Merge Graph Windows: copy graphs of a project into the cells of one new graph (Origin's
+    /// merge_graph defaults), then write it as a figure and/or save the project with it.
+    MergeGraphs(MergeGraphsArgs),
+    /// Matrices: make one, set its values by a formula, transpose, flip, rotate, expand or shrink
+    /// it, convert between worksheets and matrices, and plot heat maps and contour plots (T192).
+    Matrix(MatrixArgs),
+    /// Batch Processing: one workbook per data file from a saved workbook or analysis template (its
+    /// analysis runs again on each file's data), optionally a summary book that stacks one sheet of
+    /// every book; saves the project and/or writes the summary as delimited text.
+    Batch(BatchArgs),
+}
+
+/// `sheaf batch`: File > Batch Processing... without a window (T235; workbook-model 13p).
+#[derive(Args, Debug)]
+pub struct BatchArgs {
+    /// Data files; each becomes one workbook made from the template.
+    #[arg(required = true)]
+    pub files: Vec<PathBuf>,
+    /// The workbook or analysis template file (.sheafbooktemplate, saved by File > Save Template As...
+    /// or Save Workbook As Analysis Template... on a workbook).
+    #[arg(long, short = 't', value_name = "FILE")]
+    pub template: PathBuf,
+    /// Save the project with the books (and the summary) here: .sheaf, or .opj for Origin.
+    #[arg(long, short = 'o', value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// Add to the existing project at --output instead of starting a new one.
+    #[arg(long, requires = "output")]
+    pub append: bool,
+    /// The template sheet whose rows from every file are stacked in a new summary book.
+    #[arg(long, value_name = "SHEET")]
+    pub summary: Option<String>,
+    /// The name of the summary's first column, which holds each row's file name.
+    #[arg(long, value_name = "NAME", default_value = "Dataset", requires = "summary")]
+    pub identifier: String,
+    /// Delete the books made from the files once the summary holds their rows.
+    #[arg(long, requires = "summary")]
+    pub delete_books: bool,
+    /// Write the summary sheet as delimited text (CSV, or TSV/TXT by the extension).
+    #[arg(long, value_name = "FILE", requires = "summary")]
+    pub summary_csv: Option<PathBuf>,
+    #[command(flatten)]
+    pub read: ReadOptions,
+}
+
+/// `sheaf merge-graphs`: Graph > Merge Graph Windows without a window (graphing spec 15.11).
+#[derive(Args, Debug)]
+pub struct MergeGraphsArgs {
+    /// A .sheaf project or an Origin .opj project with the graphs.
+    pub project: PathBuf,
+    /// A graph to merge, by name; repeat it for each graph, in the order the cells are filled (row by
+    /// row from the top left). At least two.
+    #[arg(long, value_name = "NAME", conflicts_with = "all_graphs")]
+    pub graph: Vec<String>,
+    /// Merge every graph of the project, in project order (Origin's "All in Project").
+    #[arg(long)]
+    pub all_graphs: bool,
+    /// Number of rows (default: as Origin, ceil(sqrt(n)) for n graphs, or as few as the columns allow).
+    #[arg(long)]
+    pub rows: Option<usize>,
+    /// Number of columns (default: as Origin, ceil(n / rows)).
+    #[arg(long)]
+    pub cols: Option<usize>,
+    /// Horizontal and vertical gap between cells, percent of the page (default 5,5 as Origin).
+    #[arg(long, value_delimiter = ',', value_name = "H,V", allow_hyphen_values = true)]
+    pub gap: Vec<f64>,
+    /// Left, right, top and bottom margins, percent of the page (default 15,10,10,15 as Origin).
+    #[arg(long, value_delimiter = ',', value_name = "L,R,T,B", allow_hyphen_values = true)]
+    pub margins: Vec<f64>,
+    /// A portrait page (the page's longer side upright).
+    #[arg(long)]
+    pub portrait: bool,
+    /// The page size in inches, WIDTH,HEIGHT (default Origin's 11.41,7.973; --portrait turns it).
+    #[arg(long, value_delimiter = ',', value_name = "W,H")]
+    pub page_size: Vec<f64>,
+    /// Keep each graph's layer aspect ratio, at the top left of its cell.
+    #[arg(long)]
+    pub keep_aspect: bool,
+    /// Link the layers of the later graphs to the first merged layer in position (Origin's "Link
+    /// Source Graphs").
+    #[arg(long)]
+    pub link: bool,
+    /// Also share the first layer's X scale (implies --link): a vertical stack with one X axis.
+    #[arg(long)]
+    pub share_x: bool,
+    /// Hide the X tick labels, title and ticks of a cell that touches the cell below it (with a
+    /// vertical gap of 0), and the Y ones of a cell touching one on its left (Origin's "Show Axes
+    /// Frame").
+    #[arg(long)]
+    pub hide_inner: bool,
+    /// Text size: auto (Origin's factor for smaller cells), keep (every point size as it is) or a
+    /// fixed factor such as 0.5.
+    #[arg(long, default_value = "auto", value_name = "auto|keep|FACTOR")]
+    pub text_scale: String,
+    /// Delete the merged graphs from the saved project (Origin's "Keep Source Graphs" off).
+    #[arg(long)]
+    pub remove_sources: bool,
+    /// Write the merged graph as a figure (.png, .tif, .jpg, .bmp, .gif, .tga, .pcx, .psd, .svg, .pdf,
+    /// .eps or .emf).
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+    /// Resolution of raster output in dots per inch.
+    #[arg(long, default_value_t = 300.0)]
+    pub dpi: f64,
+    /// Save the project with the merged graph (.sheaf, or .opj with a companion for what it cannot hold).
+    #[arg(long, value_name = "FILE")]
+    pub save: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
@@ -127,6 +242,11 @@ pub struct FitArgs {
     /// (comma-separated columns); --fix Intercept=VALUE holds the intercept.
     #[arg(long, value_delimiter = ',', value_name = "COLUMNS", conflicts_with_all = ["compare", "rank", "global"])]
     pub regress: Vec<String>,
+    /// With --regress: best subset selection instead of one regression. Every subset of the --regress
+    /// columns (at most 15) is fitted with an intercept and scored by R-square, adjusted R-square,
+    /// Mallows Cp, AIC and BIC; the table goes to a new sheet BestSubsets<n>.
+    #[arg(long, requires = "regress")]
+    pub best_subsets: bool,
     /// Compare --model with this model (a model as for --model) on the first Y column: AICc,
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
@@ -138,6 +258,14 @@ pub struct FitArgs {
     /// without weights Origin always scales, so this only matters with --weight).
     #[arg(long)]
     pub no_scale_errors: bool,
+    /// Add the covariance matrix of the parameters to the parameter sheet (Origin's Covariance
+    /// Matrix: one column per parameter).
+    #[arg(long)]
+    pub covariance: bool,
+    /// Add the correlation matrix of the parameters to the parameter sheet (Origin's Correlation
+    /// Matrix).
+    #[arg(long)]
+    pub correlation: bool,
     /// Fit all the --y columns together as one global fit (nonlinear models only); the
     /// parameters named by --share take one value for all columns.
     #[arg(long)]
@@ -160,6 +288,10 @@ pub struct FitArgs {
     /// Convergence tolerance of a nonlinear fit.
     #[arg(long, default_value_t = 1e-9)]
     pub tolerance: f64,
+    /// Turn off Auto Parameter Initialization: a nonlinear fit starts from the --param values,
+    /// else the function's own starting values (1 for most), not from a guess from the data.
+    #[arg(long)]
+    pub no_auto_init: bool,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]
@@ -191,6 +323,10 @@ pub struct FitArgs {
     /// several columns, only the first one is drawn.
     #[arg(long, value_name = "FIGURE")]
     pub plot: Option<PathBuf>,
+    /// Mark the EC50 of a dose-response fit (DoseResp, Logistic, Logistic5, ...) on the --plot figure with a
+    /// dashed crosshair at the half response.
+    #[arg(long, requires = "plot")]
+    pub mark_ec50: bool,
     /// Resolution of a raster figure in dots per inch.
     #[arg(long, default_value_t = 300.0)]
     pub dpi: f64,
@@ -256,6 +392,155 @@ pub struct SimulateArgs {
     pub graph: bool,
     /// Write the X and Y columns as delimited text (.tsv or .txt gives tabs, anything else commas) or, for a
     /// .xlsx path, as an Excel workbook. Without --output and --save the curve is printed.
+    #[arg(short, long, visible_alias = "export", value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// Save the project with the new sheet to this file: .opj (also when no extension is given, with a
+    /// companion .opj.sheaf if the .opj cannot hold everything) or .sheaf.
+    #[arg(long, visible_alias = "project", value_name = "PROJECT")]
+    pub save: Option<PathBuf>,
+    #[command(flatten)]
+    pub read: ReadOptions,
+}
+
+/// `sheaf fit-implicit`: Analysis > Fitting > Nonlinear Implicit Curve Fit without a window.
+#[derive(Args, Debug)]
+pub struct FitImplicitArgs {
+    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    pub input: PathBuf,
+    /// The implicit function: Circle or Ellipse (Origin's PlaneMod is not available).
+    #[arg(short, long, default_value = "Circle")]
+    pub function: String,
+    /// The column with the X values of the points.
+    #[arg(short, long)]
+    pub x: String,
+    /// The column with the Y values of the points.
+    #[arg(short, long)]
+    pub y: String,
+    /// A starting value, for example --init xc=2 (repeat or separate with commas); the others are estimated.
+    #[arg(long, value_delimiter = ',', value_name = "NAME=VALUE", allow_hyphen_values = true)]
+    pub init: Vec<String>,
+    /// Fit only rows FROM:TO (counted from 1).
+    #[arg(long, value_name = "FROM:TO")]
+    pub rows: Option<String>,
+    /// Fit only the rows whose X lies between FROM and TO.
+    #[arg(long, value_name = "FROM:TO", conflicts_with = "rows", allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// Confidence level of the parameter limits (default 0.95).
+    #[arg(long)]
+    pub confidence: Option<f64>,
+    /// Most iterations (default 400).
+    #[arg(long)]
+    pub max_iterations: Option<usize>,
+    /// Convergence tolerance (default 1e-9).
+    #[arg(long)]
+    pub tolerance: Option<f64>,
+    /// The workbook (default: the first one).
+    #[arg(long)]
+    pub book: Option<String>,
+    /// The sheet (default: the active one).
+    #[arg(long)]
+    pub sheet: Option<String>,
+    /// Write the parameter sheet as delimited text or, for a .xlsx path, as an Excel workbook.
+    #[arg(short, long, visible_alias = "export", value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// Save the project with the report sheets to this file: .opj or .sheaf.
+    #[arg(long, visible_alias = "project", value_name = "PROJECT")]
+    pub save: Option<PathBuf>,
+    #[command(flatten)]
+    pub read: ReadOptions,
+}
+
+/// `sheaf compare-datasets`: Analysis > Fitting > Compare Datasets without a window.
+#[derive(Args, Debug)]
+pub struct CompareDatasetsArgs {
+    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    pub input: PathBuf,
+    /// The model: linear, poly:N or a built-in function (see `sheaf fit --list`).
+    #[arg(short, long, default_value = "linear")]
+    pub model: String,
+    /// The Y column of the first dataset (its X column follows from the sheet).
+    #[arg(long)]
+    pub y1: String,
+    /// The Y column of the second dataset.
+    #[arg(long)]
+    pub y2: String,
+    /// A starting value for the fit of both, for example --init xc=2 (repeat or separate with commas).
+    #[arg(long, value_delimiter = ',', value_name = "NAME=VALUE", allow_hyphen_values = true)]
+    pub init: Vec<String>,
+    /// Origin's "1st Dataset Name" (default Data1).
+    #[arg(long)]
+    pub name1: Option<String>,
+    /// Origin's "2nd Dataset Name" (default Data2).
+    #[arg(long)]
+    pub name2: Option<String>,
+    /// Leave the fit parameters out of the report (Origin's Fit Parameters box).
+    #[arg(long)]
+    pub no_parameters: bool,
+    /// Leave the fit statistics out of the report (Origin's Fit Statistics box).
+    #[arg(long)]
+    pub no_statistics: bool,
+    /// The workbook (default: the first one).
+    #[arg(long)]
+    pub book: Option<String>,
+    /// The sheet (default: the active one).
+    #[arg(long)]
+    pub sheet: Option<String>,
+    /// Write the report sheet as delimited text or, for a .xlsx path, as an Excel workbook.
+    #[arg(short, long, visible_alias = "export", value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// Save the project with the report sheet to this file: .opj or .sheaf.
+    #[arg(long, visible_alias = "project", value_name = "PROJECT")]
+    pub save: Option<PathBuf>,
+    #[command(flatten)]
+    pub read: ReadOptions,
+}
+
+/// `sheaf simulate-surface`: Analysis > Fitting > Simulate Surface without a window.
+#[derive(Args, Debug)]
+pub struct SimulateSurfaceArgs {
+    /// A data file, a .sheaf project or an Origin .opj or .opju project: the workbook that gets the new sheet.
+    /// Without it the surface is a project of its own.
+    pub input: Option<PathBuf>,
+    /// List the 22 functions with their parameters, ranges and noise levels of Origin's window, and exit.
+    #[arg(long)]
+    pub list: bool,
+    /// The surface function, Origin's name such as Gauss2D, Plane or Cosine (see --list). Case does not matter.
+    #[arg(short, long, default_value = "Gauss2D")]
+    pub function: String,
+    /// A parameter value, for example --param xc=0.5 (repeat the option or separate with commas). The parameters
+    /// left out keep the values of --list.
+    #[arg(short, long, value_delimiter = ',', value_name = "NAME=VALUE", allow_hyphen_values = true)]
+    pub param: Vec<String>,
+    /// X minimum (default: the function's range in Origin's window, Gauss2D -1).
+    #[arg(long, allow_hyphen_values = true)]
+    pub x_min: Option<f64>,
+    /// X maximum (default: the function's, Gauss2D 1).
+    #[arg(long, allow_hyphen_values = true)]
+    pub x_max: Option<f64>,
+    /// Number of X points (default 20).
+    #[arg(long)]
+    pub x_points: Option<usize>,
+    /// Y minimum (default: the function's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub y_min: Option<f64>,
+    /// Y maximum (default: the function's).
+    #[arg(long, allow_hyphen_values = true)]
+    pub y_max: Option<f64>,
+    /// Number of Y points (default 20).
+    #[arg(long)]
+    pub y_points: Option<usize>,
+    /// Noise level in percent of the mean of Z (default: the function's, 10 for Gauss2D, Gaussian2D, Voigt2D and
+    /// Voigt2DMod, 0 for the others). The noise is Sheaf's seeded generator, not Origin's sequence.
+    #[arg(long)]
+    pub noise: Option<f64>,
+    /// Seed of the noise (default 1); the same seed gives the same noise.
+    #[arg(long)]
+    pub seed: Option<u64>,
+    /// For a project input: the workbook (default: the first one).
+    #[arg(long)]
+    pub book: Option<String>,
+    /// Write the X, Y and Z columns as delimited text (.tsv or .txt gives tabs, anything else commas) or, for a
+    /// .xlsx path, as an Excel workbook. Without --output and --save the data is printed.
     #[arg(short, long, visible_alias = "export", value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// Save the project with the new sheet to this file: .opj (also when no extension is given, with a
@@ -364,6 +649,10 @@ pub struct ReadOptions {
     /// Delimited text and Excel: line holding the comments (0: none).
     #[arg(long, value_name = "N")]
     pub comments_line: Option<usize>,
+    /// Delimited text: last comments line; the lines from --comments-line to this one are joined with
+    /// line breaks (Origin's Comments From .. To). Default: the end of the detected label lines.
+    #[arg(long, value_name = "N")]
+    pub comments_to: Option<usize>,
     /// Delimited text and Excel: header lines that become named parameter rows (for example the wavelengths
     /// of an ICP-OES export), as a comma-separated list. The first cell of the line is the name.
     #[arg(long, value_name = "N,N", value_delimiter = ',')]
@@ -384,6 +673,16 @@ pub struct ReadOptions {
     /// Delimited text: a file with several blocks of data separated by blank lines gets one sheet per block.
     #[arg(long)]
     pub blocks_as_sheets: bool,
+    /// Delimited text: what a text cell in a numeric column does (Origin's NonNum): keep it as text,
+    /// stop the import there, or put the rows after it in a new sheet or in new columns (the row
+    /// itself left out).
+    #[arg(long, value_enum, default_value_t = NonNumericArg::Text)]
+    pub non_numeric: NonNumericArg,
+    /// Delimited text: Add Sparklines (Origin's import option): the imported columns get sparklines
+    /// and the sheet shows its Sparklines row; auto only when the sheet has fewer than 50 columns
+    /// (Origin's default; Sheaf's is no).
+    #[arg(long, value_enum, default_value_t = SparklinesArg::No)]
+    pub sparklines: SparklinesArg,
     /// Excel (.xls, .xlsx, .xlsm): the sheets to read, as names or 1-based positions counted over
     /// all sheets, comma-separated (for example "Results,3"). A number is the sheet of that name if there
     /// is one, otherwise the sheet at that position.
@@ -478,6 +777,30 @@ pub enum ImportLayout {
     Rows,
 }
 
+/// A text cell in a numeric column of delimited text (`sheaf import --non-numeric`, T312).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum NonNumericArg {
+    /// Keep the cell as text (Origin's default).
+    Text,
+    /// Import the rows above it only.
+    Stop,
+    /// The rows after it go to a new sheet.
+    NewSheet,
+    /// The rows after it go to new columns.
+    NewColumns,
+}
+
+/// Add Sparklines of delimited text (`sheaf import --sparklines`, T231).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SparklinesArg {
+    /// No sparklines.
+    No,
+    /// Every imported column.
+    Yes,
+    /// Every imported column when the sheet has fewer than 50 columns (Origin's default).
+    Auto,
+}
+
 /// The digit-grouping character of numbers (`sheaf import --thousands`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ThousandsArg {
@@ -564,13 +887,19 @@ pub struct StyleArgs {
     /// #RRGGBB or basic names.
     #[arg(long, value_delimiter = ',', value_name = "COLORS")]
     pub colors: Vec<String>,
+    /// One of Origin's named colour lists for the curve colours: Default, Q01 Black and RGB, Q02 Basic,
+    /// Q03 Rainbow7, ... S01 Gray Scale ... D05 Blue-Greens, System Color List (the code, for example
+    /// Q03, is enough). --colors still sets single curves.
+    #[arg(long, value_name = "NAME")]
+    pub color_list: Option<String>,
     /// Legend labels in legend order (left axis first, then right axis), comma-separated.
     #[arg(long, value_delimiter = ',', value_name = "LABELS")]
     pub labels: Vec<String>,
     /// Hide the legend.
     #[arg(long)]
     pub no_legend: bool,
-    /// Move the curves apart: none; auto (each curve above the one before it with a gap of 10 %
+    /// Move the curves apart: none; cumulative (each curve is drawn at its Y plus the Y of the
+    /// curves before it at the same row); auto (each curve above the one before it with a gap of 10 %
     /// of the tallest curve); auto:GAP (gap in percent); step:STEP (curve k moved up by k * STEP
     /// axis units; write a negative step as --stack=step:-500).
     #[arg(long, value_name = "MODE", conflicts_with_all = ["offsets", "waterfall"])]
@@ -632,6 +961,30 @@ pub struct StyleArgs {
     /// Treemaps: the gap between rectangles in pt, from 0 to 20 (default 1.5).
     #[arg(long, value_name = "PT")]
     pub treemap_gap: Option<f64>,
+    /// Grouped columns (-t grouped-columns): the error bars on the bars (the mean of each group's rows): none
+    /// (default), sd (standard deviation, n-1) or se (standard error).
+    #[arg(long, value_name = "ERROR")]
+    pub group_error: Option<String>,
+    /// Interval plots (-t interval-plot): the error bar on each column's mean: ci (default, Student-t confidence
+    /// interval), sd (standard deviation, n-1) or se (standard error).
+    #[arg(long, value_name = "ERROR")]
+    pub interval_error: Option<String>,
+    /// Interval plots: the confidence level in percent of --interval-error ci, above 0 and below 100 (default 95).
+    #[arg(long, value_name = "PERCENT")]
+    pub interval_level: Option<f64>,
+    /// Scatter matrices (-t scatter-matrix): the cells shown: square (default, every pair both ways round), upper or
+    /// lower (the diagonal and the cells above or below it).
+    #[arg(long, value_name = "DISPLAY")]
+    pub matrix_display: Option<String>,
+    /// Scatter matrices: what the diagonal cells show: none (default) or histogram of the column.
+    #[arg(long, value_name = "SHOW")]
+    pub matrix_diagonal: Option<String>,
+    /// Scatter matrices: the gap between cells in percent of the page, from 0 to 10 (default 0).
+    #[arg(long, value_name = "PCT")]
+    pub matrix_gap: Option<f64>,
+    /// Scatter matrices: leave the column names out of the diagonal cells.
+    #[arg(long)]
+    pub matrix_no_names: bool,
     /// Sunburst plots (-t sunburst): where the first wedge starts, in degrees counter-clockwise from 3 o'clock
     /// (default 90: 12 o'clock; the wedges go clockwise).
     #[arg(long, value_name = "DEGREES", allow_hyphen_values = true)]
@@ -659,6 +1012,21 @@ pub struct StyleArgs {
     /// example --draw "arrow@0.2,0.2,0.5,0.4". Repeat the option for more objects.
     #[arg(long, value_name = "KIND@X1,Y1,X2,Y2")]
     pub draw: Vec<String>,
+    /// Mark a slope between two data points of the first plot of the first layer: "ROW_A,ROW_B", the
+    /// worksheet row numbers counted from 1 (for example --slope 3,8). The segment, dashed legs and the
+    /// label "slope = ..." are computed in the axes' own units (per decade on a log10 axis). Repeat the
+    /// option for more slopes; they all apply to the first plot.
+    #[arg(long, value_name = "ROW_A,ROW_B")]
+    pub slope: Vec<String>,
+    /// Draw a vertical straight line at an X value on the first layer, with a label that shows the value:
+    /// "VALUE" or "VALUE,LOCATION" with LOCATION top (the default), bottom, left or right (for example
+    /// --vline 0.5 or --vline 0.5,bottom). The line runs across the whole frame in black, 0.5 pt. Repeat
+    /// the option for more lines. A value outside the axis range draws nothing.
+    #[arg(long, value_name = "VALUE[,LOCATION]", allow_hyphen_values = true)]
+    pub vline: Vec<String>,
+    /// Draw a horizontal straight line at a Y value on the first layer: like --vline.
+    #[arg(long, value_name = "VALUE[,LOCATION]", allow_hyphen_values = true)]
+    pub hline: Vec<String>,
 }
 
 /// Which part of the page a figure shows (Origin's export margin settings).
@@ -700,7 +1068,9 @@ pub struct PlotArgs {
     /// Figure template: line, scatter, line-symbol, column, cv, double-y, stacked or waterfall
     /// (default: what the importer suggests). column draws one group of bars per row, the Y columns
     /// side by side, with sample names from a text X column under the bars; double-y puts the 1st,
-    /// 3rd, ... Y column on the left axis and the 2nd, 4th, ... on a right axis; stacked moves each
+    /// 3rd, ... Y column on the left axis and the 2nd, 4th, ... on a right axis; 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy and
+    /// 4ys-yy-yy make three or four layers, each with its own Y axis (colours and offsets as Origin's
+    /// templates of these names) and deal the Y columns out one to a layer, round and round; stacked moves each
     /// curve above the one before it; lollipop (two or more Y columns) joins each Y column's points
     /// to the next column's at the same row with drop lines, X and Y exchanged; scatter-rug is a scatter
     /// with a rug (one short line per point) beside the bottom and left axes; violin draws each
@@ -713,9 +1083,22 @@ pub struct PlotArgs {
     /// colours the lines by group, with a legend; treemap nests rectangles by the category columns (--group; default:
     /// the text columns) with areas proportional to the last numeric Y column (see the --treemap-* options); sunburst
     /// draws the same hierarchy as concentric rings, the first category innermost, angles proportional to the last
-    /// numeric Y column, coloured by value (see the --sunburst-* options).
+    /// numeric Y column, coloured by value (see the --sunburst-* options); grouped-columns and grouped-box split the one
+    /// numeric Y column by one or two group columns (--group; the first on the X axis, the second one plot per level,
+    /// shown in the legend): the mean of each group as columns (see --group-error) or a box per group;
+    /// interval-plot draws the mean of each Y column with an error bar (see --interval-error); pareto counts the
+    /// distinct values of the one Y column (text or numbers) as columns, most frequent first, with the cumulative
+    /// percent on a right axis of 0 to 100; scatter-matrix plots every pair of the Y columns (2 to 8; -y may also
+    /// name X columns) in an n x n grid of layers, column c on X and row r on Y, with the column names on the
+    /// diagonal (see the --matrix-* options).
+    /// A name that is none of these plots with the user template of that name (File > Save Template As in
+    /// the desktop app; see --templates-dir).
     #[arg(short, long)]
     pub template: Option<String>,
+    /// The folder of the user graph templates (default: `$SHEAF_TEMPLATES_DIR`, else `templates` in the
+    /// settings folder). Only read when -t names no built-in template.
+    #[arg(long, value_name = "DIR")]
+    pub templates_dir: Option<std::path::PathBuf>,
     /// Y columns to plot, comma-separated short or long names (default: all Y columns).
     #[arg(short, long, value_delimiter = ',')]
     pub y: Vec<String>,
@@ -740,9 +1123,35 @@ pub struct PlotArgs {
     /// group column (text; default: the first text column of the sheet), one colour and legend entry per distinct
     /// text. For a parallel plot a numeric column (default: the last Y column) shown with a colour scale; `none`
     /// draws every line in the plot colour. For a treemap or sunburst the category columns, comma-separated, the first the top level or innermost ring
-    /// (default: the text columns among --y, else every text column of the sheet).
+    /// (default: the text columns among --y, else every text column of the sheet). For grouped-columns and grouped-box
+    /// one or two group columns, comma-separated (required): the first the groups along the X axis, the second the
+    /// subgroups side by side. With any other template (line, scatter, ...) one curve per value of the group column
+    /// (Origin's plotgroup): the rows are split into a new sheet `Grouped`, the legend names the values.
     #[arg(long, value_name = "COLUMN", conflicts_with_all = ["graph", "panels"])]
     pub group: Option<String>,
+    /// Chord diagram (T506): read a flow matrix, --group the column of source names (default: the first text column)
+    /// and -y the target columns (default: every numeric column); the flows go to a new sheet ChordFlows.
+    #[arg(long)]
+    pub matrix: bool,
+    /// UpSet plot (T507): order the intersections by size (default), degree (sets joined) or sets (set order).
+    #[arg(long, default_value = "size", value_parser = ["size", "degree", "sets"])]
+    pub upset_sort: String,
+    /// UpSet plot (T507): show at most this many intersections, the largest (default: up to 40).
+    #[arg(long, default_value_t = 0)]
+    pub upset_limit: usize,
+    /// Network plot (T510): draw the edges as arrows from source to target.
+    #[arg(long)]
+    pub directed: bool,
+    /// UpSet plot (T511): colour each intersection by its degree (number of sets).
+    #[arg(long)]
+    pub upset_color_degree: bool,
+    /// UpSet plot (T512): colour each set's bar and member dots.
+    #[arg(long)]
+    pub upset_color_sets: bool,
+    /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
+    /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
+    #[arg(long, value_name = "TEXT")]
+    pub effect: Option<String>,
     /// Make a graph of several panels: stack (one column of panels that share the X axis, the
     /// first at the bottom, as Origin's Stack command), or ROWSxCOLUMNS such as 2x1 (Origin's
     /// Vertical 2 Panel), 1x2 (Horizontal 2 Panel) or 2x2 (4 Panel). Each Y column gets its own
@@ -809,13 +1218,14 @@ pub struct ExportArgs {
     pub project: PathBuf,
     /// Name of the graph (default: the only graph of the project). Repeat it to export several
     /// graphs into one multi-page .pdf, one page per graph in the order given (Origin's Export
-    /// Graphs "multipage" option); a name given twice gets a page each time. Not used for .opj or
-    /// .xlsx output.
+    /// Graphs "multipage" option), or into one .pptx (a slide per graph) or .docx (a page per graph); a name given twice gets a
+    /// page each time. Not used for .opj or .xlsx output.
     #[arg(long, value_name = "NAME", conflicts_with = "all_graphs")]
     pub graph: Vec<String>,
     /// Export every graph of the project, in project order (Sheaf's choice of page order).
-    /// More than one graph needs a .pdf output: one multi-page PDF, one page per graph, with
-    /// --image-width, --image-height and --margin applied to every page.
+    /// More than one graph needs a .pdf output (one multi-page PDF, one page per graph), a .pptx
+    /// output (one slide per graph) or a .docx output (one page per graph), with --image-width,
+    /// --image-height and --margin applied to every page.
     #[arg(long)]
     pub all_graphs: bool,
     /// Excel output: name of the workbook to write (default: the first one).
@@ -826,6 +1236,8 @@ pub struct ExportArgs {
     #[arg(long)]
     pub sheet: Option<String>,
     /// What to write: a figure (.png, .tif, .jpg, .bmp, .gif, .tga, .pcx, .psd, .svg, .pdf, .eps or .emf),
+    /// a PowerPoint presentation (.pptx, one slide per graph, the graph as a PNG at --dpi), a Word
+    /// document (.docx, one graph per page with its name under it),
     /// with .opj, the whole project as an Origin project file (workbooks and graphs;
     /// what the file cannot hold is listed as warnings), or with .xlsx one workbook as an Excel file
     /// (a data file is also accepted; see --book, --sheet and the Excel options).
@@ -933,6 +1345,74 @@ pub struct TargetArgs {
     pub read: ReadOptions,
 }
 
+/// What the groups of a multiple comparisons plot are drawn as.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ComparisonPlotTypeArg {
+    /// Columns of the group means.
+    Bar,
+    Box,
+    Violin,
+    /// The raw points with the mean and its error bar.
+    Scatter,
+}
+
+/// The error bar of a bar or scatter multiple comparisons plot.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ErrorBarArg {
+    /// One standard deviation.
+    Sd,
+    /// One standard error of the mean.
+    Sem,
+    /// Half the 95 % confidence interval of the mean.
+    Ci95,
+}
+
+/// How the brackets of a multiple comparisons plot are labelled.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum BracketLabelsArg {
+    /// `*` p < 0.05, `**` < 0.01, `***` < 0.001, `****` < 0.0001, `ns` otherwise.
+    Asterisks,
+    /// `p = 0.0123`, `p < 0.0001`.
+    PValues,
+}
+
+/// The multiple comparisons plot (T64) that a one-way ANOVA with a means comparison or a two-sample t-test can draw.
+#[derive(Args, Debug, Clone)]
+pub struct ComparisonPlotArgs {
+    /// Also draw the multiple comparisons plot of the report to this figure file (.png, .svg or .pdf): the groups
+    /// with significance brackets between the compared pairs (one-way and two-way ANOVA, two-sample and paired
+    /// t-test), or for a one-sample t-test the significance plot, each column's mark over it and a dashed line at the
+    /// hypothesized mean. The graph stays in the project (--save).
+    #[arg(long, value_name = "OUT")]
+    pub comparison_plot: Option<PathBuf>,
+    /// The plot's groups: bar (means), box, violin or scatter (raw points).
+    #[arg(long, value_enum, default_value_t = ComparisonPlotTypeArg::Bar)]
+    pub plot_type: ComparisonPlotTypeArg,
+    /// Error bars of the bar and scatter plots.
+    #[arg(long, value_enum, default_value_t = ErrorBarArg::Sd)]
+    pub error_bar: ErrorBarArg,
+    /// Bracket labels.
+    #[arg(long, value_enum, default_value_t = BracketLabelsArg::Asterisks)]
+    pub labels: BracketLabelsArg,
+    /// Bracket every compared pair, not only those with p below --threshold.
+    #[arg(long)]
+    pub all_pairs: bool,
+    /// The p-value below which a pair counts as significant.
+    #[arg(long, default_value_t = 0.05)]
+    pub threshold: f64,
+    /// Two-way ANOVA: the groups of the plot, the levels of factor a, of factor b, or the cells (with the
+    /// interaction).
+    #[arg(long, value_enum, default_value_t = ComparisonFactorArg::A)]
+    pub factor: ComparisonFactorArg,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ComparisonFactorArg {
+    A,
+    B,
+    Cells,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TTestKindArg {
     /// Each column against --mean.
@@ -976,6 +1456,14 @@ pub enum PowerTestArg {
     TwoSample,
     Paired,
     Anova,
+    /// One proportion (--mean1) against a hypothesized one (--mean2), normal approximation.
+    OneProportion,
+    /// Two proportions (--mean1, --mean2), normal approximation.
+    TwoProportions,
+    /// One variance (--mean1) against a hypothesized one (--mean2), chi-square.
+    OneVariance,
+    /// Two variances (--mean1, --mean2), F.
+    TwoVariances,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -1053,6 +1541,13 @@ pub enum AxisKind {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ApodizationKind {
+    Boxcar,
+    Triangle,
+    TriangleSquared,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum MedianEdgeKind {
     Shrink,
     Repeat,
@@ -1080,6 +1575,20 @@ pub enum NormalizeKind {
     Sum,
     /// Divide by the number given with --value.
     Divide,
+    /// Scale each column so that its --stat matches that of the --ref column (Origin's ref).
+    Ref,
+    /// Divide by the cell of the --ref column at --row (Origin's cell).
+    Cell,
+}
+
+/// The statistic `--method ref` matches (Origin's `type`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RefStatArg {
+    Min,
+    Max,
+    Mean,
+    Median,
+    Sum,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -1117,6 +1626,69 @@ pub enum FftFilterArg {
     Parabolic,
 }
 
+/// Filter response type (Origin's Response Type of the IIR and FIR filters).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterTypeArg {
+    LowPass,
+    HighPass,
+    BandPass,
+    BandStop,
+}
+
+/// IIR design method (Origin's Method).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum IirMethodArg {
+    Butterworth,
+    Chebyshev1,
+    Chebyshev2,
+    Elliptic,
+}
+
+/// Unit of the frequency specification.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FreqUnitArg {
+    /// Hz; the sample frequency comes from the X column unless `--fs` is given.
+    Hz,
+    /// 1 is the Nyquist frequency.
+    Normalized,
+}
+
+/// FIR design method (Origin's Method).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FirMethodArg {
+    LeastSquares,
+    Window,
+}
+
+/// FIR window (Origin's list).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FirWindowArg {
+    Bartlett,
+    BartlettHanning,
+    Blackman,
+    BlackmanHarris,
+    Bohman,
+    Chebyshev,
+    FlatTop,
+    Gaussian,
+    Hamming,
+    Hanning,
+    Kaiser,
+    Nuttall,
+    Parzen,
+    Rectangle,
+    Taylor,
+    Triangular,
+    Tukey,
+}
+
+/// Unit of the FIR magnitude specification.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MagnitudeUnitArg {
+    Db,
+    Linear,
+}
+
 /// Envelope type (Origin's names).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum EnvelopeArg {
@@ -1135,12 +1707,54 @@ pub enum DecimateFilterArg {
     Fir,
 }
 
+/// Wavelet extension mode (Origin's `ext`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WaveletExtArg {
+    Periodic,
+    /// Zero-padded (Origin's `pad0`).
+    Pad0,
+}
+
+/// Mother wavelet of Continuous Wavelet (Origin's `type`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum CwtWaveletArg {
+    Morlet,
+    /// Derivative of Gaussian.
+    Dgauss,
+    Mexhat,
+}
+
+/// Wavelet threshold rule of Denoise (Origin's `thrt`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WaveletThresholdArg {
+    Custom,
+    Sqtwolog,
+}
+
 /// Trace interpolation method (Origin's names).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TraceMethodArg {
     Linear,
     Spline,
     Bspline,
+}
+
+/// What each STFT value is.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum StftOutputArg {
+    Amplitude,
+    Db,
+}
+
+/// Plotting positions of a probability or Q-Q plot.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ScoresArg {
+    Filliben,
+    Blom,
+    Benard,
+    Hazen,
+    VanDerWaerden,
+    KaplanMeier,
 }
 
 /// FFT window (Origin's names).
@@ -1260,11 +1874,24 @@ pub enum PeakBaselineKind {
     EndPoints,
     Minima,
     Anchors,
+    /// Origin's User Defined baseline: anchor points found by the 2nd derivative (at most
+    /// --baseline-points of them, 8 when not given), joined by straight lines.
+    SecondDerivative,
     /// Origin's Constant baseline at the minimum (its default), maximum, mean or median of the data.
     Minimum,
     Maximum,
     Mean,
     Median,
+    /// Origin's Asymmetric Least Squares Smoothing (--als-asymmetric, --als-threshold,
+    /// --als-smoothing, --als-iterations).
+    Als,
+}
+
+/// Origin's Peak Analyzer goals that only make the baseline (analysis-tools 11.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum BaselineGoalKind {
+    Create,
+    Subtract,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -1289,6 +1916,18 @@ pub enum PeakFitBaselineKind {
 
 #[derive(Subcommand, Debug)]
 pub enum AnalyzeTool {
+    /// Charge of each sweep of a cyclic voltammogram (X potential, Y current): the sweeps between turns
+    /// of the potential, anodic and cathodic, each with integral I dE / scan rate, and the totals.
+    CvCharge {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Scan rate in potential units per second (V/s for a potential in V).
+        #[arg(long)]
+        scan_rate: f64,
+        /// Subtract the straight line through each sweep's first and last point first.
+        #[arg(long)]
+        baseline: bool,
+    },
     /// Area under each curve, with peak position, height and width; adds the running integral.
     Integrate {
         #[command(flatten)]
@@ -1360,6 +1999,49 @@ pub enum AnalyzeTool {
         /// Sampling interval of the result.
         #[arg(long)]
         interval: Option<f64>,
+    },
+    /// Deconvolve each column by a response column (Origin's Signal Processing > Deconvolution):
+    /// the inverse of the convolution, done with the FFT, as many values as the column; X steps of
+    /// the input's X spacing unless --interval is given. The results go to a new sheet.
+    Deconvolution {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The response column (short or long name), not longer than the signal.
+        #[arg(long)]
+        response: String,
+        /// Divide the response by its Euclidean norm first.
+        #[arg(long)]
+        normalize: bool,
+        /// Circular deconvolution (the FFT over the signal's points) instead of the default linear one.
+        #[arg(long)]
+        circular: bool,
+        /// Sampling interval of the result.
+        #[arg(long)]
+        interval: Option<f64>,
+    },
+    /// The short-time Fourier transform of each column (Origin's Signal Processing > STFT): the
+    /// amplitude spectrum of overlapping windowed segments, a frequency column and one column per
+    /// segment in a new sheet.
+    Stft {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Sampling interval; by default the X step of the column (1 without an X column).
+        #[arg(long)]
+        interval: Option<f64>,
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Hanning)]
+        window: FftWindowArg,
+        /// Points in each segment (Origin's default 256).
+        #[arg(long, default_value_t = 256)]
+        window_len: usize,
+        /// Points of each transform (at least the window length; zeros are padded).
+        #[arg(long, default_value_t = 256)]
+        fft_len: usize,
+        /// Points shared by neighbouring segments.
+        #[arg(long, default_value_t = 128)]
+        overlap: usize,
+        /// Amplitude in dB by default, as Origin.
+        #[arg(long, value_enum, default_value_t = StftOutputArg::Db)]
+        output: StftOutputArg,
     },
     /// Correlate each column with another column (Origin's Signal Processing > Correlation):
     /// lags -(N-1) to N-1, or 0 to N-1 when circular. The results go to a new sheet.
@@ -1457,6 +2139,114 @@ pub enum AnalyzeTool {
         #[arg(long)]
         interval: Option<f64>,
     },
+    /// Design an IIR filter and apply it (Origin's Signal Processing > IIR Filter, OriginPro), the
+    /// result beside each column. Frequencies left out take Sheaf's defaults (a quarter of the Nyquist
+    /// frequency; documented, not measured). `--minimum` takes the order from the pass and stop
+    /// frequencies and the ripple and attenuation.
+    #[command(alias = "iir")]
+    IirFilter {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long = "type", value_enum, default_value_t = FilterTypeArg::LowPass)]
+        kind: FilterTypeArg,
+        #[arg(long, value_enum, default_value_t = IirMethodArg::Butterworth)]
+        method: IirMethodArg,
+        /// Filter order.
+        #[arg(long, default_value_t = 10)]
+        order: usize,
+        /// The smallest order that meets the pass and stop frequencies (`--order` is ignored).
+        #[arg(long)]
+        minimum: bool,
+        #[arg(long, value_enum, default_value_t = FreqUnitArg::Hz)]
+        unit: FreqUnitArg,
+        /// Sample frequency in Hz; by default 1 / the X step of the column.
+        #[arg(long)]
+        fs: Option<f64>,
+        /// Cutoff frequency (low and high pass) or the first cutoff (band pass and band stop). Butterworth: the
+        /// -3 dB point; Chebyshev I and elliptic: the passband edge (gain down by --ripple); Chebyshev II: the
+        /// stopband edge (gain down by --attenuation).
+        #[arg(long)]
+        cutoff: Option<f64>,
+        /// The second cutoff of band pass and band stop.
+        #[arg(long)]
+        cutoff2: Option<f64>,
+        /// Minimum order: pass and stop frequencies (the first of two for the band responses).
+        #[arg(long)]
+        pass: Option<f64>,
+        #[arg(long)]
+        pass2: Option<f64>,
+        #[arg(long)]
+        stop: Option<f64>,
+        #[arg(long)]
+        stop2: Option<f64>,
+        /// Passband ripple in dB (Chebyshev I, elliptic, minimum order).
+        #[arg(long, default_value_t = 1.0)]
+        ripple: f64,
+        /// Stopband attenuation in dB (Chebyshev II, elliptic, minimum order).
+        #[arg(long, default_value_t = 80.0)]
+        attenuation: f64,
+        /// Filter forward and backward: zero phase.
+        #[arg(long)]
+        forward_backward: bool,
+    },
+    /// Design an FIR filter and apply it (Origin 2027's FIR Filter app), the result beside each column,
+    /// aligned with the input. The Window method takes `--cutoff` (or the pass and stop frequencies
+    /// with `--minimum`), Least Squares the pass and stop frequencies.
+    #[command(alias = "fir")]
+    FirFilter {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long = "type", value_enum, default_value_t = FilterTypeArg::LowPass)]
+        kind: FilterTypeArg,
+        #[arg(long, value_enum, default_value_t = FirMethodArg::Window)]
+        method: FirMethodArg,
+        /// Filter order (one less than the number of coefficients); high pass and band stop need an even one.
+        #[arg(long, default_value_t = 20)]
+        order: usize,
+        /// Window method: the order from the Kaiser formula for the pass and stop frequencies.
+        #[arg(long)]
+        minimum: bool,
+        #[arg(long, value_enum, default_value_t = FirWindowArg::Hamming)]
+        window: FirWindowArg,
+        /// Parameter of the Chebyshev, Gaussian, Kaiser, Taylor and Tukey windows.
+        #[arg(long)]
+        window_param: Option<f64>,
+        /// Do not scale the passband centre to gain 1.
+        #[arg(long)]
+        no_scale: bool,
+        #[arg(long, value_enum, default_value_t = FreqUnitArg::Hz)]
+        unit: FreqUnitArg,
+        /// Sample frequency in Hz; by default 1 / the X step of the column.
+        #[arg(long)]
+        fs: Option<f64>,
+        #[arg(long)]
+        cutoff: Option<f64>,
+        #[arg(long)]
+        cutoff2: Option<f64>,
+        #[arg(long)]
+        pass: Option<f64>,
+        #[arg(long)]
+        pass2: Option<f64>,
+        #[arg(long)]
+        stop: Option<f64>,
+        #[arg(long)]
+        stop2: Option<f64>,
+        /// Least Squares weights of the passbands and the stopbands.
+        #[arg(long, default_value_t = 1.0)]
+        pass_weight: f64,
+        #[arg(long, default_value_t = 1.0)]
+        stop_weight: f64,
+        /// Unit of `--ripple` and `--attenuation` (minimum order).
+        #[arg(long, value_enum, default_value_t = MagnitudeUnitArg::Db)]
+        magnitude_unit: MagnitudeUnitArg,
+        #[arg(long, default_value_t = 1.0)]
+        ripple: f64,
+        #[arg(long, default_value_t = 60.0)]
+        attenuation: f64,
+        /// Filter forward and backward: zero phase.
+        #[arg(long)]
+        forward_backward: bool,
+    },
     /// The upper and/or lower envelope of each column (Origin's Signal Processing > Envelope): the
     /// natural cubic spline through the extreme points, each envelope with its X in a new sheet.
     Envelope {
@@ -1510,6 +2300,76 @@ pub enum AnalyzeTool {
         /// FIR filter: half width of the smoothing, 8 to 60.
         #[arg(long, default_value_t = 30)]
         order: usize,
+    },
+    /// One level of the discrete wavelet transform of each column (Origin's Signal Processing >
+    /// Wavelet > Decompose, `dwt`): approximation and detail coefficients in a new sheet.
+    WaveletDecompose {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// haar, db2..db10, b11, b13, b15, b22, b24, b26, b28, b31, b33, b35, b37.
+        #[arg(long, default_value = "haar")]
+        wavelet: String,
+        #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+        ext: WaveletExtArg,
+    },
+    /// Rebuild a signal from approximation coefficients (the column) and detail coefficients
+    /// (Origin's Wavelet > Reconstruction, `idwt`).
+    WaveletReconstruct {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The column of detail coefficients.
+        #[arg(long = "with")]
+        detail: String,
+        #[arg(long, default_value = "haar")]
+        wavelet: String,
+        #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+        ext: WaveletExtArg,
+    },
+    /// Continuous wavelet transform (Origin's Wavelet > Continuous Wavelet, `cwt`): one column of
+    /// coefficients per scale in a new sheet CWTResults1.
+    #[command(name = "cwt")]
+    ContinuousWavelet {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The column of scales (each cut to its integer part, 1 or more).
+        #[arg(long = "with")]
+        scales: String,
+        #[arg(long, value_enum, default_value_t = CwtWaveletArg::Morlet)]
+        wavelet: CwtWaveletArg,
+        /// Wave number of the Morlet (5 to 20) or order of the DGauss (1 to 8).
+        #[arg(long, default_value_t = 5.0)]
+        param: f64,
+    },
+    /// Wavelet denoising (Origin's Wavelet > Denoise, `wtdenoise`): hard threshold of the detail
+    /// coefficients of levels 1 to LEVEL, X and the denoised Y in a new sheet.
+    WaveletDenoise {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long, default_value = "haar")]
+        wavelet: String,
+        #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+        ext: WaveletExtArg,
+        #[arg(long, value_enum, default_value_t = WaveletThresholdArg::Custom)]
+        threshold: WaveletThresholdArg,
+        /// Levels to threshold, 1 to 7.
+        #[arg(long, default_value_t = 1)]
+        level: usize,
+        /// Threshold of every level in percent of the largest coefficient (custom only).
+        #[arg(long, default_value_t = 50.0)]
+        percent: f64,
+    },
+    /// Wavelet smoothing (Origin's Wavelet > Smooth, `wtsmooth`): the last CUTOFF percent of the
+    /// detail coefficients are dropped; X and the smoothed Y in a new sheet.
+    WaveletSmooth {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long, default_value = "haar")]
+        wavelet: String,
+        #[arg(long, value_enum, default_value_t = WaveletExtArg::Periodic)]
+        ext: WaveletExtArg,
+        /// Cutoff in percent.
+        #[arg(long, default_value_t = 20.0)]
+        cutoff: f64,
     },
     /// Resample each curve at evenly spaced points along its path (Origin's Mathematics > Trace
     /// Interpolation), for curves whose X is not monotonic such as a CV loop. The results, with
@@ -1597,6 +2457,15 @@ pub enum AnalyzeTool {
         /// The divisor for --method divide.
         #[arg(long, allow_hyphen_values = true)]
         value: Option<f64>,
+        /// The reference column for --method ref or cell (short or long name, same sheet).
+        #[arg(long = "ref", value_name = "COLUMN")]
+        reference: Option<String>,
+        /// The statistic --method ref matches (Origin's default: min).
+        #[arg(long, value_enum, default_value_t = RefStatArg::Min)]
+        stat: RefStatArg,
+        /// The row of the reference cell for --method cell, counted from 1.
+        #[arg(long, default_value_t = 1)]
+        row: usize,
     },
     /// Subtract a baseline from each curve (default: its smallest value).
     Baseline {
@@ -1612,7 +2481,8 @@ pub enum AnalyzeTool {
         #[arg(long, value_delimiter = ',', allow_hyphen_values = true, value_name = "X1,Y1,X2,Y2", group = "kind")]
         line: Vec<f64>,
     },
-    /// Interpolate each curve onto equally spaced X values; the result goes to a new sheet.
+    /// Interpolate each curve onto equally spaced X values; each result is a column at the end of the
+    /// sheet, its X grid kept as the column's sampling interval (as Origin's interp1xy).
     Interpolate {
         #[command(flatten)]
         target: TargetArgs,
@@ -1677,6 +2547,14 @@ pub enum AnalyzeTool {
     /// The area enclosed by each curve taken as a closed polygon (last point joined to the first):
     /// area, signed area, centroid, perimeter and whether it crosses itself.
     PolygonArea {
+        #[command(flatten)]
+        target: TargetArgs,
+    },
+    /// The area of the surface through scattered X, Y, Z points (Delaunay triangulation of X and Y, sum of the 3D
+    /// triangle areas; rows with the same X and Y are merged with the mean Z). Name the three columns with --y X,Y,Z
+    /// in this order (default: the sheet's first Z column with its Y and X). One row: area, projected area, points,
+    /// triangles, merged and skipped rows.
+    XyzArea {
         #[command(flatten)]
         target: TargetArgs,
     },
@@ -1771,6 +2649,21 @@ pub enum AnalyzeTool {
         #[arg(long, value_enum, default_value_t = MedianEdgeKind::Shrink)]
         edge: MedianEdgeKind,
     },
+    /// Fourier self-deconvolution: narrows the bands of each curve K times so that overlapping peaks
+    /// separate (Sheaf's own; X evenly spaced). The result goes beside the curve.
+    Fsd {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Full width at half maximum of the bands, in X units.
+        #[arg(long)]
+        fwhm: f64,
+        /// Resolution enhancement factor K (above 1).
+        #[arg(long, default_value_t = 2.0)]
+        k: f64,
+        /// The apodization that ends the deconvolution.
+        #[arg(long, value_enum, default_value_t = ApodizationKind::TriangleSquared)]
+        apodization: ApodizationKind,
+    },
     /// Find the peaks of each curve; positions and heights go to a new sheet.
     Peaks {
         #[command(flatten)]
@@ -1801,15 +2694,45 @@ pub enum AnalyzeTool {
         min_width: f64,
         /// Baseline to subtract before the search: none, end-points (straight line through the
         /// first and last point), minima (the lowest point of each of --baseline-points stretches),
-        /// or anchors (--anchors).
+        /// second-derivative (Origin's User Defined anchors), or anchors (--anchors).
         #[arg(long, value_enum)]
         baseline: Option<PeakBaselineKind>,
-        /// Number of stretches (anchor points) of the minima baseline.
-        #[arg(long, default_value_t = 5)]
-        baseline_points: usize,
+        /// Number of anchor points of the minima (default 5) and second-derivative (default 8)
+        /// baselines.
+        #[arg(long)]
+        baseline_points: Option<usize>,
+        /// Only make the baseline (Origin's Peak Analyzer goals Create Baseline and Subtract
+        /// Baseline): Baseline_Data Y<n> beside each curve, after Subtracted_Data Y<n> for
+        /// subtract. Without --baseline, Origin's User Defined (second-derivative) baseline.
+        #[arg(long, value_enum)]
+        baseline_goal: Option<BaselineGoalKind>,
         /// Anchor points of the anchors baseline, written X1:Y1,X2:Y2,... (linear interpolation).
         #[arg(long)]
         anchors: Option<String>,
+        /// Piecewise peak fitting: run the analysis (baseline, search, integration, fit) separately in
+        /// each X region, written FROM:TO,FROM:TO,...; each region has its own baseline.
+        #[arg(long, value_name = "REGIONS")]
+        regions: Option<String>,
+        /// Search on the Fourier self-deconvolved curve with bands of this FWHM (X units), so that
+        /// hidden peaks are found; heights and areas are measured on the data. Needs evenly spaced X.
+        #[arg(long, value_name = "FWHM")]
+        fsd_fwhm: Option<f64>,
+        /// Enhancement factor K of the --fsd-fwhm search.
+        #[arg(long, default_value_t = 2.0, value_name = "K")]
+        fsd_k: f64,
+        /// ALS baseline: Asymmetric Factor, between 0 and 1 (close to 0 for positive peaks).
+        #[arg(long, default_value_t = 0.001)]
+        als_asymmetric: f64,
+        /// ALS baseline: Threshold, the fraction of the largest distance above which a point counts
+        /// as part of a peak.
+        #[arg(long, default_value_t = 0.05)]
+        als_threshold: f64,
+        /// ALS baseline: Smoothing Factor, the base-10 logarithm of the smoothness penalty.
+        #[arg(long, default_value_t = 5.0)]
+        als_smoothing: f64,
+        /// ALS baseline: Number of Iterations.
+        #[arg(long, default_value_t = 10)]
+        als_iterations: usize,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
         /// or the valley to the next peak) or half-height.
         #[arg(long, value_enum)]
@@ -1842,6 +2765,9 @@ pub enum AnalyzeTool {
         /// Confidence level of the limits of the mean.
         #[arg(long, default_value_t = 0.95)]
         level: f64,
+        /// Percentiles in percent (comma separated, for example 5,95): one column each, P5, P95, ...
+        #[arg(long, value_delimiter = ',')]
+        percentiles: Vec<f64>,
     },
     /// t-test: each column against a hypothesized mean (one-sample), two columns against each other
     /// (two-sample, equal variances unless --unequal) or two columns as pairs. The result goes to a
@@ -1865,6 +2791,8 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
     },
     /// Test of variance: each column against a hypothesized variance (chi-square, --variance) or two columns
     /// as a ratio of variances (F test, --ratio, first over second). Two --y columns, or --ratio, make the
@@ -1934,6 +2862,46 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 0.05)]
         power_alpha: f64,
     },
+    /// Poisson rate test from counts (Origin 2026b, Summarized input; T267): --total and --size once for
+    /// the one-sample test against --rate, twice (or comma-separated) for the two-sample test of the
+    /// difference of the rates against --difference. The data file only names the workbook that receives
+    /// the result sheet.
+    Poissontest {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Total occurrence (number of events) of each sample.
+        #[arg(long, value_delimiter = ',', required = true)]
+        total: Vec<u64>,
+        /// Sample size (number of observations) of each sample.
+        #[arg(long, value_delimiter = ',', required = true)]
+        size: Vec<u64>,
+        /// Exposure (length of each observation: time, area, ...) of each sample; default 1.
+        #[arg(long, value_delimiter = ',')]
+        exposure: Vec<f64>,
+        /// One-sample test: the test rate.
+        #[arg(long, default_value_t = 1.0)]
+        rate: f64,
+        /// Two-sample test: the hypothesized difference of the rates (first minus second).
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        difference: f64,
+        #[arg(long, value_enum, default_value_t = TailArg::Two)]
+        tail: TailArg,
+        /// Significance level.
+        #[arg(long, default_value_t = 0.05)]
+        alpha: f64,
+        /// Leave out the exact test.
+        #[arg(long)]
+        no_exact: bool,
+        /// Leave out the normal approximation.
+        #[arg(long, conflicts_with = "no_exact")]
+        no_normal: bool,
+        /// Two-sample test: the unpooled standard error even for a hypothesized difference of 0.
+        #[arg(long)]
+        unpooled: bool,
+        /// Confidence levels in percent, for example 90,95,99; none means no intervals.
+        #[arg(long, value_delimiter = ',')]
+        levels: Vec<f64>,
+    },
     /// One-way ANOVA: every chosen column is a group. The result (group statistics, ANOVA table,
     /// means comparison of all pairs) goes to a new sheet.
     Anova {
@@ -1947,9 +2915,11 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
     },
-    /// Power or sample size of a t test or the one-way ANOVA (Origin's Power and Sample Size tools). Needs no
-    /// data file: give --sizes to get the power of those sample sizes, or --powers to get the smallest sample
+    /// Power or sample size of a t test, the one-way ANOVA, or a proportion or variance test (Origin's Power and Sample
+    /// Size tools). Needs no data file: give --sizes to get the power of those sample sizes, or --powers to get the smallest sample
     /// sizes (per group for two samples and the ANOVA) that reach those powers.
     Power {
         #[arg(long, value_enum, default_value_t = PowerTestArg::TwoSample)]
@@ -1961,7 +2931,8 @@ pub enum AnalyzeTool {
         #[arg(long, value_delimiter = ',')]
         powers: Vec<f64>,
         /// t tests: the mean (first group), or the mean of the sample; with --mean2 the hypothesized or second
-        /// mean (paired: the mean difference with --mean2 0).
+        /// mean (paired: the mean difference with --mean2 0). Proportion and variance tests: the proportion or
+        /// variance, with --mean2 the hypothesized or second one.
         #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
         mean1: f64,
         #[arg(long, default_value_t = 1.0, allow_negative_numbers = true)]
@@ -1981,9 +2952,50 @@ pub enum AnalyzeTool {
         /// One-sided (upper) test instead of two-sided.
         #[arg(long)]
         one_sided: bool,
+        /// Two-proportion and two-variance tests: the second group's size over the first's.
+        #[arg(long, default_value_t = 1.0)]
+        ratio: f64,
+        /// Two-proportion test: the pooled z test.
+        #[arg(long)]
+        pooled: bool,
+        /// One-proportion test: the exact binomial test.
+        #[arg(long)]
+        exact: bool,
         /// Write the table to this file (CSV or text, by extension).
         #[arg(long)]
         export: Option<std::path::PathBuf>,
+    },
+    /// Acceptance sampling by attributes (T369): the single sampling plan with the smallest sample that
+    /// meets both risks at the AQL and LTPD, or a plan given with --n and --c, with its OC curve; with --lot
+    /// also AOQ, AOQL and ATI. Needs no data file. Fractions defective are given as fractions (0.01 is 1 %).
+    Acceptance {
+        /// Acceptable quality level.
+        #[arg(long, default_value_t = 0.01)]
+        aql: f64,
+        /// Lot tolerance percent defective, as a fraction.
+        #[arg(long, default_value_t = 0.05)]
+        ltpd: f64,
+        /// Producer's risk.
+        #[arg(long, default_value_t = 0.05)]
+        alpha: f64,
+        /// Consumer's risk.
+        #[arg(long, default_value_t = 0.10)]
+        beta: f64,
+        /// Evaluate this sample size (with --c) instead of designing a plan.
+        #[arg(long, requires = "c")]
+        n: Option<u64>,
+        /// The acceptance number of the plan given with --n.
+        #[arg(long, requires = "n")]
+        c: Option<u64>,
+        /// Lot size, for AOQ, AOQL and ATI.
+        #[arg(long)]
+        lot: Option<u64>,
+        /// Write the OC curve table to this file (CSV or text, by extension).
+        #[arg(long)]
+        export: Option<std::path::PathBuf>,
+        /// Save the project (the Acceptance Sampling book and its OC graph) to this file.
+        #[arg(long)]
+        save: Option<std::path::PathBuf>,
     },
     /// Two-way ANOVA. Indexed data (default): --y FACTOR_A,FACTOR_B,DATA names three columns, the first two
     /// holding the levels (text or numbers) of each row. With --raw every --y column is one cell of the
@@ -2009,6 +3021,100 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
+        #[command(flatten)]
+        plot: ComparisonPlotArgs,
+    },
+    /// Three-way ANOVA of indexed data: --y FACTOR_A,FACTOR_B,FACTOR_C,DATA names four columns, the first
+    /// three holding the levels (text or numbers) of each row. Type III sums of squares as Origin's. The
+    /// tables (descriptive statistics, ANOVA, means comparisons of A, B, C and A*B, optional Levene and power)
+    /// go to a new sheet.
+    Anova3 {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Leave the interaction A*B out of the model.
+        #[arg(long)]
+        no_ab: bool,
+        /// Leave the interaction A*C out of the model.
+        #[arg(long)]
+        no_ac: bool,
+        /// Leave the interaction B*C out of the model.
+        #[arg(long)]
+        no_bc: bool,
+        /// Leave the interaction A*B*C out of the model.
+        #[arg(long)]
+        no_abc: bool,
+        /// Means comparison methods (comma-separated; `none` for no comparison). Dunnett is not offered.
+        #[arg(long, value_enum, value_delimiter = ',', default_values_t = [ComparisonArg::Tukey])]
+        comparison: Vec<ComparisonArg>,
+        /// Significance level of the means comparisons.
+        #[arg(long, default_value_t = 0.05)]
+        comparison_alpha: f64,
+        /// Levene's test of equal variances.
+        #[arg(long)]
+        levene: bool,
+        /// Power of the F tests for the actual sample size.
+        #[arg(long)]
+        power: bool,
+        /// Power for these hypothetical sample sizes (comma-separated, for example 50,100,200).
+        #[arg(long, value_delimiter = ',')]
+        power_sizes: Vec<f64>,
+        /// Significance level of the power analysis.
+        #[arg(long, default_value_t = 0.05)]
+        power_alpha: f64,
+        /// Leave the descriptive statistics out.
+        #[arg(long)]
+        no_descriptive: bool,
+        /// Significance level of the F tests.
+        #[arg(long, default_value_t = 0.05)]
+        alpha: f64,
+    },
+    /// Repeated measures ANOVA of indexed data. One-way: --y FACTOR,DATA,SUBJECT. With --two-way:
+    /// --y FACTOR_A,FACTOR_B,DATA,SUBJECT. Every subject needs one number in every cell. Within-subjects table
+    /// with the Greenhouse-Geisser, Huynh-Feldt and lower-bound corrections, Mauchly's test, the one-way
+    /// multivariate tests, the between-subjects rows and descriptive statistics go to a new sheet.
+    Rmanova {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Two repeated factors (Origin's Two-Way Repeated Measures ANOVA).
+        #[arg(long)]
+        two_way: bool,
+        /// The A*B interaction of the two-way design (off by default, as in Origin).
+        #[arg(long)]
+        interaction: bool,
+        /// One-way means comparison methods (comma-separated; `none` for no comparison; Tukey when not given).
+        /// Not offered for the two-way design. Dunnett is not offered.
+        #[arg(long, value_enum, value_delimiter = ',')]
+        comparison: Vec<ComparisonArg>,
+        /// Significance level of the means comparisons.
+        #[arg(long, default_value_t = 0.05)]
+        comparison_alpha: f64,
+        /// Leave the descriptive statistics out.
+        #[arg(long)]
+        no_descriptive: bool,
+        /// Significance level (confidence limits of the descriptive statistics and the verdicts).
+        #[arg(long, default_value_t = 0.05)]
+        alpha: f64,
+    },
+    /// Partial correlation coefficients (Pearson) of the --y columns, controlling for the --control columns.
+    /// A table of pairs and the matrices go to a new sheet.
+    PartialCorr {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The controlling variables (columns of the same sheet, comma-separated; at least one).
+        #[arg(long, value_delimiter = ',', required = true)]
+        control: Vec<String>,
+        /// Leave out every row where any column has no number (default: pair by pair).
+        #[arg(long)]
+        listwise: bool,
+        /// One-tailed instead of two-tailed test.
+        #[arg(long)]
+        one_tailed: bool,
+        /// Add the p-value and df blocks ("Show Significance in Result Table").
+        #[arg(long)]
+        show_significance: bool,
+        /// Flag the coefficients that are significant at 0.05 with a `*`.
+        #[arg(long)]
+        flag_significant: bool,
     },
     /// Mann-Whitney test of two columns (two independent samples). The alternative is about the first
     /// column.
@@ -2276,6 +3382,24 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
+    /// Stem-and-leaf display of each column (Origin 2026's Stem and Leaf Plot app, T279): a new sheet with
+    /// one line per stem (Data, Count, Stem, Leaf); the leaf unit is in the notes.
+    Stemleaf {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The value of one leaf digit; chosen from the range when left out.
+        #[arg(long)]
+        leaf_unit: Option<f64>,
+        /// Two lines per stem (leaves 0-4 and 5-9) when there would be fewer than five lines.
+        #[arg(long)]
+        split: bool,
+        /// The most leaves written on a line; more are counted as +N.
+        #[arg(long, default_value_t = 50)]
+        max_leaves: usize,
+        /// Put values more than 1.5 IQR outside the quartiles on Low and High lines.
+        #[arg(long)]
+        trim_outliers: bool,
+    },
     /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column by maximum
     /// likelihood: parameters, log-likelihood, AIC, BIC, Kolmogorov-Smirnov and Anderson-Darling statistics.
     Distfit {
@@ -2295,6 +3419,12 @@ pub enum AnalyzeTool {
         /// Do not make a graph.
         #[arg(long)]
         no_graph: bool,
+        /// Plotting positions (Origin documents Blom as its default; scipy uses Filliben).
+        #[arg(long, value_enum, default_value_t = ScoresArg::Filliben)]
+        scores: ScoresArg,
+        /// A confidence band of this level (0.95 for 95 %) round the fitted line, Origin's for every family.
+        #[arg(long)]
+        band: Option<f64>,
     },
     /// Q-Q plot: the quantiles of a distribution against the ordered data, with the least-squares line; makes
     /// a graph.
@@ -2306,6 +3436,12 @@ pub enum AnalyzeTool {
         /// Do not make a graph.
         #[arg(long)]
         no_graph: bool,
+        /// Plotting positions (Origin documents Blom as its default; scipy uses Filliben).
+        #[arg(long, value_enum, default_value_t = ScoresArg::Filliben)]
+        scores: ScoresArg,
+        /// The ordered data on X and the quantiles on Y, as Origin's guide describes.
+        #[arg(long)]
+        data_on_x: bool,
     },
     /// Principal component analysis of the --y columns (the variables): eigenvalues, percent of variance,
     /// loadings and scores; makes a scree plot, a loading plot and a biplot as graphs.
@@ -2347,7 +3483,7 @@ pub enum AnalyzeTool {
         y_component: usize,
     },
     /// ROC curve: the --y columns are the test variables followed, last, by the state column. Area under the
-    /// curve with standard error (DeLong) and confidence interval, the curve and the best cut-off; makes a graph.
+    /// curve with standard error and confidence interval (as Origin's), the curve and the best cut-off; makes a graph.
     Roc {
         #[command(flatten)]
         target: TargetArgs,
@@ -2363,6 +3499,666 @@ pub enum AnalyzeTool {
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
+    },
+    /// Manhattan plot: the --y columns are the group (chromosome), the position and the p-value; each group's
+    /// positions laid end to end, -log10 p per point, a graph with a significance line.
+    Manhattan {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The significance level drawn as a line.
+        #[arg(long, default_value_t = 5e-8)]
+        threshold: f64,
+        /// Colour every group from the palette instead of two alternating colours.
+        #[arg(long)]
+        palette: bool,
+        /// A gap between groups, in percent of the summed group spans.
+        #[arg(long, default_value_t = 0.0)]
+        gap: f64,
+        /// Label the points at or above the line with their position.
+        #[arg(long)]
+        label_hits: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Two-level factorial design: a full or 2^(k-p) fractional design (coded levels, run and standard order) in a
+    /// new sheet; the --y column only says which book the sheet goes to.
+    FactorialDesign {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Number of factors.
+        #[arg(long, default_value_t = 3)]
+        factors: usize,
+        /// p of a 2^(k-p) fraction (0: full design).
+        #[arg(long, default_value_t = 0)]
+        fraction: usize,
+        #[arg(long, default_value_t = 1)]
+        replicates: usize,
+        #[arg(long, default_value_t = 0)]
+        center_points: usize,
+        /// Keep the standard order instead of shuffling the runs.
+        #[arg(long)]
+        no_randomize: bool,
+        /// Seed of the run order.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Monte Carlo simulation: --input NAME=DIST(...) (repeat; normal, uniform, lognormal, triangular, constant) are
+    /// drawn --samples times and --formula is computed from them; draws, summary, capability against --lsl/--usl and
+    /// rank-correlation sensitivity go to a new sheet; --y only says which book.
+    MonteCarlo {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// An input, as name=normal(10,1) (repeat for each input).
+        #[arg(long = "input", required = true, value_name = "NAME=DIST")]
+        inputs: Vec<String>,
+        /// The output as an expression of the input names.
+        #[arg(long)]
+        formula: String,
+        #[arg(long, default_value_t = 10000)]
+        samples: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Lower specification limit of the output.
+        #[arg(long)]
+        lsl: Option<f64>,
+        /// Upper specification limit of the output.
+        #[arg(long)]
+        usl: Option<f64>,
+        /// Optimize: move this input's centre between LOW and HIGH to the best setting (repeat, at most 4).
+        #[arg(long = "optimize", value_name = "NAME=LOW:HIGH")]
+        optimize: Vec<String>,
+        /// The optimisation aims the output's mean at this value with the least spread (default: the highest Cpk).
+        #[arg(long)]
+        aim: Option<f64>,
+        /// Correlate two inputs' normal scores, as A,B=R (repeat for each pair).
+        #[arg(long = "correlation", value_name = "A,B=R")]
+        correlations: Vec<String>,
+        /// Do not make the histogram of the output.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Mixture design: a simplex lattice {q, m} or simplex centroid design (optionally with axial check blends and
+    /// the overall centroid) for one or more totals and lower bounds, in a new sheet; --y only says which book.
+    MixtureDesign {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Number of components q.
+        #[arg(long, default_value_t = 3)]
+        components: usize,
+        /// Simplex centroid instead of the simplex lattice.
+        #[arg(long)]
+        centroid_design: bool,
+        /// Lattice degree m.
+        #[arg(long, default_value_t = 2)]
+        degree: usize,
+        /// Add the axial check blends.
+        #[arg(long)]
+        axial: bool,
+        /// Add the overall centroid.
+        #[arg(long)]
+        centroid: bool,
+        #[arg(long, default_value_t = 1)]
+        replicates: usize,
+        /// The totals the components add up to, comma separated (one design per total).
+        #[arg(long, value_delimiter = ',', default_value = "1")]
+        totals: Vec<f64>,
+        /// Lower bound of each component, comma separated (default all 0).
+        #[arg(long, value_delimiter = ',')]
+        lower: Vec<f64>,
+        /// Keep the standard order instead of shuffling the runs.
+        #[arg(long)]
+        no_randomize: bool,
+        /// Seed of the run order.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Factorial effects: --y FACTOR[,FACTOR..],RESPONSE; effects of the main factors and two-factor interactions,
+    /// t tests when there is an error estimate, Lenth's margin otherwise, with an effects graph.
+    FactorialEffects {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Split-plot design: hard-to-change whole-plot factors set once per whole plot, subplot factors inside, in a new
+    /// sheet; the --y column only says which book the sheet goes to.
+    SplitPlotDesign {
+        #[command(flatten)]
+        target: TargetArgs,
+        #[arg(long, default_value_t = 1)]
+        whole_plot_factors: usize,
+        #[arg(long, default_value_t = 2)]
+        subplot_factors: usize,
+        /// Replicates of the whole plots.
+        #[arg(long, default_value_t = 2)]
+        replicates: usize,
+        /// Keep the standard order instead of shuffling plots and subplots.
+        #[arg(long)]
+        no_randomize: bool,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+    /// Split-plot effects: --y PLOT,FACTOR[,FACTOR..],RESPONSE (whole-plot factors first); whole-plot terms tested
+    /// against the whole-plot error, the others against the subplot error.
+    SplitPlotEffects {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// How many of the factor columns (the first ones) are whole-plot factors.
+        #[arg(long, default_value_t = 1)]
+        whole_plot_factors: usize,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Random forest: --y PREDICTOR[,PREDICTOR..],RESPONSE; a seeded forest of CART trees, out-of-bag error,
+    /// predictor importance, out-of-bag predictions (and a confusion matrix for classes).
+    Randomforest {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// auto (classes for a text response), classification or regression.
+        #[arg(long, default_value = "auto")]
+        task: String,
+        /// Number of trees.
+        #[arg(long, default_value_t = 100)]
+        trees: usize,
+        /// Predictors tried at each node (0: sqrt p for classes, p/3 for values).
+        #[arg(long, default_value_t = 0)]
+        mtry: usize,
+        /// Smallest leaf (0: 1 for classes, 5 for values).
+        #[arg(long, default_value_t = 0)]
+        min_leaf: usize,
+        /// Depth limit (0: none).
+        #[arg(long, default_value_t = 0)]
+        max_depth: usize,
+        /// Seed of the random draws.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// ARIMA forecast: ARIMA(p, d, q) of each --y column by conditional least squares, forecasts with confidence
+    /// bands, with a graph.
+    Arima {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Autoregressive order.
+        #[arg(long, default_value_t = 1)]
+        p: usize,
+        /// Differences.
+        #[arg(long, default_value_t = 0)]
+        d: usize,
+        /// Moving-average order.
+        #[arg(long, default_value_t = 0)]
+        q: usize,
+        /// Leave out the constant (the mean of the differenced series).
+        #[arg(long)]
+        no_constant: bool,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 10)]
+        horizon: usize,
+        /// Confidence level of the forecast bands, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Choose p and q by the smallest AIC, up to --max-p and --max-q (--p and --q are then ignored).
+        #[arg(long)]
+        auto: bool,
+        /// Largest AR order tried with --auto.
+        #[arg(long, default_value_t = 3)]
+        max_p: usize,
+        /// Largest MA order tried with --auto.
+        #[arg(long, default_value_t = 3)]
+        max_q: usize,
+        /// Seasonal AR order P (with --period).
+        #[arg(long, default_value_t = 0)]
+        sp: usize,
+        /// Seasonal differences D (with --period).
+        #[arg(long, default_value_t = 0)]
+        sd: usize,
+        /// Seasonal MA order Q (with --period).
+        #[arg(long, default_value_t = 0)]
+        sq: usize,
+        /// The seasonal period s (points per season).
+        #[arg(long, default_value_t = 0)]
+        period: usize,
+        /// How the coefficients are estimated: css (conditional sum of squares) or ml (exact maximum likelihood).
+        #[arg(long, default_value = "css", value_parser = ["css", "ml"])]
+        method: String,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Exponential smoothing forecast: simple, Holt or Holt-Winters smoothing of each --y column with fitted or
+    /// given constants, and forecasts after the last value, with a graph.
+    Forecast {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// simple, holt, additive (Holt-Winters) or multiplicative (Holt-Winters).
+        #[arg(long, default_value = "holt")]
+        model: String,
+        /// Points per season (Holt-Winters).
+        #[arg(long, default_value_t = 12)]
+        period: usize,
+        /// Fixed smoothing constants alpha[,beta[,gamma]] (default: fitted by least squares).
+        #[arg(long)]
+        constants: Option<String>,
+        /// Steps to forecast.
+        #[arg(long, default_value_t = 10)]
+        horizon: usize,
+        /// Damp the trend, with the damping factor fitted in [0.8, 0.98] (or given by --phi).
+        #[arg(long)]
+        damped: bool,
+        /// The damping factor, in (0, 1] (implies --damped).
+        #[arg(long)]
+        phi: Option<f64>,
+        /// Level of the prediction intervals, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Initial states: heuristic (from the first values) or estimated (least squares).
+        #[arg(long, default_value = "heuristic", value_parser = ["heuristic", "estimated"])]
+        initial: String,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Stationarity tests: the augmented Dickey-Fuller statistic (MacKinnon asymptotic critical values) and the KPSS
+    /// statistic with its table probability, for each --y column.
+    Stationarity {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// ADF deterministic terms: constant, trend or none.
+        #[arg(long, default_value = "constant")]
+        adf_terms: String,
+        /// ADF lagged differences (default: chosen by AIC).
+        #[arg(long)]
+        adf_lags: Option<usize>,
+        /// KPSS null hypothesis: level or trend.
+        #[arg(long, default_value = "level")]
+        kpss_null: String,
+        /// KPSS autocovariance lags (default ceil(12 (n/100)^(1/4))).
+        #[arg(long)]
+        kpss_lags: Option<usize>,
+        /// KPSS lags by Hobijn et al.'s automatic rule (statsmodels' nlags="auto") instead of the length rule.
+        #[arg(long, conflicts_with = "kpss_lags")]
+        kpss_auto: bool,
+    },
+    /// Seasonal decomposition: trend (centred moving average), seasonal indices and residual of each --y column,
+    /// additive or multiplicative, with graphs.
+    Decompose {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Points per season (12 for monthly data with a yearly pattern).
+        #[arg(long, default_value_t = 12)]
+        period: usize,
+        /// additive or multiplicative.
+        #[arg(long, default_value = "additive")]
+        model: String,
+        /// Decompose by STL (loess) instead of moving averages (additive).
+        #[arg(long)]
+        stl: bool,
+        /// The STL seasonal smoother's length (odd, at least 3).
+        #[arg(long, default_value_t = 7)]
+        stl_seasonal: usize,
+        /// STL robustness passes against outliers.
+        #[arg(long)]
+        robust: bool,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Autocorrelation: ACF (Bartlett bounds), PACF and Ljung-Box Q per lag of each --y column, with ACF and PACF
+    /// graphs.
+    Acf {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The largest lag (default min(10 log10 n, n - 1)).
+        #[arg(long)]
+        lags: Option<usize>,
+        /// Confidence level of the bounds, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Distribution overview of right-censored life data: --y TIME,CENSOR; a Weibull, lognormal, exponential or
+    /// normal maximum likelihood fit, and the probability, density, survival and hazard graphs.
+    Lifedist {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// weibull, lognormal, exponential or normal.
+        #[arg(long, default_value = "weibull")]
+        distribution: String,
+        /// The value of the censor column that marks a censored case.
+        #[arg(long, default_value = "1")]
+        censor: String,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
+    },
+    /// Stability study (ICH Q1E): --y TIME,RESPONSE[,BATCH]; per-batch lines, poolability tests and the shelf life
+    /// where a confidence bound of the mean meets a specification limit, with a graph.
+    Stability {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Lower specification limit.
+        #[arg(long)]
+        lsl: Option<f64>,
+        /// Upper specification limit.
+        #[arg(long)]
+        usl: Option<f64>,
+        /// Confidence level of the bounds, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Significance level of the poolability tests.
+        #[arg(long, default_value_t = 0.25)]
+        alpha: f64,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// qPCR relative quantification: --y GROUP,TARGET_CT,REFERENCE_CT; dCt, ddCt against the control group and the
+    /// Livak (2^-ddCt) or Pfaffl expression ratio with a Welch interval and test, and a graph.
+    Qpcr {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The control group (default: the first group).
+        #[arg(long, default_value = "")]
+        control: String,
+        /// Amplification factor of the target (2 = 100 % efficiency).
+        #[arg(long, default_value_t = 2.0)]
+        e_target: f64,
+        /// Amplification factor of the reference.
+        #[arg(long, default_value_t = 2.0)]
+        e_reference: f64,
+        /// Confidence level of the ratio interval, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// qPCR standard curve: --y QUANTITY,CT of a dilution series; slope, R^2, amplification factor and efficiency.
+    QpcrCurve {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Cox proportional hazards: --y COVARIATE[,COVARIATE..],TIME,CENSOR; coefficients, hazard ratios with intervals,
+    /// likelihood-ratio, Wald and score tests, and the survival at the covariate means.
+    Cox {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The value of the censor column that marks a censored case.
+        #[arg(long, default_value = "1")]
+        censor: String,
+        /// Confidence level of the hazard-ratio intervals, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Tied failure times: breslow or efron.
+        #[arg(long, default_value = "breslow")]
+        ties: String,
+        /// A stratum column follows the censor column (before the frequency).
+        #[arg(long)]
+        strata: bool,
+        /// Also draw the survival at these covariate values, comma-separated, one per covariate.
+        #[arg(long, value_delimiter = ',', allow_negative_numbers = true)]
+        at: Option<Vec<f64>>,
+        /// Write the martingale, deviance and Schoenfeld residuals.
+        #[arg(long)]
+        residuals: bool,
+        /// Test the proportional-hazards assumption (Grambsch-Therneau).
+        #[arg(long)]
+        ph_test: bool,
+        /// The time scale of the proportional-hazards test: rank, km, identity or log.
+        #[arg(long, default_value = "rank", value_parser = ["rank", "km", "identity", "log"])]
+        ph_transform: String,
+        /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
+        /// against it (default: its first level).
+        #[arg(long, value_delimiter = ',')]
+        reference: Vec<String>,
+        /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
+        #[arg(long, value_delimiter = ',')]
+        as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Life data regression: --y COVARIATE[,COVARIATE..],TIME,CENSOR; an accelerated failure time model (Weibull,
+    /// lognormal or exponential) of log time on the covariates with right censoring.
+    Lifereg {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// weibull, lognormal or exponential.
+        #[arg(long, default_value = "weibull")]
+        distribution: String,
+        /// The value of the censor column that marks a censored case.
+        #[arg(long, default_value = "1")]
+        censor: String,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
+        /// Percentile lives to predict, in percent, comma-separated.
+        #[arg(long, value_delimiter = ',', default_values_t = [10.0, 50.0, 90.0])]
+        percentiles: Vec<f64>,
+        /// The covariate values of the prediction, comma-separated, one per covariate (default: their means).
+        #[arg(long, value_delimiter = ',', allow_negative_numbers = true)]
+        at: Option<Vec<f64>>,
+        /// A further covariate setting to predict at, comma-separated (repeat for each).
+        #[arg(long = "also-at", value_name = "V,V..", allow_hyphen_values = true)]
+        also_at: Vec<String>,
+        /// Draw the percentile lives against the first covariate (the others at their means).
+        #[arg(long)]
+        graph: bool,
+        /// Level of the percentile intervals, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// The last two --y columns are the start and end of each failure window (as lifedist-interval) instead of
+        /// the time and censor columns.
+        #[arg(long)]
+        windows: bool,
+        /// Write the standardized and Cox-Snell residuals of each case.
+        #[arg(long)]
+        residuals: bool,
+        /// Reference levels of text covariates, comma-separated: a text covariate with one of them is compared
+        /// against it (default: its first level).
+        #[arg(long, value_delimiter = ',')]
+        reference: Vec<String>,
+        /// Numeric covariates to take as factors (one indicator per value), comma-separated column names.
+        #[arg(long, value_delimiter = ',')]
+        as_factor: Vec<String>,
+        /// Interaction terms A*B of two covariates (column names), comma-separated or repeated.
+        #[arg(long = "interaction", value_delimiter = ',')]
+        interactions: Vec<String>,
+    },
+    /// Turnbull's nonparametric estimate with arbitrary censoring: --y START,END (as lifedist-interval); the probability
+    /// of failing in each Turnbull interval and the survival after it, with standard errors and confidence limits.
+    Turnbull {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
+        /// Level of the survival's confidence limits, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// Draw the confidence limits on the survival graph.
+        #[arg(long)]
+        band: bool,
+        /// The survival's limits: linear (plus and minus z standard errors) or loglog.
+        #[arg(long, default_value = "linear", value_parser = ["linear", "loglog"])]
+        limits: String,
+    },
+    /// Distribution analysis with arbitrary censoring: --y START,END; equal = exact, empty end = right-censored, empty
+    /// start = left-censored, otherwise interval-censored; Weibull, lognormal, exponential or normal maximum likelihood.
+    LifedistInterval {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// weibull, lognormal, exponential or normal.
+        #[arg(long, default_value = "weibull")]
+        distribution: String,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
+    },
+    /// Process capability: Cp, Cpk, Pp, Ppk and parts per million outside the limits of each --y column, normal
+    /// or nonnormal (lognormal or Weibull, percentile method), with a histogram and the fitted curve.
+    Capability {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// Lower specification limit.
+        #[arg(long)]
+        lsl: Option<f64>,
+        /// Upper specification limit.
+        #[arg(long)]
+        usl: Option<f64>,
+        /// Subgroup size for the within deviation (1: moving ranges of individual values).
+        #[arg(long, default_value_t = 1)]
+        subgroup: usize,
+        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1) or pooled (the pooled
+        /// standard deviation of the subgroups over c4; --subgroup 2 or more).
+        #[arg(long, default_value = "ranges")]
+        within: String,
+        /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).
+        #[arg(long, default_value = "normal")]
+        model: String,
+        /// Box-Cox: this lambda instead of the maximum-likelihood one.
+        #[arg(long, allow_negative_numbers = true)]
+        lambda: Option<f64>,
+        /// The target for Cpm (with both limits).
+        #[arg(long, allow_negative_numbers = true)]
+        cpm_target: Option<f64>,
+        /// Confidence level of the Pp and Ppk intervals, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
+        /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
+        #[arg(long)]
+        one_sided: bool,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Rare event chart: a G chart (opportunities between events) or T chart (time between events) of each --y
+    /// column, with its center line and control limits.
+    Rarechart {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// g (counts between events) or t (times between events).
+        #[arg(long, default_value = "g")]
+        chart: String,
+        /// G chart limits: probability (geometric quantiles) or sigma (gbar +- k sqrt(gbar (gbar + 1))).
+        #[arg(long, default_value = "probability")]
+        limits: String,
+        /// T chart distribution: weibull or exponential.
+        #[arg(long, default_value = "weibull")]
+        distribution: String,
+        /// The limits are at this many sigmas (or the matching normal tail probability).
+        #[arg(long, default_value_t = 3.0)]
+        sigma: f64,
+        /// Do not make the graphs.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Time series pivot: each --y column summarized per calendar period of its date-time X column.
+    Timepivot {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// minute, hour, day, week (from Monday), month, quarter or year.
+        #[arg(long, default_value = "day")]
+        period: String,
+        /// sum, mean, count, min, max or median.
+        #[arg(long, default_value = "mean")]
+        stat: String,
+        /// How many periods make one group (15 with --period minute: quarter hours).
+        #[arg(long, default_value_t = 1)]
+        every: u32,
+        /// The month (1 to 12) a fiscal year starts in, for months, quarters and years.
+        #[arg(long, default_value_t = 1)]
+        fiscal_start: u32,
+        /// A second grouping within each period: hour, weekday or month (one column per group).
+        #[arg(long)]
+        by: Option<String>,
+    },
+    /// Binned scatter: X cut into bins of equal width or equal counts; the mean, SD, SE and count of each --y
+    /// column's Y per bin; makes a graph of the data with the bin means.
+    Binscatter {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The number of bins.
+        #[arg(long, default_value_t = 10)]
+        bins: usize,
+        /// Bins of equal width instead of equal counts.
+        #[arg(long)]
+        equal_width: bool,
+        /// Bins of this width, with edges at its multiples (instead of --bins).
+        #[arg(long, conflicts_with = "equal_width")]
+        width: Option<f64>,
+        /// Error bars on the bin means: none, sd, se or ci (95 % confidence interval).
+        #[arg(long, default_value = "none", value_parser = ["none", "sd", "se", "ci"])]
+        error: String,
+        /// Draw the least-squares line of the data.
+        #[arg(long)]
+        fit: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Change point analysis: each --y column is a series of its own (in row order); finds where its mean, its
+    /// variance or both change (exact optimum of normal costs plus a penalty per change) and lists the segments;
+    /// makes a graph of the data with the segment means.
+    Changepoint {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// What changes: mean, variance or meanvar.
+        #[arg(long, default_value = "mean")]
+        change: String,
+        /// The penalty per change: mbic, bic, aic, hq (Hannan-Quinn) or a number.
+        #[arg(long, default_value = "mbic")]
+        penalty: String,
+        /// The fewest points in a segment (2 or more when the variance changes).
+        #[arg(long, default_value_t = 2)]
+        min_segment: usize,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Linear quantile regression: the --y columns are the independent variables followed, last, by the
+    /// dependent variable. One row of coefficients per quantile (exact solution), the sum of check losses and
+    /// the pseudo R-square; with one independent variable a graph of the data and the fitted lines.
+    Quantreg {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The quantiles, each between 0 and 1.
+        #[arg(long, value_delimiter = ',', default_value = "0.1,0.25,0.5,0.75,0.9")]
+        quantiles: Vec<f64>,
+        /// Fit without an intercept.
+        #[arg(long)]
+        no_intercept: bool,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+        /// Standard errors of the coefficients: robust (kernel sandwich), iid or none.
+        #[arg(long, default_value = "robust", value_parser = ["robust", "iid", "none"])]
+        se: String,
     },
     /// K-means cluster analysis of the --y columns (the variables): cluster centres, sizes and distances, analysis
     /// of variance by variable and the cluster of every row; makes a scatter graph of the first two variables.
@@ -2414,6 +4210,12 @@ pub enum AnalyzeTool {
         /// Add the confidence limits of the curves to the graph.
         #[arg(long)]
         band: bool,
+        /// Log-log limits of the curves (with --band) instead of the linear ones.
+        #[arg(long)]
+        loglog: bool,
+        /// The last --y column holds each row's frequency (count).
+        #[arg(long)]
+        frequency: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,
@@ -2459,4 +4261,313 @@ pub enum AnalyzeTool {
         #[arg(long)]
         in_place: bool,
     },
+}
+
+// ----- sheaf matrix ---------------------------------------------------------------------------
+
+#[derive(Args, Debug)]
+pub struct MatrixArgs {
+    #[command(subcommand)]
+    pub action: MatrixAction,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum MatrixAction {
+    /// Add a new matrix (optionally filled by a formula) to a project, which is made if needed.
+    New(NewArgs),
+    /// Convert worksheet columns (or XYZ columns on a regular grid) to a matrix.
+    Convert(Box<ConvertArgs>),
+    /// Change the size or the ranges of a matrix, or set its values by a formula in i, j, x and y.
+    Set(SetArgs),
+    /// Transpose, flip, rotate, expand or shrink a matrix.
+    Transform(TransformArgs),
+    /// Write a matrix as worksheet columns (direct, or three XYZ columns).
+    ToSheet(ToSheetArgs),
+    /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
+    Stats(StatsArgs),
+    /// Plot a matrix or XYZ columns as a heat map or contour plot (PNG, SVG or PDF).
+    Plot(Box<PlotMatrixArgs>),
+}
+
+/// Which matrix of a project a command works on.
+#[derive(Args, Debug, Clone)]
+pub struct MatrixTarget {
+    /// The matrix window, for example MBook1 (default: the first one).
+    #[arg(long)]
+    pub matrix: Option<String>,
+    /// The sheet of the matrix, by name (default: its active sheet).
+    #[arg(long)]
+    pub sheet: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct NewArgs {
+    /// The project to write: an existing project gets the matrix added; .opj (with a companion
+    /// .opj.sheaf, because Origin files cannot hold matrices yet) or .sheaf.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// Number of columns.
+    #[arg(long, default_value_t = 32)]
+    pub cols: usize,
+    /// Number of rows.
+    #[arg(long, default_value_t = 32)]
+    pub rows: usize,
+    /// X coordinate of the first and the last column, FROM:TO (default 1:10, as in Origin).
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// Y coordinate of the first and the last row, FROM:TO (default 1:10).
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true)]
+    pub y_range: Option<String>,
+    /// Fill the matrix from this formula in i (row), j (column), x and y, for example
+    /// "sin(x)*cos(y)".
+    #[arg(long)]
+    pub formula: Option<String>,
+    /// Long name of the matrix window.
+    #[arg(long)]
+    pub long_name: Option<String>,
+}
+
+/// Where the coordinates of a worksheet that is converted to or from a matrix are kept.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum LayoutArg {
+    /// No coordinates: columns and rows are numbered 1, 2, 3, ...
+    None,
+    /// X values across the columns (first data row or a label row); the Y values in the first
+    /// column with --coords-in-first-column.
+    XAcross,
+    /// Y values across the columns; the X values in the first column with --coords-in-first-column.
+    YAcross,
+}
+
+#[derive(Args, Debug)]
+pub struct ConvertArgs {
+    /// A data file, a .sheaf project or an Origin .opj project with the worksheet to convert.
+    pub input: PathBuf,
+    /// The project to write: the input's windows and the new matrix.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// The workbook (default: the first one) and sheet (default: its active sheet).
+    #[arg(long)]
+    pub book: Option<String>,
+    #[arg(long)]
+    pub sheet: Option<String>,
+    /// The columns to convert, comma-separated names (default: all). With --xyz exactly the X, Y
+    /// and Z columns (default: the columns designated X, Y and Z, else the first three).
+    #[arg(short, long, value_delimiter = ',')]
+    pub columns: Vec<String>,
+    /// The columns are XYZ points on a regular grid (Origin's XYZ gridding for regular data), not
+    /// a table of Z values.
+    #[arg(long)]
+    pub xyz: bool,
+    /// Where the coordinates are (Direct conversion).
+    #[arg(long, value_enum, default_value_t = LayoutArg::None)]
+    pub layout: LayoutArg,
+    /// Where the coordinates across the columns are: none, row1 (the first data row), or
+    /// param:L / param:U / param:C (long name, units or comments row) or param:NAME (a parameter row).
+    #[arg(long, default_value = "none")]
+    pub labels: String,
+    /// The first column holds the other coordinate. (The import options own --first-column.)
+    #[arg(long)]
+    pub coords_in_first_column: bool,
+    /// How unevenly spaced the coordinates may be, in percent of the mean step (Origin: 5).
+    #[arg(long, default_value_t = 5.0)]
+    pub tolerance: f64,
+    /// Place the first and last coordinate on a straight line fitted through all of them.
+    #[arg(long)]
+    pub linear_fit: bool,
+    /// Keep rows and columns that hold no number (Origin trims them).
+    #[arg(long)]
+    pub no_trim: bool,
+    #[command(flatten)]
+    pub read: ReadOptions,
+}
+
+#[derive(Args, Debug)]
+pub struct SetArgs {
+    /// A .sheaf project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// The formula, in i (row, from 1), j (column, from 1), x and y (the cell's coordinates).
+    #[arg(long)]
+    pub formula: Option<String>,
+    /// New number of columns (the X range stays, so the spacing changes).
+    #[arg(long)]
+    pub cols: Option<usize>,
+    /// New number of rows.
+    #[arg(long)]
+    pub rows: Option<usize>,
+    /// New X range, FROM:TO.
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true)]
+    pub x_range: Option<String>,
+    /// New Y range, FROM:TO.
+    #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true)]
+    pub y_range: Option<String>,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum TransformKind {
+    Transpose,
+    FlipHorizontal,
+    FlipVertical,
+    /// Quarter turn clockwise.
+    RotateCw,
+    /// Quarter turn counter-clockwise.
+    RotateCcw,
+    /// Half turn.
+    Rotate180,
+    /// More columns and rows by bilinear interpolation (--cols and --rows are the factors).
+    Expand,
+    /// Fewer columns and rows by averaging blocks (--cols and --rows are the factors).
+    Shrink,
+}
+
+#[derive(Args, Debug)]
+pub struct TransformArgs {
+    /// A .sheaf project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// What to do.
+    #[arg(value_enum)]
+    pub op: TransformKind,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// Expand and shrink: the factor for the columns (Origin: 2).
+    #[arg(long, default_value_t = 2)]
+    pub cols: usize,
+    /// Expand and shrink: the factor for the rows (Origin: 2).
+    #[arg(long, default_value_t = 2)]
+    pub rows: usize,
+    /// Flip: mirror the X (horizontal) or Y (vertical) range too, so every value keeps its
+    /// coordinate.
+    #[arg(long)]
+    pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ToSheetMethod {
+    /// A worksheet column per matrix column (per row with --layout y-across).
+    Direct,
+    /// Columns X, Y and Z with a row per matrix cell.
+    Xyz,
+}
+
+#[derive(Args, Debug)]
+pub struct ToSheetArgs {
+    /// A .sheaf project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    #[arg(long, value_enum, default_value_t = ToSheetMethod::Direct)]
+    pub method: ToSheetMethod,
+    /// Direct: write the coordinates in the first row and column (x-across, y-across) or not (none).
+    #[arg(long, value_enum, default_value_t = LayoutArg::None)]
+    pub layout: LayoutArg,
+    /// XYZ: let Y run in the inner loop with X fixed (default) or the other way round with this flag.
+    #[arg(long)]
+    pub y_const_first: bool,
+    /// XYZ: leave out the cells that hold no number.
+    #[arg(long)]
+    pub skip_missing: bool,
+    /// Also write the new worksheet as delimited text (.tsv or .txt gives tabs, else commas).
+    #[arg(long, value_name = "FILE")]
+    pub export: Option<PathBuf>,
+    /// Write the project with the new workbook here (default: back to the project, unless --export
+    /// is given).
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Args, Debug)]
+pub struct StatsArgs {
+    /// A .sheaf project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum PaletteArg {
+    /// Blue, cyan, green, yellow, red.
+    Rainbow,
+    /// Blue, white, red.
+    BlueWhiteRed,
+    /// Black to white.
+    Gray,
+}
+
+#[derive(Args, Debug)]
+pub struct PlotMatrixArgs {
+    /// A .sheaf or .opj project with a matrix (or a data file or project with XYZ columns).
+    pub input: PathBuf,
+    /// The figure to write: .png, .svg or .pdf.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// contour (colour fill with lines at the major levels), contour-lines (lines with labels) or
+    /// heatmap (a block per cell).
+    #[arg(short, long, default_value = "contour")]
+    pub template: String,
+    /// The matrix window (default: the first one) and its sheet.
+    #[arg(long)]
+    pub matrix: Option<String>,
+    #[arg(long)]
+    pub sheet: Option<String>,
+    /// Plot XYZ worksheet columns instead of a matrix: X,Y,Z. XYZ points on a regular grid are
+    /// used as the grid; scattered points are triangulated (contour plots only). The default when
+    /// the project has no matrix: the columns designated X, Y, Z, else the first three.
+    #[arg(long, value_delimiter = ',', value_name = "X,Y,Z")]
+    pub xyz: Vec<String>,
+    /// For XYZ columns: the workbook (default: the first one).
+    #[arg(long)]
+    pub book: Option<String>,
+    /// Number of major levels (steps of the colour scale).
+    #[arg(long)]
+    pub major: Option<u32>,
+    /// Number of bands in each major step.
+    #[arg(long)]
+    pub minor: Option<u32>,
+    /// Lowest and highest level (default: the data range rounded outwards as Origin does).
+    #[arg(long, allow_hyphen_values = true)]
+    pub z_min: Option<f64>,
+    #[arg(long, allow_hyphen_values = true)]
+    pub z_max: Option<f64>,
+    /// Draw level lines / leave them out.
+    #[arg(long, conflicts_with = "no_lines")]
+    pub lines: bool,
+    #[arg(long)]
+    pub no_lines: bool,
+    /// Write the level on the lines.
+    #[arg(long)]
+    pub labels: bool,
+    /// Leave out the colour scale.
+    #[arg(long)]
+    pub no_scale: bool,
+    /// Title of the colour scale (default: the Z label of the matrix).
+    #[arg(long)]
+    pub scale_title: Option<String>,
+    #[arg(long, value_enum)]
+    pub palette: Option<PaletteArg>,
+    /// Axis titles (default: the X and Y labels of the matrix).
+    #[arg(long)]
+    pub x_title: Option<String>,
+    #[arg(long)]
+    pub y_title: Option<String>,
+    /// Page size in inches (default 6.4 x 4.8).
+    #[arg(long)]
+    pub width: Option<f64>,
+    #[arg(long)]
+    pub height: Option<f64>,
+    /// Resolution of PNG output in dots per inch.
+    #[arg(long, default_value_t = 300.0)]
+    pub dpi: f64,
+    /// Also save the project with the graph here.
+    #[arg(long, value_name = "PROJECT")]
+    pub save: Option<PathBuf>,
+    #[command(flatten)]
+    pub read: ReadOptions,
 }

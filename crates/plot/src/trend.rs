@@ -77,10 +77,13 @@ fn has_trendlines(pd: &PlotData) -> bool {
     !(pd.plot.decor.trendlines.is_empty()
         || pd.pie.is_some()
         || pd.boxed.is_some()
+        || !pd.gboxes.is_empty()
         || pd.violin.is_some()
         || pd.ridge.is_some()
         || pd.hex.is_some()
-        || pd.hist_raw.is_some())
+        || pd.hist_raw.is_some()
+        // a column scatter's X is its column position with a jitter, not data
+        || pd.column_at.is_some())
 }
 
 /// The number of label lines a layer's trendlines write (the layers that share a frame stack their
@@ -126,7 +129,7 @@ pub(crate) fn draw(
         let (xs, ys) = points(pd);
         for t in &pd.plot.decor.trendlines {
             let Some((pts, text)) = curve(t, &xs, &ys, geom) else { continue };
-            let color: Color = t.color.unwrap_or_else(|| crate::rug::plot_color(pd));
+            let color: Color = t.color.unwrap_or_else(|| crate::rug::plot_color(pd.plot));
             let mut d = String::new();
             let mut pen_down = false;
             for (x, y) in pts {

@@ -48,6 +48,9 @@ impl<'a> Context<'a> {
         let kind = match window {
             Window::Workbook(_) => "workbook",
             Window::Graph(_) => "graph",
+            Window::Notes(_) => "notes",
+            Window::Matrix(_) => "matrix",
+            Window::Layout(_) => "layout",
         };
         out["active_window"] = json!({"id": window.id(), "name": window.name(), "kind": kind});
         match window {
@@ -62,6 +65,18 @@ impl<'a> Context<'a> {
                     {
                         out["selection"] = worksheet_selection(sheet, state);
                     }
+                }
+            }
+            Window::Notes(notes) => {
+                out["notes"] = json!({"text": notes.text});
+            }
+            Window::Layout(l) => {
+                out["layout"] = json!({"name": l.name, "items": l.items.len()});
+            }
+            Window::Matrix(m) => {
+                if let Some(s) = m.sheets.get(m.active_sheet) {
+                    out["matrix"] = json!({"name": s.name, "index": m.active_sheet + 1,
+                        "rows": s.rows, "columns": s.cols});
                 }
             }
             Window::Graph(graph) => {
@@ -81,6 +96,15 @@ impl<'a> Context<'a> {
                             ObjectKind::Plot(i) => layer.plots.get(i).map(|_| json!({"kind": "plot", "index": i + 1})),
                             ObjectKind::Label(i) => {
                                 layer.labels.get(i).map(|_| json!({"kind": "label", "index": i + 1}))
+                            }
+                            ObjectKind::Slope(i) => {
+                                layer.slopes.get(i).map(|_| json!({"kind": "slope", "index": i + 1}))
+                            }
+                            ObjectKind::StraightLine(i) => {
+                                layer.straight_lines.get(i).map(|_| json!({"kind": "straight_line", "index": i + 1}))
+                            }
+                            ObjectKind::Scale(i) => {
+                                layer.scales.get(i).map(|_| json!({"kind": "scale", "index": i + 1}))
                             }
                             ObjectKind::Shape(i) => {
                                 layer.shapes.get(i).map(|_| json!({"kind": "shape", "index": i + 1}))
@@ -163,6 +187,9 @@ fn worksheet_selection(sheet: &Worksheet, state: &BookUi) -> Value {
                 LabelRow::Units => json!({"kind": "units"}),
                 LabelRow::Comments => json!({"kind": "comments"}),
                 LabelRow::Formula => json!({"kind": "formula"}),
+                LabelRow::SamplingInterval => json!({"kind": "sampling_interval"}),
+                LabelRow::Sparklines => json!({"kind": "sparklines"}),
+                LabelRow::Categories => json!({"kind": "categories"}),
                 LabelRow::Param(name) => json!({"kind": "parameter", "name": name}),
             };
             out

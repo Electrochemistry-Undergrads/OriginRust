@@ -161,6 +161,29 @@ A column that has a name in a label row but no value in any data row (formulas w
 value, for instance) is kept as an empty numeric column [S]. Trailing columns with neither are not
 columns.
 
+**Formulas kept as column formulas (T417, Origin 2026's formula-preserving import) [S].** A column whose
+data rows that hold a value all hold a formula, and whose formulas are one formula written for their own
+row (`B2 =A2*2`, `B3 =A3*2`, ...), keeps it as its Set Column Values formula in Sheaf's language
+(`col(A)*2`, the short names of the imported columns) with Recalculate Auto; its values stay as Excel
+stored them (missing where none was stored) until an input changes. What can be read: numbers,
+`+ - * / ^`, parentheses, same-row references to imported columns (`A2`, `$A2`) and SQRT, EXP, LN,
+LOG10, ABS, SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, ROUND and PI(); a unary minus next to
+`^` is refused (Excel's `-2^2` is 4).
+
+**Other formulas kept as cell formulas (T464) [S].** In a column whose formulas are not one same-row formula
+(another row, a `$` row, a range such as a running `SUM($A$2:A2)`, formulas that differ by row, a typed
+value among them), each cell's formula that Sheaf can read becomes that cell's cell formula
+(workbook-model.md 13u): references name the imported columns (their short names, which must be capital
+letters) and the data rows counted from 1 below the name rows (`$A$2` in a sheet with one name row is
+`$A$1`); `$` markers are kept; a range must stay in one column; the functions above plus SUM (the total),
+AVERAGE (`mean`), MIN and MAX, and (T499) the comparisons `= <> < > <= >=` (written `== != < > <= >=`), IF,
+MEDIAN, STDEV and STDEV.S (`sd`), STDEVP and STDEV.P (`stddevp`), VAR and VAR.S (`var`), POWER (`pow`), TRUNC
+(`int`), SIGN, INT (`floor`: Excel's INT rounds down) and MOD (`rmod`: the divisor's sign). The stored values stay
+until the next edit recalculates the cell formulas. A formula that cannot be read (a cell in a name row or outside
+the imported columns, another sheet, text, other functions such as COUNT, VLOOKUP, AND) keeps only its stored value, with a warning that names the column and its
+first such formula (`column D: some of its Excel formulas (the first is D2: =A2*$G$1) cannot be read as
+Sheaf formulas; those cells keep only their stored values`). `sheaf_io::excel::formulas`.
+
 ## 5. Header rows and layout
 
 The importer builds, for each sheet, the same table of fields that a CSV file saved by Excel would
@@ -285,7 +308,8 @@ right.
 Charts, drawings and pictures; cell styles other than the number format of date cells (and only in
 `.xlsx`); fonts, colours, borders, column widths, frozen panes; pivot tables; conditional formats and
 data validation; comments and notes; hyperlinks; defined names; VBA (`.xlsm` is read as `.xlsx`, macros
-are not kept); the shape of merged ranges; the formulas themselves (only the stored values); hidden
+are not kept); the shape of merged ranges; formulas other than one same-row formula per column (section 4;
+the others give only their stored values); hidden
 rows and columns are read as if shown; external links are not followed. A sheet that holds only a
 chart gives no data and is reported.
 
@@ -394,7 +418,7 @@ files, and `~$` lock files are skipped.
   `--param-lines`, `--no-rename-columns`, `--no-rename-book`, `--first-row`, `--last-row`,
   `--read-rows`, `--skip-rows`, `--first-column`, `--last-column`, `--read-columns`,
   `--skip-columns` and `--dates-as-text`. The separator, number-format and block flags (`--delimiter*`,
-  `--fixed-width`, `--decimal-comma`, `--thousands`, `--day-first`, `--blocks-as-sheets`,
+  `--fixed-width`, `--decimal-comma`, `--thousands`, `--day-first`, `--blocks-as-sheets`, `--sparklines`,
   `--no-rename-sheet`) do not apply to a cell grid and are ignored. `--format ascii` forces the text
   reader on an Excel file.
 - `sheaf export project.sheaf -o out.xlsx` and `sheaf export-data project.sheaf -o out.xlsx` write a
@@ -471,7 +495,10 @@ Tests: `crates/app/src/app/ui_tests/excel.rs`.
 `tools/make-excel-fixtures.py`, each below 10 kB, made up):
 
 - `a_workbook_with_header_rows_imports_numbers_text_ints_and_dates` (`basic.xlsx`),
-  `a_formula_cell_gives_its_stored_value_and_one_without_gives_a_warning`
+  `a_formula_cell_gives_its_stored_value_and_one_without_gives_a_warning`,
+  `a_same_row_formula_column_keeps_its_formula`
+- `formulas_that_are_not_one_same_row_formula_become_cell_formulas` (`formulas.xlsx`, T417/T464), and the
+  translation rules in `crates/io/src/excel/formulas.rs`
 - `a_legacy_xls_file_reads_like_an_xlsx_file` (`legacy.xls`)
 - `the_1904_date_system_gives_the_same_dates_as_the_1900_system` (`date1904.xlsx`),
   `excels_1900_leap_year_bug_is_followed_and_the_missing_day_is_reported` (`leap1900.xlsx`)

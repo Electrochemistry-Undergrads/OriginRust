@@ -268,7 +268,9 @@ fn a_change_keeps_what_another_instance_added_in_the_meantime() {
 fn many_writers_at_once_lose_no_entry() {
     let dir = scratch("threads");
     let file = Arc::new(dir.join(FILE_NAME));
-    let files: Vec<PathBuf> = (0..8).map(|i| touch(&dir, &format!("t{i}.sheaf"))).collect();
+    // Four writers still race for the lock; eight queued past the 60 s lock wait when a full workspace run loaded
+    // the machine (83 s, T424), as the themes writers did in T411.
+    let files: Vec<PathBuf> = (0..4).map(|i| touch(&dir, &format!("t{i}.sheaf"))).collect();
     let barrier = Arc::new(Barrier::new(files.len()));
     let handles: Vec<_> = files
         .into_iter()
@@ -284,7 +286,7 @@ fn many_writers_at_once_lose_no_entry() {
         h.join().unwrap();
     }
     let list = RecentList::load(&file);
-    assert_eq!(list.projects.len(), 8);
+    assert_eq!(list.projects.len(), 4);
 }
 
 #[test]
@@ -387,4 +389,186 @@ fn two_non_text_paths_that_print_alike_are_not_mistaken_for_one() {
         assert_ne!(key(&a, true), key(&b, true));
         assert_ne!(key(&a, false), key(&b, false));
     }
+}
+
+#[test]
+fn the_newest_book_and_the_newest_graph_come_first_in_lists_of_their_own() {
+    let dir = scratch("windows");
+    let (b1, b2) = (touch(&dir, "a.sheafbook"), touch(&dir, "b.sheafbook"));
+    let (g1, g2) = (touch(&dir, "a.sheafgraph"), touch(&dir, "b.sheafgraph"));
+    let mut list = RecentList::default();
+    for (kind, p) in [
+        (WindowFileKind::Book, &b1),
+        (WindowFileKind::Graph, &g1),
+        (WindowFileKind::Book, &b2),
+        (WindowFileKind::Graph, &g2),
+        (WindowFileKind::Book, &b1),
+    ] {
+        list.push_window(kind, p);
+    }
+    assert_eq!(names(&list.books), ["a.sheafbook", "b.sheafbook"], "a repeat moves to the top");
+    assert_eq!(names(&list.graphs), ["b.sheafgraph", "a.sheafgraph"]);
+    assert!(list.projects.is_empty() && list.imports.is_empty());
+}
+
+#[test]
+fn the_books_and_graphs_keep_fifteen_entries_each() {
+    let dir = scratch("windowcap");
+    let mut list = RecentList::default();
+    for i in 0..20 {
+        list.push_window(WindowFileKind::Book, &touch(&dir, &format!("b{i}.sheafbook")));
+        list.push_window(WindowFileKind::Graph, &touch(&dir, &format!("g{i}.sheafgraph")));
+    }
+    assert_eq!((list.books.len(), list.graphs.len()), (MAX_ENTRIES, MAX_ENTRIES));
+    assert_eq!(names(&list.books)[0], "b19.sheafbook");
+}
+
+#[test]
+fn the_books_and_graphs_survive_a_round_trip_through_the_file() {
+    let dir = scratch("windowround");
+    let file = dir.join(FILE_NAME);
+    let b = touch(&dir, "a.sheafbook");
+    let g = touch(&dir, "a.sheafgraph");
+    record_window(&file, WindowFileKind::Book, &b).unwrap();
+    let list = record_window(&file, WindowFileKind::Graph, &g).unwrap();
+    assert_eq!(RecentList::load(&file), list);
+    assert_eq!(names(&list.books), ["a.sheafbook"]);
+    assert_eq!(names(&list.graphs), ["a.sheafgraph"]);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("\"books\"") && text.contains("\"graphs\""), "{text}");
+}
+
+#[test]
+fn an_older_file_without_books_and_graphs_still_loads_and_keeps_its_lists_when_rewritten() {
+    let dir = scratch("older");
+    let file = dir.join(FILE_NAME);
+    let (p, csv) = (touch(&dir, "a.sheaf"), touch(&dir, "d.csv"));
+    let old = serde_json::json!({ "projects": [p.to_str().unwrap()], "imports": [csv.to_str().unwrap()] });
+    std::fs::write(&file, old.to_string()).unwrap();
+    let list = RecentList::load(&file);
+    assert_eq!(names(&list.projects), ["a.sheaf"]);
+    assert_eq!(names(&list.imports), ["d.csv"]);
+    assert!(list.books.is_empty() && list.graphs.is_empty());
+    let after = record_window(&file, WindowFileKind::Book, &touch(&dir, "x.sheafbook")).unwrap();
+    assert_eq!(names(&after.projects), ["a.sheaf"]);
+    assert_eq!(names(&after.books), ["x.sheafbook"]);
+}
+
+#[test]
+fn remove_and_clear_treat_the_books_and_graphs_like_the_other_lists() {
+    let dir = scratch("windowremove");
+    let file = dir.join(FILE_NAME);
+    let (b, g) = (touch(&dir, "a.sheafbook"), touch(&dir, "a.sheafgraph"));
+    record_window(&file, WindowFileKind::Book, &b).unwrap();
+    record_window(&file, WindowFileKind::Graph, &g).unwrap();
+    let list = clear_books(&file).unwrap();
+    assert!(list.books.is_empty() && list.graphs.len() == 1, "clearing the books leaves the graphs");
+    let list = forget(&file, &g).unwrap();
+    assert!(list.graphs.is_empty());
+    record_window(&file, WindowFileKind::Graph, &g).unwrap();
+    record_window(&file, WindowFileKind::Book, &b).unwrap();
+    std::fs::remove_file(&b).unwrap();
+    assert!(forget(&file, &b).unwrap().books.is_empty(), "a deleted file is still forgotten");
+    let list = clear_graphs(&file).unwrap();
+    assert!(list.graphs.is_empty());
+}
+
+#[test]
+fn a_damaged_books_entry_is_skipped_and_the_other_lists_are_kept() {
+    let dir = scratch("windowdamaged");
+    let file = dir.join(FILE_NAME);
+    let (p, g) = (touch(&dir, "a.sheaf"), touch(&dir, "a.sheafgraph"));
+    let text = serde_json::json!({ "projects": [p.to_str().unwrap()], "books": 5, "graphs": [7, g.to_str().unwrap(), "relative.sheafgraph"] });
+    std::fs::write(&file, text.to_string()).unwrap();
+    let list = RecentList::load(&file);
+    assert_eq!(names(&list.projects), ["a.sheaf"]);
+    assert!(list.books.is_empty());
+    assert_eq!(names(&list.graphs), ["a.sheafgraph"]);
+}
+
+fn export(path: &Path, window: &str) -> ExportEntry {
+    ExportEntry { path: path.to_path_buf(), kind: ExportKind::Graph, window: window.to_string() }
+}
+
+#[test]
+fn commands_are_newest_first_without_repeats_and_cut_to_ten() {
+    let mut list = RecentList::default();
+    for n in 0..12 {
+        list.push_command("plot", &format!("Plot > {n}"));
+    }
+    list.push_command("plot", "Plot > 5");
+    let keys = list.command_keys("plot");
+    assert_eq!(keys.len(), MAX_COMMANDS);
+    assert_eq!(keys[0], "Plot > 5");
+    assert_eq!(keys.iter().filter(|k| *k == "Plot > 5").count(), 1);
+    assert_eq!(keys[1], "Plot > 11");
+    assert!(list.command_keys("analysis").is_empty());
+}
+
+#[test]
+fn commands_and_exports_survive_a_round_trip() {
+    let dir = scratch("mru-round");
+    let file = dir.join("recent.json");
+    let png = touch(&dir, "a.png");
+    record_command(&file, "plot", "Plot > Line").unwrap();
+    record_command(&file, "analysis", "Analysis > Fitting > Linear Fit").unwrap();
+    record_export(&file, export(&png, "Graph1")).unwrap();
+    let back = RecentList::load(&file);
+    assert_eq!(back.command_keys("plot"), ["Plot > Line"]);
+    assert_eq!(back.command_keys("analysis"), ["Analysis > Fitting > Linear Fit"]);
+    assert_eq!(back.exports, vec![export(&png, "Graph1")]);
+}
+
+#[test]
+fn an_export_listed_again_moves_to_the_top_and_clear_empties_the_list() {
+    let dir = scratch("exports");
+    let (a, b) = (touch(&dir, "a.png"), touch(&dir, "b.png"));
+    let mut list = RecentList::default();
+    list.push_export(export(&a, "G1"));
+    list.push_export(export(&b, "G2"));
+    list.push_export(export(&a, "G3"));
+    assert_eq!(list.exports.iter().map(|e| e.window.as_str()).collect::<Vec<_>>(), ["G3", "G2"]);
+    list.remove(&b);
+    assert_eq!(list.exports.len(), 1);
+    list.clear_exports();
+    assert!(list.exports.is_empty());
+}
+
+#[test]
+fn damaged_commands_and_exports_are_skipped_and_an_older_file_loads_empty() {
+    let dir = scratch("mru-damaged");
+    let file = dir.join("recent.json");
+    let good = touch(&dir, "g.png");
+    let json = serde_json::json!({
+        "projects": [],
+        "commands": { "plot": ["A", 3, "A", "B"], "worksheet": "oops" },
+        "exports": [
+            { "path": good.to_str().unwrap(), "kind": "graph", "window": "G" },
+            { "path": "relative.png", "kind": "graph", "window": "G" },
+            { "path": good.to_str().unwrap(), "kind": "nope", "window": "G" },
+            7
+        ]
+    });
+    std::fs::write(&file, json.to_string()).unwrap();
+    let list = RecentList::load(&file);
+    assert_eq!(list.command_keys("plot"), ["A", "B"]);
+    assert!(list.command_keys("worksheet").is_empty());
+    assert_eq!(list.exports, vec![export(&good, "G")]);
+    std::fs::write(&file, r#"{"projects": []}"#).unwrap();
+    let old = RecentList::load(&file);
+    assert!(old.exports.is_empty() && old.commands.is_empty());
+    std::fs::write(&file, "not json").unwrap();
+    assert_eq!(RecentList::load(&file), RecentList::default());
+}
+
+#[test]
+fn a_busy_lock_refuses_the_change_instead_of_writing_without_it() {
+    // T378: a writer that times out must not go on unlocked (it would lose the holder's change).
+    let dir = scratch("busy-lock");
+    let file = dir.join(FILE_NAME);
+    let held = lock(&file).unwrap().expect("this file system can lock");
+    let err = lock_within(&file, Duration::from_millis(50)).unwrap_err();
+    assert!(err.to_string().contains("still changing"), "{err}");
+    drop(held);
+    assert!(lock_within(&file, Duration::from_millis(50)).unwrap().is_some(), "free again");
 }

@@ -84,6 +84,32 @@ fn a_row_range_with_baseline_and_a_saved_project() {
 }
 
 #[test]
+fn normalize_matches_a_reference_column_or_divides_by_a_reference_cell() {
+    // T260: Origin's normalize methods ref and cell.
+    let dir = scratch("normalize-ref");
+    let data = data_file(&dir);
+    let d = data.to_str().unwrap();
+    let normalized = |extra: &[&str], tag: &str| -> Vec<f64> {
+        let project = dir.join(format!("{tag}.sheaf"));
+        let mut args = vec!["analyze", "normalize", d, "--y", "ramp"];
+        args.extend_from_slice(extra);
+        args.extend_from_slice(&["--save", project.to_str().unwrap()]);
+        let (ok, _, stderr) = sheaf(&args);
+        assert!(ok, "{args:?}: {stderr}");
+        let p = sheaf_io::project_file::load(&project).unwrap();
+        let c =
+            p.workbooks().next().unwrap().sheets[0].columns.iter().find(|c| c.long_name == "Normalized ramp").unwrap();
+        c.numeric().unwrap().to_vec()
+    };
+    // The ramp's maximum (10) is made flat's maximum (2): times 0.2.
+    let v = normalized(&["--method", "ref", "--ref", "flat", "--stat", "max"], "ref");
+    assert!(v.iter().enumerate().all(|(i, x)| (x - 0.2 * i as f64).abs() < 1e-12), "{v:?}");
+    // Divided by flat's third cell (2).
+    let v = normalized(&["--method", "cell", "--ref", "flat", "--row", "3"], "cell");
+    assert_eq!(v[8], 4.0);
+}
+
+#[test]
 fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     let dir = scratch("fft-bspline");
     let data = data_file(&dir);
@@ -122,7 +148,9 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     ]);
     assert!(ok, "stderr: {stderr}");
     let text = std::fs::read_to_string(&out).unwrap();
-    assert!(text.lines().any(|l| l == "2.5,2.5"), "{text}");
+    // T302: the result is a column at the end of the input's sheet (row 2: t 1, flat 2, ramp 1, and the
+    // interpolated value 2.5 at X 2.5 of the 5-point grid).
+    assert!(text.lines().any(|l| l == "1,2,1,2.5"), "{text}");
 
     // A smoothing factor above zero gives a smoothing spline; a negative one is refused.
     let (ok, _, stderr) = sheaf(&[
@@ -142,7 +170,8 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     ]);
     assert!(ok, "stderr: {stderr}");
     let text = std::fs::read_to_string(&out).unwrap();
-    let middle: f64 = text.lines().nth(4).unwrap().split(',').nth(1).unwrap().parse().unwrap();
+    // Row 2 of the result column (the fourth column, after the names, units and comments lines).
+    let middle: f64 = text.lines().nth(4).unwrap().split(',').nth(3).unwrap().parse().unwrap();
     assert!((middle - 2.5).abs() < 1e-9, "{text}");
     let (ok, _, stderr) = sheaf(&[
         "analyze",
@@ -222,6 +251,8 @@ fn mistakes_give_a_message_and_a_failure_code() {
         (vec!["analyze", "integrate", d, "--y", "nope"], "column 'nope' was not found"),
         (vec!["analyze", "differentiate", d, "--order", "0"], "between 1 and 9"),
         (vec!["analyze", "normalize", d, "--method", "divide"], "--value"),
+        (vec!["analyze", "normalize", d, "--method", "ref"], "--ref COLUMN"),
+        (vec!["analyze", "normalize", d, "--method", "cell", "--ref", "flat", "--row", "0"], "counts from 1"),
         (vec!["analyze", "baseline", d, "--line", "1,2,3"], "four numbers"),
         (vec!["analyze", "filter", d, "--where", "col(zzz) > 1"], "zzz"),
         (vec!["analyze", "interpolate", d, "--x-min", "1"], "both --x-min and --x-max"),
@@ -612,12 +643,65 @@ V,A
     ]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Trace interpolation"), "{stdout}");
+    // T326: the X and Y go to the end of the input sheet (v, i, InterpolatedX1, InterpolatedY1).
     let rows: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().skip(3).map(str::to_string).collect();
     assert_eq!(rows.len(), 10);
-    assert_eq!((rows[0].as_str(), rows[3].as_str(), rows[9].as_str()), ("1,0", "3,1", "-1,1"));
+    let last_two =
+        |r: &str| r.rsplitn(3, ',').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(",");
+    assert_eq!(
+        (last_two(&rows[0]), last_two(&rows[3]), last_two(&rows[9])),
+        ("1,0".into(), "3,1".into(), "-1,1".into())
+    );
     // One point is no trace.
     let (ok, _, stderr) = sheaf(&["analyze", "trace-interp", data.to_str().unwrap(), "--y", "i", "--points", "1"]);
     assert!(!ok && !stderr.is_empty());
+}
+
+#[test]
+fn deconvolution_and_stft_write_a_new_sheet() {
+    let dir = scratch("deconv-stft");
+    let data = data_file(&dir);
+    let d = data.to_str().unwrap();
+    let out = dir.join("deconv.csv");
+    let o = out.to_str().unwrap();
+    let (ok, stdout, stderr) =
+        sheaf(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--circular", "--export", o]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Deconvolution"), "{stdout}");
+    let rows = std::fs::read_to_string(&out).unwrap().lines().skip(3).count();
+    assert_eq!(rows, 11, "circular: as many values as the signal");
+    // Linear (the default, as Origin): N - m + 1 values, one here.
+    let (ok, _, stderr) = sheaf(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--export", o]);
+    assert!(ok, "stderr: {stderr}");
+    assert_eq!(std::fs::read_to_string(&out).unwrap().lines().skip(3).count(), 1);
+    // Eleven 2s have zeros in their spectrum over 11 points: nothing can be divided by it.
+    let (ok, _, stderr) = sheaf(&["analyze", "deconvolution", d, "--y", "ramp", "--response", "flat", "--circular"]);
+    assert!(!ok && stderr.contains("zero"), "{stderr}");
+    let out = dir.join("stft.csv");
+    let o = out.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "stft",
+        d,
+        "--y",
+        "ramp",
+        "--window-len",
+        "4",
+        "--fft-len",
+        "8",
+        "--overlap",
+        "2",
+        "--export",
+        o,
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("STFT"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let rows: Vec<&str> = text.lines().skip(3).collect();
+    assert_eq!(rows.len(), 5, "0 to the Nyquist frequency of 8 points");
+    assert_eq!(rows[0].split(',').count(), 5, "frequency and four segments");
+    let (ok, _, stderr) = sheaf(&["analyze", "stft", d, "--y", "ramp"]);
+    assert!(!ok && stderr.contains("window length"), "11 points, a 64-point window: {stderr}");
 }
 
 #[test]
@@ -802,6 +886,18 @@ fn variance_and_proportion_tests_run_from_the_command_line() {
     assert!(!ok && err.contains("no more successes"), "{err}");
     let (ok, _, err) = sheaf(&["analyze", "proptest", file, "--successes", "1,2,3", "--size", "10,10,10"]);
     assert!(!ok && err.contains("one --successes"), "{err}");
+
+    // T267: Poisson rate tests from counts.
+    let (ok, out, err) =
+        sheaf(&["analyze", "poissontest", file, "--total", "12", "--size", "5", "--exposure", "2", "--rate", "0.8"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("One-sample Poisson rate test") && out.contains("Null Hypothesis: Rate = 0.8"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "poissontest", file, "--total", "20,8", "--size", "10,8", "--levels", "95"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Two-sample Poisson rate test") && out.contains("Rate1 - Rate2"), "{out}");
+    let (ok, _, err) = sheaf(&["analyze", "poissontest", file, "--total", "3", "--size", "0"]);
+    assert!(!ok && err.contains("sample sizes above 0"), "{err}");
 }
 
 #[test]
@@ -841,6 +937,13 @@ fn ttest_anova_normality_and_histogram_run_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "normality", file, "--y", "untreated,treated"]);
     assert!(ok, "{err}");
     assert!(out.contains("Shapiro-Wilk W"), "{out}");
+
+    // T279: the stem-and-leaf display, its leaf unit in the notes; a bad unit is refused.
+    let (ok, out, err) = sheaf(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit", "0.1", "--split"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("leaf unit 0.1") && out.contains("StemLeaf"), "{out}");
+    let (ok, _, err) = sheaf(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit=-1"]);
+    assert!(!ok && err.contains("leaf unit"), "{err}");
 
     let (ok, out, err) = sheaf(&[
         "analyze",
@@ -1194,6 +1297,40 @@ fn anova2_refuses_dunnett_and_an_x_range() {
     assert!(!ok && err.contains("no X column to limit"), "{err}");
 }
 
+/// Power of the proportion and variance tests (spec `statistics.md` section 12.1, T415; scipy's numbers from
+/// `tools/power-rate-ref.py`).
+#[test]
+fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
+    let run = |args: &[&str]| sheaf(&[&["analyze", "power"], args].concat());
+    let (ok, out, err) = run(&["--test", "one-proportion", "--mean1", "0.6", "--mean2", "0.5", "--sizes", "100"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("One-proportion test") && out.contains("0.516"), "{out}");
+    let (ok, out, err) = run(&["--test", "two-variances", "--mean1", "2", "--mean2", "1", "--powers", "0.8"]);
+    assert!(ok && out.contains("Two-sample variance test") && out.contains("per group"), "{err} {out}");
+    let (ok, _, err) = run(&["--test", "two-proportions", "--sizes", "10"]);
+    assert!(!ok && err.contains("between 0 and 1"), "{err}");
+    // T500: the exact one-proportion test, the pooled two-proportion test with unequal groups, misplaced options.
+    let (ok, out, err) =
+        run(&["--test", "one-proportion", "--mean1", "0.7", "--mean2", "0.5", "--sizes", "20", "--exact"]);
+    assert!(ok && out.contains("exact binomial test") && out.contains("0.416"), "{err} {out}");
+    let (ok, out, err) = run(&[
+        "--test",
+        "two-proportions",
+        "--mean1",
+        "0.6",
+        "--mean2",
+        "0.4",
+        "--sizes",
+        "40",
+        "--pooled",
+        "--ratio",
+        "2",
+    ]);
+    assert!(ok && out.contains("pooled") && out.contains("0.544") && out.contains("2 times as many"), "{err} {out}");
+    let (ok, _, err) = run(&["--test", "one-variance", "--mean1", "2", "--mean2", "1", "--sizes", "20", "--exact"]);
+    assert!(!ok && err.contains("for one proportion"), "{err}");
+}
+
 #[test]
 fn power_needs_no_file_and_prints_origins_numbers() {
     // Two samples, means 5 and 6, sd 1.5, n = 10 per group: Origin gives 0.2921101.
@@ -1323,6 +1460,829 @@ fn principal_component_analysis_runs_from_the_command_line() {
     assert!(!ok && err.contains("at least two columns"), "{err}");
 }
 
+/// Quantile regression (spec `statistics.md` section 29, T342): independent columns, then the dependent one.
+#[test]
+fn quantile_regression_runs_from_the_command_line() {
+    let dir = scratch("quantreg");
+    let path = dir.join("qr.csv");
+    let mut text = String::from("x,y\n");
+    for i in 1..=30 {
+        let x = f64::from(i);
+        text.push_str(&format!("{x},{}\n", 2.0 + 0.5 * x + (7.3 * x).sin()));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "0.25,0.5"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Pseudo R-square") && out.contains("Quantile 0.25") && out.contains("QuantReg1"), "{out}");
+    assert!(out.contains("x SE") && out.contains("Standard errors are robust"), "T494: {out}");
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "iid", "--no-graph"]);
+    assert!(ok && out.contains("identically distributed"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "none", "--no-graph"]);
+    assert!(ok && !out.contains("x SE"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--no-intercept", "--no-graph"]);
+    assert!(ok && !out.contains("Intercept"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "1.2"]);
+    assert!(!ok && err.contains("between 0 and 1"), "{err}");
+}
+
+/// Time series pivot (spec `statistics.md` section 32, T358).
+#[test]
+fn time_series_pivot_runs_from_the_command_line() {
+    let dir = scratch("timepivot");
+    let path = dir.join("tp.csv");
+    std::fs::write(&path, "t,v\n2026-01-05 09:00,1\n2026-01-05 17:00,3\n2026-01-06 08:00,10\n2026-02-01 12:00,7\n")
+        .unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--stat", "sum"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("2026-01") && out.contains("2026-02") && out.contains("Sum of"), "{out}");
+    assert!(out.contains("2 period(s)") && out.contains("TimePivot1"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v"]);
+    assert!(ok && out.contains("3 period(s)"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "fortnight"]);
+    assert!(!ok && err.contains("--period"), "{err}");
+    // Custom intervals and fiscal years (T404): 12 hours; fiscal quarters from October.
+    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "hour", "--every", "12"]);
+    assert!(ok && out.contains("4 period(s)") && out.contains("12 hours"), "{err} {out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "quarter", "--fiscal-start", "10"]);
+    assert!(ok && out.contains("FY2026 Q2") && out.contains("1 period(s)"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--fiscal-start", "13"]);
+    assert!(!ok && err.contains("--fiscal-start"), "{err}");
+    // A second grouping (T420): per month, by weekday (Mon 5 Jan, Tue 6 Jan, Sun 1 Feb).
+    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--by", "weekday"]);
+    assert!(
+        ok && out.contains("Mean of v (Mon)") && out.contains("(Sun)") && out.contains("3 group(s)"),
+        "{err} {out}"
+    );
+    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--by", "fortnight"]);
+    assert!(!ok && err.contains("--by"), "{err}");
+}
+
+/// Manhattan plot (spec `statistics.md` section 33, T362).
+#[test]
+fn manhattan_plot_runs_from_the_command_line() {
+    let dir = scratch("manhattan");
+    let path = dir.join("gwas.csv");
+    std::fs::write(&path, "chrom,pos,p\n1,10,0.5\n1,100,1e-9\n2,20,0.01\n2,50,2e-8\nX,5,0.3\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("3 groups, 5 points; 2 at or above the line") && out.contains("Manhattan1"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--threshold", "0.05", "--no-graph"]);
+    assert!(ok && out.contains("3 at or above"), "{err} {out}");
+    // T505: a gap between groups and labels of the hits; a gap beyond 100 % is refused.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "manhattan",
+        file,
+        "--y",
+        "chrom,pos,p",
+        "--threshold",
+        "0.05",
+        "--gap",
+        "5",
+        "--label-hits",
+    ]);
+    assert!(ok && out.contains("Manhattan"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--gap", "150"]);
+    assert!(!ok && err.contains("0 to 100 percent"), "{err}");
+    // Two columns are the position and the p-value with the group from the sheet's X: chrom is X itself here.
+    let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos"]);
+    assert!(!ok && err.contains("choose the group column"), "{err}");
+    let (ok, out, err) = sheaf(&["analyze", "manhattan", file, "--y", "pos,p"]);
+    assert!(ok && out.contains("3 groups"), "the group from the X column: {err} {out}");
+}
+
+/// qPCR relative quantification and standard curve (spec `statistics.md` section 50, T397).
+#[test]
+fn qpcr_runs_from_the_command_line() {
+    let dir = scratch("qpcr");
+    let path = dir.join("q.csv");
+    std::fs::write(&path, "well,sample,gene,actin\n1,ctrl,25.0,18.0\n2,ctrl,25.2,18.1\n3,ctrl,24.8,17.9\n4,treated,23.0,18.0\n5,treated,23.1,18.0\n6,treated,22.9,18.0\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("2 groups against the control ctrl: Livak ratio")
+            && out.contains("treated: ratio 4 (")
+            && out.contains("qPCR1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
+    assert!(ok && out.contains("Pfaffl ratio with amplification factors 1.9"), "{err} {out}");
+    let curve = dir.join("curve.csv");
+    let mut text = String::from("well,copies,ct\n");
+    for (i, q) in [10.0f64, 100.0, 1000.0, 10000.0].iter().enumerate() {
+        text.push_str(&format!("{i},{q},{}\n", 30.0 - q.log10() / 2f64.log10()));
+    }
+    std::fs::write(&curve, text).unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "qpcr-curve", curve.to_str().unwrap(), "--y", "copies,ct"]);
+    assert!(ok && out.contains("amplification factor 2 (efficiency 100 %)"), "{err} {out}");
+}
+
+/// Frequency columns of the life-data tools (spec `statistics.md` sections 37, 47 and 48, T394).
+#[test]
+fn life_data_frequency_columns_count_rows() {
+    let dir = scratch("life_frequency");
+    let short = dir.join("short.csv");
+    std::fs::write(&short, "id,hours,cens,count\n1,2,0,2\n2,4,0,1\n3,6,1,3\n4,8,0,1\n5,9,1,2\n").unwrap();
+    let long = dir.join("long.csv");
+    std::fs::write(&long, "id,hours,cens\n1,2,0\n2,2,0\n3,4,0\n4,6,1\n5,6,1\n6,6,1\n7,8,0\n8,9,1\n9,9,1\n").unwrap();
+    let (s, l) = (short.to_str().unwrap(), long.to_str().unwrap());
+    let (ok, a, err) = sheaf(&["analyze", "lifedist", s, "--y", "hours,cens,count", "--frequency", "--no-graph"]);
+    assert!(ok, "{err}");
+    let (ok, b, err) = sheaf(&["analyze", "lifedist", l, "--y", "hours,cens", "--no-graph"]);
+    assert!(ok, "{err}");
+    let fit = |out: &str| {
+        out.lines()
+            .find(|l| l.contains("fit to"))
+            .map(|l| l.split(':').skip(1).collect::<Vec<_>>().join(":"))
+            .unwrap_or_default()
+    };
+    assert_eq!(fit(&a), fit(&b), "{a}\n{b}");
+    assert!(a.contains("fit to 9 cases"), "{a}");
+    let bad = dir.join("bad.csv");
+    std::fs::write(&bad, "id,hours,cens,count\n1,2,0,2\n2,4,0,0.5\n3,6,1,3\n").unwrap();
+    let (ok, _, err) = sheaf(&["analyze", "lifedist", bad.to_str().unwrap(), "--y", "hours,cens,count", "--frequency"]);
+    assert!(!ok && err.contains("frequency must be a whole number"), "{err}");
+}
+
+/// Cox proportional hazards (spec `statistics.md` section 52, T408).
+#[test]
+fn cox_regression_runs_from_the_command_line() {
+    let dir = scratch("cox");
+    let path = dir.join("cox.csv");
+    let mut text = String::from("id,group,months,cens\n");
+    for i in 0..30 {
+        let g = i % 2;
+        let t = (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(g));
+        text.push_str(&format!("{i},{g},{t},{}\n", i32::from(i % 9 == 4)));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Cox proportional hazards (Breslow ties)") && out.contains("30 cases") && out.contains("Cox1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--confidence", "90", "--no-graph"]);
+    assert!(ok && out.contains("HR lower 90%"), "{err} {out}");
+    // Efron ties (T445).
+    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "efron", "--no-graph"]);
+    assert!(ok && out.contains("Cox proportional hazards (Efron ties)"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "exact"]);
+    assert!(!ok && err.contains("--ties"), "{err}");
+    // Strata (T451): three sites.
+    let sites = dir.join("sites.csv");
+    let mut text = String::from(
+        "group,months,cens,site
+",
+    );
+    for i in 0..30 {
+        let g = i % 2;
+        let t = (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(g));
+        text.push_str(&format!(
+            "{g},{t},{},{}
+",
+            i32::from(i % 9 == 4),
+            ["north", "south", "east"][(i / 10) as usize]
+        ));
+    }
+    std::fs::write(&sites, text).unwrap();
+    let sites = sites.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "cox", sites, "--y", "group,months,cens,site", "--strata", "--no-graph"]);
+    assert!(ok && out.contains("3 strata: east, north, south"), "{err} {out}");
+    // Residuals and a curve at given values (T457).
+    let (ok, out, err) =
+        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1", "--residuals", "--no-graph"]);
+    assert!(ok && out.contains("survival at B: group = 1") && out.contains("Residuals: martingale"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--no-graph"]);
+    assert!(ok && out.contains("Grambsch-Therneau") && out.contains("global chi-square"), "{err} {out}");
+    // T503: the Kaplan-Meier time scale.
+    let (ok, out, err) =
+        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
+    assert!(ok && out.contains("against 1 - the Kaplan-Meier estimate"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
+    assert!(!ok && err.contains("one value per covariate"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "months,cens"]);
+    assert!(!ok && err.contains("covariate"), "{err}");
+}
+
+/// Life data regression (spec `statistics.md` section 48, T391).
+#[test]
+fn life_data_regression_runs_from_the_command_line() {
+    let dir = scratch("lifereg");
+    let path = dir.join("lr.csv");
+    let mut text = String::from("id,dose,hours,cens\n");
+    for i in 0..20 {
+        let dose = f64::from(i % 2);
+        let hours = (2.0 - 0.8 * dose + 0.3 * (f64::from(i) * 1.3).sin()).exp();
+        text.push_str(&format!("{i},{dose},{hours},{}\n", i32::from(i % 7 == 3)));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens"]);
+    assert!(ok, "{err}");
+    // Residuals (T532).
+    let (ok, res, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--residuals"]);
+    assert!(ok && res.contains("Cox-Snell"), "{err} {res}");
+    assert!(
+        out.contains("Weibull accelerated failure time model of ln C: hours on 1 covariate(s): 20 rows, 17 failures")
+            && out.contains("LifeReg1"),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "lognormal"]);
+    assert!(ok && out.contains("lognormal accelerated"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "normal"]);
+    assert!(!ok && err.contains("--distribution"), "{err}");
+    // Predicted percentiles (T437).
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "lifereg",
+        file,
+        "--y",
+        "dose,hours,cens",
+        "--percentiles",
+        "5,50",
+        "--at",
+        "1",
+        "--confidence",
+        "90",
+    ]);
+    assert!(ok && out.contains("dose = 1 (given), 90 % intervals") && out.contains("5 %:"), "{err} {out}");
+    // Several settings at once (T504).
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1", "--also-at", "2", "--also-at", "3"]);
+    assert!(ok && out.contains("dose = 2 (given)") && out.contains("dose = 3 (given)"), "{err} {out}");
+    // The percentile lives against the covariate (T509).
+    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
+    assert!(ok && out.contains("against B: dose") && out.contains("dotted"), "{err} {out}");
+    // Failure windows (T515): the hours as exact windows give the same fit as uncensored times.
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,hours", "--windows", "--percentiles", "50"]);
+    assert!(ok && out.contains("exact, 0 right-") && out.contains("accelerated failure time"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
+    assert!(!ok && err.contains("one value per covariate"), "{err}");
+}
+
+/// Turnbull's nonparametric estimate with arbitrary censoring (spec `statistics.md` section 53, T409).
+#[test]
+fn turnbull_estimate_runs_from_the_command_line() {
+    let dir = scratch("turnbull");
+    let path = dir.join("ic.csv");
+    std::fs::write(&path, "id,start,stop,n\n1,,10,1\n2,10,20,2\n3,20,30,1\n4,5,5,1\n5,30,,1\n6,12,18,1\n7,8,15,1\n")
+        .unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Turnbull estimate") && out.contains("7 rows") && out.contains("Turnbull1"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--confidence", "90", "--band"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("90% limits") && out.contains("Survival SE"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--limits", "loglog"]);
+    assert!(ok && out.contains("log-log"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop,n", "--frequency", "--no-graph"]);
+    assert!(ok && out.contains("8 rows"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "turnbull", file, "--y", "start"]);
+    assert!(!ok && err.contains("two columns"), "{err}");
+}
+
+/// Distribution analysis with arbitrary censoring (spec `statistics.md` section 47, T384).
+#[test]
+fn distribution_analysis_with_arbitrary_censoring_runs_from_the_command_line() {
+    let dir = scratch("lifedist_interval");
+    let path = dir.join("ic.csv");
+    std::fs::write(&path, "id,start,stop\n1,,10\n2,10,20\n3,20,30\n4,5,5\n5,30,\n6,12,18\n7,8,15\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "lifedist-interval", file, "--y", "start,stop"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Weibull fit to 7 rows (1 exact, 1 right-, 1 left-, 4 interval-censored)")
+            && out.contains("LifeInterval1"),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "lifedist-interval",
+        file,
+        "--y",
+        "start,stop",
+        "--distribution",
+        "exponential",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("exponential fit"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "lifedist-interval", file, "--y", "start,stop", "--distribution", "gamma"]);
+    assert!(!ok && err.contains("--distribution"), "{err}");
+}
+
+/// Distribution overview of right-censored data (spec `statistics.md` section 37, T366).
+#[test]
+fn distribution_overview_runs_from_the_command_line() {
+    let dir = scratch("lifedist");
+    let path = dir.join("life.csv");
+    std::fs::write(&path, "id,t,c\n1,2,0\n2,4,0\n3,6,1\n4,8,0\n5,9,1\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "lifedist", file, "--y", "t,c"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Weibull fit to 5 cases (3 failures, 2 right-censored)") && out.contains("LifeDist1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "exponential", "--no-graph"]);
+    assert!(ok && out.contains("Mean (theta) 9.66"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "gamma"]);
+    assert!(!ok && err.contains("--distribution"), "{err}");
+}
+
+/// Stability study (spec `statistics.md` section 38, T368).
+#[test]
+fn stability_study_runs_from_the_command_line() {
+    let dir = scratch("stability");
+    let path = dir.join("stab.csv");
+    let mut text = String::from("t,assay,batch\n");
+    for (b, start) in [(1, 100.0), (2, 100.0)] {
+        for (i, t) in [0.0, 3.0, 6.0, 9.0, 12.0].iter().enumerate() {
+            let wobble = if i % 2 == 0 { 0.1 } else { -0.1 } * f64::from(b);
+            text.push_str(&format!("{t},{},{b}\n", start - 0.5 * t + wobble));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "stability", file, "--y", "t,assay,batch", "--lsl", "90"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("2 batch(es), 10 points; model: one line for all batches") && out.contains("Stability1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "stability", file, "--y", "t,assay", "--lsl", "90", "--usl", "110", "--no-graph"]);
+    assert!(ok && out.contains("1 batch(es)") && out.contains("two-sided"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "stability", file, "--y", "t,assay"]);
+    assert!(!ok && err.contains("specification limit"), "{err}");
+}
+
+/// Process capability (spec `statistics.md` section 36, T365).
+#[test]
+fn process_capability_runs_from_the_command_line() {
+    let dir = scratch("capability");
+    let path = dir.join("cap.csv");
+    std::fs::write(&path, "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("6 values, mean 12") && out.contains("moving range of 2") && out.contains("Capability1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "weibull", "--no-graph"]);
+    assert!(ok && out.contains("Weibull fit") && out.contains("percentile method"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v"]);
+    assert!(!ok && err.contains("specification limit"), "{err}");
+    // Box-Cox (T419, section 36): fitted lambda, Cpm with a target.
+    let args = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--model", "boxcox"];
+    let (ok, out, err) = sheaf(&[&args[..], &["--cpm-target", "12", "--no-graph"]].concat());
+    assert!(
+        ok && out.contains("Box-Cox lambda") && out.contains("maximum likelihood") && out.contains("Cpm ="),
+        "{err} {out}"
+    );
+    let (ok, out, err) = sheaf(&[&args[..], &["--lambda", "0.5"]].concat());
+    assert!(ok && out.contains("lambda 0.5 (given)"), "{err} {out}");
+    // Johnson (T461): too few values for a fit are refused with a reason.
+    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "johnson"]);
+    assert!(!ok && err.contains("Johnson"), "{err}");
+    // Intervals of Pp and Ppk (T425).
+    let (ok, out, err) =
+        sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--confidence", "90"]);
+    assert!(
+        ok && out.contains("90 % intervals")
+            && out.contains("Ppk lower")
+            && out.contains("Cpk lower")
+            && out.contains("Within DF"),
+        "{err} {out}"
+    );
+    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--confidence", "100"]);
+    assert!(!ok && err.contains("confidence level"), "{err}");
+    // The pooled within deviation (T523).
+    let pooled = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--within", "pooled"];
+    let (ok, out, err) = sheaf(&[&pooled[..], &["--subgroup", "2"]].concat());
+    assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
+    let (ok, _, err) = sheaf(&pooled);
+    assert!(!ok && err.contains("--subgroup 2"), "{err}");
+    // One-sided lower bounds (T525).
+    let (ok, out, err) =
+        sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
+    assert!(ok && out.contains("lower bounds (one-sided"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
+    assert!(!ok && err.contains("--model boxcox"), "{err}");
+}
+
+/// Rare event charts (spec `statistics.md` section 35, T364).
+#[test]
+fn rare_event_charts_run_from_the_command_line() {
+    let dir = scratch("rarechart");
+    let path = dir.join("rare.csv");
+    std::fs::write(&path, "n,g,t\n1,10,2\n2,25,4\n3,3,6\n4,40,8\n5,18,3\n6,300,5\n7,12,7\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "rarechart", file, "--y", "g", "--limits", "sigma"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("G chart of 7 values") && out.contains("point(s) 6 beyond") && out.contains("RareChart1"),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "rarechart",
+        file,
+        "--y",
+        "t",
+        "--chart",
+        "t",
+        "--distribution",
+        "exponential",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("T chart of 7 values (exponential mean 5)"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "rarechart", file, "--y", "g", "--chart", "x"]);
+    assert!(!ok && err.contains("--chart"), "{err}");
+}
+
+/// Split-plot design and effects (spec `statistics.md` section 46, T382).
+#[test]
+fn split_plot_design_and_effects_run_from_the_command_line() {
+    let dir = scratch("splitplot");
+    let path = dir.join("sp.csv");
+    let mut text = String::from("run,plot,heat,speed,feed,y\n");
+    let mut run = 0;
+    for (w, bump) in [0.3, -0.2, 0.1, -0.2].into_iter().enumerate() {
+        let a = if w % 2 == 1 { 1.0 } else { -1.0 };
+        for k in 0..4usize {
+            let (b, c) = (if k & 1 == 1 { 1.0 } else { -1.0 }, if k & 2 == 2 { 1.0 } else { -1.0 });
+            run += 1;
+            let y = 5.0 + 2.0 * a + b + bump + 0.05 * (f64::from(run) * 1.7).sin();
+            text.push_str(&format!("{run},{},{a},{b},{c},{y}\n", w + 1));
+        }
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    // Long names that are not also short names (the CLI matches short names A, B, C first).
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "split-plot-design",
+        file,
+        "--y",
+        "y",
+        "--whole-plot-factors",
+        "2",
+        "--subplot-factors",
+        "1",
+        "--no-randomize",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("hard-to-change factor(s) AB set once per whole plot (8 whole plots, 2 replicate(s)), 2 subplot runs in each; 16 runs"), "{out}");
+    let (ok, out, err) = sheaf(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y"]);
+    assert!(ok && out.contains("16 runs in 4 whole plots") && out.contains("Whole-plot error: SS"), "{err} {out}");
+    let (ok, _, err) =
+        sheaf(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y", "--whole-plot-factors", "2"]);
+    assert!(!ok && err.contains("one level of each whole-plot factor"), "{err}");
+}
+
+/// Two-level factorial design and effects (spec `statistics.md` section 45, T380).
+#[test]
+fn factorial_design_and_effects_run_from_the_command_line() {
+    let dir = scratch("factorial");
+    let path = dir.join("f.csv");
+    let mut text = String::from("a,b,c,y\n");
+    for i in 0..8 {
+        let (a, b, c) =
+            (if i & 1 == 1 { 1 } else { -1 }, if i & 2 == 2 { 1 } else { -1 }, if i & 4 == 4 { 1 } else { -1 });
+        text.push_str(&format!("{a},{b},{c},{}\n", 10.0 + 3.0 * f64::from(a) + 0.1 * (f64::from(i) * 1.3).sin()));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "factorial-design",
+        file,
+        "--y",
+        "y",
+        "--factors",
+        "5",
+        "--fraction",
+        "2",
+        "--no-randomize",
+    ]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("2^(5-2) fractional factorial: 8 runs") && out.contains("resolution 3, generators D = AB, E = AC"),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&["analyze", "factorial-effects", file, "--y", "a,b,c,y"]);
+    assert!(ok && out.contains("8 runs, 6 term(s), 1 residual df"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "factorial-design", file, "--y", "y", "--factors", "9", "--fraction", "3"]);
+    assert!(!ok && err.contains("no 2^(9-3) design"), "{err}");
+}
+
+/// Random forest (spec `statistics.md` section 44, T377).
+#[test]
+fn random_forest_runs_from_the_command_line() {
+    let dir = scratch("randomforest");
+    let path = dir.join("rf.csv");
+    let mut text = String::from("a,b,kind,size\n");
+    for i in 0..40 {
+        let kind = if i % 10 >= 5 { "high" } else { "low" };
+        text.push_str(&format!("{},{},{kind},{}\n", i % 10, (i * 7) % 5, 2 * (i % 10)));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,kind", "--trees", "20"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("Classification forest of 20 trees on 40 complete rows (2 classes)")
+            && out.contains("RandomForest1"),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,size", "--trees", "10", "--no-graph"]);
+    assert!(ok && out.contains("Regression forest"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,kind", "--task", "boosting"]);
+    assert!(!ok && err.contains("--task"), "{err}");
+}
+
+/// ARIMA forecast (spec `statistics.md` section 43, T376).
+#[test]
+fn arima_forecast_runs_from_the_command_line() {
+    let dir = scratch("arima");
+    let path = dir.join("ts.csv");
+    std::fs::write(&path, "t,v\n0,0\n1,1\n2,3\n3,4\n4,6\n5,7\n6,9\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--horizon", "2"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("ARIMA(0,1,0) by conditional least squares: Constant (drift) 1.5") && out.contains("ARIMA1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "arima", file, "--y", "v", "--p", "1", "--d", "1", "--no-constant", "--no-graph"]);
+    assert!(ok && out.contains("ARIMA(1,1,0)") && out.contains("AR 1"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--no-constant"]);
+    assert!(!ok && err.contains("nothing to fit"), "{err}");
+    // T495: exact maximum likelihood.
+    let (ok, out, err) =
+        sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--method", "ml", "--no-graph"]);
+    assert!(ok && out.contains("by exact maximum likelihood") && out.contains("Log-likelihood"), "{err} {out}");
+    // Order by AIC and coefficient standard errors (T428).
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "arima",
+        file,
+        "--y",
+        "v",
+        "--d",
+        "1",
+        "--auto",
+        "--max-p",
+        "1",
+        "--max-q",
+        "1",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("the smallest AIC of p <= 1, q <= 1") && out.contains("Standard error"), "{err} {out}");
+    // Seasonal ARIMA (T446): a quarterly series that repeats its season plus one each year.
+    let sea = dir.join("sea.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..24 {
+        text.push_str(&format!("{i},{}\n", [1.0, 5.0, 2.0, 8.0][i % 4] + (i / 4) as f64 + 0.01 * ((i * 7) % 5) as f64));
+    }
+    std::fs::write(&sea, text).unwrap();
+    let sea = sea.to_str().unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "arima",
+        sea,
+        "--y",
+        "v",
+        "--p",
+        "0",
+        "--sd",
+        "1",
+        "--sp",
+        "1",
+        "--period",
+        "4",
+        "--horizon",
+        "4",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("ARIMA(0,0,0)(1,1,0)4") && out.contains("Seasonal AR 1"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "arima", sea, "--y", "v", "--sp", "1"]);
+    assert!(!ok && err.contains("seasonal period"), "{err}");
+}
+
+/// Exponential smoothing forecast (spec `statistics.md` section 42, T374).
+#[test]
+fn exponential_smoothing_forecast_runs_from_the_command_line() {
+    let dir = scratch("forecast");
+    let path = dir.join("ts.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..24 {
+        text.push_str(&format!("{i},{}\n", 10.0 + 0.2 * f64::from(i) + [2.0, -1.0, 0.5, -1.5][i as usize % 4]));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) =
+        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "additive", "--period", "4", "--horizon", "4"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("additive Holt-Winters smoothing, fitted alpha")
+            && out.contains("4 forecast(s)")
+            && out.contains("Forecast1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--constants", "0.5", "--no-graph"]);
+    assert!(ok && out.contains("simple smoothing, given alpha = 0.5"), "{err} {out}");
+    // Estimated initial states (T528), also for the multiplicative season (T529).
+    let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--initial", "estimated", "--no-graph"]);
+    assert!(ok && out.contains("Initial states estimated"), "{err} {out}");
+    let (ok, _, err) = sheaf(&[
+        "analyze",
+        "forecast",
+        file,
+        "--y",
+        "v",
+        "--model",
+        "multiplicative",
+        "--period",
+        "4",
+        "--initial",
+        "estimated",
+    ]);
+    assert!(ok, "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--constants", "0.5"]);
+    assert!(!ok && err.contains("takes 2 constant"), "{err}");
+    // Damped trend and prediction intervals (T427).
+    let (ok, out, err) =
+        sheaf(&["analyze", "forecast", file, "--y", "v", "--damped", "--confidence", "80", "--no-graph"]);
+    assert!(ok && out.contains("damped (phi") && out.contains("80 % prediction intervals"), "{err} {out}");
+    let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--phi", "0.9", "--no-graph"]);
+    assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
+    assert!(!ok && err.contains("damping factor"), "{err}");
+    // The automatic model (T513).
+    let (ok, out, err) =
+        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
+    assert!(ok && out.contains("(chosen by AIC)") && out.contains("models by AIC"), "{err} {out}");
+}
+
+/// Stationarity tests (spec `statistics.md` section 41, T372).
+#[test]
+fn stationarity_tests_run_from_the_command_line() {
+    let dir = scratch("stationarity");
+    let path = dir.join("ts.csv");
+    let mut text = String::from("t,walk\n");
+    let (mut st, mut y) = (7u64, 0.0);
+    for i in 0..150 {
+        st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        y += (st >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+        text.push_str(&format!("{i},{y}\n"));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("does not reject a unit root at 5%") && out.contains("Stationarity1"), "{out}");
+    assert!(out.contains("(Prob = ") && out.contains("MacKinnon's (1994)"), "T497: {out}");
+    let (ok, _, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk", "--kpss-auto"]);
+    assert!(ok, "{err}");
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "stationarity",
+        file,
+        "--y",
+        "walk",
+        "--adf-terms",
+        "trend",
+        "--adf-lags",
+        "2",
+        "--kpss-null",
+        "trend",
+    ]);
+    assert!(ok && out.contains("with 2 lag(s)") && out.contains("trend stationarity"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk", "--kpss-null", "drift"]);
+    assert!(!ok && err.contains("--kpss-null"), "{err}");
+}
+
+/// Seasonal decomposition (spec `statistics.md` section 40, T370).
+#[test]
+fn seasonal_decomposition_runs_from_the_command_line() {
+    let dir = scratch("decompose");
+    let path = dir.join("ts.csv");
+    let pattern = [1.0, -2.0, 0.5, 0.5];
+    let mut text = String::from("t,v\n");
+    for i in 0..16 {
+        text.push_str(&format!("{i},{}\n", 3.0 + 0.5 * f64::from(i) + pattern[i as usize % 4]));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("additive decomposition with period 4; seasonal indices from -2 to 1")
+            && out.contains("Decompose1"),
+        "{out}"
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--model", "multiplicative", "--no-graph"]);
+    assert!(ok && out.contains("multiplicative decomposition"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "9"]);
+    assert!(!ok && err.contains("two full periods"), "{err}");
+    // T498: STL.
+    let (ok, out, err) =
+        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--robust", "--no-graph"]);
+    assert!(ok && out.contains("STL (seasonal smoother 7, trend 9, low-pass 5, robust)"), "{err} {out}");
+    let (ok, _, err) =
+        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--stl-seasonal", "4"]);
+    assert!(!ok && err.contains("odd and at least 3"), "{err}");
+}
+
+/// Autocorrelation (spec `statistics.md` section 34, T363).
+#[test]
+fn autocorrelation_runs_from_the_command_line() {
+    let dir = scratch("acf");
+    let path = dir.join("ts.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..50 {
+        text.push_str(&format!("{i},{}\n", if i % 2 == 0 { 1.0 } else { -1.0 } + 0.01 * f64::from(i)));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "acf", file, "--y", "v"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("50 values, lags 1 to 16") && out.contains("ACF1"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "acf", file, "--y", "v", "--lags", "4", "--confidence", "99", "--no-graph"]);
+    assert!(ok && out.contains("lags 1 to 4") && out.contains("99%"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "acf", file, "--y", "v", "--lags", "60"]);
+    assert!(!ok && err.contains("too few"), "{err}");
+}
+
+/// Binned scatter (spec `statistics.md` section 31, T356).
+#[test]
+fn binned_scatter_runs_from_the_command_line() {
+    let dir = scratch("binscatter");
+    let path = dir.join("bs.csv");
+    let mut text = String::from("x,y\n");
+    for i in 0..30 {
+        text.push_str(&format!("{i},{}\n", i % 3));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "5"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("5 bins of 30 points") && out.contains("BinScatter1"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "3", "--equal-width", "--no-graph"]);
+    assert!(ok && out.contains("equal width"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "0"]);
+    assert!(!ok && err.contains("--bins"), "{err}");
+    // T501: bins of a width, error bars and the line.
+    let (ok, out, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--width", "10", "--error", "ci", "--fit"]);
+    assert!(ok && out.contains("wide from multiples of 10") && out.contains("95% confidence interval"), "{err} {out}");
+    assert!(out.contains("least-squares line of the data"), "{out}");
+}
+
+/// Change point analysis (spec `statistics.md` section 30, T346): each --y column is a series.
+#[test]
+fn change_point_analysis_runs_from_the_command_line() {
+    let dir = scratch("changepoint");
+    let path = dir.join("cp.csv");
+    let mut text = String::from("t,v\n");
+    for i in 0..60 {
+        let level = if i < 25 { 1.0 } else { 6.0 };
+        text.push_str(&format!("{i},{}\n", level + 0.2 * (f64::from(i * i) * 0.77).sin()));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "changepoint", file, "--y", "v"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("1 change point(s)") && out.contains("= 25") && out.contains("ChangePoint1"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "changepoint", file, "--y", "v", "--change", "meanvar", "--penalty", "30", "--no-graph"]);
+    assert!(ok && out.contains("penalty 30 per change"), "{err} {out}");
+    let (ok, _, err) = sheaf(&["analyze", "changepoint", file, "--y", "v", "--penalty", "huge"]);
+    assert!(!ok && err.contains("--penalty"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "changepoint", file, "--y", "v", "--change", "slope"]);
+    assert!(!ok && err.contains("--change"), "{err}");
+}
+
 /// ROC curve (spec `statistics.md` section 19): the --y columns are the test variables, the state column last.
 #[test]
 fn roc_curve_runs_from_the_command_line() {
@@ -1332,7 +2292,10 @@ fn roc_curve_runs_from_the_command_line() {
     let file = path.to_str().unwrap();
     let (ok, out, err) = sheaf(&["analyze", "roc", file, "--y", "score,state", "--positive", "yes"]);
     assert!(ok, "{err}");
-    assert!(out.contains("Area") && out.contains("0.8333") && out.contains("ROC1") && out.contains("DeLong"), "{out}");
+    assert!(
+        out.contains("Area") && out.contains("0.8333") && out.contains("ROC1") && out.contains("as Origin's"),
+        "{out}"
+    );
     let (ok, out, err) = sheaf(&[
         "analyze",
         "roc",
@@ -1367,12 +2330,41 @@ fn kaplan_meier_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor"]);
     assert!(ok, "{err}");
     assert!(out.contains("KaplanMeier1") && out.contains("14.10"), "{out}");
+    // Log-log limits of the curve (T531).
+    let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor", "--band", "--loglog"]);
+    assert!(ok, "{err}");
     let (ok, out, err) =
         sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor,group", "--log-rank", "--breslow", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Log-rank test: chi-square 0.2542") && out.contains("Breslow test"), "{out}");
     let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time"]);
     assert!(!ok && err.contains("two or three columns"), "{err}");
+    // A frequency column last counts each row that often (T429): the same output as the copied rows.
+    let freq = dir.join("freq.csv");
+    std::fs::write(
+        &freq,
+        "time,censor,group,n\n3,0,1,1\n5,0,2,1\n5,1,1,2\n6,0,2,1\n8,0,1,1\n8,0,2,3\n9,1,2,1\n12,0,1,1\n",
+    )
+    .unwrap();
+    let dup = dir.join("dup.csv");
+    std::fs::write(
+        &dup,
+        "time,censor,group\n3,0,1\n5,0,2\n5,1,1\n5,1,1\n6,0,2\n8,0,1\n8,0,2\n8,0,2\n8,0,2\n9,1,2\n12,0,1\n",
+    )
+    .unwrap();
+    let run = |f: &std::path::Path, y: &str, extra: &[&str]| {
+        let (ok, out, err) =
+            sheaf(&[&["analyze", "kaplan-meier", f.to_str().unwrap(), "--y", y, "--no-graph"], extra].concat());
+        assert!(ok, "{err}");
+        out.lines().filter(|l| l.contains("Log-rank")).map(str::to_string).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        run(&freq, "time,censor,group,n", &["--frequency", "--log-rank"]),
+        run(&dup, "time,censor,group", &["--log-rank"])
+    );
+    let (ok, out, err) =
+        sheaf(&["analyze", "cox", freq.to_str().unwrap(), "--y", "group,time,censor,n", "--frequency", "--no-graph"]);
+    assert!(ok && out.contains("11 cases"), "{err} {out}");
 }
 
 /// Graphical summary (spec `statistics.md` section 22): grouped input gives a table block and a graph per group.
@@ -1432,4 +2424,1004 @@ fn kmeans_runs_from_the_command_line() {
     assert!(out.contains("Cluster 3: 4 cases"), "{out}");
     let (ok, _, err) = sheaf(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "20"]);
     assert!(!ok && err.contains("cannot be made"), "{err}");
+}
+
+/// Four groups in columns, the third and fourth clearly apart from the first two.
+fn four_groups_file(dir: &Path) -> PathBuf {
+    let path = dir.join("groups.csv");
+    std::fs::write(
+        &path,
+        "A,B,C,D\n9.1,10.0,13.2,17.9\n10.2,11.1,14.1,18.8\n9.7,10.4,13.8,19.4\n10.9,11.6,15.0,18.1\n9.4,10.3,14.4,17.2\n",
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn anova_comparison_plot_writes_an_svg_with_brackets_and_labels() {
+    let dir = scratch("comparison-plot");
+    let data = four_groups_file(&dir);
+    let out = dir.join("plot.svg");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "anova",
+        data.to_str().unwrap(),
+        "--y",
+        "A,B,C,D",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("multiple comparisons plot"), "{stdout}");
+    let svg = std::fs::read_to_string(&out).unwrap();
+    // Four category labels and asterisk labels of the significant pairs (Tukey: 5 of 6 are below 0.05).
+    for name in ["A", "B", "C", "D"] {
+        assert!(svg.contains(&format!(">{name}<")), "{name}");
+    }
+    assert!(svg.matches(">****<").count() >= 3, "{svg}");
+    // P-value labels and all pairs, as a box plot.
+    let all = dir.join("all.svg");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "anova",
+        data.to_str().unwrap(),
+        "--y",
+        "A,B,C,D",
+        "--comparison-plot",
+        all.to_str().unwrap(),
+        "--plot-type",
+        "box",
+        "--labels",
+        "p-values",
+        "--all-pairs",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let svg = std::fs::read_to_string(&all).unwrap();
+    assert!(svg.matches(">p ").count() + svg.matches("p = ").count() + svg.matches("p &lt; ").count() >= 6, "{svg}");
+}
+
+/// The two-way ANOVA's multiple comparisons plot of one factor (T520).
+#[test]
+fn anova2_comparison_plot_of_a_chosen_factor() {
+    let dir = scratch("comparison-anova2");
+    let data = dir.join("design.csv");
+    let mut text = String::from(
+        "dose,strain,y
+",
+    );
+    for (i, dose) in ["0", "10", "20"].iter().enumerate() {
+        for (j, strain) in ["wild", "mutant"].iter().enumerate() {
+            for k in 0..3 {
+                let v = 5.0 + 4.0 * i as f64 + 0.8 * j as f64 + [0.3, -0.2, 0.1][k] * (1.0 + i as f64);
+                text.push_str(&format!(
+                    "{dose},{strain},{v}
+"
+                ));
+            }
+        }
+    }
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("b.svg");
+    let file = data.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "anova2",
+        file,
+        "--y",
+        "dose,strain,y",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "b",
+        "--all-pairs",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("multiple comparisons plot"), "{stdout}");
+    let svg = std::fs::read_to_string(&out).unwrap();
+    assert!(svg.contains(">wild<") && svg.contains(">mutant<"), "{svg}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "anova2",
+        file,
+        "--y",
+        "dose,strain,y",
+        "--no-interaction",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "cells",
+    ]);
+    assert!(!ok && stderr.contains("interaction"), "{stderr}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        file,
+        "--y",
+        "y",
+        "--test",
+        "one-sample",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--factor",
+        "b",
+    ]);
+    assert!(!ok && stderr.contains("anova2"), "{stderr}");
+}
+
+#[test]
+fn ttest_comparison_plot_and_the_refusals() {
+    let dir = scratch("comparison-ttest");
+    let data = four_groups_file(&dir);
+    let out = dir.join("t.svg");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        data.to_str().unwrap(),
+        "--y",
+        "A,D",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--error-bar",
+        "ci95",
+        "--plot-type",
+        "scatter",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(std::fs::read_to_string(&out).unwrap().contains(">****<"));
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        data.to_str().unwrap(),
+        "--y",
+        "A,D",
+        "--test",
+        "paired",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+        "--plot-type",
+        "scatter",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    // A one-sample test gives a significance plot (T519): one mark per column, no bracket.
+    let one = dir.join("one.svg");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "ttest",
+        data.to_str().unwrap(),
+        "--y",
+        "A,D",
+        "--test",
+        "one-sample",
+        "--mean",
+        "10",
+        "--comparison-plot",
+        one.to_str().unwrap(),
+        "--all-pairs",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("significance plot"), "{stdout}");
+    let svg = std::fs::read_to_string(&one).unwrap();
+    assert!(svg.contains(">A<") && svg.contains(">D<"), "{svg}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "anova",
+        data.to_str().unwrap(),
+        "--y",
+        "A,B",
+        "--comparison",
+        "none",
+        "--comparison-plot",
+        out.to_str().unwrap(),
+    ]);
+    assert!(!ok && stderr.contains("means comparison"), "{stderr}");
+}
+
+#[test]
+fn partial_corr_reproduces_an_origin_run_and_explains_its_refusals() {
+    let dir = scratch("partial-corr");
+    let file = dir.join("pc.csv");
+    // The 20 rows of the Origin run with two controlling variables: r = 0.3195, p = 0.19622, df = 16.
+    std::fs::write(
+        &file,
+        "a,b,c,d
+0.632,4.903,-1.224,0.095
+2.929,7.068,0.378,0.145
+2.723,8.643,0.995,-0.345
+1.709,5.173,-0.513,-0.062
+0.907,4.698,-1.329,0.273
+1.646,5.831,-0.066,0.692
+3.531,6.826,0.478,1.097
+2.656,7.268,1.098,0.21
+1.02,5.578,-1.216,-1.79
+0.775,3.524,-1.293,0.702
+2.334,6.63,0.706,-1.42
+2.373,6.334,0.474,-0.171
+3.316,9.095,1.534,-1.474
+2.562,8.275,0.982,0.002
+2.13,7.155,-0.102,-0.779
+1.767,6.4,-0.274,0.214
+7.435,9.746,2.571,3.3
+2.119,6.412,-0.289,-0.049
+1.819,5.007,-0.785,0.842
+-0.479,5.129,-1.138,-1.323
+",
+    )
+    .unwrap();
+    let file = file.to_str().unwrap();
+    let (ok, out, err) =
+        sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c,d", "--show-significance"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("0.319499") && out.contains("0.196219") && out.contains("Controlling variables: c, d"),
+        "{out}"
+    );
+    assert!(out.contains("Two-tailed test of significance is used.") && out.contains("PartialCorr1"), "{out}");
+    let (ok, out, err) =
+        sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--one-tailed", "--flag-significant"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("One-tailed test of significance is used."), "{out}");
+
+    // A control is required, a variable cannot control itself, an X range has nothing to limit.
+    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b"]);
+    assert!(!ok && err.contains("--control"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "b"]);
+    assert!(!ok && err.contains("both a variable and a controlling variable"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--x-range", "1:3"]);
+    assert!(!ok, "{err}");
+}
+
+#[test]
+fn anova3_reports_origins_type_three_table_and_options() {
+    let dir = scratch("anova3");
+    let file = dir.join("a3.csv");
+    // The balanced 2 x 3 x 2 design of the Origin run (24 numbers): A has F = 43.28302, p = 2.61651E-5.
+    std::fs::write(
+        &file,
+        "a,b,c,y
+lo,b1,c1,15.814
+lo,b2,c2,15.4569
+hi,b1,c2,17.6589
+hi,b3,c1,16.2762
+lo,b2,c1,14.8436
+lo,b3,c2,15.9664
+hi,b2,c2,20.2379
+lo,b1,c1,16.4812
+lo,b3,c1,14.5347
+hi,b1,c2,17.82
+hi,b3,c2,15.9952
+lo,b2,c1,13.867
+hi,b1,c1,17.812
+hi,b2,c2,20.4605
+lo,b1,c2,17.4733
+lo,b3,c1,15.7478
+hi,b2,c1,16.2572
+hi,b3,c2,15.4057
+lo,b2,c2,14.5925
+hi,b1,c1,16.4532
+hi,b3,c1,17.6181
+lo,b1,c2,16.3418
+lo,b3,c2,16.499
+hi,b2,c1,17.66
+",
+    )
+    .unwrap();
+    let file = file.to_str().unwrap();
+    let export = dir.join("a3-out.csv");
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "anova3",
+        file,
+        "--y",
+        "a,b,c,y",
+        "--levene",
+        "--power",
+        "--power-sizes",
+        "50,100",
+        "--comparison",
+        "tukey,bonferroni",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("20.234") && out.contains("43.283") && out.contains("a*b*c") && out.contains("Model"),
+        "{out}"
+    );
+    assert!(out.contains("type III") && out.contains("ANOVA3Way1"), "{out}");
+    assert!(out.contains("Tukey means comparison") && out.contains("Bonferroni means comparison"), "{out}");
+    assert!(out.contains("Levene's test"), "{out}");
+    let exported = std::fs::read_to_string(&export).unwrap();
+    assert!(exported.contains("Sum of Squares") && exported.contains("a: lo"), "{exported}");
+
+    // Interactions can be left out; the F tests then use the pooled error.
+    let (ok, out, err) =
+        sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--no-abc", "--no-ac", "--comparison", "none"]);
+    assert!(ok, "{err}");
+    assert!(!out.contains("a*b*c") && !out.contains("a*c") && out.contains("a*b"), "{out}");
+
+    // Three columns are too few, Dunnett is not offered, an X range has nothing to limit.
+    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,y"]);
+    assert!(!ok && err.contains("FACTOR_A,FACTOR_B,FACTOR_C,DATA"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--comparison", "dunnett"]);
+    assert!(!ok && err.contains("Dunnett"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--x-range", "1:3"]);
+    assert!(!ok, "{err}");
+}
+
+/// The one-way repeated measures run of Origin (8 subjects, 4 levels) as indexed rows `level,y,subject`.
+fn rm_one_way_csv() -> String {
+    let table = [
+        [22.5244, 23.5244, 24.5244, 25.5244],
+        [18.138, 19.677, 22.5219, 24.6265],
+        [17.0564, 21.0059, 19.8137, 22.3672],
+        [23.5919, 22.9043, 26.4075, 24.4996],
+        [19.4001, 19.1614, 18.8032, 21.3784],
+        [20.3396, 22.2064, 23.9391, 25.4933],
+        [21.2722, 21.8676, 23.4055, 25.5475],
+        [15.6833, 19.3813, 19.8708, 19.163],
+    ];
+    let mut text = String::from("level,y,subject\n");
+    for (s, row) in table.iter().enumerate() {
+        for (l, v) in row.iter().enumerate() {
+            text.push_str(&format!("L{},{v},S{}\n", l + 1, s + 1));
+        }
+    }
+    text
+}
+
+#[test]
+fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
+    let dir = scratch("rmanova1");
+    let file = dir.join("rm1.csv");
+    std::fs::write(&file, rm_one_way_csv()).unwrap();
+    let file = file.to_str().unwrap();
+    let export = dir.join("rm1-out.csv");
+    let (ok, out, err) =
+        sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--export", export.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(out.contains("One-way repeated measures ANOVA") && out.contains("ANOVAOneWayRM1"), "{out}");
+    assert!(out.contains("15.672") && out.contains("Intercept") && out.contains("804.75"), "{out}");
+    assert!(out.contains("Tukey means comparison"), "{out}");
+    let exported = std::fs::read_to_string(&export).unwrap();
+    for text in ["Greenhouse-Geisser", "Huynh-Feldt", "Lower-bound", "0.94848", "0.963657", "9.86391", "3.54149"] {
+        assert!(exported.contains(text), "{text} is missing from {exported}");
+    }
+    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
+    assert!(ok && !out.contains("means comparison"), "{out}{err}");
+
+    // Two columns are too few, Dunnett and the interaction of a one-way design are refused.
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y"]);
+    assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
+    assert!(!ok && err.contains("Dunnett"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
+    assert!(!ok && err.contains("two-way"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
+    assert!(!ok, "{err}");
+}
+
+#[test]
+fn rmanova_two_way_has_an_error_term_per_effect() {
+    let dir = scratch("rmanova2");
+    let file = dir.join("rm2.csv");
+    // The 6 subjects of the Origin run, A (2 levels) by B (3 levels), one number per cell.
+    let cells = [
+        [32.6833, 33.3234, 31.7134, 35.1833, 34.4234, 33.5134],
+        [34.0195, 34.1319, 33.1258, 34.1635, 36.0622, 36.4435],
+        [30.368, 30.1007, 29.7489, 32.7849, 30.9238, 31.9115],
+        [30.0507, 29.5896, 29.8773, 30.6486, 32.8153, 31.4332],
+        [33.6047, 33.1549, 34.0038, 35.4702, 34.2338, 36.4597],
+        [32.5875, 32.353, 33.6288, 34.7314, 35.5193, 33.6986],
+    ];
+    let mut text = String::from("a,b,y,s\n");
+    for (s, row) in cells.iter().enumerate() {
+        for (c, v) in row.iter().enumerate() {
+            text.push_str(&format!("A{},B{},{v},S{}\n", c / 3 + 1, c % 3 + 1, s + 1));
+        }
+    }
+    std::fs::write(&file, text).unwrap();
+    let file = file.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Two-way repeated measures ANOVA") && out.contains("ANOVATwoWayRM1"), "{out}");
+    assert!(out.contains("Error(a*b)") && out.contains("2181.6") && out.contains("0.9115"), "{out}");
+    // Without the interaction (Origin's default) there is no A*B row.
+    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way"]);
+    assert!(ok && !out.contains("Error(a*b)"), "{out}{err}");
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--comparison", "tukey"]);
+    assert!(!ok && err.contains("no means comparisons"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);
+    assert!(!ok && err.contains("FACTOR_A,FACTOR_B,DATA,SUBJECT"), "{err}");
+}
+
+/// The rows of an exported sheet that are numbers (the header rows are not).
+fn numeric_rows(text: &str) -> Vec<Vec<f64>> {
+    text.lines().filter_map(|l| l.split(',').map(|v| v.parse::<f64>().ok()).collect::<Option<Vec<f64>>>()).collect()
+}
+
+/// 16 samples of a ramp (column "ramp", 0..15) and a short pair of Haar coefficient columns.
+fn wavelet_file(dir: &Path) -> PathBuf {
+    let s = std::f64::consts::SQRT_2;
+    // x = 4 2 5 5 1 7 0 0: ca = (6 10 8 0) / sqrt2, cd = (2 0 -6 0) / sqrt2 (Haar, Origin's alignment).
+    let (ca, cd) = ([6.0 / s, 10.0 / s, 8.0 / s, 0.0], [2.0 / s, 0.0, -6.0 / s, 0.0]);
+    let mut text = String::from("t,ramp,ca,cd\n");
+    for i in 0..16 {
+        let (a, d) = if i < 4 { (ca[i].to_string(), cd[i].to_string()) } else { (String::new(), String::new()) };
+        text.push_str(&format!("{i},{i},{a},{d}\n"));
+    }
+    let path = dir.join("wavelet.csv");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
+    let dir = scratch("wavelet");
+    let data = wavelet_file(&dir);
+    let out = dir.join("dwt.csv");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "wavelet-decompose",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "haar",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Wavelet decomposition"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let rows: Vec<Vec<f64>> = numeric_rows(&text);
+    assert_eq!(rows.len(), 8);
+    // Ramp 0, 1, 2, ..: ca[k] = (x[2k] + x[2k+1]) / sqrt2, cd[k] = (x[2k] - x[2k+1]) / sqrt2 = -1 / sqrt2.
+    assert!((rows[0][0] - 1.0 / 2f64.sqrt()).abs() < 1e-12 && (rows[0][1] + 1.0 / 2f64.sqrt()).abs() < 1e-12);
+    assert!(text.lines().nth(1).unwrap().contains("Approx Coeff of Haar dwt on"), "{text}");
+
+    let out = dir.join("idwt.csv");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "wavelet-reconstruct",
+        data.to_str().unwrap(),
+        "--y",
+        "ca",
+        "--with",
+        "cd",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let got: Vec<f64> = numeric_rows(&std::fs::read_to_string(&out).unwrap()).into_iter().map(|r| r[0]).collect();
+    let want = [4.0, 2.0, 5.0, 5.0, 1.0, 7.0, 0.0, 0.0];
+    assert_eq!(got.len(), 8);
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-12, "{got:?}");
+    }
+}
+
+#[test]
+fn wavelet_denoise_and_smooth_run_and_refuse_what_origin_refuses() {
+    let dir = scratch("wavelet-denoise");
+    let data = wavelet_file(&dir);
+    let out = dir.join("den.csv");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "wavelet-denoise",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "db2",
+        "--level",
+        "2",
+        "--percent",
+        "0",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    // A threshold of 0 % keeps every coefficient: the ramp comes back.
+    let rows = numeric_rows(&std::fs::read_to_string(&out).unwrap());
+    assert_eq!(rows.len(), 16);
+    for (i, r) in rows.iter().enumerate() {
+        assert!((r[1] - i as f64).abs() < 1e-9, "row {i}: {r:?}");
+    }
+    // Four levels do not fit 16 periodic points (limit 3), as in Origin.
+    let (ok, _, stderr) = sheaf(&["analyze", "wavelet-denoise", data.to_str().unwrap(), "--y", "ramp", "--level", "4"]);
+    assert!(!ok && stderr.contains("level 4"), "{stderr}");
+    let (ok, _, stderr) =
+        sheaf(&["analyze", "wavelet-smooth", data.to_str().unwrap(), "--y", "ramp", "--wavelet", "x"]);
+    assert!(!ok && stderr.contains("not a wavelet"), "{stderr}");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "wavelet-smooth",
+        data.to_str().unwrap(),
+        "--y",
+        "ramp",
+        "--wavelet",
+        "db2",
+        "--cutoff",
+        "50",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Wavelet smoothing"), "{stdout}");
+}
+
+#[test]
+fn cwt_writes_one_column_per_scale_and_refuses_what_origin_refuses() {
+    let dir = scratch("cwt");
+    // A unit impulse at row 8 of 16, and the scales 1, 2.9, 4.
+    let mut text = String::from(
+        "t,sig,scale
+",
+    );
+    for i in 0..16 {
+        let s = ["1", "2.9", "4"].get(i).copied().unwrap_or("");
+        text.push_str(&format!(
+            "{i},{},{s}
+",
+            if i == 8 { 1 } else { 0 }
+        ));
+    }
+    let data = dir.join("cwt.csv");
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("cwt-out.csv");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "cwt",
+        data.to_str().unwrap(),
+        "--y",
+        "sig",
+        "--with",
+        "scale",
+        "--wavelet",
+        "mexhat",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Continuous wavelet") && stdout.contains("CWTResults1"), "{stdout}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    let rows = numeric_rows(&text);
+    assert_eq!(rows.len(), 16);
+    assert_eq!(rows[0].len(), 3);
+    // Scale 2.9 is cut to 2, so its column differs from scale 4 and both are centred half a sample after the impulse.
+    assert!((rows[8][1] - rows[9][1]).abs() < 1e-12 && (rows[7][1] - rows[10][1]).abs() < 1e-12, "{rows:?}");
+    assert!(text.contains("cwt of B, C"), "{text}");
+    let (ok, _, stderr) =
+        sheaf(&["analyze", "cwt", data.to_str().unwrap(), "--y", "sig", "--with", "scale", "--param", "3"]);
+    assert!(!ok && stderr.contains("wave number"), "{stderr}");
+}
+
+/// Origin's Peak Analyzer goal Subtract Baseline: User Defined anchors by the 2nd derivative,
+/// Subtracted_Data Y1 and Baseline_Data Y1 beside the curve.
+#[test]
+fn baseline_goal_subtract_writes_origins_columns() {
+    let dir = scratch("baseline-goal");
+    let mut text = String::from("x,y\n");
+    for k in 0..401 {
+        let x = k as f64 * 0.05;
+        let g = |c: f64, w: f64| (-(x - c) * (x - c) / w).exp();
+        text.push_str(&format!("{x},{}\n", 0.2 + 0.01 * x + g(5.0, 0.5) + 0.6 * g(12.0, 0.8)));
+    }
+    let data = dir.join("two.csv");
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("out.csv");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "peaks",
+        data.to_str().unwrap(),
+        "--baseline-goal",
+        "subtract",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("through 8 anchor points"), "{stdout}");
+    let csv = std::fs::read_to_string(&out).unwrap();
+    let header = csv.lines().next().unwrap();
+    assert!(header.contains("Subtracted_Data Y1") && header.contains("Baseline_Data Y1"), "{header}");
+    let (ok, _, stderr) =
+        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--baseline-goal", "create", "--integrate"]);
+    assert!(!ok && stderr.contains("only makes the baseline"), "{stderr}");
+}
+
+/// T296: the charge of each sweep of a cyclic voltammogram.
+#[test]
+fn cv_charge_splits_the_sweeps() {
+    let dir = scratch("cv-charge");
+    let data = dir.join("cv.csv");
+    std::fs::write(
+        &data,
+        "E,I
+0,2
+0.25,2
+0.5,2
+0.75,2
+1,2
+0.75,-1
+0.5,-1
+0.25,-1
+0,-1
+",
+    )
+    .unwrap();
+    let d = data.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0.1"]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("anodic") && stdout.contains("cathodic"), "{stdout}");
+    assert!(stdout.contains("20"), "2 A over 1 V at 0.1 V/s: {stdout}");
+    let (ok, _, stderr) = sheaf(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0"]);
+    assert!(!ok && stderr.contains("scan rate"), "{stderr}");
+}
+
+/// `--baseline als` (T318): the Asymmetric Least Squares baseline stays on the sloping background.
+#[test]
+fn als_baseline_goal_follows_the_background() {
+    let dir = scratch("baseline-als");
+    let mut text = String::from("x,y\n");
+    for k in 0..401 {
+        let x = k as f64 * 0.05;
+        text.push_str(&format!("{x},{}\n", 0.2 + 0.01 * x + (-(x - 10.0) * (x - 10.0) / 0.5).exp()));
+    }
+    let data = dir.join("one.csv");
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("out.csv");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "peaks",
+        data.to_str().unwrap(),
+        "--baseline-goal",
+        "create",
+        "--baseline",
+        "als",
+        "--als-smoothing",
+        "6",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let csv = std::fs::read_to_string(&out).unwrap();
+    let rows = numeric_rows(&csv);
+    // Row 200 is x = 10, the top of the peak: the baseline stays near 0.3.
+    assert!((rows[200][2] - 0.3).abs() < 0.02, "{:?}", rows[200]);
+    let (ok, _, stderr) =
+        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "als", "--als-asymmetric", "2"]);
+    assert!(!ok && stderr.contains("asymmetric factor"), "{stderr}");
+}
+
+/// `analyze fsd` (T341): Fourier self-deconvolution writes the narrowed curve beside the input.
+#[test]
+fn fsd_narrows_the_bands() {
+    let dir = scratch("fsd");
+    let mut text = String::from("x,y\n");
+    for k in 0..512 {
+        let x = k as f64 * 0.05;
+        let l = |c: f64| 1.0 / ((x - c) * (x - c) + 1.0);
+        text.push_str(&format!("{x},{}\n", l(12.3) + l(13.3)));
+    }
+    let data = dir.join("two.csv");
+    std::fs::write(&data, text).unwrap();
+    let out = dir.join("out.csv");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "fsd",
+        data.to_str().unwrap(),
+        "--fwhm",
+        "2",
+        "--k",
+        "3",
+        "--export",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let csv = std::fs::read_to_string(&out).unwrap();
+    assert!(csv.lines().next().unwrap().contains("FSD of"), "{csv:.200}");
+    let rows = numeric_rows(&csv);
+    let v: Vec<f64> = rows.iter().map(|r| r[2]).collect();
+    let tops = (1..v.len() - 1).filter(|&i| v[i] > v[i - 1] && v[i] >= v[i + 1] && v[i] > 0.5).count();
+    assert_eq!(tops, 2, "two bands after FSD");
+    let (ok, _, stderr) = sheaf(&["analyze", "fsd", data.to_str().unwrap(), "--fwhm", "2", "--k", "1"]);
+    assert!(!ok && stderr.contains("enhancement factor"), "{stderr}");
+}
+
+/// `analyze peaks --fsd-fwhm` (T344): the search on the FSD-narrowed curve finds two hidden bands.
+#[test]
+fn the_fsd_peak_search_finds_hidden_bands() {
+    let dir = scratch("fsd-peaks");
+    let mut text = String::from("x,y\n");
+    for k in 0..512 {
+        let x = k as f64 * 0.05;
+        let l = |c: f64| 1.0 / ((x - c) * (x - c) + 1.0);
+        text.push_str(&format!("{x},{}\n", 0.1 + l(12.3) + l(13.3)));
+    }
+    let data = dir.join("two.csv");
+    std::fs::write(&data, text).unwrap();
+    let (ok, stdout, stderr) =
+        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--integrate", "--baseline", "minimum"]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Peak 1") && !stdout.contains("Peak 2"), "{stdout}");
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "peaks",
+        data.to_str().unwrap(),
+        "--integrate",
+        "--baseline",
+        "minimum",
+        "--fsd-fwhm",
+        "2",
+        "--fsd-k",
+        "3",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Peak 2"), "{stdout}");
+}
+
+/// `analyze peaks --regions` (T352): piecewise peak fitting, one analysis per region.
+#[test]
+fn piecewise_regions_are_analysed_on_their_own() {
+    let dir = scratch("piecewise");
+    let mut text = String::from("x,y\n");
+    for k in 0..401 {
+        let x = k as f64 * 0.05;
+        let g = |c: f64| (-(x - c) * (x - c) / 0.5).exp();
+        let y = if x < 10.0 { 0.2 + g(5.0) } else { 1.0 + 0.5 * g(15.0) };
+        text.push_str(&format!("{x},{y}\n"));
+    }
+    let data = dir.join("steps.csv");
+    std::fs::write(&data, text).unwrap();
+    let (ok, stdout, stderr) = sheaf(&[
+        "analyze",
+        "peaks",
+        data.to_str().unwrap(),
+        "--integrate",
+        "--baseline",
+        "minimum",
+        "--regions",
+        "0:9.95,10:20",
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("region 1") && stdout.contains("region 2"), "{stdout}");
+    let (ok, _, stderr) = sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--regions", "0-9"]);
+    assert!(!ok && stderr.contains("region"), "{stderr}");
+}
+
+#[test]
+fn stats_percentiles_add_one_column_each() {
+    let dir = scratch("stats-percentiles");
+    let data = groups_file(&dir);
+    let file = data.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "5,97.5"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("P5") && out.contains("P97.5"), "{out}");
+    let (ok, _, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
+    assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn acceptance_sampling_designs_and_evaluates_plans_without_a_data_file() {
+    // scipy (tools/acceptance-ref.py): AQL 1 %, LTPD 5 %, risks 5 % and 10 % give n 132, c 3.
+    let (ok, out, err) = sheaf(&["analyze", "acceptance", "--aql", "0.01", "--ltpd", "0.05"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Sample size n") && out.contains("132"), "{out}");
+    let dir = scratch("acceptance");
+    let csv = dir.join("oc.csv");
+    let (ok, out, err) =
+        sheaf(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000", "--export", csv.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(out.contains("AOQL") && out.contains("0.0158626"), "{out}");
+    assert!(std::fs::read_to_string(&csv).unwrap().lines().count() > 100);
+    let (ok, _, err) = sheaf(&["analyze", "acceptance", "--aql", "0.1", "--ltpd", "0.05"]);
+    assert!(!ok && err.contains("below LTPD"), "{err}");
+}
+
+/// `analyze mixture-design` (T386): a simplex centroid for two totals with lower bounds.
+#[test]
+fn mixture_design_for_two_totals() {
+    let dir = scratch("mixture");
+    let path = dir.join("m.csv");
+    std::fs::write(
+        &path, "y
+1
+",
+    )
+    .unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "mixture-design",
+        file,
+        "--y",
+        "y",
+        "--components",
+        "3",
+        "--centroid-design",
+        "--totals",
+        "1,100",
+        "--lower",
+        "0.1,0,0",
+        "--no-randomize",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("3-component simplex centroid: 7 blends, totals 1, 100") && out.contains("A >= 0.1"), "{out}");
+    let (ok, _, err) = sheaf(&["analyze", "mixture-design", file, "--y", "y", "--lower", "0.6,0.5,0"]);
+    assert!(!ok && err.contains("nothing to vary"), "{err}");
+}
+
+/// `analyze monte-carlo` (T393): inputs through a formula, summary, capability and sensitivity.
+#[test]
+fn monte_carlo_summarises_the_output() {
+    let dir = scratch("monte-carlo");
+    let path = dir.join("m.csv");
+    std::fs::write(&path, "y\n1\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--input",
+        "b=uniform(1.9,2.1)",
+        "--formula",
+        "a*b",
+        "--samples",
+        "3000",
+        "--lsl",
+        "19",
+        "--usl",
+        "21",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Output = a*b") && out.contains("Cp = ") && out.contains("follows b most"), "{out}");
+    let (ok, _, err) =
+        sheaf(&["analyze", "monte-carlo", file, "--y", "y", "--input", "a=gamma(1,2)", "--formula", "a"]);
+    assert!(!ok && err.contains("unknown distribution"), "{err}");
+    // T490: the optimisation moves a's centre so the product (b about 2) sits in the middle of 19..23.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--input",
+        "b=uniform(1.9,2.1)",
+        "--formula",
+        "a*b",
+        "--samples",
+        "3000",
+        "--lsl",
+        "19",
+        "--usl",
+        "23",
+        "--optimize",
+        "a=9:12",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Output at the optimum") && out.contains("Optimum for the highest Cpk"), "{out}");
+    assert!(out.contains("a = 10.5") && out.contains("gives Cpk"), "{out}");
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--formula",
+        "a*2",
+        "--optimize",
+        "a=5:15",
+        "--aim",
+        "25",
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Optimum for a mean of 25 with the least spread") && out.contains("a = 12.5"), "{out}");
+    // T496: correlated inputs.
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--input",
+        "b=uniform(1.9,2.1)",
+        "--formula",
+        "a*b",
+        "--correlation",
+        "a,b=0.7",
+        "--no-graph",
+    ]);
+    assert!(ok && out.contains("Correlated inputs") && out.contains("a and b 0.7"), "{err} {out}");
+    let (ok, _, err) = sheaf(&[
+        "analyze",
+        "monte-carlo",
+        file,
+        "--y",
+        "y",
+        "--input",
+        "a=normal(10,0.1)",
+        "--formula",
+        "a",
+        "--correlation",
+        "a,c=0.5",
+    ]);
+    assert!(!ok && err.contains("c is not one of the inputs"), "{err}");
+}
+
+/// A chosen reference level of a text covariate (T524) in Life Data Regression and Cox.
+#[test]
+fn a_text_covariate_takes_a_chosen_reference_level() {
+    let dir = scratch("factor-reference");
+    let path = dir.join("f.csv");
+    let mut text = String::from(
+        "g,t,c
+",
+    );
+    for i in 0..36 {
+        let g = ["low", "mid", "high"][i % 3];
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{g},{t},{}
+",
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let file = path.to_str().unwrap();
+    for tool in ["lifereg", "cox"] {
+        let (ok, out, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "mid"]);
+        assert!(ok, "{tool}: {err}");
+        assert!(out.contains("g against mid") && out.contains("g: high") && out.contains("g: low"), "{tool}: {out}");
+        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "medium"]);
+        assert!(!ok && err.contains("medium"), "{tool}: {err}");
+        // T526: the time column read as a number covariate is refused as a factor name when not chosen.
+        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--as-factor", "x"]);
+        assert!(!ok && err.contains("\"x\""), "{tool}: {err}");
+    }
+    // A numeric covariate as a factor: d holds the codes 1, 2, 3 of the groups.
+    let path = dir.join("d.csv");
+    let mut text = String::from(
+        "d,t,c
+",
+    );
+    for i in 0..36 {
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{},{t},{}
+",
+            i % 3 + 1,
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "cox", path.to_str().unwrap(), "--y", "d,t,c", "--as-factor", "d"]);
+    assert!(ok && out.contains("d: 2") && out.contains("d: 3") && out.contains("d against 1"), "{err} {out}");
+    // An interaction of the factor with a numeric covariate (T527).
+    let path = dir.join("i.csv");
+    let mut text = String::from(
+        "g,x,t,c
+",
+    );
+    for i in 0..36 {
+        let g = ["low", "mid", "high"][i % 3];
+        let x = (i as f64 * 0.37).sin();
+        let t = (2.0 + [0.0, -0.4, -0.8][i % 3] + 0.5 * x + 0.3 * (i as f64 * 1.9).sin()).exp();
+        text.push_str(&format!(
+            "{g},{x},{t},{}
+",
+            u8::from(i % 7 == 3)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let (ok, out, err) =
+        sheaf(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
+    assert!(ok && out.contains("g: low * ") && out.contains("g: mid * "), "{err} {out}");
 }

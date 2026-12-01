@@ -25,7 +25,7 @@ use crate::peaks::{PeakDirection, PeakFilter, PeakOptions, find_peaks};
 use crate::smooth::{SmoothOptions, smooth};
 
 /// How peaks are located (the `method` of `pkFind`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum FindMethod {
     /// A point larger than its `npts` neighbours on each side.
     #[default]
@@ -39,7 +39,7 @@ pub enum FindMethod {
 }
 
 /// Settings of the peak search.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FindOptions {
     pub method: FindMethod,
     /// Neighbours compared (local maximum, window search) or half the window of the derivative.
@@ -52,6 +52,11 @@ pub struct FindOptions {
     pub filter: PeakFilter,
     /// Drop peaks narrower than this FWHM (in X units); 0 keeps all.
     pub min_fwhm: f64,
+    /// Search on the Fourier self-deconvolved curve (T344, Origin 2018b's FSD peak detection): bands
+    /// narrowed K times so that hidden peaks become maxima; heights, widths and areas are still
+    /// measured on the corrected data. `None` searches the curve itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fsd: Option<crate::fsd::FsdOptions>,
 }
 
 impl Default for FindOptions {
@@ -63,12 +68,13 @@ impl Default for FindOptions {
             direction: PeakDirection::Positive,
             filter: PeakFilter::Height(0.0),
             min_fwhm: 0.0,
+            fsd: None,
         }
     }
 }
 
 /// Where a peak starts and ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum LimitMode {
     /// Where the corrected curve reaches zero (the baseline) or the valley to the next peak.
     #[default]
@@ -78,7 +84,7 @@ pub enum LimitMode {
 }
 
 /// How the baseline is made.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ChainBaseline {
     /// Data are used as they are.
     None,
@@ -93,10 +99,18 @@ pub enum ChainBaseline {
     /// Origin's Baseline Mode "Constant": Y is the minimum (Origin's default), maximum, mean or
     /// median of the data.
     ConstantStat(BaselineStat),
+    /// Origin's Baseline Mode "User Defined" with anchor points found by the 2nd derivative
+    /// ([`second_derivative_anchors`], at most `points` of them), joined by `method`.
+    SecondDerivative {
+        points: usize,
+        method: InterpMethod,
+    },
+    /// Origin's Baseline Mode "Asymmetric Least Squares Smoothing" (T318, [`crate::als_baseline`]).
+    Als(crate::baseline::AlsOptions),
 }
 
 /// Which value of the data a constant baseline takes (Origin's Constant choices).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum BaselineStat {
     #[default]
     Minimum,
@@ -126,7 +140,7 @@ impl BaselineStat {
 }
 
 /// Everything [`analyze_peaks`] needs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChainOptions {
     pub baseline: ChainBaseline,
     pub find: FindOptions,
@@ -169,6 +183,70 @@ pub struct ChainResult {
     pub peaks: Vec<PeakInfo>,
 }
 
+/// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
+/// the 2nd Derivative method at its Auto settings ("Number of Points to Find" = `points`, 8 by
+/// default), measured in analysis-tools.md 11.5:
+///
+/// - the candidates are the rows where the second derivative (central differences; the first and
+///   last row take their neighbour's) is at most 2.6 % of its largest size, leaving out runs of a
+///   single row (such as a peak's inflection point); a curve with the same curvature everywhere
+///   has no candidates;
+/// - with C candidates and the step C / `points` (rounded down), the candidates number 0, step,
+///   2 step, ... up to `points` - 1 of them are anchors, and the last row is always one; the first
+///   row is always one too.
+///
+/// This reproduces Origin's anchors for one and for two peaks on a straight or curved baseline
+/// (401 points) exactly, except two peaks on a curved baseline, where three anchors are 1 to 4
+/// rows away (Origin found the same anchors as on the straight baseline); for much finer or coarser
+/// sampling Origin's threshold moves a little, so anchors can be a few rows away. The anchors that
+/// move lie on the flat baseline, so the baseline itself hardly changes.
+pub fn second_derivative_anchors(x: &[f64], y: &[f64], points: usize) -> Vec<usize> {
+    let n = x.len().min(y.len());
+    if n < 3 {
+        return (0..n).collect();
+    }
+    let mut d2 = vec![f64::NAN; n];
+    for i in 1..n - 1 {
+        let (h0, h1) = (x[i] - x[i - 1], x[i + 1] - x[i]);
+        let v = 2.0 * ((y[i + 1] - y[i]) / h1 - (y[i] - y[i - 1]) / h0) / (h0 + h1);
+        d2[i] = if v.is_finite() { v } else { f64::NAN };
+    }
+    d2[0] = d2[1];
+    d2[n - 1] = d2[n - 2];
+    let largest = d2.iter().filter(|v| v.is_finite()).fold(0.0_f64, |m, v| m.max(v.abs()));
+    let small: Vec<bool> = d2.iter().map(|v| v.is_finite() && v.abs() <= 0.026 * largest).collect();
+    let mut candidates = Vec::new();
+    let mut i = 0;
+    while i < n {
+        if small[i] {
+            let start = i;
+            while i < n && small[i] {
+                i += 1;
+            }
+            if i - start >= 2 {
+                candidates.extend(start..i);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    let points = points.max(2);
+    let step = candidates.len() / points;
+    let mut rows: Vec<usize> = if step == 0 {
+        candidates.clone()
+    } else {
+        (0..points - 1).map(|k| k * step).filter(|&k| k < candidates.len()).map(|k| candidates[k]).collect()
+    };
+    if rows.first() != Some(&0) {
+        rows.insert(0, 0);
+    }
+    if rows.last() != Some(&(n - 1)) {
+        rows.push(n - 1);
+    }
+    rows.dedup();
+    rows
+}
+
 /// Anchors of [`ChainBaseline::AutoMinima`].
 pub fn auto_minima_anchors(x: &[f64], y: &[f64], n: usize) -> Vec<(f64, f64)> {
     let len = x.len().min(y.len());
@@ -204,6 +282,18 @@ fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMe
             p.sort_by(|a, b| a.0.total_cmp(&b.0));
             BaselineMethod::Anchors { points: p, method: *method, boundary: SplineBoundary::NotAKnot }
         }
+        ChainBaseline::SecondDerivative { points, method } => {
+            let p: Vec<(f64, f64)> = second_derivative_anchors(&x[..n], &y[..n], *points)
+                .into_iter()
+                .map(|i| (x[i], y[i]))
+                .filter(|(a, b)| a.is_finite() && b.is_finite())
+                .collect();
+            if p.len() < 2 {
+                return None;
+            }
+            BaselineMethod::Anchors { points: p, method: *method, boundary: SplineBoundary::NotAKnot }
+        }
+        ChainBaseline::Als(o) => BaselineMethod::Als(*o),
         ChainBaseline::AutoMinima(k) => {
             let mut p = auto_minima_anchors(x, y, *k);
             p.dedup_by(|a, b| a.0 == b.0);
@@ -238,6 +328,11 @@ fn positive_peaks(x: &[f64], c: &[f64], opts: &FindOptions) -> Vec<usize> {
         smooth(c, &SmoothOptions { npts: opts.smooth_points, ..SmoothOptions::default() })
     } else {
         c.to_vec()
+    };
+    // The search on the narrowed bands (checked in `analyze_peaks`, so an error here keeps the curve).
+    let ys = match &opts.fsd {
+        Some(f) => crate::fsd::fourier_self_deconvolution(&x[..n], &ys, f).unwrap_or(ys),
+        None => ys,
     };
     let k = opts.npts.max(1);
     let mut found: Vec<usize> = Vec::new();
@@ -437,6 +532,21 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
     out
 }
 
+/// The fixed text of an FSD refusal (the error type is `Copy`).
+fn fsd_reason(e: &str) -> &'static str {
+    if e.contains("evenly spaced") {
+        "the FSD search needs evenly spaced X (Reduce to Evenly Spaced X or Interpolate first)"
+    } else if e.contains("missing") {
+        "the FSD search needs numbers in every row"
+    } else if e.contains("8 points") {
+        "the FSD search needs at least 8 points"
+    } else if e.contains("enhancement") {
+        "the FSD enhancement factor K must be above 1 (at most 20)"
+    } else {
+        "the FSD band width (FWHM) must be above 0"
+    }
+}
+
 /// Why [`analyze_peaks`] could not run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChainError {
@@ -444,6 +554,8 @@ pub enum ChainError {
     NoBaseline,
     /// X is neither rising nor falling (the rows are not sorted along X).
     UnsortedX,
+    /// The Fourier self-deconvolution of the search cannot run (uneven X, missing values, settings).
+    Fsd(&'static str),
 }
 
 /// Runs the chain on `y(x)`. Rows where X or Y is missing are left out of the calculation
@@ -451,6 +563,18 @@ pub enum ChainError {
 /// rows, as the multi-peak fit also skips them); the indices in the result are row indices of
 /// the input. The areas are positive for a positive peak whichever way X runs.
 pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainResult, ChainError> {
+    chain(x, y, opts, None)
+}
+
+/// [`analyze_peaks`] with the peaks given by their X instead of searched (Origin's Multiple Peak
+/// Fit, where the user picks the centres): each centre becomes the data point nearest to it (two
+/// centres on one point give one peak), the search, its filter and the width filter are skipped,
+/// and heights, widths and limits are measured above the lowest point of the corrected curve.
+pub fn analyze_peaks_at(x: &[f64], y: &[f64], opts: &ChainOptions, centers: &[f64]) -> Result<ChainResult, ChainError> {
+    chain(x, y, opts, Some(centers))
+}
+
+fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> Result<ChainResult, ChainError> {
     let len = x.len().min(y.len());
     let rows: Vec<usize> = (0..len).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
     if rows.len() < 2 {
@@ -465,12 +589,37 @@ pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainR
     }
     let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
     let (corrected, baseline) = subtract_baseline(&xv, &yv, &method);
-    let mut idx = find_peak_indices(&xv, &corrected, &opts.find);
-    let mut peaks = integrate_peaks(&xv, &corrected, &idx, opts.limits);
-    if opts.find.min_fwhm > 0.0 && peaks.iter().any(|p| p.fwhm < opts.find.min_fwhm) {
-        idx = peaks.iter().filter(|p| p.fwhm >= opts.find.min_fwhm).map(|p| p.index).collect();
-        peaks = integrate_peaks(&xv, &corrected, &idx, opts.limits);
+    if let Some(f) = &opts.find.fsd
+        && centers.is_none()
+        && let Err(e) = crate::fsd::fourier_self_deconvolution(&xv, &corrected, f)
+    {
+        return Err(ChainError::Fsd(fsd_reason(&e)));
     }
+    let mut peaks = match centers {
+        Some(centers) => {
+            let nearest = |c: f64| {
+                (0..xv.len())
+                    .min_by(|&a, &b| (xv[a] - c).abs().total_cmp(&(xv[b] - c).abs()))
+                    .expect("two rows or more")
+            };
+            let mut idx: Vec<usize> = centers.iter().filter(|c| c.is_finite()).map(|&c| nearest(c)).collect();
+            idx.sort_unstable();
+            idx.dedup();
+            let floor = corrected.iter().copied().fold(f64::INFINITY, f64::min);
+            let lifted: Vec<f64> = corrected.iter().map(|v| v - floor).collect();
+            integrate_peaks(&xv, &lifted, &idx, opts.limits)
+        }
+        None => {
+            let idx = find_peak_indices(&xv, &corrected, &opts.find);
+            let peaks = integrate_peaks(&xv, &corrected, &idx, opts.limits);
+            if opts.find.min_fwhm > 0.0 && peaks.iter().any(|p| p.fwhm < opts.find.min_fwhm) {
+                let idx: Vec<usize> = peaks.iter().filter(|p| p.fwhm >= opts.find.min_fwhm).map(|p| p.index).collect();
+                integrate_peaks(&xv, &corrected, &idx, opts.limits)
+            } else {
+                peaks
+            }
+        }
+    };
     for p in peaks.iter_mut() {
         p.index = rows[p.index];
         p.left_index = rows[p.left_index];
@@ -487,7 +636,54 @@ pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainR
 
 #[cfg(test)]
 mod tests {
+    /// T344: the FSD search finds two bands that the curve shows as one; their heights come from
+    /// the data, and uneven X is refused.
+    #[test]
+    fn the_fsd_search_finds_hidden_peaks() {
+        let x: Vec<f64> = (0..512).map(|i| i as f64 * 0.05).collect();
+        let l = |v: f64, c: f64| 1.0 / ((v - c) * (v - c) + 1.0);
+        let y: Vec<f64> = x.iter().map(|&v| 0.1 + l(v, 12.3) + l(v, 13.3)).collect();
+        let plain = ChainOptions { baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum), ..Default::default() };
+        assert_eq!(analyze_peaks(&x, &y, &plain).unwrap().peaks.len(), 1);
+        let mut o = plain.clone();
+        o.find.fsd = Some(crate::fsd::FsdOptions { fwhm: 2.0, enhancement: 3.0, ..Default::default() });
+        let r = analyze_peaks(&x, &y, &o).unwrap();
+        assert_eq!(r.peaks.len(), 2, "{:?}", r.peaks.iter().map(|p| p.center).collect::<Vec<_>>());
+        for p in &r.peaks {
+            assert!((p.center - 12.3).abs() < 0.15 || (p.center - 13.3).abs() < 0.15, "{}", p.center);
+            assert!((p.height - (y[p.index] - r.baseline[p.index])).abs() < 1e-12, "height from the data");
+        }
+        let mut uneven = x.clone();
+        uneven[100] += 0.01;
+        assert!(matches!(analyze_peaks(&uneven, &y, &o), Err(ChainError::Fsd(_))));
+    }
+
     use super::*;
+
+    /// Origin's anchors (re-workspace/scratch/t04base: r-q1, c1, r-q2, n-create).
+    #[test]
+    fn second_derivative_anchors_match_origin() {
+        let g = |t: f64, c: f64, w: f64| (-(t - c) * (t - c) / w).exp();
+        let x: Vec<f64> = (0..401).map(|i| i as f64 * 0.05).collect();
+        let one: Vec<f64> = x.iter().map(|&t| 0.5 + 0.003 * (t - 7.0).powi(2) + g(t, 10.0, 0.5)).collect();
+        assert_eq!(second_derivative_anchors(&x, &one, 8), [0, 41, 82, 123, 164, 276, 317, 400]);
+        let two: Vec<f64> = x.iter().map(|&t| 0.2 + 0.01 * t + g(t, 5.0, 0.5) + 0.6 * g(t, 12.0, 0.8)).collect();
+        assert_eq!(second_derivative_anchors(&x, &two, 8), [0, 32, 64, 165, 197, 304, 336, 400]);
+        let curved: Vec<f64> =
+            x.iter().map(|&t| 0.5 + 0.003 * (t - 7.0).powi(2) + g(t, 5.0, 0.5) + 0.6 * g(t, 12.0, 0.8)).collect();
+        // Origin: [0, 32, 64, 165, 197, 304, 336, 400], the anchors of the straight baseline.
+        assert_eq!(second_derivative_anchors(&x, &curved, 8), [0, 31, 62, 164, 195, 301, 332, 400]);
+        // A curve with the same curvature everywhere has no candidates: only the ends.
+        let bowl: Vec<f64> = x.iter().map(|&t| 0.5 + 0.003 * (t - 7.0).powi(2)).collect();
+        assert_eq!(second_derivative_anchors(&x, &bowl, 8), [0, 400]);
+        // The baseline through them, as Origin's Create Baseline writes it (Line).
+        let opts = ChainOptions {
+            baseline: ChainBaseline::SecondDerivative { points: 8, method: InterpMethod::Linear },
+            ..ChainOptions::default()
+        };
+        let r = analyze_peaks(&x, &two, &opts).unwrap();
+        assert!((r.baseline[1] - 0.200_500_000_002_844_2).abs() < 1e-12, "{}", r.baseline[1]);
+    }
 
     fn gauss(x: f64, c: f64, s: f64, h: f64) -> f64 {
         h * (-(x - c).powi(2) / (2.0 * s * s)).exp()
@@ -681,5 +877,23 @@ mod tests {
         let total = 1.4838624273683825 / 0.35292138167211256;
         assert!((a.area_percent / 100.0 * total - a.area).abs() < 1e-3, "{} {}", a.area_percent, a.area);
         assert!((a.right_x - 6.8).abs() < 1e-9 && (b.left_x - 6.8).abs() < 1e-9, "the valley between them");
+    }
+
+    #[test]
+    fn given_centres_replace_the_search() {
+        let x = grid();
+        // Two peaks on an offset of 3: the search would find both; give only the second, and a
+        // centre between points, which snaps to the nearest one.
+        let y: Vec<f64> = x.iter().map(|&x| 3.0 + gauss(x, 5.0, 0.4, 1.0) + gauss(x, 14.0, 0.6, 0.5)).collect();
+        let r = analyze_peaks_at(&x, &y, &ChainOptions::default(), &[14.01, 13.99, f64::NAN]).unwrap();
+        assert_eq!(r.peaks.len(), 1, "two centres on one point are one peak");
+        assert_eq!(r.peaks[0].center, 14.0);
+        // Measured above the lowest point (about 3), not above zero.
+        assert!((r.peaks[0].height - 0.5).abs() < 1e-3, "{}", r.peaks[0].height);
+        assert!((r.peaks[0].fwhm - 0.6 * 2.354_820).abs() < 0.02, "{}", r.peaks[0].fwhm);
+        // A small bump that the height filter would drop is kept when given.
+        let r = analyze_peaks_at(&x, &y, &ChainOptions::default(), &[5.0, 14.0]).unwrap();
+        assert_eq!(r.peaks.iter().map(|p| p.center).collect::<Vec<_>>(), vec![5.0, 14.0]);
+        assert!(analyze_peaks_at(&x, &y, &ChainOptions::default(), &[]).unwrap().peaks.is_empty());
     }
 }

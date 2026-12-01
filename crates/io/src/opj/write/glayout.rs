@@ -4,9 +4,14 @@
 //! graph (`graph_tables.rs`), and the fields that depend on the graph are put in on top. Offsets are
 //! into the block body.
 
+use super::super::graph::{
+    ANN_COLOR_AT, AXIS_LAYER_ICONS_AT, AXIS_LAYER_ICONS_BIT, COLOR_AUTO, LAYER_GRID_BIT, MASTER_ITEMS_ON_SCREEN_BIT,
+    OBJECT_GRID_BIT, PAGE_GRID_AT, SHOW_FRAME_AT, SHOW_FRAME_BIT, USE_MASTER_ITEMS_AT, USE_MASTER_ITEMS_BIT,
+};
 use super::super::strings::encode_cp1252;
 use super::graph_tables::*;
 use super::layout::{fill, framed, put, put_name};
+use sheaf_core::graph::PageGrid;
 
 /// The page and frame units of a graph: 1/600 inch.
 pub(super) const UNITS_PER_INCH: f64 = 600.0;
@@ -17,7 +22,7 @@ pub(super) const UNITS_PER_INCH: f64 = 600.0;
 pub(super) struct Code(pub [u8; 4]);
 
 impl Code {
-    pub const AUTO: Code = Code([0xf7, 0xff, 0xff, 0xff]);
+    pub const AUTO: Code = Code(COLOR_AUTO);
 
     pub fn index(i: u8) -> Code {
         Code([i, 0, 0, 0])
@@ -42,6 +47,10 @@ pub(super) struct WindowSpec<'a> {
     pub ordinal: usize,
     /// Page width and height in page units.
     pub page: (u16, u16),
+    pub axis_layer_icons: bool,
+    pub grid: PageGrid,
+    pub master_items_on_screen: bool,
+    pub use_master_items: bool,
     pub time: f64,
     /// A counter that Origin gives every window (3 for the first graph of a small project).
     pub serial: u8,
@@ -64,6 +73,23 @@ pub(super) fn window_header(w: &WindowSpec) -> Vec<u8> {
     super::layout::set_window_state(&mut h, w.place);
     put(&mut h, 0x3d, &w.page.0.to_le_bytes());
     put(&mut h, 0x3f, &w.page.1.to_le_bytes());
+    h[AXIS_LAYER_ICONS_AT] &= !AXIS_LAYER_ICONS_BIT;
+    if w.axis_layer_icons {
+        h[AXIS_LAYER_ICONS_AT] |= AXIS_LAYER_ICONS_BIT;
+    }
+    h[PAGE_GRID_AT] &= !(OBJECT_GRID_BIT | LAYER_GRID_BIT | MASTER_ITEMS_ON_SCREEN_BIT);
+    h[PAGE_GRID_AT] |= match w.grid {
+        PageGrid::Off => 0,
+        PageGrid::Object => OBJECT_GRID_BIT,
+        PageGrid::Layer => LAYER_GRID_BIT,
+    };
+    if w.master_items_on_screen {
+        h[PAGE_GRID_AT] |= MASTER_ITEMS_ON_SCREEN_BIT;
+    }
+    h[USE_MASTER_ITEMS_AT] &= !USE_MASTER_ITEMS_BIT;
+    if w.use_master_items {
+        h[USE_MASTER_ITEMS_AT] |= USE_MASTER_ITEMS_BIT;
+    }
     put(&mut h, 0x73, &w.time.to_le_bytes());
     put(&mut h, 0x7b, &w.time.to_le_bytes());
     h[0xa1] = w.serial;
@@ -118,13 +144,22 @@ pub(super) struct LayerSpec {
     pub page: (u16, u16),
     pub x: AxisScale,
     pub y: AxisScale,
+    pub show_frame: bool,
     /// Set for a layer linked to its parent.
     pub link: Option<LinkSpec>,
     /// The curves of the layer carry their own offsets (stacked lines).
     pub offsets: bool,
     /// At least one curve has an X offset too.
     pub x_offsets: bool,
+    /// The layer's background colour (T477): the colour code and the nearest position in Origin's list.
+    pub background: Option<(Code, u8)>,
 }
+
+/// The layer background (T477, measured in Origin 2016 with `layer.color`): 2 at `0xA7` for a filled
+/// layer (1 without), the nearest position in the colour list at `0xA8`, the colour code at `0x105`.
+const LAYER_FILL_AT: usize = 0xA7;
+const LAYER_FILL_POSITION_AT: usize = 0xA8;
+const LAYER_FILL_CODE_AT: usize = 0x105;
 
 /// Header bytes of a linked layer (spec section 13.12): the parent's number, the position among the
 /// layers, a unit code and a flag bit.
@@ -146,6 +181,11 @@ const X_OFFSETS_BIT: u8 = 0x20;
 pub(super) fn layer_header(l: &LayerSpec) -> Vec<u8> {
     let mut h = vec![0u8; 361];
     fill(&mut h, GRAPH_LAYER_FIELDS);
+    if let Some((code, position)) = l.background {
+        h[LAYER_FILL_AT] = 2;
+        h[LAYER_FILL_POSITION_AT] = position;
+        put(&mut h, LAYER_FILL_CODE_AT, &code.0);
+    }
     let frame_w = f64::from(l.frame[2].saturating_sub(l.frame[0]));
     let frame_h = f64::from(l.frame[3].saturating_sub(l.frame[1]));
     // (from, counts, flags, scale, minor, scale kind) of X and Y
@@ -164,6 +204,9 @@ pub(super) fn layer_header(l: &LayerSpec) -> Vec<u8> {
     for (i, v) in l.frame.iter().enumerate() {
         put(&mut h, 0x71 + 2 * i, &v.to_le_bytes());
     }
+    if l.show_frame {
+        h[SHOW_FRAME_AT] |= SHOW_FRAME_BIT;
+    }
     // the rectangle around the frame that holds the tick labels and titles; Origin works it out again
     let outer = [
         l.frame[0].saturating_sub(728),
@@ -174,7 +217,7 @@ pub(super) fn layer_header(l: &LayerSpec) -> Vec<u8> {
     for (i, v) in outer.iter().enumerate() {
         put(&mut h, 0x79 + 2 * i, &v.to_le_bytes());
     }
-    if let Some(link) = l.link {
+    if let Some(link) = &l.link {
         h[LINK_PARENT_AT] = link.parent;
         h[LINK_INDEX_AT] = link.index;
         h[LINK_UNIT_AT] = LINK_UNIT;
@@ -349,8 +392,11 @@ pub(super) struct CurveSpec {
     pub y_set: u16,
     /// 1-based position of the X data set, 0 for none; for an error plot the Y data set of its curve.
     pub x_set: u16,
-    /// Position of the first value and after the last value of the Y data set.
+    /// Position of the first value and after the last value of the Y data set, or of the rows plotted.
     pub used: (u32, u32),
+    /// The curve plots a row range of its data (T476): Origin then clears the 3 at `0x1E6` that its
+    /// curves of all rows have.
+    pub ranged: bool,
     pub first: bool,
     pub line: Code,
     /// Line width in 1/500 point.
@@ -361,7 +407,8 @@ pub(super) struct CurveSpec {
     pub shape: u8,
     /// Symbol size in 1/500 point.
     pub size: u16,
-    pub open_symbol: bool,
+    /// Origin's symbol interior number (0 solid, 1 open, 2 to 11 the others; graphing 5.4).
+    pub interior: u8,
     pub symbol: Code,
     /// Fill of a column.
     pub fill: Code,
@@ -408,6 +455,9 @@ pub(super) fn curve_record(c: &CurveSpec) -> Vec<u8> {
     put(&mut r, 0x23, &c.x_set.to_le_bytes());
     put(&mut r, 0x4c, &ptype.to_le_bytes());
     put(&mut r, 0x1e2, &c.serial.to_le_bytes());
+    if c.ranged {
+        r[0x1e6] = 0;
+    }
     r[0x1e9] = 8;
     put(&mut r, X_OFFSET_AT, &c.offset.0.to_le_bytes());
     put(&mut r, Y_OFFSET_AT, &c.offset.1.to_le_bytes());
@@ -425,7 +475,7 @@ pub(super) fn curve_record(c: &CurveSpec) -> Vec<u8> {
     if matches!(c.kind, CurveKind::Scatter | CurveKind::LineSymbol) {
         r[0x17] = c.shape;
         put(&mut r, 0x19, &c.size.to_le_bytes());
-        r[0x18] = u8::from(c.open_symbol);
+        r[0x18] = c.interior;
         put(&mut r, 0x132, &c.symbol.0);
     }
     if c.kind == CurveKind::Area {
@@ -466,13 +516,19 @@ pub(super) struct AnnSpec<'a> {
     pub size_pt: u16,
     /// Angle in tenths of a degree, counter-clockwise.
     pub angle: u16,
-    pub color: u8,
+    pub color: Code,
     /// Width and height of the text in page units.
     pub extent: (u16, u16),
     /// A box around a legend.
     pub frame: bool,
+    /// The background colour of a legend (T478); `None` for none.
+    pub fill: Option<Code>,
     pub serial: u16,
 }
+
+/// The background colour slot of a legend's style block (opj-format.md 10.8; T478, measured with
+/// `legend.fillcolor`): a colour code, `FC FF FF FF` for none.
+const LEGEND_FILL_AT: usize = 0x1a;
 
 /// The four blocks of one annotation (header, style, text, empty).
 pub(super) fn annotation(a: &AnnSpec) -> Vec<u8> {
@@ -495,8 +551,8 @@ pub(super) fn annotation(a: &AnnSpec) -> Vec<u8> {
         // the title of a right Y axis
         h[0x42] = 0x84;
     }
-    h[0x33] = a.color;
-    h[0x6b] = a.color;
+    h[0x33] = a.color.0[0];
+    put(&mut h, ANN_COLOR_AT, &a.color.0);
     put(&mut h, 0x67, &a.serial.to_le_bytes());
     let mut b1 = vec![0u8; 102];
     fill(&mut b1, style_table);
@@ -505,12 +561,15 @@ pub(super) fn annotation(a: &AnnSpec) -> Vec<u8> {
     put(&mut b1, 0x12, &a.extent.0.to_le_bytes());
     put(&mut b1, 0x14, &a.extent.1.to_le_bytes());
     if a.kind == AnnKind::Legend && !a.frame {
-        // the legend without its box: the frame style and the background colour are "none"
+        // the legend without its box: the frame style is "none"
         h[0x29] = 0;
-        b1[0x1a..0x1e].copy_from_slice(&[0xfc, 0xff, 0xff, 0xff]);
         b1[0x28] = 0;
         b1[0x2a..0x2e].copy_from_slice(&[0xfc, 0xff, 0xff, 0xff]);
         b1[0x32..0x36].copy_from_slice(&[0, 0, 0, 0]);
+    }
+    if a.kind == AnnKind::Legend {
+        // T478: the background colour, or none
+        b1[LEGEND_FILL_AT..LEGEND_FILL_AT + 4].copy_from_slice(&a.fill.map_or([0xfc, 0xff, 0xff, 0xff], |c| c.0));
     }
     let mut text = a.text.to_vec();
     text.extend_from_slice(&[0u8; 10]);

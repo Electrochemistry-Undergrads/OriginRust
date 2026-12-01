@@ -470,6 +470,18 @@ impl ImportDialog {
         });
         ui.add_space(4.0);
         if self.shown_format() == "ascii" {
+            // Origin's Import Options > Add Sparklines (T231).
+            ui.horizontal(|ui| {
+                ui.label("Add Sparklines");
+                egui::ComboBox::from_id_salt("import-add-sparklines")
+                    .selected_text(self.ascii.sparklines.label())
+                    .show_ui(ui, |ui| {
+                        use sheaf_io::ascii::AddSparklines;
+                        for s in [AddSparklines::No, AddSparklines::Yes, AddSparklines::Auto] {
+                            ui.selectable_value(&mut self.ascii.sparklines, s, s.label());
+                        }
+                    });
+            });
             self.ascii_page(ui);
         } else {
             ui.add_enabled_ui(false, |ui| ui.label("The separator applies to delimited text files."));
@@ -500,8 +512,35 @@ impl ImportDialog {
         let ascii = self.shown_format() == "ascii";
         ui.add_enabled_ui(ascii, |ui| {
             let o = &mut self.ascii;
+            // Trim Filename From/To (Origin's rule, import-ascii.md): 1-based characters, negative
+            // from the end, To 0 to the end; the sheet uses the name without extension, the book
+            // title the name with it.
+            let trim = |ui: &mut egui::Ui, on: bool, range: &mut (i32, i32), id: &str| {
+                ui.add_enabled_ui(on, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.label("Trim Filename From");
+                        ui.add(egui::DragValue::new(&mut range.0).range(-260..=260)).on_hover_text(id);
+                        ui.label("To");
+                        ui.add(egui::DragValue::new(&mut range.1).range(-260..=260))
+                            .on_hover_text("0 keeps the name to its end; negative numbers count from the end");
+                    });
+                });
+            };
             ui.checkbox(&mut o.rename_sheet, "Rename Sheet with (Partial) Filename");
+            trim(
+                ui,
+                o.rename_sheet,
+                &mut o.sheet_name_range,
+                "first character of the file name (without extension) kept for the sheet",
+            );
             ui.checkbox(&mut o.rename_book, "Rename Book with (Partial) Filename");
+            trim(
+                ui,
+                o.rename_book,
+                &mut o.book_name_range,
+                "first character of the file name (with extension) kept for the book title",
+            );
         });
         if !ascii {
             ui.weak("The naming options apply to delimited text files.");
@@ -657,6 +696,7 @@ impl ImportDialog {
                         long_name_line: &mut o.long_name_line,
                         units_line: &mut o.units_line,
                         comments_line: &mut o.comments_line,
+                        comments_to: Some((&mut o.comments_to, detected.as_ref().map(|d| d.comments_to))),
                         short_name_line: &mut o.short_name_line,
                     },
                     detected.as_ref().map(|d| [d.header_lines, d.long_name_line, d.units_line, d.comments_line]),
@@ -708,6 +748,17 @@ impl ImportDialog {
                         ui.weak(format!("found: {}", name(d.thousands).to_lowercase()));
                     }
                 });
+                ui.end_row();
+                // Origin's Miscellaneous > Non-numeric (NonNum, T312).
+                ui.label("Text in a numeric column");
+                egui::ComboBox::from_id_salt("ascii_non_numeric").selected_text(o.non_numeric.label()).show_ui(
+                    ui,
+                    |ui| {
+                        for n in sheaf_io::ascii::NonNumeric::ALL {
+                            ui.selectable_value(&mut o.non_numeric, n, n.label());
+                        }
+                    },
+                );
                 ui.end_row();
                 ui.label("Dates and times");
                 let mut as_text = o.dates == sheaf_io::ascii::DateImport::AsText;
@@ -790,6 +841,8 @@ pub(super) struct HeaderLines<'a> {
     pub long_name_line: &'a mut Option<usize>,
     pub units_line: &'a mut Option<usize>,
     pub comments_line: &'a mut Option<usize>,
+    /// The last comments line and what detection found (T299; the text import only).
+    pub comments_to: Option<(&'a mut Option<usize>, Option<usize>)>,
     pub short_name_line: &'a mut usize,
 }
 
@@ -810,6 +863,11 @@ pub(super) fn header_line_rows(ui: &mut egui::Ui, o: HeaderLines<'_>, detected: 
     ui.label("Line with comments");
     optional_line(ui, o.comments_line, found(3), "none");
     ui.end_row();
+    if let Some((to, found_to)) = o.comments_to {
+        ui.label("Last line of comments");
+        optional_line(ui, to, found_to, "none");
+        ui.end_row();
+    }
     ui.label("Line with the short names");
     let mut line = *o.short_name_line;
     if ui

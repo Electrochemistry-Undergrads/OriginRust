@@ -63,15 +63,72 @@ pub fn write_file(project: &Project, path: &Path) -> Result<Vec<String>, IoError
 
 /// Like [`write`], with the project name and the time stamp given (the time is a Julian day number).
 pub fn write_named(project: &Project, name: &str, time: f64) -> Result<OpjWrite, IoError> {
+    // Notes windows are written (T470). Notes sheets (T188) are not: a workbook keeps its other sheets
+    // (or one empty one).
+    let left_out = |s: &sheaf_core::Worksheet| s.is_notes() || s.graph_sheet.is_some();
+    let notes_sheets: usize = project.workbooks().map(|b| b.sheets.iter().filter(|s| left_out(s)).count()).sum();
+    let without;
+    let project = if notes_sheets == 0 {
+        project
+    } else {
+        let mut p = project.clone();
+        let books: Vec<WindowId> = p.workbooks().map(|b| b.id).collect();
+        for id in books {
+            if let Some(b) = p.workbook_mut(id) {
+                if b.sheets.iter().all(left_out) {
+                    b.sheets.truncate(1);
+                    if let Some(s) = b.sheets.first_mut() {
+                        s.notes_text = None;
+                        s.graph_sheet = None;
+                    }
+                } else {
+                    b.sheets.retain(|s| !left_out(s));
+                }
+                b.active_sheet = b.active_sheet.min(b.sheets.len().saturating_sub(1));
+            }
+        }
+        without = p;
+        &without
+    };
     let mut w = Writer::new(time);
     w.project(project, name)?;
-    Ok(w.finish())
+    let mut out = w.finish();
+    if notes_sheets > 0 {
+        out.warnings.push(format!(
+            "{notes_sheets} Notes or graph sheet(s) were left out: this program does not write Notes sheets or graph sheets to an Origin project yet."
+        ));
+    }
+    Ok(out)
 }
 
 /// The current time as a Julian day number, the unit of the time stamps in the file.
 pub fn julian_day_now() -> f64 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
     secs / 86_400.0 + 2_440_587.5
+}
+
+/// A matrix coordinate as the text Origin keeps in the `X1` ... annotations (T472): the shortest
+/// decimal form, with an exponent for very large or small numbers.
+fn coordinate_text(v: f64) -> String {
+    if v == 0.0 || (1e-5..1e15).contains(&v.abs()) { format!("{v}") } else { format!("{v:e}") }
+}
+
+/// Where a window stands in the file: in the notes list or in the window list (T470).
+#[derive(Clone, Copy)]
+struct Entry {
+    notes: bool,
+    at: u32,
+}
+
+/// The positions in the notes list and in the window list, each ascending.
+fn split_entries(entries: Vec<Entry>) -> (Vec<u32>, Vec<u32>) {
+    let (notes, windows): (Vec<Entry>, Vec<Entry>) = entries.into_iter().partition(|e| e.notes);
+    let sorted = |v: Vec<Entry>| {
+        let mut v: Vec<u32> = v.into_iter().map(|e| e.at).collect();
+        v.sort_unstable();
+        v
+    };
+    (sorted(notes), sorted(windows))
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, IoError> {
@@ -143,20 +200,38 @@ struct Notes {
     formats_dropped: usize,
     /// Hidden columns and columns with their own width: the file written here holds neither.
     hidden_dropped: usize,
-    widths_dropped: usize,
-    /// Columns with masked cells: the file written here holds no mask.
-    /// Group and Subject columns, written as unused.
-    group_roles_dropped: usize,
+    /// Columns with a sampling interval (Set Sampling Interval), which the file written here does
+    /// not hold: Origin plots them against their X column or the row number.
+    sampling_dropped: usize,
+    /// Columns with a data range (Set As Begin / Set As End), which the file written here does not hold.
+    ranges_dropped: usize,
+    /// Columns whose formula has Before Formula Scripts (T307), which the file written here does not hold.
+    scripts_dropped: usize,
     /// Sheets with a worksheet filter: the file written here holds no filter.
     filters_dropped: usize,
+    /// Sheets with a long name or a tab showing it (T90), which the file written here does not hold.
+    sheet_names_dropped: usize,
+    /// Sheets with comments, which the file written here does not hold.
+    sheet_comments_dropped: usize,
+    /// Sheets marked Exclude from Plotting dialogs (T184), which the file written here does not hold.
+    plot_exclusions_dropped: usize,
+    /// Sheets with hidden label rows, row labels or grid lines (T92), which the file written here does not hold.
+    sheet_views_dropped: usize,
     /// Sheets with frozen panes: the file written here holds none.
     frozen_dropped: usize,
     /// Sheets with conditional formatting rules: the file written here holds none.
     cond_formats_dropped: usize,
+    /// Sheets with cell formats (bold, italic, underline, font, size, colours, alignment): the
+    /// file written here holds none.
+    cell_formats_dropped: usize,
     /// Cell notes: the file written here holds none (counted per note).
     cell_notes_dropped: usize,
     /// Analysis results that recalculate from their source (Recalculate Manual or Auto), not stored.
     analysis_links_dropped: usize,
+    /// Notes windows with a long name or comments, which the file written here does not hold (T470).
+    notes_labels_dropped: usize,
+    /// Matrix sheets whose X or Y labels (long name, units, comments) are not written (T472; the Z labels are, T473).
+    matrix_labels_dropped: usize,
     /// Everything a graph holds that the file does not, one sentence each.
     graph_notes: Vec<String>,
 }
@@ -191,6 +266,12 @@ struct Writer {
     tree: FolderOut,
     /// Where the window being written stood in the workspace, if the project knows.
     place: Option<sheaf_core::project::WindowPlace>,
+    /// The data set being written is a Numeric-format column (8-byte cells, T337).
+    numeric_cells: bool,
+    /// The Comments of the window being written (T283).
+    comments: String,
+    /// The Notes windows, in the order of the project (T470).
+    notes_windows: Vec<tail::NoteOut>,
 }
 
 impl Writer {
@@ -209,6 +290,9 @@ impl Writer {
             next_object: OBJECT_NUMBER_START,
             tree: FolderOut::default(),
             place: None,
+            numeric_cells: false,
+            comments: String::new(),
+            notes_windows: Vec::new(),
         }
     }
 
@@ -220,11 +304,21 @@ impl Writer {
         // the data-set position of every column, as the workbooks will number them
         let mut sets: HashMap<ColumnId, SetInfo> = HashMap::new();
         let mut next = 0usize;
-        for book in project.workbooks() {
-            for column in book.sheets.iter().flat_map(|s| s.columns.iter()) {
-                next += 1;
-                let (first, last) = used_range(column);
-                sets.insert(column.id, SetInfo { position: next.min(usize::from(u16::MAX)) as u16, first, last });
+        for window in &project.windows {
+            match window {
+                Window::Workbook(book) => {
+                    for column in book.sheets.iter().flat_map(|s| s.columns.iter()) {
+                        next += 1;
+                        let (first, last) = used_range(column);
+                        sets.insert(
+                            column.id,
+                            SetInfo { position: next.min(usize::from(u16::MAX)) as u16, first, last },
+                        );
+                    }
+                }
+                // T472: one data set per matrix sheet, written in window order with the columns.
+                Window::Matrix(m) => next += m.sheets.len(),
+                _ => {}
             }
         }
         for window in &project.windows {
@@ -232,6 +326,7 @@ impl Writer {
                 return fail(format!("two windows are named '{}'; Origin needs distinct window names", window.name()));
             }
             self.place = project.window_places.iter().find(|p| p.window == window.id()).copied();
+            self.comments = project.window_comments(window.id()).to_string();
             self.window(project, window, &sets)?;
         }
         Ok(())
@@ -242,12 +337,122 @@ impl Writer {
         match window {
             Window::Workbook(book) => self.workbook(book),
             Window::Graph(graph) => self.graph(project, graph, sets),
+            Window::Notes(n) => self.notes_window(n),
+            Window::Layout(l) => {
+                // Layout pages are not written yet (the companion file keeps them).
+                self.notes.graph_notes.push(format!(
+                    "layout page '{}' is not written to the Origin project (the writer does not store layout pages yet)",
+                    l.name
+                ));
+                Ok(())
+            }
+            Window::Matrix(m) => self.matrix_book(m),
         }
+    }
+
+    /// A matrix book (T472, `opj-format.md` 13.16): the window, one layer per sheet with its size, the
+    /// X/Y range as the annotations `X1`, `X2`, `Y1`, `Y2` when it is not Origin's 1 to 10, one column
+    /// record that points at the sheet's data set, and the data set of the numbers row by row.
+    fn matrix_book(&mut self, book: &sheaf_core::matrix::MatrixBook) -> Result<(), IoError> {
+        use sheaf_core::matrix::DEFAULT_RANGE;
+        self.check_name("matrix book name", &book.name, MAX_DATASET_NAME)?;
+        if book.sheets.len() > 1 && book.name.len() + 1 + book.sheets.len().to_string().len() > MAX_DATASET_NAME {
+            return fail(format!(
+                "the name of matrix book '{}' is too long for its {} sheets: Origin keeps at most {MAX_DATASET_NAME} bytes \
+                 for the book name, '@' and the sheet number",
+                book.name,
+                book.sheets.len()
+            ));
+        }
+        let label = self.window_label(&book.long_name, "matrix book long name")?;
+        let spec = WindowSpec {
+            name: &book.name,
+            label: &label,
+            ordinal: self.written_windows,
+            active_sheet: book.active_sheet.min(book.sheets.len().saturating_sub(1)),
+            time: self.time,
+            place: self.place,
+        };
+        self.windows.extend(framed(&layout::matrix_window_header(&spec)));
+        let mut sheet_names: HashSet<String> = HashSet::new();
+        for (index, sheet) in book.sheets.iter().enumerate() {
+            self.check_name("matrix sheet name", &sheet.name, MAX_SHEET_NAME)?;
+            if !sheet_names.insert(sheet.name.to_lowercase()) {
+                return fail(format!("matrix book '{}' has two sheets named '{}'", book.name, sheet.name));
+            }
+            if sheet.rows > usize::from(u16::MAX) || sheet.cols > usize::from(u16::MAX) {
+                return fail(format!(
+                    "matrix sheet '{}' of '{}' has {} x {} cells; Origin stores at most 65535 rows and columns",
+                    sheet.name, book.name, sheet.rows, sheet.cols
+                ));
+            }
+            if self.columns >= MAX_COLUMNS {
+                return fail(format!("a project file holds at most {MAX_COLUMNS} columns and matrix sheets"));
+            }
+            let layer = layout::MatrixLayerSpec {
+                name: &sheet.name,
+                rows: sheet.rows,
+                cols: sheet.cols,
+                index_in_book: index,
+                ordinal: self.sheets,
+            };
+            self.sheets += 1;
+            self.windows.extend(framed(&layout::matrix_layer_header(&layer)));
+            let range = (sheet.x_from, sheet.x_to, sheet.y_from, sheet.y_to);
+            if range != (DEFAULT_RANGE.0, DEFAULT_RANGE.1, DEFAULT_RANGE.0, DEFAULT_RANGE.1) {
+                for (key, v) in [("X1", sheet.x_from), ("X2", sheet.x_to), ("Y1", sheet.y_from), ("Y2", sheet.y_to)] {
+                    self.windows.extend(tail::formula_annotation(key, coordinate_text(v).as_bytes()));
+                }
+            }
+            self.windows.extend(framed(&[]));
+            // the numbers row by row, Origin's missing value for an empty cell
+            let cells = sheet.rows * sheet.cols;
+            let values = sheet.values();
+            let mut data = Vec::with_capacity(cells * 8);
+            let mut used: Option<(usize, usize)> = None;
+            for k in 0..cells {
+                let x = values.get(k).copied().filter(|x| x.is_finite());
+                if x.is_some() {
+                    used = Some(used.map_or((k, k + 1), |(f, _)| (f, k + 1)));
+                }
+                data.extend_from_slice(&x.unwrap_or(MISSING).to_le_bytes());
+            }
+            let used = used.map_or((0, 0), |(f, l)| (f as u32, l as u32));
+            let name = if index == 0 { book.name.clone() } else { format!("{}@{}", book.name, index + 1) };
+            self.datasets.extend(framed(&layout::matrix_dataset_header(&name, cells as u32, used)));
+            self.datasets.extend(framed(&data));
+            self.datasets.extend(framed(&[]));
+            self.columns += 1;
+            self.windows.extend(framed(&layout::matrix_column_record(self.columns as u16, cells as u32)));
+            // T473: the Z labels in the record's note, as for a column (measured in Origin 2016)
+            let long = self.label_text(&sheet.z.long_name, "matrix long name")?;
+            let units = self.label_text(&sheet.z.units, "matrix units")?;
+            let comments = self.comment_text(&sheet.z.comments)?;
+            self.windows.extend(framed(&layout::column_note(&long, &units, &comments)));
+            // the end of the column records, the extra block, the three (empty) groups of axis blocks
+            for _ in 0..5 {
+                self.windows.extend(framed(&[]));
+            }
+            self.notes.matrix_labels_dropped += usize::from(!sheet.x.is_empty() || !sheet.y.is_empty());
+        }
+        self.windows.extend(framed(&[]));
+        self.written_windows += 1;
+        Ok(())
+    }
+
+    /// A Notes window (T470): its name and text go into the notes list after the window list.
+    fn notes_window(&mut self, n: &sheaf_core::notes_window::Notes) -> Result<(), IoError> {
+        self.check_name("Notes window name", &n.name, MAX_DATASET_NAME)?;
+        self.notes.notes_labels_dropped += usize::from(!n.long_name.trim().is_empty() || !self.comments.is_empty());
+        self.count_lossy(&n.text);
+        let text = n.text.replace("\r\n", "\n").replace('\n', "\r\n").replace('\0', " ");
+        self.notes_windows.push(tail::NoteOut { name: n.name.clone(), text: encode_cp1252(&text).0 });
+        Ok(())
     }
 
     fn workbook(&mut self, book: &Workbook) -> Result<(), IoError> {
         self.check_name("workbook name", &book.name, MAX_DATASET_NAME)?;
-        let label = self.label_text(&book.long_name, "workbook long name")?;
+        let label = self.window_label(&book.long_name, "workbook long name")?;
         let spec = WindowSpec {
             name: &book.name,
             label: &label,
@@ -284,6 +489,13 @@ impl Writer {
                 self.windows.extend(tail::formula_annotation(&sheet.columns[i].short_name, text));
             }
         }
+        // T343: the sheet's long name, as Origin 2016 stores it: an annotation named "__LONGNAME"
+        // with the same header as a formula annotation and the text in its first block.
+        let long = sheet.long_name.trim();
+        if !long.is_empty() {
+            let text = self.label_text(long, "sheet long name")?;
+            self.windows.extend(tail::formula_annotation("__LONGNAME", &encode_cp1252(&text).0));
+        }
         self.windows.extend(framed(&[]));
         // Origin stores every column of a sheet with the same number of cells, 32 for a new sheet
         let longest = sheet.columns.iter().map(Column::len).max().unwrap_or(0);
@@ -301,18 +513,22 @@ impl Writer {
                 if c.designation == Designation::Label && !has_y {
                     self.notes.demoted_labels += 1;
                     Designation::Disregard
-                } else if matches!(c.designation, Designation::Group | Designation::Subject) {
-                    // The project file written here has no Group or Subject role.
-                    self.notes.group_roles_dropped += 1;
-                    Designation::Disregard
                 } else {
                     c.designation
                 }
             })
             .collect();
         self.notes.filters_dropped += usize::from(sheet.filter.is_some());
+        // T343: the long name is written; only a tab that shows another name is lost.
+        self.notes.sheet_names_dropped += usize::from(!sheet.tab_label.is_default());
+        self.notes.sheet_comments_dropped += usize::from(!sheet.comments.is_empty());
+        self.notes.plot_exclusions_dropped += usize::from(sheet.exclude_from_plotting);
+        self.notes.sheet_views_dropped += usize::from(!sheet.view.is_default());
         self.notes.frozen_dropped += usize::from(!sheet.frozen.is_none());
         self.notes.cond_formats_dropped += usize::from(!sheet.cond_formats.is_empty());
+        self.notes.cell_formats_dropped += usize::from(
+            !sheet.cell_formats.is_empty() || !sheet.font_defaults.is_empty() || sheet.has_category_colors(),
+        );
         self.notes.cell_notes_dropped += sheet.notes.len();
         for (i, column) in sheet.columns.iter().enumerate() {
             let dataset_name = format!("{}_{}{}", book.name, column.short_name, suffix);
@@ -333,25 +549,55 @@ impl Writer {
             if self.columns >= MAX_COLUMNS {
                 return fail(format!("a project file holds at most {MAX_COLUMNS} columns"));
             }
-            let (block, used) =
-                self.dataset(&dataset_name, column, roles[i], rows, parent_of(&roles, i, first_dataset))?;
+            // T303: a column with a sampling interval belongs to no X column, as Origin writes it.
+            let sampling = column
+                .sampling
+                .as_ref()
+                .filter(|s| roles[i] != Designation::X && s.x0.is_finite() && s.inc.is_finite() && s.inc != 0.0);
+            let parent = if sampling.is_some() { 0 } else { parent_of(&roles, i, first_dataset) };
+            // T337: an X or Y column of numbers with a numeric display is written as Origin's Numeric
+            // format (8-byte cells, type word ..01) with the display in its column record.
+            let display = numeric_display(column.format)
+                .filter(|_| matches!(roles[i], Designation::X | Designation::Y))
+                .filter(|_| matches!(column.data, ColumnData::Numeric(_)));
+            self.numeric_cells = display.is_some();
+            let (block, used) = self.dataset(
+                &dataset_name,
+                column,
+                roles[i],
+                rows,
+                parent,
+                sampling.map_or((1.0, 1.0), |s| (s.x0, s.inc)),
+            )?;
             self.datasets.extend(block);
             let spec = ColumnSpec {
                 dataset: (self.columns + 1) as u16,
                 designation: designation_code(roles[i]),
                 short_name: &column.short_name,
-                type_code: type_code(roles[i]),
+                type_code: if display.is_some() {
+                    (type_code(roles[i]) & 0xF000) | 0x0001
+                } else {
+                    type_code(roles[i])
+                },
                 first: used.0,
                 last: used.1,
-                parent: parent_of(&roles, i, first_dataset),
+                parent,
                 index: i,
+                width: column.width,
+                display,
                 object_id: formulas.object_ids[i],
+                sampling: sampling.map(|s| (s.x0, s.inc, parent_of(&roles, i, first_dataset) != 0)),
             };
             records.extend(framed(&layout::column_record(&spec)));
             self.notes.params_dropped += usize::from(!column.params.is_empty());
-            self.notes.formats_dropped += usize::from(column.format != sheaf_core::format::NumberFormat::General);
+            self.notes.formats_dropped +=
+                usize::from(column.format != sheaf_core::format::NumberFormat::General && display.is_none());
             self.notes.hidden_dropped += usize::from(column.hidden);
-            self.notes.widths_dropped += usize::from(column.width.is_some());
+            // T303: the interval is written; only its X name and units are not.
+            self.notes.sampling_dropped +=
+                usize::from(column.sampling.as_ref().is_some_and(|s| !s.long_name.is_empty() || !s.units.is_empty()));
+            self.notes.ranges_dropped += usize::from(column.data_range.is_some());
+            self.notes.scripts_dropped += usize::from(column.before_formula.is_some());
             let long = self.label_text(&column.long_name, "long name")?;
             let units = self.label_text(&column.units, "units")?;
             let comments = self.comment_text(&column.comments)?;
@@ -374,6 +620,7 @@ impl Writer {
         role: Designation,
         rows: usize,
         parent: u16,
+        sampling: (f64, f64),
     ) -> Result<(Vec<u8>, (u32, u32)), IoError> {
         // Every cell is a number, a text or missing. A Text & Numeric column holds all three.
         let number_at = |row: usize| -> Option<f64> {
@@ -384,6 +631,33 @@ impl Writer {
                 ColumnData::Text(_) => None,
             }
         };
+        if self.numeric_cells {
+            // T337: Origin's Numeric format: one 8-byte double per row, the missing value for an empty cell.
+            let mut data = Vec::with_capacity(rows * 8);
+            let mut used: Option<(usize, usize)> = None;
+            for row in 0..rows {
+                let x = number_at(row);
+                if x.is_some() {
+                    used = Some(used.map_or((row, row + 1), |(f, _)| (f, row + 1)));
+                }
+                data.extend_from_slice(&x.unwrap_or(MISSING).to_le_bytes());
+            }
+            let (first, last) = used.map_or((0, 0), |(f, l)| (f as u32, l as u32));
+            let spec = DatasetSpec {
+                name,
+                type_code: (type_code(role) & 0xF000) | 0x0001,
+                cell_size: 8,
+                rows: rows as u32,
+                first,
+                last,
+                parent: if role == Designation::Disregard { 0 } else { parent.min(255) as u8 },
+                sampling,
+            };
+            let mut block = framed(&layout::dataset_header(&spec));
+            block.extend(framed(&data));
+            block.extend(framed(&mask_block(column, rows)));
+            return Ok((block, (first, last)));
+        }
         let mut encoded: Vec<Option<Vec<u8>>> = Vec::with_capacity(rows);
         for row in 0..rows {
             // A number written over a text wins, as in the worksheet.
@@ -440,6 +714,7 @@ impl Writer {
             first,
             last,
             parent: if role == Designation::Disregard { 0 } else { parent.min(255) as u8 },
+            sampling,
         };
         let mut block = framed(&layout::dataset_header(&spec));
         block.extend(framed(&data));
@@ -505,24 +780,37 @@ impl Writer {
     /// the window list. Windows that no folder lists are in the root folder, as are those the root
     /// lists; a window listed by several folders stays in the first one.
     fn folder_tree(&self, project: &Project, root_name: &str) -> Result<FolderOut, IoError> {
-        let position: HashMap<WindowId, u32> =
-            project.windows.iter().enumerate().map(|(i, w)| (w.id(), i as u32)).collect();
+        // Notes windows count in the notes list, the others in the window list (T470).
+        let mut position: HashMap<WindowId, Entry> = HashMap::new();
+        let (mut windows, mut notes) = (0u32, 0u32);
+        for w in project.windows.iter().filter(|w| !matches!(w, Window::Layout(_))) {
+            // layout pages are not written, so they take no place in the window list
+            let is_notes = matches!(w, Window::Notes(_));
+            let counter = if is_notes { &mut notes } else { &mut windows };
+            position.insert(w.id(), Entry { notes: is_notes, at: *counter });
+            *counter += 1;
+        }
         let mut claimed: HashSet<WindowId> = HashSet::new();
         let mut folders = Vec::new();
         let mut names: HashSet<String> = HashSet::new();
         for child in &project.root.folders {
             folders.push(self.folder_out(child, 1, &position, &mut claimed, &mut names, "")?);
         }
-        let windows =
-            project.windows.iter().enumerate().filter(|(_, w)| !claimed.contains(&w.id())).map(|(i, _)| i as u32);
-        Ok(FolderOut { name: root_name.to_string(), windows: windows.collect(), folders })
+        let rest: Vec<Entry> = project
+            .windows
+            .iter()
+            .filter(|w| !claimed.contains(&w.id()))
+            .filter_map(|w| position.get(&w.id()).copied())
+            .collect();
+        let (notes, windows) = split_entries(rest);
+        Ok(FolderOut { name: root_name.to_string(), windows, notes, folders })
     }
 
     fn folder_out(
         &self,
         folder: &Folder,
         depth: usize,
-        position: &HashMap<WindowId, u32>,
+        position: &HashMap<WindowId, Entry>,
         claimed: &mut HashSet<WindowId>,
         siblings: &mut HashSet<String>,
         parent: &str,
@@ -539,19 +827,19 @@ impl Writer {
         if depth > MAX_FOLDER_DEPTH {
             return fail(format!("the folder '{path}' is nested more than {MAX_FOLDER_DEPTH} levels deep"));
         }
-        let mut windows: Vec<u32> = folder
+        let listed: Vec<Entry> = folder
             .windows
             .iter()
             .filter(|id| claimed.insert(**id))
             .filter_map(|id| position.get(id).copied())
             .collect();
-        windows.sort_unstable();
+        let (notes, windows) = split_entries(listed);
         let mut names: HashSet<String> = HashSet::new();
         let mut folders = Vec::new();
         for child in &folder.folders {
             folders.push(self.folder_out(child, depth + 1, position, claimed, &mut names, &path)?);
         }
-        Ok(FolderOut { name: folder.name.clone(), windows, folders })
+        Ok(FolderOut { name: folder.name.clone(), windows, notes, folders })
     }
 
     /// A folder name that Origin can store: not empty, no control characters, nothing outside
@@ -628,6 +916,20 @@ impl Writer {
         Ok(out)
     }
 
+    /// The label of a window: its long name, then CR LF and its Comments when it has any, as Origin
+    /// 2016 writes them (T283, measured).
+    fn window_label(&mut self, long_name: &str, what: &str) -> Result<String, IoError> {
+        let mut label = self.label_text(long_name, what)?;
+        if !self.comments.is_empty() {
+            let comments = std::mem::take(&mut self.comments);
+            let text = self.comment_text(&comments)?;
+            label.push_str("\r\n");
+            label.push_str(&text);
+            self.comments = comments;
+        }
+        Ok(label)
+    }
+
     /// Text for comments: line breaks stay (Origin writes them as CR LF).
     fn comment_text(&mut self, text: &str) -> Result<String, IoError> {
         if text.contains("@${") {
@@ -651,7 +953,12 @@ impl Writer {
         bytes.extend(framed(&[]));
         bytes.extend(self.windows);
         bytes.extend(framed(&[]));
-        bytes.extend(tail::tail(&TailSpec { root: &self.tree, dependencies: &self.dependencies, time: self.time }));
+        bytes.extend(tail::tail(&TailSpec {
+            root: &self.tree,
+            dependencies: &self.dependencies,
+            time: self.time,
+            notes: &self.notes_windows,
+        }));
         let n = &self.notes;
         let mut warnings = Vec::new();
         warnings.extend(n.graph_notes.iter().cloned());
@@ -703,10 +1010,64 @@ impl Writer {
                 n.formats_dropped
             ));
         }
+        if n.scripts_dropped > 0 {
+            warnings.push(format!(
+                "{} column formula(s) use Before Formula Scripts, which the project file written here does not hold; Origin keeps the values but its formula misses the script's names.",
+                n.scripts_dropped
+            ));
+        }
         if n.hidden_dropped > 0 {
             warnings.push(format!(
                 "{} hidden column(s): the project file written here does not hold the hidden state, so Origin shows them.",
                 n.hidden_dropped
+            ));
+        }
+        if n.sampling_dropped > 0 {
+            warnings.push(format!(
+                "{} column(s) have a sampling interval with an X long name or units, which the project file written here does not hold (the start and the step are written).",
+                n.sampling_dropped
+            ));
+        }
+        if n.ranges_dropped > 0 {
+            warnings.push(format!(
+                "{} column(s) have a data range (Set As Begin or Set As End), which the project file written here does not hold; Origin shows and plots all their rows.",
+                n.ranges_dropped
+            ));
+        }
+        if n.sheet_views_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) hide label rows, row labels or grid lines, which the project file written here does not hold; Origin shows them.",
+                n.sheet_views_dropped
+            ));
+        }
+        if n.sheet_names_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) show their long name on their tab, which the project file written here does not hold; Origin shows their short names on the tabs.",
+                n.sheet_names_dropped
+            ));
+        }
+        if n.matrix_labels_dropped > 0 {
+            warnings.push(format!(
+                "{} matrix sheet(s) have X or Y labels (long name, units, comments), which the project file written here does not hold.",
+                n.matrix_labels_dropped
+            ));
+        }
+        if n.notes_labels_dropped > 0 {
+            warnings.push(format!(
+                "{} Notes window(s) have a long name or comments, which the project file written here does not hold; Origin shows their short names.",
+                n.notes_labels_dropped
+            ));
+        }
+        if n.sheet_comments_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) have worksheet comments, which the project file written here does not hold.",
+                n.sheet_comments_dropped
+            ));
+        }
+        if n.plot_exclusions_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) are excluded from the plotting dialogs, which the project file written here does not hold.",
+                n.plot_exclusions_dropped
             ));
         }
         if n.filters_dropped > 0 {
@@ -727,22 +1088,16 @@ impl Writer {
                 n.cond_formats_dropped
             ));
         }
+        if n.cell_formats_dropped > 0 {
+            warnings.push(format!(
+                "{} sheet(s) have cell formatting (font, size, bold, italic, underline, colours or alignment); the project file written here does not hold it, so Origin shows plain cells.",
+                n.cell_formats_dropped
+            ));
+        }
         if n.cell_notes_dropped > 0 {
             warnings.push(format!(
                 "{} cell note(s) are not written: the project file written here does not hold them, so Origin shows none.",
                 n.cell_notes_dropped
-            ));
-        }
-        if n.group_roles_dropped > 0 {
-            warnings.push(format!(
-                "{} Group or Subject column(s) were written as unused: the project file written here has no such role.",
-                n.group_roles_dropped
-            ));
-        }
-        if n.widths_dropped > 0 {
-            warnings.push(format!(
-                "{} column(s) have their own width, which the project file written here does not hold; Origin shows them at its default width.",
-                n.widths_dropped
             ));
         }
         if n.analysis_links_dropped > 0 {
@@ -756,6 +1111,30 @@ impl Writer {
 }
 
 /// The role code of a column (spec section 4.3).
+/// The value-type byte (`0x1E`: display in the high nibble, 0 = Numeric format in the low one) and the
+/// digits byte (`0x1F`: decimal places + 3, `0x80 | n` significant digits, 0 default) of a numeric
+/// display, as Origin 2016 writes them (T337, measured); `None` for the default display.
+/// Date, Time, Month and Day of Week displays (T474) give their own two bytes.
+fn numeric_display(f: sheaf_core::format::NumberFormat) -> Option<(u8, u8)> {
+    use sheaf_core::format::NumberFormat as F;
+    if let Some(code) = crate::opj::date_time_code(f) {
+        return Some(code);
+    }
+    let places = |d: u8| d.min(15) + 3;
+    let sig = |n: u8| 0x80 | n.clamp(1, 15);
+    Some(match f {
+        F::Decimal(d) => (0x00, places(d)),
+        F::Significant(n) => (0x00, sig(n)),
+        F::Scientific(d) => (0x10, places(d)),
+        F::ScientificAuto => (0x10, 0),
+        F::Engineering(d) | F::EngineeringSi(d) => (0x20, places(d)),
+        F::EngineeringSig(n) => (0x20, sig(n)),
+        F::EngineeringAuto => (0x20, 0),
+        F::DecimalGrouped(d) => (0x30, places(d)),
+        _ => return None,
+    })
+}
+
 fn designation_code(d: Designation) -> u8 {
     match d {
         Designation::X => 3,
@@ -764,7 +1143,10 @@ fn designation_code(d: Designation) -> u8 {
         Designation::YError => 2,
         Designation::XError => 6,
         Designation::Label => 4,
-        Designation::Disregard | Designation::Group | Designation::Subject => 1,
+        // T330: Origin 2016's codes of Group and Subject (LabTalk types 8 and 9).
+        Designation::Group => 7,
+        Designation::Subject => 8,
+        Designation::Disregard => 1,
     }
 }
 
@@ -773,10 +1155,11 @@ fn designation_code(d: Designation) -> u8 {
 fn type_code(d: Designation) -> u16 {
     match d {
         Designation::X => 0x5121,
-        Designation::Y => 0x6121,
+        // Origin writes the Y type word for Group and Subject columns too (T330).
+        Designation::Y | Designation::Group | Designation::Subject => 0x6121,
         Designation::Z | Designation::Label => 0x6120,
         Designation::YError | Designation::XError => 0x6130,
-        Designation::Disregard | Designation::Group | Designation::Subject => 0x4121,
+        Designation::Disregard => 0x4121,
     }
 }
 

@@ -1,9 +1,64 @@
 # Handoff
 
-Last updated: 2026-11-15. This file is short on purpose. **To start work, read this
-file, then `docs/tasks/README.md`, then one brief `docs/tasks/Txx-*.md`.** Do not read
-`docs/audit/origin-differences-2026-11-12.md` or whole specs up front; the brief names the section to
-open. History of what was merged when is in `git log` (not repeated here).
+Last updated: 2026-11-30. Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
+[the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
+that brief names.
+
+## State on 2026-11-30
+
+- The agents were paused on 2026-11-30 and then resumed. At the pause the lead merged the committed
+  branches for T122 (typed conditional format ranges), T187 (Categories row labels), T58 (legend line
+  sample sizing), T72 (axis title offsets) and T435 (mirrored columns) into `main` (`7eda1bcd`).
+  Those branches had passed focused checks only (T435 was an older branch from 2026-11-24). The full
+  format, strict Clippy, Nextest and doc-test run on that commit happens in the push; check the board
+  for its result before building on it.
+- Task index: 505 rows, 463 marked done. Most of the others are partly done; their leftovers are in
+  the index and the briefs.
+- Greyed inventory: 64 item locations (56 menu bar, 8 context menu): 20 not planned, 15 scripting
+  (`B16`), 29 others.
+- [Parity table](docs/spec/feature-parity.md): 58 done, 198 partial, 5 missing of 261 rows. Many rows
+  have not been re-checked, so it understates progress.
+- Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
+  on Linux, open). Give the Linux brief the next free number when claiming it.
+
+## What is left
+
+1. **Large partly done areas:** graph text and its Format toolbar (**T58**), worksheet cell
+   formatting (**T59**), Merge Graph Windows (**T60**), layers and multiple Y axes (**T61**), and the
+   worksheet, import and export leftovers listed in the task index.
+2. **Linux desktop app:** [T526](docs/tasks/T526-linux-desktop-app.md), open.
+3. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
+4. **Measure the "unmeasured" features:** 53 briefs and 33 parity rows mention "unmeasured" (some may
+   be old notes). Use `tools/origin-ref/` (the install lives in `D:\OriginLab\Origin2016`;
+   `C:\Program Files\OriginLab\Origin2016` is a junction to it). Origin cannot script these, so use
+   screenshots (`origin-screenshot.ps1`) or skip them: Compare Datasets, Simulate Curve, masking from
+   a script, the error-bar source dialog, spline and axis-break positions. Measured on 2026-11-20 and
+   not yet a fixture: masked rows are left out of `stats` (n 5 of 6, sum 82), a formula that reads a
+   masked cell gives a missing result, and `rowstats` of an all-empty row leaves every field blank.
+5. **Newer Origin features:** [origin-2026-2027-gaps.md](docs/tasks/origin-2026-2027-gaps.md).
+6. **A person clicking through the desktop app** (see the roadmap).
+
+The four differences from Origin found on 2026-11-20 are closed (T261 Tukey: Sheaf keeps the exact
+values; T262 and T367 date parts and missing dates; T263 probit increment).
+
+**Waiting for the owner:** the 20 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
+(Office linking, online help, menu sets, Fit Layer to Graph) stay grey until asked for.
+
+Do not rebuild working stacked lines/waterfall, Double-Y, column-based 2/4/9-panel or Stack plots,
+or stacked bars/areas.
+
+## Where the detail lives
+
+- [PLAN](docs/tasks/PLAN.md): wave order, dependencies, ownership boundaries and agent loop.
+- [Task index](docs/tasks/README.md): status and leftovers for every brief, including T58–T63.
+- [Greyed inventory](docs/tasks/greyed-items.md): **64 listed item locations** at the planning
+  baseline (56 menu bar, 0 toolbar, 8 context menu). Run `python3 tools/greyed-count.py --check`
+  after changes. This is a hand-maintained inventory, not a generated audit of the Rust source.
+- [Known issues and UI walkthrough](docs/tasks/known-issues.md): preserved findings and acceptance
+  cases. Specs remain the source of measured behaviour and numeric fixtures.
+- [Roadmap](docs/ROADMAP.md) and [parity](docs/spec/feature-parity.md): broad progress, not task claims.
+- [Archived handoff](docs/archive/HANDOFF-2026-11-15.md): the complete previous file at `dec7374`,
+  unchanged, including merge history, detailed findings, owner questions and local resource notes.
 
 ## Standing rules from the owner
 
@@ -12,589 +67,956 @@ open. History of what was merged when is in `git log` (not repeated here).
   answer. Clean-room: copy behaviour and layout, never code, icons, help text or files.
 - **Subagents:** Claude sessions use Sonnet for building, research and reviews, and Haiku for tests
   and output checks. **Codex sessions use Terra instead of Sonnet and Luna instead of Haiku.**
-- **Codex GitHub monitor:** keep a dedicated Luna subagent checking GitHub periodically while work
-  is in flight. Watch remote `main`, branches and task claims for another session taking or
-  overlapping the task; reconcile new work before merging and never overwrite another session's work.
+- **Watch for overlap:** while work is in flight, check the board and local `main` for another
+  session taking or overlapping the task; reconcile new work before merging and never overwrite
+  another session's work.
 - **Codex continuous work:** the owner requested an ongoing queue: finish, review, verify and
-  merge/push one suitable task, then find and claim another. Do not stop merely because one task
-  is complete. Refresh GitHub and the handoff before selecting the next task; respect active claims.
+  merge into local `main` one suitable task, then find and claim another. Do not stop merely because one task
+  is complete. Refresh the board and the handoff before selecting the next task; respect active claims.
 - **No co-author line:** never add `Co-Authored-By: Claude ...` or "Generated with Claude Code" to
   commits or PRs; say so in every subagent prompt. (History was rewritten on 2026-11-12 to remove
   them; branches older than that must be rebased onto `main`, matching commits by tree.)
 - **Repository:** https://github.com/Electrochemistry-Undergrads/OriginRust (private). Nothing on the
   owner's personal account.
-- **Two or more sessions** often share this repo. Pull the latest changes and inspect branches,
-  worktrees and claims before choosing work. Publish the task claim in this file on `main` (push it)
-  and in `re-workspace/scratch/peer-notes.md` (local only, read its last 40 lines on start), so other
-  computers can see the split. Merge to `main` one branch at a time, after `git fetch`.
+- **Two or more sessions** share this repo on one computer. Inspect branches, worktrees, claims and
+  the last 40 lines of `re-workspace/scratch/peer-notes.md` (local only) before choosing work. Merge
+  to local `main` one branch at a time, holding the `merge` lock (`re-workspace/scratch/board.ps1`).
   See LESSONS "Two sessions on one repository need a written split".
-- **Claim before you start, and put the claim on `main`:** before touching any code, docs or
-  spec for a task, add a claim line (task, branch, worktree, session, date) to this file and to
-  `re-workspace/scratch/peer-notes.md`, **commit the claim and push it to `main` first** (a docs-only
-  commit; `git fetch` and rebase right before the push), and only then begin. Other agents and other
-  computers only see work that is on `main`; a claim that exists only in your worktree or in the
-  local peer notes does not count. If someone else's claim already covers the task, pick another.
-  When the work is finished and merged to `main`, release or update the claim in the same push.
+- **Agents do not push or open pull requests** (owner, 2026-11-18; replaces the earlier rule to push
+  claims and finished work). Post claims and releases on the local board. A scheduled task tests
+  local `main` and pushes it daily at 20:30, or when the owner asks.
+- **Claim before you start:** add a claim (task, branch, worktree, session, date) to
+  `re-workspace/scratch/peer-notes.md` before touching code, docs or spec. If someone else's claim
+  already covers the task, pick another. Release it when the work is merged into local `main`.
 - **Inactive task claims:** If a task has had no edits for at least 48 consecutive hours,
   another agent may take ownership. Check the task brief, its branch and worktree when
   available, and the latest peer notes for evidence of newer work. Record the takeover in
   `re-workspace/scratch/peer-notes.md` with the date, new owner, branch and scope, and preserve
   earlier work. This rule applies to claims listed below and in the task briefs.
 
-## State of `main`
+## Latest integration
 
-- T24 drawn-shape ordering (2026-11-15, Codex): Bring to the front / Push to the back reorder
-  shapes within their layer, preserving geometry and style. Selection follows the moved shape;
-  changed shape stacks invalidate stale selections, menus and drags across Undo/Redo and Undo AI.
-  Properties dialogs close on stack changes; no-op/invalid moves add no undo step. Ordering
-  across layers/object kinds remains open; this within-layer scope is Sheaf's choice, unmeasured.
-  Formatting, strict all-target Clippy and 3,199 parallel workspace tests pass (five ignored).
+**T127 Statistics on Rows range reader (2026-11-17, Windows):** each selected
+contributor's saved Begin/End range intersects its existing request span, keeping
+original row positions. Only row_statistics and its call change; each range is
+resolved once. Workbook13f.2 and the rowstats spec paragraph distinguish official
+range/missing contracts from explicit Sheaf per-column intersection policy, with
+no fresh Native2016 measurement. Empty rows retain existing all-missing outputs,
+including count/sum; T126 column-summary zeros remain a separate existing rule.
+All seven quantity switches, masks/filters, units/output order/history and the
+shared loader/T126 reader/other tools/model/IO/schema remain fixed. Incoming T128
+Multiple Peak Fit and peak-curve work is integrated and preserved byte-for-byte
+outside this authorized function/call boundary.
+Fmt, strict workspace/all-target Clippy, all4,469 workspace tests (eight ignored),
+inventory271 and eight Python tests pass on integrated T128 source with all933
+source/fixture/asset hashes frozen. Four Core regressions cover seven quantities,
+per-column ranges, request intersections, original row alignment, ragged/missing/
+masked/filtered inputs, empty/extreme ranges and reset. Two App regressions exercise
+actual range/reset/row-statistics menus, unchanged source and whole-project
+Undo/Redo. A fresh owned desktop row-statistics menu produces the independently
+expected original-row means/SD/units; full source metadata/data stay fixed, Undo
+restores the complete worksheet, and restored export pixels match exactly.
+The app/guard close successfully and no global input is used. The pre-interruption
+focused Core pass is historical; this combined full pass supplies current credit.
+Only this claim is released; other claims and decisions remain intact, without
+a product hold. The root checkout and all19 pending files remain untouched.
 
-- T02 Column Browser selection/block add (2026-11-15, Windows, feature `3208db0`):
-  Ctrl/Command and Shift selection, Shift+Up/Down and select-all feed individual Add or
-  one contiguous same-sheet block. Noncontiguous/mixed-book selections disable block add;
-  Remove deletes the whole lower block. Nine valid isolated Origin cases and five new UI
-  regressions cover eligibility, grouping, reference transfer and original-sheet navigation.
-  All 29 Go To tests pass; formatting, strict workspace all-target Clippy and 3,032 tests
-  pass (eight existing ignored), with Parallel Plot and Windows MCP privacy integrated.
-  Exclude, lower row-range editing and saved preferences remain (gui-look section 5).
+**T126 descriptive Statistics on Columns range reader (2026-11-17, Windows):**
+the existing T87 saved Begin/End range now intersects each selected Y's resolved
+request rows before unchanged descriptive calculations. Other analysis readers
+remain open. Only statistics_table and its call change; the shared loader,
+inferential/distribution/crosstab/ANOVA/fitting tools, model/IO/schema and UI
+dispatch remain fixed. Workbook13f.1 records accepted 2016 N3/mean30 and explicit
+Sheaf empty-intersection/request/X-column policies, with no fresh Native probe.
+Fmt, strict workspace/all-target Clippy, all 4,458 workspace tests (eight ignored),
+inventory272 and eight Python tests pass with all929 source/fixture/asset hashes
+frozen. Five Core regressions cover the accepted N3/mean30 fixture, per-column and
+explicit row/XBetween intersections, both empty directions, extreme persisted
+bounds and mask/filter/missing handling. Two App regressions exercise range,
+reset and Statistics menus plus complete-project Undo/Redo. A fresh owned desktop
+Statistics menu run saves N3/mean30/SD10/sum90; the entire source worksheet stays
+unchanged, Undo removes the report, and restored source-export pixels match
+exactly. The owned app and guard close successfully; no global input is used.
+An initial test-only API compile pilot is excluded; production scope stayed fixed.
+Only this claim is released; other claims and decisions remain intact, with no
+product hold. The root checkout and all19 pending files remain untouched.
 
-- T25 Windows endpoint acceptance (2026-11-15): inherited profile grants exposed token-file
-  read access to other local accounts. The owned runtime folder/lock now have protected DACLs;
-  token files are private from creation, and clients verify/refuse broad or foreign-owned
-  descriptors without permission changes. Only the selected runtime objects are changed.
-  Native app/proxy checks confirm loopback, token/HTTP refusal, no firewall prompt and clean
-  shutdown. Windows Authz denies two non-owner accounts while allowing the owner (effective-access
-  checks, without another interactive login). Feature `26e8e43`; five new Windows regressions,
-  eleven discovery tests, formatting, strict workspace all-target Clippy and 3,006 tests pass
-  (eight existing ignored) with Go To/hexbin integrated. ADR 0013 and mcp.md 11 record the limits.
+**T125 drawn-shape clipboard reference audit (2026-11-17, Windows):** new
+brief T125 and graphing17.8 record the official clicked-destination Paste contract,
+2018b stacking change and 2025 same-location shortcut. Implementation stays open:
+anchor/physical size/attachment/history/lifetime still need a tested contract and
+the production paste-point route must coordinate with active shape-resize geometry
+ownership. No Rust or enabled menu behavior changed; only the two disabled shape
+Cut/Copy locations move from B2 to T125 (total remains272). Copy Page/OLE/format
+copying and worksheet XY extraction remain distinct. Only this audit claim is
+released; the implementation is not claimed or marked done. All927 source/asset/
+fixture hashes match the existing fmt/strict/full4,451-test accepted source; the
+documentation inventory and whitespace checks pass. Other claims remain intact.
 
-- T02 Go To Column Browser (2026-11-15, Windows, feature `c941fb0`): Select Columns opens
-  a metadata table with project/book/sheet/folder scopes and an added-range list. Add/Remove,
-  OK/Cancel and Escape preserve the parent until navigation; typed edits and Reset discard the
-  browser choice. Eight isolated Origin probes establish qualified references, original-sheet
-  position mapping for other books, and the multiple-range last-column rule. Five UI regressions
-  and one folder-scope fixture cover it; all 24 Go To tests pass. Formatting, strict workspace/
-  all-target Clippy and 2974 workspace tests pass (eight ignored). Selection/block add is
-  covered by the later follow-up; Exclude, row-range editing and saved preferences remain.
+**T72 axis Styles context entries (2026-11-17, Windows):** Copy Format >
+Styles and Paste Format To > Styles call the existing AxisPart::Styles group.
+Only the two menu functions change; Core, clipboard wrapper/profile and Apply
+Formats remain fixed. Graphing26.11 records the existing colour/follow flags,
+tick/title fonts, thickness/direction/length whitelist as Sheaf policy under the
+official selective-copy contract, not new Native2016 per-choice parity. Scales,
+raw title, other axes/layers/data and geometry remain. Dimensions/legend groups
+stay deferred. Three new UI regressions, existing clipboard checks, fmt, strict
+workspace/all-target Clippy, full4,451 tests (eight ignored), inventory272 and
+eight Python tests pass with all927 source/fixture/asset hashes frozen. Partial
+group negative control uses different target styles. Fresh owned desktop axis
+context Copy Styles/restart/Paste Styles/Undo matches saved complete graphs;
+restored exports match exactly and clipboard hash/timestamp stay unchanged on
+paste/Undo. Verified client-only mouse messages/accessibility touch only owned
+apps; both apps/guards close0. Initial own test-constant pilot excluded. Only
+this claim is released; all other claims and newer decisions remain independent.
 
-- T21 thin-width dashes (2026-11-15, Windows): the shared stroke conversion uses
-  verified 0.5/1 pt visible-pattern samples, interpolating into the unchanged normal-width
-  ratios at 1.5 pt. Four regressions cover seven styles at two raster resolutions,
-  data/legend consistency, normal-width/continuity and SVG/EPS/EMF units. The two
-  reviewed goldens, shapes/ternary, change only dash arrays. Origin's rounded caps and
-  backend width rounding remain explicit limits (graphing 2.1). Feature `ebcf467`;
-  separate one-tag theme TEST isolation repair `3d2da51` fixes a reproduced parallel
-  fixture collision without product changes. Formatting, strict workspace all-target
-  Clippy and 2,968 tests pass (eight existing ignored); 20 parallel theme runs pass too.
 
-- T21 stock legend defaults (2026-11-15, Windows): new Line/Scatter/Line+Symbol/Column graphs
-  use the measured upper-left anchor (0.8223, -0.1044) of the layer and an opaque white
-  background. Twelve verified Origin exports include resize/content cases, reopening the
-  generated OPJ and a legend hiding the frame/curve beneath it. Automatic can be restored
-  in the existing position chooser and is kept in native/companion files; raw OPJ writes
-  the fixed rectangle. Other templates and saved corner/manual placements stay unchanged.
-  Feature `0051de5`; separate test-only Windows Recent Files path repair `b6e588c` changes
-  two fixture helpers, preserving exact assertions and product behavior. Formatting, strict
-  workspace all-target Clippy and 2,964 tests pass (eight existing ignored); five new
-  regressions and seven inspected SVG goldens pass. See graphing 2.4 and T21 for limits.
+**T66 Active Layer Only menu wire-up (2026-11-17, Windows):** View > Show >
+Active Layer Only and documented Ctrl+Alt+D call the existing Hide Other Layers
+engine for the current graph/active layer. The official hiding guide equates
+these routes. Graphing22.7 separates that documentation contract from unmeasured
+Native2016 edges and existing Sheaf derived-check/show-all/hidden-target/history
+policies; no dynamic follow-active behavior or new Native measurement is claimed.
+Other nine T66 items remain grey. Data Info/2019 tooltip, grid naming/2020 and
+master screen/output distinctions are recorded. Only menu dispatch/check plus
+read-only context data change; graph_view/grid each gain exactly one inert None
+initializer and no engine behavior changes. Three new UI regressions, fmt, strict
+workspace/all-target Clippy, all4,448 tests (eight ignored), inventory274 and eight
+Python tests pass with all926 source/fixture/asset hashes frozen. Fresh desktop
+View isolation/check/show-all/Undo matches saved whole graphs; restored export
+pixels match exactly. Owned app/guard close0. Initial missing-field compiler
+pilot is excluded; required literal scope was public before edits. Only this
+claim is released, preserving all other claims/decisions with no product hold.
 
-- Connect line across Missing Data (2026-11-15, Windows, branch `missing-lines`): the page Display
-  tab's switch (off by default, `PageStyle::connect_across_missing`) joins the points on either side of
-  rows with a missing value, as Origin 2016 draws it (measured, graphing 18.7b); values that cannot be
-  placed still break the line. Formatting, strict all-target Clippy and 2,741 workspace tests pass (8 ignored) on 9bf6240.
-- T25 owner Undo AI Changes (2026-11-15, Windows): Edit > Undo AI Changes, also in the
-  no-window File Undo/Redo block, undoes consecutive completed AI calls and stops before manual
-  work or the history limit. Editor/dialog guards are checked again on dispatch. It uses ordinary
-  Undo cleanup/saved-state tracking; Redo restores calls individually. Exports and assistant
-  connections stay in place. Formatting, strict workspace all-target Clippy and 2,740 workspace
-  tests pass (eight existing ignored), including four new real-proxy/UI regressions, on the
-  combined Find, window-switcher, X:Y ratio and axis-break-lines source. Feature `e490370`;
-  ADR 0013 and mcp.md 11.19 describe the contract. Windows endpoint acceptance is covered by the Windows follow-up above.
 
-- Lines across axis breaks (2026-11-15, Windows, branch `break-lines`): as Origin 2016 draws them
-  (measured, graphing 3.6), a segment joining points on both sides of an X or Y break is left out over
-  the band of the break's gap; the page Display tab's "Connect line across Axis Break" (off by default,
-  `PageStyle::connect_across_breaks`) draws it through (that case is unmeasured). Also measured: the
-  same tab's "Connect line across Missing Data" is off by default, which Sheaf already matches.
-  Formatting, strict all-target Clippy and 2736 workspace tests pass (8 ignored) on 1113ff9.
-- T02 Find/Replace selected range (2026-11-15, Windows, feature `a8ea895`): the checked
-  range option snapshots opening blocks, columns and rows for Numeric/String searches and
-  both replacement paths, including conditional missing values. Restricted hits retain the
-  saved scope; a successful unchecked search removes it. Eleven successful Origin GUI cases
-  and the final option restore, four UI regressions and one matching fixture cover it
-  (gui-look section 5, including the visible-selection difference). Formatting, strict
-  workspace/all-target Clippy and 2735 workspace tests pass (8 ignored), with T41,
-  X:Y ratio and T42 integrated.
+**T59 worksheet reusable RGB wells (2026-11-17, Windows):** worksheet toolbar
+text/fill choosers and Format Cells share the graph/editor profile pool. Add
+stores an opaque draft colour without editing formatting; a saved choice seeds
+the existing numeric or optional-colour draft, with existing OK/Apply, Cancel,
+captured range/stale/history/None/alpha semantics. GUI3/workbook13b/graphing7.12
+separate the documented reusable chooser contract from explicit Sheaf menu/profile
+policies; no fresh Native2016 measurement or COM retry. Only worksheet_color::show,
+cell_format::optional_color and the shared menu's dialog/submenu boundary change;
+store/serializer, Core/IO/grid/font defaults and other-owner source remain fixed.
+All five new regressions, existing graph/editor well tests, fmt, strict workspace
+all-target Clippy, full4,445 tests (eight ignored), inventory275 and eight Python
+tests pass with all925 source/fixture/asset files frozen. Fresh private-profile
+desktop worksheet text/fill Add, restart and Format Cells choice/Apply/Undo match
+a saved complete worksheet and exact restored image-export pixels. Preferences
+stay fixed on choose/Apply/Undo; both owned apps and guards close0. Initial test
+fixture pilots are excluded. Only this claim is released; all other claims and
+newer handoff decisions remain independent. No product hold.
 
-- T13 X:Y ratio (2026-11-15, Windows, branch `xy-ratio`): Size/Speed "Link Axis Length to
-  Scale with X:Y Ratio" (`Layer::xy_ratio`). Measured in Origin 2016 (graphing 18.7a): ticking it or
-  changing the ratio shrinks the frame's width or height to fit; afterwards the width stays and the
-  height follows the axis ranges, even past the page. Sheaf copies both; it compares spans in the
-  axes' own scale (log unmeasured) and ignores the link with axis breaks, for linked child layers and
-  in polar/ternary layers. Also measured: Speed Mode's worksheet limit is ticked at 3000 by default
-  (spec table said off; speed mode itself is still not done). Formatting, strict all-target Clippy and 2714 workspace tests pass (8 ignored) on 9200269.
-- T11 several axis breaks (2026-11-15, Windows, branch `axis-breaks`): an axis holds up to
-  seven breaks (`Axis::axis_breaks`; the former single `axis_break` still reads as one, keeping
-  its place). Measured in Origin 2016's Breaks tab and PNG exports (graphing 3.6): Auto Position
-  puts break k of n at k/(n+1); the automatic gap is about 1.75 % of the axis length; the mark is
-  two strokes rising to the right, centred on the segment ends, about 8 pt across the line; each
-  added row is the middle half of what the last break left. Decided without Origin's rule: Sheaf
-  keeps the axis tick step across breaks (Origin changed it on two of four data sets, no rule
-  found) and offers a step after each break; the Break Half Length unit is unmeasured (typing in
-  the scripted dialog did not take), so Sheaf shows one gap in percent of the axis. Formatting
-  and strict all-target Clippy pass and 2,666 workspace tests pass (seven ignored) on the pushed
-  main 61d568b, which also holds the MCP link admission repair 50b5ecb.
-- T25 busy greeting repair (2026-11-15, Windows): an over-limit TCP connection receives its
-  busy reason before closing, using a send-half-close and a bounded receive drain. This
-  avoids Winsock reset errors caused by unread hello data, while retaining connection limits
-  and bounded refusal time. The original regression failed on baseline timing attempt 4;
-  the fixed binary passed all 30 attempts plus a 32-refusal/silent-peer integration fixture.
-  Separate repair 50b5ecb; no resource/context/proxy or admission policy changes. Combined
-  formatting, strict all-target Clippy and 2662 workspace tests pass (seven existing ignored),
-  including the latest app-resource merge.
-- T02 Find/Replace (2026-11-15, Windows): one tabbed window, selected-display query seed,
-  Numeric initial mode with measured comparisons/relative tolerance/missing/sign flags,
-  String wildcards and reverse search. `!=` is strict, independently of tolerant equality.
-  Replacement remains one undo action; tabs have distinct accessibility roles from actions.
-  Origin 2016 GUI fixtures, four new UI tests and four matching fixtures cover these rules.
-  Feature e5e0b5a passes combined formatting, strict all-target Clippy and 2662 workspace
-  tests (seven existing ignored), with both native previews inspected.
-  Active-sheet data only; wider scopes, label rows, cell links and saved dialog history remain
-  (gui-look section 5).
-- T25 current app context (2026-11-15, Windows): attached `sheaf://app` reports the active
-  window/sheet, worksheet or graph selection, Data Reader pin and dialog/edit state, with one-based
-  indices and bounded metadata. It reads current UI state without values/editor text, document or
-  history changes; headless mode omits it. The existing resource-read wire operation is retained.
-  Formatting, strict workspace all-target Clippy and 2,653 tests pass (7 existing ignored),
-  including six new context/proxy/UI regressions. ADR 0013 amendment and mcp.md 11.18 document it.
 
-- T13 Inclusive fill mode (2026-11-15, Windows): finite runs fill and outline to their own
-  endpoint chords; missing rows separate polygons, and isolated points keep round stroke caps.
-  Three corrected Origin 2016 captures verify the sloping/missing/closed-polygon cases. Filled
-  styling/legends and native/companion saves retain the mode. Formatting, strict workspace
-  all-target Clippy and 2,616 tests pass (seven existing ignored), with four new regressions.
+**T58 shared text-editor Custom wells (2026-11-17, Windows):** six lines in
+the existing private Picker::show share the published graph colour pool. Add
+stores a preference without editing the raw-text draft/document; saved choices
+use the existing inline RGB selection/caret command and numeric-field seed.
+Apply/OK, Cancel, base fonts, legend references, scripts, no-op history and
+generation guards retain existing rules. Graphing7.12 marks the compact inline
+integration as Sheaf policy under the documented chooser/Text-tab contract;
+no fresh Native2016 measurement or COM retry is claimed. No pool/storage,
+rewrite/apply engine, toolbar/worksheet/Core/IO/schema or other-owner changes.
+All five new UI regressions, fmt, strict workspace/all-target Clippy, all4,440
+tests (eight ignored), inventory275 and eight Python tests pass on integrated
+T120-T124 source with all924 source/fixture/asset hashes frozen. Fresh private
+profile desktop Add/restart/actual text selection/saved choice/Apply/Undo match
+independent saved whole-graph expectations and exact restored export pixels;
+choosing/Apply/Undo do not rewrite preferences. Both owned apps and guards close0.
+Initial test setup and menu-name pilots are excluded; six production lines remain fixed.
+Only this claim is released; all other claims and newer handoff decisions remain.
 
-- T13 sidelines fill modes (2026-11-15, Windows): Sidelines only and Sidelines and Base
-  use the connecting stroke to the frame bottom, with no fill or internal missing-run sidelines.
-  Origin 2016 controls/exports confirm geometry and line legends; group/history and native/companion
-  saves retain the mode. Formatting, strict workspace all-target Clippy and 2,609 tests pass
-  (five existing ignored), including eight new regressions. Windows MCP portability fixes also
-  keep strict Clippy and three displayed-path fixtures compatible with canonical drive paths.
 
-- T27 Standard toolbar Print (2026-11-15): the button uses the existing File > Print command
-  and its active-window availability, with Origin's measured tooltip "Print the active window".
-  A UI regression checks menu/toolbar parity and dispatch without sending a job. Formatting,
-  strict all-target Clippy and 2,438 workspace tests pass (two ignored).
+**T128 Multiple Peak Fit (`multi-peak-fit`, 2026-11-17, Windows, scheduled Claude session):**
+Analysis > Peaks and Baseline > Multiple Peak Fit after Origin's `nlfitpeaks` (not measured, COM
+unavailable): Peak Function window (Gauss, Lorentz, Voigt), then Get Points on the graph's Data
+Reader (click to pin, double-click or Enter to pick; Remove Last), Fit runs the Peak Analyzer chain
+with the picked centres (new `calc::analyze_peaks_at`, `PeakChainSpec.centers`) and a constant y0,
+writes the usual result sheet and draws each fitted peak (blue/green/orange, new optional
+per-peak columns `PeakFitSpec.peak_curves`, off for the Peak Analyzer) under the fitted sum in the fit
+tools' red; one undo step. From
+a worksheet a line graph is made first. No `graph_view.rs` edits: the app turns `GraphUi.reader` on
+and reads `reader_point`. Left: Open NLFit, Use Peak Marker, the results table on the graph
+(analysis-tools.md 11.3). A desktop capture of a fitted project was inspected.
+Fmt, strict all-target Clippy, full workspace 4,463 passed / 0 failed / 8 ignored (after the
+per-peak curves follow-up), inventory 271. Next for B8: Batch Peak Analysis Using Theme (needs analysis themes, B11).
 
-- T27 native macOS graph print panel (2026-11-15): File > Print uses PDFKit with the saved
-  paper-sized vector PDF, no added margins/scaling/rotation. Construction checks on the main
-  thread cover Letter/A4 portrait/landscape and invalid input; standard tests never print.
-  Formatting, strict all-target Clippy and 2,437 workspace tests pass (two ignored). Opening/
-  cancelling the panel and physical output remain unverified; workbook printing is separate.
+**Scheduled Claude session of 2026-11-17 (T120-T124), decisions and next step:** B7 is complete
+(Conditional Formatting T120-T123, Pivot Table T124; inventory 283 -> 275). It reused worktree
+`.claude/worktrees/small-diffs` with a new build folder `target/wt-small-diffs` (every older build
+folder belonged to an active session; C: had 154 GB free), which is free for reuse now. Looked at and
+left on purpose: B6 corner Column Header / Row Header (they change the grid's fixed row-header width
+and header strip across frozen panes in `grid.rs`, next to active T59 work; do them with T59's owner
+or after it), B12 Arrange Icons (Sheaf always lays minimised windows out in a bottom strip, so the
+item would do nothing), B8 Probability/Q-Q Plot entries (wait for the `stats-origin` T14 work).
+Suggested next was B8 Multiple Peak Fit: done as T128 below. Pivot Table and the conditional rules should be
+measured against Origin 2016 when its COM registration works again (Pivot Table exists there).
 
-- T28 saved-state checkpoints (2026-11-15, macOS, no Origin): undo/redo back to the last saved
-  content clears the modified flag and recovery copy. Saved points survive history branches and
-  merged edits; recovered projects stay modified until saved. Pending recovery workers schedule
-  cleanup polling after a clean state. Latest masking synchronization is retained. Formatting,
-  strict all-target Clippy and 2,436 workspace tests pass (two ignored).
+**T124 Pivot Table (`pivot-table`, 2026-11-17, Windows, scheduled Claude session):** Worksheet >
+Pivot Table... after Origin's `wpivot` (in Origin 2016, but COM was unavailable, so not measured):
+one or more row sources, a column source, Count/Sum/Mean/Min/Max of a data column, Row Totals and
+Column Totals, the five row and five column sorts, Normalize (fraction/percent), Show Missing as
+0, and the column-label position; a new sheet `Pivot1` as one undo step. Core `pivot.rs`, window
+`dialogs/pivot.rs` (Combine/Others, extra values and the user-parameter position shown disabled).
+Choices in workbook-model.md 13n. With it package B7 is complete. Fmt, strict all-target Clippy,
+full workspace 4,435 passed / 0 failed / 8 ignored, inventory 275. Worth measuring against Origin
+2016 when COM works again.
 
-- T02 Go To picker/name lookup (2026-11-15, Windows): the flyout lists short names,
-  designations and long names, fills an unambiguous short-name/quoted-long-name reference,
-  and Reset clears only the column. Typed names ignore ASCII case; repeated long names
-  choose the first column. Escape closes the flyout before the dialog. Origin 2016 UI
-  probes, four new UI regressions and a parser fixture cover these rules. Formatting,
-  strict all-target Clippy and 2276 workspace tests pass (three existing ignored). The
-  project-wide Column Browser was added in `c941fb0`; Exclude, row-range editing and saved
-  preferences remain (gui-look section 5).
-- T13 Draw Line in Front/Behind (2026-11-15, Windows): the Line + Symbol choice controls
-  both plotted curves and legend samples, defaulting to Behind. Gap to Symbol disables the
-  radios and overrides the retained choice, as Origin 2016 controls/PNG exports confirm.
-  Native/companion saves preserve it; `.opj` explicitly warns. Formatting, strict all-target
-  workspace Clippy and 2,243 tests pass (three existing ignored), including five new regressions.
+**T123 Conditional Highlight (`cond-highlight`, 2026-11-17, Windows, scheduled Claude session):**
+the last grey item of Worksheet > Conditional Formatting. Conditions are Origin's `wcolor` codes
+0-8 (from the X-Function's TreeNode reference, which lists them in text where the help page only
+has a screenshot): equal/not equal, greater/less (or equal), between, text that contains, custom;
+Join None/And/Or; Origin's default colours. Custom is a Sheaf expression in `x` (the cell's number),
+checked before OK. Core `condformat/highlight.rs`. Not measured; left: Date/Time names and date
+entry, statistics values, whole-row extend, text values in custom conditions. B7 now holds only
+Pivot Table and Find in Project. Fmt, strict all-target Clippy, full workspace 4,428 passed / 0
+failed / 8 ignored, inventory 276.
 
-- CI build size (2026-11-15): dev/test debug information is disabled and the cache prefix
-  is reset to `debug0-v1-rust` after the hosted runner exhausted its disk during test linking.
-  The format/lint/test commands remain unchanged. Local formatting, strict all-target workspace
-  Clippy and all 2,226 tests pass with debug information disabled (three existing ignored).
+**T122 Conditional Format Manager (`cond-manager`, 2026-11-17, Windows, scheduled Claude session):**
+Worksheet > Conditional Formatting > Conditional Format Manager... lists the active sheet's formats
+(top rule first) with Name, Range and a short Rule text; double-click renames, Edit Rule reopens the
+rule's own window filled in and replaces the rule in place (no step when unchanged, nothing when the
+list changed meanwhile), Move Up/Down and Remove. Every change is one undo step at once (Sheaf's
+choice; Origin's OK/Cancel behaviour is unknown). New `dialogs/cond_manager.rs`, edit mode in
+`dialogs/cond_format.rs`. Left: editing a range, drag reorder. With T120-T122 only Conditional
+Highlight is still grey in that submenu: its condition list exists only as a screenshot in Origin's
+documentation, so it needs a newer Origin or a decision on the condition set. Fmt, strict all-target
+Clippy, full workspace 4,419 passed / 0 failed / 8 ignored, inventory 277.
 
-- T13 Symbol/Line interface (2026-11-14, Windows): Gap to Symbol and No Line Break for
-  Skipped Point(s) follow Origin 2016 horizontal, zigzag and three-point diagonal exports.
-  Circular clearance is independent of square/circle marker shape; the current fixed 30%
-  preference and unmeasured styles remain explicit in graphing 18. Shared scene/picking and
-  native/companion saves retain the behavior; `.opj` warns. Formatting, strict all-target
-  workspace Clippy and 2,226 tests pass (three existing ignored), including eight new regressions.
+**T121 Conditional Pareto and Conditional Outliers (`cond-outliers`, 2026-11-17, Windows, scheduled
+Claude session):** the two remaining documented rule windows of Worksheet > Conditional Formatting.
+Pareto counts every non-empty, unmasked cell of the whole range (numbers and text) and colours the
+Most/Least Frequent N Items or N% (Origin's cumulative-frequency wording); Outliers colours values
+outside IQR (Origin's box-chart quartiles) or SD fences of each column, Coef default 1.5. Core
+`condformat/rank.rs`. Not measured; tie order, per-column outliers and colours are Sheaf's own
+(gui-look.md "Conditional Pareto and Conditional Outliers (T121)"). Only Conditional Highlight (its
+condition list is not in the documentation text) and the Manager remain greyed in that submenu.
+Fmt, strict all-target Clippy, full workspace 4,416 passed / 0 failed / 8 ignored, inventory 278.
+No new desktop capture (the T120 capture covers the shared grid colouring path).
 
-- T34 worksheet frozen panes (2026-11-15, macOS, no Origin): View > Freeze/Unfreeze Panes (Ctrl+Shift+F),
-  a toggle from a cell, row or column selection (D4 freezes 3 rows and 3 columns, index up to 10); per sheet
-  `Worksheet.frozen`, saved in `.sheaf`, `.opj` warns. grid.rs draws frozen rows as extra head rows of the one
-  table and frozen columns as an overlay over empty placeholder columns (exact scroll sync, hit guard
-  `visible_part`); darker heads, 2 px divider, resizable frozen columns. Rules unmeasured (gui-look.md 3).
-- T42 Window Switcher (2026-11-15, macOS, no Origin): Ctrl+Tab / Ctrl+Shift+Tab (physical Control on macOS)
-  over the windows of the Project Explorer folder, hidden included, most recent first; graph thumbnails rendered
-  on open, workbook miniatures; release Ctrl activates, Esc cancels; Window > Window Switcher (gui-look.md).
-- T49 Parallel Plot and Parallel Index (2026-11-15, macOS, no Origin): Plot > Categorical > Parallel Plot / Parallel Index
-  (`-t parallel`, `-t parallel-index`, `--group`, MCP), one vertical axis per column with its own ticks and a
-  long-name-and-unit title, per-axis or shared range, one line per row breaking at missing cells, coloured by a numeric
-  column (hexbin's colour scale, now shared) or by group (legend), Plot Details Parallel tab (graphing.md 14.25). Parallel
-  Sets, curvature and axis reordering not done.
-- T51 Sunburst plot (2026-11-15, macOS, no Origin): Plot > Categorical > Sunburst Plot (`-t sunburst`, `--group`, `--sunburst-start/-hole/-gap/-labels/-order`, MCP),
-  the treemap hierarchy as concentric rings (`sheaf_calc::sunburst`), leaves coloured by value and categories by their leaves' mean on the shared
-  ramp with a colour scale, unfilled missing categories, radial labels hidden when they do not fit, Plot Details Pie Geometry tab (graphing.md 14.27).
-  Defaults are Sheaf's choices, unmeasured; no hover or Collapse/Expand drilling.
-- T50 Treemap (2026-11-15, macOS, no Origin): Plot > Categorical > Treemap (`-t treemap`, `--group`, `--treemap-layout/-order/-depth/-gap`, MCP),
-  nested rectangles by category columns sized by a value column; six layouts as pure functions in `sheaf_calc::treemap` (squarified,
-  squarified+, split, three ordered pivot treemaps) with the hierarchy and gap nesting in `treemap_tree`, Plot Details Layout tab
-  (order, depth, gap, per-level layout) (graphing.md 14.26). Defaults, colours and labels are Sheaf's choices, unmeasured; no hover or drill-down.
-- T45 hexbin plot (2026-11-15, macOS, no Origin): Plot > Contour/Heat Map > Hexbin (`-t hexbin`, `--hex-bins`, MCP), XY data
-  binned into pointy-top hexagons (`sheaf_calc::hexbin`, checked against matplotlib hexbin), coloured by count with the
-  colour mapped scatter ramp and a "Count" colour scale, Plot Details Bins tab (graphing.md 14.24). XYZ/matrix input and
-  Binned Scatter not done.
-- T44 ridgeline chart (2026-11-15, macOS, no Origin): Plot > Statistics > Ridgeline Chart (`-t ridgeline`, MCP), one
-  KDE ridge per Y column on baselines labelled with the column names, four display types, Origin's bandwidth rules
-  through the shared `sheaf_calc::kde` (grid refined to h/4 near data), quantile lines and rug (graphing.md 14.23).
-- T43 trendlines (2026-11-15, macOS, no Origin): per-plot `PlotDecor::trendlines` (Linear, Polynomial 2-10, Power, Log,
-  Exp, Moving Average 2-10), drawn with an equation/R2 label; plot menu Add/Edit/Remove Trendline, `plot --trendline`,
-  MCP `style.trendline`; `.opj` warns. Power/log/exp are least squares on transformed data, R2 in the fitted space,
-  trailing moving average: all unmeasured (graphing.md 18.11).
-- T41 rug plots (2026-11-15, macOS, no Origin): Axis dialog Rug tab with Origin's documented controls, strip
-  outside the frame with tick labels pushed out, Plot > Symbol > Scatter + Rug (`-t scatter-rug`, MCP); rug
-  Data choice is the plot's Y column; histograms mark raw observations; `.opj` warns (graphing.md 18.10).
-- T40 Graphical Summary (2026-11-15, macOS, no Origin): Statistics > Descriptive Statistics > Graphical Summary
-  (Origin 2026, Separate Graphs arrangement only): per variable/group descriptive statistics, mean (t), median
-  (exact binomial) and SD (chi-square) intervals, Anderson-Darling from the existing normality code; one graph per
-  variable-group (histogram + normal curve, interval plot, probability plot); `sheaf analyze graphsummary`, MCP.
-  Checked against scipy, not Origin (statistics.md 22).
-- T39 plot-only X sorting (2026-11-15, macOS, no Origin): Origin 2023 `layer.plotN.line.sortx` as a per-plot
-  `LineStyle::sort_x`; line, fill, gaps and No Line Break follow X order, the sheet is not sorted; Plot Details
-  Line tab check box, `sheaf plot --sort-x`, MCP `style.sort_x`; `.opj` warns (graphing.md 18.9, unmeasured).
-- T36 cell notes (2026-11-15, macOS, no Origin): cell menu Add/Edit/Delete Note (plain-text editor window), a
-  dark-red corner tab and a hover popup; per sheet `Worksheet.notes` (core `notes.rs`), kept through sort, row/column
-  edits, duplicate and append; `.sheaf` saves them, `.opj` warns. Unmeasured (gui-look.md "Cell notes (T36)").
-- T35 conditional formatting (2026-11-15, macOS, no Origin): Worksheet > Conditional Formatting (also on
-  the cell menu) > Highlight Min Max (row-/column-wise, Origin `wcolorbycr` default colours), Highlight Top
-  Bottom (Top/Bottom N items or N %), Remove Conditional Format; rules per sheet (`Worksheet.cond_formats`,
-  core `condformat.rs`), evaluated once per document revision, kept through duplicate/append/insert/delete.
-  T34 frozen panes (same day): View > Freeze/Unfreeze Panes (Ctrl+Shift+F). Both unmeasured (gui-look.md).
-- T37 violin plot (2026-11-15, macOS, no Origin): Plot > Statistics > Violin Plot / with Box / with Point /
-  with Quartile / with Stick / Half Violin and `sheaf plot -t violin` (also `violin-box`, `violin-point`,
-  `violin-quartile`, `violin-stick`, `half-violin`; MCP the same): one mirrored Gaussian kernel density
-  silhouette per Y column (Scott bandwidth from Origin's documented formulas, `sheaf_calc::kde`, checked
-  against scipy), marks inside per variant, masked rows left out, `.opj` save warns. Origin's defaults
-  are unmeasured; Split Violin, violin settings and the "Violin with Box" toolbar button are left (graphing.md 14.22).
-- T33 lollipop plot (2026-11-15, macOS, no Origin): Plot > Symbol > Lollipop Plot and `sheaf plot -t
-  lollipop` (two or more Y columns, X/Y exchanged, drop lines from each plot to the next at the same
-  row, the last back to the first); Plot Details Drop Lines "Drop To" (Axis / Next Data Plot) and "Y
-  Value: Plus-Minus" colour; `.opj` save warns. Origin's defaults are unmeasured (graphing.md 18.8).
-- T32 multi-page PDF (2026-11-15, macOS, no Origin): several graphs into one PDF, one page per
-  graph (Origin 2018b `expGraph` `multipage`). `sheaf_plot::render_multipage_pdf` (each page = that
-  graph's one-page PDF export with the same size/margin; sRGB page groups) and
-  `render_print_multipage_pdf` (Page Setup sheets); Export Graphs check box "Export as multi-page PDF
-  file"; `sheaf export`/`sheaf print` repeated `--graph` and `--all-graphs` (print to `lp`: one job per
-  graph); MCP `export_graph` `graphs`/`all_graphs`. Origin's label, file name and page sizing are
-  unmeasured (graphing.md 9.7, T32 brief).
-- Milestones 1-5 done (M2 waits on the owner's click-through; M5 lacks plot groups/legend frames).
-  Owner requests of 2026-11-11 done: parity audit, Origin-style workspace (ADR 0007, most steps),
-  `.opj` writer for workbooks and graphs, `.opj` as default save with a `.opj.sheaf` companion for
-  what the writer cannot store (ADR 0008). Now in milestone 6 (breadth) plus closing Origin
-  differences.
-- The owner's daily workflow (CH Instruments import, CSV, overlay plots, integration, fitting,
-  figures) works end to end.
-- T13 follow-ups (Windows, 2026-11-14): Data on Top of Axes (`0b9bd4e`), Skip Points
-  (`ef9ed77`), data-label White Out, Individual X/Y multipliers and label Frame/Margin are merged.
-  Point decorations share the measured Origin 2016 frequency. White Out rotates with text;
-  Box/Shadow frames enclose it in page-aligned boxes with configurable border, fill and margin.
-  Font metrics outside the measured Arial cases remain approximate. Multipliers transform the
-  drawing while errors, labels and calculations retain source units; reader/gadget positions
-  follow the curves. Formatting, strict all-target Clippy and 2,142 workspace tests passed
-  (three existing ignored), including seven new frame regressions and a separate autosave UI
-  source-fixture isolation fix. See the T13 Status.
-- Tests: 3155 passed (five ignored) on `graph-data-tools` on macOS on 2026-11-15 after merging main (T48 with T45, T49-T51); formatting and strict all-target Clippy passed. Before that: 2858 passed (five ignored) on `recent-files` on macOS on 2026-11-15 after merging main (T38 with T39-T44); formatting and strict all-target Clippy passed. Before that: 2588 passed (two ignored) on `mcp-attach` on macOS on 2026-11-15 after merging main (T25 phase 2 with saved-state undo checkpoints, masking, print panel); formatting and strict all-target Clippy passed. Before that: 2219 passed (one ignored) on `excel-io` on macOS on 2026-11-14 night after merging main (T30 Excel with T27 CLI print, T13 label frames); formatting and strict all-target Clippy passed; parity 48 done, 140 partial, 50 missing of 238 rows. Before that: 2119 passed (one ignored) on macOS after T27 CLI graph printing on 2026-11-14; formatting and strict all-target Clippy passed. Before that: 2115 passed (one ignored) on `autosave` after merging main (T08 cross-sheet, T25 plot/fit bridge) on macOS on 2026-11-14 night (T28); formatting and strict all-target Clippy passed; parity 48 done, 138 partial, 52 missing of 238 rows. Before that: 1955 passed (one ignored) on `main` on macOS on 2026-11-14 night after the T25 port (`analyze` over MCP reaches every CLI tool, prompts, `.opj` backup link fix); formatting and strict all-target Clippy passed. Before that: 1857 passed (two ignored) on `main` on Windows on 2026-11-14 evening after Envelope, Coherence, Decimation and Trace Interpolation (Signal Processing / Mathematics, analysis-tools 13.2-13.4 and 16); formatting and strict all-target Clippy (toolchain 1.99, two `needless_range_loop` fixes) passed; parity 48 done, 136 partial, 54 missing of 238 rows, P0 32 / 69 / 0. Before that: 1815 passed (one ignored) on `main` on macOS after the T13 look settings, cross tabulation, Dunnett, distribution fit, probability and Q-Q plots and the app icon (2026-11-14); formatting and strict all-target Clippy passed. Before that: 1718 on `main` with filtered plots, the FFT phase-boundary repair and latest FFT Filters. Previous Windows run: 1706 with FFT/IFFT and FFT Filters. Parity: 46 done, 135 partial, 54 missing of 235 rows; P0 32 / 69 / 0 (`python tools/parity-count.py`).
-- FFT/IFFT CI portability: phase unwrapping treats half-turn roundoff consistently across FFT backends; the original Origin fixtures remain unchanged (analysis-tools.md 15.1). The Linux-only failure is covered by an adjacent-representable-value regression.
-- CI repair (`4b048d1`): the repeated engineering-format failure (`1.0e-24` instead of `1e-24` with one significant digit) is fixed by parsing the decimal scaling power. Strict formatting expectations remain, with a regression across positive and negative decimal powers. The full macOS workspace at that commit passed 1576 tests (one ignored), formatting, and all-target Clippy. Pushes to `main` cancel older CI runs; use pull-request CI for verification while other sessions are pushing frequently.
+**T120 Conditional Heatmap (`cond-heatmap`, 2026-11-17, Windows, scheduled Claude session):**
+Worksheet > Conditional Formatting > Conditional Heatmap... after Origin's documented dialog (Auto
+Rescale or From/To with Find Min/Max, Linear/Log10, By Count/By Increment, First Level, Fill
+Background or Color Text, Contrast Color for Text, Limited or 3-Color Limited Mixing with Middle
+Position By Percentile/Percent/Value, Flip, Below/Above). `Rule::Heatmap` in core
+`condformat/heatmap.rs`: one set of levels over the whole range, each level a palette class (at most
+250); the palette now stops growing at its u16 limit instead of wrapping. Saved in `.sheaf` and the
+companion; `.opj` warns; XLSX writes the colours as a snapshot. Not measured (Origin 2016 has no
+conditional formatting): defaults, level bounds and colour mixing are Sheaf's own (gui-look.md
+"Conditional Heatmap (T120)"). Introducing Other Colors and Load Palette are shown disabled. Fmt,
+strict all-target Clippy, full workspace 4,406 passed / 0 failed / 8 ignored, inventory 280; a desktop
+capture of the built app on a heatmap project was inspected. Build folder `target/wt-small-diffs`
+was created new (every older build folder belonged to an active session; disk had 154 GB free).
+
+**T58 reusable Custom RGB wells (2026-11-17, Windows):** graph font/fill/line
+pickers share a private profile pool. Add to Custom stores a valid draft without
+editing the document; Cancel retains the preference. Choosing a well reuses
+captured request/history/stale guards, and context removal changes only the pool.
+FAQ130 documents 2016+ reusable wells; graphing7.12 explicitly separates later
+named-list features and records the64-entry/opaque/insertion-order/versioned
+bounded JSON/atomic/error-memory/next-start rules as Sheaf policies. Applied RGB
+keeps existing saves; unused wells remain profile-only. Worksheet/editor, named
+lists/OTH/PAL/project palettes, Core/renderer/IO and other owners are unchanged.
+Eleven new regressions, fmt, strict workspace/all-target Clippy, all4,391 tests
+(eight ignored), inventory281 and eight Python tests pass with all917 source,
+fixture and asset files frozen. Fresh private-profile desktop Add/Cancel/restart,
+font/fill/line reuse and Undo match independent saved whole-graph expectations;
+restored export pixels match exactly and preference hashes/timestamps stay fixed
+on choose/Undo. Three owned apps and guards close0. Earlier removal-menu failures
+are excluded; no Native COM retry or new Native measurement. Only this claim is
+released, with all other claims preserved and no product hold.
+
+
+**T72 clipboard restart persistence (2026-11-16, Windows):** a private profile
+snapshot restores typed graph/axis formats, including partial groups, at app
+startup. This follows the accepted Origin2016 restart observation in26.1; versioned
+JSON, a16MiB bound, atomic replacement, error fallback and last-writer/next-start
+policy are explicit Sheaf storage choices (26.10). No system clipboard or live
+watcher, Core/IO/project schema, menu/action or Apply Formats-body changes. Explicit
+startup paths keep tests memory-only or in owned temporary folders. Copy retains
+document history; storage failure keeps the current in-memory copy. Eight new
+storage/UI regressions and all13 old clipboard regressions pass. Fmt, strict
+workspace/all-target Clippy, all4,380 tests (eight ignored), inventory281 and eight
+Python tests pass with all915 source/fixture/asset hashes frozen. Fresh private
+Source Copy and restarted Graph Paste plus partial-axis startup/Apply/Undo were
+driven through owned accessibility controls; three apps and guards exit0 with no
+global input. Saved full graphs match independent expectations, restored export
+pixels match exactly, and clipboard hashes/write timestamps do not change on
+load/paste/Undo. Two helper menu-name pilots are excluded; no Rust fixes followed
+the passed gates. All own actors are terminal; only this claim is released.
+
+
+**T72 axis Scales context entries (2026-11-16, Windows):** Copy Format > Scales
+and Paste Format To > Scales call the existing typed axis-scale engine. Only two
+menu functions change; no core/schema/clipboard lifecycle/dialog/action hooks.
+The menu names and All effects were measured in Origin2016; the exact per-choice
+property list is explicit existing Sheaf policy, not new Native parity (26.9).
+Styles/Dimensions and other still-grey groups remain deferred. Three new UI
+regressions cover root/inset X/Y targets, partial copy/paste, preserved styles/
+other axes/layers/data/geometry, one Undo/Redo and no-op/stale requests. Fmt,
+strict workspace/all-target Clippy, all 4,372 tests (eight ignored), all
+13 existing format-clipboard regressions, inventory281/T72=23 and eight Python
+tests pass with all 913 source/fixture/asset files frozen. Fresh baseline/
+scaled/restored desktop and PNG/SVG exports were inspected; blue target styles
+remain and restoration matches every export pixel. .sheaf and OPJ companion
+round trips preserve the complete graph. All own local actors are terminal;
+only this claim is released, and every other session remains independent.
+
+
+**T59 vertical-alignment scope audit (2026-11-16):** current worksheet references
+establish no per-range mutation route; the 2023b Data Info/tooltip alignment feature
+belongs to a different target. GUI 3, workbook13 and T59 now make that distinction
+explicit. Earlier bounded Native2016 negative probes remain intact. Worksheet
+implementation is deferred pending a supported route; no new model/UI/export or
+Native parity claim is made. All 912 source/fixture/asset hashes match the latest
+verified fmt/strict all-target Clippy/full4,369-test source (eight ignored).
+Inventory283 and documentation whitespace checks pass. No builders or reference
+actors were started for this documentation audit. Only this claim is released;
+the worksheet-family claim and all other sessions remain independent.
+
+
+**T58 prime notation (2026-11-16, Windows):** the two exact closed prime escapes
+produce Unicode U+2032/U+2033 through existing styled glyph and script paths. The
+official reference/FAQ159 documents these forms with minimumOrigin2015SR0; no live
+Native2016 measurement is claimed. Native glyph geometry, combining placement and
+configurable extra offset remain unmeasured/unimplemented. The audit leaves modern
+special-default aliases deferred under graphing7.6. No font lookup, model, backend,
+IO, editor, toolbar or App code changes. Six parser/render regressions cover exact
+syntax, style restoration, literal/depth handling, scripts/rotation, vector/raster
+exports and real legend/title/tick contexts against Unicode controls. Fmt, strict
+workspace/all-target Clippy, all 4,369 tests (eight ignored), inventory283 and
+eight Python tests pass with all 912 source/fixture/asset files frozen. Fresh
+actual/Unicode/verbatim desktop captures were inspected: actual/Unicode PNG exports
+match all pixels, while verbatim differs. Raw notation survives .sheaf and OPJ
+companion round trips. All own local actors are terminal. Only this claim and its
+22:35-22:55 publication window are released; other claims remain.
+
+
+**T61 Hide Other Layers (2026-11-16, Windows):** the layer-icon command toggles
+whole-layer isolation and show-all, preserving individual plot/axis/display choices
+and linked geometry. The check mark is derived from visibility. Origin's published
+guide supports the basic toggle; hidden-target and derived-check edges are explicit
+Sheaf policies, not new Native2016 measurements. Single-layer/stale requests are no-ops.
+Three new UI regressions cover all targets, rendering/geometry, settings, Undo/Redo
+and no-op history. Fmt, strict workspace/all-target Clippy, all 4,363 tests (eight
+ignored), inventory283 and eight Python tests pass on integrated T118/T58 RGB/T60
+viewport source with all 911 source/fixture/asset hashes frozen. Fresh three-state
+desktop captures and PNG/SVG exports were inspected; restoration matches all export
+pixels. All own local builders/apps/helpers are terminal. Only this claim and its
+22:10-22:35 window are released by publication; other claims remain.
+
+
+**T60 Merge dialog width (2026-11-16, Windows):** the vertical viewport fills the dialog width,
+keeping longer option labels visible when source controls are narrow. Only ScrollArea sizing
+changes; published source selection, FolderScope, merge options/history/saves are retained.
+Before/after desktop captures were inspected; no new Native behavior is claimed. Fmt,
+strict workspace/all-target Clippy, all 4,360 tests (eight ignored), all 12 existing merge UI
+regressions, inventory283 and eight Python tests pass on the latest integrated source with
+frozen source/goldens and four test threads. Fresh owned accessibility captures and independent
+PNG export pass; all own builders/apps/helpers/guards are terminal. Foreground-refused and
+incomplete automation pilots are excluded. Only this claim is released; all other claims remain.
+
+T58 custom RGB object Fill/Line colours (`codex/t58-object-rgb`, 2026-11-16):
+existing rectangle/circle/legend-fill and drawn-object/straight-line targets offer validated
+0 to 255 fields, preview, Apply/Cancel and valid Enter. Captured target/revision/generation,
+selection, Undo, no-op and persistence rules are reused; 24 Classic presets and None remain.
+Five earlier fresh Origin 2016 controls establish rectangle fill/outline and straight-line RGB
+values with 20 matching assignment/getter values and exact EMF pens/brushes. The numeric menu,
+white draft seed for None and legend mapping remain Sheaf choices; no new live COM claim.
+Seven new regressions cover all eight target/property combinations and boundaries, rendered
+primitives, history, invalid/dismissed/stale requests, reseeding, Classic presets, SVG and
+native/companion saves. Fmt, strict workspace/all-target Clippy, all 4,360 workspace tests
+(eight ignored), all 37 related regressions, inventory283 and eight Python tests pass on
+current integrated main with frozen source/goldens. Fresh current seed/invalid/applied desktop
+captures were inspected; 10,108 exact green-fill pixels and 307 blue-on-white outline pixels
+confirm the applied colours. Early automation-setter pilots are excluded. All own actors
+closed; only this claim/window is released by publication. No model/backend/IO, font or
+worksheet picker changes. Auto, other lists/storage and broader T58 work remain open.
+
+**T60 merge folder sources (2026-11-16, Windows):** All in Active Folder and its Recursive
+variant select from the captured Explorer folder. Native controls establish membership and
+named depth-first traversal; retained direct creation order matches the fixture (graphing 15.7c). Existing All in Project/Specified order,
+manual ticks and core merge/history/save behavior remain. Folder-tree edits require reopening;
+empty/one-graph scopes create no history. Only two App constructor expressions pass folder
+context; no Core/model/renderer/IO/CLI/MCP or folder-mutation changes. Fmt, strict workspace/
+all-target Clippy, all 4,345 tests (eight ignored), all seven new and five existing merge UI tests,
+inventory and eight Python tests pass on integrated public Zoom/Wind Rose/Scatter Matrix/visibility source, with
+frozen source/goldens and four test threads. An earlier MCP connection reset passed both exact
+target and full retry without MCP edits. Fresh direct/recursive lists, merged view and independent
+five-panel PNG were inspected; all owned Native/App/helper/guard/build actors are terminal.
+Only this claim is released by publication; other merge filters, labels and preview stay open.
+
+
+**T61 reversible Hide Layer (2026-11-16, Windows):** the checked layer-icon entry
+hides curves, axes and owned objects without changing individual plot visibility or
+axis/display settings; toggling it back restores the drawing. Linked geometry stays
+fixed, hidden frames and points cannot be picked, and new layers start visible.
+Five accepted private Origin2016 exports/readbacks establish hide/show behavior;
+both native restore images match the original pixels (graphing21.13). The native
+OPJ visibility bit remains unmeasured: saves warn, and the companion retains it.
+Seven new model/render/UI/save regressions pass. Fmt, strict workspace/all-target
+Clippy, all 4,336 tests (eight ignored), inventory290 and eight Python tests pass
+on integrated T112/T113/T114 with all900 source/fixture/asset hashes frozen. Fresh
+three-state desktop captures and PNG/SVG exports were inspected; own Native/app/
+helper/build actors are closed. Only this claim and fixed18:10-18:25 window are
+released; remaining T61 controls and all other claims stay open.
+
+**T114 Scatter Matrix (`scatter-matrix`, macOS, no Origin, graphing 35):** Plot > Statistics > Scatter Matrix
+after Origin's documented `plot_matrix`: 2 to 8 numeric columns as an n x n grid of layers (column c on X, row r on
+Y), names or histograms on the diagonal, Square/Upper/Lower Triangular and Gap in an options window (ellipse, fit,
+listwise shown disabled). Every cell keeps its variables' automatic ranges (at most five steps) as fixed limits; tick
+labels only on the outer cells. `Project::plot_scatter_matrix`, CLI `--matrix-*`, MCP `matrix_*`. Unmeasured layout
+choices are listed in the spec; leftovers in the T114 brief.
+
+**T60 Display border measurements (2026-11-16, Windows):** accepted Origin 2016 red
+outline/fill controls use an expanded layer-relative rectangle, independent of the plot-area
+Background Color. On the measured standard Origin-template Line graph, four margins predict
+both 800 x 612 exports' exact inclusive bounds (53, 27) to (756, 577). Graphing 15.7d records
+the fixture, samples, readbacks, accepted evidence and excluded failed/interrupted runs.
+Current background/frame-border fields cannot represent these controls; separate geometry,
+fill/outline storage, rendering and persistence are prerequisites. Both controls stay disabled;
+no Rust, model, renderer, IO or enabled inventory changes. Fmt, strict workspace/all-target
+Clippy, all 4,307 tests (eight ignored), inventory293 and eight Python tests pass on integrated
+public T58/T59 source with frozen source/goldens and four test threads. Accepted Native
+exports were inspected; all own builders, instances, helpers and guards are terminal. Only
+this measurement claim is released; remaining T60 controls and other claims stay open.
+
+T58 Classic object Fill/Line colours (`codex/t58-object-classic-colors`, 2026-11-16):
+existing rectangle/circle/legend-fill and drawn-object/straight-line targets offer all 24
+Classic colours through the basic eight plus More Classic colors. Fresh private Origin 2016
+rectangle/line getters and 24 EMF pen/brush controls confirm the RGB values; menu grouping and
+legend mapping remain Sheaf choices. Five new UI regressions cover every colour and supported
+target, rendered primitives, one-step Undo, unchanged/dismissed/stale requests, SVG and native/
+companion saves. Fmt, strict workspace/all-target Clippy, all 4,307 workspace tests (eight ignored) on the integrated worksheet label-size
+source, all 23 related palette/object tests, inventory293 and eight Python tests pass with frozen source/
+goldens. Current submenu and Royal-fill/Orange-outline desktop captures were inspected; all
+own app/reference/helper actors closed. Only the existing object-menu hook and a private helper
+change production code; the basic palette contract and model/renderer/IO stay intact. Only this
+claim/window is released by publication; custom object RGB, other lists/storage and broader T58
+work remain open.
+
+**T59 worksheet label-size defaults (2026-11-16, Windows):** Format > Worksheet/F4
+now offers independent Long Name, Units and Comments point sizes for existing/future columns.
+Sparse fields resolve below manual label ranges; Data fonts remain independent. Switching
+categories retains drafts, Apply/OK writes all changed categories in one Undo, Cancel/Escape
+discard unapplied changes, and stale requests close. Project/OPJ companions and effective Excel
+label styles retain sizes; omitted labels warn without manufacturing styled data blanks.
+Five Native2016 cases establish category sizes/new columns and specific-over-bulk priority in
+both orders. Label family/manual-priority and native draft semantics remain unmeasured;
+retained manual-label precedence and category drafts are documented Sheaf policies. Bulk,
+Standard/header/formula/parameter defaults and label family controls stay disabled. Existing
+derived geometry and T27 empty-label omission policy remain. Fmt, strict workspace/all-target
+Clippy, all 4,302 tests (eight ignored), all17 category-font regressions including six new,
+inventory293, eight Python tooling tests and frozen source/goldens pass. Fresh desktop and
+independent openpyxl/SVG reviews were inspected; all owned actors are terminal. Only this
+claim and its fixed16:15-16:40 window are released; other claims remain.
+
+T58 empty font-family syntax (`codex/t58-font-aliases`, 2026-11-16): `\f:(...)` stays
+literal instead of silently dropping its wrapper. The accepted older N6 record and 21 fresh
+Origin 2016 controls establish literal text, Courier/Times inheritance and restoration.
+Default/short names that matched ordinary fallback do not add unmeasured alias mappings;
+modern special defaults remain separate. Three regressions cover parsing, styles/width and
+SVG/EPS/EMF/raster output. Fmt, strict workspace/all-target Clippy, all 4,296 tests (eight
+ignored), all 11 font regressions, inventory 293 and eight Python tests pass with frozen
+source/goldens and four test threads. Native and current-CLI PNG/SVG outputs were inspected.
+Only the parser guard and tests change; no font resolver, model, editor or backend changes.
+Own claim/window released by this push; broader T58 work remains partial.
+
+**T58 custom RGB graph-font toolbar colours (2026-11-16, Windows):** Font Color >
+Custom RGB... provides 0 to 255 fields, a preview, Apply/Cancel and valid Enter for selected
+labels/titles/legends. The existing captured requests preserve target/revision/generation,
+no-op/history and save rules; raw text/styles and inline-colour precedence remain intact.
+Worksheet custom colours and graph Fill/Line retain their own controls. Fresh private Origin
+RGB/black/white property controls and 2,198 exact 17/131/213 pixels are recorded in graphing7.4;
+the malformed first pilot is excluded, and no label-position/picker-geometry parity is claimed.
+Seven new UI regressions cover all four targets/rendered RGB, boundaries, invalid input,
+Enter/Cancel, reseeding/no-op, stale requests, styles/SVG/native-companion saves and inline
+precedence. Fmt, strict workspace/all-target Clippy, all 4,274 workspace tests (eight ignored),
+all 127 related formatting UI/helper/preview tests, inventory299 and eight Python tests pass
+on integrated T108 source, with frozen source/goldens. Fresh seeded RGB/invalid256/menu-close
+captures were inspected from the tested executable; all own Native/App/helper actors closed.
+Only own claim/window released. Other colour lists, Auto, palette storage, special escape aliases
+and further native dialog measurements remain open. No editor, model, renderer, IO or App request
+production changes.
+
+**T58 paired-script editor insertion (2026-11-16, Windows):** Paired scripts opens
+lower/upper fields in the shared label/title/legend editor and inserts the existing measured
+paired-column syntax. Raw selection seeds the lower branch; literal commas, Unicode, other
+styles/fonts and outside text are preserved. Unsafe fragments and legend sample/row-spanning
+selections remain unchanged. Insert stays a draft, returns typing focus after the column, and
+uses existing preview/Apply/OK/Cancel/history/save paths. The earlier native renderer controls
+are retained (graphing 7.10); this two-field UI and seeding/caret rules are explicitly Sheaf's.
+Six UI and four helper regressions cover actual shared-column geometry, syntax, styles, stale
+projects, label saves and title/legend native/companion roundtrips. Fmt, strict workspace/all-target
+Clippy, all 4,262 workspace tests (eight ignored), all 120 related formatting UI/helper/preview
+tests, inventory304 and eight Python tests pass on integrated T107 source with frozen source/
+goldens. Fresh script fields and draft glyph preview were inspected from the tested executable.
+Only own claim/window released; native whole-object Bold/Italic differences, special escape
+aliases, further native dialog measurements and other palette/storage gaps remain. No renderer,
+model, IO, font-family/palette or toolbar production changes.
+
+**T58 inline font-family picker (2026-11-16, Windows):** Text font searches installed
+families in the shared label/title/legend editor, applying the existing measured full-name
+escape to a selection or empty caret group. It replaces only family wrappers in that range,
+keeps other styles/colours/literal blocks and base fonts, and restores selection/typing focus.
+Existing draft, automatic text, Apply/OK/Cancel, history, preview and project/companion paths
+are reused. The accepted Origin family EMF controls are retained (graphing 7.6); the searchable
+picker layout/replacement policy is explicitly Sheaf's. Six UI and four helper regressions cover
+Unicode/scripts, idempotence, references, actual rendered families, Symbol mapping, unsafe
+fragments, stale generation and persistence. Fmt, strict workspace/all-target Clippy, all 4,248
+workspace tests (eight ignored), all 110 related formatting UI/helper/preview tests, inventory306
+and eight Python tests pass with frozen source/goldens. Inspected fresh font-search/Times draft
+captures match the tested executable. Only own claim/window released; combined-script editor
+insertion and other special escape/palette gaps stay open. No toolbar, palette, renderer, model
+or IO production changes.
+
+**T58 Classic graph-font toolbar palette (2026-11-16, Windows):** selected labels, legends
+and X/Y titles now offer all 24 measured Classic font colours. More Classic colors reuses the
+existing worksheet presets and captured requests; the worksheet custom RGB and graph object
+Fill/Line controls remain separate. The accepted Origin graph palette pixels agree with the
+independent worksheet and EMF controls (graphing 7.4); a fresh pilot refused a foreign instance
+before COM and is excluded as mutation evidence. Five new UI regressions cover every colour on
+all four text targets/rendered RGB, entire-project scope/one-step Undo, stale/no-op requests,
+styles, SVG and project/companion roundtrips. Fmt, strict workspace/all-target Clippy, all 4,238
+workspace tests (eight ignored), all 100 related formatting UI/helper/preview tests, inventory306
+and eight Python tooling tests pass on combined T104/T105/T106/T60 source. Frozen source/goldens
+and inspected fresh desktop submenu/Royal captures pass. Only own claim/window released; the
+remaining T58 editor insertion controls and other palette lists/storage stay open.
+
+T60 Layer Management background colour (`codex/t60-layer-display`, 2026-11-16): Display >
+Color > Background Color now applies None, basic presets or opaque RGB to selected layers.
+Origin 2016 two-layer Apply/Cancel/OK/mixed/None controls and exact readbacks are recorded in
+graphing 15.7d. Apply changes the preview; OK commits one Undo step; Cancel/Escape discard it.
+Mixed selections, unchanged values, preview Undo and stale source edits are handled without
+losing other layer settings. Existing rendering/native saves and `.opj` companions retain the
+colour; bare `.opj` keeps its existing loss warning. No model or renderer changes. Remaining
+Display, Add and Axes controls remain disabled. Fmt, strict workspace/all-target Clippy, all
+4,229 tests (eight ignored), six new regressions, all 17 Layer Management tests, inventory 308
+and eight Python tests pass with frozen source/goldens and four test threads. The real desktop
+Display/RGB preview and independent PNG export were inspected. Only this claim/window is released.
+
+T58 full named Classic editor palette (`codex/t58-classic-editor-colors`, 2026-11-16):
+Text color > More Classic colors adds the remaining 16 names to the shared label/title/legend
+editor, completing all 24 measured Classic index/RGB choices (graphing 7.2/7.8). The compact
+submenu grouping is Sheaf policy. Existing selection/caret, Unicode/scripts, base fonts,
+references, automatic text, draft/Apply/OK/Cancel, Undo and project/companion rules are retained;
+named choices seed the existing custom RGB fields. The private palette and own tests are the
+only Rust changes. Fmt, strict workspace/all-target Clippy, all 4,221 workspace tests (eight
+ignored), all 95 related formatting UI/helper/preview tests, inventory 309 and eight Python
+tooling tests pass on combined T61/T103 source. Frozen source/goldens and freshly built,
+inspected complete submenu/Royal RGB0/0/160 desktop captures pass; all owned apps exit0.
+Own claim/window released by this push. T58 remains partial for other editor insertion
+controls, special escape aliases and native palette storage.
+
+T61 stock multi-Y legends (`codex/multi-y-template-legends`, 2026-11-16): all four templates
+use Origin-measured top-left anchors above their frames, Arial 22 pt (YY-YY: 20 pt), and no
+frame/background. Placement aligns visible legend bounds, keeping long labels growing right
+and entries clear of the axes. Empty and populated template paths agree; the Legend editor,
+Undo, `.sheaf` and `.opj` companions retain the anchor. Bare `.opj` writes a fixed position with
+a loss warning. Graphing 21.12 records 24 native controls/readbacks and remaining spacing and
+extra-column membership limits. Fmt, strict workspace/all-target Clippy, all 4,214 tests (eight
+ignored), seven focused regressions, four SVG goldens, inventory 310 and eight Python tests pass.
+Four fresh CLI PNGs were inspected with frozen source/golden hashes and four test threads.
+Only this claim is released; the fixed push window expired at 11:15 CST. T61 remains partial.
+
+T96 wavelets (B8 slice, branch `wavelets`, analysis-tools.md 19, Origin 2016 measured): Analysis > Signal Processing >
+Wavelet > Decompose, Reconstruction, Denoise, Smooth (Origin's 21 wavelets and two boundary modes; dwt/idwt exact) and
+Continuous Wavelet (Morlet, DGauss, MexHat; CWTResults sheet). Open rules: the sqtwolog threshold is a fit to measured
+brackets, Smooth is exact only for periodic power-of-two lengths, denoise boundary samples can differ (analysis-tools 19.5).
+
+T59 worksheet Classic presets (`codex/t59-classic-colors`, 2026-11-16): More Classic colors
+adds 16 named choices to the worksheet Font Color and Fill Color menus, completing all 24
+Classic RGB colours. Both native palettes and selected-cell Dark Yellow/Royal/Dark Cyan/None
+effects were measured in Origin 2016 (GUI 3); the compact submenu grouping is Sheaf policy.
+Existing captured requests preserve one-step Undo, effective no-ops, stale-target protection,
+compact whole columns, independent labels and project/companion persistence. Both menu levels
+close after choosing a colour; Custom RGB remains available and graph lists retain their scope.
+Fmt, strict workspace/all-target Clippy, all 4,157 workspace tests (eight ignored), all 52 related
+UI regressions, inventory 327 and eight Python tests pass on the combined T97 source, with frozen
+source/goldens and inspected desktop submenus from the tested executable. Own claim/window
+released by this push; T59 remains partial for worksheet category defaults, vertical alignment,
+sticky heights, Excel formats, other colour lists and palette storage.
+
+T59 worksheet custom RGB colours (`codex/t59-custom-colors`, 2026-11-16): worksheet
+Font Color and Fill Color > Custom... accept opaque RGB bytes, preview a swatch and commit
+on OK/Enter; Cancel/Escape discard the draft. Native Colors/Custom and selected-cell effects
+were measured in Origin 2016 (GUI 3). Starting from the current manual colour is Sheaf policy.
+Existing captured range/revision/generation guards, no-op checks and one-step Undo preserve
+independent data/label styles and compact whole columns; `.sheaf` and `.opj` companion reopen
+retain both colours. Fmt, strict workspace/all-target Clippy, all 4,146 workspace tests (eight
+ignored), all 47 related UI regressions, inventory 330 and eight Python tooling tests pass,
+with unchanged source/goldens and inspected compact choosers from the tested executable.
+Own claim/window released by this push. T59 remains partial: worksheet category defaults,
+vertical alignment, sticky heights, Excel formats and full Classic/palette storage remain open.
+
+T91 (B8 slice, branch `fit-surface-more`, fitting.md 16-18, analysis-tools.md 18, Origin 2016 measured): Analysis >
+Fitting > Simulate Surface (22 surface functions, Origin's defaults and noise rule), Nonlinear Implicit Curve Fit
+(circle/ellipse by orthogonal distance, matches Origin's geometric fit), Compare Datasets (report unmeasured: pooled-fit
+F-test is Sheaf's own), Mathematics > XYZ Surface Area (Delaunay area as Origin's xyzarea to 1e-12).
+
+T59 worksheet dialog/menu audit (`codex/t59-worksheet-dialog`, 2026-11-16): measured Origin
+2016 Set Data Style > More... now opens the existing selected-range Format Cells window with
+Apply/Cancel/Undo. The fictitious Default placeholder is replaced by the actual disabled Rich
+Text, Wrap Text and Float choices (future B5 text controls). Worksheet Properties/F4 has separate
+category defaults; its nine Apply To targets and visible dialog defaults are recorded in GUI 3,
+and F4 remains grey pending the proper model. Fmt, strict workspace/all-target Clippy, all 4,051
+workspace tests (8 ignored), all 40 related UI regressions and the 338-item inventory pass on
+current fonts/paired-script/T90 source, with unchanged source/goldens and freshly rebuilt,
+inspected submenu/More desktop captures. Only own claim/window released; T59 remains partial.
+
+T58 paired sub/superscript columns: `\=(sub,sup)` now uses Origin-measured shared left
+columns and maximum branch advance, with nested style/font/colour/Greek restoration,
+60% script size and 49% up / 35% down baselines (graphing 7.10). Twenty native controls
+and four size checks, ten regressions, SVG/stroke PNG goldens and actual legend/tick/
+rotated-title layout cover the shared export path. Editor insertion remains separate.
+Formatting, strict workspace/all-target Clippy and 4,047 tests pass (eight existing ignored),
+with four test threads and frozen source/golden hashes. Inventory 340 and eight Python
+tooling tests pass. No editor, model, IO or general backend changes in this slice.
+
+T83 Origin measurements (2026-11-16, Claude Windows, docs only, graphing 14.29): Origin 2016's Interval Plot
+uses the same Student-t 95 % interval as Sheaf but a two-entry legend and the Y title "Range"; its Pareto
+(raw data) puts the cumulative points at the bar centres, labels them, and scales the count axis to 1.1 x
+the total so it lines up with a 0..110 % axis titled "Cumulative Frequency". Differences listed in the T83
+Status for a code slice. No build again this run: every build folder had been used within four hours and
+25 GB were free, too little for another full one.
+
+T58 inline font families: full-name font escapes now reach per-run measurement, glyphs
+and decoration metrics, with nested restoration, scripts, Greek and rotation retained.
+Graphing 7.6 records the native selected-face controls and name/fallback limits; eight
+regressions and SVG/stroke PNG goldens cover standard-family and shared export behaviour.
+Combined scripts and special aliases remain open; editor and Format-toolbar claims remain
+with their owners.
+Formatting, strict workspace all-target Clippy and 4,037 combined tests pass (eight existing ignored).
+The 340-item inventory and eight Python tooling tests pass; all workspace tests ran
+with four test threads, retaining every test and assertion.
+
+T81 (B8 slice, branch `stats-anova3`, statistics.md 24-26, Origin 2016 measured): Statistics > Descriptive
+Statistics > Partial Correlation Coefficient (Origin's pcorrcoef), ANOVA > Three-Way ANOVA (type III, means comparisons,
+Levene, power) and One-Way / Two-Way Repeated Measures ANOVA (Mauchly, Greenhouse-Geisser, Huynh-Feldt), with
+`sheaf analyze partial-corr|anova3|rmanova`. Three-way refuses more than 30 levels per factor. fmt, strict Clippy, full tests pass.
+
+T59 worksheet controls (`codex/t59-worksheet-controls`, 2026-11-16): Underline and the basic eight
+fill colours plus None now format selected worksheet cells, label cells and compact whole-column
+ranges. Contextual Ctrl+B/I/U keeps text editors, dialogs and graph shortcuts independent; each
+press or effective palette change is one Undo step, and stale requests/no-ops are rejected.
+Origin 2016 U/shortcut/fill and label-versus-column behaviour was measured on synthetic data.
+Fmt, strict workspace/all-target Clippy, all 3,971 workspace tests (8 ignored), all 26 related
+toolbar regressions and the 348-item inventory pass, with unchanged source/goldens and an
+inspected isolated desktop capture. Only newer claim metadata was merged after validation;
+the exact tested program is unchanged. Own claim/integration slot released; T59 remains partial.
+
+T59 worksheet Format-toolbar adapter (`codex/t59-format-toolbar`, 2026-11-16): Font, Size,
+Bold/Italic and the basic eight text colours now target selected cells, rows, columns and label
+cells. Installed faces and point-to-pixel conversion drive derived grid/print row geometry,
+including filtered views and frozen panes. Enter commits sizes before the editor loses focus
+for worksheet and graph targets. Mixed summaries, stale-selection/revision guards and no-op
+checks preserve data and one-step Undo; whole-column styles remain compact and survive native
+and companion saves. Origin 2016 measurements are in GUI 3: Arial 9 pt, per-cell styles/colour,
+mixed-size blank field, first-cell mixed Bold state and row growth. Sheaf can shrink derived
+heights; Origin retains enlarged heights. Worksheet-wide scope, Set Data Style, toolbar
+underline/fill/shortcuts, persistent heights and remaining measurements stay open. Empty label
+rows retain the existing print omission policy (T27). Validation: fmt, strict workspace/all-target
+Clippy, full 3,934 passed / 0 failed / 8 ignored, all 17 toolbar regressions, inventory 368, frozen
+source/goldens and an inspected isolated desktop capture. Source scope and integration window
+released by this push; the task remains partial.
+
+T82 (`line-series`, B4 slice): Plot > Line + Symbol > Line Series as Origin 2016's (one plot, k-point
+segment connection, rows never joined, column-name ticks; data in a LineSeries sheet; graphing 18.15).
+
+T79 (`column-scatter`, B4 slice): Plot > Symbol > Column Scatter as Origin 2016's (columns at 1, 2, ...,
+diamonds size 8, jitter within +-0.15, column-name ticks, Y title Range; graphing 18.14).
+
+T62 Origin measurements (2026-11-16, Claude Windows, docs only, graphing 13.16-13.17): Origin 2016's
+Stacked Histograms put the first column at the bottom, give each panel its own bins and X scale and draw
+every panel in the same red hatch on a portrait page with 5 % gaps; its Waterfall Y/Z Color Mapping colour
+from red (low) to blue (high), the reverse of Sheaf, on Origin's oblique waterfall. The differences are listed
+in the spec and the T62 Status for a code slice. No build this run: the disk had 836 MB free, so the idle
+build folder `target/wf-autosave` was deleted (23 GB free after) and no new one was made.
+
+T72 Copy Format / Paste Format (B2 slice 1, branch `copy-format`, graphing 26, Origin 2016 measured): Edit,
+page and axis menus copy a graph or axis format (All, All Style Formats, Colors, Fonts, Background, Dimensions,
+Scales; axis All) and paste it as one "Apply Theme" undo step; Edit > Paste Format... opens Apply Formats (its
+graph-clipboard grid is Sheaf's reading, unmeasured). Unmeasured choices stay grey; the clipboard is in-app only.
+
+T78 recent lists (`recent-lists`, macOS, no Origin): Most Recently Used submenus at the end of the Plot,
+Worksheet, Analysis and Statistics menus (up to 10 menu-bar commands each, newest first, re-resolved against the
+current window when chosen) and Recent Exports (files written by graph, ASCII and Excel exports; choosing one reopens
+that export dialog on its window and folder). Both persist in `recent.json` (T38). New `app/mru.rs`, spec
+`recent-lists.md`; Origin's theme entries and re-run semantics are unmeasured (B10 done).
+
+T77 New Graph and projects without data (`new-graph-nodata`, macOS, no Origin): File > New > Graph and the
+Standard toolbar's New Graph add an empty graph from the default template (one undo step); File > Save Project
+without Data... writes a copy with every value, mask, note, format, filter and fit mark removed (structure,
+formulas and graphs kept), never over the open project's own file; Duplicate Project without Data offers to save,
+then opens that copy as an untitled project (as Origin's later Clone Project). New `core/without_data.rs`.
+Origin 2016's behaviour of the two items is undocumented; unmeasured choices in graphing 25 and project-file-format.
+
+T83 interval plot and Pareto (`interval-pareto`, macOS, no Origin; renumbered from T82, which `line-series` also took): Plot > Statistics > Interval Plot (mean of each Y
+column with a t-CI/SD/SE error bar; `sheaf plot -t interval-plot [--interval-error ci|sd|se]`) and Pareto (counts of one
+column, descending, with a cumulative-percent line on a 0-100 right axis; `-t pareto -y COL`). New `Plot.stat`
+(`StatPlot`), `Project::plot_interval`/`plot_pareto`. Origin's dialogs, binned Pareto and measured defaults are
+leftovers (graphing 14.29, unmeasured).
+
+T76 grouped indexed plots (`grouped-indexed`, macOS, no Origin; renumbered from T75): Plot > Column/Bar/Pie >
+Grouped Columns (indexed data) and Plot > Statistics > Grouped Box Charts split one data column by one or two
+group columns (selection: group columns + one Y column; `sheaf plot -t grouped-columns|grouped-box --group G1[,G2]`).
+Sorted categories on X, one plot per subgroup level (legend), mean bars with optional SD/SE (Plot Details Error Bar
+tab, `--group-error`), dodged boxes with the existing box statistics. New `core/indexed.rs`, `Plot.indexed`.
+Origin's dialog, statistic choices, table tick labels and >2 groups are leftovers (graphing 14.28, unmeasured).
+
+T75 (`scatter-central`, B4 slice 3): Plot > Symbol > Scatter Central as Origin 2016's (both axes at
+-50 %, boxed frame, titles at the axis ends); `Axis::offset_pct` now works for X (graphing 18.13).
+
+T73 (`change-xy`, B3 slice 3): plot right-click Change X, Change Y and Ungroup as measured in Origin
+2016 (column lists, greying, no rescale, colours kept on Ungroup; graphing 15.7d).
+
+T58 Format-bar remainder (`format-bar-rest`, macOS, no Origin): Underline, Superscript, Subscript and Greek
+toggle one whole-text markup group on a selected free label or explicit X/Y title (unmatched parentheses
+escaped); Fill Color sets a selected rectangle/ellipse fill (or None) or the legend background; Line Color
+sets a drawn shape's or straight line's colour. One undo step each, stale requests rejected, selection kept.
+New `app/object_format.rs` beside `text_format.rs`. Auto titles, legend markup, label frames and plots stay
+grey; whole-object semantics are unmeasured Sheaf choices (graphing 7.4). Three rustc 1.100 Clippy lints fixed.
+
+T71 (`b4-segments`, B4 slice 2): Plot > Line + Symbol > 2 and 3 Point Segment as Origin 2016's line
+connections 2 and 3 (measured; graphing 5.2), in the plot settings' connect lists and `.opj`. Scatter
+Central needs an X axis inside the frame and stays B4.
+
+T69 rest of B1 (branch `b1-rest`, graphing 23, Origin 2016 measured): View > Zoom All zooms the active graph so all
+objects fit (it is not a presentation of all graphs; T65's note corrected); Tools-bar Scale In sets the active
+layer's axes to a dragged rectangle (linked axes follow, log axes in log10, one undo step "Zoom In/Out"), Scale
+Out steps back through earlier scales. Left: Ctrl+drag "Enlarged" graph, double-click restore. B1 is complete.
+
+T70 (`b3-small`, B3 slice 2): axis right-click Center and Format > Fit Page To Printer as measured in
+Origin 2016; Format > Fit Page To Layers... now opens its window as Origin's does (graphing 15.7d).
+Add Legend Title is not in Origin 2016 and stays B3.
+
+T58 label text editor: Normal, bold, italic, underline, strikethrough, scripts and Greek
+buttons now format the selection or caret group, with a cached preview through the public
+export renderer. Twelve focused regressions cover Unicode selections, nesting/toggling,
+empty drafts, Cancel/Apply/Undo and native/Origin-project preservation; an inspected desktop
+capture shows the scientific label preview and unobscured controls. Graphing 7.5 records
+Origin's published Text-tab workflow and the unmeasured Sheaf choices. Title/legend editor
+reuse, title menu entries and inline family/colour pickers remain open; other T58 owners keep
+their scopes. Formatting, strict workspace all-target Clippy, 3,725 tests (eight existing
+ignored), inventory and eight Python tooling tests pass on the latest integration tree.
+
+T58 whole-object Format toolbar (`178e28ca`) now applies installed font family, size,
+Bold/Italic, measured size scaling and eight basic font colours to selected labels, legends
+and generated/explicit axis titles. Seven UI regressions cover selection, stale palettes/actions,
+validation, Undo/Redo, SVG and native/companion saves. Graphing 7.4 records the Origin controls
+and the unresolved 2016 whole-object Bold/Italic difference. Formatting, strict workspace
+all-target Clippy, 3,713 tests (8 ignored), inventory 397 and eight Python tooling
+tests pass; source hashes match. An isolated desktop capture was inspected. The shared dispatch
+is ready for T59's worksheet adapter; remaining T58 controls/editor work retain their scopes.
+
+T80 colour and bubble scales (`color-scale`, B3 slice 4, macOS, no Origin): `Layer::scales` (colour scale = hexbin's bar over a
+colour mapped plot's Z, bubble scale = 14.16's four-circle size legend), Graph > New Color Scale and the legend's Add Color
+Scale / Add Bubble Scale (enabled when the layer has a matching plot), select/Delete, `.opj` warning (graphing 27).
+
+T67 Add Straight Line (`straight-line`, B3 slice 1): Origin 2016's addline measured (names, ends,
+label text and its 5 % placement) and copied: `Layer::straight_lines`, drawing, the Graph menu
+window, select/Delete/edit, `sheaf plot --vline/--hline`, `.opj` warning (graphing 17.7).
+
+T68 (B4 slice 1, `plot-types-b4`, Claude Windows): Plot > Symbol > Vertical Drop Line and Plot >
+Column/Bar/Pie > Column + Label as Origin 2016's DROPLINE and ColumnLabel templates (measured,
+graphing 18.12); data labels of grouped columns are now centred on their own bar, as Origin draws
+them. Formatting, strict all-target Clippy and 3679 workspace tests pass (8 ignored) on 91c8d3b2.
+T58 RGB text colours: numeric `\cN(text)` escapes now follow the measured one-based
+RGB encoding, including channel borrows and the white boundary. Nested palette/RGB spans
+restore their surroundings; glyphs and decoration paths use the same colour. Graphing 7.3
+records native scalar/vector controls and new SVG/stroke PNG goldens. Font-family switching,
+combined scripts and special colour tags remain open; editor and Format-bar work retain
+their separate claims.
+Formatting, strict workspace all-target Clippy and 3,677 combined tests pass (eight existing
+ignored); the 407-item inventory and eight Python tooling tests also pass.
+
+T66 graph view modes (B1 slice 2, branch `graph-view-modes`, graphing 22, Origin 2016 measured): View > Print View
+(Ctrl+2), Page View (Ctrl+1, default), Window View, Draft View (Ctrl+0), saved per graph in `.sheaf`; View > Show >
+Layer Icons; Full Screen (Ctrl+Shift+J, reminder, Esc ends, arrows/Home/End switch graphs). Nine Show items and Show Data
+Info stay grey (unmeasured: Origin's collapsing menu). fmt, strict Clippy, full tests pass.
+
+T58 indexed text colours: `\cN(text)` now uses the original 24-colour list, with measured
+positive-index byte selection and black fallback. Nested spans restore their surrounding
+colour; glyphs and underline/strikeout strokes share the run colour. Exact Origin 2016 EMF
+fixtures, new SVG/stroke PNG goldens and text/export regressions are documented in graphing
+7.2. Font switching, combined scripts and tagged RGB/special colour codes remain open; editor
+and Format-toolbar work stay with their owners. Formatting, strict workspace all-target Clippy
+and 3,654 tests pass (eight existing ignored); inventory 414 and eight Python tooling tests
+also pass on the combined zoom integration tree.
+
+T65 graph view zoom and pan (`graph-zoom`, B1 slice 1): Origin 2016's View Zoom In mode (x2,
+re-centred on the click), Zoom Out by halves to 25 %, Whole Page and the Tools-bar Zoom-Panning tool,
+measured and copied (gui-look 4.x); the Tools-bar magnifiers are Origin's axis Scale In/Out (still B1).
+
+T58 graph text, first renderer slice: inline underline and strikethrough use shared scene
+paths and resolved-font metrics, including nested scripts and rotation. Nine focused tests,
+SVG and font-independent stroke PNG goldens cover glyph anchors, title/legend/label/tick
+placement and EPS/EMF/PDF/raster output. Origin scalar/PNG observations and layout limits are
+recorded in graphing 7.1. Per-run colour/font switches, combined scripts and editor/toolbar
+formatting remain open; the 15 UI inventory locations remain disabled. The separately claimed
+T64 significance plot is unaffected. Formatting, strict workspace all-target Clippy and
+3,624 tests pass (eight existing ignored), with the 421-item inventory and eight Python
+tooling tests passing on the current T59/T60/T61/T62/T63 integration tree.
+
+T63 J (`t63-add-plot`): Graph > Add Plot to Layer > Line/Scatter/Line + Symbol/Column/Area open
+Layer Contents with that plot type chosen, as measured in Origin 2016; Area joined the type list.
+
+T61 layers, insets and three/four Y axes (branch `layers-multi-y`, graphing 21, measured in Origin 2016): Graph >
+New Layer(Axes) with nine kinds and six Graph-toolbar buttons, Add Inset (with data), Delete Layer (children
+unlinked, keep their place and ranges), Layer Properties, displaced Y axes in margins and hit-testing, Move to
+Layer (Sheaf's own), 3Ys Y-YY / Y-Y-Y and 4Ys Y-YYY / YY-YY templates and Multiple Y Axes (`plot -t 3ys-y-yy` etc.).
+Left: Open Dialog..., three layer-icon items, Origin's legends in the templates. fmt, strict Clippy, full tests pass.
+
+T60 Merge Graph Windows and Layer Management (`merge-graphs`): Origin 2016's merge_graph measured in
+full (page, cells, automatic grid, text factor, links, Show Axes Frame, aspect, keep/rearrange) and
+copied in `sheaf_core::merge`, the Graph menu window and `sheaf merge-graphs`; Layer Management
+(Arrange, Size/Position, Link; `layer_manage.rs`) from the Graph menu, page and layer-icon menus; Fit
+Page to Layers as `pfit2l` (frames and objects plus a border). Fit Layer to Graph did nothing
+measurable in Origin and is tagged `N`. Graphing 15.7c and 15.7d; leftovers in the T60 brief.
+
+T63 F Duplicate entry points (`a7fd735`) now reuse the existing window-copy operation:
+Standard follows the active workbook/graph; Explorer's context item follows the clicked window,
+including a hidden one. Four new UI regressions cover target identity, empty books, cancellation
+and Undo/Redo; the existing duplicate tests and desktop captures also pass. Formatting, strict
+workspace all-target Clippy, 3,450 tests (eight existing ignored), frozen source/tree checks and
+the 457-item inventory validation pass on the combined T59/T19/T05 tree. T63 C's probability/Q-Q
+entries remain disabled and are deferred to B8/T14 with published score/confidence/axis prerequisites
+in the T63 brief; the existing statistics tools are unchanged.
+
+T05 export Dialog Themes (`21480e7`) now save/reload named settings, custom defaults/reset and
+last successful exports, with modified-name marking and confirmed deletion. Seven regressions,
+five isolated Origin sessions and an inspected desktop screenshot cover this scope. Formatting,
+strict workspace all-target Clippy and 3,443 tests pass (eight ignored); inventory 459 passes.
+Graph Theme, graph-specific settings and comparison/script tools remain (graphing 9.8).
+
+T02 Column Browser Exclude (`e606eef`) now temporarily hides selected upper-list columns,
+selects the first removed list position (or the final remaining row), and preserves original
+column ordinals and already-added ranges. Scope changes and reopening restore excluded columns;
+gapped original columns cannot form one block. Ten valid isolated Origin cases and seven new UI
+regressions cover this follow-up (46 focused Go To tests). Formatting, strict workspace all-target
+Clippy, 3,394 workspace tests (eight existing ignored) and inventory validation pass on the combined
+T48/T64 tree; incoming Windows MCP test fix `81765e8` is preserved. Saved browser preferences remain.
+
+T48 graph Data menu measured in Origin 2016 (branch `t48-origin`, graphing 20.4/20.5): Mask (a click masks,
+a drag masks every plot's Y cells, Tab active plot, Space freehand) and Remove Bad (pick, then Enter;
+`@YPR` 1 keeps the row) now follow Origin, with its undo texts and Esc/right-click ending a mode.
+Move Data Points stays unmeasured (synthetic input never engaged it). Checks: fmt, strict Clippy, full tests.
+
+T08 static worksheet-cell substitution (`34c1ba3`) adds fixed qualified cell references,
+measured 15-digit defaults, column-display `W` and preserved text. Expression/core/I/O tests
+cover recalculation, cycles, Undo and native/companion reopen; expression-language section 3
+records scalar measurements and the existing no-generated-code boundary. Active-sheet/book-only,
+dataset/graph/session and generated-reference forms remain open. Formatting, strict workspace
+all-target Clippy and 3,356 tests pass (eight existing ignored); inventory and eight Python
+tooling checks also pass on the combined browser/slope/prioritization tree.
+
+T25 proxy disconnect cleanup (`ef98bf7`) and T02 browser row ranges (`d9b4af7`) landed during
+planning; both claims are released. T52 slope annotation also landed (`33c4d246`);
+its implementation and unmeasured Origin defaults are recorded in graphing 17.6 and T52. Results and recorded checks are preserved in
+[known issues/recent results](docs/tasks/known-issues.md).
+
+**T58 axis-title and legend editors (2026-11-16, Codex):** Format > Axis Titles and existing
+title/legend Edit Text routes use the shared selection editor and actual-object preview
+(graphing 7.7). Automatic metadata, legend symbols/name references, fonts, visibility,
+Cancel/Apply/Undo and native/Origin-companion saves are covered. Read-only plot facades
+reuse existing title and raster rules. Remaining T58 inline family/colour pickers and
+combined-script controls remain in the brief. Formatting, strict all-target Clippy and
+3,957 workspace tests pass (eight existing ignored), including all 21 related tests;
+inventory validation, eight Python tooling tests and three inspected desktop captures pass.
+
+**T58 selected-text colours (2026-11-16, Codex):** Text color in the shared label/title/legend
+editor offers eight existing Classic colours, preserving scripts, literal text, name references
+and base fonts (graphing 7.8). Choices are idempotent drafts with existing history and project
+persistence. Renderer/model/worksheet controls are unchanged. Broader/custom colour controls,
+inline families and combined-script insertion remain separate. Formatting, strict all-target
+Clippy and 3,981 workspace tests pass (eight existing ignored), including all 29 related
+editor tests; inventory validation, eight Python tooling tests and three inspected desktop
+captures pass with source hashes unchanged.
+
+**T58 custom RGB text colours (2026-11-16, Codex):** Text color > Custom RGB in the shared
+label/title/legend editor validates opaque 0-255 channels and previews a swatch before an
+explicit colour choice (graphing 7.9). Field edits stay separate from the text draft; Apply
+color restores selection/typing focus, then existing Apply/OK/history and project saves
+apply. Existing RGB rendering, font groups, script columns and name references are retained;
+no renderer/model/worksheet changes. Full named Classic expansion and other editor insertion
+controls remain separate. Formatting, strict all-target Clippy and 4,062 workspace tests
+pass (eight existing ignored), including all 37 related editor tests. Inventory, eight
+Python tooling tests and four inspected desktop captures pass with source hashes unchanged.
+
+**T59 worksheet Excel cell styles (`codex/t59-xlsx-formats`):** XLSX export now combines resolved
+worksheet fonts, point sizes, bold/italic/underline, text/fill RGB and horizontal alignment with
+column numeric/date/time codes. Labels, mixed/text values, overlapping resets and bounded blank
+cells retain their semantics. Conditional colours are reported snapshots; omitted label/future
+formats and partial transparency have explicit limits (workbook-model 13b). Formatting, strict
+workspace all-target Clippy and 4,169 tests pass (8 existing ignored), including all six new
+output regressions and all 50 existing Excel tests. Inventory and eight Python tooling tests
+pass; independent openpyxl review confirms the generated file's values, Unicode, literal text,
+styles and labels. All source/golden hashes stayed fixed. No model, UI, renderer or OPJ changes.
+T59 category defaults, vertical alignment and sticky row heights remain separate work.
+
+**T59 alignment measurement (`codex/t59-cell-vertical-align`):** inspected Origin 2016
+numeric A1 Format Cells and Worksheet Properties Data Format/Size routes supplied no vertical
+text-alignment control. GUI 3 and workbook-model 13b record this bounded negative evidence and
+excluded probes; other modes/routes remain unestablished. This slice adds measurement notes,
+with existing placement retained pending a witnessed native route. All six Native actors and
+their owned instances/helpers/identity guards are terminal; accepted captures/control lists
+were inspected and hashed. Formatting, strict workspace all-target Clippy, 4,205 tests
+(8 existing ignored), inventory, eight Python tooling tests and frozen source/goldens pass.
+T59 remains partial; category defaults and sticky heights are separate work.
+
+**T59 worksheet Data font defaults (`codex/t59-worksheet-default-fonts`):** Format > Worksheet
+(F4) opens separate worksheet-wide Data family/point-size controls with installed-font search.
+One optional setting reaches current/future data cells below manual range fonts; labels retain
+their own styles. Grid caching, print/images, native project saves, OPJ companion loss reporting
+and bounded Excel snapshot styles share the same effective fonts. Native measurements establish
+future-column behavior, manual12 over Data20 and the Font checkbox's apply-mask behavior.
+Sheaf retains its existing derived row heights; Native fixed/sticky heights and other categories
+remain open (GUI3/workbook13b/T59). Fmt, strict workspace all-target Clippy and 4,293 tests pass
+(8 existing ignored), including all11 new regressions. Inventory/tooling, independent
+openpyxl output review, frozen source/goldens and inspected fresh desktop captures pass. All
+own builders, Native instances, desktop helpers and guards are terminal. Only this claim/window
+is released; other sessions' claims are preserved.
 
 ## In flight (check for recent edits before claiming)
 
-| Branch | Owner session | What | State |
-|---|---|---|---|
-| `codex/mcp-disconnect-flake` | Codex Windows | T25 reported Windows load-dependent link disconnect timeout: reproduce unchanged source, narrow link integration fixture/event-lifecycle repair and regressions | claimed 2026-11-15; tests first, product host only after demonstrated race/refinement; no proxy/discovery/ACL/auth/history/UI/model or other owner scopes |
-| `shape-resize` | Codex macOS, continuous-mac | T24 selected drawn-shape endpoint/corner resize handles; app graph_view/actions/shape edits, interaction safety and focused tests | claimed 2026-11-15; worktree `.claude/worktrees/shape-resize`; no clipboard, slope-tool behavior, file-format/model changes or other sessions’ scope |
-| `codex/t02-browser-rows` | Codex Windows, t02-browser-rows | T02 Column Browser lower row-range editor: native defaults/validation/Cancel/reference transfer and focused UI tests/docs | claimed 2026-11-15; only go_to/browser and own go_to_browser tests/docs; no Exclude/preferences, original-sheet navigation changes without published refinement, app/MRU/grid/core/history/MCP/plots/stats/fit/formula/labels or other owner work |
-| `codex/formula-format-defaults` | Codex Windows, formula-format-defaults | T08 omitted/empty numeric-format defaults for text/format expressions; expr formatter/evaluation and isolated formula fixtures | claimed 2026-11-14; fresh-session Origin defaults only, no global Options UI/settings, core model/history, IO, plot, statistics, MCP or other sessions' scope |
-| `stats-origin` | Claude Windows, "t14-origin-checks" | T14 item 6: Origin measurements of cross tabulation and Dunnett (statistics.md 15.3), distribution fit, probability and Q-Q plots (16.4); calc crosstab/dunnett/distfit, core analysis/dist.rs and the crosstab/ANOVA runners, their option dialogs, Origin fixtures | claimed 2026-11-14 night; continues 318653a1's scratch/stats-origin probes; no vartest, stats-multi, print, recovery, MCP attach, Go To, symbol gaps or other sessions' scope |
-| `cell-notes` | Claude macOS, "mac-multipdf" | T36 worksheet cell notes (Origin 2022): core per-sheet notes kept through row/column ops and sort, grid corner tab + hover popup, cell menu Add/Edit/Delete Note, note editor | claimed 2026-11-15; core worksheet + sheetops note upkeep, grid.rs body_cell, menus/app/dialogs; no cond-format/frozen/filter/Go To, plot, stats or other sessions' scopes |
-| `slope-annotation` | Claude macOS, "mac-multipdf" | T52 slope annotation (Origin 2026b): layer SlopeAnnotation linked to two data rows, segment + rise/run legs + slope label (per decade on log axes), toolbar Slope tool with point picking, delete/undo, CLI/MCP | claimed 2026-11-15; core graph.rs layer field, new plot module, app toolbar/graph_view tool mode, small dialog; no drawn-shape ordering, Data Reader changes or other sessions' scopes |
-| `save-window` | Claude macOS, "mac-savewin" | T54 Save Window As: io window files (`.sheafbook`/`.sheafgraph`), open-as-append, File menu items, Recent Books/Graphs in sheaf_io::recent, UI tests, spec | claimed 2026-11-15; no Origin window formats, no Save Template As, no other sessions' scope |
-| `digital-filters` | Claude macOS, "violin" | T55 IIR Filter and FIR Filter: new calc filter module, core AnalysisKind/requests, Signal Processing menu items and dialogs, CLI/MCP analyze, analysis-tools.md 17 | claimed 2026-11-15; no FFT Filters/Smooth/Decimation changes, no plot, worksheet or other sessions' scopes |
-| `t48-origin` | Claude Windows, "continue all tasks" | T48 leftover: Origin 2016 measurements of the graph Data menu (Mask/Remove Bad/Move Data Points, graphing.md 20.4) and Sheaf following them; core graph_data.rs, app data_tools/reader/graph_view Data modes only | claimed 2026-11-15; no shape-resize, slope annotation, browser, stats, MCP or other sessions' scope |
-| `worktree-agent-a79f85b1afb5f0034` | `originrust-3a` | Matrices, heat maps, contour plots, `sheaf matrix` CLI (`7994c3b`..`8c21175`, 48 files, 10k lines) | 4 commits, local only, based on `148e9b1`, not merged; session offline since 2026-11-12 19:00 |
+Live claims are on the local board (`re-workspace/scratch/peer-notes.md`). The claims once listed
+here dated from 2026-11-12 to 2026-11-17 and are inactive under the 48-hour rule. Some of their
+branches or worktrees still hold unmerged commits or uncommitted edits on this computer (for
+example `excel-io`, `graph-p0`, `hist-prob`, `so-crosstab`, `so-dist`, `so-dunnett`,
+`stats-origin`, `autosave`, `root-pending-wip`, `codex/t60-merge-preview`, and the
+`axis-scales`, `codex-formula-parameter-labels`, `codex-layer-hidden-axes`, `level-crossing` and
+`stats-more2` worktrees), plus 11 stashes. Much of it may be replaced by later work: compare with
+`main` before reusing any, and do not delete it without asking the owner.
 
-`merge-05b` (worktree `.claude/worktrees/merge-05b`) is session 05b367c2's unfinished merge of the same
-branches that are now on `main`; it holds nothing `main` lacks and can be removed.
+## Verification and completion
 
-On 2026-11-13 no other OriginRust session was live, so the finished branches of the other sessions were
-integrated into `main` by "Handoff.md token optimization": `text-numeric`, `opj-params-welch` (plus the
-Welch interval, `f522bb2`), `opj-groups-frames`, `export-margin`, `sheet-menus` (its Multi-Panel and Y
-Error duplicates of T01 dropped), `nlfit-origin`. `axis-range` and `graph-defaults` never got a commit:
-they are briefs T20 and T21 now.
+For implementation work, run from the task worktree:
 
-`.opju` (`39178fc`, owner's request): workbooks of Origin Unicode projects are read (CLI, File > Open, drag-and-drop); column designations, labels, graphs and folders are not, and about 200 columns of the 19 gallery samples decode wrongly part-way (cut and warned, opju-format.md 5.4, 9). Sheaf cannot write `.opju`; a save to that name is refused and points to `.opj`. Small items merged on their own (2026-11-13, Windows): Edit > Find in Sheets (Ctrl+F) and Replace (Ctrl+H), File > Append and Close, Window > Duplicate, View > Status Bar, Worksheet > Clear Worksheet, the Linear/Spline/B-Spline Interpolation menu items and Interpolate/Extrapolate Y from X, Analysis > Mathematics > Simple Column Math (Origin's `vmathtool`, analysis-tools.md 9.1), Analysis > Signal Processing > Convolution and Correlation (Origin's `conv` and `corr1`, analysis-tools.md 13), Level Crossing (Origin's `levelcrossing`, analysis-tools.md 14), Hilbert Transform (13.1), FFT, IFFT and FFT Filters (Origin's `fft1`, `ifft1`, `fft_filters`, 15), Analysis > Data Manipulation > Reduce Duplicate X Data (measured against Origin's `reducedup`, analysis-tools.md 12.1), TGA and PCX export, Origin's blue for floating columns. Merged late on 2026-11-13 (session "Handoff.md token optimization", the other sessions idle since 13:27-18:06): `origin-checks-graphs` (`05aa191`: polar, radar, stacked and floating bars measured; floating plots chain their columns), `origin-checks-data` (`b7e6c7d`: impASC window, short names, Day of Week, Month, Engineering, Time columns measured), `stats-more2` (`d724c40`: T14 item 5 Holm comparisons, power and sample size), and on `main`: T13 item 1 (Drop Lines and Label tabs, Fill Area Under Curve, line Transparency, layer Background; Origin's Plot Details measured, graphing 18), the Plot Details tree names, Group tab (18.1), Offset, Display, Size/Speed (units) and page tabs (Print/Dimensions, Display, Legends/Titles), the Workbook button, Reduce to Evenly Spaced X rebuilt as Origin's `reduce_ex` (analysis-tools 12.2), Average Multiple Curves with Origin's defaults and names and Intersect names (analysis-curve-math 4), a drag-selection regression test. Merged from briefs: T22 (`734a1ff`: Average Multiple Curves, Intersect, Polygon Area; `analysis-curve-math.md`), T23 (`f66dbea`: Subtract Straight Line, Reduce to Evenly Spaced X, Curve Translate X/Y, Median Filter; analysis-tools.md 12), T24 (`542fef7`: drawn lines, arrows, rectangles, ellipses; graphing.md 17), each reviewed by independent agents and the confirmed findings fixed before merge; T12 radar, ternary and Origin's two pies (spec 14.19-14.21: radar as a polar layer with spokes, ternary as `Coords::Ternary`, 3D Color Pie and hatched 2D B&W Pie replacing "2D Color Pie"), T12 polar and the horizontal bars (`861166a`, `6033098`: polar theta(X) r(Y) and r(X) theta(Y) through a layer-level `Layer::coords`, spec 14.18; Stacked Bar, 100 % Stacked Bar, Floating Bar), T19 items 1 and 3 (`7ab562a`, `7c8bf12`: multi-character and fixed-width delimiters, Data Import Options, Origin's mode names, Apply; Column Properties Text & Numeric, Month, Day of Week, Engineering, Decimal:1000, 19 date and 14 time patterns), T15 items 4-6 (`e525575`: Simplex, Compare Models checked on 24 Origin pairs, Rank Models, multiple linear regression checked on 6 Origin cases, linear fit with X error by York's method, not compared with Origin), T16 item 2 (`94063b4`: Spline as Origin, natural cubic for increasing X up to 900 points, B-spline and Bezier), T08 remaining (`d8d1416`: `sum` is a running sum and `count` counts missing cells as in Origin, text values and string functions, local `now()`), T15 items 1-3 (`704a1d6`: direct weights, scale-errors switch, multi-dataset and global fits, quick fits), owner-reported `.opj` graph fix (`e908922`: text objects placed from their stored box as Origin turns them, group colours from the records, objects off the page hidden; opj-format.md 10.4, 10.9), T12 items 3-5 and a flat pie (`plot-types-more`: stacked and 100 % stacked area, fill area, histogram, box chart, bubble, colour mapped, pie; Origin's per-template colour lists), T06 (`opj-graph-rest`: X offsets, waterfall as offsets, month/day/year ticks, window places in written `.opj`), T10 (`worksheet-ops`: insert/delete rows, columns and cells, move, hide, width, Origin's sort rules, nested sort, masks, a live filter, transpose/stack/unstack/split/reduce, categorical, Group and Subject), T11 (`axis-scales`: eight more scales, Reverse, First Tick, Prefix/Suffix, an axis break, special ticks, tick label formula, minor tick labels, tick colour, Exchange X-Y, the axis dialog's Apply To and Bottom/Top/Left/Right pages), T12 items 1-2 (`d0dbb37`), T03 (`859c78e`; analysis results that recalculate are named in `.opj` save warnings), T05 (`c32e585`), T21 (`b015f97`), T20 (`522c625`), T14 items 1-4 (`c44a1a6`), T01 (`a2fb77b`), T08 (`04a8a80`), T07 (`826f390`), T17 part (`e209068`), T02
-(`bbdb60a`), T09 (`20c37e1`), T16 part (`b967898`). See each brief's Status for what is left.
-
-Worktrees left on 2026-11-13: `axis-range2` and `stats-breadth` (session "Handoff.md token
-optimization", free for reuse with their build folders `target/wt-axis` and `target/wt-stats`),
-`axis-scales` and `stats-more2` (session "Rust prompt handoff"), the matrix worktree (keep), and
-`merge-05b`, an unfinished merge of branches that are all on `main` already (abort it, do not push it).
-The disk is about 96 % full; reuse a worktree and its build folder instead of making new ones.
-
-Merged on 2026-11-14 (session "mac-integrate", macOS) after the new `main` was merged into each, main's
-Origin-measured versions winning wherever both had a feature: `plot-details` (T13 look settings ported onto main's
-Plot Details as Sheaf's own, unmeasured, graphing 18.6: fill hatch/gradient/transparency, bar Width (in %), label
-column/rows/decimals/offsets, subgroups by size, background gradient and border, X/Y Axes switches, page border,
-icons, comments, title, Miscellaneous tab; the branch's second Layer Contents/Plot Setup/Group tab dropped),
-`stats-compare` (cross tabulation and Dunnett in the one-way ANOVA, statistics.md 15; its Holm and 2D binning
-dropped for main's) and `stats-dist` (distribution fit, probability and Q-Q plots, statistics.md 16; its power
-module dropped for main's). All three are scipy-checked or unmeasured, not Origin. Each had adversarial review
-and fixes before merge. Known leftovers: Dunnett runs on the UI thread (about 8 s at 30 groups); hatch cost is
-O(lines x edges) on a very long fill-under run; Dunnett at s = 1 above 5000 df has no reference fixture.
-
-App icon (owner's request, 2026-11-14, branch `app-icon`): `tools/make-icon.py` builds the icon from the
-owner's bronze S (`docs/brand/sheaf.png`) into `crates/app/assets/icon/` (PNG, `.ico`, `.icns`); the app embeds
-`sheaf-256.png` as its window, Dock and taskbar icon. `tools/make-macos-app.sh --install` builds `Sheaf.app` into
-`~/Applications` (Spotlight, Launchpad, Dock). T31 (Windows, 2026-11-14) embeds the existing `.ico`
-in `sheaf-app.exe` resources through a target-gated `build.rs`; all seven built-PE frames match the
-source and Windows extracts the large/small icons. `tools/check-windows-icon.py` verifies the
-actual executable (see `docs/spec/windows-packaging.md`). Formatting, strict all-target Clippy
-and 1,973 workspace tests pass (two ignored). Left: a Start Menu shortcut and opening files
-double-clicked in Finder (Apple open-document events; the bundle declares no document types until then).
-
-**T15 surface fits on XYZ columns merged (2026-11-15, session "continue all tasks", branch `surface-fit`):** Analysis > Fitting > Nonlinear Surface Fit... and the NLFit window fit z = f(x, y) from X, Y, Z columns with Origin's 22 Surface Fitting functions; 11 Origin `nlbeginz` runs (Plane, Parabola2D, Poly2D, Gauss2D, Lorentz2D, Voigt2D, Gaussian2D, Exponential2D, Rational2D, missing values) match to 1e-7 from Origin's starting values (Rational2D looser); `FitSurface1`/`FitSurface1Stats` and Origin's 50 x 50 `FitSurfaceCurve1` grid; `sheaf fit --x --y --z` (fitting.md 14-15). Sheaf also adds fitted Z and residual columns, which Origin does not. Left: matrix input, 3D surface plot of the result, Origin's peak-surface starting values, 13 surface functions not run in Origin.
-
-**T26 leftovers merged (2026-11-15, session "continue all tasks", branch `vartest2`):** the two-sample proportion test is measured in Origin over pooled and unpooled z, tails, test differences, small samples and all-success cases; Fisher's exact section, the power analysis outputs (actual and hypothetical power with sample sizes) and Origin's conclusion wording for the proportion and variance tests are in (statistics.md 21). The normal-approximation warning is measured only for fewer than 10 failures; the fewer-than-10-successes half is Sheaf's guess (marked unmeasured).
-
-**T29 leftovers merged (2026-11-15, session "continue all tasks", branch `pca-plots`):** PCA draws Origin's four graphs (Scree, Loading, Scores, Biplot; biplot loading axes by Origin's scaling rule, 13 of 14 measured axes equal), the PCA, k-means and Kaplan-Meier result sheets follow Origin's report tables and labels, and Kaplan-Meier curve limits are Origin's linear S -/+ z se, not clipped (statistics.md 17, 18, 20). Known flaky: the `sheaf-calc` test binary `origin_stats2_tests` crashed twice (exit 0xffffffff, no failed assertion) under full parallel `cargo test --workspace` load; reruns and 240 stress runs passed; cause unknown.
-
-**T27 workbook printing merged (2026-11-15, session "continue all tasks"):** with a workbook active, File > Print and Print Preview print the active sheet as a table (head, label rows, visible rows and columns as displayed, grid, "Page n of m"), rows down then columns across, multi-page EMF on Windows with a page range, multi-page PDF elsewhere (graphing 19.8; Origin's workbook Print dialog measured, its printed layout not). On macOS a graph uses the PDFKit panel and a sheet goes to `lp`; **the macOS build of this merge was not compiled (Windows session): a macOS session should run `cargo clippy --workspace --all-targets` once.** Note: Windows' "manage my default printer" made Microsoft Print to PDF the default after the headless checks; printing once to the HP printer switches it back.
-
-**T26 merged (2026-11-15, session "continue all tasks", continuing fe4b37eb's 7ec9e48/5a08edf):** Statistics > Hypothesis Testing > One-/Two-Sample Test for Variance and One-/Two-Sample Proportion Test, in Origin's menu order, with Origin's dialog controls and report layout, `sheaf analyze vartest|proptest [--pooled]` (statistics.md 21). Measured: `vartest1`/`vartest2` over tails and alphas, the variance dialog reports, 13 one-sample proportion runs (normal z clipped at 0, exact p, Wald and Clopper-Pearson); the two-sample proportion test in one run only. Exact tests refuse more than 2e6 trials. Left (T26 Status): the rest of the two-sample proportion cases and Fisher, the two-sample variance dialog with intervals, power analysis, raw/indexed input.
-
-**T29 merged (2026-11-15, session "continue all tasks"):** Statistics > Multivariate Analysis > Principal Component Analysis and K-Means Cluster Analysis, Statistics > ROC Curve and Survival Analysis > Kaplan-Meier Estimator, with dialogs, report sheets, graphs (scree, ROC, survival with censor marks, cluster scatter) and `sheaf analyze pca|roc|kaplan-meier|kmeans` (statistics.md 17-20). PCA, Kaplan-Meier (product limit, Greenwood, quartiles, log-rank family) and k-means (Origin's initial centres, Hartigan-Wong moves; 9 Origin runs to 1e-12) are measured against Origin; ROC is scipy-checked (Origin's ROC is menu-only). Left (T29 Status): Origin's report and graph layouts, PCA loading plot and biplot, KM curve limits and Cox regression, k-means missing values and options.
-
-**T27 Print, Windows half merged (2026-11-14, session "continue all tasks"):** File > Print... (Ctrl+P) prints the active graph page through the system dialog as vector EMF placed by `PageSetup::place` (Letter, Automatic orientation, 1 inch margins by default, as Origin's Page Setup showed); Print Preview draws the same placement; Page Setup is saved in `.sheaf` and the `.opj.sheaf` companion (graphing.md 19). A headless print to Microsoft Print to PDF matched the placement exactly. Left (T27 Status): workbook printing, the macOS print panel (the `lp` fallback is untested), `sheaf print`, Origin's own Print and Print Preview windows (unmeasured).
-
-**T53 Set Multiple Columns Values merged (2026-11-15, macOS session "mac-multicol"):** Ctrl+Shift+Q with two or more columns selected sets one formula on all of them, `j` being each column's sheet position (`col(A)*j`, `wcol(j-1)*2`); the formula is stored on each column, recalculates per column (also after columns move), one undo step. A bare `col(j)` still means a column named J when there is one. Origin's `j` rules unmeasured (expression-language 7).
-
-**T48 graph Data menu tools merged (2026-11-15, macOS session "mac-datatools"):** Data > Mask Data Points (rectangle; click unmasks), Remove Bad Data Points (Y cell missing, rows kept), Move Data Points (X and Y follow the drag) on graphs, each one undo step on the source sheet; Auto analysis links now follow mask changes. Display range and markers stay grey. Origin's tool behaviour unmeasured (graphing.md 20.4).
-
-**T47 Simulate Curve merged (2026-11-15, macOS session "mac-simcurve"):** Analysis > Fitting > Simulate Curve... makes X/Y columns (and optionally a graph) from any fit-library function with typed parameters over a linear or log X range or the X of a column, one undo step; `sheaf simulate` and MCP `simulate_curve` give the same numbers. Origin's `simcurve` window and values unmeasured (fitting.md 13).
-
-**T46 import themes merged (2026-11-15, macOS session "mac-themes"):** Origin's Dialog Theme row in the import windows (ASCII/CHI, Import Wizard, Excel): `<default>`, `<last used>` (recorded on OK only) and named themes with Save, Save As, Delete, kept in `import-themes/<kind>.json` beside the other settings; `sheaf import --theme NAME`/`--last-used` (typed flags win). Origin's theme list and defaults unmeasured (import-ascii.md 17.3).
-
-**T38 recent files merged (2026-11-15, macOS session "mac-recent"):** File > Recent Projects and File > Import > Recent Imports (10 entries each, newest first, `recent.json` beside `autosave.json`, re-read and merged under a lock so several instances share it; Clear items; a missing or non-regular file is reported and dropped). Recent Books/Graphs/Exports stay grey. Origin's list details unmeasured (`docs/spec/recent-files.md`).
-
-**T25 phase 2 merged (2026-11-15, macOS session "mac-attach"):** Tools > AI Assistants (MCP) or `sheaf-app --mcp` lets `sheaf-mcp --attach --root <folder>` drive the open app: each change is one undo step named "AI: <tool> <target>", windows open as usual, a status-bar chip "AI: connected (n)" names the client and its roots. Unix socket in a 0700 per-user folder; loopback TCP plus a token on Windows (named pipes not chosen: unverifiable from macOS). Headless `sheaf-mcp` now runs on a `Document` too (formula columns recalculate after edits; `fit` is atomic). Attached exports never overwrite files and refuse the project's own files. ADR 0013, `docs/spec/mcp.md` section 11. **Windows check needed:** a second user account must not read `mcp.json`; no firewall prompt for the loopback listener.
-
-**T30 Excel merged (2026-11-14 night, macOS session "mac-excel"):** File > Import > Excel (XLS, XLSX, XLSM)... (sheets, hidden sheets, header rows as the ASCII import, import modes, partial import, preview), Export > Worksheet as Excel..., drag-and-drop, `sheaf import/info/export/export-data` with `--sheets`/`--hidden-sheets`, MCP `import_files`; `calamine` and `rust_xlsxwriter` (ADR 0012). **Measured on Windows (2026-11-15, session "t30-origin")** against Origin 2016's `impExcel` (probes in `re-workspace/scratch/t30/`, import-excel.md 2) and copied where Sheaf differed: hidden sheets are read by default (`--skip-hidden-sheets`, untick in the window), the book long name keeps the extension, leading empty columns are kept, dates among text stay dates in a Text & Numeric column; Sheaf still detects header rows (Origin reads none) and keeps Excel's dates before 1900-03-01 (Origin's are a day early). Brief step 6 done: three workbooks on the Windows machine agree cell by cell with `openpyxl`. Left: Origin's import window and export (import-excel.md 10).
-
-
-**T27 CLI graph printing (macOS, no Origin, 2026-11-14):** `sheaf print PROJECT
-[--graph NAME] --output FILE.pdf` writes a paper-sized vector PDF using the project's saved Page
-Setup and `PageSetup::place`. Without `--output`, macOS/Linux submit it through `lp` to the default
-or `--printer NAME` destination; Windows currently supports PDF output only. No print job is sent
-by automated tests (a fake `lp` verifies arguments and cleanup). The PDF's transforms and paper
-size, invalid settings and source-preserving atomic output are covered. Native macOS panel,
-workbook printing, Windows CLI submission and hardware printer checks remain open. See T27 and
-graphing.md 19.6. Formatting, strict all-target Clippy and 2,119 workspace tests passed (one ignored).
-
-**T28 autosave merged (2026-11-14 night, macOS session "mac-autosave"):** Tools > Autosave... (on, 10 minutes, Sheaf's choice; Origin's defaults unmeasured) writes the modified project as `.sheaf` into the platform recovery folder on a worker thread; a crashed run's copy is offered at the next start (Recover / Discard / Later); a clean exit or normal save removes it, 30-day-old leftovers are pruned. Liveness by a held lock file per running instance (`sheaf_io::recovery::Session`), not process ids. `--recovery-dir DIR`/`--no-recovery` for checks; UI tests never touch the real folders. Spec `docs/spec/autosave.md`; leftovers in the T28 Status.
-
-**T25 phase 1 merged (2026-11-14, Windows session 318653a1):** `sheaf-mcp` (crate `crates/mcp`) runs over stdio on the shared `sheaf-ops` crate that now holds the CLI's import, plot, export, analyze and fit work; setup in README and `docs/spec/mcp.md`, leftovers in the T25 Status. Extended the same night (macOS session 'mac-mcp', branch `mcp-port`): the CLI's clap options (`sheaf_ops::args`) and `job_from` (`sheaf_ops::cli_analyze`) moved into `sheaf-ops`, so `analyze` reaches all 55 `sheaf analyze` tools (21 hand-mapped, 34 through `crates/mcp/src/bridge.rs`, schemas generated from the CLI's options); MCP prompts; `backup_original` never writes through a link; shared long names refused instead of taking the first. The CLI was checked byte for byte against the previous `main` on 325 invocations (identical). That session had also built a second, separate MCP server (local branch `mcp-server`, never pushed, deleted); the owner chose to port its useful parts into this one. Lesson: claims in the local peer notes are invisible to the Windows machine; claim a brief in HANDOFF on `main` (pushed) before starting. Plan as written:
-
-**Owner's request (2026-11-14): an MCP server so Claude or any AI tool can use Sheaf.** Brief
-[T25](docs/tasks/T25-mcp-server.md). Plan in short:
-1. ADR 0011: stdio transport, the Rust SDK `rmcp` (or a small JSON-RPC loop with `serde_json`), one
-   `Project` per server session.
-2. Move the CLI's command bodies into a shared library path so `sheaf-cli` and the new `sheaf-mcp` give
-   identical results (no second copy of import, plot, analysis or fit logic).
-3. New crate `crates/mcp` (binary `sheaf-mcp`, no egui): tools `new_project`/`open_project`/`save_project`,
-   `import_files`, `list_contents`, `read_columns`/`set_column_values`, `plot`, `export_graph` (PNG returned
-   as an image the assistant can see), `list_analysis_tools`/`analyze` (the serializable `Tool`/`Request`),
-   `list_fit_models`/`fit`; resources for the project tree, columns as CSV and graph images.
-4. Safety: file access only under `--root` folders, no script or shell execution, paged data, stdout kept
-   for protocol messages only.
-5. Tests: start the server, run import -> plot -> analyze -> fit -> export -> save over the protocol and
-   compare with the CLI on synthetic data. Docs: `docs/spec/mcp.md`, README setup for Claude Code
-   (`claude mcp add sheaf -- <path>/sheaf-mcp --root <folder>`), Claude Desktop and other clients;
-   bundle `sheaf-mcp` inside Sheaf.app.
-6. Phase 2 (separate merge, ADR first): the desktop app listens on a local socket (off by default);
-   `sheaf-mcp --attach` drives the open project, every change one undo step, so the owner sees and can undo it.
-
-**T25 plot/fit bridge (macOS, no Origin, 2026-11-14):** MCP `plot` and `fit` accept a
-clap-derived `options` object as well as their existing structured arguments. Both frontends use
-shared CLI-to-library conversions in `sheaf-ops`; mixed selections are validated together,
-duplicate settings are refused, FDF paths stay under the allowed roots, and numeric strings obey
-integer limits. CLI-parity, schema and protocol regressions cover the bridge. Formatting, strict
-all-target Clippy and 2,057 workspace tests passed (one ignored) after integrating the latest
-cross-sheet formula work. Phase 2 attach remains open; new-sheet output is covered below.
-No Origin measurements are needed for this interface.
-
-**T25 new-sheet output (macOS, no Origin, 2026-11-14):** MCP `analyze` accepts
-`output: new_sheet` for hand-mapped and CLI-bridged tools, through `sheaf_ops::analyze::run_job_to`
-and the existing core `analyze_to` path. Source worksheets, including masks and X data, stay
-unchanged; result reports name the new sheet and qualified columns. Intrinsic tables and power
-keep their own layout. Sort/filter refuse the setting before mutation; the default remains
-`next_to_input`. Formatting, strict all-target Clippy and 2,143 workspace tests passed (one ignored).
-Phase 2 attach is still separate.
-
-## Known issues and table UI verification
-
-- T01 sorting: Sort Range and range Custom respect selected cell/row bounds. Sort Columns
-  Ascending/Descending move selected rows together; Each Column modes sort independently.
-  Sort Columns and column-header Custom now use the existing nested-sort dialog. Masks,
-  outside rows/columns and Undo/Redo are covered; see workbook-model.md 13.1.
-
-- Filtered table navigation: keyboard movement, edit commits and Enter/Tab within blocks skip
-  hidden rows/columns. New/imported-table regressions ensure hidden values are not edited;
-  filter changes repair the active cell (workbook-model.md 13.3).
-
-- T10 filtered plots: graphs, exports, automatic axes/offsets and histogram/box/pie summaries
-  skip worksheet-filtered rows. Masks, labels and error bars retain source-row references;
-  the Data Reader skips hidden points. Filter Disable/Remove and Undo/Redo restore the view.
-  Category/spoke compression, filter overrides and graph gadgets remain open (workbook-model 13.2a).
-
-- T07 clipboard: quoted table fields keep commas within one cell and preserve tabs, line breaks
-  and quotes through Copy/Cut/Paste. Both new and imported-table UI paths cover Undo/Redo.
-  External CSV/TSV paste detects separators outside quotes; Origin Copy defaults and pasting
-  into other applications remain unmeasured (workbook-model.md 13.4).
-
-- T05 PSD graph export: Export Graphs > Photoshop Document and CLI/API `.psd` output support
-  RGB, grayscale and 256 colors with DPI metadata. The image is flattened onto white, without
-  editable graph layers. PSD dimensions are limited before pixel allocation; graphing.md 9.4
-  records the published references and limits. TIFF now also offers 256 Colors, with the
-  selected None/PackBits/LZW compression and DPI retained; Monochrome, 16 Colors and 16-bit Color (BMP, TGA) added 2026-11-14 with Origin's per-format lists, ordered dither and 5-5-5 layout (graphing 9.4).
-
-- T19 import separators: **Other** reads a set of delimiter characters, with optional
-  **Treat Consecutive Delimiters as One**; **Multiple Characters** reads a whole sequence.
-  CLI equivalents: `--delimiter-chars` / `--combine-delimiters` and `--delimiter` respectively.
-  Explicit modes handle custom-delimiter quoted multiline fields; quoting, empty-field choices
-  and the remaining Auto-detection bootstrap limitation are in import-ascii.md section 2.
-  Partial Import now selects first/last rows and columns plus repeating read/skip patterns, with
-  source labels and parameter values preserved (shared wizard controls and CLI; section 9).
-  Batch scope **All files except first** (CLI `--partial-except-first`) keeps the first data file
-  full while selecting later files; preview and final import share the same options. Custom
-  range lists remain open.
-
-- T08 text substitution: `substitute(s,new,find[,n])$` follows Origin's documented argument order;
-  omitted/zero occurrence replaces all, a positive integer chooses one. Function > Text exposes it.
-  Text-returning functions accept `$`; worksheet regressions cover Auto recalculation and undo.
-  Built-in column headers (`G/L/U/C/O`, e.g. `col(A)[U]$`) now support text/numeric reads,
-  Auto/Manual recalculation after header edits, and self-label references without false cycles.
-  `char(n)$` and `code(s)` create characters and read code points (Function > Text); the
-  published references, Unicode bounds and unmeasured edge choices are in expression-language.md section 3.
-  Typed `format(x,fmt)$` shares Text's explicit formatter; formatting columns work with both names.
-  `text(col(A))$` and indexed-cell Text calls use the numeric source column format and update after
-  format edits. Origin global/`@SD` defaults remain open; explicit empty formats stay general.
-
-- [x] **Single yellow-cell selection** (fixed 2026-11-13): labels have their own `Sel::Label`
-      selection, with a border around just that cell; column letters still select columns.
-      Typing/F2, navigation, clipboard/clear, Escape, and undo work without targeting data beneath
-      the label. Formula cells keep Set Column Values. See workbook-model 13.3 and `owner_regression_*`.
-
-- [x] **Cell shortcuts and interaction logic across all tables** (fixed 2026-11-13):
-      shared label/data selection and focus handling is covered through both File > New and CSV
-      import. Regressions exercise empty-cell mouse selection, typing, Enter/Tab/Shift+Tab,
-      navigation, clipboard/paste growth, clear, and undo on both paths. Specific newly reported
-      interactions can be added to this coverage; the unconfirmed drag observation stays below.
-
-- [x] **Reversed typing (`a` then `b` became `ba`)** (reported/reproduced/fixed 2026-11-13):
-      a replacement edit reused an old caret at zero. Each new data/label edit now has a fresh,
-      cell-specific editor state with the caret after the initial text. Tests cover both table
-      creation paths, stale carets after Home/Escape, Unicode input, and cursor movement during an edit.
-
-### Table UI walkthrough (2026-11-13)
-
-Scope: table interactions only, using synthetic data in a separate Sheaf instance. Checked the
-running release build; its exact commit was not verified and it was not rebuilt for this pass.
-
-- [x] **Fixed: Tab after editing loses worksheet keyboard focus.** Reproduction: click A1
-      in a new table, type `8`, press Tab, then type `9`. A1 commits as 8 and the selection
-      outline moves to B1, but the next digit is ignored. Shift+Tab and arrow navigation also
-      stop controlling the table until a cell is clicked again. Reproduced twice in the new
-      table and also in an imported CSV table (click A1, type `6`, Tab, then `9`). Expected:
-      committing with Tab leaves keyboard focus in the next cell so entry and navigation continue.
-      Reproduced in the UI harness and fixed: both editors retain Tab instead of letting egui's
-      widget traversal steal focus. Regression checks successive typing after Tab and Shift+Tab
-      on new and imported tables.
-- [ ] **Needs confirmation: mouse drag selects only the final cell.** In an imported table,
-      dragging from A1 to B3, then from A1 to B5, left only B3 or B5 selected rather than the
-      rectangular range. Observed in two automated drag attempts; confirm with a manual drag
-      before treating it as an application defect, since input timing could be involved.
-      2026-11-13: the UI harness selects the block with every event timing tried (one jump, jump and
-      release in one frame, press and jump in one frame; `a_drag_over_cells_selects_the_block_whatever_the_event_timing`),
-      so the automated drags were most likely the cause; still worth one manual drag by the owner.
-      Fast press-and-move frames select the correct block in new/imported-table UI regressions;
-      the original release-build observation was not reproduced as an application defect.
-- [x] With grid focus, Shift+arrow keys select a rectangular block in the imported table.
-      Ctrl+C/Ctrl+V copied and pasted a 2-by-2 block; Ctrl+Z removed the paste in one step
-      and Ctrl+Shift+Z restored it. Typing in a new-table data cell and committing with Tab
-      worked up to the subsequent focus failure described above.
-- [ ] Continue table UI coverage: row/column operations, sheet controls and switching, and
-      the remaining new-table/imported-table shortcut cases. These were not completed.
-
-## Next step
-
-Pick the first open brief in `docs/tasks/README.md`. Suggested order by effect on the owner's figures and
-analysis: T25 (MCP server, owner's request; phase 1 needs no Origin), T13 leftovers (other fill modes, Offset multiplier, Data on Top of Axes, several groups per layer, Binned increments, X:Y ratio and speed mode, `.opj` writing of the 18.6 settings), T14 item 6 (2D binning, discrete frequency, cross tabulation, Dunnett, distribution fit, probability and Q-Q plot are done; left: the Windows Origin measurements of cross tabulation and Dunnett in statistics.md 15.3 and of the distribution fit and plots in 16.4, since all are scipy-checked, not Origin), T16 item 6 (done 2026-11-14: Origin's automatic B-spline factor, analysis-tools 5), T18 backlog items that need no Origin
-(briefs first), merging the matrix branch (asks the owner first: it is another session's unpushed work), T19 item 2 and T04 (wizards, need Origin pages), then
-the new briefs written from the T18 backlog on 2026-11-14: T30 (Excel import and xlsx export, P1; the owner's data is often in Excel), T27 (Print, P1), T28 (autosave), T29 (PCA, k-means, ROC, Kaplan-Meier); T26 (variance and proportion tests) is being built by another session, then
-the leftovers named in each brief's Status (T22-T24 leftovers: level crossing done 2026-11-14, analysis-tools 14, and cumulative sum dropped, Origin has none; drawn
-objects read from `.opj`, page/scale attachment, copy/paste, ordering, resize handles). All earlier "open
-questions" are assigned to briefs; none waits on the owner.
-
-## Commands that verify the state
-
-```
+```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo run -p sheaf-app -- data.csv --screenshot window.png
-cargo run -p sheaf-cli -- plot a.txt b.txt -t cv --panels stack -o cv.png
+python3 tools/greyed-count.py --check
 ```
 
-Build with `CARGO_TARGET_DIR=target/<your-folder>` and `CARGO_PROFILE_DEV_DEBUG=0`; the disk was
-about 88 % full, check `df -h /c` before parallel builds.
+Use a distinct `CARGO_TARGET_DIR=target/<task>` and `CARGO_PROFILE_DEV_DEBUG=0`. Check free space
+first (`df -h .` on macOS/Linux; `df -h /c` on Windows Git Bash). App changes also need a focused UI
+regression and a screenshot/export check; numeric changes need reference fixtures. The required
+Rust checks also apply before merging this planning update under the current task workflow.
 
-## Needs from the owner
+Before merging, fetch again and reconcile new `main` commits and claims. Delete enabled items
+from the inventory, run `python3 tools/greyed-count.py --write`, update brief/index status and
+roadmap/parity rows, and release only your own claim in the same merge. Never mark a feature done
+just because its brief was written.
 
-0. Done 2026-11-13: text exports of the owner's six runs were made with the CHI627E program (opened only to
-   convert, instrument off) and compared with the `.bin` reader; three reader bugs were fixed (alternating
-   channels, CV axis from Init E, time from 0; `docs/spec/chi-binary-format.md`). The owner confirmed the
-   i-t runs were made on the CHI1040C. The local test `local_binary_files_with_a_text_export_give_the_same_workbook`
-   compares every `.bin` with a `.txt` beside it.
-1. **Try the app** (`cargo run --release -p sheaf-app`): import a real CH Instruments file, plot,
-   right-click and double-click the graph, try Analysis > Integrate and Fit; report what is wrong.
-   (An agent ran the CLI and the app's screenshots on the six real files on 2026-11-13: imports, plots,
-   integrate, fit and .opj/.sheaf round trips agreed with independent checks; a person's click-through is still open.)
-2. Example figures you make most often, to match their style.
-3. How you choose integration limits in Origin (rows, potential, or dragging on the graph).
-4. Charge/discharge curves: against time or capacity, and per gram (needs the mass)?
-5. May the remote branch `chi-text-real` be deleted? It holds a few numbers from your
-   charge-discharge file in a spec paragraph (the copy on `main` does not).
-6. Done for the Peak Analyzer (2026-11-13: opened through its menu with `origin-dialog.ps1 -MenuClicks`, T04); the
-   Import Wizard pages were measured the same way (Ctrl+3, T19 item 2).
-7. **Origin checks for the macOS session's work**: done on 2026-11-13/14 on the Windows machine for polar, bars,
-   radar, ASCII import, Column Properties (merged branches `origin-checks-*`), ternary (graphing 14.20), pies (14.21),
-   curve mathematics (analysis-curve-math 4), Reduce to Evenly Spaced X (analysis-tools 12.2) and the drawn-object
-   tools (graphing 17), Peak Analyzer and Import Wizard pages, Layer Contents, Plot Setup, partial import and
-   quoted fields (import-ascii 16). Left: the scipy-checked statistics (cross tabulation and Dunnett, statistics.md 15.3; distribution fit, probability and Q-Q plots, 16.4) and the T13 look settings of graphing 18.6 (hatch list, gradient, bar width, label options); avecurves spline ends and a turning X; the interactive Subtract Straight Line and Curve
-   Translate on the graph; Shift snapping and the ellipse tool; ternary title placement.
+## Local resources and unresolved owner input
 
-## Local-only resources
+`re-workspace/scratch/peer-notes.md` and raw Origin outputs are local and ignored. Read its last
+40 lines if present. The owner's ignored `.opj`/`.bin` files are read-only inputs. Use
+`tools/origin-ref/README.md` and the global Origin lock for reference measurements. No Ghidra
+project or saved REA evidence bundle is recorded.
 
-- `re-workspace/scratch/`: scratch scripts, raw Origin outputs (`audit-2/`, `audit-3/`, `audit-3b/`
-  hold the measurements cited in the audit), synthetic files (`gen_chi.js` writes CHI test files),
-  screenshots; `peer-notes.md` is the note file between sessions.
-- The owner's `.opj` and `.bin` files are in the repo root (git-ignored, read-only inputs).
-- No Ghidra project and no saved REA evidence bundle exist.
-- Origin is driven through COM by `tools/origin-ref/` (system-wide lock: one Origin at a time). A
-  hidden Origin started by an agent may still be running.
+The owner still has a real-data click-through and example-figure preferences to provide; these
+are optional inputs, not blockers for T58–T63. Do not delete `chi-text-real` without the owner's
+answer to the existing question (it contains a few real charge/discharge numbers). Full wording
+and the list of pending Origin measurements are in the archived handoff's last two sections.

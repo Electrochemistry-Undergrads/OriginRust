@@ -28,6 +28,7 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         trendline: s.trendline.clone(),
         no_trendline_label: s.no_trendline_label,
         colors: s.colors.clone(),
+        color_list: s.color_list.clone(),
         labels: s.labels.clone(),
         no_legend: s.no_legend,
         stack: s.stack.clone(),
@@ -44,6 +45,13 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         treemap_order: s.treemap_order.clone(),
         treemap_depth: s.treemap_depth,
         treemap_gap: s.treemap_gap,
+        group_error: s.group_error.clone(),
+        interval_error: s.interval_error.clone(),
+        interval_level: s.interval_level,
+        matrix_display: s.matrix_display.clone(),
+        matrix_diagonal: s.matrix_diagonal.clone(),
+        matrix_gap: s.matrix_gap,
+        matrix_names: s.matrix_no_names.then_some(false),
         sunburst_start: s.sunburst_start,
         sunburst_hole: s.sunburst_hole,
         sunburst_gap: s.sunburst_gap,
@@ -51,6 +59,9 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         sunburst_order: s.sunburst_order.clone(),
         label: s.label.clone(),
         draw: s.draw.clone(),
+        slope: s.slope.clone(),
+        vline: s.vline.clone(),
+        hline: s.hline.clone(),
     }
 }
 
@@ -82,6 +93,23 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
         overlay: a.inputs.len() > 1,
         overlay_books: Vec::new(),
         group: a.group.clone(),
+        matrix: a.matrix,
+        upset_sort: match a.upset_sort.as_str() {
+            "degree" => sheaf_core::graph::UpSetSort::Degree,
+            "sets" => sheaf_core::graph::UpSetSort::Sets,
+            _ => sheaf_core::graph::UpSetSort::Size,
+        },
+        upset_limit: a.upset_limit,
+        directed: a.directed,
+        upset_by_degree: a.upset_color_degree,
+        upset_by_set: a.upset_color_sets,
+        effect: a.effect.clone(),
         style: style_spec(&a.style),
+        templates_dir: user_templates_dir(a),
     }
+}
+
+/// The user template folder of a command-line request (never of an MCP one: see `PlotSpec::templates_dir`).
+fn user_templates_dir(a: &PlotArgs) -> Option<std::path::PathBuf> {
+    crate::plot::templates_dir(a.templates_dir.as_deref())
 }

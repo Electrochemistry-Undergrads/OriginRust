@@ -180,7 +180,7 @@ fn role_of(graph: &Graph, index: usize) -> Role {
     match right_parent(graph, index) {
         Some((parent, x_straight)) => Role::RightY { parent, x_straight },
         None if graph.link_parent(index).is_some() => {
-            let link = graph.layers[index].link.expect("a valid link exists");
+            let link = graph.valid_link(index).expect("a valid link exists");
             Role::Panel { parent: link.parent, x: link.x == ScaleLink::Straight, y: link.y == ScaleLink::Straight }
         }
         None => Role::Plain {
@@ -258,7 +258,7 @@ impl Writer {
             self.notes.graph_notes.push(format!("Graph '{}' has no layer and was not written.", graph.name));
             return Ok(());
         }
-        let label = self.label_text(&graph.long_name, "graph long name")?;
+        let label = self.window_label(&graph.long_name, "graph long name")?;
         let name = graph.name.clone();
         let mut notes: Vec<String> = Vec::new();
         let (pw, ph) = (units(graph.page.width_pt).round(), units(graph.page.height_pt).round());
@@ -273,14 +273,30 @@ impl Writer {
         if graph.page.background != Color::WHITE {
             notes.push("the page background colour was not written (Origin's page is white)".into());
         }
-        if !graph.page.style.is_default() {
+        let style = &graph.page.style;
+        let supported_style = PageStyle {
+            layer_drawing_order: style.layer_drawing_order,
+            axis_layer_icons: style.axis_layer_icons,
+            grid: style.grid,
+            master_items_on_screen: style.master_items_on_screen,
+            use_master_items: style.use_master_items,
+            ..PageStyle::default()
+        };
+        if *style != supported_style {
             notes.push("the page's border, layer icons, window title choice and comments were not written".into());
+        }
+        if style.layer_drawing_order != LayerDrawingOrder::default() {
+            notes.push("the page's layer drawing order flag was not written".into());
         }
         let spec = WindowSpec {
             name: &name,
             label: &label,
             ordinal: self.written_windows,
             page,
+            axis_layer_icons: style.axis_layer_icons,
+            grid: style.grid,
+            master_items_on_screen: style.master_items_on_screen,
+            use_master_items: style.use_master_items,
             time: self.time,
             serial: 3u8.wrapping_add(self.graphs as u8),
             place: self.place,
@@ -329,17 +345,32 @@ impl Writer {
         if let Stack::Waterfall { dx_percent, dy_percent } = layer.stack {
             waterfall_places(project, layer, dx_percent, dy_percent, &mut places, notes);
         }
-        if layer.background.is_some() {
-            notes.push("a layer background colour was not written (the companion file keeps it)".into());
-        }
         if !layer.background_style.is_default() {
             notes.push("the gradient and border of a layer's background were not written".into());
+        }
+        if !layer.border.is_default() {
+            notes.push(
+                "layer management border colours and dimensions were not written (the companion file keeps them)"
+                    .into(),
+            );
+        }
+        if layer.link.as_ref().is_some_and(|link| {
+            matches!(link.x, ScaleLink::Custom { .. }) || matches!(link.y, ScaleLink::Custom { .. })
+        }) {
+            notes.push("axis link formulas were not written (the .opj.sheaf companion keeps them)".into());
+        }
+        if !layer.element_scale.is_default() {
+            notes.push("layer management element scaling was not written (the companion file keeps it)".into());
         }
         if !layer.group_style.is_default() {
             notes.push("the Group tab of a layer (edit mode, increments, subgroups) was not written".into());
         }
-        if !layer.display.is_default() {
+        let unwritten_display = LayerDisplay { show_frame: false, ..layer.display };
+        if !unwritten_display.is_default() {
             notes.push("the Display tab of a layer (data hidden, not clipped, grid on top) was not written".into());
+        }
+        if layer.display.hidden {
+            notes.push("hidden layer visibility was not written; Origin shows the layer (the .opj.sheaf companion keeps it hidden)".into());
         }
         if layer.xy_ratio.is_some() {
             notes.push(
@@ -375,9 +406,6 @@ impl Writer {
                 }
                 s
             });
-            if p.rows.is_some() {
-                notes.push("a plot's row range was not written; all rows of its columns are plotted".into());
-            }
             if p.symbol.every > 1 && p.kind.supports_skip_points() {
                 notes.push("Skip Points (symbols, drop lines, error bars and labels on every n-th point only) was not written; the companion file keeps it".into());
             }
@@ -472,9 +500,11 @@ impl Writer {
             page,
             x: x_scale,
             y: y_scale,
+            show_frame: layer.coords.is_cartesian() && layer.display.show_frame,
             link,
             offsets,
             x_offsets,
+            background: layer.background.map(|c| (code_of(c), nearest_position(c))),
         }));
 
         // annotations: titles, free text, legend
@@ -506,7 +536,15 @@ impl Writer {
                     (frame_pt.left + frame_pt.width + tick * 3.4 + h / 2.0, frame_pt.top + frame_pt.height / 2.0, 900)
                 }
             };
-            let (rw, rh) = if angle == 0 { (w, h) } else { (h, w) };
+            // T291: the title's own rotation and offset.
+            let angle = match axis.title_rotation_deg.filter(|a| a.is_finite()) {
+                Some(a) => ((a % 360.0 + 360.0) % 360.0 * 10.0).round() as u16 % 3600,
+                None => angle,
+            };
+            let (dx, dy) = axis.title_offset_pt;
+            let (cx, cy) = (cx + if dx.is_finite() { dx } else { 0.0 }, cy + if dy.is_finite() { dy } else { 0.0 });
+            let rotated = (450..1350).contains(&angle) || (2250..3150).contains(&angle);
+            let (rw, rh) = if rotated { (h, w) } else { (w, h) };
             let name = match (kind == AnnKind::XTitle, opposite) {
                 (true, false) => "XB",
                 (true, true) => "XT",
@@ -525,7 +563,7 @@ impl Writer {
                 &axis.title_font,
                 &frame_pt,
                 page,
-                false,
+                None,
                 notes,
             ));
         }
@@ -555,7 +593,7 @@ impl Writer {
                 &l.font,
                 &frame_pt,
                 page,
-                false,
+                None,
                 notes,
             ));
         }
@@ -572,7 +610,11 @@ impl Writer {
                 entries.push(((k + 1).to_string(), r.plot));
             }
         }
-        if layer.legend.visible && !entries.is_empty() {
+        let writes_legend = layer.legend.visible && !entries.is_empty();
+        if layer.legend.text_color_follows_plot && !writes_legend {
+            notes.push("the hidden or empty legend's text color mode is kept in the .opj.sheaf companion".into());
+        }
+        if writes_legend {
             // The legend's own text when it has one (its `\l(n)` and `%(n)` count the plots the
             // legend lists, as here), otherwise a line per plot.
             let (lines, longest): (Vec<String>, usize) = match &layer.legend.text {
@@ -583,14 +625,37 @@ impl Writer {
                     (lines, longest)
                 }
                 None => {
+                    let selected: Vec<_> = if layer.legend.stock_multi_y {
+                        let drawable: Vec<_> = entries.iter().filter(|(_, plot)| plot.visible).collect();
+                        let model_ids = graph.legend_ids_by_slot(ctx.index, |j| {
+                            graph.layers[j].stock_legend_plot_slots(
+                                ctx.plans[j].plots.iter().map(|p| p.plot).filter(|p| p.visible),
+                            )
+                        });
+                        notes.push(
+                            "the stock multi-Y legend's current rows were written (the .opj.sheaf companion keeps automatic membership and spacing)"
+                                .into(),
+                        );
+                        layer
+                            .legend
+                            .automatic_entry_order(ctx.index, &model_ids)
+                            .into_iter()
+                            .map(|i| drawable[i])
+                            .collect()
+                    } else {
+                        entries.iter().collect()
+                    };
                     let mut lines = Vec::new();
-                    for (id, plot) in &entries {
+                    for (id, plot) in &selected {
                         match &plot.label {
                             Some(t) => lines.push(format!("\\l({id}) {}", t.replace(['\r', '\n'], " "))),
+                            // Name the column explicitly so import retains the selected rows as
+                            // authored references instead of reconstructing the full automatic legend.
+                            None if layer.legend.stock_multi_y => lines.push(format!("\\l({id}) %({id},@LG)")),
                             None => lines.push(format!("\\l({id}) %({id})")),
                         }
                     }
-                    let longest = entries
+                    let longest = selected
                         .iter()
                         .map(|(_, p)| p.label.as_ref().map_or(12, |t| t.chars().count()))
                         .max()
@@ -622,13 +687,14 @@ impl Writer {
                 LegendPosition::BottomLeft => {
                     (frame_pt.left + w / 2.0 + margin, frame_pt.top + frame_pt.height - h / 2.0 - margin)
                 }
+                LegendPosition::ManualTopLeft { x, y } => {
+                    notes.push("the top-left legend anchor was written as a fixed position".into());
+                    (frame_pt.left + x * frame_pt.width + w / 2.0, frame_pt.top + y * frame_pt.height + h / 2.0)
+                }
                 LegendPosition::Manual { x, y } => {
                     (frame_pt.left + x * frame_pt.width, frame_pt.top + y * frame_pt.height)
                 }
             };
-            if layer.legend.background.is_some() {
-                notes.push("the legend background colour was not written".into());
-            }
             annotations.push(self.annotation_bytes(
                 AnnKind::Legend,
                 "Legend",
@@ -641,7 +707,7 @@ impl Writer {
                 &layer.legend.font,
                 &frame_pt,
                 page,
-                layer.legend.frame,
+                Some(&layer.legend),
                 notes,
             ));
         }
@@ -720,6 +786,12 @@ impl Writer {
         if has(&|k| k.is_violin()) {
             notes.push("violin plots were written as plain columns of their data".into());
         }
+        if has(&|k| k == PlotKind::ColumnScatter) {
+            notes.push(
+                "column scatter plots were written as scatter plots of their data; the column positions and the jitter were not written"
+                    .into(),
+            );
+        }
         if has(&|k| k.is_hexbin()) {
             notes.push("hexbin plots were written as scatter plots of their data".into());
         }
@@ -735,9 +807,45 @@ impl Writer {
                     .into(),
             );
         }
+        if has(&|k| k == PlotKind::Network) {
+            notes.push(
+                "network plots were written as column plots of their weight column; their nodes and edges were not written"
+                    .into(),
+            );
+        }
+        if has(&|k| k == PlotKind::UpSet) {
+            notes.push(
+                "UpSet plots were written as column plots of their first set column; their intersections were not written"
+                    .into(),
+            );
+        }
+        if has(&|k| k == PlotKind::Chord) {
+            notes.push(
+                "chord diagrams were written as column plots of their weight column; their arcs and ribbons were not written"
+                    .into(),
+            );
+        }
+        if has(&|k| k == PlotKind::Sankey) {
+            notes.push(
+                "Sankey diagrams were written as column plots of their flow column; their nodes and bands were not written"
+                    .into(),
+            );
+        }
         if has(&|k| k == PlotKind::Sunburst) {
             notes.push(
                 "sunburst plots were written as column plots of their value column; their categories and rings were not written"
+                    .into(),
+            );
+        }
+        if plots.iter().any(|r| r.plot.indexed.is_some()) {
+            notes.push(
+                "grouped columns and grouped box charts of indexed data were written as plain plots of their data column; the group columns and the grouping were not written"
+                    .into(),
+            );
+        }
+        if plots.iter().any(|r| r.plot.stat.is_some()) {
+            notes.push(
+                "interval plots and Pareto charts were written as plain plots of their data column; the means, error bars, counts and cumulative percent were not written"
                     .into(),
             );
         }
@@ -762,6 +870,18 @@ impl Writer {
         if has(&|k| k.is_horizontal()) {
             notes.push("horizontal bars were written as vertical columns".into());
         }
+        if has(&|k| k == PlotKind::WindRose) {
+            notes.push("wind roses were written as scatter plots of their columns".into());
+        }
+        if has(&|k| k.is_marginal()) {
+            notes.push("marginal histograms and box charts were written as scatter plots of their values".into());
+        }
+        if has(&|k| k.is_stock()) {
+            notes.push("stock plots were written as scatter plots of their first price column".into());
+        }
+        if has(&|k| k.is_vector()) {
+            notes.push("vector plots were written as scatter plots of their start points".into());
+        }
         if has(&|k| matches!(k, PlotKind::FloatingColumn | PlotKind::FloatingBar)) {
             notes.push("floating columns were written as columns from zero".into());
         }
@@ -772,7 +892,16 @@ impl Writer {
             let p = r.plot;
             let kind = match p.kind {
                 PlotKind::Line | PlotKind::Parallel | PlotKind::ParallelIndex => CurveKind::Line,
-                PlotKind::Scatter | PlotKind::Hexbin => CurveKind::Scatter,
+                PlotKind::Scatter | PlotKind::Hexbin | PlotKind::ColumnScatter => CurveKind::Scatter,
+                // The arrows are not written; the start points keep the data (named in the save warning).
+                PlotKind::VectorXyam | PlotKind::VectorXyxy => CurveKind::Scatter,
+                PlotKind::HighLowClose | PlotKind::Candlestick | PlotKind::OhlcBar => CurveKind::Scatter,
+                PlotKind::MarginalHistogram | PlotKind::MarginalBox => CurveKind::Scatter,
+                PlotKind::QcMeans => CurveKind::Scatter,
+                PlotKind::QcRanges => CurveKind::Column,
+                PlotKind::WindRose => CurveKind::Scatter,
+                PlotKind::Kde2d => CurveKind::Scatter,
+                PlotKind::Piper => CurveKind::Scatter,
                 PlotKind::LineSymbol => CurveKind::LineSymbol,
                 PlotKind::Column
                 | PlotKind::StackedColumn
@@ -793,6 +922,10 @@ impl Writer {
                 | PlotKind::Ridgeline
                 | PlotKind::Treemap
                 | PlotKind::Sunburst
+                | PlotKind::Sankey
+                | PlotKind::Network
+                | PlotKind::Chord
+                | PlotKind::UpSet
                 | PlotKind::Pie
                 | PlotKind::Pie3D
                 | PlotKind::PieBw => CurveKind::Column,
@@ -805,12 +938,31 @@ impl Writer {
                 Connect::Bezier => 15,
                 Connect::StepHorizontal => 11,
                 Connect::StepVertical => 12,
+                Connect::StepHorizontalCenter => 13,
+                // Measured in Origin 2016 (T268): line connection 14 is the vertical step at the middle.
+                Connect::StepVerticalCenter => 14,
+                Connect::Segment2 => 2,
+                Connect::Segment3 => 3,
+                Connect::Segments(_) => {
+                    notes.push("a k-point segment line connection (k > 3) was written as a straight line".into());
+                    1
+                }
             };
             let line_color = if kind == CurveKind::Scatter { p.symbol.color } else { p.line.color };
+            // T476: a row range is written as the rows of the Y data set that the curve plots
+            let used = match r.plot.rows {
+                Some((start, end)) => {
+                    let first = (start.min(u32::MAX as usize) as u32).max(r.y.first);
+                    let last = (end.min(u32::MAX as usize) as u32).min(r.y.last);
+                    if first < last { (first, last) } else { (r.y.first, r.y.first) }
+                }
+                None => (r.y.first, r.y.last),
+            };
             let spec = CurveSpec {
                 kind,
                 y_set: r.y.position,
-                used: (r.y.first, r.y.last),
+                used,
+                ranged: used != (r.y.first, r.y.last),
                 x_set: r.x,
                 first,
                 line: code_of(line_color),
@@ -819,7 +971,7 @@ impl Writer {
                 connect,
                 shape: symbol_code(p.symbol.shape),
                 size: (p.symbol.size_pt * 500.0).round().clamp(1.0, f64::from(u16::MAX)) as u16,
-                open_symbol: !p.symbol.filled,
+                interior: p.symbol.interior.map_or(u8::from(!p.symbol.filled), |i| i.origin_code()),
                 symbol: code_of(p.symbol.color),
                 fill: code_of(p.symbol.color),
                 bar_width_pct: 100.0 - layer.bars.gap_pct,
@@ -885,6 +1037,7 @@ impl Writer {
             kind: CurveKind::Error,
             y_set: err.position,
             used: (err.first, err.last),
+            ranged: false,
             x_set: r.y.position,
             first: false,
             line: Code::index(0),
@@ -893,7 +1046,7 @@ impl Writer {
             connect: 0,
             shape: 0,
             size: 0,
-            open_symbol: false,
+            interior: 0,
             symbol: Code::AUTO,
             fill: Code::AUTO,
             bar_width_pct: 0.0,
@@ -922,7 +1075,7 @@ impl Writer {
         font: &Font,
         frame: &FramePt,
         page: (u16, u16),
-        legend_frame: bool,
+        legend: Option<&Legend>,
         notes: &mut Vec<String>,
     ) -> Vec<u8> {
         let (bytes, lossy) = encode_cp1252(text);
@@ -942,13 +1095,21 @@ impl Writer {
             if frame.width > 0.0 { (centre.0 - size.0 / 2.0 - frame.left) / frame.width } else { 0.0 },
             if frame.height > 0.0 { (centre.1 - size.1 / 2.0 - frame.top) / frame.height } else { 0.0 },
         );
-        let color = if palette_position(font.color).is_some() {
-            nearest_position(font.color)
+        let color = if legend.is_some_and(|legend| legend.text_color_follows_plot) {
+            if font.color != Color::BLACK {
+                notes.push(
+                    "the fixed legend text colour is kept in the .opj.sheaf companion while text follows the plots"
+                        .into(),
+                );
+            }
+            Code::AUTO
+        } else if let Some(position) = palette_position(font.color) {
+            Code::index(position)
         } else {
             notes.push(
                 "a text colour that is not in Origin's colour list was written as the nearest listed colour".into(),
             );
-            nearest_position(font.color)
+            Code::index(nearest_position(font.color))
         };
         let spec = AnnSpec {
             kind,
@@ -960,7 +1121,8 @@ impl Writer {
             angle,
             color,
             extent: (unit_u16(text_extent.0), unit_u16(text_extent.1)),
-            frame: legend_frame,
+            frame: legend.is_some_and(|legend| legend.frame),
+            fill: legend.and_then(|legend| legend.background).map(code_of),
             serial: self.next_serial().min(u32::from(u16::MAX)) as u16,
         };
         annotation(&spec)
@@ -977,6 +1139,10 @@ struct FramePt {
 /// Text with the bold and italic of its font as Origin's escapes.
 fn styled(text: &str, font: &Font) -> String {
     let mut t = text.to_string();
+    // T293: Origin's underline markup, as bold and italic are written.
+    if font.underline {
+        t = format!("\\u({t})");
+    }
     if font.italic {
         t = format!("\\i({t})");
     }
@@ -995,16 +1161,7 @@ fn text_size(text: &str, size_pt: f64) -> (f64, f64) {
 }
 
 fn symbol_code(s: SymbolShape) -> u8 {
-    match s {
-        SymbolShape::Square => 1,
-        SymbolShape::Circle => 2,
-        SymbolShape::TriangleUp => 3,
-        SymbolShape::TriangleDown => 4,
-        SymbolShape::Diamond => 5,
-        SymbolShape::Plus => 6,
-        SymbolShape::Cross => 7,
-        SymbolShape::Star => 8,
-    }
+    s.origin_code()
 }
 
 /// Smallest and largest value of the data of the plots, X and Y.
@@ -1078,6 +1235,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
         let count = |k| layer.shapes.iter().filter(|s| s.kind == k).count();
         let names: Vec<String> = sheaf_core::shape::ShapeKind::ALL
             .iter()
+            .chain([sheaf_core::shape::ShapeKind::Image].iter())
             .filter(|k| count(**k) > 0)
             .map(|k| {
                 let noun =
@@ -1091,6 +1249,46 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
             names.join(", ")
         ));
     }
+    if !layer.slopes.is_empty() {
+        notes.push(format!(
+            "layer {} has {} slope annotation{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            index + 1,
+            layer.slopes.len(),
+            if layer.slopes.len() == 1 { "" } else { "s" },
+            if layer.slopes.len() == 1 { "it was" } else { "they were" },
+            if layer.slopes.len() == 1 { "it" } else { "them" },
+        ));
+    }
+    if !layer.straight_lines.is_empty() {
+        let n = layer.straight_lines.len();
+        notes.push(format!(
+            "layer {} has {n} straight line{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            index + 1,
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "it was" } else { "they were" },
+            if n == 1 { "it" } else { "them" },
+        ));
+    }
+    if !layer.scales.is_empty() {
+        let n = layer.scales.len();
+        notes.push(format!(
+            "layer {} has {n} colour or bubble scale{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            index + 1,
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "it was" } else { "they were" },
+            if n == 1 { "it" } else { "them" },
+        ));
+    }
+    if !layer.brackets.is_empty() {
+        let n = layer.brackets.len();
+        notes.push(format!(
+            "layer {} has {n} significance bracket{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            index + 1,
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "it was" } else { "they were" },
+            if n == 1 { "it" } else { "them" },
+        ));
+    }
     if matches!(roles[index], Role::RightY { x_straight: false, .. }) {
         notes.push(
             "the X scale of a right Y layer that is not linked to its parent's was written with the link only".into(),
@@ -1099,6 +1297,18 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     if matches!(layer.stack, Stack::Waterfall { .. }) {
         notes.push(
             "a waterfall was written as curves moved by X and Y offsets on axes that cover them (Origin's own waterfall plot, with its Z axis, was not written)"
+                .into(),
+        );
+    }
+    if layer.waterfall_color != sheaf_core::graph::WaterfallColor::None {
+        notes.push(
+            "the waterfall colour mapping (Y or Z) was not written: the curves went out in their plot colours without a colour scale (the .opj.sheaf companion keeps the mapping)"
+                .into(),
+        );
+    }
+    if layer.stack == Stack::Cumulative {
+        notes.push(
+            "a cumulative stack was written as plain curves (the cumulative offset mode is not written; the .opj.sheaf companion keeps it)"
                 .into(),
         );
     }
@@ -1126,6 +1336,43 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     }
     if layer.bars.width_pct.is_some() {
         notes.push("the width of column bars (in percent) was not written; the bars reopen with the layer's gap setting instead".into());
+    }
+    if layer.y_axis.offset_pct != 0.0 {
+        notes.push(
+            "the position of a Y axis away from the frame (3Ys/4Ys, Multiple Y Axes) was not written; the axis              reopens at the frame (the .opj.sheaf companion keeps the offset)"
+                .into(),
+        );
+    }
+    if layer.x_axis.offset_pct != 0.0 {
+        notes.push(
+            "the position of an X axis away from the frame (Scatter Central) was not written; the axis reopens at the frame (the .opj.sheaf companion keeps the offset)"
+                .into(),
+        );
+    }
+    for (name, axis) in [("X", &layer.x_axis), ("Y", &layer.y_axis)] {
+        if axis.scale == ScaleKind::CustomFormula {
+            notes.push(format!(
+                "the {name} Custom Formula scale was written as Linear (the .opj.sheaf companion keeps the formulas)"
+            ));
+        }
+        if !axis.opposite_style.is_default() {
+            notes.push(format!("the opposite {name} axis style was not written (the .opj.sheaf companion keeps it)"));
+        }
+        if axis.opposite_offset_pct.is_some() {
+            notes.push(format!(
+                "the paired {name} axis' tick labels, title and offset were not written (the .opj.sheaf companion keeps them)"
+            ));
+        }
+        if axis.arrow_begin || axis.arrow_end {
+            notes.push(format!(
+                "the arrows at the ends of the {name} axis line were not written (the .opj.sheaf companion keeps them)"
+            ));
+        }
+        if axis.at_position.is_some() {
+            notes.push(format!(
+                "the {name} axis' position at a value of the other axis (At Position =) was not written; the axis reopens at the frame (the .opj.sheaf companion keeps it)"
+            ));
+        }
     }
     if layer.legend.visible && layer.legend.columns > 1 {
         notes.push("the number of columns of the legend was not written; its entries stand in one column".into());
@@ -1294,9 +1541,10 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
         TickFormat::Decimal(d) => decimals = Some(d.min(15)),
         TickFormat::Scientific(d) => (scientific, decimals) = (true, Some(d.min(15))),
         TickFormat::DateTime(pattern) => {
-            // Origin offers a fixed list of date formats; only month/day/year is in it
-            date_format = Some(0);
-            if pattern != sheaf_core::datetime::DatePattern::Mdy {
+            // Origin offers a fixed list of date formats, the Date display list (T475)
+            let index = crate::opj::tick_date_index(pattern);
+            date_format = Some(index.unwrap_or(0));
+            if index.is_none() {
                 notes.push(format!(
                     "the date format {} of tick labels has no counterpart in Origin's list; month/day/year was written",
                     pattern.label()

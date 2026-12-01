@@ -18,15 +18,20 @@ fn busy_text_options() -> AsciiOptions {
         long_name_line: Some(1),
         units_line: Some(2),
         comments_line: Some(3),
+        comments_to: None,
         rename_columns: false,
         short_name_line: 2,
         rename_sheet: false,
         rename_book: false,
+        // the trimming ranges have no CLI flags yet, so a CLI theme keeps the defaults
+        sheet_name_range: (1, 0),
+        book_name_range: (1, 0),
         decimal_comma: true,
         thousands: Thousands::Dot,
         param_lines: vec![2, 3],
         param_name_from_first_cell: false,
         blocks: Blocks::Sheets,
+        non_numeric: sheaf_io::ascii::NonNumeric::Stop,
         first_column_x: false,
         skip_rows: 2,
         max_rows: Some(50),
@@ -34,6 +39,7 @@ fn busy_text_options() -> AsciiOptions {
         columns: ImportSelection { first: 2, last: 9, read: 3, skip: 2 },
         dates: DateImport::AsText,
         date_order: DateOrder::Dmy,
+        sparklines: sheaf_io::ascii::AddSparklines::Yes,
     }
 }
 

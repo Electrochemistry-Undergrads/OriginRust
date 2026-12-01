@@ -6,9 +6,11 @@ use crate::data::PlotData;
 use crate::fill::{fill_polygon, fill_rect};
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Stroke, TextItem, line_to, move_to, push_num};
+use crate::{markup, text};
 use sheaf_core::graph::{
     Connect, DataLabels, DropColorMode, DropTarget, ErrorDirection, FillUnderMode, LabelForm, LabelFrame,
-    LabelPosition, LineStyle, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE, PlotKind, ScaleKind, SymbolShape, SymbolStyle,
+    LabelPosition, LineStyle, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE, PlotKind, ScaleKind, SymbolInterior,
+    SymbolShape, SymbolStyle,
 };
 
 /// Points closer than this (in pt) to the last kept point are dropped.
@@ -49,8 +51,43 @@ pub(crate) fn draw_plot(
     geom: &LayerGeometry,
     next: Option<&PlotData>,
     m: &dyn TextMeasurer,
+    label_plot_color: &impl Fn(usize) -> Option<sheaf_core::Color>,
 ) {
     let plot = pd.plot;
+    if let Some(markers) = plot.decor.markers
+        && pd.marker_display.shows(markers, pd.start, pd.end)
+    {
+        draw_data_markers(out, pd, geom, markers);
+    }
+    if plot.kind == PlotKind::Piper {
+        // Origin's Piper axis labels (T389) in a 10 pt Arial.
+        crate::piper_plot::draw(out, pd, geom, &sheaf_core::graph::Font::new("Arial", 10.0));
+        return;
+    }
+    if plot.kind == PlotKind::Kde2d {
+        crate::kde2d::draw(out, pd, geom);
+        return;
+    }
+    if plot.kind == PlotKind::WindRose {
+        crate::wind_rose::draw(out, pd, geom);
+        return;
+    }
+    if plot.kind.is_qc() {
+        crate::qc_plot::draw_qc(out, pd, geom);
+        return;
+    }
+    if plot.kind.is_marginal() {
+        crate::marginal_plot::draw_marginal(out, pd, geom);
+        return;
+    }
+    if plot.kind.is_stock() {
+        crate::stock_plot::draw_stock(out, pd, geom);
+        return;
+    }
+    if plot.kind.is_vector() {
+        crate::vector_plot::draw_vectors(out, pd, geom);
+        return;
+    }
     if plot.kind.is_parallel() {
         crate::parallel::draw_parallel(out, pd, geom);
         return;
@@ -63,6 +100,22 @@ pub(crate) fn draw_plot(
         crate::sunburst::draw_sunburst(out, pd, geom, m);
         return;
     }
+    if plot.kind == PlotKind::UpSet {
+        crate::upset::draw_upset(out, pd, geom, m);
+        return;
+    }
+    if plot.kind == PlotKind::Chord {
+        crate::chord::draw_chord(out, pd, geom, m);
+        return;
+    }
+    if plot.kind == PlotKind::Network {
+        crate::network::draw_network(out, pd, geom, m);
+        return;
+    }
+    if plot.kind == PlotKind::Sankey {
+        crate::sankey::draw_sankey(out, pd, geom, m);
+        return;
+    }
     if plot.kind == PlotKind::Pie {
         draw_pie(out, pd, geom);
         return;
@@ -73,6 +126,14 @@ pub(crate) fn draw_plot(
     }
     if plot.kind == PlotKind::PieBw {
         crate::pie::draw_pie_bw(out, pd, geom);
+        return;
+    }
+    if pd.surface.is_some() {
+        crate::space3d::draw_surface(out, pd, geom);
+        return;
+    }
+    if pd.ribbon.is_some() {
+        crate::space3d::draw_ribbon(out, pd, geom);
         return;
     }
     if plot.kind.is_area() {
@@ -95,7 +156,7 @@ pub(crate) fn draw_plot(
     let line_in_front =
         plot.kind == PlotKind::LineSymbol && decor.symbol_line.draw_in_front && !decor.symbol_line.gap_to_symbol;
     if plot.kind.has_line() && plot.line.width_pt > 0.0 && !line_in_front {
-        draw_line(out, pd, geom);
+        draw_line_or_mapped(out, pd, geom);
     }
     if plot.kind == PlotKind::Box {
         draw_box(out, pd, geom);
@@ -115,13 +176,13 @@ pub(crate) fn draw_plot(
         draw_symbols(out, pd, geom);
     }
     if line_in_front && plot.line.width_pt > 0.0 {
-        draw_line(out, pd, geom);
+        draw_line_or_mapped(out, pd, geom);
     }
     if pd.mask.is_some() && !plot.kind.is_bar() {
         draw_masked(out, pd, geom);
     }
     if decor.labels.enable && !plot.kind.is_distribution() {
-        draw_data_labels(out, pd, geom, m);
+        draw_data_labels(out, pd, geom, m, label_plot_color);
     }
 }
 
@@ -274,14 +335,25 @@ fn label_number(v: f64) -> String {
 
 /// Data labels (Origin's Label tab): the label form's text next to each point, a quarter of the
 /// font size away on the chosen side.
-fn draw_data_labels(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, m: &dyn TextMeasurer) {
+fn draw_data_labels(
+    out: &mut Vec<Item>,
+    pd: &PlotData,
+    geom: &LayerGeometry,
+    m: &dyn TextMeasurer,
+    plot_color: &impl Fn(usize) -> Option<sheaf_core::Color>,
+) {
     let labels = &pd.plot.decor.labels;
     let size = labels.font.size_pt;
     let gap = size * 0.25;
     // From the baseline to the middle of a line of digits.
     let mid = size * 0.35;
+    // A column or bar of a group stands in its own slot beside the category: its label is centred on the bar,
+    // as Origin's Column + Label draws grouped columns (graphing 18.12).
+    let shift = pd.bar.map_or(0.0, |slot| slot.left + slot.width / 2.0);
     for i in pd.point_rows() {
-        let Some((px, py)) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
+        let (lx, ly) =
+            if pd.transposed() { (pd.x_at(i), pd.y_at(i) + shift) } else { (pd.x_at(i) + shift, pd.y_at(i)) };
+        let Some((px, py)) = geom.checked_data_to_page(lx, ly) else { continue };
         let (xv, yv) = (pd.source_x_at(i), pd.y.get(i).copied().unwrap_or(f64::NAN));
         if !labels.labels_row(i) {
             continue;
@@ -298,6 +370,11 @@ fn draw_data_labels(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, m:
             LabelForm::Column { .. } => pd.label_texts.as_ref().and_then(|t| t.get(i)).cloned().unwrap_or_default(),
         };
         if text.is_empty() {
+            continue;
+        }
+        let runs = (matches!(labels.form, LabelForm::Column { .. }) && text.contains('\\'))
+            .then(|| markup::plot_segments(&text, &|name| m.expand_inline_family(name), plot_color));
+        if runs.as_ref().is_some_and(Vec::is_empty) {
             continue;
         }
         let (x, y, anchor) = match labels.position {
@@ -320,13 +397,20 @@ fn draw_data_labels(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, m:
             rotate_ccw: labels.rotate_deg,
         };
         if labels.white_out || !labels.frame.is_none() {
-            let width = m.width(&item.text, &labels.font, size);
+            let width = match &runs {
+                Some(runs) => text::segments_width(m, runs, &labels.font, size),
+                None => m.width(&item.text, &labels.font, size),
+            };
             draw_label_frame(out, &item, width, labels);
             if labels.white_out {
                 draw_label_background(out, &item, width);
             }
         }
-        out.push(Item::Text(item));
+        if let Some(runs) = runs {
+            text::place_segments(out, m, &runs, &labels.font, size, (item.x, item.y), anchor, item.rotate_ccw);
+        } else {
+            out.push(Item::Text(item));
+        }
     }
 }
 
@@ -589,8 +673,88 @@ fn symbol_line_gaps(pd: &PlotData, geom: &LayerGeometry, stroke: &Stroke) -> Opt
     crate::symbol_gaps::Gaps::new(rows.filter_map(|i| geom.checked_data_to_page(pd.x_at(i), pd.y_at(i))), radius)
 }
 
+/// The line of a plot: along its points in the colours of Y mapping on a colour mapped waterfall, else the
+/// ordinary line (in the curve's Z colour with Z mapping).
+fn draw_line_or_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    match pd.wf {
+        Some(wf) if wf.mode == sheaf_core::graph::WaterfallColor::Y => draw_line_y_mapped(out, pd, geom, &wf),
+        _ => draw_line(out, pd, geom),
+    }
+}
+
+/// Waterfall Y:Color Mapping (graphing spec 13.17): the line is built exactly as the plain line (connect mode,
+/// axis breaks, missing data, symbol gaps); every straight piece of the resulting path is then coloured by the
+/// mean drawn Y value of its ends through the shared ramp, and runs of one colour are one path.
+fn draw_line_y_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, wf: &crate::data::WaterfallColors) {
+    draw_line_with(out, pd, geom, Some(wf));
+}
+
+/// Pushes the path `d` as runs of segments coloured by the mean Y (data units, without the curve's stack offset)
+/// of their ends.
+fn push_y_mapped(
+    out: &mut Vec<Item>,
+    d: &str,
+    geom: &LayerGeometry,
+    wf: &crate::data::WaterfallColors,
+    offset: f64,
+    base: &Stroke,
+) {
+    let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset;
+    for sub in crate::hit::subpaths(d) {
+        let mut run: Option<(sheaf_core::Color, String)> = None;
+        let mut flush = |run: &mut Option<(sheaf_core::Color, String)>| {
+            if let Some((color, d)) = run.take() {
+                out.push(Item::Path { d, fill: None, stroke: Some(Stroke { color, ..base.clone() }) });
+            }
+        };
+        if let [single] = sub.as_slice() {
+            let mut d = String::new();
+            move_to(&mut d, single.0, single.1);
+            line_to(&mut d, single.0, single.1);
+            out.push(Item::Path {
+                d,
+                fill: None,
+                stroke: Some(Stroke { color: map_color(wf.fraction(value(*single))), ..base.clone() }),
+            });
+            continue;
+        }
+        for w in sub.windows(2) {
+            let color = map_color(wf.fraction((value(w[0]) + value(w[1])) / 2.0));
+            match &mut run {
+                Some((c, d)) if *c == color => line_to(d, w[1].0, w[1].1),
+                _ => {
+                    flush(&mut run);
+                    let mut d = String::new();
+                    move_to(&mut d, w[0].0, w[0].1);
+                    line_to(&mut d, w[1].0, w[1].1);
+                    run = Some((color, d));
+                }
+            }
+        }
+        flush(&mut run);
+    }
+}
+
 fn draw_line(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let stroke = line_stroke(&pd.plot.line);
+    draw_line_with(out, pd, geom, None);
+}
+
+fn draw_line_with(
+    out: &mut Vec<Item>,
+    pd: &PlotData,
+    geom: &LayerGeometry,
+    mapped: Option<&crate::data::WaterfallColors>,
+) {
+    let mut style = pd.plot.line.clone();
+    if let Some(wf) = pd.wf.filter(|w| w.mode == sheaf_core::graph::WaterfallColor::Z) {
+        style.color = map_color(wf.fraction(wf.z));
+    }
+    let stroke = line_stroke(&style);
+    // The stack offset of the curve (constant over its rows), to read the source Y back off the page.
+    let y_offset = pd
+        .line_rows()
+        .find(|&i| pd.source_y_at(i).is_finite() && pd.y_at(i).is_finite())
+        .map_or(0.0, |i| pd.y_at(i) - pd.source_y_at(i));
     let gaps = symbol_line_gaps(pd, geom, &stroke);
     let inclusive = pd.plot.decor.fill_under.is_some()
         && !pd.plot.kind.is_area()
@@ -605,6 +769,10 @@ fn draw_line(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         Some((first, points.next_back().unwrap_or(first)))
     });
     let bottom = geom.frame.y + geom.frame.h;
+    if let Some(n) = segment_size(pd.plot.line.connect) {
+        draw_segments(out, pd, geom, n, &stroke);
+        return;
+    }
     let connect = match pd.plot.line.connect {
         Connect::Spline if !spline_applies(pd) => Connect::Straight,
         c => c,
@@ -659,6 +827,8 @@ fn draw_line(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
                 if !d.is_empty() {
                     if side_mode.is_some() {
                         outline.push_str(&d);
+                    } else if let Some(wf) = mapped {
+                        push_y_mapped(out, &d, geom, wf, y_offset, &stroke);
                     } else {
                         out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
                     }
@@ -716,6 +886,42 @@ fn draw_line(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     }
 }
 
+/// The group size of a segment connection (2 Point Segment, 3 Point Segment, k-point segments).
+fn segment_size(c: Connect) -> Option<usize> {
+    match c {
+        Connect::Segment2 => Some(2),
+        Connect::Segment3 => Some(3),
+        Connect::Segments(k) => Some(usize::from(k).max(2)),
+        _ => None,
+    }
+}
+
+/// Draws a segment connection: the plot's rows, counted from its first row, form groups of `n`
+/// (rows 1..n, n+1..2n, ...), the points of a group are joined in order and the groups are not. A row
+/// whose point cannot be placed (a missing value) breaks the line inside its group but does not shift
+/// the groups, so a Line Series row never joins the next row. No decimation: groups are short.
+fn draw_segments(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, n: usize, stroke: &Stroke) {
+    let mut d = String::new();
+    let mut last: Option<(usize, (f64, f64))> = None;
+    for (k, i) in pd.line_rows().enumerate() {
+        let group = k / n;
+        match geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) {
+            Some(p) => {
+                match last {
+                    Some((g, _)) if g == group => line_to(&mut d, p.0, p.1),
+                    _ => move_to(&mut d, p.0, p.1),
+                }
+                last = Some((group, p));
+            }
+            None => last = None,
+        }
+    }
+    let d = crate::break_cut::cut_at_breaks(d, geom);
+    if !d.is_empty() {
+        out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
+    }
+}
+
 /// Writes one piece as path data.
 fn polyline_path(d: &mut String, pts: &[(f64, f64)], connect: Connect) {
     let (x0, y0) = pts[0];
@@ -736,6 +942,40 @@ fn polyline_path(d: &mut String, pts: &[(f64, f64)], connect: Connect) {
             for w in pts.windows(2) {
                 line_to(d, w[0].0, w[1].1);
                 line_to(d, w[1].0, w[1].1);
+            }
+        }
+        // T252: the step halfway between the two points.
+        Connect::StepHorizontalCenter => {
+            for w in pts.windows(2) {
+                let mid = 0.5 * (w[0].0 + w[1].0);
+                line_to(d, mid, w[0].1);
+                line_to(d, mid, w[1].1);
+                line_to(d, w[1].0, w[1].1);
+            }
+        }
+        Connect::StepVerticalCenter => {
+            for w in pts.windows(2) {
+                let mid = 0.5 * (w[0].1 + w[1].1);
+                line_to(d, w[0].0, mid);
+                line_to(d, w[1].0, mid);
+                line_to(d, w[1].0, w[1].1);
+            }
+        }
+        Connect::Segment2 | Connect::Segment3 | Connect::Segments(_) => {
+            // groups of 2 (3) points counted from the first point of the piece; a last group with a
+            // single point draws no line
+            let n = match connect {
+                Connect::Segment2 => 2,
+                Connect::Segments(k) => usize::from(k).max(2),
+                _ => 3,
+            };
+            for (k, group) in pts.chunks(n).enumerate() {
+                if k > 0 {
+                    move_to(d, group[0].0, group[0].1);
+                }
+                for &(x, y) in &group[1..] {
+                    line_to(d, x, y);
+                }
             }
         }
         Connect::Spline => {
@@ -1051,11 +1291,16 @@ fn draw_pie(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 /// whiskers with caps and a cross at their ends, the mean as a small open square and the outliers
 /// as crosses, all in the plot's colour (measured in Origin).
 fn draw_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let Some(b) = &pd.boxed else { return };
+    for b in pd.boxed.iter().chain(&pd.gboxes) {
+        draw_one_box(out, pd, geom, b);
+    }
+}
+
+fn draw_one_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &crate::data::BoxStats) {
     let color = pd.plot.symbol.color;
     let width = pd.plot.line.width_pt.max(0.5);
     let at = |x: f64, y: f64| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y));
-    let (l, r) = (b.pos - crate::data::BOX_WIDTH / 2.0, b.pos + crate::data::BOX_WIDTH / 2.0);
+    let (l, r) = (b.pos - b.width / 2.0, b.pos + b.width / 2.0);
     if let (Some(a), Some(c)) = (at(l, b.q1), at(r, b.q3)) {
         out.push(Item::Rect {
             rect: Rect { x: a.0.min(c.0), y: a.1.min(c.1), w: (c.0 - a.0).abs(), h: (c.1 - a.1).abs() },
@@ -1083,8 +1328,16 @@ fn draw_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
             symbol_path(&mut crosses, SymbolShape::Cross, p.0, p.1, BOX_CROSS_PT);
         }
     }
-    let style =
-        |shape, size| SymbolStyle { shape, size_pt: size, color, filled: false, edge_width_pt: width, every: 1 };
+    let style = |shape, size| SymbolStyle {
+        shape,
+        size_pt: size,
+        color,
+        filled: false,
+        interior: None,
+        fill_color: None,
+        edge_width_pt: width,
+        every: 1,
+    };
     if !crosses.is_empty() {
         out.push(symbol_item(crosses, &style(SymbolShape::Cross, BOX_CROSS_PT)));
     }
@@ -1159,8 +1412,8 @@ fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 /// Smallest and largest symbol width of a bubble plot, in points: Origin scales the width linearly
 /// with the Z value, from the smallest to the largest (measured: 8 points with Z from 1 to 9 gave
 /// rings 2.4 and 21 pt wide, 5 pt at Z = 2, 15 pt at Z = 6).
-const BUBBLE_MIN_PT: f64 = 2.0;
-const BUBBLE_MAX_PT: f64 = 20.0;
+pub(crate) const BUBBLE_MIN_PT: f64 = 2.0;
+pub(crate) const BUBBLE_MAX_PT: f64 = 20.0;
 
 /// The colour of a colour mapped symbol at `t` in 0..1: blue, cyan, green, yellow, red (a stand-in:
 /// Origin's default colour map was not measured).
@@ -1180,46 +1433,66 @@ pub(crate) fn map_color(t: f64) -> sheaf_core::Color {
 
 /// The position of `v` between the smallest and largest finite value of `z[from..to]`, 0..1; 0.5
 /// when all values are equal.
-fn z_range(z: &[f64], pd: &PlotData) -> (f64, f64) {
+pub(crate) fn z_range(z: &[f64], pd: &PlotData) -> (f64, f64) {
     pd.rows()
         .filter_map(|r| z.get(r))
         .filter(|x| x.is_finite())
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(*x), b.max(*x)))
 }
 
-fn z_fraction((lo, hi): (f64, f64), v: f64) -> f64 {
+pub(crate) fn z_fraction((lo, hi): (f64, f64), v: f64) -> f64 {
     if hi > lo { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.5 }
 }
 
-/// A scatter plot whose symbols differ: bubbles of different sizes and/or colours, one scene item
-/// per symbol.
-fn draw_varied_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    let sym = &pd.plot.symbol;
-    let size_range = pd.size_z.map(|z| z_range(z, pd));
-    let color_range = pd.color_z.map(|z| z_range(z, pd));
-    for i in pd.point_rows() {
-        let Some(p) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
-        let mut style = sym.clone();
-        if let (Some(z), Some(range)) = (pd.size_z, size_range) {
-            let v = z.get(i).copied().unwrap_or(f64::NAN);
-            if !v.is_finite() {
-                continue;
-            }
+/// Row-driven marker sizes and colors on the same scales as the scatter plot.
+#[derive(Clone, Copy)]
+pub(crate) struct VariedSymbols<'a> {
+    base: &'a SymbolStyle,
+    size: Option<(&'a [f64], (f64, f64))>,
+    color: Option<(&'a [f64], (f64, f64))>,
+}
+
+impl<'a> VariedSymbols<'a> {
+    pub(crate) fn new(pd: &PlotData<'a>) -> Self {
+        Self {
+            base: &pd.plot.symbol,
+            size: pd.size_z.map(|z| (z, z_range(z, pd))),
+            color: pd.color_z.map(|z| (z, z_range(z, pd))),
+        }
+    }
+
+    pub(crate) fn at(&self, row: usize) -> Option<SymbolStyle> {
+        self.style_at(Some(row), None)
+    }
+
+    pub(crate) fn for_legend(&self, row: Option<usize>) -> Option<SymbolStyle> {
+        self.style_at(row, Some(self.base.color))
+    }
+
+    fn style_at(&self, row: Option<usize>, fallback_color: Option<sheaf_core::Color>) -> Option<SymbolStyle> {
+        let mut style = self.base.clone();
+        let value_at = |z: &[f64]| row.and_then(|i| z.get(i)).copied().filter(|v| v.is_finite());
+        if let Some((z, range)) = self.size {
+            let v = value_at(z)?;
             style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
         }
-        if let (Some(z), Some(range)) = (pd.color_z, color_range) {
-            let v = z.get(i).copied().unwrap_or(f64::NAN);
-            if !v.is_finite() {
-                continue;
-            }
-            style.color = map_color(z_fraction(range, v));
+        if let Some((z, range)) = self.color {
+            style.color = value_at(z).map(|v| map_color(z_fraction(range, v))).or(fallback_color)?;
         }
+        Some(style)
+    }
+}
+
+/// Draws one scene item per differently sized or colored marker.
+fn draw_varied_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let styles = VariedSymbols::new(pd);
+    for i in pd.point_rows() {
+        let Some(p) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
+        let Some(style) = styles.at(i) else { continue };
         if !near_frame(geom, p, style.size_pt + style.edge_width_pt) {
             continue;
         }
-        let mut d = String::new();
-        symbol_path(&mut d, style.shape, p.0, p.1, style.size_pt);
-        out.push(symbol_item(d, &style));
+        push_symbols(out, &style, &[p], &[i]);
     }
 }
 
@@ -1235,6 +1508,11 @@ fn draw_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let end = pd.end - usize::from(pd.closing.is_some());
     let thin = (end - pd.start) / every > SYMBOL_THIN_ABOVE;
     let mut taken: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
+    let plain = !sym.shape.is_text()
+        && sym.shape != SymbolShape::Sphere
+        && (sym.shape.is_stroke_only()
+            || matches!(sym.effective_interior(), SymbolInterior::Solid | SymbolInterior::Hollow));
+    let (mut centres, mut rows) = (Vec::new(), Vec::new());
     for i in pd.point_rows() {
         let Some(p) = geom.checked_data_to_page(pd.x_at(i), pd.y_at(i)) else { continue };
         if !near_frame(geom, p, sym.size_pt + sym.edge_width_pt) {
@@ -1243,7 +1521,15 @@ fn draw_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         if thin && !taken.insert(((p.0 / SYMBOL_CELL_PT).floor() as i64, (p.1 / SYMBOL_CELL_PT).floor() as i64)) {
             continue;
         }
-        symbol_path(&mut d, sym.shape, p.0, p.1, sym.size_pt);
+        if plain {
+            symbol_path(&mut d, sym.shape, p.0, p.1, sym.size_pt);
+        } else {
+            centres.push(p);
+            rows.push(i);
+        }
+    }
+    if !plain {
+        return push_symbols(out, sym, &centres, &rows);
     }
     if d.is_empty() {
         return;
@@ -1253,14 +1539,202 @@ fn draw_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 
 /// The scene item for symbol path data written by [`symbol_path`].
 pub(crate) fn symbol_item(d: String, sym: &SymbolStyle) -> Item {
-    let stroke_only = matches!(sym.shape, SymbolShape::Plus | SymbolShape::Cross | SymbolShape::Star);
-    let stroke =
-        Stroke { color: sym.color, width: sym.edge_width_pt, dash: Vec::new(), cap: Cap::Butt, join: Join::Miter };
-    if sym.filled && !stroke_only {
+    let stroke_only = sym.shape.is_stroke_only();
+    let stroke = symbol_stroke(sym);
+    if sym.effective_interior() == SymbolInterior::Solid && !stroke_only {
         Item::Path { d, fill: Some(sym.color), stroke: None }
     } else {
         Item::Path { d, fill: None, stroke: Some(stroke) }
     }
+}
+
+fn symbol_stroke(sym: &SymbolStyle) -> Stroke {
+    Stroke { color: sym.color, width: sym.edge_width_pt, dash: Vec::new(), cap: Cap::Butt, join: Join::Miter }
+}
+
+/// Draws the symbols of `sym` at the page points `centres` (graphing 5.4): the outline of
+/// [`symbol_path`] with Origin's interior (Open filled with the fill colour, white by default; a
+/// centre mark; a half in the edge colour), the sphere's shading, or (for the text shapes) the
+/// row number or letter of `rows[k]`, the source row of `centres[k]`.
+pub(crate) fn push_symbols(out: &mut Vec<Item>, sym: &SymbolStyle, centres: &[(f64, f64)], rows: &[usize]) {
+    if centres.is_empty() {
+        return;
+    }
+    let size = sym.size_pt;
+    if sym.shape.is_text() {
+        for (k, &(cx, cy)) in centres.iter().enumerate() {
+            let row = rows.get(k).copied().unwrap_or(0);
+            let text = sym.shape.text_at(row).unwrap_or_default();
+            out.push(Item::Text(TextItem {
+                x: cx,
+                y: cy + 0.36 * size,
+                text,
+                family: "Arial".into(),
+                size,
+                bold: false,
+                italic: false,
+                color: sym.color,
+                anchor: Anchor::Middle,
+                rotate_ccw: 0.0,
+            }));
+        }
+        return;
+    }
+    let mut d = String::new();
+    for &(cx, cy) in centres {
+        symbol_path(&mut d, sym.shape, cx, cy, size);
+    }
+    if sym.shape == SymbolShape::Sphere {
+        // Origin shades the sphere with a light spot to the upper left; drawn here as two lighter
+        // discs over the coloured one (no gradients in the scene).
+        out.push(Item::Path { d, fill: Some(sym.color), stroke: None });
+        let r = size / 2.0;
+        for (f, rr) in [(0.45, 0.42), (0.8, 0.18)] {
+            let mut h = String::new();
+            for &(cx, cy) in centres {
+                symbol_path(&mut h, SymbolShape::Circle, cx - 0.32 * r, cy - 0.32 * r, 2.0 * rr * r);
+            }
+            out.push(Item::Path { d: h, fill: Some(mix_white(sym.color, f)), stroke: None });
+        }
+        return;
+    }
+    let interior = sym.effective_interior();
+    if sym.shape.is_stroke_only() || matches!(interior, SymbolInterior::Solid | SymbolInterior::Hollow) {
+        out.push(symbol_item(d, sym));
+        return;
+    }
+    let fill = sym.fill_color.unwrap_or(sheaf_core::Color::WHITE);
+    out.push(Item::Path { d: d.clone(), fill: Some(fill), stroke: None });
+    let r = size / 2.0;
+    let mut marks = String::new();
+    let mut solid = String::new();
+    for &(cx, cy) in centres {
+        match interior {
+            SymbolInterior::DotCenter => {
+                symbol_path(&mut solid, SymbolShape::Circle, cx, cy, 2.0 * sym.edge_width_pt.max(size * 0.025))
+            }
+            SymbolInterior::PlusCenter => plus(&mut marks, cx, cy, r),
+            SymbolInterior::XCenter => cross(&mut marks, cx, cy, r),
+            SymbolInterior::MinusCenter => {
+                move_to(&mut marks, cx - r, cy);
+                line_to(&mut marks, cx + r, cy);
+            }
+            SymbolInterior::BarCenter => {
+                move_to(&mut marks, cx, cy - r);
+                line_to(&mut marks, cx, cy + r);
+            }
+            SymbolInterior::HalfUp
+            | SymbolInterior::HalfDown
+            | SymbolInterior::HalfLeft
+            | SymbolInterior::HalfRight => half_path(&mut solid, sym.shape, interior, cx, cy, size),
+            _ => {}
+        }
+    }
+    if !solid.is_empty() {
+        out.push(Item::Path { d: solid, fill: Some(sym.color), stroke: None });
+    }
+    if !marks.is_empty() {
+        out.push(Item::Path { d: marks, fill: None, stroke: Some(symbol_stroke(sym)) });
+    }
+    out.push(Item::Path { d, fill: None, stroke: Some(symbol_stroke(sym)) });
+}
+
+/// `c` moved the fraction `f` of the way to white.
+fn mix_white(c: sheaf_core::Color, f: f64) -> sheaf_core::Color {
+    let m = |v: u8| (f64::from(v) + (255.0 - f64::from(v)) * f).round() as u8;
+    sheaf_core::Color { r: m(c.r), g: m(c.g), b: m(c.b), ..c }
+}
+
+/// The corners of a polygon shape, or `None` for a circle, a stroke or a text shape.
+fn shape_polygon(shape: SymbolShape, cx: f64, cy: f64, size: f64) -> Option<Vec<(f64, f64)>> {
+    let r = size / 2.0;
+    let h = size * 0.866;
+    let regular = |n: usize, radius: f64| -> Vec<(f64, f64)> {
+        (0..n)
+            .map(|k| {
+                let a = (-90.0 + 360.0 * k as f64 / n as f64).to_radians();
+                (cx + radius * a.cos(), cy + radius * a.sin())
+            })
+            .collect()
+    };
+    Some(match shape {
+        SymbolShape::Square => vec![(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)],
+        SymbolShape::TriangleUp => vec![(cx, cy - 2.0 * h / 3.0), (cx + r, cy + h / 3.0), (cx - r, cy + h / 3.0)],
+        SymbolShape::TriangleDown => vec![(cx, cy + 2.0 * h / 3.0), (cx + r, cy - h / 3.0), (cx - r, cy - h / 3.0)],
+        SymbolShape::TriangleLeft => vec![(cx - 2.0 * h / 3.0, cy), (cx + h / 3.0, cy - r), (cx + h / 3.0, cy + r)],
+        SymbolShape::TriangleRight => vec![(cx + 2.0 * h / 3.0, cy), (cx - h / 3.0, cy + r), (cx - h / 3.0, cy - r)],
+        SymbolShape::Diamond => vec![(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)],
+        SymbolShape::Hexagon => regular(6, r),
+        SymbolShape::Pentagon => regular(5, r),
+        SymbolShape::FivePointStar => {
+            let outer = regular(5, r);
+            let inner: Vec<(f64, f64)> = (0..5)
+                .map(|k| {
+                    let a = (-90.0 + 36.0 + 72.0 * k as f64).to_radians();
+                    (cx + 0.382 * r * a.cos(), cy + 0.382 * r * a.sin())
+                })
+                .collect();
+            outer.into_iter().zip(inner).flat_map(|(o, i)| [o, i]).collect()
+        }
+        _ => return None,
+    })
+}
+
+fn polygon_path(d: &mut String, pts: &[(f64, f64)]) {
+    if let Some((first, rest)) = pts.split_first() {
+        move_to(d, first.0, first.1);
+        for p in rest {
+            line_to(d, p.0, p.1);
+        }
+        d.push('Z');
+    }
+}
+
+/// The half of a symbol that a half interior fills, cut along the line through its centre.
+fn half_path(d: &mut String, shape: SymbolShape, half: SymbolInterior, cx: f64, cy: f64, size: f64) {
+    // keep(p) says whether the point is on the filled side; the cut is x = cx or y = cy.
+    let (vertical_cut, keep_low) = match half {
+        SymbolInterior::HalfUp => (false, true),
+        SymbolInterior::HalfDown => (false, false),
+        SymbolInterior::HalfLeft => (true, true),
+        _ => (true, false),
+    };
+    let coord = |p: (f64, f64)| if vertical_cut { p.0 - cx } else { p.1 - cy };
+    let inside = |p: (f64, f64)| if keep_low { coord(p) <= 0.0 } else { coord(p) >= 0.0 };
+    if let Some(poly) = shape_polygon(shape, cx, cy, size) {
+        // Sutherland-Hodgman against one half plane.
+        let mut out = Vec::new();
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            if inside(a) {
+                out.push(a);
+            }
+            if inside(a) != inside(b) {
+                let t = coord(a) / (coord(a) - coord(b));
+                out.push((a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1)));
+            }
+        }
+        polygon_path(d, &out);
+        return;
+    }
+    // A circle: a half disc.
+    let r = size / 2.0;
+    let (start, end, sweep) = match half {
+        SymbolInterior::HalfUp => ((cx - r, cy), (cx + r, cy), 1),
+        SymbolInterior::HalfDown => ((cx - r, cy), (cx + r, cy), 0),
+        SymbolInterior::HalfLeft => ((cx, cy - r), (cx, cy + r), 0),
+        _ => ((cx, cy - r), (cx, cy + r), 1),
+    };
+    move_to(d, start.0, start.1);
+    d.push('A');
+    push_num(d, r);
+    d.push(' ');
+    push_num(d, r);
+    d.push_str(&format!(" 0 0 {sweep} "));
+    push_num(d, end.0);
+    d.push(' ');
+    push_num(d, end.1);
+    d.push('Z');
 }
 
 /// Appends the outline of one symbol, centred on `(cx, cy)`, `size` wide.
@@ -1311,6 +1785,26 @@ pub(crate) fn symbol_path(d: &mut String, shape: SymbolShape, cx: f64, cy: f64, 
             plus(d, cx, cy, r);
             cross(d, cx, cy, r);
         }
+        SymbolShape::HBar => {
+            move_to(d, cx - r, cy);
+            line_to(d, cx + r, cy);
+        }
+        SymbolShape::VBar => {
+            move_to(d, cx, cy - r);
+            line_to(d, cx, cy + r);
+        }
+        SymbolShape::Sphere => symbol_path(d, SymbolShape::Circle, cx, cy, size),
+        // Drawn as text by `push_symbols`; nothing to outline.
+        SymbolShape::Number | SymbolShape::CapitalLetter | SymbolShape::SmallLetter => {}
+        SymbolShape::TriangleLeft
+        | SymbolShape::TriangleRight
+        | SymbolShape::Hexagon
+        | SymbolShape::FivePointStar
+        | SymbolShape::Pentagon => {
+            if let Some(pts) = shape_polygon(shape, cx, cy, size) {
+                polygon_path(d, &pts);
+            }
+        }
     }
 }
 
@@ -1335,5 +1829,58 @@ pub(crate) fn smooth_for_test(connect: Connect, pts: &[(f64, f64)]) -> Vec<(f64,
         Connect::BSpline => clamped_b_spline(pts),
         Connect::Bezier => bezier_groups(pts),
         _ => pts.to_vec(),
+    }
+}
+
+/// Data > Mark Data Range (T118): an I-beam at each of the two marked points, 24 pt high at the Medium
+/// size of Data > Analysis Markers (T135).
+/// The data markers of a plot as Origin 2016 draws them (measured, T390): a red line across the whole layer at
+/// each marked point, with a short bar at the point whose length follows Data > Analysis Markers' size (a
+/// third of its height).
+fn draw_data_markers(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, (a, b): (usize, usize)) {
+    let stroke = Stroke::solid(sheaf_core::Color::rgb(255, 0, 0), 1.0);
+    let bar = pd.marker_display.size.half_height_pt() / 3.0;
+    let (top, bottom) = (geom.frame.y, geom.frame.y + geom.frame.h);
+    for row in [a, b] {
+        if !(pd.start..pd.end).contains(&row) {
+            continue;
+        }
+        let (x, y) = geom.data_to_page(pd.x_at(row), pd.y_at(row));
+        if !(x.is_finite() && y.is_finite()) {
+            continue;
+        }
+        let mut d = String::new();
+        move_to(&mut d, x, top);
+        line_to(&mut d, x, bottom);
+        move_to(&mut d, x - bar, y);
+        line_to(&mut d, x + bar, y);
+        out.push(Item::Path { d, fill: None, stroke: Some(stroke.clone()) });
+    }
+}
+
+#[cfg(test)]
+mod step_center_tests {
+    use super::*;
+
+    #[test]
+    fn centred_steps_turn_halfway_between_the_points() {
+        // T252: Step Horizontal Center (Origin's line connection 13) and Step Vertical Center.
+        let pts = [(0.0, 0.0), (2.0, 4.0), (6.0, 2.0)];
+        let mut h = String::new();
+        polyline_path(&mut h, &pts, Connect::StepHorizontalCenter);
+        let mut want = String::new();
+        move_to(&mut want, 0.0, 0.0);
+        for (x, y) in [(1.0, 0.0), (1.0, 4.0), (2.0, 4.0), (4.0, 4.0), (4.0, 2.0), (6.0, 2.0)] {
+            line_to(&mut want, x, y);
+        }
+        assert_eq!(h, want);
+        let mut v = String::new();
+        polyline_path(&mut v, &pts, Connect::StepVerticalCenter);
+        let mut want = String::new();
+        move_to(&mut want, 0.0, 0.0);
+        for (x, y) in [(0.0, 2.0), (2.0, 2.0), (2.0, 4.0), (2.0, 3.0), (6.0, 3.0), (6.0, 2.0)] {
+            line_to(&mut want, x, y);
+        }
+        assert_eq!(v, want);
     }
 }

@@ -194,7 +194,7 @@ fn build(bytes: &[u8], path: &Path) -> Result<(OpjImport, Summary), IoError> {
             }
             wb.sheets.push(sheet);
         }
-        wb.source = Some(ImportSource { path: path.display().to_string(), importer: "opju".to_string() });
+        wb.source = Some(ImportSource::new(path.display().to_string(), "opju"));
         workbooks.push(wb);
     }
 
@@ -238,6 +238,16 @@ fn build(bytes: &[u8], path: &Path) -> Result<(OpjImport, Summary), IoError> {
          and every window is in the root folder."
             .to_string(),
     );
-    let import = OpjImport { workbooks, graphs: Vec::new(), version, signature, folders: Vec::new(), warnings };
+    let import = OpjImport {
+        workbooks,
+        graphs: Vec::new(),
+        version,
+        signature,
+        folders: Vec::new(),
+        warnings,
+        comments: Vec::new(),
+        notes: Vec::new(),
+        matrices: Vec::new(),
+    };
     Ok((import, summary))
 }

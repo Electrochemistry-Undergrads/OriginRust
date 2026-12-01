@@ -1,0 +1,109 @@
+//! Screen row geometry derived from cell formats. Only visible rows are laid out as widgets.
+
+use crate::actions::LabelRow;
+use eframe::egui::{self, FontId};
+use sheaf_core::Worksheet;
+use sheaf_core::cellformat::{FormatIndex, LabelKind, ResolvedStyle};
+use sheaf_core::sheet_print::RowHeights;
+
+pub struct Layout {
+    pub rows: RowHeights,
+    pub saved_fitted_rows: Option<RowHeights>,
+    pub labels: Vec<f32>,
+    column_header_height: f32,
+}
+
+fn height(ctx: &egui::Context, f: ResolvedStyle<'_>, minimum: f64) -> f64 {
+    if f.size_pt.is_none() && f.font.is_none() {
+        return minimum;
+    }
+    let font = crate::worksheet_fonts::cell_font(ctx, &f);
+    let id = FontId::new(f.size_pt.map_or(12.0, |p| sheaf_core::cellformat::clamp_cell_pt(p) * 4.0 / 3.0), font.family);
+    f64::from(ctx.fonts_mut(|fonts| fonts.row_height(&id)).ceil() + 2.0).max(minimum)
+}
+
+pub(crate) fn automatic_column_header_height(ctx: &egui::Context, sheet: &Worksheet) -> f32 {
+    let base = f64::from(crate::grid::ROW_HEIGHT * sheet.font_defaults.size_scale());
+    height(ctx, sheet.font_defaults.column_header_style(), base) as f32
+}
+
+pub(crate) fn fixed_row_height(sheet: &Worksheet) -> Option<f32> {
+    sheet.view.cell_measurements.row_height.map(|p| (crate::grid::ROW_HEIGHT * f32::from(p) / 100.0).round().max(1.0))
+}
+
+impl Layout {
+    pub fn new(
+        ctx: &egui::Context,
+        sheet: &Worksheet,
+        index: &FormatIndex,
+        labels: &[LabelRow],
+        shown: Option<&[usize]>,
+    ) -> Self {
+        let base = f64::from(crate::grid::ROW_HEIGHT * sheet.font_defaults.size_scale());
+        let measure = |font: ResolvedStyle<'_>| height(ctx, font, base);
+        let row_header_shown = sheet.view.row_header && sheet.view.header_measurements.row_width != Some(0);
+        let row_header_height = if row_header_shown { measure(sheet.font_defaults.row_header_style()) } else { base };
+        let rows = fixed_row_height(sheet)
+            .map_or_else(
+                || RowHeights::new(sheet, index, row_header_height, measure),
+                |height| RowHeights::constant(f64::from(height)),
+            )
+            .with_sizes(&sheet.row_sizes, 1.0);
+        let display = |rows: RowHeights| match shown {
+            Some(shown) => rows.shown(shown),
+            None => rows,
+        };
+        let rows = display(rows);
+        let saved_fitted_rows = sheet
+            .view
+            .fitted_cells
+            .row_height()
+            .filter(|_| !sheet.view.fit_sheet_to_window)
+            .map(|height| display(RowHeights::constant(f64::from(height)).with_sizes(&sheet.row_sizes, 1.0)));
+        let labels = labels
+            .iter()
+            .map(|l| {
+                let kind = match l {
+                    LabelRow::LongName => LabelKind::LongName,
+                    LabelRow::Units => LabelKind::Units,
+                    LabelRow::Comments => LabelKind::Comments,
+                    LabelRow::Formula => LabelKind::Formula,
+                    LabelRow::SamplingInterval => LabelKind::SamplingInterval,
+                    LabelRow::Sparklines => LabelKind::Sparklines,
+                    LabelRow::Categories => LabelKind::Categories,
+                    LabelRow::Param(n) => LabelKind::Param(n.clone()),
+                };
+                // The Sparklines row (T175) is twice as tall as a text row, Sheaf's choice.
+                let least = if matches!(l, LabelRow::Sparklines) { 2.0 * base } else { base };
+                let least =
+                    if row_header_shown && sheet.view.row_labels { least.max(row_header_height) } else { least };
+                sheet
+                    .columns
+                    .iter()
+                    .filter(|c| !c.hidden)
+                    .map(|c| measure(index.resolve_label(sheet, c.id, &kind)))
+                    .fold(least, f64::max) as f32
+            })
+            .collect();
+        let column_header_height = if sheet.view.column_header {
+            sheet.view.header_measurements.column_height.map_or_else(
+                || automatic_column_header_height(ctx, sheet),
+                |percent| (crate::grid::ROW_HEIGHT * f32::from(percent) / 100.0).round(),
+            )
+        } else {
+            0.0
+        };
+        Self { rows, saved_fitted_rows, labels, column_header_height }
+    }
+
+    pub fn column_header_height(&self) -> f32 {
+        self.column_header_height
+    }
+
+    pub fn label_top(&self, row: usize) -> f32 {
+        self.column_header_height + self.labels[..row].iter().sum::<f32>()
+    }
+    pub fn head_height(&self) -> f32 {
+        self.label_top(self.labels.len())
+    }
+}

@@ -130,6 +130,22 @@ fn a_waterfall_is_written_as_offsets_that_put_the_curves_where_sheaf_draws_them(
     assert_eq!(imp.graphs[0].layers[0].stack, Stack::None);
 }
 
+#[test]
+fn a_cumulative_stack_is_written_as_plain_curves_with_a_warning() {
+    let (imp, out) = round_trip(&stacked(Stack::Cumulative));
+    assert!(out.warnings.iter().any(|w| w.contains("cumulative")), "{:?}", out.warnings);
+    assert_eq!(imp.graphs[0].layers[0].stack, Stack::None);
+}
+
+#[test]
+fn a_colour_mapped_waterfall_warns_that_the_mapping_was_not_written() {
+    let mut p = stacked(Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 });
+    let id = p.graphs().next().unwrap().id;
+    p.graph_mut(id).unwrap().layers[0].waterfall_color = sheaf_core::graph::WaterfallColor::Y;
+    let (_, out) = round_trip(&p);
+    assert!(out.warnings.iter().any(|w| w.contains("colour mapping")), "{:?}", out.warnings);
+}
+
 fn double_y() -> Project {
     let mut p = source();
     let c = ids(&p);
@@ -235,6 +251,19 @@ fn one_layer(f: impl FnOnce(&mut Layer)) -> Project {
     layer.legend.background = None;
     f(layer);
     p
+}
+
+#[test]
+fn the_display_frame_round_trips_independently_of_opposite_axis_lines() {
+    let (imp, out) = round_trip(&one_layer(|l| {
+        l.display.show_frame = true;
+        l.x_axis.show_opposite = true;
+    }));
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let layer = &imp.graphs[0].layers[0];
+    assert!(layer.display.show_frame);
+    assert!(layer.x_axis.show_opposite);
+    assert!(!layer.y_axis.show_opposite);
 }
 
 #[test]
@@ -476,7 +505,7 @@ fn panels(n: usize, x: ScaleLink, y: ScaleLink) -> Project {
         let mut panel = p.graph(id).unwrap().layers[0].clone();
         panel.plots.clear();
         panel.frame = Frame { left: 0.0, top: -1.2 * k as f64, width: 1.0, height: 1.0 };
-        panel.link = Some(LayerLink { parent: 0, x, y });
+        panel.link = Some(LayerLink { parent: 0, x: x.clone(), y: y.clone() });
         p.graph_mut(id).unwrap().layers.push(panel);
         p.add_plot_xy(id, k, Some(c[0]), c[1 + k], None).unwrap();
     }
@@ -491,7 +520,7 @@ fn panels_keep_their_link_their_frames_and_their_linked_scales() {
         (ScaleLink::Straight, ScaleLink::Straight),
         (ScaleLink::None, ScaleLink::None),
     ] {
-        let mut p = panels(3, x, y);
+        let mut p = panels(3, x.clone(), y.clone());
         let graph_ids: Vec<_> = p.graphs().map(|g| g.id).collect();
         for id in graph_ids {
             for layer in &mut p.graph_mut(id).unwrap().layers {
@@ -506,7 +535,7 @@ fn panels_keep_their_link_their_frames_and_their_linked_scales() {
         assert_eq!(got.len(), 3);
         assert_eq!(got[0].link, None);
         for k in 1..3 {
-            assert_eq!(got[k].link, Some(LayerLink { parent: 0, x, y }), "{x:?} {y:?} layer {k}");
+            assert_eq!(got[k].link, Some(LayerLink { parent: 0, x: x.clone(), y: y.clone() }), "{x:?} {y:?} layer {k}");
             let (g, w) = (got[k].frame, want[k].frame);
             assert!(
                 (g.left - w.left).abs() < 0.01
@@ -658,15 +687,60 @@ fn a_ternary_layer_is_written_as_a_scatter_plot_and_named() {
 }
 
 #[test]
-fn plot_decorations_and_a_layer_background_are_named_in_the_save_warnings() {
+fn plot_decorations_are_named_in_the_save_warnings_and_a_layer_background_is_written() {
     let mut p = source();
     line_graph(&mut p, |l| {
         l.background = Some(sheaf_core::Color::WHITE);
         l.plots[0].decor.drop.vertical.on = true;
     });
-    let (_, out) = round_trip(&p);
-    assert!(out.warnings.iter().any(|w| w.contains("layer background")), "{:?}", out.warnings);
+    let (imp, out) = round_trip(&p);
+    assert!(!out.warnings.iter().any(|w| w.contains("layer background colour")), "{:?}", out.warnings);
     assert!(out.warnings.iter().any(|w| w.contains("drop lines")), "{:?}", out.warnings);
+    assert_eq!(imp.graphs[0].layers[0].background, Some(sheaf_core::Color::WHITE));
+}
+
+#[test]
+fn a_layer_background_colour_is_written_where_origin_keeps_it() {
+    // T477, measured in Origin 2016 with `layer.color`: 2 at 0xA7, the nearest list position at 0xA8, the
+    // colour code at 0x105 (a list position, or red, green, blue and 1).
+    for (colour, position, code) in [
+        (sheaf_core::Color::rgb(255, 0, 0), 1u8, [1u8, 0, 0, 0]),
+        (sheaf_core::Color::rgb(17, 131, 213), 12, [17, 131, 213, 1]),
+    ] {
+        let mut p = source();
+        line_graph(&mut p, |l| l.background = Some(colour));
+        let (imp, out) = round_trip(&p);
+        assert_eq!(imp.graphs[0].layers[0].background, Some(colour));
+        // the graph layer header is the 361-byte block whose flag byte (0x02) is 0x1F
+        let header = out
+            .bytes
+            .windows(5)
+            .enumerate()
+            .filter(|(_, w)| *w == [0x69, 0x01, 0, 0, b'\n'])
+            .map(|(i, _)| &out.bytes[i + 5..i + 5 + 361])
+            .find(|h| h[2] == 0x1f)
+            .expect("a graph layer header");
+        assert_eq!((header[0xA7], header[0xA8]), (2, position), "{colour:?}");
+        assert_eq!(&header[0x105..0x109], &code[..], "{colour:?}");
+    }
+    // no background: Origin's 1 and "none"
+    let mut p = source();
+    line_graph(&mut p, |l| l.background = None);
+    let (imp, _) = round_trip(&p);
+    assert_eq!(imp.graphs[0].layers[0].background, None);
+}
+
+/// Writes `sheaf-layer-color.opj` (graphs with a red and an RGB layer background) into `SHEAF_OPJ_LAYER_DIR`,
+/// so Origin can be asked `layer.color` (T477).
+#[test]
+#[ignore]
+fn write_layer_color_project_for_origin() {
+    let Ok(dir) = std::env::var("SHEAF_OPJ_LAYER_DIR") else { return };
+    let mut p = source();
+    line_graph(&mut p, |l| l.background = Some(sheaf_core::Color::rgb(255, 0, 0)));
+    line_graph(&mut p, |l| l.background = Some(sheaf_core::Color::rgb(17, 131, 213)));
+    std::fs::write(std::path::Path::new(&dir).join("sheaf-layer-color.opj"), write_named(&p, "l", TIME).unwrap().bytes)
+        .unwrap();
 }
 
 #[test]
@@ -719,6 +793,18 @@ fn hexbin_plots_are_written_as_scatter_plots_with_a_save_warning() {
 }
 
 #[test]
+fn column_scatter_plots_are_written_as_scatter_plots_with_a_save_warning() {
+    let mut p = source();
+    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::ColumnScatter);
+    let (_, out) = round_trip(&p);
+    assert!(
+        out.warnings.iter().any(|w| w.contains("column scatter plots were written as scatter plots")),
+        "{:?}",
+        out.warnings
+    );
+}
+
+#[test]
 fn parallel_plots_are_written_as_line_plots_with_a_save_warning() {
     for kind in [sheaf_core::graph::PlotKind::Parallel, sheaf_core::graph::PlotKind::ParallelIndex] {
         let mut p = source();
@@ -760,6 +846,36 @@ fn sunbursts_are_written_as_column_plots_with_a_save_warning() {
 }
 
 #[test]
+fn grouped_indexed_plots_are_written_as_plain_plots_with_a_save_warning() {
+    let mut p = source();
+    line_graph(&mut p, |l| {
+        l.plots[0].kind = sheaf_core::graph::PlotKind::Column;
+        l.plots[0].indexed =
+            Some(sheaf_core::graph::Indexed { group: l.plots[0].y, subset: None, error: Default::default() });
+    });
+    let (_, out) = round_trip(&p);
+    assert!(
+        out.warnings.iter().any(|w| w.contains("grouped columns and grouped box charts of indexed data were written")),
+        "{:?}",
+        out.warnings
+    );
+}
+
+#[test]
+fn interval_plots_and_pareto_charts_are_written_as_plain_plots_with_a_save_warning() {
+    let mut p = source();
+    line_graph(&mut p, |l| {
+        l.plots[0].stat = Some(sheaf_core::graph::StatPlot::Pareto);
+    });
+    let (_, out) = round_trip(&p);
+    assert!(
+        out.warnings.iter().any(|w| w.contains("interval plots and Pareto charts were written")),
+        "{:?}",
+        out.warnings
+    );
+}
+
+#[test]
 fn violin_plots_are_written_as_plain_columns_with_a_save_warning() {
     for kind in [sheaf_core::graph::PlotKind::Violin, sheaf_core::graph::PlotKind::HalfViolin] {
         let mut p = source();
@@ -788,7 +904,9 @@ fn the_plot_details_settings_the_file_cannot_hold_are_named_in_the_save_warnings
         d.labels.form = LabelForm::Y;
     });
     let id = p.graphs().next().unwrap().id;
-    p.graph_mut(id).unwrap().page.style.border = Some(BorderStyle::solid(Color::BLACK, 1.0));
+    let style = &mut p.graph_mut(id).unwrap().page.style;
+    style.border = Some(BorderStyle::solid(Color::BLACK, 1.0));
+    style.layer_drawing_order = LayerDrawingOrder::Composite;
     let (_, out) = round_trip(&p);
     for word in [
         "pattern, transparency and gradient",
@@ -797,6 +915,7 @@ fn the_plot_details_settings_the_file_cannot_hold_are_named_in_the_save_warnings
         "Display tab",
         "gradient and border",
         "page's border",
+        "layer drawing order flag",
     ] {
         assert!(out.warnings.iter().any(|w| w.contains(word)), "{word}: {:?}", out.warnings);
     }
@@ -836,4 +955,71 @@ fn automatic_legend_opj_rectangle_keeps_the_measured_upper_left_anchor() {
         assert!((x - width / (2.0 * fw) - 4.933_850_365 / 6.0).abs() < 0.001);
         assert!((y - height / (2.0 * fh) - (1.0 - (12.043_552_036 - 1.0) / 10.0)).abs() < 0.001);
     }
+}
+
+#[test]
+fn multi_y_layers_are_written_as_ordinary_layers_and_the_axis_offsets_are_named() {
+    let mut p = source();
+    let c = ids(&p);
+    let ys = [c[1], c[2], c[3]];
+    let id = p.plot_columns(Template::Multi3YYy, &ys).unwrap();
+    let (imp, out) = round_trip(&p);
+    assert_eq!(imp.graphs[0].layers.len(), 3, "one ordinary layer per Y axis");
+    assert!(out.warnings.iter().any(|w| w.contains("position of a Y axis away from the frame")), "{:?}", out.warnings);
+    // Without a displaced axis nothing is named.
+    p.graph_mut(id).unwrap().layers.iter_mut().for_each(|l| l.y_axis.offset_pct = 0.0);
+    let (_, out) = round_trip(&p);
+    assert!(!out.warnings.iter().any(|w| w.contains("away from the frame")), "{:?}", out.warnings);
+}
+
+#[test]
+fn an_x_axis_offset_is_named_in_the_notes() {
+    let mut p = source();
+    let c = ids(&p);
+    let id = p.plot_columns(Template::ScatterCentral, &[c[1]]).unwrap();
+    let (_, out) = round_trip(&p);
+    assert!(out.warnings.iter().any(|w| w.contains("position of an X axis away from the frame")), "{:?}", out.warnings);
+    p.graph_mut(id).unwrap().layers.iter_mut().for_each(|l| l.x_axis.offset_pct = 0.0);
+    let (_, out) = round_trip(&p);
+    assert!(!out.warnings.iter().any(|w| w.contains("position of an X axis")), "{:?}", out.warnings);
+}
+
+#[test]
+fn a_paired_axis_is_named_in_the_notes() {
+    let mut p = source();
+    let c = ids(&p);
+    let id = p.plot_columns(Template::Line, &[c[1]]).unwrap();
+    let axis = &mut p.graph_mut(id).unwrap().layers[0].x_axis;
+    axis.show_opposite = true;
+    axis.opposite_ticks = true;
+    axis.opposite_offset_pct = Some(3.0);
+    let (imp, out) = round_trip(&p);
+    assert!(out.warnings.iter().any(|w| w.contains("paired X axis' tick labels, title and offset")));
+    let axis = &imp.graphs[0].layers[0].x_axis;
+    assert!(axis.show_opposite && axis.opposite_offset_pct.is_none());
+}
+
+#[test]
+fn an_axis_at_a_position_is_named_in_the_notes() {
+    // T243: Origin's "At Position =" is not written; the companion keeps it.
+    let mut p = source();
+    let c = ids(&p);
+    let id = p.plot_columns(Template::Scatter, &[c[1]]).unwrap();
+    p.graph_mut(id).unwrap().layers[0].y_axis.at_position = Some(0.0);
+    let (_, out) = round_trip(&p);
+    assert!(out.warnings.iter().any(|w| w.contains("Y axis' position at a value")), "{:?}", out.warnings);
+    p.graph_mut(id).unwrap().layers[0].y_axis.at_position = None;
+    let (_, out) = round_trip(&p);
+    assert!(!out.warnings.iter().any(|w| w.contains("At Position")), "{:?}", out.warnings);
+}
+
+#[test]
+fn axis_arrows_are_named_in_the_notes() {
+    // T245: Arrow at Begin / End are not written; the companion keeps them.
+    let mut p = source();
+    let c = ids(&p);
+    let id = p.plot_columns(Template::Scatter, &[c[1]]).unwrap();
+    p.graph_mut(id).unwrap().layers[0].x_axis.arrow_end = true;
+    let (_, out) = round_trip(&p);
+    assert!(out.warnings.iter().any(|w| w.contains("arrows at the ends of the X axis")), "{:?}", out.warnings);
 }

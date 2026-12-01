@@ -9,6 +9,9 @@ use crate::actions::{Action, CellOp, LabelRow, SheetOp};
 use crate::menus::{self, MenuContext, WindowKind};
 use eframe::egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
+use sheaf_core::cellformat::{HAlign, ResolvedStyle};
+use sheaf_core::sheet_print::PageBreaks;
+use sheaf_core::sheet_view::{FittedCells, ViewSwitch};
 use sheaf_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -18,6 +21,31 @@ struct CondCache {
     revision: u64,
     sheet: usize,
     styles: std::sync::Arc<sheaf_core::condformat::CellStyles>,
+}
+
+/// The print area and breaks within it (T185), worked out once per document revision and sheet.
+struct BreakCache {
+    revision: u64,
+    sheet: usize,
+    breaks: std::sync::Arc<PageBreaks>,
+}
+
+/// Origin's solid outline and dashed internal lines use the same blue stroke.
+const PAGE_BREAK: Stroke = Stroke { width: 2.0, color: Color32::BLUE };
+
+/// Cell-format lookup index with what it was built for (see `sheaf_core::cellformat`).
+struct FormatCache {
+    revision: u64,
+    sheet: usize,
+    index: std::sync::Arc<sheaf_core::cellformat::FormatIndex>,
+}
+
+struct LayoutCache {
+    revision: u64,
+    generation: u64,
+    sheet: usize,
+    fonts: usize,
+    value: std::sync::Arc<crate::worksheet_layout::Layout>,
 }
 
 /// What is selected in a worksheet.
@@ -89,6 +117,17 @@ struct HeadDrag {
 /// What the user is doing in one workbook window.
 #[derive(Default)]
 pub struct BookUi {
+    /// While a Notes sheet's text is edited (T188): the sheet, the text when editing began and the
+    /// text typed.
+    notes_edit: Option<(usize, String, String)>,
+    /// The first visible column of the sheet shown, for the row number's Insert Graph... (T205).
+    first_visible_column: Option<ColumnId>,
+    /// Textures of the pictures in cells (T202), by cell, with the address of the bytes they show.
+    cell_image_pictures: std::collections::HashMap<(ColumnId, usize), (usize, egui::TextureHandle)>,
+    /// Pictures of the graphs shown in cells (T194): the document revision each was drawn at.
+    cell_graph_pictures: std::collections::HashMap<WindowId, (u64, egui::TextureHandle)>,
+    /// The graph views of the graph sheets (T190), by sheet index.
+    graph_sheets: std::collections::HashMap<usize, crate::graph_view::GraphUi>,
     /// The columns the selection touches (the whole columns for a column selection, the columns
     /// of the block for a block of cells), in the order they were clicked. Plot, Set Column
     /// Values and the analysis tools act on these.
@@ -125,6 +164,7 @@ pub struct BookUi {
     reveal_rect: Option<Rect>,
     /// How many rows fit in the view (for Page Up and Page Down).
     page_rows: usize,
+    row_viewport: Option<RowViewport>,
     /// Destination to reveal while Go To leaves a row/column/range selection in place.
     navigation_target: Option<(usize, usize)>,
     /// The grid keeps the keyboard (after a click in it or editing a cell) unless a text field
@@ -138,15 +178,24 @@ pub struct BookUi {
     /// The styles the conditional formats give the cells of the sheet shown, evaluated once per
     /// change of the document (its revision) and sheet, not per frame or per cell.
     cond_cache: Option<CondCache>,
+    /// Which cell-format ranges reach each column, built once per document revision and sheet.
+    fmt_cache: Option<FormatCache>,
+    /// Page Break Preview Lines: where the printed pages break (T185).
+    break_cache: Option<BreakCache>,
+    layout_cache: Option<LayoutCache>,
     /// Horizontal scroll position and the sizes it ranges over, from the last frame; the bar
     /// next to the sheet tabs draws and changes them.
     h_offset: f32,
     h_content: f32,
     h_view: f32,
-    /// Frozen panes (see [`frozen_split`]), from the last frame's layout. The width in pixels
-    /// of the scrolling columns' heads, to start a frozen column from.
+    /// Standard point-size scale of the table's cached widths.
+    standard_scale: Option<f32>,
+    bulk_column_width: Option<u16>,
+    fit_to_window: bool,
+    fitted_column_width: Option<f32>,
+    /// Width of each scrolling column at the default Standard size.
     col_px: HashMap<ColumnId, f32>,
-    /// Widths the user gave frozen columns by dragging the edge of their heads.
+    /// Widths given to frozen columns by dragging, at the default Standard size.
     frozen_widths: HashMap<ColumnId, f32>,
     /// The screen x where the scrolling cells are not hidden by the frozen columns.
     frozen_clip_x: f32,
@@ -162,7 +211,40 @@ pub struct BookUi {
     reveal_frozen_y: bool,
 }
 
+struct RowViewport {
+    generation: u64,
+    sheet: usize,
+    minimum_rows: usize,
+}
+
 impl BookUi {
+    pub(crate) fn viewport_min_rows(&self, generation: u64, sheet: usize) -> usize {
+        self.row_viewport
+            .as_ref()
+            .filter(|v| v.generation == generation && v.sheet == sheet)
+            .map_or(1, |v| v.minimum_rows)
+    }
+
+    fn width_scale(&self) -> f32 {
+        self.standard_scale.unwrap_or(1.0)
+    }
+
+    fn minimum_drag_width(&self) -> f32 {
+        if self.fitted_column_width.is_some() {
+            1.0
+        } else if self.bulk_column_width.is_some() {
+            8.0
+        } else {
+            30.0 * self.width_scale()
+        }
+    }
+
+    /// The Page Break Preview Lines for the worksheet after it was shown.
+    #[cfg(test)]
+    pub fn page_breaks(&self) -> Option<&PageBreaks> {
+        self.break_cache.as_ref().map(|c| c.breaks.as_ref())
+    }
+
     /// The horizontal and vertical scroll positions of the last frame, for the tests.
     #[cfg(test)]
     pub fn scroll_offsets(&self) -> (f32, f32) {
@@ -214,7 +296,7 @@ impl BookUi {
 
     /// Edit > Go to: selects one cell and scrolls it into view.
     pub fn go_to(&mut self, sheet: &Worksheet, column: usize, row: usize) {
-        let to = visible_cell(sheet, (column, row), (column, row), row.max(sheet.row_count() + SPARE_ROWS - 1));
+        let to = visible_cell(sheet, (column, row), (column, row), row.max(shown_rows(sheet) - 1));
         self.select_cells(sheet, to, to);
         self.reveal = 4;
         self.focus_grid = true;
@@ -252,7 +334,7 @@ impl BookUi {
     }
 
     pub fn row_capacity(&self, sheet: &Worksheet) -> usize {
-        sheet.row_count().saturating_add(SPARE_ROWS)
+        shown_rows(sheet)
     }
 
     /// Selects a block of cells and records which columns it touches.
@@ -335,6 +417,7 @@ impl BookUi {
     /// Drops what no longer exists (after undo, deleting columns, ...).
     fn repair(&mut self, sheet: &Worksheet) {
         self.selected.retain(|id| sheet.column(*id).is_some());
+        let last_row = sheet.view.allocated_rows.map_or(usize::MAX, |_| shown_rows(sheet) - 1);
         match self.sel.clone() {
             Sel::Label { column, row } if sheet.column(column).is_none() || !label_rows(sheet).contains(&row) => {
                 self.clear_selection();
@@ -344,9 +427,16 @@ impl BookUi {
                 let last = sheet.columns.len().saturating_sub(1);
                 if sheet.columns.is_empty() {
                     self.clear_selection();
-                } else if anchor.0 > last || end.0 > last {
-                    self.select_cells(sheet, (anchor.0.min(last), anchor.1), (end.0.min(last), end.1));
+                } else if anchor.0 > last || end.0 > last || anchor.1 > last_row || end.1 > last_row {
+                    self.select_cells(
+                        sheet,
+                        (anchor.0.min(last), anchor.1.min(last_row)),
+                        (end.0.min(last), end.1.min(last_row)),
+                    );
                 }
+            }
+            Sel::Rows { anchor, end } if anchor > last_row || end > last_row => {
+                self.select_rows(anchor.min(last_row), end.min(last_row));
             }
             Sel::All => {
                 if sheet.columns.is_empty() {
@@ -363,7 +453,7 @@ impl BookUi {
             self.editing = None;
         }
         if let Some((id, row, _)) = &self.editing
-            && (!sheet.row_shown(*row) || sheet.column(*id).is_none_or(|c| c.hidden))
+            && (*row > last_row || !sheet.row_shown(*row) || sheet.column(*id).is_none_or(|c| c.hidden))
         {
             self.editing = None;
         }
@@ -377,7 +467,7 @@ impl BookUi {
             if let (Some(c), Some(r)) = (col, row) {
                 self.active = Some((c, r));
             } else {
-                let to = visible_cell(sheet, anchor, anchor, sheet.row_count() + SPARE_ROWS - 1);
+                let to = visible_cell(sheet, anchor, anchor, shown_rows(sheet) - 1);
                 self.select_cells(sheet, to, to);
             }
             self.reveal = 4;
@@ -400,27 +490,64 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         selected: &state.selected,
         sorting_columns: if matches!(state.sel, Sel::Label { .. }) { Vec::new() } else { state.selected.clone() },
         cells: state.sel != Sel::None,
+        whole_columns: matches!(state.sel, Sel::Columns | Sel::All),
+        imported: false,
         undo: None,
         redo: None,
         undo_ai: false,
         windows: Vec::new(),
+        folders: Vec::new(),
+        folder: Vec::new(),
+        view_windows: Default::default(),
         open: None,
         recent_projects: &[],
+        recent_books: &[],
+        recent_graphs: &[],
+        recent_commands: &crate::menus::NO_COMMANDS,
+        recent_exports: &[],
+        user_templates: &[],
+        user_book_templates: &[],
+        templates: false,
         recent_imports: &[],
         panels: [true; 4],
         ai_link: false,
         layer: 0,
         tool: Default::default(),
         curve: None,
+        graph_pick: None,
+        graph_paste: false,
         layer_curves: Vec::new(),
+        stack: None,
+        can_cumulate: false,
+        can_color_scale: false,
+        space3d: false,
+        selected_shape: None,
+        multi_selected: 0,
+        can_group: false,
+        can_ungroup: false,
+        view_mode: Default::default(),
+        layer_icons: true,
+        active_layer_indicator: false,
+        axis_layer_icons: false,
+        page_grid: Default::default(),
+        master_items_on_screen: None,
+        show_frame: None,
+        show_data_info: false,
+        lock_position: Default::default(),
+        page_breaks: false,
+        activate_by_icon_only: false,
+        icon_double_click_plot_setup: false,
+        show_labels: true,
+        show_data: true,
+        active_layer_only: None,
     }
 }
 
 // ----- measures and colours -------------------------------------------------------------
 
 /// Origin's default row height and column width (about 16 px and 67 px in the pictures).
-const ROW_HEIGHT: f32 = 16.0;
-const COLUMN_WIDTH: f32 = 67.0;
+pub(crate) const ROW_HEIGHT: f32 = 16.0;
+pub(crate) const COLUMN_WIDTH: f32 = 67.0;
 
 /// The width in pixels of a column that is `chars` characters wide (8 characters are 67 px).
 fn column_pixels(chars: u16) -> f32 {
@@ -428,8 +555,39 @@ fn column_pixels(chars: u16) -> f32 {
 }
 /// Width of the row header together with the titles of the label rows.
 const ROW_HEADER_WIDTH: f32 = 84.0;
+
+pub(crate) fn automatic_row_header_width(sheet: &Worksheet) -> f32 {
+    let width = if sheet.view.row_labels && sheet.shows_view_switch(ViewSwitch::SamplingInterval) {
+        112.0
+    } else {
+        ROW_HEADER_WIDTH
+    };
+    width * sheet.font_defaults.size_scale()
+}
+
+fn row_header_width(sheet: &Worksheet) -> f32 {
+    if sheet.view.row_header {
+        sheet.view.header_measurements.row_width.map_or_else(
+            || automatic_row_header_width(sheet),
+            |percent| (COLUMN_WIDTH * f32::from(percent) / 100.0).round(),
+        )
+    } else {
+        0.0
+    }
+}
 /// Empty rows shown below the data so that new values can be typed in.
 const SPARE_ROWS: usize = 30;
+/// The rows a new (empty) sheet shows: Origin 2016's `newbook` has 32 (`wks.nrows`, T295).
+const NEW_SHEET_ROWS: usize = 32;
+
+/// How many rows the grid shows, including any explicitly allocated blank rows.
+pub(crate) fn shown_rows(sheet: &Worksheet) -> usize {
+    let used = sheet.row_count();
+    match sheet.view.allocated_rows {
+        Some(rows) => rows.max(used).max(1),
+        None => used.saturating_add(SPARE_ROWS).max(NEW_SHEET_ROWS),
+    }
+}
 const TAB_BAR_HEIGHT: f32 = 20.0;
 
 const HEADER_GREY: Color32 = Color32::from_rgb(222, 222, 222);
@@ -451,16 +609,39 @@ const MASK_TEXT: Color32 = Color32::from_rgb(190, 0, 0);
 
 /// The width in pixels a column is drawn with when it starts being frozen: its own fixed width, the
 /// width the user dragged it to in the frozen block, or the width it had in the scrolling table.
-fn column_px(state: &BookUi, column: &Column) -> f32 {
-    match column.width {
-        Some(chars) => column_pixels(chars),
-        None => state
-            .frozen_widths
-            .get(&column.id)
-            .or_else(|| state.col_px.get(&column.id))
-            .copied()
-            .unwrap_or(COLUMN_WIDTH),
+/// How far a floating cell's text may run on (T214): the widths of the visible columns right of
+/// `position` whose cell in row `r` is empty and holds no graph, picture, sparkline or arrow, up to the
+/// first one that is not.
+fn float_room(sheet: &Worksheet, position: usize, r: usize, state: &BookUi) -> f32 {
+    let mut room = 0.0;
+    for c in sheet.columns.iter().skip(position + 1).filter(|c| !c.hidden) {
+        let empty = c.shown_text(r).is_empty()
+            && sheet.cell_graph(c.id, r).is_none()
+            && sheet.cell_image(c.id, r).is_none()
+            && sheet.cell_sparkline(c.id, r).is_none()
+            && sheet.cell_arrow(c.id, r).is_none();
+        if !empty {
+            break;
+        }
+        room += column_px(state, c);
     }
+    room
+}
+
+fn column_px(state: &BookUi, column: &Column) -> f32 {
+    let scale = state.width_scale();
+    if let Some(width) = state.fitted_column_width.filter(|_| state.fit_to_window) {
+        return width;
+    }
+    if let Some(chars) = column.width {
+        return (column_pixels(chars) * scale).max(8.0);
+    }
+    if let Some(&width) = state.frozen_widths.get(&column.id).or_else(|| state.col_px.get(&column.id)) {
+        return (width * scale).max(if state.fitted_column_width.is_some() { 1.0 } else { 8.0 });
+    }
+    state.fitted_column_width.unwrap_or_else(|| {
+        state.bulk_column_width.map_or(COLUMN_WIDTH * scale, |p| (COLUMN_WIDTH * f32::from(p) / 100.0).round()).max(8.0)
+    })
 }
 
 /// The share of the body width that the frozen block (row header and frozen columns) may take.
@@ -480,11 +661,15 @@ pub fn frozen_split(
     data_rows: usize,
     body_size: egui::Vec2,
     header_height: f32,
+    fitted_row_height: Option<f32>,
     width_of: &dyn Fn(&Column) -> f32,
 ) -> (usize, Vec<usize>) {
-    let room = ((body_size.y - header_height) / ROW_HEIGHT).floor() as i64 - 3;
+    let row_height = fitted_row_height
+        .or_else(|| crate::worksheet_layout::fixed_row_height(sheet))
+        .unwrap_or_else(|| ROW_HEIGHT * sheet.font_defaults.size_scale());
+    let room = ((body_size.y - header_height) / row_height).floor() as i64 - 3;
     let rows = usize::from(sheet.frozen.rows).min(data_rows).min(room.max(0) as usize);
-    let mut used = ROW_HEADER_WIDTH;
+    let mut used = row_header_width(sheet);
     let mut columns = Vec::new();
     for (position, column) in
         sheet.columns.iter().enumerate().filter(|(_, c)| !c.hidden).take(usize::from(sheet.frozen.columns))
@@ -571,6 +756,19 @@ pub fn cond_range(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::condf
     }
 }
 
+/// The cells Format Cells works on, from the selection: a block of cells, whole columns or rows,
+/// the whole sheet, or one label cell. A selection that runs to the last row of the data keeps
+/// following the data (like [`cond_range`]), so formatting a column is one record however many
+/// rows it has.
+pub fn format_target(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::cellformat::FormatTarget, &'static str> {
+    use sheaf_core::cellformat::FormatTarget;
+    if let Sel::Label { column, row } = &state.sel {
+        return Ok(FormatTarget::label_rows(vec![*column], vec![label_kind(row)]));
+    }
+    let r = cond_range(state, sheet).map_err(|_| "Select cells, rows, columns or a label cell first")?;
+    Ok(FormatTarget::cells(r.columns, r.first_row, r.last_row))
+}
+
 /// The part of `rect` where the pointer really reaches it: inside the clip of the ui that draws
 /// it and, for a cell that scrolls (not `overlay`), right of the frozen columns that cover it.
 fn visible_part(ui: &egui::Ui, rect: Rect, overlay: bool, state: &BookUi) -> Rect {
@@ -592,11 +790,70 @@ fn cell_scope(ui: &mut egui::Ui, rect: Rect, salt: impl std::hash::Hash, add: im
     );
 }
 
-/// The label rows of a sheet in order: the four fixed ones, then one per user parameter.
-fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
-    let mut rows = vec![LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula];
+/// The text box of a Notes sheet (T188), as a Notes window's: the text is written to the project as one
+/// undo step ("Edit notes") when the box lets go of the keyboard; an undo or redo meanwhile wins.
+fn notes_sheet_body(
+    ui: &mut egui::Ui,
+    project_text: &str,
+    book_id: WindowId,
+    sheet: usize,
+    state: &mut BookUi,
+    actions: &mut Vec<Action>,
+) {
+    if state.notes_edit.as_ref().is_some_and(|(s, base, _)| *s != sheet || base != project_text) {
+        state.notes_edit = None;
+    }
+    let (_, base, text) =
+        state.notes_edit.get_or_insert_with(|| (sheet, project_text.to_string(), project_text.to_string()));
+    let edit = egui::TextEdit::multiline(text)
+        .id_salt(("notes_sheet", book_id.0, sheet))
+        .desired_width(f32::INFINITY)
+        .font(egui::TextStyle::Monospace);
+    let r = egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| ui.add_sized(ui.available_size(), edit))
+        .inner;
+    if !r.has_focus() {
+        if *text != *base {
+            actions.push(Action::SetNotesSheetText { book: book_id, sheet, text: text.clone() });
+        }
+        state.notes_edit = None;
+    }
+}
+
+/// The label rows in display order, followed by one per user parameter.
+pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
+    // The corner menu's View switches hide label rows (T92).
+    let v = &sheet.view;
+    let mut rows: Vec<LabelRow> = [
+        (v.long_name, LabelRow::LongName),
+        (v.units, LabelRow::Units),
+        (v.comments, LabelRow::Comments),
+        (v.formula, LabelRow::Formula),
+        (sheet.shows_view_switch(ViewSwitch::SamplingInterval), LabelRow::SamplingInterval),
+        (v.sparklines, LabelRow::Sparklines),
+        (v.categories, LabelRow::Categories),
+    ]
+    .into_iter()
+    .filter_map(|(shown, row)| shown.then_some(row))
+    .collect();
     rows.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
     rows
+}
+
+/// The model's name of a label row (for cell formats).
+pub fn label_kind(row: &LabelRow) -> sheaf_core::cellformat::LabelKind {
+    use sheaf_core::cellformat::LabelKind;
+    match row {
+        LabelRow::LongName => LabelKind::LongName,
+        LabelRow::Units => LabelKind::Units,
+        LabelRow::Comments => LabelKind::Comments,
+        LabelRow::Formula => LabelKind::Formula,
+        LabelRow::SamplingInterval => LabelKind::SamplingInterval,
+        LabelRow::Sparklines => LabelKind::Sparklines,
+        LabelRow::Categories => LabelKind::Categories,
+        LabelRow::Param(name) => LabelKind::Param(name.clone()),
+    }
 }
 
 fn row_title(row: &LabelRow) -> String {
@@ -605,18 +862,61 @@ fn row_title(row: &LabelRow) -> String {
         LabelRow::Units => "Units".to_string(),
         LabelRow::Comments => "Comments".to_string(),
         LabelRow::Formula => "F(x)=".to_string(),
+        LabelRow::SamplingInterval => ViewSwitch::SamplingInterval.name().into(),
+        LabelRow::Sparklines => ViewSwitch::Sparklines.name().into(),
+        LabelRow::Categories => ViewSwitch::Categories.name().into(),
         LabelRow::Param(name) => name.clone(),
     }
 }
 
-fn label_text(column: &Column, row: &LabelRow) -> String {
+pub(crate) fn label_text(column: &Column, row: &LabelRow) -> String {
     match row {
         LabelRow::LongName => column.long_name.clone(),
         LabelRow::Units => column.units.clone(),
         LabelRow::Comments => column.comments.lines().next().unwrap_or_default().to_string(),
         LabelRow::Formula => column.formula.clone().unwrap_or_default(),
+        LabelRow::SamplingInterval => column.sampling.as_ref().map_or_else(String::new, |interval| {
+            let mut text = if interval.x0 == 0.0 {
+                interval.inc.to_string()
+            } else {
+                format!("x0 = {}, dx = {}", interval.x0, interval.inc)
+            };
+            if !interval.units.is_empty() {
+                text.push_str(" (");
+                text.push_str(&interval.units);
+                text.push(')');
+            }
+            text
+        }),
+        LabelRow::Sparklines => String::new(),
+        LabelRow::Categories => column.categories_text(),
         LabelRow::Param(name) => column.params.get(name).cloned().unwrap_or_default(),
     }
+}
+
+/// The line a sparkline (T175) draws in `cell`: the column's finite values against their row,
+/// from the first to the last value, filling the cell inside a small margin. `None` without two
+/// finite values. Rows are thinned to about one point per pixel of the cell's width.
+pub fn sparkline_points(values: &[f64], cell: Rect) -> Option<Vec<Pos2>> {
+    let finite: Vec<(usize, f64)> = values.iter().copied().enumerate().filter(|(_, v)| v.is_finite()).collect();
+    if finite.len() < 2 {
+        return None;
+    }
+    let (lo, hi) = finite.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (_, v)| (a.min(*v), b.max(*v)));
+    let (first, last) = (finite[0].0 as f64, finite[finite.len() - 1].0 as f64);
+    let area = cell.shrink2(vec2(3.0, 3.0));
+    let step = (finite.len() as f32 / area.width().max(1.0)).ceil().max(1.0) as usize;
+    let x = |r: usize| area.left() + area.width() * ((r as f64 - first) / (last - first).max(1.0)) as f32;
+    let y = |v: f64| {
+        let t = if hi > lo { (v - lo) / (hi - lo) } else { 0.5 };
+        area.bottom() - area.height() * t as f32
+    };
+    let mut points: Vec<Pos2> = finite.iter().step_by(step).map(|&(r, v)| Pos2::new(x(r), y(v))).collect();
+    let end = finite[finite.len() - 1];
+    if points.last().is_none_or(|p| p.x < x(end.0)) {
+        points.push(Pos2::new(x(end.0), y(end.1)));
+    }
+    Some(points)
 }
 
 /// The name in the grey row of the head: the letter and, in brackets, the kind of data and the
@@ -649,30 +949,218 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         });
     }
 
+    // Cell formats: the per-column index is rebuilt only when the document changed.
+    if sheet.cell_formats.is_empty() && sheet.font_defaults.is_empty() && !sheet.has_category_colors() {
+        state.fmt_cache = None;
+    } else if !state.fmt_cache.as_ref().is_some_and(|c| c.revision == doc.revision() && c.sheet == sheet_index) {
+        state.fmt_cache = Some(FormatCache {
+            revision: doc.revision(),
+            sheet: sheet_index,
+            index: std::sync::Arc::new(sheet.format_index()),
+        });
+    }
+
+    // Page Break Preview Lines (T185): the breaks of the print layout, on the project's page setup.
+    if !sheet.view.page_breaks {
+        state.break_cache = None;
+    } else if !state.break_cache.as_ref().is_some_and(|c| c.revision == doc.revision() && c.sheet == sheet_index) {
+        let breaks = sheaf_plot::sheet_page_breaks(sheet, &doc.project().page_setup).unwrap_or_default();
+        state.break_cache =
+            Some(BreakCache { revision: doc.revision(), sheet: sheet_index, breaks: std::sync::Arc::new(breaks) });
+    }
+
     // The strip of sheet tabs along the bottom edge, the grid above it.
     let full = ui.max_rect();
     let tab_strip = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - TAB_BAR_HEIGHT), full.max);
     let body = Rect::from_min_max(full.min, Pos2::new(full.right(), tab_strip.top()));
+    let fit_to_window = sheet.view.fit_sheet_to_window && sheet.graph_sheet.is_none() && sheet.notes_text.is_none();
+    let row_header_width = row_header_width(sheet);
+    let fitting_width = if fit_to_window {
+        let visible = sheet.columns.iter().filter(|column| !column.hidden).count();
+        (visible > 0).then_some((body.width() - row_header_width).max(0.0) / visible.max(1) as f32)
+    } else {
+        None
+    };
+    let fits_width = fit_to_window && fitting_width.is_none_or(|width| width >= 1.0);
     ui.painter().rect_filled(tab_strip, 0.0, HEADER_GREY);
     ui.scope_builder(UiBuilder::new().max_rect(tab_strip), |ui| {
-        sheet_tabs(ui, book, sheet_index, book_id, state, actions);
+        sheet_tabs(ui, book, sheet_index, book_id, state, actions, !fits_width);
     });
 
-    let rows = sheet.row_count() + SPARE_ROWS;
+    // The report of a one-way or two-way ANOVA (T520) or a two-sample or paired t-test offers its multiple comparisons
+    // plot (T64), that of a one-sample t-test its significance plot (T519).
+    if doc.project().can_comparison_plot(book_id, sheet_index) {
+        let title = doc.project().comparison_plot_title(book_id, sheet_index);
+        ui.scope_builder(UiBuilder::new().max_rect(tab_strip), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(8.0);
+                if ui.small_button(format!("{title}...")).clicked() {
+                    actions.push(Action::ComparisonPlot { book: book_id, sheet: Some(sheet_index) });
+                }
+            });
+        });
+    }
+
+    // Graphs in cells (T194): their pictures are drawn again when the document changed.
+    for cg in &sheet.cell_graphs {
+        let fresh = state.cell_graph_pictures.get(&cg.graph).is_some_and(|(rev, _)| *rev == doc.revision());
+        if fresh {
+            continue;
+        }
+        let Some(gr) = doc.project().graph(cg.graph) else { continue };
+        let ppp = 240.0 / gr.page.width_pt.max(1.0);
+        if let Ok(r) = sheaf_plot::render_raster(doc.project(), cg.graph, ppp) {
+            let image = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
+            let tex = ui.ctx().load_texture(format!("cell_graph_{}", cg.graph.0), image, egui::TextureOptions::LINEAR);
+            state.cell_graph_pictures.insert(cg.graph, (doc.revision(), tex));
+        }
+    }
+
+    state.first_visible_column = sheet.columns.iter().find(|c| !c.hidden).map(|c| c.id);
+
+    // Pictures in cells (T202): decoded once per picture.
+    for ci in &sheet.cell_images {
+        let key = std::sync::Arc::as_ptr(&ci.png) as usize;
+        if state.cell_image_pictures.get(&(ci.column, ci.row)).is_some_and(|(k, _)| *k == key) {
+            continue;
+        }
+        if let Ok(img) = image::load_from_memory_with_format(&ci.png, image::ImageFormat::Png) {
+            let rgba = img.to_rgba8();
+            let size = [rgba.width() as usize, rgba.height() as usize];
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+            let name = format!("cell_image_{}_{}", ci.column.0, ci.row);
+            let tex = ui.ctx().load_texture(name, image, egui::TextureOptions::LINEAR);
+            state.cell_image_pictures.insert((ci.column, ci.row), (key, tex));
+        }
+    }
+
+    // A graph sheet (T190): the graph, as its window shows it, in place of the grid.
+    if let Some(graph) = sheet.graph_sheet {
+        ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
+            if doc.project().graph(graph).is_some() {
+                crate::graph_view::show(ui, doc, graph, state.graph_sheets.entry(sheet_index).or_default(), actions);
+            } else {
+                ui.centered_and_justified(|ui| ui.weak("The graph this sheet showed was deleted."));
+            }
+        });
+        return;
+    }
+
+    // A Notes sheet (T188): a text box in place of the grid.
+    if let Some(text) = &sheet.notes_text {
+        ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
+            notes_sheet_body(ui, text, book_id, sheet_index, state, actions);
+        });
+        return;
+    }
+
+    let mut body = body;
+    // Origin 2016 reserves 1.5 grid points per gap point, independently of the Standard font.
+    let gap = (1.5 * f32::from(sheet.view.header_measurements.top_gap_pt)).round().min((body.height() - 1.0).max(0.0));
+    if gap > 0.0 {
+        let blank = Rect::from_min_size(body.min, vec2(body.width(), gap));
+        ui.painter().rect_filled(blank, 0.0, Color32::WHITE);
+        body.min.y = blank.bottom();
+    }
+
+    let scale = sheet.font_defaults.size_scale();
+    let scale_changed = state.standard_scale.replace(scale) != Some(scale);
+    let bulk_width = sheet.view.cell_measurements.column_width;
+    let bulk_width_changed = state.bulk_column_width != bulk_width;
+    state.bulk_column_width = bulk_width;
+    let desired_width = fitting_width.map(|width| width.max(1.0));
+    let fitted_width = FittedCells::new(None, desired_width).column_width().or(sheet.view.fitted_cells.column_width());
+    let fit_changed = state.fit_to_window != fit_to_window || state.fitted_column_width != fitted_width;
+    state.fit_to_window = fit_to_window;
+    state.fitted_column_width = fitted_width;
+    if bulk_width_changed || fit_changed {
+        for column in &sheet.columns {
+            state.col_px.remove(&column.id);
+            state.frozen_widths.remove(&column.id);
+        }
+    }
+    let rows = shown_rows(sheet);
     // With an active filter the grid shows only the rows that pass, with their own numbers.
     let shown: Option<Vec<usize>> = sheet.shown_rows(rows);
     let rows_drawn = shown.as_ref().map_or(rows, Vec::len);
     let label_rows = label_rows(sheet);
-    let header_height = ROW_HEIGHT * (1 + label_rows.len()) as f32;
+    let font_count = ui.ctx().fonts(|f| f.definitions().font_data.len());
+    if !state.layout_cache.as_ref().is_some_and(|c| {
+        c.revision == doc.revision()
+            && c.generation == doc.generation()
+            && c.sheet == sheet_index
+            && c.fonts == font_count
+    }) {
+        let index = state
+            .fmt_cache
+            .as_ref()
+            .map(|c| c.index.clone())
+            .unwrap_or_else(|| std::sync::Arc::new(sheet.format_index()));
+        state.layout_cache = Some(LayoutCache {
+            revision: doc.revision(),
+            generation: doc.generation(),
+            sheet: sheet_index,
+            fonts: font_count,
+            value: std::sync::Arc::new(crate::worksheet_layout::Layout::new(
+                ui.ctx(),
+                sheet,
+                &index,
+                &label_rows,
+                shown.as_deref(),
+            )),
+        });
+    }
+    let layout = state.layout_cache.as_ref().expect("worksheet layout").value.clone();
+    let header_height = layout.head_height();
+    let body_height = (body.height() - header_height).max(0.0);
+    // Automatic capacity uses the nominal geometry, even when Fit last made the rows smaller.
+    let full_rows = layout.rows.row_at(f64::from(body_height));
+    let minimum_rows =
+        full_rows.saturating_add(usize::from(layout.rows.offset(full_rows) < f64::from(body_height))).max(1);
+    state.row_viewport = Some(RowViewport { generation: doc.generation(), sheet: sheet_index, minimum_rows });
+
+    let fitting_height = body_height / rows_drawn.max(1) as f32;
+    let fits_height = fit_to_window && (rows_drawn == 0 || fitting_height >= 1.0);
+    let desired_height = (fit_to_window && rows_drawn > 0).then_some(fitting_height.max(1.0));
+    let fitted = FittedCells::new(
+        desired_height.or(sheet.view.fitted_cells.row_height()),
+        desired_width.or(sheet.view.fitted_cells.column_width()),
+    );
+    let persist_fit = fit_to_window
+        && (fitted != sheet.view.fitted_cells
+            || desired_width.is_some() && sheet.columns.iter().any(|column| !column.hidden && column.width.is_some()));
+    if sheet.view.automatic_rows() && minimum_rows > rows || persist_fit {
+        actions.push(Action::UpdateWorksheetViewport {
+            book: book_id,
+            sheet: sheet_index,
+            minimum_rows,
+            fitted: persist_fit.then_some(fitted),
+        });
+    }
+    let fitted_row_height = fitted.row_height();
+    let fitted_rows = fitted_row_height
+        .filter(|_| fit_to_window)
+        .map(|height| sheaf_core::sheet_print::RowHeights::constant(f64::from(height)));
+    let row_heights = fitted_rows.as_ref().or(layout.saved_fitted_rows.as_ref()).unwrap_or(&layout.rows);
+    if fits_width {
+        state.h_offset = 0.0;
+    }
+    if fits_height {
+        state.v_offset = 0.0;
+        state.v_set = None;
+    }
 
     // Frozen panes: the first displayed rows go under the head, the first visible columns sit in
     // an overlay over the table, whose own cells for them stay empty placeholders of the same width.
     let data_shown = shown.as_ref().map_or(sheet.row_count(), |s| s.iter().filter(|r| **r < sheet.row_count()).count());
-    let (nf_rows, frozen_positions) =
-        frozen_split(sheet, data_shown, body.size(), header_height, &|c| column_px(state, c));
+    let (mut nf_rows, frozen_positions) =
+        frozen_split(sheet, data_shown, body.size(), header_height, fitted_row_height, &|c| column_px(state, c));
+    while nf_rows > 0 && header_height + row_heights.offset(nf_rows + 3) as f32 > body.height() {
+        nf_rows -= 1;
+    }
     let frozen_px: Vec<f32> = frozen_positions.iter().map(|p| column_px(state, &sheet.columns[*p])).collect();
-    let frozen_w = if frozen_positions.is_empty() { 0.0 } else { ROW_HEADER_WIDTH + frozen_px.iter().sum::<f32>() };
-    let header_total = header_height + nf_rows as f32 * ROW_HEIGHT;
+    let frozen_w = if frozen_positions.is_empty() { 0.0 } else { row_header_width + frozen_px.iter().sum::<f32>() };
+    let header_total = header_height + row_heights.offset(nf_rows) as f32;
     let frozen_rows: Vec<usize> = (0..nf_rows).map(|i| shown.as_ref().map_or(i, |s| s[i])).collect();
     state.frozen_cols = frozen_positions.iter().map(|p| sheet.columns[*p].id).collect();
     state.frozen_rows = frozen_rows.clone();
@@ -693,7 +1181,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     let drag_on = state.dragging || state.head_drag.is_some() || state.row_drag;
     state.drag_pointer =
         if drag_on { ui.input(|i| i.pointer.latest_pos()).map(|p| clamp_to(p, cells_area)) } else { None };
-    state.page_rows = (((body.height() - header_total) / ROW_HEIGHT).floor() as usize).max(1);
+    let page_top = row_heights.offset(nf_rows) + f64::from(state.v_offset);
+    let page_bottom = page_top + f64::from((body.height() - header_total).max(0.0));
+    state.page_rows = row_heights.row_at(page_bottom).saturating_sub(row_heights.row_at(page_top)).max(1);
     // The keyboard belongs to the grid once something in it was clicked: Tab and the arrow keys
     // stay with it instead of moving the focus to other widgets.
     let grid = grid_id(book_id);
@@ -717,9 +1207,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
 
     // Where the table drew the rows of the body this frame (row number, top y), for the overlay.
-    let mut drawn_rows: Vec<(usize, f32)> = Vec::new();
+    let mut drawn_rows: Vec<(usize, f32, f32)> = Vec::new();
     let output = ui
         .scope_builder(UiBuilder::new().max_rect(body), |ui| {
+            if gap > 0.0 || fit_to_window {
+                ui.set_clip_rect(ui.clip_rect().intersect(body));
+            }
             egui::ScrollArea::horizontal()
                 .auto_shrink([false, false])
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -730,21 +1223,42 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                     let mut table = TableBuilder::new(ui)
                         .striped(false)
-                        .resizable(true)
+                        .resizable(!fit_to_window)
                         .cell_layout(Layout::left_to_right(Align::Center))
-                        .column(TableColumn::exact(ROW_HEADER_WIDTH))
+                        .column(TableColumn::exact(row_header_width).clip(true))
                         .min_scrolled_height(0.0);
+                    if fit_to_window {
+                        // Keep the fitted table inside the workbook during egui's sizing pass.
+                        table = table.max_scroll_height((body.height() - header_total).max(0.0));
+                    }
+                    if fits_height {
+                        table = table
+                            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                            .vertical_scroll_offset(0.0);
+                    }
                     for (position, column) in sheet.columns.iter().enumerate().filter(|(_, c)| !c.hidden) {
                         table = match column.width {
+                            _ if fit_to_window => table.column(TableColumn::exact(column_px(state, column)).clip(true)),
                             _ if frozen_positions.contains(&position) => {
                                 table.column(TableColumn::exact(column_px(state, column)))
                             }
-                            Some(chars) => table.column(TableColumn::exact(column_pixels(chars)).clip(true)),
-                            None => table.column(TableColumn::initial(COLUMN_WIDTH).at_least(30.0).clip(true)),
+                            Some(_) => table.column(TableColumn::exact(column_px(state, column)).clip(true)),
+                            None => table.column(
+                                TableColumn::initial(column_px(state, column))
+                                    .at_least(state.minimum_drag_width())
+                                    .clip(true),
+                            ),
                         };
                     }
-                    // One empty column at the end as a target for "add column".
-                    table = table.column(TableColumn::remainder().at_least(40.0));
+                    // The add-column target collapses while the data columns fill the viewport.
+                    table = table.column(if fit_to_window {
+                        TableColumn::exact(0.0)
+                    } else {
+                        TableColumn::remainder().at_least(40.0)
+                    });
+                    if scale_changed || bulk_width_changed || fit_changed {
+                        table.reset();
+                    }
                     if state.reveal > 0
                         && let Some(row) = state.reveal_target().map(|c| c.1)
                     {
@@ -753,7 +1267,17 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                         if let Some(at) = at
                             && at >= nf_rows
                         {
-                            table = table.scroll_to_row(at - nf_rows, None);
+                            let top = (row_heights.offset(at) - row_heights.offset(nf_rows)) as f32;
+                            let bottom = top + row_heights.height(at) as f32;
+                            let view = (body.height() - header_total).max(1.0);
+                            let offset = if top < state.v_offset {
+                                top
+                            } else if bottom > state.v_offset + view {
+                                bottom - view
+                            } else {
+                                state.v_offset
+                            };
+                            table = table.vertical_scroll_offset(offset.max(0.0));
                         }
                     }
                     if let Some(y) = state.v_set.take() {
@@ -764,7 +1288,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                         .header(header_total, |mut header| {
                             header.col(|ui| {
                                 // With frozen columns the row header is drawn by the overlay.
-                                if frozen_w > 0.0 {
+                                if frozen_w > 0.0 || row_header_width == 0.0 {
                                     return;
                                 }
                                 corner_and_titles(ui, sheet, &label_rows, book_id, state, actions);
@@ -772,11 +1296,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                 let band_top = rect.top() + header_height;
                                 for (i, r) in frozen_rows.iter().enumerate() {
                                     let cell = Rect::from_min_size(
-                                        Pos2::new(rect.left(), band_top + ROW_HEIGHT * i as f32),
-                                        vec2(rect.width(), ROW_HEIGHT),
+                                        Pos2::new(rect.left(), band_top + row_heights.offset(i) as f32),
+                                        vec2(rect.width(), row_heights.height(i) as f32),
                                     );
                                     cell_scope(ui, cell, ("frozen_rowhead", *r), |ui| {
-                                        row_header_cell(ui, *r, false, book_id, state, actions)
+                                        row_header_cell(ui, sheet, *r, false, book_id, state, actions)
                                     });
                                 }
                             });
@@ -800,8 +1324,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                     let band_top = rect.top() + header_height;
                                     for (i, r) in frozen_rows.iter().enumerate() {
                                         let cell = Rect::from_min_size(
-                                            Pos2::new(rect.left(), band_top + ROW_HEIGHT * i as f32),
-                                            vec2(rect.width(), ROW_HEIGHT),
+                                            Pos2::new(rect.left(), band_top + row_heights.offset(i) as f32),
+                                            vec2(rect.width(), row_heights.height(i) as f32),
                                         );
                                         cell_scope(ui, cell, ("frozen_row", column.id.0, *r), |ui| {
                                             body_cell(ui, sheet, position, column, *r, false, book_id, state, actions)
@@ -810,13 +1334,17 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                                 });
                             }
                             header.col(|ui| {
+                                let height = layout.column_header_height();
+                                if fit_to_window || height == 0.0 {
+                                    return;
+                                }
                                 let rect = ui.max_rect();
-                                let top = Rect::from_min_size(rect.min, vec2(rect.width(), ROW_HEIGHT));
+                                let top = Rect::from_min_size(rect.min, vec2(rect.width(), height));
                                 ui.painter().rect_filled(top, 0.0, HEADER_GREY);
                                 let response = ui
                                     .interact(top, ui.id().with("add_column"), Sense::CLICK)
                                     .on_hover_text("Add a column");
-                                ui.painter().text(
+                                ui.painter().with_clip_rect(top).text(
                                     top.center(),
                                     egui::Align2::CENTER_CENTER,
                                     "+",
@@ -829,16 +1357,19 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                             });
                         })
                         .body(|body| {
-                            body.rows(ROW_HEIGHT, rows_drawn - nf_rows, |mut row| {
-                                let i = nf_rows + row.index();
+                            worksheet_rows(body, row_heights, nf_rows, rows_drawn, |i, mut row| {
                                 let r = shown.as_ref().map_or(i, |s| s[i]);
                                 if frozen_w > 0.0 {
                                     // The cell's own rect (an empty cell's used rect sits at its middle).
                                     let mut top = 0.0;
                                     row.col(|ui| top = ui.max_rect().top());
-                                    drawn_rows.push((r, top));
+                                    drawn_rows.push((r, top, row_heights.height(i) as f32));
                                 } else {
-                                    row.col(|ui| row_header_cell(ui, r, false, book_id, state, actions));
+                                    row.col(|ui| {
+                                        if row_header_width > 0.0 {
+                                            row_header_cell(ui, sheet, r, false, book_id, state, actions);
+                                        }
+                                    });
                                 }
                                 for (position, column) in sheet.columns.iter().enumerate().filter(|(_, c)| !c.hidden) {
                                     row.col(|ui| {
@@ -860,8 +1391,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
             positions: &frozen_positions,
             widths: &frozen_px,
             rows: &frozen_rows,
+            heights: row_heights,
             header_height,
             header_total,
+            row_header_width,
             width: frozen_w,
         };
         frozen_overlay(ui, output.inner_rect, &layout, &drawn_rows, sheet, &label_rows, book_id, state, actions);
@@ -871,7 +1404,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
     // The wheel over the head and the frozen rows scrolls the body (only the sideways part of it
     // belongs to the horizontal area that holds the head).
-    if nf_rows > 0 {
+    if nf_rows > 0 && !fits_height {
         let band = Rect::from_min_size(output.inner_rect.min, vec2(output.inner_rect.width(), header_total));
         let over = ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| band.contains(p));
         let dy = ui.input(|i| i.smooth_scroll_delta.y);
@@ -886,16 +1419,16 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if drag_on && let Some(p) = ui.input(|i| i.pointer.latest_pos()) {
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         let scroll_area = Rect::from_min_max(
-            Pos2::new(cells_area.left() + frozen_w, cells_area.top() + nf_rows as f32 * ROW_HEIGHT),
+            Pos2::new(cells_area.left() + frozen_w, cells_area.top() + row_heights.offset(nf_rows) as f32),
             cells_area.max,
         );
         let (mut dx, mut dy) = edge_scroll(p, scroll_area, dt);
         // A drag that began in a frozen column (row) and has not left it scrolls no further.
         let (anchor_column, anchor_row) = drag_anchor(state, sheet);
-        if p.x < scroll_area.left() && anchor_column.is_some_and(|c| state.frozen_cols.contains(&c)) {
+        if fits_width || p.x < scroll_area.left() && anchor_column.is_some_and(|c| state.frozen_cols.contains(&c)) {
             dx = 0.0;
         }
-        if p.y < scroll_area.top() && anchor_row.is_some_and(|r| state.frozen_rows.contains(&r)) {
+        if fits_height || p.y < scroll_area.top() && anchor_row.is_some_and(|r| state.frozen_rows.contains(&r)) {
             dy = 0.0;
         }
         if dx != 0.0 && !state.row_drag {
@@ -916,7 +1449,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
             // scrolls to the row itself. A frozen cell never scrolls along its frozen axis.
             let view = output.inner_rect;
             let left = view.left() + frozen_w;
-            if !state.reveal_frozen_x {
+            if !fits_width && !state.reveal_frozen_x {
                 if cell.left() < left - 0.5 {
                     state.h_offset = (state.h_offset - (left - cell.left())).max(0.0);
                 } else if cell.right() > view.right() {
@@ -941,6 +1474,45 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     state.h_view = output.inner_rect.width();
 }
 
+/// TableBody's heterogeneous iterator walks every data row each frame. Compact geometry lets
+/// us skip directly to the visible interval and use only two empty buffer rows.
+fn worksheet_rows<'a>(
+    mut body: egui_extras::TableBody<'a>,
+    heights: &sheaf_core::sheet_print::RowHeights,
+    first: usize,
+    end: usize,
+    mut draw: impl FnMut(usize, egui_extras::TableRow<'_, '_>),
+) {
+    if let Some(height) = heights.uniform_height() {
+        body.rows(height as f32, end - first, |row| draw(first + row.index(), row));
+        return;
+    }
+    let view = body.max_rect();
+    let mut origin = view.top();
+    body.row(0.0, |mut row| {
+        row.col(|ui| origin = ui.max_rect().top());
+    });
+    let base = heights.offset(first);
+    let offset = f64::from(view.top() - origin).max(0.0);
+    let start = heights.row_at(base + offset).clamp(first, end);
+    let stop = heights.row_at(base + offset + f64::from(view.height())).saturating_add(2).min(end);
+    let before = heights.offset(start) - base;
+    if before > 0.0 {
+        body.row(before as f32, |mut row| {
+            row.col(|_| {});
+        });
+    }
+    for i in start..stop {
+        body.row(heights.height(i) as f32, |row| draw(i, row));
+    }
+    let after = heights.offset(end) - heights.offset(stop);
+    if after > 0.0 {
+        body.row(after as f32, |mut row| {
+            row.col(|_| {});
+        });
+    }
+}
+
 /// What a drag in progress started on: the column and the row of its anchor, where it has one.
 fn drag_anchor(state: &BookUi, sheet: &Worksheet) -> (Option<ColumnId>, Option<usize>) {
     if let Some(d) = &state.head_drag {
@@ -959,8 +1531,10 @@ struct FrozenView<'a> {
     positions: &'a [usize],
     widths: &'a [f32],
     rows: &'a [usize],
+    heights: &'a sheaf_core::sheet_print::RowHeights,
     header_height: f32,
     header_total: f32,
+    row_header_width: f32,
     /// Width of the row header and the frozen columns together.
     width: f32,
 }
@@ -974,7 +1548,7 @@ fn frozen_overlay(
     ui: &mut egui::Ui,
     inner: Rect,
     fv: &FrozenView,
-    body_rows: &[(usize, f32)],
+    body_rows: &[(usize, f32, f32)],
     sheet: &Worksheet,
     label_rows: &[LabelRow],
     book_id: WindowId,
@@ -989,17 +1563,23 @@ fn frozen_overlay(
         let (left, top) = (inner.left(), inner.top());
         let band_top = top + fv.header_height;
         // The corner with the titles of the label rows, and the numbers of the frozen rows.
-        let corner = Rect::from_min_size(Pos2::new(left, top), vec2(ROW_HEADER_WIDTH, fv.header_total));
-        cell_scope(ui, corner, "frozen_corner", |ui| corner_and_titles(ui, sheet, label_rows, book_id, state, actions));
-        for (i, r) in fv.rows.iter().enumerate() {
-            let cell = Rect::from_min_size(
-                Pos2::new(left, band_top + ROW_HEIGHT * i as f32),
-                vec2(ROW_HEADER_WIDTH, ROW_HEIGHT),
-            );
-            cell_scope(ui, cell, ("frozen_rowhead", *r), |ui| row_header_cell(ui, *r, true, book_id, state, actions));
+        if fv.row_header_width > 0.0 {
+            let corner = Rect::from_min_size(Pos2::new(left, top), vec2(fv.row_header_width, fv.header_total));
+            cell_scope(ui, corner, "frozen_corner", |ui| {
+                corner_and_titles(ui, sheet, label_rows, book_id, state, actions)
+            });
+            for (i, r) in fv.rows.iter().enumerate() {
+                let cell = Rect::from_min_size(
+                    Pos2::new(left, band_top + fv.heights.offset(i) as f32),
+                    vec2(fv.row_header_width, fv.heights.height(i) as f32),
+                );
+                cell_scope(ui, cell, ("frozen_rowhead", *r), |ui| {
+                    row_header_cell(ui, sheet, *r, true, book_id, state, actions)
+                });
+            }
         }
         // The heads and the frozen rows of each frozen column.
-        let mut x = left + ROW_HEADER_WIDTH;
+        let mut x = left + fv.row_header_width;
         for (&position, &w) in fv.positions.iter().zip(fv.widths) {
             let column = &sheet.columns[position];
             let head = Rect::from_min_size(Pos2::new(x, top), vec2(w, fv.header_total));
@@ -1007,7 +1587,10 @@ fn frozen_overlay(
                 column_head(ui, sheet, position, column, label_rows, true, book_id, state, actions)
             });
             for (i, r) in fv.rows.iter().enumerate() {
-                let cell = Rect::from_min_size(Pos2::new(x, band_top + ROW_HEIGHT * i as f32), vec2(w, ROW_HEIGHT));
+                let cell = Rect::from_min_size(
+                    Pos2::new(x, band_top + fv.heights.offset(i) as f32),
+                    vec2(w, fv.heights.height(i) as f32),
+                );
                 cell_scope(ui, cell, ("frozen_cell", column.id.0, *r), |ui| {
                     body_cell(ui, sheet, position, column, *r, true, book_id, state, actions)
                 });
@@ -1018,16 +1601,20 @@ fn frozen_overlay(
         let below = Rect::from_min_max(Pos2::new(left, top + fv.header_total), inner.right_bottom());
         ui.scope_builder(UiBuilder::new().id_salt("frozen_body"), |ui| {
             ui.set_clip_rect(ui.clip_rect().intersect(below));
-            for &(r, y) in body_rows {
-                if y + ROW_HEIGHT < below.top() || y > below.bottom() {
+            for &(r, y, height) in body_rows {
+                if y + height < below.top() || y > below.bottom() {
                     continue;
                 }
-                let cell = Rect::from_min_size(Pos2::new(left, y), vec2(ROW_HEADER_WIDTH, ROW_HEIGHT));
-                cell_scope(ui, cell, ("frozen_rowhead", r), |ui| row_header_cell(ui, r, true, book_id, state, actions));
-                let mut x = left + ROW_HEADER_WIDTH;
+                if fv.row_header_width > 0.0 {
+                    let cell = Rect::from_min_size(Pos2::new(left, y), vec2(fv.row_header_width, height));
+                    cell_scope(ui, cell, ("frozen_rowhead", r), |ui| {
+                        row_header_cell(ui, sheet, r, true, book_id, state, actions)
+                    });
+                }
+                let mut x = left + fv.row_header_width;
                 for (&position, &w) in fv.positions.iter().zip(fv.widths) {
                     let column = &sheet.columns[position];
-                    let cell = Rect::from_min_size(Pos2::new(x, y), vec2(w, ROW_HEIGHT));
+                    let cell = Rect::from_min_size(Pos2::new(x, y), vec2(w, height));
                     cell_scope(ui, cell, ("frozen_cell", column.id.0, r), |ui| {
                         body_cell(ui, sheet, position, column, r, true, book_id, state, actions)
                     });
@@ -1141,6 +1728,13 @@ impl BookUi {
 
 // ----- sheet tabs and the horizontal scroll bar --------------------------------------------
 
+/// What a dragged sheet tab carries (T306).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TabDrag {
+    book: WindowId,
+    sheet: usize,
+}
+
 fn sheet_tabs(
     ui: &mut egui::Ui,
     book: &sheaf_core::Workbook,
@@ -1148,6 +1742,7 @@ fn sheet_tabs(
     book_id: WindowId,
     state: &mut BookUi,
     actions: &mut Vec<Action>,
+    show_scroll_bar: bool,
 ) {
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let bar = ui.max_rect();
@@ -1176,13 +1771,23 @@ fn sheet_tabs(
         for (i, sheet) in book.sheets.iter().enumerate() {
             let is_active = i == active;
             let backdrop = ui.painter().add(Shape::Noop);
-            let text = if is_active { RichText::new(&sheet.name).strong() } else { RichText::new(&sheet.name) };
+            // Sheet Name to Show (T90): the short name, the long name or the long name if there is one.
+            let shown = sheet.tab_text();
+            let text = if is_active { RichText::new(shown).strong() } else { RichText::new(shown) };
             ui.add_space(8.0);
-            let response = ui.add(egui::Label::new(text).sense(Sense::CLICK));
+            // T306: a tab can be dragged onto another tab to move its sheet there.
+            let response = ui.add(egui::Label::new(text).sense(Sense::click_and_drag()));
+            response.dnd_set_drag_payload(TabDrag { book: book_id, sheet: i });
+            if let Some(from) = response.dnd_release_payload::<TabDrag>()
+                && from.book == book_id
+                && from.sheet != i
+            {
+                actions.push(Action::MoveSheet { book: book_id, from: from.sheet, to: i });
+            }
             ui.add_space(12.0);
             // For screen readers (and tests): a tab is a selectable item with the sheet's name.
             response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_active, sheet.name.clone())
+                egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_active, shown.to_string())
             });
             let rect = Rect::from_min_max(
                 Pos2::new(response.rect.left() - 8.0, bar.top()),
@@ -1209,11 +1814,25 @@ fn sheet_tabs(
                 actions.push(Action::SelectSheet { book: book_id, sheet: i });
             }
             response.context_menu(|ui| {
-                menus::show_context(ui, &menus::sheet_tab_menu(), &book_ctx(book_id, state), actions)
+                menus::show_context(ui, &menus::sheet_tab_menu(sheet), &book_ctx(book_id, state), actions)
             });
+            if !sheet.long_name.is_empty() || !sheet.comments.is_empty() {
+                response.on_hover_ui(|ui| {
+                    for (label, value) in
+                        [("Short Name", &sheet.name), ("Long Name", &sheet.long_name), ("Comments", &sheet.comments)]
+                    {
+                        if !value.is_empty() {
+                            ui.strong(label);
+                            ui.label(value);
+                        }
+                    }
+                });
+            }
         }
-        ui.add_space(6.0);
-        h_scroll_bar(ui, state);
+        if show_scroll_bar {
+            ui.add_space(6.0);
+            h_scroll_bar(ui, state);
+        }
     });
 }
 
@@ -1259,32 +1878,74 @@ fn corner_and_titles(
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, HEADER_GREY);
     let line = Stroke::new(1.0_f32, LINE_HEADER);
-    let corner = Rect::from_min_size(rect.min, vec2(rect.width(), ROW_HEIGHT));
-    let response = ui.interact(corner, ui.id().with("corner"), Sense::CLICK);
-    if response.clicked() {
-        state.select_all(sheet);
-        state.focus(ui.ctx());
+    let height = column_header_height(state);
+    if height > 0.0 {
+        let corner = Rect::from_min_size(rect.min, vec2(rect.width(), height));
+        if let Some(fill) = sheet.column_header_style().fill.map(header_color) {
+            ui.painter().rect_filled(corner, 0.0, fill);
+        }
+        let response = ui.interact(corner, ui.id().with("corner"), Sense::CLICK);
+        if response.clicked() {
+            state.select_all(sheet);
+            state.focus(ui.ctx());
+        }
+        response
+            .context_menu(|ui| menus::show_context(ui, &menus::corner_menu(sheet), &book_ctx(book_id, state), actions));
     }
-    response.context_menu(|ui| menus::show_context(ui, &menus::corner_menu(), &book_ctx(book_id, state), actions));
+    let row_header = sheet.row_header_style();
     for (i, row) in label_rows.iter().enumerate() {
         let cell = Rect::from_min_size(
-            Pos2::new(rect.left(), rect.top() + ROW_HEIGHT * (i + 1) as f32),
-            vec2(rect.width(), ROW_HEIGHT),
+            Pos2::new(
+                rect.left(),
+                rect.top() + state.layout_cache.as_ref().expect("worksheet layout").value.label_top(i),
+            ),
+            vec2(rect.width(), state.layout_cache.as_ref().expect("worksheet layout").value.labels[i]),
         );
-        title_text(ui, cell, &row_title(row));
+        if let Some(fill) = row_header.fill.map(header_color) {
+            ui.painter().rect_filled(cell, 0.0, fill);
+        }
+        // Row Labels for Column Label Rows off: the titles are left out (T92).
+        if sheet.view.row_labels {
+            title_text(ui, cell, &row_title(row), &row_header);
+        }
+        // T310: a user parameter row's title has Rename and Delete.
+        if let LabelRow::Param(name) = row {
+            let response = ui.interact(cell, ui.id().with(("param_title", name.as_str())), Sense::CLICK);
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Label, true, format!("Parameter row {name}"))
+            });
+            response.context_menu(|ui| {
+                if ui.button("Rename Parameter Row...").clicked() {
+                    actions.push(Action::RenameParamRow { book: book_id, name: name.clone() });
+                    ui.close();
+                }
+                if ui.button("Delete Parameter Row").clicked() {
+                    actions.push(Action::DeleteParamRow { book: book_id, name: name.clone() });
+                    ui.close();
+                }
+            });
+        }
     }
     for i in 0..=label_rows.len() {
-        let y = rect.top() + ROW_HEIGHT * (i + 1) as f32 - 0.5;
+        let y = rect.top() + state.layout_cache.as_ref().expect("worksheet layout").value.label_top(i) - 0.5;
         ui.painter().hline(rect.x_range(), y, line);
     }
     ui.painter().vline(rect.right() - 0.5, rect.y_range(), line);
 }
 
-/// Right-aligned text in a grey title cell.
-fn title_text(ui: &mut egui::Ui, cell: Rect, text: &str) {
-    let inner = cell.shrink2(vec2(4.0, 0.0));
+fn column_header_height(state: &BookUi) -> f32 {
+    state.layout_cache.as_ref().expect("worksheet layout").value.column_header_height()
+}
+
+fn header_color(color: sheaf_core::Color) -> Color32 {
+    Color32::from_rgb(color.r, color.g, color.b)
+}
+
+/// Right-aligned text in a label row's caption.
+fn title_text(ui: &mut egui::Ui, cell: Rect, text: &str, style: &ResolvedStyle<'_>) {
+    let inner = cell.shrink2(vec2((cell.width() / 2.0).min(4.0), 0.0));
     ui.scope_builder(UiBuilder::new().max_rect(inner).layout(Layout::right_to_left(Align::Center)), |ui| {
-        ui.label(RichText::new(text).color(TEXT));
+        header_text(ui, text, style.text_color.map_or(TEXT, header_color), style);
     });
 }
 
@@ -1304,68 +1965,73 @@ fn column_head(
     let frozen = state.frozen_cols.contains(&column.id);
     if !overlay {
         // The width this column has in the table, where a frozen column starts from.
-        state.col_px.insert(column.id, rect.width());
+        state.col_px.insert(column.id, rect.width() / state.width_scale());
         state.frozen_widths.remove(&column.id);
     }
     let selected = state.selected.contains(&column.id) && matches!(state.sel, Sel::Columns | Sel::All);
     let line = Stroke::new(1.0_f32, LINE_HEADER);
-    let text_color = if selected { Color32::WHITE } else { TEXT };
 
-    // The grey row with the name.
-    let head = Rect::from_min_size(rect.min, vec2(rect.width(), ROW_HEIGHT));
-    let head_fill = if selected {
-        HEADER_DARK
-    } else if frozen {
-        FROZEN_GREY
-    } else {
-        HEADER_GREY
-    };
-    ui.painter().rect_filled(head, 0.0, head_fill);
-    let head_response = ui.interact(head, ui.id().with(("col_header", column.id.0)), Sense::CLICK | Sense::DRAG);
-    ui.scope_builder(
-        UiBuilder::new().max_rect(head).layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
-        |ui| {
-            ui.label(RichText::new(head_name(sheet, position)).color(text_color));
-        },
-    );
-    if head_response.clicked() {
-        let modifiers = click_modifiers(ui);
-        select_column(state, sheet, column.id, modifiers);
-        state.focus(ui.ctx());
-    }
-    head_drag(ui, state, sheet, position, &head_response, head, overlay);
-    if overlay && column.width.is_none() {
-        frozen_resize(ui, state, column, head);
-    }
-    if head_response.double_clicked() {
-        actions.push(Action::ColumnProperties(column.id));
-    }
-    if head_response.secondary_clicked() && !state.selected.contains(&column.id) {
-        select_column(state, sheet, column.id, egui::Modifiers::NONE);
-    }
-    // The menu is built from the selection as it is after the right click.
-    if state.open_header_menu.as_deref() == Some(column.short_name.as_str()) {
-        // Held open under the head for a picture.
-        egui::Popup::menu(&head_response)
-            .open(true)
-            .at_position(egui::pos2(head.left(), 24.0))
-            .show(|ui| menus::show_context(ui, &menus::column_header_menu(), &book_ctx(book_id, state), actions));
-    } else {
-        head_response.context_menu(|ui| {
-            menus::show_context(ui, &menus::column_header_menu(), &book_ctx(book_id, state), actions)
-        });
+    let height = column_header_height(state);
+    if height > 0.0 {
+        let style = sheet.column_header_style();
+        let head = Rect::from_min_size(rect.min, vec2(rect.width(), height));
+        let head_fill = if selected {
+            HEADER_DARK
+        } else {
+            style.fill.map_or(if frozen { FROZEN_GREY } else { HEADER_GREY }, header_color)
+        };
+        let text_color = if selected { Color32::WHITE } else { style.text_color.map_or(TEXT, header_color) };
+        ui.painter().rect_filled(head, 0.0, head_fill);
+        let head_response = ui.interact(head, ui.id().with(("col_header", column.id.0)), Sense::CLICK | Sense::DRAG);
+        ui.scope_builder(
+            UiBuilder::new().max_rect(head).layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
+            |ui| {
+                ui.set_clip_rect(ui.clip_rect().intersect(head));
+                header_text(ui, &head_name(sheet, position), text_color, &style);
+            },
+        );
+        if head_response.clicked() {
+            let modifiers = click_modifiers(ui);
+            select_column(state, sheet, column.id, modifiers);
+            state.focus(ui.ctx());
+        }
+        head_drag(ui, state, sheet, position, &head_response, head, overlay);
+        if overlay && column.width.is_none() && !state.fit_to_window {
+            frozen_resize(ui, state, column, head);
+        }
+        if head_response.double_clicked() {
+            actions.push(Action::ColumnProperties(column.id));
+        }
+        if head_response.secondary_clicked() && !state.selected.contains(&column.id) {
+            select_column(state, sheet, column.id, egui::Modifiers::NONE);
+        }
+        // The menu is built from the selection as it is after the right click.
+        if state.open_header_menu.as_deref() == Some(column.short_name.as_str()) {
+            // Held open under the head for a picture.
+            egui::Popup::menu(&head_response)
+                .open(true)
+                .at_position(egui::pos2(head.left(), 24.0))
+                .show(|ui| menus::show_context(ui, &menus::column_header_menu(), &book_ctx(book_id, state), actions));
+        } else {
+            head_response.context_menu(|ui| {
+                menus::show_context(ui, &menus::column_header_menu(), &book_ctx(book_id, state), actions)
+            });
+        }
     }
 
     // The label rows.
     for (i, row) in label_rows.iter().enumerate() {
         let cell = Rect::from_min_size(
-            Pos2::new(rect.left(), rect.top() + ROW_HEIGHT * (i + 1) as f32),
-            vec2(rect.width(), ROW_HEIGHT),
+            Pos2::new(
+                rect.left(),
+                rect.top() + state.layout_cache.as_ref().expect("worksheet layout").value.label_top(i),
+            ),
+            vec2(rect.width(), state.layout_cache.as_ref().expect("worksheet layout").value.labels[i]),
         );
         label_cell(ui, cell, sheet, column, row, selected, book_id, state, actions);
     }
     for i in 0..=label_rows.len() {
-        let y = rect.top() + ROW_HEIGHT * (i + 1) as f32 - 0.5;
+        let y = rect.top() + state.layout_cache.as_ref().expect("worksheet layout").value.label_top(i) - 0.5;
         ui.painter().hline(rect.x_range(), y, line);
     }
     ui.painter().vline(rect.right() - 0.5, rect.y_range(), line);
@@ -1390,7 +2056,13 @@ fn label_cell(
         state.reveal_frozen_y = true;
         state.reveal_frozen_x = state.frozen_cols.contains(&column.id);
     }
-    let fill = if column_selected { BLOCK_BLACK } else { LABEL_YELLOW };
+    let manual =
+        state.fmt_cache.as_ref().map(|c| c.index.resolve_label(sheet, column.id, &label_kind(row))).unwrap_or_default();
+    let fill = if column_selected {
+        BLOCK_BLACK
+    } else {
+        manual.fill.map_or(LABEL_YELLOW, |f| Color32::from_rgb(f.r, f.g, f.b))
+    };
     ui.painter().rect_filled(cell, 0.0, fill);
     if selected {
         ui.painter().rect_stroke(cell.shrink(0.5), 0.0, Stroke::new(1.5_f32, Color32::BLACK), egui::StrokeKind::Inside);
@@ -1436,7 +2108,11 @@ fn label_cell(
         return;
     }
     let text = label_text(column, row);
-    let color = if column_selected { Color32::WHITE } else { TEXT };
+    let color = if column_selected {
+        Color32::WHITE
+    } else {
+        manual.text_color.map_or(TEXT, |c| Color32::from_rgb(c.r, c.g, c.b))
+    };
     let response = ui.interact(cell, ui.id().with(("label", column.id.0, row_title(row))), Sense::CLICK);
     response.widget_info(|| {
         egui::WidgetInfo::selected(
@@ -1466,9 +2142,22 @@ fn label_cell(
         left = 17.0;
     }
     let inner = Rect::from_min_max(Pos2::new(cell.left() + left, cell.top()), cell.right_bottom());
-    ui.scope_builder(UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)), |ui| {
-        ui.label(RichText::new(text).color(color));
-    });
+    if *row == LabelRow::Sparklines {
+        if column.sparkline
+            && let Some(points) = column.numeric().and_then(|v| sparkline_points(v, cell))
+        {
+            ui.painter().with_clip_rect(cell).add(egui::Shape::line(points, egui::Stroke::new(1.0_f32, color)));
+        }
+    } else {
+        ui.scope_builder(UiBuilder::new().max_rect(inner).layout(aligned_layout(manual.h_align, false)), |ui| {
+            // T485: LaTeX math in a label (Origin 2023b) shows as styled runs, like a Rich Text cell
+            if has_math(&text) {
+                rich_cell_text(ui, &text, color, &manual);
+            } else {
+                formatted_text(ui, &text, color, &manual);
+            }
+        });
+    }
     if response.clicked() {
         state.select_label(column.id, row.clone());
         state.focus(ui.ctx());
@@ -1485,7 +2174,16 @@ fn label_cell(
             }
         }
     }
-    response.context_menu(|ui| menus::show_context(ui, &menus::label_cell_menu(), &book_ctx(book_id, state), actions));
+    let read_only = matches!(row, LabelRow::SamplingInterval | LabelRow::Sparklines | LabelRow::Categories);
+    let response = if read_only && !text.is_empty() { response.on_hover_text(text) } else { response };
+    response.context_menu(|ui| {
+        menus::show_context(ui, &menus::label_cell_menu(read_only), &book_ctx(book_id, state), actions)
+    });
+}
+
+/// Whether a label holds a `$...$` LaTeX math span (T485).
+pub(crate) fn has_math(text: &str) -> bool {
+    matches!(sheaf_plot::latex::expand(text), std::borrow::Cow::Owned(_))
 }
 
 /// The text a label cell is edited with (the whole comment, not just its first line).
@@ -1497,6 +2195,9 @@ pub fn label_text_full(column: &Column, row: &LabelRow) -> String {
 }
 
 fn start_editing_label(state: &mut BookUi, column: &Column, row: &LabelRow, replacement: Option<String>) {
+    if matches!(row, LabelRow::SamplingInterval | LabelRow::Sparklines | LabelRow::Categories) {
+        return;
+    }
     let original = label_text_full(column, row);
     state.editing_label_original = original.clone();
     state.editing_label = Some((column.id, row.clone(), replacement.unwrap_or(original)));
@@ -1511,7 +2212,7 @@ fn move_label(state: &mut BookUi, sheet: &Worksheet, column: ColumnId, row: &Lab
     let c = skip_hidden(sheet, position, position.saturating_add_signed(dx).min(sheet.columns.len() - 1));
     let r = r.saturating_add_signed(dy);
     if r >= rows.len() {
-        let row = skip_filtered(sheet, 0, 0, sheet.row_count() + SPARE_ROWS - 1);
+        let row = skip_filtered(sheet, 0, 0, shown_rows(sheet) - 1);
         state.select_cells(sheet, (c, row), (c, row));
         state.reveal = 4;
     } else {
@@ -1583,7 +2284,7 @@ fn lock_mark(ui: &mut egui::Ui, rect: Rect, column: &Column, state: FormulaState
 
 /// The modifier keys held during this frame's mouse click: the keys now, and the keys that the
 /// click event itself carries (a test harness, or a system that reports them only there).
-fn click_modifiers(ui: &egui::Ui) -> egui::Modifiers {
+pub(crate) fn click_modifiers(ui: &egui::Ui) -> egui::Modifiers {
     ui.input(|i| {
         let mut m = i.modifiers;
         for event in &i.events {
@@ -1634,8 +2335,10 @@ fn frozen_resize(ui: &mut egui::Ui, state: &mut BookUi, column: &Column, head: R
     if response.dragged() {
         // Never wider than leaves the block within the cap, or the column would leave the block.
         let room = state.frozen_max_w - (state.frozen_w - head.width());
-        let width = (head.width() + response.drag_delta().x).max(30.0).min(room.max(30.0) - 0.01);
-        state.frozen_widths.insert(column.id, width);
+        let scale = state.width_scale();
+        let min_width = state.minimum_drag_width();
+        let width = (head.width() + response.drag_delta().x).max(min_width).min(room.max(min_width) - 0.01);
+        state.frozen_widths.insert(column.id, width / scale);
         ui.ctx().request_repaint();
     }
 }
@@ -1690,6 +2393,7 @@ pub fn grid_id(book: WindowId) -> egui::Id {
 
 fn row_header_cell(
     ui: &mut egui::Ui,
+    sheet: &Worksheet,
     r: usize,
     overlay: bool,
     book_id: WindowId,
@@ -1702,13 +2406,14 @@ fn row_header_cell(
         Sel::All => true,
         _ => false,
     };
+    let style = sheet.row_header_style();
     let fill = if selected {
         ROW_SELECTED
-    } else if state.frozen_rows.contains(&r) {
-        FROZEN_GREY
     } else {
-        HEADER_GREY
+        let default = if state.frozen_rows.contains(&r) { FROZEN_GREY } else { HEADER_GREY };
+        style.fill.map_or(default, header_color)
     };
+    let text_color = if selected { TEXT } else { style.text_color.map_or(TEXT, header_color) };
     ui.painter().rect_filled(rect, 0.0, fill);
     let line = Stroke::new(1.0_f32, LINE_HEADER);
     ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, line);
@@ -1737,7 +2442,7 @@ fn row_header_cell(
     }
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(5.0);
-        ui.label(RichText::new((r + 1).to_string()).color(TEXT));
+        header_text(ui, &(r + 1).to_string(), text_color, &style);
     });
     if response.clicked() {
         let shift = click_modifiers(ui).shift;
@@ -1753,7 +2458,8 @@ fn row_header_cell(
     if response.secondary_clicked() && !selected {
         state.select_rows(r, r);
     }
-    response.context_menu(|ui| menus::show_context(ui, &menus::row_menu(), &book_ctx(book_id, state), actions));
+    let menu = menus::row_menu(state.first_visible_column.map(|c| (c, r)));
+    response.context_menu(|ui| menus::show_context(ui, &menu, &book_ctx(book_id, state), actions));
 }
 
 // ----- the cells -----------------------------------------------------------------------------------
@@ -1789,6 +2495,47 @@ fn cell_look(state: &BookUi, sheet: &Worksheet, position: usize, column: &Column
     }
 }
 
+fn paint_page_breaks(painter: &egui::Painter, rect: Rect, breaks: &PageBreaks, column: ColumnId, row: usize) {
+    let Some(bounds) = breaks.bounds else { return };
+    if !(bounds.first_row..=bounds.last_row).contains(&row) {
+        return;
+    }
+
+    let inset = PAGE_BREAK.width / 2.0;
+    let right = rect.right() - inset;
+    let bottom = rect.bottom() - inset;
+    let dash = |line: [Pos2; 2], start: f32| {
+        const DASH_LENGTH: f32 = 8.0;
+        const DASH_GAP: f32 = 7.0;
+        // Keep the pattern continuous through adjacent cells, including cells narrower than a dash.
+        let offset = -start.rem_euclid(DASH_LENGTH + DASH_GAP);
+        painter.with_clip_rect(rect).extend(Shape::dashed_line_with_offset(
+            &line,
+            PAGE_BREAK,
+            &[DASH_LENGTH],
+            &[DASH_GAP],
+            offset,
+        ));
+    };
+
+    if row == bounds.first_row {
+        painter.hline(rect.x_range(), rect.top() + inset, PAGE_BREAK);
+    }
+    if row == bounds.last_row {
+        painter.hline(rect.x_range(), bottom, PAGE_BREAK);
+    } else if breaks.rows.contains(&row) {
+        dash([Pos2::new(rect.left(), bottom), Pos2::new(rect.right(), bottom)], rect.left());
+    }
+    if column == bounds.first_column {
+        painter.vline(rect.left() + inset, rect.y_range(), PAGE_BREAK);
+    }
+    if column == bounds.last_column {
+        painter.vline(right, rect.y_range(), PAGE_BREAK);
+    } else if breaks.columns.contains(&column) {
+        dash([Pos2::new(right, rect.top()), Pos2::new(right, rect.bottom())], rect.top());
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn body_cell(
     ui: &mut egui::Ui,
@@ -1805,6 +2552,9 @@ fn body_cell(
     let look = cell_look(state, sheet, position, column, r);
     let single = matches!(&state.sel, Sel::Cells { anchor, end } if anchor == end);
     let cond = state.cond_cache.as_ref().and_then(|c| c.styles.get(column.id, r));
+    let manual = state.fmt_cache.as_ref().map(|c| c.index.resolve(sheet, column.id, r)).unwrap_or_default();
+    // Conditional colours win over manual ones; the other manual properties stay.
+    let look_of_cell = manual.with_conditional(cond);
     let noted = sheet.note(column.id, r);
     match look {
         Look::Dark => {
@@ -1817,15 +2567,23 @@ fn body_cell(
             ui.painter().rect_filled(rect, 0.0, MASK_FILL);
         }
         _ => {
-            if let Some(fill) = cond.and_then(|c| c.fill) {
+            if let Some(fill) = look_of_cell.fill {
                 ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(fill.r, fill.g, fill.b));
             }
         }
     }
     let (right, bottom) = (rect.right() - 0.5, rect.bottom() - 0.5);
     let grid = Stroke::new(1.0_f32, LINE_BODY);
-    ui.painter().hline(rect.x_range(), bottom, grid);
-    ui.painter().vline(right, rect.y_range(), grid);
+    // Row Grid and Column Grid of the corner menu (T92).
+    if sheet.view.row_grid {
+        ui.painter().hline(rect.x_range(), bottom, grid);
+    }
+    if sheet.view.column_grid {
+        ui.painter().vline(right, rect.y_range(), grid);
+    }
+    if let Some(cache) = &state.break_cache {
+        paint_page_breaks(ui.painter(), rect, &cache.breaks, column.id, r);
+    }
     if look == Look::Anchor {
         ui.painter().rect_stroke(rect.shrink(0.5), 0.0, Stroke::new(1.5_f32, Color32::BLACK), egui::StrokeKind::Inside);
     }
@@ -1835,11 +2593,11 @@ fn body_cell(
         edit_cell(ui, state, sheet, book_id, actions);
         return;
     }
-    let text = if r < column.len() { column.shown_text(r) } else { String::new() };
+    // A cell outside the column's data range (Set As Begin / Set As End) shows blank, as in Origin.
+    let in_range = column.data_range.is_none_or(|d| d.contains(r));
+    let text = if r < column.len() && in_range { sheet.view.data_text(column, r, true) } else { String::new() };
     let numeric = column.data.is_numeric();
-    // A missing number shows as an empty cell, as in Origin.
     let is_text_cell = column.data.text_cell(r).is_some();
-    let text = if numeric && !is_text_cell && text == "--" { String::new() } else { text };
     let response = ui.interact(rect, ui.id().with(("cell", column.id.0, r)), Sense::CLICK | Sense::DRAG);
 
     // Pressing selects the cell (Shift extends the block); dragging over other cells extends it.
@@ -1875,22 +2633,102 @@ fn body_cell(
     let color = match look {
         Look::Dark => Color32::WHITE,
         _ if column.mask.contains(&r) => MASK_TEXT,
-        _ => match cond.and_then(|c| c.font) {
+        _ => match look_of_cell.text_color {
             Some(font) => Color32::from_rgb(font.r, font.g, font.b),
             None => TEXT,
         },
     };
-    let layout = if numeric && !is_text_cell {
-        Layout::right_to_left(Align::Center)
+    let layout = aligned_layout(look_of_cell.h_align, numeric && !is_text_cell);
+    // Set Data Style > Float (T214): left-aligned text may run on over the empty cells to the right.
+    let left_aligned = match look_of_cell.h_align {
+        Some(HAlign::Left) => true,
+        None => !(numeric && !is_text_cell),
+        _ => false,
+    };
+    let float_room = if look_of_cell.float && left_aligned && !text.is_empty() {
+        float_room(sheet, position, r, state)
     } else {
-        Layout::left_to_right(Align::Center)
+        0.0
     };
     ui.with_layout(layout, |ui| {
-        ui.add_space(4.0);
-        ui.label(RichText::new(&text).color(color));
+        if float_room > 0.0 {
+            let clip = ui.clip_rect();
+            let wider = Rect::from_min_max(clip.min, Pos2::new(rect.right() + float_room, clip.max.y));
+            ui.set_clip_rect(wider.intersect(ui.ctx().content_rect()));
+        }
+        if look_of_cell.h_align != Some(HAlign::Center) {
+            ui.add_space(4.0);
+        }
+        if look_of_cell.rich_text {
+            rich_cell_text(ui, &text, color, &look_of_cell);
+        } else {
+            formatted_text(ui, &text, color, &look_of_cell);
+        }
     });
-    // The values of a recalculating column come from its formula.
-    if response.double_clicked() && !column.is_locked() {
+    // A graph in the cell (T194): its picture over the cell; a double click opens the graph.
+    let cell_graph = sheet.cell_graph(column.id, r);
+    if let Some((_, tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
+        let size = tex.size_vec2();
+        let room = rect.shrink(1.0);
+        let k = (room.width() / size.x).min(room.height() / size.y);
+        let shown = egui::Rect::from_center_size(room.center(), size * k);
+        ui.painter().rect_filled(room, 0.0, Color32::WHITE);
+        ui.painter().image(tex.id(), shown, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+    }
+    // A linked cell (T211): a small blue corner at the bottom left.
+    if sheet.cell_link(column.id, r).is_some() {
+        let (l, b) = (rect.left() + 1.0, rect.bottom() - 1.0);
+        ui.painter().add(egui::Shape::convex_polygon(
+            vec![Pos2::new(l, b), Pos2::new(l + 6.0, b), Pos2::new(l, b - 6.0)],
+            Color32::from_rgb(40, 90, 200),
+            Stroke::NONE,
+        ));
+    }
+    // An arrow across the cell (T205): left to right, a head at the right end (both ends when double).
+    let cell_arrow = sheet.cell_arrow(column.id, r);
+    if let Some(arrow) = cell_arrow {
+        let y = rect.center().y;
+        let (left, right) = (rect.left() + 4.0, rect.right() - 4.0);
+        let stroke = Stroke::new(1.5_f32, Color32::BLACK);
+        let painter = ui.painter().with_clip_rect(rect);
+        painter.line_segment([Pos2::new(left, y), Pos2::new(right, y)], stroke);
+        let head = (rect.height() * 0.25).clamp(3.0, 6.0);
+        let tip = |x: f32, dir: f32| {
+            painter.line_segment([Pos2::new(x, y), Pos2::new(x - dir * head, y - head)], stroke);
+            painter.line_segment([Pos2::new(x, y), Pos2::new(x - dir * head, y + head)], stroke);
+        };
+        tip(right, 1.0);
+        if arrow.double {
+            tip(left, -1.0);
+        }
+    }
+    // A picture in the cell (T202), fitted into it.
+    let cell_image = sheet.cell_image(column.id, r).is_some();
+    if let Some((_, tex)) = state.cell_image_pictures.get(&(column.id, r)).filter(|_| cell_image) {
+        let size = tex.size_vec2();
+        let room = rect.shrink(1.0);
+        let k = (room.width() / size.x).min(room.height() / size.y);
+        let shown = egui::Rect::from_center_size(room.center(), size * k);
+        ui.painter().rect_filled(room, 0.0, Color32::WHITE);
+        ui.painter().image(tex.id(), shown, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+    }
+    // A sparkline in the cell (T200): its data column's values as a small line over the cell.
+    let cell_sparkline = sheet.cell_sparkline(column.id, r);
+    if let Some(values) = cell_sparkline.and_then(|src| sheet.column(src)).and_then(|c| c.numeric()) {
+        let room = rect.shrink(2.0);
+        ui.painter().rect_filled(rect.shrink(1.0), 0.0, Color32::WHITE);
+        if let Some(points) = sparkline_points(values, room) {
+            ui.painter()
+                .with_clip_rect(room)
+                .add(egui::Shape::line(points, Stroke::new(1.0_f32, Color32::from_rgb(30, 60, 150))));
+        }
+    }
+    if response.double_clicked()
+        && let Some(g) = cell_graph
+    {
+        actions.push(Action::Focus(g));
+    } else if response.double_clicked() && !column.is_locked() {
+        // The values of a recalculating column come from its formula.
         start_editing(state, column, r);
     }
     if let Some(note) = noted {
@@ -1902,12 +2740,115 @@ fn body_cell(
     }
     response.context_menu(|ui| {
         let before = actions.len();
-        menus::show_context(ui, &menus::cell_menu_for(noted.is_some()), &book_ctx(book_id, state), actions);
+        let menu = menus::cell_menu_for(
+            noted.is_some(),
+            (column.id, r),
+            cell_graph.is_some(),
+            cell_sparkline.is_some(),
+            cell_image,
+            cell_arrow.is_some(),
+            (look_of_cell.rich_text, look_of_cell.float),
+        );
+        menus::show_context(ui, &menu, &book_ctx(book_id, state), actions);
         // A note belongs to the right-clicked cell even inside a larger selection.
         if actions[before..].iter().any(|a| matches!(a, Action::NoteDialog(_) | Action::DeleteNote(_))) {
             state.select_cells(sheet, (position, r), (position, r));
         }
     });
+}
+
+/// The layout of a cell's text: the manual alignment, or right for numbers and left otherwise.
+fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
+    match h_align {
+        Some(HAlign::Left) => Layout::left_to_right(Align::Center),
+        Some(HAlign::Right) => Layout::right_to_left(Align::Center),
+        Some(HAlign::Center) => Layout::centered_and_justified(egui::Direction::LeftToRight),
+        Some(HAlign::Auto) | None if numeric => Layout::right_to_left(Align::Center),
+        Some(HAlign::Auto) | None => Layout::left_to_right(Align::Center),
+    }
+}
+
+/// Draws `text` in the current layout with the manual format of its cell. egui has no bold
+/// face when a system font is unavailable, so that fallback is drawn twice.
+/// A cell with Set Data Style > Rich Text on (T208): Origin's label markup (`\\b()`, `\\i()`, `\\u()`,
+/// `\\s()`, `\\+()`, `\\-()`, `\\g()`, `\\pN()`, `\\f:Name()`, `\\cN()`, ...) drawn as styled runs in the
+/// cell's own font, size and colour.
+fn rich_cell_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+    ui.label(rich_cell_layout(ui.ctx(), text, color, f));
+}
+
+pub(crate) fn rich_cell_layout(
+    ctx: &egui::Context,
+    text: &str,
+    color: Color32,
+    f: &ResolvedStyle<'_>,
+) -> egui::text::LayoutJob {
+    let base = f.size_pt.map_or(12.0, |pt| sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
+    let mut job = egui::text::LayoutJob::default();
+    for run in sheaf_plot::markup::parse(text) {
+        let style = ResolvedStyle {
+            bold: f.bold || run.bold,
+            italic: f.italic || run.italic,
+            font: run.family.as_deref().or(f.font),
+            ..*f
+        };
+        let face = crate::worksheet_fonts::cell_font(ctx, &style);
+        let size = (base * run.scale as f32).max(4.0);
+        let run_color = run.color.map_or(color, |c| Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
+        let line = egui::Stroke::new(1.0_f32, run_color);
+        let format = egui::TextFormat {
+            font_id: egui::FontId::new(size, face.family),
+            color: run_color,
+            italics: face.synthetic_italic,
+            underline: if f.underline || run.underline { line } else { egui::Stroke::NONE },
+            strikethrough: if run.strikeout { line } else { egui::Stroke::NONE },
+            valign: if run.rise > 0.0 {
+                egui::Align::TOP
+            } else if run.rise < 0.0 {
+                egui::Align::BOTTOM
+            } else {
+                egui::Align::Center
+            },
+            ..Default::default()
+        };
+        job.append(&run.text, 0.0, format);
+    }
+    job
+}
+
+fn header_text(ui: &mut egui::Ui, text: &str, color: Color32, style: &ResolvedStyle<'_>) {
+    if style.font.is_some() || style.size_pt.is_some() {
+        formatted_text(ui, text, color, style);
+    } else {
+        ui.label(RichText::new(text).color(color));
+    }
+}
+
+fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedStyle<'_>) {
+    let face = crate::worksheet_fonts::cell_font(ui.ctx(), f);
+    let mut rich = RichText::new(text).color(color).family(face.family);
+    if let Some(pt) = f.size_pt {
+        // Cell formats store physical points; egui uses logical 96-dpi pixels.
+        rich = rich.size(sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
+    }
+    if face.synthetic_italic {
+        rich = rich.italics();
+    }
+    if f.underline {
+        rich = rich.underline();
+    }
+    if !face.synthetic_bold {
+        ui.label(rich);
+        return;
+    }
+    let enabled = ui.is_enabled();
+    let (pos, galley, response) = egui::Label::new(rich).selectable(false).layout_in_ui(ui);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, text));
+    if ui.is_rect_visible(response.rect) {
+        for dx in [0.0, 0.6] {
+            ui.painter().add(egui::epaint::TextShape::new(pos + vec2(dx, 0.0), galley.clone(), color));
+        }
+    }
 }
 
 /// Longest note shown in the hover popup (tooltips cannot scroll): lines and characters.
@@ -2067,9 +3008,9 @@ fn edit_cell(ui: &mut egui::Ui, state: &mut BookUi, sheet: &Worksheet, book_id: 
                 (position, row),
                 (
                     position.saturating_add_signed(dx).min(last_col),
-                    row.saturating_add_signed(dy).min(sheet.row_count() + SPARE_ROWS - 1),
+                    row.saturating_add_signed(dy).min(shown_rows(sheet) - 1),
                 ),
-                sheet.row_count() + SPARE_ROWS - 1,
+                shown_rows(sheet) - 1,
             );
             state.select_cells(sheet, to, to);
             state.reveal = 4;
@@ -2276,7 +3217,7 @@ pub fn handle_keys(
         }
         return prev || next;
     }
-    let max_row = sheet.row_count() + SPARE_ROWS - 1;
+    let max_row = shown_rows(sheet) - 1;
     let lens: Vec<usize> = sheet.columns.iter().map(Column::len).collect();
     let events = ctx.input(|i| i.events.clone());
     let mut taken = false;
@@ -2593,7 +3534,7 @@ mod tests {
     }
 
     fn split(ws: &Worksheet, data_rows: usize, w: f32, h: f32) -> (usize, Vec<usize>) {
-        frozen_split(ws, data_rows, vec2(w, h), 80.0, &|_| 67.0)
+        frozen_split(ws, data_rows, vec2(w, h), 80.0, None, &|_| 67.0)
     }
 
     #[test]
@@ -2832,6 +3773,22 @@ mod tests {
     }
 
     #[test]
+    fn a_new_sheet_shows_origins_32_rows_and_a_filled_one_its_spare_rows() {
+        // T295: Origin 2016's newbook has 32 rows (wks.nrows).
+        let empty = Worksheet::new("Sheet1");
+        assert_eq!(shown_rows(&empty), 32);
+        let mut filled = Worksheet::new("Sheet1");
+        filled.columns.push(sheaf_core::Column::new(
+            sheaf_core::ColumnId(1),
+            "A",
+            sheaf_core::Designation::X,
+            sheaf_core::ColumnData::numeric(vec![1.0; 10]),
+        ));
+        assert_eq!(shown_rows(&filled), 10 + SPARE_ROWS);
+        assert_eq!(sheaf_core::column::DEFAULT_WIDTH, 7, "wks.col1.width of a new book");
+    }
+
+    #[test]
     fn navigation_keys_clamp_jump_and_enter_the_spare_rows() {
         let lens = [4, 4, 2];
         let t = |k, ctrl, from| nav_target(k, ctrl, from, &lens, 33, 10);
@@ -2894,5 +3851,26 @@ mod tests {
         ws.columns[1].hidden = true;
         assert!(state.step_in_block((0, 0), 1, 0, &ws));
         assert_eq!(state.active_cell(), Some((2, 0)));
+    }
+
+    #[test]
+    fn floating_text_runs_on_over_empty_cells_up_to_the_first_filled_one() {
+        use sheaf_core::{Column, ColumnData, ColumnId, Designation};
+        let mut sheet = Worksheet::new("S");
+        let col = |id: u64, name: &str, data: ColumnData| Column::new(ColumnId(id), name, Designation::Y, data);
+        sheet.columns.push(col(1, "A", ColumnData::text(vec!["a long text".into(), "x".into()])));
+        sheet.columns.push(col(2, "B", ColumnData::text(vec![String::new(), "y".into()])));
+        sheet.columns.push(col(3, "C", ColumnData::text(vec![String::new()])));
+        sheet.columns.push(col(4, "D", ColumnData::text(vec!["stop".into()])));
+        let state = BookUi::default();
+        let w = column_px(&state, &sheet.columns[1]) + column_px(&state, &sheet.columns[2]);
+        assert_eq!(float_room(&sheet, 0, 0, &state), w, "B and C are empty, D is not");
+        assert_eq!(float_room(&sheet, 0, 1, &state), 0.0, "B holds text in row 2");
+        sheet.columns[1].hidden = true;
+        assert_eq!(
+            float_room(&sheet, 0, 0, &state),
+            column_px(&state, &sheet.columns[2]),
+            "hidden columns are skipped"
+        );
     }
 }

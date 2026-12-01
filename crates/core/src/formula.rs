@@ -91,6 +91,22 @@ impl<'a> SheetHost<'a> {
         Some((sheet, column))
     }
 
+    /// A reference to column `id` of this workbook: `col(k)` on this sheet, `k!col(k)` (by position) on another.
+    fn reference_to(&self, id: ColumnId) -> Option<ColumnRef> {
+        let book = self.book?;
+        let (s, sheet) = book.sheets.iter().enumerate().find(|(_, s)| s.columns.iter().any(|c| c.id == id))?;
+        let position = sheet.columns.iter().position(|c| c.id == id)? + 1;
+        Some(if std::ptr::eq(sheet, self.sheet) {
+            ColumnRef::Index(position)
+        } else {
+            ColumnRef::Scoped {
+                book: None,
+                sheet: WorksheetRef::Index(s + 1),
+                column: Box::new(ColumnRef::Index(position)),
+            }
+        })
+    }
+
     /// The column a reference means. A bare `col(j)` is a column called j (short name ignoring
     /// case, then long name) and only when the sheet has none the position of the formula column.
     fn find(&self, r: &ColumnRef) -> Option<&'a Column> {
@@ -180,11 +196,38 @@ impl Host for SheetHost<'_> {
     }
 
     fn variable(&self, name: &str) -> Option<f64> {
-        (name == "j").then_some(self.j? as f64)
+        if name == "j" {
+            return Some(self.j? as f64);
+        }
+        // A named cell of the workbook (T396).
+        self.book?.named_value(name)
+    }
+
+    fn named_range(&self, name: &str) -> Option<(ColumnRef, usize, usize)> {
+        // A named range of the workbook (T400), as `col(k)[first:last]` on its sheet.
+        let book = self.book?;
+        let n = book.named_cell(name).filter(|n| n.is_range())?;
+        let column = self.reference_to(n.column)?;
+        let (first, last) = n.rows();
+        Some((column, first + 1, last + 1))
+    }
+
+    fn named_block(&self, name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
+        // A named block of the workbook (T432): every column from its first to its last.
+        let book = self.book?;
+        let n = book.named_cell(name).filter(|n| n.is_block())?;
+        let refs: Option<Vec<ColumnRef>> = book.named_columns(name).into_iter().map(|c| self.reference_to(c)).collect();
+        let (first, last) = n.rows();
+        Some((refs?, first + 1, last + 1))
     }
 
     fn cell(&self, col: &ColumnRef, row: usize) -> Option<f64> {
         let c = self.find(col)?;
+        // A masked cell reads as missing (measured in Origin 2016, T264: col(A)+col(B) is missing in
+        // the masked rows).
+        if c.active_mask().is_some_and(|m| m.contains(&row)) {
+            return (row < c.len()).then_some(f64::NAN);
+        }
         match c.numeric() {
             Some(v) => v.get(row).copied(),
             None => (row < c.len()).then_some(f64::NAN),
@@ -195,8 +238,18 @@ impl Host for SheetHost<'_> {
         self.find(col).is_some()
     }
 
+    fn names_column(&self, name: &str) -> bool {
+        self.sheet.columns.iter().any(|c| c.short_name.eq_ignore_ascii_case(name))
+    }
+
     fn column_data(&self, col: &ColumnRef) -> Option<&[f64]> {
-        self.find(col)?.numeric()
+        // A column with masked cells goes through `cell` value by value, which reads them as
+        // missing (T264); the slice is only the fast path.
+        let c = self.find(col)?;
+        if c.active_mask().is_some() {
+            return None;
+        }
+        c.numeric()
     }
 
     fn column_len(&self, col: &ColumnRef) -> usize {
@@ -249,6 +302,14 @@ fn resolve_deps(expr: &Expr, host: &SheetHost<'_>, me: ColumnId) -> Result<Formu
         let id = host.find(&r).ok_or(r)?.id;
         if !out.contains(&id) {
             out.push(id);
+        }
+    }
+    // A named cell (T396) is read from its column, a named block (T432) from all of its columns.
+    for v in expr.variables() {
+        for c in host.book.map(|b| b.named_columns(&v)).unwrap_or_default() {
+            if c != me && !out.contains(&c) {
+                out.push(c);
+            }
         }
     }
     match expr.cell_reads() {
@@ -378,7 +439,7 @@ fn find_cycle(project: &Project, target: ColumnId, deps: &[ColumnId]) -> Option<
         let Some(c) = project.column(id).filter(|c| c.is_locked()) else {
             continue;
         };
-        let Some(expr) = c.formula.as_deref().and_then(|f| Expr::parse(f).ok()) else {
+        let Some(expr) = c.formula.as_deref().and_then(|_| column_expr(c).ok()) else {
             continue;
         };
         let host = SheetHost::at(project, id)?;
@@ -444,16 +505,13 @@ fn recalc_project(
         .flat_map(|b| &b.sheets)
         .flat_map(|s| &s.columns)
         .filter(|c| c.is_locked())
-        .map(|c| {
-            let source = c.formula.as_deref().unwrap_or_default();
-            match Expr::parse(source) {
-                Err(e) => FormulaNode { id: c.id, deps: Err(format!("the formula is not valid: {e}")), expr: None },
-                Ok(expr) => {
-                    let host = SheetHost::at(project, c.id).expect("column is in the project");
-                    let deps = resolve_deps(&expr, &host, c.id)
-                        .map_err(|r| format!("it reads {r}, which cannot be found in the project"));
-                    FormulaNode { id: c.id, deps, expr: Some(expr) }
-                }
+        .map(|c| match column_expr(c) {
+            Err(e) => FormulaNode { id: c.id, deps: Err(format!("the formula is not valid: {e}")), expr: None },
+            Ok(expr) => {
+                let host = SheetHost::at(project, c.id).expect("column is in the project");
+                let deps = resolve_deps(&expr, &host, c.id)
+                    .map_err(|r| format!("it reads {r}, which cannot be found in the project"));
+                FormulaNode { id: c.id, deps, expr: Some(expr) }
             }
         })
         .collect();
@@ -587,7 +645,32 @@ fn recalc_project(
     problems
 }
 
+/// The formula of a column with its Before Formula Scripts (T307).
+fn column_expr(c: &Column) -> Result<Expr, sheaf_expr::ExprError> {
+    Expr::parse_with_script(c.before_formula.as_deref().unwrap_or(""), c.formula.as_deref().unwrap_or_default())
+}
+
 impl Project {
+    /// The first value of formula `src` read in `column`'s sheet (cell formulas, T448).
+    pub fn evaluate_in_sheet(&self, column: ColumnId, src: &str) -> Result<Value, FormulaError> {
+        let expr = Expr::parse(src)?;
+        let host = SheetHost::at(self, column).ok_or(FormulaError::NoSuchColumn(column))?;
+        // Ranges are read as far as the sheet goes; the first row's value is the cell's.
+        let rows = host.sheet.row_count().max(1);
+        let values = expr.eval_values(&host, rows)?;
+        Ok(values.into_iter().next().unwrap_or(Value::Num(f64::NAN)))
+    }
+
+    /// The text of a report link (T439): `src` is a formula read against the whole project, a worksheet cell
+    /// `%([Book1]Sheet1,B,3)` or any expression over named sheets; its first value as text.
+    pub fn evaluate_link(&self, src: &str) -> Result<String, FormulaError> {
+        let expr = Expr::parse(src)?;
+        let empty = Worksheet::new("");
+        let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None };
+        let values = expr.eval_values(&host, 1)?;
+        Ok(values.into_iter().next().map(Value::into_text).unwrap_or_default())
+    }
+
     /// Fills a column from a formula and remembers the formula on the column. The formula runs
     /// once ([`RecalcMode::None`]); see [`Project::set_column_values_with`] for a column that
     /// follows its inputs.
@@ -620,7 +703,21 @@ impl Project {
         rows: Option<Range<usize>>,
         mode: RecalcMode,
     ) -> Result<(), FormulaError> {
-        let expr = Expr::parse(formula)?;
+        self.set_column_values_scripted(column, "", formula, rows, mode)
+    }
+
+    /// Like [`Project::set_column_values_with`], with Before Formula Scripts (T307): `script`'s
+    /// `name = expression` statements define names the formula uses (see
+    /// [`sheaf_expr::Expr::parse_with_script`]); the script is kept with the formula.
+    pub fn set_column_values_scripted(
+        &mut self,
+        column: ColumnId,
+        script: &str,
+        formula: &str,
+        rows: Option<Range<usize>>,
+        mode: RecalcMode,
+    ) -> Result<(), FormulaError> {
+        let expr = Expr::parse_with_script(script, formula)?;
         let (_, sheet, target) = self.locate(column).ok_or(FormulaError::NoSuchColumn(column))?;
         let host = SheetHost::at(self, column).expect("located above");
         let deps = resolve_deps(&expr, &host, column);
@@ -666,6 +763,7 @@ impl Project {
         let c = self.column_mut(column).expect("located above");
         c.data = data;
         c.formula = Some(formula.trim().to_string());
+        c.before_formula = Some(script.trim().to_string()).filter(|s| !s.is_empty());
         c.recalc = mode;
         c.formula_state = FormulaState::Current;
         c.formula_rows = if mode == RecalcMode::None { None } else { rows };
@@ -692,6 +790,18 @@ impl Project {
         rows: Option<Range<usize>>,
         mode: RecalcMode,
     ) -> Result<(), FormulaError> {
+        self.set_columns_values_scripted(columns, "", formula, rows, mode)
+    }
+
+    /// Like [`Project::set_columns_values_with`], with Before Formula Scripts (T307).
+    pub fn set_columns_values_scripted(
+        &mut self,
+        columns: &[ColumnId],
+        script: &str,
+        formula: &str,
+        rows: Option<Range<usize>>,
+        mode: RecalcMode,
+    ) -> Result<(), FormulaError> {
         let mut ordered: Vec<(usize, ColumnId)> = Vec::new();
         let mut sheet_at = None;
         for &id in columns {
@@ -710,7 +820,7 @@ impl Project {
         ordered.sort_unstable();
         let before = self.clone();
         for (_, id) in &ordered {
-            if let Err(e) = self.set_column_values_with(*id, formula, rows.clone(), mode) {
+            if let Err(e) = self.set_column_values_scripted(*id, script, formula, rows.clone(), mode) {
                 *self = before;
                 return Err(match e {
                     FormulaError::Expr(e) if ordered.len() > 1 => {
@@ -784,7 +894,7 @@ impl Project {
             for (sheet_index, s) in b.sheets.iter().enumerate() {
                 if layout_changed {
                     for c in s.columns.iter().filter(|c| c.is_locked()) {
-                        if let Ok(expr) = Expr::parse(c.formula.as_deref().unwrap_or_default()) {
+                        if let Ok(expr) = column_expr(c) {
                             let (old_host, host) = (SheetHost::at(before, c.id), SheetHost::at(self, c.id));
                             let previous = old_host.as_ref().and_then(|h| resolve_deps(&expr, h, c.id).ok());
                             let current = host.as_ref().and_then(|h| resolve_deps(&expr, h, c.id).ok());
@@ -880,6 +990,67 @@ mod tests {
         let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
         p.column_mut(b).unwrap().long_name = "Current".into();
         (p, a, b, c)
+    }
+
+    /// T338: Origin 2016's Set Column Values has no bare column names (`A*2` gives missing values
+    /// there, measured); Sheaf refuses the formula and says how to read the column.
+    #[test]
+    fn a_bare_column_name_is_refused_with_the_col_form() {
+        let (mut p, _, _, c) = sample();
+        let e = p.set_column_values(c, "A*2", None).unwrap_err().to_string();
+        assert!(e.contains("unknown variable 'A'") && e.contains("write col(A)"), "{e}");
+        let e = p.set_column_values(c, "b+1", None).unwrap_err().to_string();
+        assert!(e.contains("write col(b)"), "the short name matches in any case: {e}");
+        let e = p.set_column_values(c, "zz+1", None).unwrap_err().to_string();
+        assert!(e.contains("unknown variable 'zz'") && !e.contains("col(zz)"), "{e}");
+        p.set_column_values(c, "col(A)*2", None).unwrap();
+        assert_eq!(p.column(c).unwrap().numeric().unwrap(), [2.0, 4.0, 6.0, 8.0]);
+    }
+
+    #[test]
+    fn a_formula_reads_a_masked_cell_as_missing_as_origin() {
+        // T264, measured in Origin 2016 on 2026-11-20 (re-workspace/scratch/origin-diff/
+        // worksheet-formulas/mask.out.txt): A = 1, 4, ..., 36, B = 10, ..., 60; A row 3 masked,
+        // C = A + B; then B row 5 masked, D = A + B and E = A * B.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let a = col(&mut p, (1..=6).map(|i| f64::from(i * i)).collect());
+        let b = col(&mut p, (1..=6).map(|i| f64::from(10 * i)).collect());
+        let (c, d, e) = (col(&mut p, vec![]), col(&mut p, vec![]), col(&mut p, vec![]));
+        p.column_mut(a).unwrap().mask.insert(2);
+        p.set_column_values(c, "col(A)+col(B)", None).unwrap();
+        p.column_mut(b).unwrap().mask.insert(4);
+        p.set_column_values(d, "col(A)+col(B)", None).unwrap();
+        p.set_column_values(e, "col(A)*col(B)", None).unwrap();
+        let shown = |id: ColumnId, p: &Project| -> Vec<Option<f64>> {
+            p.numeric(id).unwrap().iter().map(|v| (!v.is_nan()).then_some(*v)).collect()
+        };
+        // Origin: C = 11, 24, --, 56, 75, 96; D = 11, 24, --, 56, --, 96; E = 10, 80, --, 640, --, 2160.
+        assert_eq!(shown(c, &p), [Some(11.0), Some(24.0), None, Some(56.0), Some(75.0), Some(96.0)]);
+        assert_eq!(shown(d, &p), [Some(11.0), Some(24.0), None, Some(56.0), None, Some(96.0)]);
+        assert_eq!(shown(e, &p), [Some(10.0), Some(80.0), None, Some(640.0), None, Some(2160.0)]);
+    }
+
+    #[test]
+    fn before_formula_scripts_run_with_the_formula_and_follow_its_inputs() {
+        // T307: m is the mean of B; C = A - m recalculates when B changes (Auto) and keeps the script.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let a = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 6.0])).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+        p.set_column_values_scripted(c, "double m = mean(col(B));", "col(A) - m", None, RecalcMode::Auto).unwrap();
+        assert_eq!(p.numeric(c).unwrap(), [-3.0, -2.0, -1.0]);
+        assert_eq!(p.column(c).unwrap().before_formula.as_deref(), Some("double m = mean(col(B));"));
+        let mut doc = crate::Document::new(p);
+        doc.apply("Edit B", |p| p.column_mut(b).unwrap().data = ColumnData::numeric(vec![10.0, 20.0, 30.0]));
+        assert_eq!(doc.project().numeric(c).unwrap(), [-19.0, -18.0, -17.0], "Auto follows B through the script");
+        // Setting the formula again without a script drops it.
+        let mut p = doc.project().clone();
+        p.set_column_values(c, "col(A)", None).unwrap();
+        assert_eq!(p.column(c).unwrap().before_formula, None);
+        let _ = a;
     }
 
     #[test]

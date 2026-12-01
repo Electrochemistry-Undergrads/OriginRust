@@ -8,8 +8,11 @@ use crate::{PlotError, Raster, Rect, emf, multipage, raster, svg};
 use sheaf_core::Color;
 use sheaf_core::graph::Font;
 use sheaf_core::page_setup::PageSetup;
-use sheaf_core::sheet_print::{Align, PrintOp, PrintStyle, SheetTable, print_area};
+use sheaf_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
 use sheaf_core::worksheet::Worksheet;
+
+mod image_formats;
+pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
 
 const FAMILY: &str = "Arial";
 
@@ -56,9 +59,17 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                 crate::scene::line_to(&mut d, x2 + dx, y2 + dy);
                 items.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(*color, *width)) });
             }
-            PrintOp::Text { x, y, max_w, text, align, bold, size } => {
-                let font =
-                    Font { family: FAMILY.into(), size_pt: *size, bold: *bold, italic: false, color: Color::BLACK };
+            PrintOp::Text { x, y, max_w, text, align, bold, size, fmt } => {
+                let family = fmt.family.as_deref().unwrap_or(FAMILY);
+                let color = fmt.color.unwrap_or(Color::BLACK);
+                let font = Font {
+                    family: family.into(),
+                    size_pt: *size,
+                    bold: *bold,
+                    italic: fmt.italic,
+                    underline: false,
+                    color,
+                };
                 let text = cut(text, *max_w, &font, *size, m);
                 if text.is_empty() {
                     continue;
@@ -68,15 +79,29 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     Align::Center => Anchor::Middle,
                     Align::Right => Anchor::End,
                 };
+                if fmt.underline {
+                    // A line under the text, a little below its baseline.
+                    let w = m.width(&text, &font, *size);
+                    let x0 = match align {
+                        Align::Left => *x,
+                        Align::Center => x - w / 2.0,
+                        Align::Right => x - w,
+                    };
+                    let (ly, thick) = (y + dy + size * 0.12 + 0.6, (size / 16.0).max(0.4));
+                    let mut d = String::new();
+                    crate::scene::move_to(&mut d, x0 + dx, ly);
+                    crate::scene::line_to(&mut d, x0 + w + dx, ly);
+                    items.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, thick)) });
+                }
                 items.push(Item::Text(TextItem {
                     x: x + dx,
                     y: y + dy,
                     text,
-                    family: FAMILY.into(),
+                    family: family.into(),
                     size: *size,
                     bold: *bold,
-                    italic: false,
-                    color: Color::BLACK,
+                    italic: fmt.italic,
+                    color,
                     anchor,
                     rotate_ccw: 0.0,
                 }));
@@ -94,6 +119,7 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
             plots: items,
             overlay: Vec::new(),
             underlay_len: 0,
+            data_on_top: false,
             objects: Vec::new(),
         }],
     }
@@ -111,10 +137,29 @@ fn check(setup: &PageSetup) -> Result<(f64, f64), PlotError> {
     Ok(area)
 }
 
+fn worksheet_line_height(style: sheaf_core::cellformat::ResolvedStyle<'_>, size: f64) -> f64 {
+    let em =
+        crate::worksheet_font(style.font.unwrap_or(FAMILY), style.bold, style.italic).map_or(1.2, |f| f.line_height_em);
+    size * em + 2.0
+}
+
+fn sheet_table(sheet: &Worksheet) -> SheetTable<'_> {
+    SheetTable::with_metrics(sheet, PrintStyle::default(), &worksheet_line_height)
+}
+
+/// Where the sheet's printed pages break on the paper of `setup` (Page Break Preview Lines, T185).
+pub fn sheet_page_breaks(
+    sheet: &Worksheet,
+    setup: &PageSetup,
+) -> Result<sheaf_core::sheet_print::PageBreaks, PlotError> {
+    let area = check(setup)?;
+    Ok(sheet_table(sheet).page_breaks(area.0, area.1))
+}
+
 /// How many pages the sheet prints on and the printed area.
 pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, PlotError> {
     let area = check(setup)?;
-    let table = SheetTable::new(sheet, PrintStyle::default());
+    let table = sheet_table(sheet);
     Ok(SheetPages { area, count: table.pages(area.0, area.1).len() })
 }
 
@@ -124,7 +169,7 @@ pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, P
 pub fn render_sheet_emf_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<Vec<u8>>, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = SheetTable::new(sheet, PrintStyle::default());
+    let table = sheet_table(sheet);
     let pages = table.pages(area.0, area.1);
     Ok(pages
         .iter()
@@ -150,7 +195,7 @@ fn paper_svgs<'a>(
 /// The sheet as a vector PDF, one paper-sized page per table page, the table inside the margins.
 pub fn render_sheet_pdf(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<u8>, PlotError> {
     let area = check(setup)?;
-    let table = SheetTable::new(sheet, PrintStyle::default());
+    let table = sheet_table(sheet);
     multipage::svgs_to_pdf(paper_svgs(&table, setup, area), SystemFonts::shared())
 }
 
@@ -164,11 +209,94 @@ pub fn render_sheet_raster(
 ) -> Result<Raster, PlotError> {
     let area = check(setup)?;
     let fonts = SystemFonts::shared();
-    let table = SheetTable::new(sheet, PrintStyle::default());
+    let table = sheet_table(sheet);
     let pages = table.pages(area.0, area.1);
     let slot = pages.get(page).ok_or_else(|| PlotError::Size(format!("the sheet has no page {}", page + 1)))?;
     let scene = scene_of(&table.draw_page(slot, pages.len()), area, (0.0, 0.0), fonts);
     raster::rasterise(&svg::write_svg(&scene), pixels_per_point, fonts)
+}
+
+/// File > Export > Worksheet as Image (T97): the sheet as Origin 2016's `expWks` draws it, measured
+/// 2026-11-16 (`docs/spec/workbook-model.md` 13k): the label rows filled light yellow and the cells,
+/// without the column heads, the row numbers or grid lines, one picture for the whole sheet. Built from
+/// the printed table (one page holding every row and column) with those parts left out.
+pub fn sheet_image_svg(sheet: &Worksheet) -> Result<String, PlotError> {
+    Ok(svg::write_svg(&sheet_image_scene(sheet, None)?))
+}
+
+/// The worksheet image as pixels, `pixels_per_point` 1 = 72 dpi (a layout page's worksheet item).
+pub fn sheet_image_raster(sheet: &Worksheet, pixels_per_point: f64) -> Result<Raster, PlotError> {
+    raster::rasterise(&sheet_image_svg(sheet)?, pixels_per_point, SystemFonts::shared())
+}
+
+/// The worksheet image's size in points.
+pub fn sheet_image_size(sheet: &Worksheet) -> Result<(f64, f64), PlotError> {
+    let s = sheet_image_scene(sheet, None)?;
+    Ok((s.width, s.height))
+}
+
+fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>) -> Result<Scene, PlotError> {
+    let fonts = SystemFonts::shared();
+    let style = PrintStyle::default();
+    let table = match selection {
+        Some(area) => SheetTable::with_selected_image_metrics(sheet, style, &worksheet_line_height, area),
+        None => SheetTable::with_image_metrics(sheet, style, &worksheet_line_height),
+    };
+    if selection.is_some() && (table.column_count() == 0 || table.row_count() == 0) {
+        return Err(PlotError::Size("the selection has no visible data cells".into()));
+    }
+    let slot = if selection.is_some() {
+        sheaf_core::sheet_print::PageSlot { number: 1, rows: 0..table.row_count(), cols: 0..table.column_count() }
+    } else {
+        table
+            .pages(1.0e9, 1.0e9)
+            .into_iter()
+            .next()
+            .ok_or_else(|| PlotError::Size("the sheet has nothing to draw".into()))?
+    };
+    let (dx, dy) = table.heading_extent();
+    let full_rows = selection.is_some() || sheet.view.cell_measurements.row_height.is_some();
+    let mut ops = Vec::new();
+    let (mut w, mut h) = (0.0_f64, 0.0_f64);
+    for op in table.draw_page(&slot, 1) {
+        match op {
+            PrintOp::Line { y2, .. } => {
+                if full_rows {
+                    h = h.max(y2 - dy);
+                }
+            }
+            PrintOp::Fill { x, y, w, h, .. } if x + w <= dx || y + h <= dy => {}
+            PrintOp::Fill { x, y, w: fw, h: fh, color } => {
+                w = w.max(x + fw - dx);
+                h = h.max(y + fh - dy);
+                ops.push(PrintOp::Fill { x: x - dx, y: y - dy, w: fw, h: fh, color });
+            }
+            // Row numbers and label row titles stand left of the first column; the head names on its row.
+            PrintOp::Text { x, y, .. } if x <= dx || y <= dy => {}
+            PrintOp::Text { x, y, max_w, text, align, bold, size, fmt } => {
+                h = h.max(y - dy + size * 0.4);
+                ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, text, align, bold, size, fmt });
+            }
+        }
+    }
+    let width = w.max(table.column_widths().iter().sum::<f64>()).max(1.0);
+    let height = h.max(table.head_height() - dy).max(1.0);
+    Ok(scene_of(&ops, (width, height), (0.0, 0.0), fonts))
+}
+
+/// The worksheet image as PNG at `dpi` (the resolution is recorded in the file).
+pub fn sheet_image_png(sheet: &Worksheet, dpi: f64) -> Result<Vec<u8>, PlotError> {
+    sheet_png_from_svg(&sheet_image_svg(sheet)?, dpi)
+}
+
+fn sheet_png_from_svg(svg: &str, dpi: f64) -> Result<Vec<u8>, PlotError> {
+    let r = raster::rasterise(svg, dpi / 72.0, SystemFonts::shared())?;
+    raster::encode_png(&r, dpi)
+}
+
+/// The worksheet image as a one-page vector PDF.
+pub fn sheet_image_pdf(sheet: &Worksheet) -> Result<Vec<u8>, PlotError> {
+    raster::to_pdf(&sheet_image_svg(sheet)?, SystemFonts::shared())
 }
 
 #[cfg(test)]
@@ -179,8 +307,108 @@ mod tests {
     use sheaf_core::page_setup::{Margins, Orientation, Paper};
 
     #[test]
+    fn worksheet_image_preserves_a_data_fill_that_matches_the_heading_fill() {
+        let mut ws = Worksheet::new("Sheet1");
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![10.0])));
+        let gray = Color::rgb(222, 222, 222);
+        let unstyled = sheet_image_svg(&ws).unwrap();
+        assert!(!unstyled.to_ascii_lowercase().contains("#dedede"));
+        ws.data_colors.fill = Some(gray);
+        let styled = sheet_image_svg(&ws).unwrap();
+        assert!(styled.to_ascii_lowercase().contains("#dedede"));
+        assert!(!styled.contains("A(Y1)"));
+    }
+
+    #[test]
+    fn worksheet_image_applies_missing_display_to_numeric_markers() {
+        let mut ws = Worksheet::new("Sheet1");
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![0.0, f64::NAN, 1.0])));
+        ws.columns.push(Column::new(ColumnId(2), "B", Designation::Label, ColumnData::text(vec!["--".into()])));
+        let count = |sheet: &Worksheet| sheet_image_svg(sheet).unwrap().matches(">--</text>").count();
+        assert_eq!(count(&ws), 2);
+        ws.view.show_missing_as_blank = Some(true);
+        assert_eq!(count(&ws), 1);
+        ws.view.show_missing_as_blank = Some(false);
+        assert_eq!(count(&ws), 2);
+    }
+
+    #[test]
+    fn worksheet_image_preserves_column_label_colors() {
+        let mut ws = Worksheet::new("Sheet1");
+        let mut column = Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![10.0]));
+        column.long_name = "Signal".into();
+        ws.columns.push(column);
+        ws.column_label_colors.fill = Some(Color::rgb(22, 33, 44));
+        ws.column_label_colors.text_color = Some(Color::RED);
+
+        let svg = sheet_image_svg(&ws).unwrap().to_ascii_lowercase();
+        assert!(svg.contains("#16212c"), "{svg}");
+        assert!(svg.lines().any(|line| line.contains("#ff0000") && line.contains(">signal</text>")), "{svg}");
+        assert!(svg.lines().any(|line| !line.contains("#ff0000") && line.contains(">10</text>")), "{svg}");
+    }
+
+    #[test]
+    fn standard_font_scales_worksheet_image_content_without_showing_the_headings() {
+        let mut ws = Worksheet::new("Sheet1");
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![10.0])));
+        let (width, height) = sheet_image_size(&ws).unwrap();
+        ws.set_standard_font(sheaf_core::sheet_fonts::ColumnLabelFont {
+            family: "Courier New".into(),
+            size_pt: Some(18.0),
+        });
+        let (scaled_width, scaled_height) = sheet_image_size(&ws).unwrap();
+        assert_eq!(scaled_width, 2.0 * width);
+        assert!(scaled_height > height);
+        let svg = sheet_image_svg(&ws).unwrap();
+        assert!(svg.contains("Courier New"));
+        assert!(svg.contains(">10</text>"));
+        assert!(!svg.contains("A(Y1)"));
+    }
+
+    #[test]
+    fn the_worksheet_image_has_the_labels_and_cells_but_no_heads_numbers_or_grid() {
+        // Origin's expWks picture: label rows (yellow) and cells; no "A(X)" heads, row numbers or lines.
+        let mut ws = Worksheet::new("Sheet1");
+        let mut b = Column::new(ColumnId(2), "B", Designation::Y, ColumnData::numeric(vec![10.0, 20.0]));
+        b.long_name = "Bee".into();
+        b.units = "mA".into();
+        ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric(vec![7.0, 8.0])));
+        ws.columns.push(b);
+        let svg = sheet_image_svg(&ws).unwrap();
+        let font = sheaf_core::sheet_fonts::ColumnLabelFont { family: String::new(), size_pt: Some(24.0) };
+        ws.set_column_header_font(font.clone());
+        ws.set_row_header_font(font);
+        assert_eq!(sheet_image_svg(&ws).unwrap(), svg, "headings and their geometry are omitted from images");
+        ws.label_colors.column_header.fill = Some(Color::RED);
+        ws.label_colors.row_header.text_color = Some(Color::BLUE);
+        ws.label_colors.row_header.fill = Some(Color::BLUE);
+        assert_eq!(sheet_image_svg(&ws).unwrap(), svg, "heading colors are omitted from images");
+        for want in [">Bee<", ">mA<", ">10<", ">20<", ">7<"] {
+            assert!(svg.contains(want), "{want} missing");
+        }
+        for not in [">A(X)<", ">B(Y)<", ">Long Name<", ">Units<", ">1<", ">2<"] {
+            assert!(!svg.contains(not), "{not} drawn");
+        }
+        assert!(!svg.contains("<line") && !svg.contains("<path"), "no grid lines");
+        assert!(
+            svg.contains("#FFFFD6") || svg.contains("#ffffd6") || svg.contains("255,255,214"),
+            "the yellow label fill"
+        );
+        let png = sheet_image_png(&ws, 96.0).unwrap();
+        assert_eq!(&png[1..4], b"PNG");
+        assert!(sheet_image_pdf(&ws).unwrap().starts_with(b"%PDF"));
+    }
+
+    #[test]
     fn cut_keeps_the_longest_prefix_that_fits() {
-        let f = Font { family: FAMILY.into(), size_pt: 10.0, bold: false, italic: false, color: Color::BLACK };
+        let f = Font {
+            family: FAMILY.into(),
+            size_pt: 10.0,
+            bold: false,
+            italic: false,
+            underline: false,
+            color: Color::BLACK,
+        };
         let m = crate::fonts::FixedMetrics; // 5.5 pt per char
         assert_eq!(cut("abc", 100.0, &f, 10.0, &m), "abc");
         assert_eq!(cut("abcdefghij", 16.6, &f, 10.0, &m), "abc");
@@ -260,6 +488,81 @@ mod tests {
         assert_eq!((r.width, r.height), (468, 648));
         assert!(r.rgba.chunks(4).any(|p| p[0] < 100), "grid and text are drawn");
         assert!(render_sheet_raster(&sheet(), &setup(), 3, 1.0).is_err(), "no fourth page");
+    }
+
+    fn styled_sheet() -> Worksheet {
+        use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign};
+        let mut ws = sheet();
+        ws.apply_cell_format(
+            FormatTarget::cells(vec![ColumnId(3)], 0, Some(0)),
+            CellFormat {
+                bold: Some(true),
+                italic: Some(true),
+                underline: Some(true),
+                font: Some("Courier New".into()),
+                size_pt: Some(18.0),
+                text_color: Some(Color::rgb(200, 0, 0)),
+                fill: Some(Color::rgb(0, 200, 0)),
+                h_align: Some(HAlign::Center),
+                rich_text: None,
+                float: None,
+            },
+        );
+        ws
+    }
+
+    #[test]
+    fn a_styled_cell_becomes_styled_text_an_underline_and_a_fill_in_the_scene() {
+        let ws = styled_sheet();
+        let table = SheetTable::new(&ws, PrintStyle::default());
+        let area = (468.0, 648.0);
+        let pages = table.pages(area.0, area.1);
+        let scene = scene_of(&table.draw_page(&pages[0], pages.len()), area, (0.0, 0.0), &crate::fonts::FixedMetrics);
+        let items = &scene.layers[0].plots;
+        let text = items
+            .iter()
+            .find_map(|i| match i {
+                Item::Text(t) if t.text == "row 1" => Some(t),
+                _ => None,
+            })
+            .expect("the formatted cell is drawn");
+        assert!(text.bold && text.italic);
+        assert_eq!(
+            (text.family.as_str(), text.color, text.anchor),
+            ("Courier New", Color::rgb(200, 0, 0), Anchor::Middle)
+        );
+        assert_eq!(text.size, 18.0 * 8.0 / 9.0);
+        let plain = items
+            .iter()
+            .find_map(|i| match i {
+                Item::Text(t) if t.text == "row 2" => Some(t),
+                _ => None,
+            })
+            .unwrap();
+        assert!(!plain.bold && !plain.italic && plain.family == FAMILY && plain.color == Color::BLACK);
+        // The underline is a red line just below the baseline, as wide as the text.
+        let line = items
+            .iter()
+            .find(|i| matches!(i, Item::Path { stroke: Some(s), .. } if s.color == Color::rgb(200, 0, 0)))
+            .expect("underline");
+        let Item::Path { d, .. } = line else { unreachable!() };
+        assert!(d.starts_with('M'), "{d}");
+        assert!(
+            items.iter().any(|i| matches!(i, Item::Rect { fill: Some(f), .. } if *f == Color::rgb(0, 200, 0))),
+            "the cell fill"
+        );
+    }
+
+    #[test]
+    fn a_styled_sheet_prints_to_pdf_and_a_preview_with_the_fill_in_it() {
+        let ws = styled_sheet();
+        let pdf = render_sheet_pdf(&ws, &setup()).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        let r = render_sheet_raster(&ws, &setup(), 0, 2.0).unwrap();
+        let green = r.rgba.chunks(4).filter(|p| p[0] < 10 && p[1] > 190 && p[2] < 10).count();
+        assert!(green > 100, "the green cell fill is in the preview ({green} pixels)");
+        let plain = render_sheet_raster(&sheet(), &setup(), 0, 2.0).unwrap();
+        assert_eq!(plain.rgba.chunks(4).filter(|p| p[0] < 10 && p[1] > 190 && p[2] < 10).count(), 0);
     }
 
     #[test]

@@ -109,6 +109,34 @@ bold [seen]. The horizontal divider can be dragged. Context menus [spec F].
   size of 22 for the default text [seen 2, `ax-title.png`, `opts-numfmt.png`]; the older note of 18
   pt in graphing.md is not what this installation shows. Tick label size was not read.
 
+### Existing command entry points (T63)
+
+Sheaf's Standard Duplicate button uses the active workbook or graph, even when a different
+Explorer row is selected, and is state-disabled without an active window. Explorer's window
+context Duplicate uses that clicked window, including a hidden one. Both call the existing
+Window > Duplicate operation, show and activate the copy, and create one undo step. Four UI
+regressions cover target identity, copies of empty/populated books and graphs, hidden windows,
+context cancellation and Undo/Redo; the existing Explorer and Window-menu tests also pass.
+
+The Plot > Statistics Probability Plot and Q-Q Plot entries remain unavailable, assigned to
+B8/T14 after the T63 C review. The published [plot_prob defaults](https://docs.originlab.com/x-function/ref/plot_prob/)
+include Blom scores and a 95% confidence band; Sheaf's existing descriptive-statistics tools
+use Filliben positions and lack that band control. Their dispatch cannot establish equivalent
+Plot-menu behavior. The existing tools remain documented in statistics section 16; no new
+Origin 2016 numeric measurement was made by this entry-point review.
+
+
+### Format bar: selected graph text (Sheaf, T58 slice 3)
+
+For a selected title, label or legend, the bar shows its installed font family and point size,
+pressed Bold/Italic state, size increase/decrease and a Font Color menu with all 24 Classic
+colours (eight basic choices plus More Classic colors) and Custom RGB... with validated
+0 to 255 fields and a preview (graphing 7.4). Without a text target,
+or while a dialog/cell editor owns editing, these controls are disabled; the size reads 0.
+Enter commits a size draft; Escape or loss of focus cancels it. Text and worksheet numbers are
+unchanged. Graphing 7.4 records the Origin 2016 size/font/colour controls and the unresolved
+native whole-object Bold/Italic difference. Other Format controls remain disabled in this slice.
+
 ## 2. Child windows
 
 Pictures: `gr-plain.png`, `grc-page.png`, `rc-titlebar.png`; second study `graph2-plain.png`,
@@ -439,9 +467,133 @@ Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
 - **Cost.** The styles are computed once per change of the document (not per frame or per cell) and
   read per drawn cell; a 1,000,000-row column takes about 3 ms (Min Max) to 10 ms (Top N %) in a
   release build.
-- **Left out.** Conditional Highlight, Heatmap, Pareto, Outliers and the Manager (greyed); renaming a
-  rule after creation. The `.opj` writer cannot store the rules: saving to `.opj` warns and the
+- Renaming and editing rules: the Manager (T122). Conditional Highlight: T123. The `.opj` writer cannot store the rules: saving to `.opj` warns and the
   companion keeps them.
+
+#### Conditional Heatmap (T120)
+
+Origin facts (docs.originlab.com/origin-help/conditional-format, read 2026-11-17, not measured: Origin
+2016 has no Conditional Formatting). Level: **Auto Rescale** (checked by default, the range's minimum
+and maximum), else **From** and **To**, **Find Min/Max**, scale **Type**, levels **By Increment** or
+**By Count**, **First Level** ("larger than or equal to the default value of the first level").
+Colors: **Format Type** Fill Background or Color Text, **Contrast Color for Text**, **Color
+Generation** (Limited Mixing, 3-Color Limited Mixing with **Middle Position** By Percentile, By
+Percent or By Value, Introducing Other Colors in Mixing, Load Palette), **Flip**, **Below** and
+**Above** colours for values outside From..To. A new rule goes on top; the upper rule wins.
+
+Sheaf's choices, all **unmeasured**:
+
+- **Scope.** One set of levels over the whole range (all its columns and rows together); the same
+  numbers count as for the other rules (text, empty, NaN and masked cells are left out). Each level
+  is a palette class of the rule, at most 250 levels.
+- **Levels.** In scale units (log10 of the value for Log10, where numbers at or below zero get no
+  colour). By Count n cuts First Level..To into n equal levels; By Increment d gives
+  ceil((To - First Level) / d) levels (one decade is 1 on Log10). A level holds its lower bound;
+  To belongs to the last level. First Level defaults to From and is clamped into From..To; numbers
+  between From and First Level take the first level. Auto Rescale with one distinct number gives
+  that number the first level; set limits that are equal, reversed or not finite colour nothing.
+- **Colours.** Level k of n gets t = k / (n - 1) (0 for one level), mixed in RGB from From to To;
+  3-colour mixing goes From to Middle up to the middle's place and Middle to To after it. The
+  middle's place along the levels is the percent itself (By Percent), the value's place (By Value),
+  or the place of that percentile of the range's numbers (By Percentile, linear between order
+  statistics), clamped to 0..1. Flip swaps From and To (Middle keeps its place). Below and Above
+  apply only with Auto Rescale off; switched off, numbers outside From..To stay plain.
+- **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
+  whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
+  leaves the fill.
+- **Defaults** (Origin's are not documented): Auto Rescale, Linear, By Count 10, Fill Background
+  with contrast text, Limited Mixing from white RGB(255,255,255) to RGB(248,105,107); Middle
+  RGB(255,235,132) at 50 %. Introducing Other Colors in Mixing and Load Palette are shown disabled.
+- **Files.** `.sheaf` and the `.opj.sheaf` companion keep the rule; `.opj` warns as for the other
+  rules; XLSX writes the current colours as a snapshot, with the same warning.
+- One undo step, "Conditional heatmap"; Remove Conditional Format removes it like the other rules.
+
+
+#### Conditional Pareto and Conditional Outliers (T121)
+
+Origin facts (docs.originlab.com/origin-help/conditional-format, read 2026-11-17, not measured):
+Conditional Pareto "counts all items in the range" and ranks them from most to least frequent, with
+Most Frequent N Items, Most Frequent N% (items whose cumulative frequency is <= N %), Least Frequent N
+Items and Least Frequent N% (cumulative frequency >= 1 - N %). Conditional Outliers colours outliers
+"as in a box chart": **IQR** with **Coef** (default 1.5; fences Q1 - Coef x IQR and Q3 + Coef x IQR,
+3 for the outer fences) or **SD** (the box chart's Whisker Range = SD) with Coef.
+
+Sheaf's choices, all **unmeasured**:
+
+- **Pareto items.** Every non-empty, unmasked cell of the whole range is an item: a number (equal
+  numbers, 0 and -0 included, are one item) or a text (text cells of Text & Numeric and text
+  columns count). Items rank by count, equal counts in order of first appearance (column by column,
+  top to bottom). N Items takes floor(N) items from the top (or bottom) and every item with the same
+  count as the last one taken; N% follows Origin's wording with the cumulative frequency including
+  the item, so Least Frequent N% always takes the least frequent item for N > 0. N of 0 or less takes
+  nothing. Default Most Frequent 10 Items; Least modes switch to the Min Max minimum colours.
+- **Outliers.** Each column of the range on its own (one box per column). IQR quartiles follow the
+  box chart's Origin rule (`quantile_origin`, graphing box chart); SD is the sample standard deviation
+  (n - 1) around the mean, and needs two numbers. Values strictly outside the fences are coloured.
+  The Coef box offers 1, 1.5, 2 and 3 and takes any value >= 0; the default 1.5 applies to SD too.
+  Colours default to the Min Max maximum colours.
+- One undo step each ("Conditional pareto", "Conditional outliers"); saving, Remove and XLSX snapshot
+  as for the other rules.
+
+
+#### Conditional Format Manager (T122)
+
+Origin facts (docs.originlab.com/origin-help/conditional-format, read 2026-11-17, not measured): the
+Manager lists all conditional formats of the active worksheet; **Name** is renamed by a
+double-click, **Range** is reselected or typed, **Edit Rule** reopens the rule's dialog, **Move
+Up**/**Move Down** (or dragging a row) reorder and **Remove** deletes; a new format is added at the
+top and the upper format wins where ranges overlap.
+
+Sheaf's choices, all **unmeasured**:
+
+- The window lists Name, Range (the columns' short names and rows, for example `B, C; rows 1 to
+  end`) and Rule (a few words: `Top 10 Items`, `Highlight Min Max, column-wise`, `Heatmap, 10
+  levels`, `Most Frequent 10 Items`, `Outliers, IQR x 1.5`). It reads the sheet again every frame,
+  so undo shows at once; it opens without a cell selection.
+- Every change applies at once as one undo step ("Rename conditional format", "Move conditional
+  format up/down", "Remove conditional format", "Edit conditional format"); there is no OK/Cancel,
+  only Close. A rename to an empty or unchanged name, or Escape, changes nothing.
+- Edit Rule opens the rule's own window (Highlight Min Max, Top Bottom, Heatmap, Pareto, Outliers)
+  filled with its settings and name; OK replaces the rule in its place, keeping its range. OK with
+  nothing changed adds no undo step; if the list changed meanwhile (the rule at that place is no
+  longer the same), OK does nothing.
+- Double-click a Range cell to edit it. Enter applies the new range in one undo step and Escape
+  discards the edit. The rule, name and priority stay in place. An invalid range stays in the editor
+  with a message.
+- Use `B[2]:D[5]` for rows 2 through 5, `B[2]` for one cell, `B:D` for whole columns, or
+  `B[2]:D[0]` for row 2 through the end of the data. For nonadjacent columns, enter comma-separated
+  segments with the same rows. The notation uses the active sheet's short column names and 1-based
+  rows. The bracketed notation and double-click control follow the
+  [OriginLab Manager example](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format).
+- Reselecting a range from the worksheet and dragging rows to reorder remain open.
+
+
+#### Conditional Highlight (T123)
+
+Origin facts (X-Function `wcolor` and "Details of TreeNodes in Wcolor", docs.originlab.com, read
+2026-11-17, not measured): conditions `cond1`/`cond2` 0 equal to, 1 not equal to, 2 greater than,
+3 greater than or equal to, 4 less than, 5 less than or equal to, 6 between (`val11`, default 0, and
+`val12`, default 1), 7 text that contains (`text1`), 8 custom (`custom1`, a condition in `x`, for
+example `x == "Male"`); Date/Time columns name 2 to 5 after, on or after, before, on or before.
+`join` 0 None (default), 1 And, 2 Or. Background 30067455 = RGB(255,202,202) and Text Color
+20132812 = RGB(204,51,51) by default. `extend` colours whole rows; values may come from a fly-out
+of statistics functions.
+
+Sheaf's choices, all **unmeasured**:
+
+- The window: Condition (Origin's nine names, a value, two values for Between, a text box for Text
+  that contains and Custom), Join (None, And, Or) with a second condition, and the Fill/Font pair
+  (Origin's defaults). Defaults: Equal to 0, None.
+- Numeric conditions match numbers only: text, empty, NaN and masked cells never match, not even
+  "not equal to". Equality is exact. Between includes both values, in either order.
+- Text that contains matches the cell's text as the worksheet shows it (numbers too, for example
+  `5` in `2.5`), case-sensitive; an empty text matches nothing.
+- Custom is an expression of Sheaf's expression language in `x`, the cell's number, true when not
+  zero (`x > 2 && mod(x, 2) == 0`); it may use functions and constants but no other names and no
+  columns, and OK refuses one that does not parse or uses another name, saying why. Text values in
+  custom conditions (`x == "Male"`) are not supported: text cells never match Custom.
+- **Left out:** Date/Time names and date entry (dates compare as their stored numbers), statistics
+  functions as values, extending the colour to the whole row (`extend`).
 
 ### Cell notes (T36)
 
@@ -488,6 +640,546 @@ Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
   warns "N cell note(s) are not written"; the `.opj.sheaf` companion keeps them), CSV and Excel export.
 - **Left out.** Notes window, rich text, `@NCP`, Mini Toolbar button, hovering only on the tab, notes
   on labels/headers.
+
+### Cell formatting (T59)
+
+Origin 2016 has Format Cells on the cell, column-header and row-number context menus,
+Format > Cell... and a separate Format > Worksheet... (F4). Ctrl+U underlines a selected column;
+the cell-format X-Function is `wcellformat`. The dialog/menu measurements below were taken on
+Windows, 2026-11-16, using only synthetic worksheet values. Effects of the worksheet-wide
+settings, manual versus conditional precedence, sort behaviour and `.opj` storage remain open.
+
+Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
+worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
+Times New Roman changes that cell's glyph family. Opening the font-colour palette and choosing
+its red swatch in the same UI interaction paints only A1 red. A range containing 20 pt A1 and
+9 pt B1 has a blank Size field. The mixed Bold button follows A1, and clicking it clears Bold
+for both selected cells. The font-size step buttons remain disabled. Increasing a cell or label
+row to 20 pt grows that row; reducing A1 to 9 pt leaves Origin's enlarged row height intact.
+Raw captures remain local in `re-workspace/scratch/t59-format-toolbar/`; palette captures that
+foregrounded the main window between opening and picking were excluded because that closes the
+popup. The toolbar and worksheet area used for measurements were unobscured.
+
+Sheaf's shared **Format toolbar** targets selected cells, whole rows/columns, or the selected
+label cell. Font, Size, Bold, Italic, Underline, the basic eight text colours and eight fill colours plus None apply in one "Format cells"
+undo step, leaving values and number formats untouched. Mixed family/size fields are blank;
+Bold/Italic/Underline use the first displayed selected cell's state (mixed Underline is Sheaf's
+existing toolbar policy; its mixed state was not separately measured). Selecting another cell, sheet or
+workbook, editing a cell, or changing the document makes an older toolbar request inert.
+Whole columns include future rows and keep compact format ranges. Size accepts 4..96 pt (0
+restores the default); these bounds remain Sheaf's existing policy, not a measured Origin limit.
+Worksheet size-step controls stay disabled as observed; graph controls keep their own behaviour.
+
+Further Origin 2016 measurements (Windows, 2026-11-16, synthetic cells): the U button and
+Ctrl+B/I/U toggle Bold/Italic/Underline on the selected cell. Fill Color red changes only A1's
+background; None clears it. Ctrl+U on a Long Name label toggles that label separately. Ctrl+U
+on a whole column underlines its data cells while its Long Name label stays
+unchanged. Sheaf implements these target distinctions through the existing format ranges.
+Keyboard formatting belongs to worksheet selections when the grid has the keyboard; text
+editors, dialogs, popups and Project Explorer retain their keys. Graph Ctrl+I stays Zoom In.
+Each key press is one Undo step; multiple presses in a frame retain their order. Fill palettes
+capture their opening selection/revision and cannot follow a changed target. Manual fills keep
+the existing conditional-colour precedence (still unmeasured). The palette is the basic eight
+colours plus None, with the custom RGB choice described below; native custom/system/recent
+system/recent palette storage is not implemented. Explicit reusable Custom wells
+use the separate profile policy below.
+
+**Custom worksheet colours (Origin 2016, measured 2026-11-16).** Both Font Color and Fill Color
+palettes have custom slots. Double-clicking an empty slot opens Colors on its Custom tab, with
+RGB and HSL fields, preview, OK and Cancel. An empty slot initially showed RGB 64/192/192.
+Entering RGB 17/34/51 for text and 32/128/224 for fill, then OK, changed only selected A1;
+neighbouring cells and values stayed intact. The Custom list dropdown instead offers Clear,
+Load and Open Increment Editor (not invoked). Captures/control dumps remain local in
+`re-workspace/scratch/t59-custom-colors/`; only the owned unobscured dialogs/results are evidence.
+
+Sheaf adds **Custom...** to the worksheet Font Color and Fill Color menus. Its one-off RGB
+chooser validates whole numbers 0..255, previews the opaque colour and applies on OK or Enter;
+Cancel, Escape and the close box discard the draft. Starting from the current manual colour
+(white when fill is None) is Sheaf policy, differing from the measured empty native slot. A
+choice changes only the captured range and property, preserving other styles and data, with
+one Undo for an effective change. Selection, project-generation or revision changes invalidate
+the request. Text and fill survive native project and `.opj` companion reopen through the
+existing fields. Named lists/project palettes, HSL and eyedropper controls remain open; graph Format controls and the
+separate T58 text editor retain their own behaviour.
+
+**Reusable worksheet Custom wells (T59, documented contract, 2026-11-17).**
+[FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/) includes
+Format Cells and documents reusable chooser colours, with Add to Custom for2016+.
+No fresh Native measurement is claimed. Worksheet toolbar Custom... dialogs now
+offer the graph/editor pool from graphing7.12: Add stores a valid opaque numeric
+draft without formatting the sheet, and a saved choice seeds the numeric fields.
+The dialog remains open until its existing OK/valid numeric-field Enter or Cancel.
+Captured range/revision/generation, no-op and history rules are unchanged.
+
+Format Cells offers the same pool beside each optional text/fill colour. Choosing
+a well enables that colour in the dialog draft; only its existing Apply/OK commits
+changed properties. Add saves a present opaque draft colour, without changing the
+draft or document. None and nonopaque drafts cannot be added. The existing RGBA
+control and optional-colour checkbox retain their behavior. Cancel keeps added
+preferences and discards unapplied formatting. Context removal edits only the
+pool, preserving drafts and applied colours. Compact menu layout, shared profile,
+capacity/order, atomic storage and failure behavior are explicit Sheaf policies,
+not measured Native2016 layout or file formats. Category defaults/families, model,
+grid, print/export and IO engines are unchanged; existing fields preserve applied
+colours. Unused wells remain profile-only, with no project palette or new list format.
+
+**Classic worksheet presets (Origin 2016, measured 2026-11-16).** Both worksheet palettes
+show the original 24 Classic colours above the additional colour lists. All 24 swatch-centre
+RGB triples were measured from each palette and agree with the published [Classic list](https://docs.originlab.com/labtalk/ref/list-of-colors/).
+Selecting Dark Yellow text, Dark Cyan fill and Royal text affected only A1; Fill None cleared
+that fill while retaining Royal text, with neighbouring cells and source values unchanged.
+Captures and RGB measurements remain local in `re-workspace/scratch/t59-classic-colors/`.
+Dark Yellow is RGB 128/128/0, Olive is 0/128/0 and Royal is 0/0/160; Green remains 0/255/0.
+
+Sheaf keeps the eight existing named choices and adds **More Classic colors** with the other
+16 to worksheet Font Color and Fill Color. The compact text-submenu grouping is a Sheaf UI
+choice; Origin uses swatches. These choices use the existing captured range requests, effective
+no-op checks and one-step Undo, including independent labels and compact whole columns. Both
+menu levels close after a choice; the separate Custom... RGB chooser remains available. Graph
+Fill/Line palettes and the T58 text editor keep their own controls; graph Font Color now shares
+these 24 presets (graphing 7.4). Other native colour lists and palette
+storage remain open.
+
+Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing styles use the
+existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit
+point sizes convert by 4/3 for the grid. Row heights derive from font metrics, with a 16 px
+minimum, including label rows, filtered views and frozen panes. Geometry stores formatting
+intervals and draws only visible rows. **Difference:** Sheaf recomputes and can shrink heights
+when the font shrinks; it has no saved row-height field, so Origin's sticky enlarged heights
+are left for later work. Printed sheets and worksheet images use the same resolved styles,
+font metrics and enlarged rows; their existing 8 pt default scales explicit sizes by 8/9.
+Printing retains its existing omission of label rows with no text, including empty styled labels;
+native printed-layout and range rules remain T27 work.
+
+**Origin's dialogs (measured 2026-11-16).** F4 opens Worksheet Properties, with View, Size,
+Format, Miscellaneous, Print/Export and Script tabs (the printing/script tabs were not inspected).
+The Format tab's Apply To list is Standard, Column Labels, Data, Column Header, Row Header,
+Long Name, Units, Comments and F(x)=. Data is initially selected; the dialog displays Data > Standard
+as its application priority. Data initially has Rich Text off, Allow Enter/Wrap Text/Float on,
+Disable Editing/Show Missing as Blank off, and separate unchecked Font and Color override switches.
+These controls address worksheet categories. Further Data-font measurements below establish
+family/size and future-column behavior; label-size measurements follow below.
+
+**Data category fonts (Origin 2016, 2026-11-16).** `wproperties execute:=get iotrgui:=tr`
+returns the Data font size through `tr.TextControl.FontControl.Size`; changing that child to
+18 and executing `set` changes existing cells and a newly added C column. The UI Font group
+has family and size controls. Selecting Times New Roman with an actual dropdown/keyboard
+commit, then applying 20 pt, gives serif glyphs in existing and newly added columns. A manually
+formatted A1 at 12 pt keeps that size after a worksheet Data change to 20; neighboring cells
+and new C use 20. All synthetic values (A=1..5, B=2*A, C=101..105) remain unchanged.
+Unchecking Font and pressing Apply leaves existing and new-column Data18 intact: this checkbox
+controls which settings the dialog applies, not an operation that removes an inherited font.
+The parent FontControl is a tree, not a supported numeric property; error-30.3 parent scalar
+results are excluded, as are uncommitted family selections and early paint frames. The Face
+getter's numeric rendering is not used as a font identifier. The successful actors, screenshots,
+control lists and PID/start-time cleanup proofs stay in ignored scratch
+`t59-worksheet-default-fonts/`; each owned Origin, helper and guard closed.
+
+Changing this worksheet category does **not** auto-fit Origin's existing fixed-height rows;
+large text clips. A later manual cell-font edit can grow its row based on neighboring text.
+Sheaf retains its existing derived-height policy: effective Data fonts grow/shrink rows in the
+grid, print and image paths. Persistent event-driven/sticky heights remain separate work.
+
+**Label category sizes (Origin 2016, 2026-11-16).** Five isolated synthetic cases use
+`wproperties execute:=get iotrgui:=tr`, set `tr.TextControl.ApplyTo$` to Long Name, Units,
+Comments or Column Labels, change `tr.TextControl.FontControl.Size`, then execute `set`.
+Long Name18 changes only Alpha/Beta; Units18 changes only V/mA; Comments18 changes only
+note A/B. New C inherits the corresponding Gamma/nA/note C size. Other label categories and
+data retain 9. Column Labels18 followed by Long Name24 gives specific24 over the other labels18;
+reversing those operations retains the specific24, including new C. Category changes keep
+fixed 16 px label heights and clip larger text. No family or manual-label precedence was established:
+`wcellfmt` get failed in 2016, one toolbar attempt had no glyph effect and another found no
+visible combo. Those attempts and an identity-snapshot race are excluded. Five accepted cases,
+screenshots, scripts and PID/start-time cleanup hashes remain in ignored
+`t59-label-default-fonts/native-proof.json`. Each new private COM instance and guard closed;
+preexisting process identities were preserved. No global input was used for these label probes.
+
+**Label families (documented contract, 2026-11-16).** The
+[official Format-tab manual](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+describes font selection for worksheet categories, including Long Name, Units and Comments.
+Native2016 F4 probes observed the Long Name priority and Font family/size controls. String
+Face assignments, programmatic selection notifications and posted combo keys did not establish
+an applied family: the9pt label pixel regions were identical before/after. Those attempts are
+excluded, along with a fixed-control-ID failure after the category rebuilt its controls.
+A later attempt at the proven Data-family physical commit protocol failed at COM activation
+with REGDB_E_CLASSNOTREG before creating an instance or sending input. No registration or
+installation change was made. All owned instances/guards closed and foreign identities were
+preserved; ignored `t59-label-default-families/native-proof.json` records zero positive applied
+label-family measurements. Family selection follows the documented contract below; current/future
+inheritance, manual priority and Automatic remain explicit Sheaf policies, unverified in Native.
+
+Sheaf enables Format > Worksheet... (F4) with a separate Worksheet Properties window, a Format
+section and Data, Long Name, Units and Comments Apply To categories. Data family/size reach
+all current and future data cells;
+manual per-range properties take precedence. Drafts and Cancel/Escape are inert, each Apply/OK
+is one Undo step, and stale document/sheet requests close. Unchanged OK creates no history.
+The three supported label categories expose installed family and point size and reach existing/future columns
+independently. Switching categories retains drafts; Apply/OK writes all changed drafts together.
+The compact layout, draft policy and manual-label precedence are Sheaf choices; manual-label
+priority remains unverified against Native. Existing derived label heights remain in use.
+Family-only edits keep point-size overrides absent. Automatic clears only the category family.
+The value then comes from the next category or the existing Arial fallback.
+The native Font apply-mask checkbox is omitted. Other worksheet tabs, colors for the remaining
+categories, and category text controls remain open. The [official Format tab reference](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+and [wproperties reference](https://docs.originlab.com/x-function/ref/wproperties/) describe the
+current interface; the 2016 observations above come from the local synthetic probes.
+
+**Column Labels font defaults (T59, 2026-11-21).** In a private Origin 2016 workbook,
+setting the Column Labels point size to 20 enlarged the Long Name, Units, Comments,
+system parameter, user parameter and F(x)= cell text. The data, row captions and
+column headings kept their original size. Setting Long Name separately to 24
+affected that label row, and a newly added column inherited 24 for its Long Name
+and 20 for Units and Comments. The category kept Origin's fixed row heights.
+The family choice is documented. The live probe measured point sizes.
+[Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+Sheaf's Column Labels category sets family and size for those same label cells.
+Manual properties take precedence, followed by the individual Long Name, Units or
+Comments setting and then Column Labels. The category's Automatic family and
+Default size restore inheritance for that property. Type 0 to select Default size.
+The dialog retains drafts when switching categories and commits them together.
+Sheaf continues to derive row heights from the effective text.
+
+**Header fonts (T59).** In a private Origin 2016 workbook, Column Header at 18 pt
+enlarged the column names, including a newly added column. Row Header at 20 pt
+enlarged both row numbers and the captions beside the label rows. Data and
+column-label cell text kept their sizes. Origin kept the header and body
+heights fixed in the probe, clipping some of the larger captions. The Format
+tab manual documents the family control. The live probe measured size.
+[Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+Sheaf's Column Header and Row Header categories set family and point size
+independently. Existing and future headings share each setting. Automatic
+family and Default size (enter 0) restore the default for that property. The
+grid derives enough height for visible heading text, including in frozen
+panes, using the same policy as worksheet cells. Print uses the heading fonts.
+Worksheet images contain only label and data cells. Native project files and
+OPJ companions preserve both categories. Excel uses its own row and column
+headings, so the export reports that it omits these fonts.
+
+**Standard worksheet font (T59).** In Origin 2016, setting `wks.fsize = 18`
+enlarged data, column headings, row numbers, label-row captions and label cells
+in a fresh workbook. Changing Standard from 9 to 18 pt doubled the worksheet's
+default cell widths and heights. Applying Data at 12 pt afterwards changed the
+data text within the larger cells. Column Header at 12 pt and Row Header at
+14 pt, set before Standard, kept those sizes. Setting Standard to Courier New
+changed their inherited family. Column Labels at 11 pt then changed label-cell
+size with the Standard family retained. The `wproperties` tree's Standard size
+assignment produced identical worksheet pixels in both runs. The confirmed
+mutation used the documented worksheet properties.
+[LabTalk Wks object](https://docs.originlab.com/labtalk/ref/wks-obj/)
+
+In Sheaf, F4 > Standard sets the base family and point size for data, headings
+and label text. Each specific category or manual cell property can override
+either part. Set the size to 0 or Default to restore inheritance, including in
+Data. Grid widths and base row heights scale by the Standard point size divided
+by 9. Taller effective text can grow its row further. Print and worksheet
+images apply the same relative sizing to their own base geometry. The image
+contains only label and data cells.
+
+**Formula label font (T59).** In Origin 2016, setting `wproperties` Apply To to
+`F(x)=` and its font size to 18 enlarged the formula text in the F(x) row.
+The row caption, values, and other label cells kept their sizes. The formula
+size still applied after setting Column Labels to 12 pt, and the reverse
+order gave the same result. A new column displaying a formula also used
+18 pt. Origin kept the label row height fixed during these changes.
+[Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+In Sheaf, F4 > F(x)= sets the formula label cells' family and size. Manual
+formatting wins per property, followed by F(x)=, Column Labels and Standard.
+Automatic family and Default size clear the corresponding override. The grid,
+print and worksheet images use the resolved font. Excel reports that it omits
+the styled formula label row.
+
+**Data category colors (T59).** In Origin 2016, `wproperties` Data text and fill
+changes recolored populated data cells and spare rows. A newly added column
+used the same palette. The labels and headings kept their original colors.
+Blue text and a green fill set manually on A1 stayed in place when the
+category palette was applied. Setting the same cell colors on A2 after the
+category change produced the same result.
+[Worksheet Properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
+
+In Sheaf, choose Data in Worksheet Properties to set or clear text and fill
+defaults independently. The color controls use the same picker and saved RGB
+wells as Format Cells. Apply and OK commit the active drafts in one Undo
+step. Conditional colors keep their existing priority, followed by manual
+properties and Data defaults. An explicit manual no-fill keeps that cell
+unfilled. Print and worksheet images use the resolved colors. XLSX exports
+the effective colors for the current data rectangle.
+
+**Column Labels category colors (T59).** An Origin 2016 `wproperties` probe
+applied text and fill to Long Name, Units, Comments, F(x)= and a user
+parameter row. The fill reached blank label cells and labels in a newly
+added column. Data cells, row captions and column headings kept their
+appearance. Manual Long Name colors set before the category palette and
+manual Units colors set after it both took precedence.
+[Worksheet Properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
+
+In Sheaf, choose Column Labels to set independent text and fill defaults for
+these label rows. The Data and Column Labels drafts survive switching
+categories and commit together on Apply or OK. Manual formatting resolves
+each property first. The grid, print and worksheet images use the result.
+XLSX applies the colors to the exported label cells and reports omissions.
+
+**Individual label colors (T59).** Origin 2016 `wproperties` changed each of
+Long Name, Units, Comments and F(x)= independently. Their text and fill colors
+took precedence over Column Labels in both application orders, including in
+new columns. The parameter row retained the Column Labels colors. Manual
+colors on Long Name and Units cells took precedence before and after the
+category changes. [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+Sheaf exposes text and fill controls for the four rows in Worksheet
+Properties. Clearing either control restores that property's Column Labels
+default. The picker, saved RGB wells, Apply and Undo are shared with the
+other categories. Excel writes the resolved colors for exported labels and
+reports styles omitted with the formula row.
+
+**Heading colors (T59).** In Origin 2016, Column Header text and fill reached
+the column headings, including a new column. The corner button used the
+Column Header fill. Row Header colors reached the row numbers and label
+captions. Data and label cells kept their colors.
+[Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+Sheaf uses those scopes for the two Worksheet Properties categories. The
+grid draws selection colors on selected headings, and print uses the
+worksheet palette. Worksheet images omit these headings. Excel reports
+that heading colors are omitted.
+
+**Standard colors (T59).** In Origin 2016's Worksheet Properties Format tab,
+Standard red text reached data, Long Name, Units, Comments, F(x)= and
+parameter cells. Standard yellow fill reached populated and blank data
+cells. Label backgrounds and both headings kept their original colors.
+A1 kept its manual text and fill. A new column inherited both Standard
+colors for data and the Standard text color for labels. Data and Column
+Labels palettes took precedence in both application orders. Existing
+individual Long Name and heading palettes also held when applying Standard.
+The same Standard assignments through `wproperties` produced pixel-identical
+regions in both orders, while explicit category assignments changed the
+worksheet. [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+Sheaf uses those Standard scopes beneath individual, category and manual
+colors. Clearing either Standard control restores the ordinary fallback for
+that property. The grid, print and worksheet images use the resolved styles.
+Excel writes the styles in the current rectangle and exported label rows.
+
+**Show Missing as Blank (T59).** Origin 2016 exposes this checkbox under
+Data. The probe created numeric missing values in two columns with `0/0`.
+The Data setting hid their `--` markers in the worksheet, PNG export and
+multipage PDF. Clearing it restored the grid markers. Zero, literal `--`
+text, and unused rows kept their appearance. A scripted Standard assignment
+gave pixel-identical worksheet regions. The current Format-tab help lists
+both Data and Standard.
+[Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+
+In Sheaf, the Data checkbox starts indeterminate until a sheet has a saved
+choice. The default hides numeric markers in the grid and shows them in
+print and worksheet images. Check the box to hide the markers in all three
+views, or clear it to show them. Apply and OK save the choice for the sheet
+and Undo restores the previous setting.
+
+**Worksheet Properties View switches (T59).** Origin 2016 shows groups for
+row labels, headers and grid lines. The `wproperties` probe confirmed that
+hiding row labels removes the label-row captions and keeps data row numbers.
+Column and row headings hide independently, as do the two grid directions.
+The page-break display adds blue print bounds. Restoring all settings
+returned the worksheet region to its original pixels.
+[Origin Worksheet Properties View tab](https://docs.originlab.com/origin-help/wksproperties-dialog-view-tab/)
+[Origin worksheet properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
+
+In Sheaf, Worksheet Properties opens on Format. Its View tab edits the same
+six switches as the worksheet corner menu. Apply and OK commit View and
+Format drafts in one Undo step.
+
+**Worksheet Properties Size counts (T59).** Origin 2016 reported 32 allocated
+rows for a worksheet with five rows of data. With Auto Add Rows clear,
+growing to 48 rows and four columns preserved the data. Reducing either
+count removed its tail, and growing again produced blank cells. Setting
+the row count to zero cleared the data and displayed two blank rows. A
+zero column count left the worksheet without columns. Removing the longest
+column alone retained the allocation of 32 rows. With Auto Add Rows
+checked, a request for three rows retained three rows of data and the test
+window displayed 14 rows.
+[Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
+
+Sheaf's Size tab sets the grid allocation and column count. Added rows stay
+sparse and added columns start empty. The tab identifies reductions that
+affect stored data or columns. A retained locked column with values below
+the requested count prevents that resize. The dialog permits up to
+1,048,576 allocated rows or the current count if larger, and adds up to
+1,000 columns per Apply. Size, View and Format edits commit in one Undo step.
+
+**Worksheet Properties header measurements (T59).** The Size tab's Column
+Header Height uses percentages of 16 px and Row Header Width uses
+percentages of 67 px. Origin 2016 showed 24 px and 86 px at its defaults
+of 150% and 128%. Setting 200% gave 32 px and 134 px. Zero removed the
+corresponding grid band while its View switch stayed checked. Changing
+the Standard size from 9 to 18 pt doubled the current grid measurements,
+and new percentages entered at 18 pt still used the original 16 px and
+67 px bases. Default worksheet PNG output matched pixel for pixel and
+default PDF output matched byte for byte at the default, 300%, and 0%.
+[Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
+
+Sheaf displays its automatic grid measurements until the values are
+edited. Explicit percentages round to whole grid pixels and work on the
+scrolling and frozen parts of the sheet. A hidden View heading keeps its
+measurement for when it is shown again. Numbers entered with a Standard
+font change take effect after the font scales the current geometry.
+
+**Worksheet Properties body measurements (T59).** Origin 2016's All Rows
+Height changes data rows while label rows and headings retain their heights.
+All Columns Width replaces individual column sizes. The tests measured
+200% as 32 px rows and 134 px columns, and 75% as 12 px rows and 50 px
+columns. New columns inherit the width, and individual column sizing can
+override it again. Changing the Standard point size restores that size's
+automatic body dimensions. Default PNG dimensions follow the body
+geometry. A 140-row, five-column sheet exported as three PDF pages at
+the defaults, five at 200% row height, and ten with those rows and 300%
+column width.
+[Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
+
+Sheaf saves the two bulk sizes and applies them to the grid, printed
+pages, and worksheet images. Column Properties can set a width for an
+individual column after the bulk edit. The grid keeps rows at least one
+pixel tall and columns at least eight pixels wide. Printed pages and
+images suppress text too tall for a fixed data row.
+
+**Worksheet Properties Gap From Top (T59).** At the tested Origin 2016
+display scale, gaps of 1, 3, 20 and 40 points moved the grid by 2, 5,
+30 and 60 pixels. The area was white, and the Standard font size left
+it fixed. The test worksheet exported identical PNG pixels and decoded
+PDF drawing operations at zero and 20 points.
+[Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
+
+Sheaf accepts 0 to 255 points and keeps the gap above the scrolling
+grid. Zero removes it. The worksheet tabs stay available in short
+windows.
+
+**Worksheet Properties Auto Add Rows (T59).** In Origin 2016 a fixed
+three-row sheet kept three rows when maximised. Enabling Auto Add Rows
+through Miscellaneous increased the normal window's allocation to 14.
+Maximising an enabled sheet grew the allocation to 31 while the data
+still ended at row three. Restoring the window kept the 31-row allocation.
+The three-row sheet retained that count on Enter in its last row,
+including when Enter committed a cell edit.
+[Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
+
+Sheaf's Miscellaneous tab saves the switch per worksheet. A larger
+viewport can increase the sparse allocation without adding an Undo
+step. An explicit smaller Row Number still trims the data to the
+requested row, and Auto Add Rows keeps enough blank rows for the
+current viewport. Row Number and Auto Add Rows changes apply in one Undo step.
+
+**Worksheet Properties Fit Sheet to Window (T59).** Origin 2016 fitted
+80 rows and 12 columns after a workbook resize. The displayed cells
+took equal widths and heights. Both headings and the column label rows
+kept their sizes. Clearing Fit kept the fitted sizes, including on
+later resizes. With Auto Add Rows also enabled, maximizing extended
+a three-data-row sheet from 14 to 31 allocated rows. The native default
+PNG used the fitted dimensions, and the default PDF went from four
+pages to one in the 80-row fixture.
+[Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
+
+Sheaf applies the fit when the switch is enabled and follows later
+viewport changes. It keeps the fitted sizes when the switch is cleared.
+The stored sizes also drive worksheet image and PDF geometry.
+Scroll remains available on an axis if a long sheet reaches the
+one-pixel minimum on that axis.
+
+**Worksheet Properties Ignore Hidden Rows on Plotting and Analysis (T59).**
+The Origin 2016 Miscellaneous tab shows the checkbox between Fit Sheet to
+Window and Resize Cells. In a synthetic worksheet, Origin 2016 started
+with the option checked. Hiding the outlier reduced the sample from
+four observations with mean 252 to three with mean 2.67. Clearing the
+option restored the four observations. Scatter autoscaling raised the
+Y-axis maximum from 4.5 to 1,250 when the outlier was included. Origin
+documents the setting for rows hidden by a data filter or Hide Rows.
+[OriginLab hidden-row reference](https://docs.originlab.com/quick-help/exclude-hidden-filter-rows/)
+
+Sheaf checks the box by default. Clear it to use the worksheet's
+filter-hidden values in plots and analyses. Each source worksheet supplies
+its own setting. The filter controls which rows the worksheet displays.
+Apply and OK save the setting as one Undo step.
+
+**Worksheet Properties Resize Cells (T59).** The Origin 2016 Miscellaneous tab
+has an expandable Resize Cells group with four optional bounds and a
+Resize Selection only checkbox. The action measures the contents of the
+targeted cells. Origin documents the minimum width for empty cells, the
+maximum width for filled cells and -1 for automatic row height.
+[Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
+
+Sheaf measures the displayed text and its cell font. A whole-sheet resize
+also accounts for visible headings and labels when sizing columns. Width
+bounds use worksheet characters and height bounds use lines. The action
+sets the touched column widths and body row heights in one Undo step.
+With Resize Selection only selected, a cell block supplies the content
+and the rows and columns to size. The worksheet image and PDF use the
+saved geometry. The action takes over from Fit Sheet to Window if that
+switch is active.
+
+Origin's **cell** dialog is separate: its Cell Range identifies the selected A1 in the probe.
+The visible Text tab has Rich Text, Allow Enter, Wrap Text, Float, Disable Editing, Ellipsis,
+Dynamic Merge, per-cell numeric display/precision selectors and a Font selector. In this new book,
+Rich Text/Float/Disable Editing are off, Allow Enter/Wrap Text are on, Ellipsis is ### and Dynamic
+Merge is None. Other controls and mutation/precedence rules were not measured.
+
+The stock **Set Data Style** submenu contains Rich Text, Wrap Text, Float and More...; there is
+no Default entry. More... opens that same selected-range Format Cells dialog. Sheaf enables More
+through its existing Format Cells command. Rich Text works since T208 (2026-11-20, not measured): a ticked
+switch that turns a cell-format property on or off for the selected cells (one undo step, "Set Data
+Style"; off by default, as measured); a cell with it on draws Origin's label markup (`\b()`, `\i()`,
+`\u()`, `\s()`, `\+()`, `\-()`, `\g()`, `\pN()`, `\f:Name()`, `\cN()`, ...) as styled text in its own font,
+size and colour on screen, while editing shows the typed text; print and image export still show the
+text as typed. Float works since T214 (2026-11-20, not measured): the same kind of ticked switch (off by
+default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
+cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
+sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
+remains disabled (it is on by default in Origin, so it would change every sheet), assigned to B5's
+worksheet text controls; it is not a Clear Formats operation. The earlier Default entry
+was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
+also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
+`re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
+named default-action follow-up were excluded from behavioural claims.
+
+Sheaf's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
+retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,
+text/fill colour, horizontal alignment, Clear Formats, OK, Cancel and Apply. It starts from the
+first selected cell and applies only changed properties. The layout and choices of that subset
+remain Sheaf's policy; Origin's text-control and per-cell numeric-display features are not supplied
+by this window. Vertical alignment, named/project palettes and remaining dialog/precedence
+measurements remain open.
+**Vertical alignment probe (Origin 2016, 2026-11-16).** A numeric data cell A1 was
+selected before Format > Cell; the dialog reported `[Book1]Sheet1!A[1:1]`. Its Text
+controls include font/size and text/fill colour, with no top/middle/bottom text-alignment
+control found in the inspected list. Worksheet Properties > Format with Data selected
+and its Size tab likewise supplied no vertical text-alignment choice in these probes.
+The Size tab controls worksheet dimensions; Dynamic Merge's Vertical option describes
+merging. This is bounded negative evidence for these routes, not a claim about every
+cell type, category, version or possible command.
+
+The [official Format-tab reference](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+lists font family/size and colour controls; that current reference is separate from the
+2016 measurements. A supported vertical-alignment route and its mutation rules still
+need to be established before adding a per-range model field or a live control.
+Sheaf retains its current placement. The successful selected-A1 and settled Format/Size
+captures, control lists, hashes and cleanup proof are local in
+`re-workspace/scratch/t59-cell-vertical-align/native-proof.json`. The unsuccessful script
+command, unselected-cell dialog, incorrect tab clicks and early paint snapshots are
+excluded. Every temporary Origin instance, helper and identity guard closed.
+
+**Documentation scope audit (2026-11-16).** The current
+[worksheet Format-tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
+and [wproperties tree](https://docs.originlab.com/x-function/ref/wproperties/)
+references establish no per-range vertical-alignment route. This adds no new
+negative Native measurement. The
+[2023b ORG-26070 release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2023b3ORG-26070)
+concerns Data Info and point-tooltip layouts. Their
+[current column settings](https://docs.originlab.com/origin-help/data-info-tool/#columns-settings)
+apply vertical alignment to the whole report table. Those controls are a different
+target from worksheet cells and cannot establish worksheet-range mutation rules.
+Per-range vertical alignment remains deferred until a supported worksheet route
+and its behavior are established; no CellFormat field or live control is added.
+
+Model and persistence rules: workbook-model.md 13b.
 
 ## 4. Graph window
 
@@ -561,7 +1253,7 @@ Pictures: `gr-plain.png`, `gr-graph.png`, `grc-*.png`, `gdlg-*.png`; second stud
   [seen 2, `gr-titlebar.png`].
 - **Right-click, legend** [seen 2, `legend.png`]: the legend is selected first (eight green
   diamond handles on its corners and edges), then the menu: Plot Details..., Legend (submenu),
-  Add Color Scale (grey), Add Bubble Scale (grey), | Cut (Ctrl+X), Copy (Ctrl+C), Delete
+  Add Color Scale, Add Bubble Scale (enabled with a colour or size mapped plot, T80), | Cut (Ctrl+X), Copy (Ctrl+C), Delete
   (Delete), | Bring to the front, Push to the back, Bring to front of data (grey), Push to
   back of data, | Programming Control..., Properties..., | Copy Format (submenu), Save Format
   as Theme.... No chevron.
@@ -575,6 +1267,41 @@ Pictures: `gr-plain.png`, `gr-graph.png`, `grc-*.png`, `gdlg-*.png`; second stud
     editor [spec D1, D3]. On the layer icon: Plot Setup (see its menu above) [seen 2].
 - Colour list of the default palette ("By One"): black, red, green, blue... [spec graphing.md]; in
   the Group tab of Plot Details the strip behind "By One" shows a long list of colours.
+
+### 4.x Zoom and pan (T65, measured 2026-11-15)
+
+Origin 2016 (scripted clicks and pictures, scratch `re-workspace/scratch/t60/zoom`, `zoom2`):
+- View > Zoom In (Ctrl+I) is a mode: nothing changes until a click on the page, which doubles the
+  zoom (100, 200, 400, 800, 1600 % seen) and **re-centres the view on the clicked point**; the mode
+  ends after the click. Scroll bars appear above 100 %.
+- View > Zoom Out (Ctrl+M) acts at once and halves: 800, 400, 200, 100, 50, 25 %, then nothing.
+- View > Whole Page (Ctrl+W) returns to 100 %: the page fitted to the window, no scroll bars.
+- The Standard toolbar's zoom combo lists 25, 50, 75, 100 and 200 % and takes a typed value
+  (300 gave 300 %); it shows the zoom rounded to whole percent.
+- The Tools toolbar's magnifiers are **Scale In** and **Scale Out** (axis magnification: "double-click
+  to restore, ctrl-drag to create zoom graph"), not the page zoom. The hand is the **Zoom-Panning
+  Tool**: drag the page (or arrow keys) to pan, mouse wheel (or + and -) to zoom; "+" zooms by 1.25
+  and "-" by 0.85 about the middle of the view, an arrow key moves about 2 points; a click with it
+  changes nothing.
+- View > Zoom All: corrected in graphing 23.1 (a zoom of the active graph so that all objects, also those outside the page, fit; the "Hit ESC" reminder belongs to Full Screen).
+
+Sheaf (`crates/app/src/graph_zoom.rs`, `graph_view.rs`): the same Zoom In mode (one click, x2,
+re-centred, up to 3200 %), Zoom Out by halves to 25 %, Whole Page, the Zoom-Panning tool (drag, +/-
+x1.25/x0.85 about the middle, arrows 2 pt, wheel x1.25/x0.85 a notch about the pointer: the wheel's
+factor and anchor are Sheaf's choice) on the Tools bar, manual scroll bars, and, without the tool,
+the wheel scrolling a zoomed page (Shift+wheel sideways) and Ctrl+wheel zooming about the pointer
+(Sheaf's choices: Origin's wheel without the tool was not measured). Zoom is per window, screen-only
+and not saved; every click, drag and hit-test goes through the zoomed transform. The page raster is
+capped at 4096 px a side (the texture is stretched beyond that). Origin's additional scroll
+margin remains open. Zoom All and the Tools-bar
+Scale In/Scale Out are T69 (graphing 23, built).
+
+The Standard toolbar shows the active graph's actual zoom rounded to a whole percent and
+offers the five measured presets. Type a whole number with an optional `%` and press Enter.
+Escape or moving focus away discards the draft. Sheaf clamps values to 25–3200 percent and
+keeps the current view centre where the scroll range allows. The field and presets apply only
+to graph windows. The validation and centre anchoring are Sheaf choices.
+[Origin graph page zoom](https://docs.originlab.com/origin-help/zoom-graphpage/)
 
 ## 5. Dialogs, as seen
 
@@ -969,8 +1696,7 @@ unlisted windows belong to root. Added ranges survive scope changes. The browser
 Current Sheet each time; preferences are not saved. The parent remains open on browser Cancel
 or Escape. Five UI regressions cover return/apply, cross-book position mapping, Cancel/Escape,
 multiple ranges/Remove and edited/reset references. A fixture covers sheet/book/folder/recursive
-scopes, including unlisted root books. Exclude and editing the lower row ranges remain
-unimplemented; Exclude stays disabled.
+scopes, including unlisted root books. Exclude is covered by the later follow-up below.
 
 The top-table selection follow-up (`re-workspace/scratch/t02-browser-selection/origin/` and
 `verified/`) has nine valid isolated Origin cases, including a final Current Sheet restore.
@@ -993,6 +1719,68 @@ and reference transfer. Scope changes clear the top selection and preserve added
 Five additional UI regressions cover contiguous and noncontiguous selection, adjacent Ctrl
 selection, disabled block controls, select-all/group removal, mixed-workbook ranges, scope
 changes and block/list transfer. Navigation still waits for the parent, preserving data/history.
+
+The lower row-range follow-up (`re-workspace/scratch/t02-browser-rows/`) opens the ellipsis
+in a lower Rows cell. Origin 2016 shows a separate Range dialog, with Entire Column(s)
+checked and From/To disabled. In the synthetic sheet whose A/B/C/D columns end at 4/2/6/3,
+the defaults are 1 and 6, and the displayed bound is 1 through 6, including when B is selected.
+The upper bound follows the sheet's data end, rather than the selected column's end or its
+100 allocated view rows. The published [input-data guide](https://docs.originlab.com/origin-help/analydialog-specifyinput/)
+also describes row subsets; the installed-version captures establish the details here.
+
+| Native row-editor case | Observed result |
+|---|---|
+| C From 2, To 4 | lower rows `[2:4]`, qualified C reference with `[2:4]` suffix; parent Row 0 still C6 |
+| B From 3, To 6, although B has two values | accepted `[3:6]`; parent Row 0 still B2 |
+| C From 4, To 2 | accepted literal `[4:2]`, without sorting or an ordering error |
+| Enter 2/4, then Cancel | original entire-column range remains |
+| Save 2/4, reopen, select Entire Column(s), reopen | suffix removed, `[1:end]` restored, disabled From/To reset to 1/6 |
+| From or To 0, To 7, or nonnumeric `abc` | refused; Range remains open with the existing lower range unchanged |
+| Numeric edits `1.5`, `2.9`, `6.9`, `2+1`, `2abc`, `2e1` | leading integers 1, 2, 6, 2, 2, 2; bounds checked after conversion, no arithmetic/exponent evaluation |
+| B:D block, From 2, To 4 | endpoint reference `B"Shared current"[2]:D"Shared current"[4]`; parent Row 0 still D3 |
+| C From 2, To 2 | explicit `[2:2]` interval retained |
+| Empty four-column sheet | disabled From 1/To 0; Enter accepts Entire Column(s), with no row suffix |
+
+Row bounds belong to each added range. The child editor leaves the browser and Go To open,
+and accepting it changes only the browser's range; navigation still waits for the parent OK.
+Cancel and Escape discard the child's pending bounds, preserving the saved range. Selecting
+Entire Column(s) removes the suffix rather than storing an explicit full-length subset.
+The measurements comprise five isolated instances and two sweeps with a fresh synthetic project
+per case: 18 valid cases. The first empty-sheet attempt used two columns, which shortened the
+parent flyout and caused the fixed menu click to miss the browser; that case is excluded and
+replaced by the four-column capture. Scope is explicitly restored to Current Sheet.
+
+Sheaf uses the measured sheet bound and leading-integer conversion, retains reversed and
+single-row intervals, and refuses invalid bounds without closing the child. A block's row subset
+stays attached to its added range when another lower row is removed. Enter accepts the default
+without toggling Entire Column(s), and respects a focused Cancel button. Ten additional UI
+regressions cover row transfer/end mapping, sheet bounds, reversed and numeric inputs, refusal,
+Cancel/Escape/reopening, whole-column reset, empty columns, keyboard focus and block association.
+Saved preferences remain open; these row choices stay local
+to the open dialog and create no document edit or undo entry.
+
+The Exclude follow-up (`re-workspace/scratch/t02-browser-exclude/`, `verified/`) records ten
+valid isolated Origin 2016 cases on the same four-column fixture. Exclude starts disabled with
+no upper selection. It removes only selected entries from the upper list: excluding B retains
+the distinct D with the same long name and selects C, whose displayed index remains 3. Excluding
+the final D also selects C. For Ctrl-selected A and C, both click orders remove A/C and select B.
+Selection therefore follows the first removed list position, clamped to the final remaining row.
+Excluding every column leaves the table empty and Add/Exclude disabled. Changing scope restores
+all columns and clears the selection; cancelling and reopening the browser also restores them.
+
+An already-added B remains in the lower table after excluding upper B; browser OK transfers B,
+and parent Row 0 still reaches original B2. With B excluded, selecting visible A/C/D keeps Add as
+One Block disabled because the original worksheet columns are not consecutive. Ordinary Add
+still adds those three columns individually. All valid cases retain four worksheet columns and
+the original B/C values; Cancel preserves C7, while choosing the nearest C with parent Row 0
+reaches C6. The failed first follow-up batch left the browser open after an Escape sequence and
+ended at its own instance watchdog; it is excluded. The seven repeated cases use fresh instances
+and explicit Cancel buttons, and the final capture restores Current Sheet.
+
+Sheaf now implements these temporary exclusions, nearest-row selection, original column ordinals,
+scope/reopen reset and independent lower ranges. Seven UI regressions cover both single-row
+positions, duplicate names, both multi-selection orders, all-column removal, scope/reopen reset,
+already-added ranges and gapped block refusal, with unchanged project data and history.
 
 Sheaf's Go To now follows the measured input order/focus, right-aligned OK/Cancel and optional-coordinate, zero/end,
 extension and clamping behavior. Its capacity remains data length plus 30 spare view rows;
@@ -1107,3 +1895,129 @@ a maximised and a minimised child window; the File, Edit, View, Window and Help 
 workbook and the File and Window menus of the graph; NLFit, Import Wizard, Peak Analyzer first
 page; Plot Details of a line and of a column plot; every tab of the axis dialog; Tools > Options
 with Numeric Format and Text Fonts; Set Column Values.
+
+### Slide Show of Dependent Graphs (T129, 2026-11-18, not measured)
+
+The worksheet column header's right-click menu has Slide Show of Dependent Graphs (Origin 2016). It could not
+be probed (Origin's COM class was unregistered), so this follows Origin's documented behaviour.
+
+- **Which graphs:** the graphs that plot any of the selected columns (as X, Y, error or any other
+  referenced column), in window order. With none, the status bar warns and nothing happens.
+- **The show:** each graph's page over the whole screen, as View > Full Screen draws it (T66), starting at
+  the first, without Full Screen's reminder message.
+- **Keys:**
+  - Space, Page Down, Right or a click: the next graph.
+  - Page Up or Left: the previous one.
+  - Home and End: the ends. The last graph stays on a further step.
+  - Esc ends the show.
+- **Sheaf internals:** `view_modes::dependent_graphs`, `FullScreen::slide_show`, `next_slide`.
+
+### Favorites (T130, 2026-11-18, not measured)
+
+Origin 2016's graph page right-click menu has Add Shortcut to Favorites, and its Project Explorer has a
+Favorites folder. Neither could be probed (Origin's COM class was unregistered), so this follows Origin's
+documented behaviour.
+
+- **Adding a shortcut:** Add Shortcut to Favorites (graph page menu, and the Project Explorer's window
+  menu) adds a shortcut to the window. Each window has at most one. It is one undo step, saved with the
+  project (`Project::favorites`).
+- **The Favorites folder:** it sits under the project's folders in the explorer tree. Selecting it lists
+  the shortcut windows with the usual columns and window menu. That menu says Remove from Favorites
+  instead of Add Shortcut to Favorites.
+- **The windows stay put:** a window stays in its own folder. Deleting it removes its shortcut.
+
+### Audit Log (T131, 2026-11-18, not measured)
+
+Origin 2016's Tools > Protection submenu has Protect Project... and Audit Log. They could not be probed
+(Origin's COM class was unregistered), so Audit Log follows Origin's documented behaviour; Protect
+Project... stays grey.
+
+- **The window:** Audit Log opens the "Audit Log" window. Its check box "Record the changes made to this
+  project" turns the project's log on or off. The log is off in a new project.
+  - Turning it on starts the log with "Audit log started".
+  - Turning it off drops the entries.
+  - Neither is an undo step, but the project counts as changed.
+- **What is recorded:** while the log is on, every change that makes an undo step is listed with its time
+  (UTC, `YYYY-MM-DD HH:MM:SS`) and the name the Edit menu's Undo shows. So are Undo <name> and
+  Redo <name>. A live dialog's merged changes count once.
+- **Saving and undo:** the log is saved with the project (`Project::audit`). Undo and redo never take it
+  back: the document carries the current log forward.
+
+### Sample Projects (T133, 2026-11-18)
+
+Origin 2016 has File > Open Sample Projects and Help > Open Sample Projects > Sample Projects, which open
+the sample `.opju` files it installs. Sheaf has no such files: it builds its samples on the spot from
+formulas and a fixed pseudo-random sequence (`sheaf_core::samples`), so every opening is the same.
+
+- **The window "Sample Projects":** both menu items open it. It lists the samples with a one-line
+  description. Open, or a double-click, opens the selected one; Cancel or Esc closes the window.
+- **Opening:** the sample replaces the project, after the same question about unsaved changes as
+  File > New. It has no file name and nothing to save until it is changed.
+- **The samples:**
+  - Line and Symbol: two damped oscillations, line + symbol.
+  - Peaks: a noisy spectrum with three Gaussian peaks, line.
+  - Groups: three groups of 25 measurements, box chart.
+  - Stock Prices: 40 days of open/high/low/close/volume, OHLC-Volume.
+  - Wind: 300 directions and speeds, wind rose.
+  - Process Control: 30 measurements with a shift after 20, X bar R chart in subgroups of 5.
+
+### Options (T134, 2026-11-18, not measured)
+
+Origin 2016's Tools > Options... is a window with ten tabs. It could not be probed (Origin's COM class was
+unregistered). Sheaf's Options window is the home of its own application settings and starts with two
+tabs.
+
+- **Open/Close:** "Autosave the project" and the interval in minutes (1 to 120). These are the same settings
+  as Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery
+  folder says that nothing is written.
+- **File Locations:** the folders Sheaf keeps its files in, read only: Settings, Recovery files, User
+  templates, Graph themes, Dialog themes and Fitting functions. "(none in this run)" means the run has no
+  such folder.
+- **Buttons:** OK; Cancel, Esc or the close box change nothing.
+- **Shortcut:** Origin's menu shows Ctrl+U beside Options. Sheaf does not bind it, because Ctrl+U is
+  Underline in worksheets and text editors (Origin itself did not open Options with Ctrl+U in a
+  worksheet, see above).
+
+
+### Repeat Last Analysis (T360, 2026-11-22, not measured)
+
+Origin 2026 can repeat the last action on another selection and reopen the last tool; Origin 2016 cannot, so this
+is Sheaf's own. Analysis > Repeat Last Analysis (just above Most Recently Used Items) runs the last tool that ran
+from its window (OK or Apply), with the same options, on the columns now chosen in the active workbook, or on the
+active data plot of a graph; with nothing chosen it takes the active sheet's Y columns. No window opens; the result
+goes where the tool puts it, as one undo step named after the tool, and the status line says what was repeated.
+Before any tool has run the item only says so. Plots, fits and the tools of their own windows (Multiple Peak Fit,
+the picking tools) are not repeated.
+
+Analysis > Repeat Last Analysis on All Sheets (T414, below it; Origin 2026's Duplicate Operation onto other sheets)
+runs that tool on the Y columns of every sheet the active workbook has when the command starts (sheets the runs add
+are not visited), as one undo step named after the tool. A sheet without Y columns, or where the tool fails, is
+skipped and named in the status line; when no sheet runs, nothing changes and the warning names them. From a graph
+the item asks for a workbook. Other workbooks are not visited.
+
+### Interactive formula references (T423, 2026-11-24, not measured)
+
+Origin 2025b inserts a cell, column or range into the formula being edited by clicking or dragging in the sheet;
+Origin 2016 cannot, so this is Sheaf's own. While the Set Column Values window is open, a new selection in any
+workbook's sheet goes into the formula at its cursor: one whole column as `col(B)`, one cell as `col(B)[3]`, cells of
+one column as `col(B)[2:5]` (1-based rows). A sheet other than the window's gets `Sheet2!` in front, another
+workbook `[Book2]Sheet1!`. Selections of several columns, rows or the whole sheet insert nothing; the selection the
+sheet has when the window opens does not count.
+
+### Find in Project Files (T361, 2026-11-22, not measured)
+
+Origin 2026 searches a collection of saved projects for text in metadata, graph labels, notes and data cells and opens
+the matching project; Origin 2016 cannot, so the window is Sheaf's own. File > Find in Project Files... has Find What,
+Folder (typed or Browse..., starting at the open project's folder), Include Subfolders (on), Case Sensitive, Match
+Whole Word and Data in Cells (on). Find All opens every `.sheaf`, `.opj` and `.opju` file there read-only
+(`sheaf_io::open_project`) and searches the whole project with Find in Project's rules (T95, `project_find`: names,
+long names, comments, units, data cells, text on graphs); the files with hits are listed with their count (a file
+that cannot be read is listed with the reason), and the chosen file's first 20 hits are shown under it. Open closes
+the window and opens that project (asking to save first when the open project has unsaved changes). Notes windows
+are searched too (T407: their short and long names and their text, one hit each, element "Notes"; Find in Project's
+Notes Windows option, on by default, Sheaf's own since Origin 2016's Find in Project has none). Find All searches on
+a background thread (T441): the files with hits appear as they are found, a spinner and "Searching n of N files..."
+show the progress, Stop (enabled only then) ends the search after the file in hand, and closing the window or Open
+stops it too; Find All is disabled while a search runs. After Open, once the project has opened (also after the
+question about unsaved changes), the same search runs on it and Sheaf goes to its first hit as Find in Project's
+hit list does (T449); the status line gives the number of hits and the first one.

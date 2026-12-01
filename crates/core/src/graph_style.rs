@@ -8,9 +8,46 @@
 //! there.
 
 use crate::color::Color;
-use crate::graph::Dash;
+use crate::graph::{Dash, Frame};
 use crate::ids::ColumnId;
 use serde::{Deserialize, Serialize};
+
+/// Layer Management > Display > Scale Elements.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerElementScale {
+    WithLayerFrame,
+    Fixed(f64),
+}
+
+impl Default for LayerElementScale {
+    fn default() -> Self {
+        Self::Fixed(1.0)
+    }
+}
+
+impl LayerElementScale {
+    pub const FIXED_RANGE: std::ops::RangeInclusive<f64> = 0.05..=20.0;
+
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Resolve against the nominal frame, in page fractions, before text layout.
+    pub fn factor(self, frame: Frame) -> f64 {
+        match self {
+            Self::Fixed(factor) if Self::FIXED_RANGE.contains(&factor) => factor,
+            Self::WithLayerFrame
+                if frame.width > 0.0 && frame.height > 0.0 && frame.width < 0.685 && frame.height < 0.71 =>
+            {
+                // Fit the measured Origin 2016 area curve and round to hundredths.
+                let factor = (frame.width * frame.height).sqrt() / 0.7554;
+                ((factor * 100.0).round() / 100.0).max(0.1)
+            }
+            _ => 1.0,
+        }
+    }
+}
 
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
@@ -321,6 +358,54 @@ impl TitleDisplay {
     }
 }
 
+/// Where a graph shows the lock of an analysis that follows its data (T186, Origin's Data > Lock
+/// Position).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LockPosition {
+    /// At the layer's icon, top left of the window.
+    #[default]
+    LayerIcon,
+    /// Beside the plot's first point.
+    FirstPoint,
+    /// Beside the plot's last point.
+    LastPoint,
+}
+
+/// Whether a later layer's background can cover an earlier layer's data.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerDrawingOrder {
+    /// Draw backgrounds first, then each layer's data and foreground elements.
+    Composite,
+    /// Draw each layer completely before the next one.
+    #[default]
+    LayerByLayer,
+}
+
+/// The alignment grid shown while editing a graph page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PageGrid {
+    #[default]
+    Off,
+    Object,
+    Layer,
+}
+
+fn read_page_grid<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<PageGrid, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StoredGrid {
+        Mode(PageGrid),
+        ObjectToggle(bool),
+    }
+    Ok(match StoredGrid::deserialize(deserializer)? {
+        StoredGrid::Mode(grid) => grid,
+        StoredGrid::ObjectToggle(true) => PageGrid::Object,
+        StoredGrid::ObjectToggle(false) => PageGrid::Off,
+    })
+}
+
 /// The settings of the page beyond its size and colour.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PageStyle {
@@ -330,6 +415,24 @@ pub struct PageStyle {
     /// The small layer number buttons at the top left of the graph window.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub layer_icons: bool,
+    /// Highlight the active layer's axes in the graph window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub active_layer_indicator: bool,
+    /// Show the owning layer number alongside each axis in the graph window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub axis_layer_icons: bool,
+    /// The page's object or layer alignment grid in the graph window.
+    #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
+    pub grid: PageGrid,
+    /// Include the project's Master page annotations in this page's output.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub use_master_items: bool,
+    /// Also display the master annotations in the graph window.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub master_items_on_screen: bool,
+    /// Data > Lock Position (T186).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub lock_position: LockPosition,
     #[serde(default, skip_serializing_if = "is_default")]
     pub title_display: TitleDisplay,
     /// Free notes about the graph; the Object Manager shows them as the page's hover text.
@@ -343,6 +446,17 @@ pub struct PageStyle {
     /// joins the points before and after rows with a missing X or Y value instead of breaking the line.
     #[serde(default, skip_serializing_if = "is_false")]
     pub connect_across_missing: bool,
+    /// The layer icon menu's Set Active Layer By Layer Icon Only (T183): clicks inside a layer no longer
+    /// make it the active layer; only its icon does.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub activate_by_icon_only: bool,
+    /// The layer icon menu's Double click to open Plot Setup (T183): a double click on a layer icon opens
+    /// Plot Setup instead of the layer's properties.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub icon_double_click_plot_setup: bool,
+    /// Layer Management > Display > Drawing Order.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub layer_drawing_order: LayerDrawingOrder,
 }
 
 fn is_false(v: &bool) -> bool {
@@ -354,10 +468,19 @@ impl Default for PageStyle {
         PageStyle {
             border: None,
             layer_icons: true,
+            active_layer_indicator: false,
+            axis_layer_icons: false,
+            grid: PageGrid::Off,
+            use_master_items: true,
+            master_items_on_screen: false,
+            lock_position: LockPosition::LayerIcon,
             title_display: TitleDisplay::Both,
             comments: String::new(),
             connect_across_breaks: false,
             connect_across_missing: false,
+            activate_by_icon_only: false,
+            icon_double_click_plot_setup: false,
+            layer_drawing_order: LayerDrawingOrder::default(),
         }
     }
 }
@@ -392,14 +515,31 @@ mod tests {
     }
 
     #[test]
+    fn the_legacy_object_grid_flag_restores_the_page_grid() {
+        let shown: PageStyle = serde_json::from_str(r#"{"object_grid":true}"#).unwrap();
+        let hidden: PageStyle = serde_json::from_str(r#"{"object_grid":false}"#).unwrap();
+        assert_eq!(shown.grid, PageGrid::Object);
+        assert_eq!(hidden, PageStyle::default());
+    }
+
+    #[test]
     fn the_new_page_and_fill_settings_round_trip() {
         let page = PageStyle {
             border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
             layer_icons: false,
+            active_layer_indicator: true,
+            axis_layer_icons: true,
+            grid: PageGrid::Layer,
+            use_master_items: false,
+            master_items_on_screen: true,
+            lock_position: LockPosition::LastPoint,
             title_display: TitleDisplay::LongName,
             comments: "notes".into(),
             connect_across_breaks: true,
             connect_across_missing: true,
+            activate_by_icon_only: true,
+            icon_double_click_plot_setup: true,
+            layer_drawing_order: LayerDrawingOrder::Composite,
         };
         let json = serde_json::to_string(&page).unwrap();
         assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
@@ -643,6 +783,65 @@ pub struct TreemapLevel {
 
 pub use sheaf_calc::treemap::Layout as TreemapLayout;
 
+/// The error bars of a grouped column plot (T76).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexedError {
+    /// No error bars (Sheaf's default; Origin's default is undocumented).
+    #[default]
+    None,
+    /// The sample standard deviation (n - 1) of the rows of a bar.
+    Sd,
+    /// The standard error of the mean of the rows of a bar.
+    Se,
+}
+
+/// Indexed data on a column or box plot (T76, Origin's plot_gindexed and plot_gboxindexed): the plot's Y column
+/// holds all the values, and the rows are split by the levels of `group` (the categories on the X axis) and, in
+/// one plot per level, by a second column.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Indexed {
+    /// The main group column: one bar or box per level, in sorted order at 1, 2, ...
+    pub group: ColumnId,
+    /// The second group column and the level this plot shows (the plot's legend text is the level).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subset: Option<(ColumnId, String)>,
+    /// Error bars of a grouped column plot.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub error: IndexedError,
+}
+
+/// The error bar of an interval plot point (T83).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntervalError {
+    /// The sample standard deviation (n - 1).
+    Sd,
+    /// The standard error of the mean.
+    Se,
+    /// The Student-t confidence interval of the mean (Sheaf's default, as in the Graphical Summary).
+    #[default]
+    Ci,
+}
+
+/// A plot whose points are computed from its Y column's cells instead of read from them (T83).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StatPlot {
+    /// Interval Plot: the one point of this column is its mean at the next position 1, 2, ..., with an error bar
+    /// (`level` is the confidence level in percent, used by [`IntervalError::Ci`]).
+    Interval { error: IntervalError, level: f64 },
+    /// Pareto chart, the bars: the cells of the Y column (text or numbers) counted per distinct value, in
+    /// descending order of count.
+    Pareto,
+    /// Pareto chart, the curve on the right axis: the running percent of the counted cells.
+    ParetoCumulative,
+    /// Histogram + Probabilities, the curve on the right axis (T85): the cumulative percent of the
+    /// histogram bins of the Y column (the bins of this plot's `hist`), flat across each bin at the
+    /// percent reached at its right edge and rising at the bin edges.
+    HistogramCumulative,
+}
+
 /// The settings of a treemap plot (Origin 2025b Treemap plot, graphing spec 14.26). The plot's own Y column is
 /// the value column; the category columns are named here, the first the root level. Every field is skipped when
 /// written while it has its default, so older files load unchanged.
@@ -718,6 +917,53 @@ fn hole_30() -> f64 {
 
 fn border_half() -> f64 {
     0.5
+}
+
+/// The columns of a Sankey diagram (T379), an alluvial diagram (T381, `stages`) or a network plot (T383): every row is a flow of the plot's Y value from the node named in
+/// `source` to the one named in `target`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SankeyStyle {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<ColumnId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<ColumnId>,
+    /// An alluvial diagram (T381): the category columns that are its stages, left to right; when set,
+    /// `source` and `target` are not used. An UpSet plot (T403): its set columns, in order. Every row flows through its cells, weighted by the plot's Y value,
+    /// or 1 when the Y column is not numeric (counts).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<ColumnId>,
+    /// An UpSet plot (T507): the order of its intersections, and how many it shows (the largest; 0: up to 40).
+    #[serde(default, skip_serializing_if = "is_size_sort")]
+    pub upset_sort: sheaf_calc::upset::UpSetSort,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub upset_limit: usize,
+    /// A network plot (T510): draw the edges as arrows from source to target.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub directed: bool,
+    /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_degree: bool,
+    /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub upset_by_set: bool,
+}
+
+/// The order of an UpSet plot's intersections (T507).
+pub use sheaf_calc::upset::UpSetSort;
+
+fn is_size_sort(s: &sheaf_calc::upset::UpSetSort) -> bool {
+    *s == sheaf_calc::upset::UpSetSort::Size
+}
+
+fn is_zero_usize(v: &usize) -> bool {
+    *v == 0
+}
+
+impl SankeyStyle {
+    pub fn is_default(&self) -> bool {
+        *self == SankeyStyle::default()
+    }
 }
 
 /// The settings of a sunburst plot (Origin 2022 Sunburst plot, graphing spec 14.27). The plot's own Y column is the

@@ -3283,6 +3283,7 @@ dependencies = [
  "sheaf-ops",
  "sheaf-plot",
  "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -3304,7 +3305,6 @@ name = "sheaf-expr"
 version = "0.1.0"
 dependencies = [
  "stacker",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3324,6 +3324,9 @@ name = "sheaf-io"
 version = "0.1.0"
 dependencies = [
  "calamine",
+ "flate2",
+ "image",
+ "pdf-writer",
  "rust_xlsxwriter",
  "serde",
  "serde_json",

@@ -96,7 +96,7 @@ pub(super) fn crosstab(
             ));
         }
     }
-    // A blank or masked cell is the level `--`, as in Origin; rows hidden by the sheet filter are left out.
+    // A blank or masked cell is the level `--`, as in Origin; rows the analysis filter hides are left out.
     let mut blank_seen = false;
     let mut level = |c: &Column, row: usize| -> (String, String) {
         let text = if c.active_mask().is_some_and(|m| m.contains(&row)) { None } else { level_text(c, row) };
@@ -110,7 +110,7 @@ pub(super) fn crosstab(
     };
     let (mut cells_r, mut cells_c) = (Vec::new(), Vec::new());
     for row in 0..len {
-        if sheet.row_shown(row) {
+        if sheet.analysis_includes_row(row) {
             cells_r.push(level(cr, row));
             cells_c.push(level(cc, row));
         }
@@ -314,7 +314,7 @@ pub(super) fn crosstab(
             "The row range was ignored: the table counts every row of the first column (as a row range given to Origin in one notation was).".to_string(),
         );
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 #[cfg(test)]

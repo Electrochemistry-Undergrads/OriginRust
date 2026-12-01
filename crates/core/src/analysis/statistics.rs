@@ -13,6 +13,9 @@ pub(super) struct Output {
     pub notes: Vec<String>,
     /// Pairs of indices into `on_sheet` (X column, Y column) for the plots of a histogram graph.
     pub plots: Vec<(usize, usize)>,
+    /// The groups (indices into the inputs, `(i, j)` of each row) of the rows of a means comparison, in the order of the
+    /// report; empty for every other tool. Kept on the report sheet for the Multiple Comparisons Plot (T64).
+    pub comparison_pairs: Vec<(usize, usize)>,
 }
 
 pub(super) fn run(tool: &Tool, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -23,6 +26,7 @@ pub(super) fn run(tool: &Tool, inputs: &[Input<'_>]) -> Result<Output, AnalysisE
         Tool::Histogram(spec) => histogram(spec, inputs),
         Tool::Binning2D(spec) => binning_2d(spec, inputs),
         Tool::Normality(spec) => normality(spec, inputs),
+        Tool::StemLeaf(o) => stem_leaf(o, inputs),
         Tool::MannWhitney(spec) => mann_whitney(spec, inputs),
         Tool::SignedRank(spec) => signed_rank(spec, inputs),
         Tool::KruskalWallis(spec) => kruskal_wallis(spec, inputs),
@@ -284,7 +288,7 @@ fn ttest(spec: &TTestSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         "The confidence interval has level {} (a one-tailed test gives the interval of level 1 - 2 alpha, as Origin does).",
         num(1.0 - if spec.tail == Tail::Two { spec.alpha } else { 2.0 * spec.alpha })
     ));
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- tests of variances and proportions ------------------------------------------------------------
@@ -456,7 +460,7 @@ fn var_test(spec: &VarTestSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
             ));
         }
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 /// The warning line under the normal approximation (our wording).
@@ -628,7 +632,96 @@ pub(super) fn prop_test(spec: &PropTestSpec) -> Result<Output, AnalysisError> {
             power_table(&mut on_sheet, &spec.power, actual, |n, a| calc::power_two_proportions(p1, p2, n, a, tail))?;
         }
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+}
+
+// ----- Poisson rate tests (T267) ---------------------------------------------------------------------
+
+pub(super) fn poisson_test(spec: &PoissonTestSpec) -> Result<Output, AnalysisError> {
+    check_alpha(spec.alpha)?;
+    if !(spec.normal || spec.exact) {
+        return Err(AnalysisError::BadOption("tick at least one of Exact and Normal Approximation".into()));
+    }
+    let levels = check_levels(spec.intervals, &spec.levels)?;
+    let bad = || {
+        AnalysisError::BadOption(
+            "the Poisson rate test needs sample sizes above 0, exposures above 0 and a test rate above 0".into(),
+        )
+    };
+    let tail = spec.tail;
+    let head_level = 1.0 - spec.alpha;
+    let head = |what: &str| format!("{}% {what}", num(head_level * 100.0));
+    let mut on_sheet = Vec::new();
+    let mut notes = Vec::new();
+    let intervals = |on_sheet: &mut Vec<SheetColumn>, f: &dyn Fn(f64) -> (f64, f64)| {
+        if !spec.intervals {
+            return;
+        }
+        let (lo, hi) = f(head_level);
+        on_sheet.push(number_column(&head("LCL"), "", vec![lo]));
+        on_sheet.push(number_column(&head("UCL"), "", vec![hi]));
+        let rows: Vec<(f64, f64)> = levels.iter().map(|l| f(l / 100.0)).collect();
+        on_sheet.push(number_column("Conf. Levels in %", "", levels.clone()));
+        on_sheet.push(number_column("Lower Limits", "", rows.iter().map(|r| r.0).collect()));
+        on_sheet.push(number_column("Upper Limits", "", rows.iter().map(|r| r.1).collect()));
+    };
+    match spec.kind {
+        PoissonTestKind::OneSample { total, size, exposure, rate } => {
+            let r = calc::poisson_one(total, size, exposure, rate, tail).ok_or_else(bad)?;
+            let [null, alt] = hypotheses("Rate", rate, tail);
+            notes.push(null);
+            notes.push(alt);
+            let basics = |on_sheet: &mut Vec<SheetColumn>| {
+                on_sheet.push(number_column("Total Occurrence", "", vec![total as f64]));
+                on_sheet.push(number_column("N", "", vec![size as f64]));
+                on_sheet.push(number_column("Exposure", "", vec![exposure]));
+                on_sheet.push(number_column("Sample Rate", "", vec![r.rate]));
+            };
+            if spec.exact {
+                basics(&mut on_sheet);
+                on_sheet.push(number_column("Exact P", "", vec![r.p_exact]));
+                intervals(&mut on_sheet, &|level| calc::poisson_exact_interval(total, size, exposure, tail, level));
+            }
+            if spec.normal {
+                basics(&mut on_sheet);
+                on_sheet.push(number_column("Z", "", vec![r.z]));
+                on_sheet.push(number_column("P", "", vec![r.p_normal]));
+                intervals(&mut on_sheet, &|level| calc::poisson_normal_interval(total, size, exposure, tail, level));
+            }
+        }
+        PoissonTestKind::TwoSample { first, second, exposures, difference } => {
+            let r = calc::poisson_two(first, second, exposures, difference, spec.pooled, tail).ok_or_else(bad)?;
+            let [null, alt] = hypotheses("Rate1 - Rate2", difference, tail);
+            notes.push(null);
+            notes.push(alt);
+            let summary = |on_sheet: &mut Vec<SheetColumn>| {
+                on_sheet.push(label_column("Sample", vec!["Sample1".into(), "Sample2".into()]));
+                on_sheet.push(number_column("Total Occurrence", "", vec![first.0 as f64, second.0 as f64]));
+                on_sheet.push(number_column("N", "", vec![first.1 as f64, second.1 as f64]));
+                on_sheet.push(number_column("Exposure", "", vec![exposures.0, exposures.1]));
+                on_sheet.push(number_column("Sample Rate", "", vec![r.rates.0, r.rates.1]));
+                on_sheet.push(label_column("Difference", vec!["Rate1 - Rate2".into()]));
+                on_sheet.push(number_column("Estimate for difference", "", vec![r.estimate]));
+            };
+            let wald = |level: f64| calc::poisson_difference_interval(first, second, exposures, tail, level);
+            match (spec.exact, r.p_exact) {
+                (true, Some(p)) => {
+                    summary(&mut on_sheet);
+                    on_sheet.push(number_column("Exact P", "", vec![p]));
+                    intervals(&mut on_sheet, &wald);
+                }
+                (true, None) => notes.push("The exact test is only given for a hypothesized difference of 0.".into()),
+                _ => {}
+            }
+            if spec.normal {
+                summary(&mut on_sheet);
+                on_sheet.push(number_column("Z", "", vec![r.z]));
+                on_sheet.push(number_column("P", "", vec![r.p_normal]));
+                intervals(&mut on_sheet, &wald);
+            }
+        }
+    }
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- one-way ANOVA ---------------------------------------------------------------------------------
@@ -678,6 +771,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         num(r.cov),
         num(r.grand_mean)
     ));
+    let mut comparison_pairs = Vec::new();
     if let Some(method) = spec.comparison {
         if method == MeansComparison::Dunnett && spec.control >= inputs.len() {
             return Err(AnalysisError::BadOption(format!(
@@ -687,6 +781,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             )));
         }
         let comparisons = r.compare_with_control(method, spec.control, spec.alpha);
+        comparison_pairs = comparisons.iter().map(|c| (c.i, c.j)).collect();
         let stat_name = match method {
             MeansComparison::Tukey => "q",
             MeansComparison::Scheffe => "F",
@@ -732,7 +827,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             ));
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
 }
 
 // ----- histogram -------------------------------------------------------------------------------------
@@ -797,7 +892,7 @@ pub(super) fn histogram(spec: &HistogramSpec, inputs: &[Input<'_>]) -> Result<Ou
     if !spec.graph {
         plots.clear();
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots })
+    Ok(Output { table: Some(table), on_sheet, notes, plots, comparison_pairs: Vec::new() })
 }
 
 // ----- 2D frequency counts and binning -----------------------------------------------------------------
@@ -850,7 +945,7 @@ fn binning_2d(spec: &Bin2dOptions, inputs: &[Input<'_>]) -> Result<Output, Analy
             inputs[2..].iter().map(|i| i.short.as_str()).collect::<Vec<_>>().join(", ")
         ));
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- discrete frequency -------------------------------------------------------------------------------
@@ -962,10 +1057,47 @@ pub(super) fn discrete_frequency(
             if spec.case_sensitive { ", case-sensitive" } else { "" }
         ));
     }
-    Ok(Output { table: None, on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- normality tests -------------------------------------------------------------------------------
+
+/// Stem-and-leaf display (T275): one block of lines per input column in a result sheet with the
+/// columns Data, Count, Stem and Leaf; the leaf unit of each column is named in the notes.
+fn stem_leaf(o: &calc::StemLeafOptions, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
+    if o.max_leaves == 0 {
+        return Err(AnalysisError::BadOption("the most leaves per stem must be at least 1".into()));
+    }
+    let (mut data, mut count, mut stem, mut leaf) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut notes = Vec::new();
+    for inp in inputs {
+        let s = calc::stem_and_leaf(inp.ys(), o).ok_or_else(|| match o.leaf_unit {
+            Some(u) if !(u > 0.0 && u.is_finite()) => {
+                AnalysisError::BadOption(format!("{u} is not a usable leaf unit; give a positive number"))
+            }
+            _ => AnalysisError::Empty(inp.short.clone()),
+        })?;
+        for line in &s.lines {
+            data.push(inp.label.clone());
+            count.push(line.count as f64);
+            stem.push(line.stem.clone());
+            leaf.push(line.leaves.clone());
+        }
+        notes.push(format!(
+            "{}: leaf unit {}{}",
+            inp.label,
+            s.unit,
+            if s.split { ", each stem on two lines (leaves 0-4 and 5-9)" } else { "" }
+        ));
+    }
+    let on_sheet = vec![
+        label_column("Data", data),
+        number_column("Count", "", count),
+        label_column("Stem", stem),
+        label_column("Leaf", leaf),
+    ];
+    Ok(Output { table: None, on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
+}
 
 fn normality(spec: &NormalitySpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
@@ -1019,24 +1151,25 @@ fn normality(spec: &NormalitySpec, inputs: &[Input<'_>]) -> Result<Output, Analy
         line.push('.');
         notes.push(line);
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- two-way ANOVA ---------------------------------------------------------------------------------
 
-/// A factor cell as text: the cell itself, or a number written without a trailing ".0". `None` when empty.
-pub(super) fn level_text(col: &Column, row: usize) -> Option<String> {
-    match &col.data {
-        ColumnData::Text(v) => v.get(row).map(|s| s.trim()).filter(|s| !s.is_empty()).map(str::to_string),
-        ColumnData::Mixed { .. } if col.data.text_cell(row).is_some() => {
-            col.data.text_cell(row).map(|s| s.trim().to_string())
-        }
-        ColumnData::Numeric(v) | ColumnData::Mixed { numbers: v, .. } => v
-            .get(row)
-            .copied()
-            .filter(|x| !x.is_nan())
-            .map(|x| if x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { format!("{x}") }),
+pub(super) use crate::indexed::level_text;
+
+/// The level text of a factor cell as the ANOVAs read it (T254): `None` for a masked cell or an
+/// ignored row, as for the data values and in the categorical tools.
+pub(super) fn shown_level(sheet: &Worksheet, c: &Column, row: usize) -> Option<String> {
+    if cell_left_out(sheet, c, row) {
+        return None;
     }
+    level_text(c, row)
+}
+
+/// True for a masked cell or an ignored row (T254, T255).
+pub(super) fn cell_left_out(sheet: &Worksheet, c: &Column, row: usize) -> bool {
+    !sheet.analysis_includes_row(row) || c.active_mask().is_some_and(|m| m.contains(&row))
 }
 
 /// The number of a level in `levels`, which grows by the levels in the order they first appear.
@@ -1047,12 +1180,14 @@ fn level_index(levels: &mut Vec<String>, name: &str) -> usize {
     })
 }
 
+/// The two-way ANOVA's report, and with a means comparison the groups of each factor (and of the cells) for the
+/// Multiple Comparisons Plot (T520).
 pub(super) fn two_way_anova(
     spec: &TwoWayAnovaSpec,
     sheet: &Worksheet,
     columns: &[ColumnId],
     rows: RowRange,
-) -> Result<Output, AnalysisError> {
+) -> Result<(Output, Option<crate::compplot::ComparisonSource>), AnalysisError> {
     check_alpha(spec.alpha)?;
     if spec.comparison.is_some_and(MeansComparison::is_holm) {
         return Err(AnalysisError::BadOption(
@@ -1066,9 +1201,11 @@ pub(super) fn two_way_anova(
         ));
     }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
-    fn numeric(c: &Column) -> Result<&[f64], AnalysisError> {
-        c.numeric().ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
+    // Masked cells and rows the worksheet filter hides are missing values, as for the other tools (T253).
+    fn values<'a>(sheet: &Worksheet, c: &'a Column) -> Result<std::borrow::Cow<'a, [f64]>, AnalysisError> {
+        sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
     }
+    let numeric = |c| values(sheet, c);
     let row_limits = |len: usize, short: &str| -> Result<(usize, usize), AnalysisError> {
         match rows {
             RowRange::All => Ok((0, len.saturating_sub(1))),
@@ -1099,7 +1236,7 @@ pub(super) fn two_way_anova(
             let (first, last) = row_limits(len, &cy.short_name)?;
             for row in first..=last.min(len - 1) {
                 let value = ys.get(row).copied().unwrap_or(f64::NAN);
-                let (la, lb) = (level_text(ca, row), level_text(cb, row));
+                let (la, lb) = (shown_level(sheet, ca, row), shown_level(sheet, cb, row));
                 match (&la, &lb) {
                     (Some(la), Some(lb)) if !value.is_nan() => {
                         a.push(level_index(&mut levels_a, la));
@@ -1144,6 +1281,14 @@ pub(super) fn two_way_anova(
     }
     let r = calc::anova_two_way(&a, &b, &y, spec.interaction).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let name_ab = format!("{name_a}*{name_b}");
+    let units = match &spec.layout {
+        TwoWayLayout::Indexed => column(columns[2])?.units.clone(),
+        TwoWayLayout::Raw { .. } => {
+            let all: Vec<String> = columns.iter().filter_map(|id| sheet.column(*id)).map(|c| c.units.clone()).collect();
+            if all.iter().all(|u| *u == all[0]) { all[0].clone() } else { String::new() }
+        }
+    };
+    let mut source = None;
     let cell_name = |i: usize| format!("{} / {}", levels_a[i / levels_b.len()], levels_b[i % levels_b.len()]);
 
     // Descriptive statistics of the levels, the cells and all the data, in one table.
@@ -1239,17 +1384,50 @@ pub(super) fn two_way_anova(
         };
         let mut label = Vec::new();
         let mut all = Vec::new();
-        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>| {
+        let mut sets = Vec::new();
+        // The numbers of each group of a factor: those whose index (by `key`) is the group's.
+        let groups_of = |names: &[String], key: &dyn Fn(usize) -> usize| -> Vec<crate::compplot::ComparisonGroup> {
+            names
+                .iter()
+                .enumerate()
+                .map(|(g, name)| crate::compplot::ComparisonGroup {
+                    name: name.clone(),
+                    values: (0..y.len()).filter(|&k| key(k) == g).map(|k| y[k]).collect(),
+                })
+                .collect()
+        };
+        let mut add = |names: &[String], factor: &str, list: Vec<calc::Comparison>, key: &dyn Fn(usize) -> usize| {
+            sets.push(crate::compplot::ComparisonSet {
+                name: factor.to_string(),
+                groups: groups_of(names, key),
+                pairs: list.iter().map(|c| (c.i, c.j)).collect(),
+                first_row: all.len(),
+            });
             for c in list {
                 label.push(format!("{factor}: {} - {}", names[c.j], names[c.i]));
                 all.push(c);
             }
         };
-        add(&levels_a, &name_a, r.compare_a(method, spec.alpha));
-        add(&levels_b, &name_b, r.compare_b(method, spec.alpha));
+        add(&levels_a, &name_a, r.compare_a(method, spec.alpha), &|k| a[k]);
+        add(&levels_b, &name_b, r.compare_b(method, spec.alpha), &|k| b[k]);
         if spec.interaction {
             let cells: Vec<String> = (0..r.cells.len()).map(cell_name).collect();
-            add(&cells, &name_ab, r.compare_cells(method, spec.alpha));
+            let nb = levels_b.len();
+            add(&cells, &name_ab, r.compare_cells(method, spec.alpha), &|k| a[k] * nb + b[k]);
+        }
+        // Sets keep their places (0: A, 1: B, 2: cells); one whose comparison is empty (cells without numbers) is
+        // refused when it is chosen.
+        if !sets.is_empty() {
+            source = Some(crate::compplot::ComparisonSource {
+                kind: crate::compplot::ComparisonKind::TwoWayAnova,
+                groups: Vec::new(),
+                pairs: Vec::new(),
+                alpha: spec.alpha,
+                step_down: None,
+                units: units.clone(),
+                test_mean: None,
+                sets,
+            });
         }
         let c = |f: fn(&calc::Comparison) -> f64| all.iter().map(f).collect::<Vec<f64>>();
         on_sheet.push(label_column(&format!("{} comparison", method.label()), label.clone()));
@@ -1270,7 +1448,7 @@ pub(super) fn two_way_anova(
             ));
         }
     }
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok((Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() }, source))
 }
 
 // ----- Mann-Whitney, signed rank, Kruskal-Wallis ---------------------------------------------------------
@@ -1344,7 +1522,7 @@ fn mann_whitney(spec: &MannWhitneySpec, inputs: &[Input<'_>]) -> Result<Output, 
     if spec.exact && r.p_exact.is_none() {
         notes.push("The exact p-value would take too long for this many numbers; the asymptotic one was used.".into());
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn signed_rank(spec: &SignedRankSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1418,7 +1596,7 @@ fn signed_rank(spec: &SignedRankSpec, inputs: &[Input<'_>]) -> Result<Output, An
             add(format!("{} vs {}", a.name, b.name), claim, &r);
         }
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1445,7 +1623,7 @@ fn kruskal_wallis(spec: &KruskalWallisSpec, inputs: &[Input<'_>]) -> Result<Outp
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- sign test, two-sample Kolmogorov-Smirnov, median test, Friedman ----------------------------------------
@@ -1524,7 +1702,7 @@ fn sign_test(spec: &SignTestSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
         num(r.p),
         reject_words(r.p, spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn ks_two_sample(spec: &KsTwoSampleSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1555,7 +1733,7 @@ fn ks_two_sample(spec: &KsTwoSampleSpec, inputs: &[Input<'_>]) -> Result<Output,
         num(r.p),
         reject_words(r.p, spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1589,7 +1767,7 @@ fn median_test(spec: &MedianTestSpec, inputs: &[Input<'_>]) -> Result<Output, An
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1617,7 +1795,7 @@ fn friedman(spec: &FriedmanSpec, inputs: &[Input<'_>]) -> Result<Output, Analysi
         if r.p < spec.alpha { "differ significantly" } else { "do not differ significantly" },
         num(spec.alpha)
     )];
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- outlier tests ----------------------------------------------------------------------------------------
@@ -1684,7 +1862,7 @@ fn grubbs(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisEr
             r.critical,
         ));
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 fn dixon(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -1717,7 +1895,7 @@ fn dixon(spec: &OutlierSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisErr
             r.critical,
         ));
     }
-    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet: Vec::new(), notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 // ----- correlation coefficients ---------------------------------------------------------------------------
@@ -1822,7 +2000,7 @@ fn correlation(spec: &CorrelationSpec, inputs: &[Input<'_>]) -> Result<Output, A
         "Missing values are left out {}.",
         if spec.listwise { "row by row over all columns (listwise)" } else { "pair by pair (pairwise)" }
     ));
-    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new() })
+    Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() })
 }
 
 #[cfg(test)]
@@ -1969,6 +2147,54 @@ mod tests {
         assert!(p.analyze(&request(&ids[..1], Tool::PropTest(none))).is_err());
         let over = PropTestSpec { kind: PropTestKind::OneSample { successes: 11, size: 10, proportion: 0.5 }, ..spec };
         assert!(p.analyze(&request(&ids[..1], Tool::PropTest(over))).is_err());
+    }
+
+    #[test]
+    fn poisson_rate_tests_need_no_data_and_report_both_methods() {
+        let (mut p, _, ids) = project();
+        let spec = PoissonTestSpec {
+            kind: PoissonTestKind::OneSample { total: 12, size: 5, exposure: 2.0, rate: 0.8 },
+            intervals: true,
+            ..Default::default()
+        };
+        let r = run(&mut p, &ids[..1], Tool::PoissonTest(spec.clone()));
+        assert!(r.message.contains("PoissonRate1"), "{}", r.message);
+        assert!((cell(&p, &r, "Exact P")[0] - 0.223_848_002_037_037_17).abs() < 1e-9);
+        assert!((cell(&p, &r, "Z")[0] - 4.0 / 8f64.sqrt()).abs() < 1e-12);
+        assert!((cell(&p, &r, "Sample Rate")[0] - 1.2).abs() < 1e-12);
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns.iter().filter(|c| c.long_name == "Lower Limits").count(), 2, "both methods");
+        let two = PoissonTestSpec {
+            kind: PoissonTestKind::TwoSample {
+                first: (20, 10),
+                second: (8, 8),
+                exposures: (1.0, 1.0),
+                difference: 0.0,
+            },
+            tail: Tail::Upper,
+            ..Default::default()
+        };
+        let r = run(&mut p, &ids[..1], Tool::PoissonTest(two.clone()));
+        assert!((cell(&p, &r, "Exact P")[0] - 0.064_850_909_012_253_38).abs() < 1e-9);
+        assert!((cell(&p, &r, "Estimate for difference")[0] - 1.0).abs() < 1e-12);
+        let shifted = PoissonTestSpec {
+            kind: PoissonTestKind::TwoSample {
+                first: (20, 10),
+                second: (8, 8),
+                exposures: (1.0, 1.0),
+                difference: 0.5,
+            },
+            ..two
+        };
+        let r = run(&mut p, &ids[..1], Tool::PoissonTest(shifted));
+        assert!(cell(&p, &r, "Z")[0].is_finite());
+        let none = PoissonTestSpec { normal: false, exact: false, ..spec.clone() };
+        assert!(p.analyze(&request(&ids[..1], Tool::PoissonTest(none))).is_err());
+        let zero = PoissonTestSpec {
+            kind: PoissonTestKind::OneSample { total: 1, size: 0, exposure: 1.0, rate: 1.0 },
+            ..spec
+        };
+        assert!(p.analyze(&request(&ids[..1], Tool::PoissonTest(zero))).is_err());
     }
 
     #[test]
@@ -2237,6 +2463,27 @@ mod tests {
         assert!(p.analyze(&request(&[tiny], Tool::Normality(NormalitySpec::default()))).is_err());
     }
 
+    #[test]
+    fn stem_and_leaf_writes_count_stem_and_leaf_lines_per_column() {
+        // T275: one block of lines per input column; masked values are left out, as in every tool.
+        let mut p = Project::new();
+        let book = p.add_workbook("stems");
+        let a = vec![12.0, 15.0, 23.0, 27.0, 27.0, 41.0, 46.0, 58.0, 99.0];
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(a)).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.5, 1.2, 1.9])).unwrap();
+        p.column_mut(a).unwrap().mask.insert(8);
+        let r = run(&mut p, &[a, b], Tool::StemLeaf(StemLeafOptions::default()));
+        assert_eq!(cell(&p, &r, "Count"), [2.0, 3.0, 0.0, 2.0, 1.0, 1.0, 2.0]);
+        assert_eq!(text_cells(&p, &r, "Stem"), ["1", "2", "3", "4", "5", "0", "1"]);
+        assert_eq!(text_cells(&p, &r, "Leaf"), ["25", "377", "", "16", "8", "5", "29"]);
+        assert_eq!(text_cells(&p, &r, "Data")[5], text_cells(&p, &r, "Data")[6]);
+        assert!(
+            r.notes.iter().any(|n| n.contains("leaf unit 1")) && r.notes.iter().any(|n| n.contains("leaf unit 0.1"))
+        );
+        let bad = StemLeafOptions { leaf_unit: Some(-1.0), ..Default::default() };
+        assert!(p.analyze(&request(&[a], Tool::StemLeaf(bad))).is_err());
+    }
+
     // ----- two-way ANOVA, rank tests and correlation ---------------------------------------------------
 
     /// The unbalanced two-way design of the Origin reference runs (`tools/origin-ref/stats2-anova2.lines.txt`,
@@ -2298,6 +2545,31 @@ mod tests {
         assert!(r.notes.iter().any(|n| n.contains("type III")), "{:?}", r.notes);
         // One undo step per run is the app's job (Document::edit); here the sheet is new and the input untouched.
         assert_eq!(p.workbook(r.book).unwrap().sheets[0].columns.len(), 3);
+    }
+
+    #[test]
+    fn the_two_way_anova_leaves_out_masked_cells_and_filtered_rows() {
+        // T253: a masked data cell, or a row the worksheet filter hides, counts as missing.
+        let (mut p, ids) = two_way_project();
+        let table = |p: &mut Project| {
+            let r = p.analyze(&request(&ids, Tool::TwoWayAnova(TwoWayAnovaSpec::default()))).unwrap();
+            format!("{:?}", r.table.unwrap().rows)
+        };
+        let all = table(&mut p);
+        let mut gone = p.clone();
+        gone.column_mut(ids[2]).unwrap().numeric_mut().unwrap()[0] = f64::NAN;
+        let want = table(&mut gone);
+        assert_ne!(all, want);
+        let mut masked = p.clone();
+        masked.column_mut(ids[2]).unwrap().mask.insert(0);
+        assert_eq!(table(&mut masked), want, "a masked cell is left out");
+        // T254: a masked factor cell leaves its row out too.
+        let mut level = p.clone();
+        level.column_mut(ids[0]).unwrap().mask.insert(0);
+        assert_eq!(table(&mut level), want, "a masked level cell is left out");
+        let book = p.workbooks().next().unwrap().id;
+        p.set_row_filter(book, 0, "i > 1").unwrap();
+        assert_eq!(table(&mut p), want, "a filtered row is left out");
     }
 
     #[test]

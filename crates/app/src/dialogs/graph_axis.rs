@@ -1,8 +1,8 @@
 //! The body of the axis dialog: a list at the left to choose the horizontal or the vertical axis of
 //! the layer, and the tabs Scale, Tick Labels, Title, Grids, Line and Ticks, Special Ticks and
 //! Breaks, and Rug (T41). As in Origin the list names Horizontal and Vertical on the Scale and Breaks tabs and the
-//! four edges (Bottom, Top, Left, Right) on the others; the Top and Right pages only hold what Sheaf
-//! keeps for the far edge (its line and ticks). "Apply To..." copies the look of the shown axis.
+//! four edges (Bottom, Top, Left, Right) on the others. The Top and Right pages control line and
+//! tick visibility. Layer Management sets the facing edge's other display choices.
 
 use eframe::egui::{self, DragValue};
 use sheaf_core::graph::*;
@@ -95,13 +95,14 @@ pub fn dialog_body(
                     rug_tab(ui, axis, far, cartesian, &names, id);
                     return;
                 }
+                let cartesian = layer.coords.is_cartesian();
                 let (axis, id) = if *vertical { (&mut layer.y_axis, "y") } else { (&mut layer.x_axis, "x") };
                 if by_edge && far {
                     far_edge_page(ui, axis, *tab, *vertical, id);
                     return;
                 }
                 match *tab {
-                    AxisTab::Scale => scale_tab(ui, axis, resolved, id),
+                    AxisTab::Scale => scale_tab(ui, axis, resolved, id, cartesian),
                     AxisTab::TickLabels => tick_labels_tab(ui, axis, *vertical, columns, id),
                     AxisTab::Title => title_tab(ui, axis, id),
                     AxisTab::Grids => grids_tab(ui, axis, id),
@@ -191,17 +192,18 @@ fn far_edge_page(ui: &mut egui::Ui, axis: &mut Axis, tab: AxisTab, vertical: boo
     if tab == AxisTab::LineAndTicks {
         ui.checkbox(&mut axis.show_opposite, format!("Show Line on the {edge} edge"));
         ui.checkbox(&mut axis.opposite_ticks, format!("Show Ticks on the {edge} edge"))
-            .on_hover_text("Uses the tick style and length of the near axis");
+            .on_hover_text("Set the facing tick direction in Layer Management > Axes.");
         let _ = id;
     } else {
-        ui.weak(format!("Labels, title and grid lines of the {edge} edge follow the near axis; Sheaf has no separate settings for them."));
+        ui.weak("Use Graph > Layer Management > Axes to show the facing title and labels or set their formula.");
     }
 }
 
-/// What "Apply To..." copies from one axis to another: the look, not the scale, limits or title.
+/// "Apply To..." copies the axis look while preserving its scale, limits, title and facing overrides.
 fn copy_axis_look(dst: &mut Axis, src: &Axis) {
     let keep = Axis {
         scale: dst.scale,
+        custom_scale: dst.custom_scale.clone(),
         min: dst.min,
         max: dst.max,
         auto_range: dst.auto_range,
@@ -210,12 +212,16 @@ fn copy_axis_look(dst: &mut Axis, src: &Axis) {
         minor_ticks: dst.minor_ticks,
         title: dst.title.clone(),
         side: dst.side,
+        offset_pct: dst.offset_pct,
+        opposite_offset_pct: dst.opposite_offset_pct,
+        opposite_style: dst.opposite_style.clone(),
         reverse: dst.reverse,
         first_tick: dst.first_tick,
         axis_breaks: dst.axis_breaks.clone(),
         rug: dst.rug.clone(),
         rug_opposite: dst.rug_opposite.clone(),
         special_ticks: dst.special_ticks.clone(),
+        special_ticks_only: dst.special_ticks_only,
         tick_label_source: dst.tick_label_source,
         ..src.clone()
     };
@@ -357,7 +363,7 @@ fn breaks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis
     });
 }
 
-fn scale_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis>, id: &str) {
+fn scale_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis>, id: &str, cartesian: bool) {
     let span = resolved.map(|r| (r.max - r.min).abs()).unwrap_or(1.0);
     let speed = (span / 200.0).max(1e-12);
     grid(ui, &format!("{id}_scale"), |ui| {
@@ -368,12 +374,25 @@ fn scale_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis>
         optional_number(ui, &mut axis.max, resolved.map(|r| r.max), speed);
         ui.end_row();
         ui.label("Type");
-        egui::ComboBox::from_id_salt(format!("{id}_type")).selected_text(axis.scale.label()).show_ui(ui, |ui| {
-            for kind in ScaleKind::ALL {
-                ui.selectable_value(&mut axis.scale, kind, kind.label());
-            }
-        });
+        egui::ComboBox::from_id_salt(format!("{id}_type")).selected_text(axis.scale.label()).height(300.0).show_ui(
+            ui,
+            |ui| {
+                for kind in ScaleKind::ALL.into_iter().chain(cartesian.then_some(ScaleKind::Discrete)) {
+                    ui.selectable_value(&mut axis.scale, kind, kind.label());
+                }
+            },
+        );
         ui.end_row();
+        if axis.scale == ScaleKind::CustomFormula
+            && let Some(formula) = &axis.custom_scale
+        {
+            ui.label("Direct Formula");
+            ui.label(&formula.direct);
+            ui.end_row();
+            ui.label("Inverse Formula");
+            ui.label(&formula.inverse);
+            ui.end_row();
+        }
         ui.label("Rescale");
         egui::ComboBox::from_id_salt(format!("{id}_auto"))
             .selected_text(match axis.auto_range {
@@ -407,14 +426,17 @@ fn scale_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis>
             optional_number(ui, &mut axis.major_step, resolved.map(|r| r.step), speed);
             ui.end_row();
             ui.label("First Tick");
-            ui.add_enabled_ui(axis.scale == ScaleKind::Linear, |ui| {
-                optional_number(
-                    ui,
-                    &mut axis.first_tick,
-                    resolved.map(|r| r.major.first().copied().unwrap_or(r.min)),
-                    speed,
-                );
-            });
+            ui.add_enabled_ui(
+                matches!(axis.scale, ScaleKind::Linear | ScaleKind::CustomFormula | ScaleKind::Discrete),
+                |ui| {
+                    optional_number(
+                        ui,
+                        &mut axis.first_tick,
+                        resolved.map(|r| r.major.first().copied().unwrap_or(r.min)),
+                        speed,
+                    );
+                },
+            );
             ui.end_row();
         });
     });
@@ -595,8 +617,25 @@ fn title_tab(ui: &mut egui::Ui, axis: &mut Axis, id: &str) {
                 }
             });
             ui.end_row();
+            // T291: the title's rotation (Origin turns it about its middle) and how far it is moved.
             ui.label("Rotate (deg.)");
-            ui.add_enabled(false, DragValue::new(&mut 0.0));
+            ui.horizontal(|ui| {
+                let mut auto = axis.title_rotation_deg.is_none();
+                if ui.checkbox(&mut auto, "Default").on_hover_text("0 for an X title, 90 for a Y title").changed() {
+                    axis.title_rotation_deg = if auto { None } else { Some(0.0) };
+                }
+                if let Some(a) = &mut axis.title_rotation_deg {
+                    ui.add(DragValue::new(a).speed(1.0).range(-360.0..=360.0).suffix("°"));
+                }
+            });
+            ui.end_row();
+            ui.label("Offset (pt)");
+            ui.horizontal(|ui| {
+                ui.label("Move right");
+                ui.add(DragValue::new(&mut axis.title_offset_pt.0).speed(0.5).range(-500.0..=500.0));
+                ui.label("Move down");
+                ui.add(DragValue::new(&mut axis.title_offset_pt.1).speed(0.5).range(-500.0..=500.0));
+            });
             ui.end_row();
         });
         ui.weak("Markup: \\+(superscript)  \\-(subscript)  \\g(greek)  \\b(bold)  \\i(italic)");
@@ -695,15 +734,61 @@ fn line_and_ticks_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, id: &s
                 ui.label("Thickness");
                 ui.add(DragValue::new(&mut axis.line_width_pt).range(0.0..=10.0).speed(0.05).suffix(" pt"));
                 ui.end_row();
+                // T245: Origin's Arrow at Begin / Arrow at End.
+                ui.label("Arrow");
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut axis.arrow_begin, "Arrow at Begin");
+                    ui.checkbox(&mut axis.arrow_end, "Arrow at End");
+                });
+                ui.end_row();
                 ui.label("Axis Position");
                 let (normal, opposite) = if vertical { ("Left", "Right") } else { ("Bottom", "Top") };
-                egui::ComboBox::from_id_salt(format!("{id}_side"))
-                    .selected_text(if axis.side == AxisSide::Opposite { opposite } else { normal })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut axis.side, AxisSide::Normal, normal);
-                        ui.selectable_value(&mut axis.side, AxisSide::Opposite, opposite);
-                    });
+                const AT: &str = "At Position =";
+                let shown = if axis.at_position.is_some() {
+                    AT
+                } else if axis.side == AxisSide::Opposite {
+                    opposite
+                } else {
+                    normal
+                };
+                egui::ComboBox::from_id_salt(format!("{id}_side")).selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(shown == normal, normal).clicked() {
+                        (axis.side, axis.at_position) = (AxisSide::Normal, None);
+                    }
+                    if ui.selectable_label(shown == opposite, opposite).clicked() {
+                        (axis.side, axis.at_position) = (AxisSide::Opposite, None);
+                    }
+                    // T243: Origin's "At Position =": the line where the other axis has a value.
+                    if ui.selectable_label(shown == AT, AT).clicked() && axis.at_position.is_none() {
+                        (axis.side, axis.at_position) = (AxisSide::Normal, Some(0.0));
+                    }
+                });
                 ui.end_row();
+                if let Some(v) = &mut axis.at_position {
+                    ui.label(if vertical { "X =" } else { "Y =" });
+                    ui.add(DragValue::new(v).speed(0.1)).on_hover_text(
+                        "The axis stands where the other axis has this value; outside its range it stays on the nearer edge",
+                    );
+                    ui.end_row();
+                } else if vertical {
+                    // Origin's "% From Left" / "% From Right" axis position (graphing spec 21.3): the axis
+                    // line, ticks and labels stand outward from the frame by a share of its width.
+                    ui.label(if axis.side == AxisSide::Opposite { "% From Right" } else { "% From Left" });
+                    ui.add(DragValue::new(&mut axis.offset_pct).range(-100.0..=100.0).speed(0.5).suffix(" %"))
+                        .on_hover_text(
+                            "Outward from the frame, in percent of its width; negative moves the axis inside",
+                        );
+                    ui.end_row();
+                } else {
+                    // The same for a horizontal axis: "% From Bottom" / "% From Top", a share of the
+                    // frame's height (a Scatter Central X axis stands inside the frame, at -50).
+                    ui.label(if axis.side == AxisSide::Opposite { "% From Top" } else { "% From Bottom" });
+                    ui.add(DragValue::new(&mut axis.offset_pct).range(-100.0..=100.0).speed(0.5).suffix(" %"))
+                        .on_hover_text(
+                            "Outward from the frame, in percent of its height; negative moves the axis inside",
+                        );
+                    ui.end_row();
+                }
                 ui.label("Opposite side");
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut axis.show_opposite, "Line")
@@ -776,10 +861,19 @@ mod tests {
         src.scale = ScaleKind::Ln;
         src.title = Some("src".into());
         let mut dst = g.layers[0].y_axis.clone();
+        let formula = sheaf_core::scales::CustomScale { direct: "x*x".into(), inverse: "sqrt(x)".into() };
+        dst.scale = ScaleKind::CustomFormula;
+        dst.custom_scale = Some(formula.clone());
         dst.min = Some(3.0);
         dst.title = Some("dst".into());
+        dst.offset_pct = 2.0;
+        dst.opposite_offset_pct = Some(4.0);
+        dst.opposite_style.tick_label_formula = Some("x*10".into());
         copy_axis_look(&mut dst, &src);
         assert_eq!((dst.line_width_pt, dst.tick_color), (2.5, Some(Color::rgb(255, 0, 0))));
-        assert_eq!((dst.scale, dst.min, dst.title.as_deref()), (ScaleKind::Linear, Some(3.0), Some("dst")));
+        assert_eq!((dst.scale, dst.min, dst.title.as_deref()), (ScaleKind::CustomFormula, Some(3.0), Some("dst")));
+        assert_eq!(dst.custom_scale, Some(formula));
+        assert_eq!((dst.offset_pct, dst.opposite_offset_pct), (2.0, Some(4.0)));
+        assert_eq!(dst.opposite_style.tick_label_formula.as_deref(), Some("x*10"));
     }
 }

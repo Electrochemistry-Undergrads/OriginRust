@@ -92,6 +92,24 @@ Header and naming options in Sheaf (`AsciiOptions`; the window nodes are describ
 
 **Short names from a header line, measured in Origin (2026-11-13, `impasc ... options.Hdr.SNames:=n`, files `tools/origin-ref/import-inputs/shortn*.txt`).** The option of the Header Lines group is `SNames` (dialog label "Short Names", default `<none>`; `LNames` is the long-name line). For each cell: every character that is not a letter, digit or dot is dropped (`my_name_1` gives `myname1`, `Second Col` gives `SecondCol`, `3rd-col` gives `3rdcol`, `(paren)` gives `paren`); a first character that is a digit or a dot becomes `A` (`3rd-col` gives `Ardcol`, `9lives` `Alives`, `12x` `A2x`, `1.5` `A.5`, `.5x` `A5x`, `..a` `A.a`); the result is cut to **18 characters** (a 26-letter cell gives its first 18, so the limit is confirmed); an empty cell, a cell with nothing left and a name that another column has already (letters compared without regard to case: `Q1` then `q1`; after the cut too: a 19-letter cell whose first 18 letters repeat an earlier name) get the automatic name of their column (`F`, `G`, `O`, ...). A cell that equals the automatic name of another column (`B` in the 16th column) is accepted when no column has it. Typing a name in the Column Properties box or setting `wks.col1.name$` gives the same drops and the same cut to 18 (a longer name is cut without a message) but allows a first digit (`9abc` stays), and a name that another column of the sheet has is not taken: the name stays as it was.
 
+**Measured in Origin 2016 (T299, 2026-11-21; `re-workspace/scratch/import-header/`).** A tab file with
+three sub-header lines (`Potential (V)` ..., then two comment lines) through `impasc`:
+
+- With the defaults (auto sub-header), line 1 became the long name, line 2 the units and line 3 the
+  comment (the documented LongName 1, Unit 2, CommentFrom 3).
+- `options.Hdr.AutoSubHdr:=0 SubHdrLns:=3 LNames:=1 Units:=0 CommsFrom:=2 CommsTo:=3` put lines 2 and 3
+  into the comment **joined with a line break** (`first comment a` / `second comment a`), no units.
+- `options.Hdr.ByBottom`, `options.Hdr.OneLine` and `options.Hdr.NameUnitLine` are refused by Origin
+  2016's `impasc` (the command fails): counting the lines from the bottom and the one-line name+unit
+  splitter of the documentation are later versions' options.
+
+Sheaf (T299): the label lines detected above the data are a run of up to 15 lines (Origin's
+CommentTo 15; the detection looked at three before); the comments are the lines from the comments
+line to the last comments line, joined with line breaks (empty cells left out). `comments_to`
+(window "Last line of comments", CLI `--comments-to N`) sets the last line; by default it is the end of
+the detected label lines, or the comments line alone when that was given. The Excel import uses the
+same detection (its window keeps one comments line).
+
 Where the header text goes in the workbook:
 
 | Header concept | Destination |
@@ -156,6 +174,25 @@ Missing values:
 - The words "NaN", "NA", "--" and similar strings as numeric values are **[?]**. Safe rule: treat as missing in numeric columns.
 - A text cell in a column typed numeric, with NonNum=1, converts the column to the mixed text-and-numeric format.
 
+**Measured in Origin 2016 (T312, 2026-11-21; `re-workspace/scratch/import-nonnum/`).** `impasc` with
+`options.Miscellaneous.NonNum` on a tab file `x, y` / `1 10`, `2 20`, `3 oops`, `4 40`, `5 50`:
+
+- 1 (the default): every row; `oops` stays a text cell in a Text & Numeric column.
+- 0 (terminate) and 5: only the rows above the bad row (x 1, 2; y 10, 20); 5 does not skip the row.
+- 2 (new worksheet): the book gets sheet `data1` with rows 1, 2 and sheet `data1_` with rows 4, 5; the
+  bad row is left out.
+- 3 (new column): one sheet of four columns, x 1, 2 | y 10, 20 | 4, 5 | 40, 50; the new columns start at
+  row 1 and the bad row is left out.
+- `options.Miscellaneous.LeadingZeros` exists in 2016 (not measured further).
+
+Sheaf (T312, `AsciiOptions::non_numeric`, `NonNumeric`): Read as text (default), Stop (Origin's 0 and
+5), New sheet (2; sheets named after the first with `_` added per cut, `data1_`, `data1__`), New
+columns (3; short names continue C, D, ..., no labels). A column is numeric when its first non-empty,
+non-marker data cell is a number or a date; a bad row is a data row with a text cell (a marker does not
+count) in a numeric column. The header lines stay with the first part; a warning says how many rows
+were cut out. Window: Miscellaneous > "Text in a numeric column"; CLI `--non-numeric
+text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built.
+
 ### What Sheaf implements (crates/io/src/ascii.rs)
 
 Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rules 3 and 4 were not checked against a running Origin.
@@ -194,11 +231,22 @@ Files were small CSVs we wrote (US regional settings on the test machine). Origi
 
 Setting the column to Date (format 4, subformat 11) afterwards converts text that matches the system pattern: `11/11/2026 1:45:10 PM` became 2461355.5730324076 and `11/12/2026 1:05:00 AM` became 2461356.045138889. The ISO strings turned into missing values. `11-Nov-2026` converted to the wrong date (11 November read as 12 November, and 12-Nov as 12 December), so Origin's conversion of day-month-name strings is not something to copy. The `Dates.*` option names we guessed for `impasc` were rejected; Origin's import wizard has a per-column date format that we did not drive.
 
+**Two-digit years, measured in Origin 2016 (T315, 2026-11-21; `re-workspace/scratch/import-yy/`).**
+`impasc` on tab files of nine dates each, US regional settings:
+
+| Strings | What the default import gave |
+|---|---|
+| `1/2/21`, `3/4/29`, `5/6/30`, `12/31/99`, `1/1/00` (M/d/yy) | Date column (format 4), shown as `1/2/2021` (M/d/yyyy); 00 to 44 became 2000 to 2044, 45 to 99 became 1945 to 1999 (`1/2/44` is 2044, `1/2/45` is 1945; values 2459216 for 1/2/21, 2451544 for 1/1/00) |
+| `13/2/21` (d/M/yy), `13.02.21` (dd.MM.yy), `21-03-05` (yy-MM-dd), `05-Mar-21` (dd-MMM-yy) | text (format 7) |
+
+Whether the 44/45 window moves with the current year was not measured (one machine date).
+
 Decision for Sheaf: recognise more than Origin's automatic pass does, because the owner's instruments write ISO and day-month-name strings. The numbers stored are the ones Origin uses (see `workbook-model.md`).
 
 ### What Sheaf implements (crates/io/src/ascii.rs)
 
 - A column is a date column when every filled cell reads as a date, a time of day, or a date with time of one kind. Recognised: `yyyy-MM-dd` (also with `/` or `.`), a `T` or a space then a clock, `M/d/yyyy` and `d/M/yyyy` (also with `-`), `dd.MM.yyyy` (always day first), `11-Nov-2026`, `11 November 2026`, `13:45`, `13:45:10.250`, and 12-hour clocks with AM or PM. No-value markers (`n.d.`, `--`) and empty cells in the column become missing values.
+- Two-digit years (T315): every year-last form also takes a two-digit year, read with Origin's measured window (00 to 44 are the 2000s, 45 to 99 the 1900s): `1/2/21` and `13/2/21` (the day and month order rule below applies), and with two-digit day and month `13.02.21`, `05-03-21`, `05-Mar-21`. One-digit parts with dots or dashes (`1.2.21`, a version number) and year-first `yy-MM-dd` stay text. The column is shown with four-digit years (`1/2/2021`), as Origin shows it. Set Column Values, Fill and the text-to-date column conversion read the same forms (`sheaf_core::datetime::parse`).
 - Display format: the first date pattern seen and the most precise clock pattern in the column, so the text shown matches the file.
 - Day and month order: when only one order reads every cell (a day above 12 or a month above 12 somewhere), that order is used silently. When both fit, the option `date_order` decides (default month first, like Origin on a US setup) and the import warns that the dates are ambiguous. CLI: `--day-first`.
 - A column with any cell that is not a date, such as a stray word, stays text; the choice `DateImport::AsText` (CLI `--dates-as-text`, import dialog "Keep as text") keeps every date column as text.
@@ -262,13 +310,14 @@ Name derivation from file name (group `Names`):
 | FNameToUDL | write file name to a user parameter row named `SourceFile` | 0 | [W] |
 | FPathToComm | include path and extension in appended names | 0 | [W] |
 
-Sheaf's naming options (`rename_sheet`, `rename_book` in `AsciiOptions`, both default on like Origin's "Rename Sheet with (Partial) Filename" and "Rename Book with (Partial) Filename"; CLI `--no-rename-sheet`, `--no-rename-book`): off gives the sheet the name `Sheet1` (`Sheet<n>` for a new sheet or a later block; a replaced sheet keeps its own name) and the book an empty long name. **File name trimming, measured 2026-11-15** (Origin 2016, `impasc` on `abcdefgh.csv` with `AutoNames:=0`,
+Sheaf's naming options (`rename_sheet`, `rename_book` in `AsciiOptions`, both default on like Origin's "Rename Sheet with (Partial) Filename" and "Rename Book with (Partial) Filename"; CLI `--no-rename-sheet`, `--no-rename-book`): off gives the sheet the name `Sheet1` (`Sheet<n>` for a new sheet or a later block; a replaced sheet keeps its own name) and the book an empty long name. On, the book long name is the whole file name **with its extension**, as Origin (owner's decision 2026-11-15: an imported `data.csv` is titled `data.csv`; CH Instruments text and binary files too, `run1.txt`), and the sheet the name without it. `sheet_name_range` and `book_name_range` (`(from, to)`, default `(1, 0)`) cut them by Origin's Trim Filename rule below (`ascii::trim_file_name`, `ascii::parse_ascii_named`); the import window shows "Trim Filename From / To" under each tick. A graph made from an imported book whose title is its file name is titled without the extension (`Workbook::title_for_graph`), so graph titles and `<long name>` export file names stay `data` (Origin's graph titles here were not measured). The overlay legend of several files (CLI `plot` with several files) also uses the title without extension. Not yet offered: CLI flags for the ranges, so CLI import themes (`sheaf import --theme`) do not carry them.
+
+**File name trimming, measured 2026-11-15** (Origin 2016, `impasc` on `abcdefgh.csv` with `AutoNames:=0`,
 `FNameToSht:=1`, `FNameToBk:=1` and the same From/To for both; `re-workspace/scratch/fntrim`):
 
 - The sheet name is cut from the file name **without** its extension (`abcdefgh`, 8 characters); the book long name
   from the file name **with** it (`abcdefgh.csv`, 12 characters). With From 1, To 0 the long name is `abcdefgh.csv`
-  (Sheaf's long name has no extension today: a difference, left for a decision because it changes every imported
-  book's title).
+  (Sheaf copies this since 2026-11-15, owner's decision).
 - From and To are 1-based character positions, both included: (2, 5) gives `bcde` for both names; (3, 3) gives `c`.
 - A negative number counts from the end, `len + n`: To -4 gives the sheet `abcd` (8 - 4) and the long name
   `abcdefgh` (12 - 4, which drops `.csv`); From -6 gives the sheet `bcdefgh` (from 8 - 6 = 2) and the long name
@@ -280,7 +329,7 @@ Sheaf's naming options (`rename_sheet`, `rename_book` in `AsciiOptions`, both de
 - The book short name follows the sheet's text (the range applied to the name without extension), numbered when the
   name is taken (`abcdefgh1`, `abcdefgh2`).
 
-File name trimming (`Trim Filename From/To`; not offered yet, rules above), "Rename Long Name for Book only", "Include File Path when Renaming Book", "Auto Rename Using Filename" and the three "Append Filename to ... Comment" options are not offered.
+"Rename Long Name for Book only", "Include File Path when Renaming Book", "Auto Rename Using Filename" and the three "Append Filename to ... Comment" options are not offered.
 
 ### The impASC window, measured in Origin (2026-11-13)
 
@@ -297,6 +346,18 @@ Read with `tools/origin-ref/origin-dialog.ps1` from `impasc fname:=... -d;` (con
 **Apply the new range to plots.** Origin has no such option; what it does when the data of a sheet is replaced (`impasc` into the active sheet that holds the data of two graphs, measured through `get %C -b` and `-e`): a plot of all rows follows the new data (5 rows replaced by 12: the plot's range goes from 1..5 to 1..12), and a plot that was limited to a row range keeps its range (2..4 stayed 2..4). Sheaf now does the same: `PlaceOptions` has no range option any more; replacing the data keeps the identifiers of the columns by position so that graphs keep plotting them, a plot with `rows: None` shows all new rows and a plot with a row range keeps it (this replaces the earlier option that reset the ranges, default on).
 
 Sheaf's window follows this: OK and Cancel (the Apply button and `ImportOutcome::Apply` are gone); the mode list reads `Replace Existing Data`, `Start New Books`, `Start New Sheets`, `Start New Columns`, `Start New Rows` (`ImportMode::label`); the node that used to be called "Data Import Options" is `(Re)Naming Worksheet and Workbook` with `Rename Sheet with (Partial) Filename` and `Rename Book with (Partial) Filename`, both on; the short-name line is on the Header Lines node (`Line with the short names`, none by default).
+
+**Add Sparklines (T231, 2026-11-20, not measured beyond the list).** The Import Options node has Origin's
+`Add Sparklines` list with its three texts: `No`, `Yes`, `Yes(if less than 50 columns)`
+(`AsciiOptions::sparklines`, `AddSparklines`; saved in dialog themes; CLI `sheaf import --sparklines
+no|yes|auto`). Yes marks every imported column for a sparkline and turns the sheet's Sparklines row on
+(workbook-model T175); the third does so only for a sheet of fewer than 50 columns (49 columns get them,
+50 do not), per sheet when the blocks of a file become sheets. Imported into an existing sheet, the
+arriving columns keep the mark and the target sheet's row is turned on (Start New Columns marks only the
+new columns; Start New Rows marks the columns the rows went into). **Sheaf's default is `No`**, not
+Origin's `Yes(if less than 50 columns)`: the `.opj` writer does not keep sparklines yet, so a default
+import saved as `.opj` would always need a companion file. Auto column width (`nAutoSize`) and write
+protection (`DataWriteProtection`) are not implemented.
 
 Name limits apply after derivation (book short name max 13 chars of letters/digits; sheet name 64 per the limits page; see workbook-model.md). When a book is made from a file name with spaces, punctuation or length over the limit, the short name is auto-generated and the file name goes into the long name. **[I]**
 
@@ -388,7 +449,19 @@ file name; Origin adds the extension of the type (`.csv`, `.dat`, `.txt`) when t
   either way, `40000:12:00:00.00`), `parameter` and `sampinterv` (no visible effect on a plain sheet), `select`,
   `overwrite` (a second call on the same path appended), `addxcol`.
 
-Sheaf (`crates/io/src/export.rs`, `write_delimited`, Export window `dialogs/export_sheet.rs`) follows these. Known
+Sheaf (`crates/io/src/export.rs`, `write_delimited`, Export window `dialogs/export_sheet.rs`) follows these.
+**Selected cells only (T247, `select`; measured in Origin 2016 on 2026-11-21, T273: `worksheet -s 2 2 3 3`
+then `expASC type:=csv select:=1 [rowlabel:=1]`, `re-workspace/scratch/t273`).** The Export window's **Range** row has
+**Selected cells only**, enabled when the active sheet had a selection as the window opened (cells,
+whole rows, whole columns or the whole sheet). It writes the selected columns in sheet order and the
+selected rows (`write_selection`): the label rows are those of the selected columns, and with row
+labels each data line starts with its row number in the sheet (not 1, 2, ...). A selected row past
+the end of a column gives an empty field, as in a whole-sheet export. Measured: with long names LA,
+LB, LC and C's unit uC, the block B2:C3 gives `LB,LC` / `,uC` / `20,200` / `30,300`, and with row
+labels `Long Name,LB,LC` / `Units,,uC` / `2,20,200` / `3,30,300` (the sheet's row numbers); Sheaf
+writes the same bytes. Origin quirk not copied: for a whole selected column its Long Name line ends
+with one more empty field than the data lines. Origin's handling of a
+non-contiguous selection is not copied (Sheaf's selection is one block or a set of whole columns). Known
 differences: user-parameter rows are written in alphabetical order (Sheaf does not keep creation order); a text
 cell that is empty between values is written as `--`; numbers 15 digits long do not read back to the last bit.
 
@@ -572,7 +645,8 @@ All of this is **[S]** unless it says otherwise.
   the error, which the window shows under the row. Only a missing file starts an empty store. A damaged entry (no name, no settings,
   a bad or repeated name) is skipped and the others are kept.
 - **Two instances.** Changes take a lock file, read the file again, apply the change and write it atomically
-  (as the recent files, `recent-files.md`), so themes saved by another running instance are not lost.
+  (as the recent files, `recent-files.md`, including its wait and refusal rule), so themes saved by another
+  running instance are not lost.
   The `<last used>` of the instance that confirms last wins.
 - **Command line** (`crates/ops/src/themes.rs`, flags in `ReadOptions`, so every command that reads a data file
   has them: `import`, `info`, `plot`, `export`, `fit` and `analyze ...`; the MCP server does not
@@ -647,8 +721,8 @@ description", section 10).
   filled with the defaults, so that the list and the controls agree.
 - **Errors.** A write that fails, a theme that cannot be read (an enum value of a newer version) or one that
   another instance deleted is reported in red under the row; the controls do not change.
-- **Not done.** Rename, and an Import Filters Manager (Origin's `.oif`, section 17.1). Moving a theme between
-  the text and the Excel stores is not offered.
+- The Filter Manager below lists the saved themes and offers Delete. Theme rename and moving themes
+  between importers remain open.
 
 Tests: `crates/app/src/app/ui_tests/import_themes.rs`.
 
@@ -666,3 +740,28 @@ Measure on Windows with `tools/origin-ref` (screenshots of the theme drop-down a
 5. How the Import Wizard's Import Filter list relates to the Dialog Theme of impASC (the same files or not).
 6. Whether OK records `<last used>` only when the import succeeds.
 7. Whether the theme name box accepts a typed new name directly (Save As without a prompt).
+
+## Import Filters Manager (T106, measured 2026-11-16, Origin 2016)
+
+Tools > Import Filters Manager... opens Origin's **Filter Manager** (screenshot `re-workspace/scratch/t106`,
+local only): a table of the import filters with the columns Filter, Folder (System), Supported (a tick),
+File Extensions and Drag&Drop Exclusion (ASCII `*.txt;*.dat;*.asc`, CDF, CSV `*.CSV`, DiademDAT, DSC, DT,
+EarthProbe, EDF, Excel `*.xls;*.xlsx;*.xlsm`, Famos, HDF5, HEKA, Igorpro, Image, ISF, JCAMP, JNB, ...) and
+the buttons Customize Menu..., Edit, Apply and Cancel.
+
+Sheaf's Filter Manager (`dialogs/filter_manager.rs`) lists ASCII, CSV, CH Instruments, Excel and
+Origin project file types, with each import window's saved dialog themes and Delete below.
+
+**Drag & Drop** starts enabled for all four import filters. **Drag & Drop Exclusion** accepts file
+names and `*` and `?` patterns, separated by semicolons and matched against the file name without
+regard to case. Apply saves the preferences to the Sheaf profile and takes effect for the next drop.
+Cancel discards edits made since the last Apply. A mixed drop continues with the accepted files and
+reports each skipped file in the Messages Log.
+
+Sheaf uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first
+256 KiB takes precedence over ASCII. Excel uses its usual extension and file signature check.
+Project and window files, other formats, explicit imports and Re-Import follow their usual routes.
+Customize Menu and editing the filters remain open.
+
+The drag-and-drop checkbox and exclusions follow the archived 2016 window and
+[OriginLab's Import Filter Manager documentation](https://docs.originlab.com/origin-help/intro-importfilter-manager/).

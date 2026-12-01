@@ -10,37 +10,93 @@ use sheaf_core::graph::{LegendPosition, PlotKind, ScaleKind, ScaleLink, Stack};
 use sheaf_plot::scene::ObjectKind;
 
 mod autosave;
+mod axis_center;
+mod axis_scale_format;
+mod axis_style_format;
+mod cell_format;
 mod cell_notes;
+mod color_scale;
+mod comparison_plot;
 mod cond_format;
+mod custom_color_wells;
+mod data_range_row_statistics;
+mod data_range_statistics;
+mod duplicate_entries;
 mod excel;
+mod export_themes;
 mod fill_inclusive;
 mod fill_sidelines;
+mod fit_datasets;
+mod format_bar_rest;
+mod format_clip;
+mod format_clip_persistence;
 mod frozen_panes;
+mod graph_classic_colors;
 mod graph_data_tools;
+mod graph_font_rgb;
+mod graph_scale;
+mod graph_zoom;
+mod grouped_indexed;
 mod hexbin;
 mod import_themes;
 mod label_frames;
 mod label_whiteout;
+mod layer_visibility;
+mod layers;
+mod layout_page;
 mod legend_position;
 mod live;
 mod lollipop;
+mod matrix_window;
+mod multi_y;
+mod multipeak;
+mod new_graph;
+mod notes_window;
+mod obj_align;
+mod object_classic_colors;
+mod object_rgb;
 mod offset_multipliers;
 mod parallel;
 mod recent;
+mod recent_lists;
 mod rug;
+mod save_window;
 mod set_multiple;
+mod shape_clipboard;
 mod shape_ordering;
+mod shape_resize;
 mod simulate;
 mod skip_points;
+mod slope;
 mod sort_x;
+mod straight_line;
 mod sunburst;
 mod surface_fit;
 mod switcher;
 mod symbol_line_gaps;
 mod symbol_line_order;
+mod text_editor;
+mod text_editor_classic;
+mod text_editor_colors;
+mod text_editor_family;
+mod text_editor_pairs;
+mod text_editor_rgb;
+mod text_editor_wells;
+mod text_format_toolbar;
+mod title_editors;
 mod toolbar_print;
 mod treemap;
+mod view_active_layer_only;
+mod view_modes;
 mod violin;
+mod wks_image_formats;
+mod worksheet_classic_colors;
+mod worksheet_color_wells;
+mod worksheet_controls;
+mod worksheet_custom_colors;
+mod worksheet_fonts;
+mod worksheet_format_toolbar;
+mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.
 fn data_file(tag: &str) -> PathBuf {
@@ -201,11 +257,11 @@ fn a_data_file_given_at_start_is_imported_and_plotted() {
     assert_eq!(graph.layers[0].plots.len(), 2, "both Y columns are plotted");
     assert!(h.state().doc.dirty);
     // Both windows are listed in the project explorer ...
-    assert_eq!(h.query_all_by_label("Book1 - sample").count(), 1);
+    assert_eq!(h.query_all_by_label("Book1 - sample.csv").count(), 1);
     assert_eq!(h.query_all_by_label("Graph1 - sample").count(), 1);
     // ... and are open as child windows of the workspace, each with its own title bar.
     assert_eq!(h.state().workspace.shown().len(), 2);
-    assert!(h.query_by_label("Title Book1 - sample").is_some());
+    assert!(h.query_by_label("Title Book1 - sample.csv").is_some());
     assert!(h.query_by_label("Title Graph1 - sample").is_some());
 }
 
@@ -252,7 +308,7 @@ fn undo_and_redo_are_reachable_with_the_mouse_when_no_window_is_open() {
 #[test]
 fn selecting_a_column_header_and_plotting_it_makes_a_graph_of_that_column() {
     let mut h = start(vec![data_file("plot")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let book = project(&h).workbooks().next().unwrap().id;
     let c = project(&h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().id;
@@ -268,7 +324,7 @@ fn selecting_a_column_header_and_plotting_it_makes_a_graph_of_that_column() {
 #[test]
 fn double_click_edits_a_cell_and_enter_stores_the_value() {
     let mut h = start(vec![data_file("edit")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let cell = grid_text(&h, "4.5");
     cell.click();
     cell.click();
@@ -286,7 +342,7 @@ fn double_click_edits_a_cell_and_enter_stores_the_value() {
 #[test]
 fn enter_then_clicking_elsewhere_leaves_the_next_cell_alone() {
     let mut h = start(vec![data_file("enter")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let cell = grid_text(&h, "4.5");
     cell.click();
     cell.click();
@@ -297,7 +353,7 @@ fn enter_then_clicking_elsewhere_leaves_the_next_cell_alone() {
     assert!(book_ui(&h).editing.is_none());
     assert_eq!(book_ui(&h).sel, Sel::Cells { anchor: (1, 2), end: (1, 2) });
     // Click somewhere else to leave the editor.
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     h.key_press(egui::Key::Tab);
     settle(&mut h);
     assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
@@ -319,7 +375,7 @@ fn editing_a_cell_starts_from_the_full_precision_value_and_unchanged_text_stores
     )
     .unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let shown = project(&h).workbooks().next().unwrap().sheet().column_by_name("B").unwrap().shown_text(0);
     assert_ne!(shown, "0.1234567891234", "the grid shows a rounded value");
     let cell = grid_text(&h, &shown);
@@ -343,7 +399,7 @@ fn editing_a_cell_starts_from_the_full_precision_value_and_unchanged_text_stores
 #[test]
 fn the_column_menu_changes_the_designation() {
     let mut h = start(vec![data_file("designation")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     menu_path(&mut h, &["Set As", "Y Error"]);
     let book = project(&h).workbooks().next().unwrap();
@@ -361,7 +417,7 @@ fn choose_recalc(h: &mut Harness<'static, SheafApp>, from: &str, to: &str) {
 #[test]
 fn set_column_values_fills_the_column_from_a_formula() {
     let mut h = start(vec![data_file("formula")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     h.event(egui::Event::Text("col(B)*2 + i".to_string()));
@@ -384,9 +440,39 @@ fn set_column_values_fills_the_column_from_a_formula() {
 }
 
 #[test]
+fn choosing_a_column_or_a_cell_while_setting_values_inserts_its_reference() {
+    // T423: with Set Column Values open, a click on B's header inserts col(B); a click on one of its cells col(B)[2].
+    let mut h = start(vec![data_file("pick")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    right_click_text(&mut h, "C(Y1)");
+    click_containing(&mut h, "Set Column Values...");
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let b = sheet.column_by_name("B").unwrap().id;
+    // What a click on B's header and then on B's second cell leave selected.
+    {
+        let ui = h.state_mut().books.get_mut(&book).unwrap();
+        (ui.sel, ui.selected) = (Sel::Columns, vec![b]);
+    }
+    settle(&mut h);
+    assert_eq!(h.state().set_values.as_ref().unwrap().formula(), "col(B)");
+    h.event(egui::Event::Text(" + ".to_string()));
+    settle(&mut h);
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (1, 1), (1, 1));
+    settle(&mut h);
+    assert_eq!(h.state().set_values.as_ref().unwrap().formula(), "col(B) + col(B)[2]");
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (0, 0), (1, 2));
+    settle(&mut h);
+    assert_eq!(h.state().set_values.as_ref().unwrap().formula(), "col(B) + col(B)[2]", "two columns: nothing");
+    click(&mut h, "OK");
+    assert_eq!(column(&h, "C"), [7.0, 9.0, 11.0, 13.0], "B + B[2] = B + 4.5");
+}
+
+#[test]
 fn an_auto_column_follows_an_edited_source_cell_and_a_manual_one_waits_to_be_recalculated() {
     let mut h = start(vec![data_file("recalc")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // C = col(B)*2, set to recalculate automatically.
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
@@ -453,6 +539,29 @@ fn graph_settings_change_the_axis_live_and_undo_as_one_step() {
     assert_eq!(scale(&h), ScaleKind::Linear, "one undo reverts everything the window did");
     assert!(!project(&h).graphs().next().unwrap().layers[0].y_axis.opposite_ticks);
     assert_eq!(h.state().doc.undo_label(), Some("Import data"));
+}
+
+#[test]
+fn the_axis_position_can_be_at_a_value_of_the_other_axis() {
+    // T243: Line and Ticks > Axis Position "At Position =".
+    let mut h = start(vec![data_file("axis-at")]);
+    show_window(&mut h, "Graph1 - sample");
+    menu_path(&mut h, &["Format", "Axes", "Y Axis..."]);
+    click(&mut h, "Line and Ticks");
+    let axis = |h: &Harness<'static, SheafApp>| project(h).graphs().next().unwrap().layers[0].y_axis.clone();
+    h.get_by_value("Left").click();
+    settle(&mut h);
+    click(&mut h, "At Position =");
+    assert_eq!(axis(&h).at_position, Some(0.0));
+    assert!(h.query_by_label("X =").is_some(), "the value of the other axis is asked for");
+    h.get_by_value("At Position =").click();
+    settle(&mut h);
+    // "Right" also names other controls of the window: the popup's entry is the last one.
+    h.query_all_by_label("Right").last().expect("the Right entry").click();
+    settle(&mut h);
+    assert_eq!((axis(&h).at_position, axis(&h).side), (None, sheaf_core::graph::AxisSide::Opposite));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert_eq!((axis(&h).at_position, axis(&h).side), (None, sheaf_core::graph::AxisSide::Normal));
 }
 
 fn open_props(h: &mut Harness<'static, SheafApp>, layer: usize, tab: PropsTab, plot: Option<usize>) {
@@ -607,8 +716,8 @@ fn the_link_axes_scales_tab_links_and_unlinks_a_layer_as_origin() {
     h.state_mut().doc.apply("Double Y", |p| {
         p.add_right_y_layer(g, 0).unwrap();
     });
-    let before = graph(&h).layers[1].link.unwrap();
-    assert_eq!((before.x, before.y), (ScaleLink::Straight, ScaleLink::None));
+    let before = graph(&h).layers[1].link.as_ref().unwrap();
+    assert_eq!((&before.x, &before.y), (&ScaleLink::Straight, &ScaleLink::None));
     open_props(&mut h, 0, PropsTab::Plots, None);
     click(&mut h, "Layer 1");
     assert!(!has_label(&h, "Link Axes Scales"), "the first layer has nothing to link to");
@@ -620,7 +729,7 @@ fn the_link_axes_scales_tab_links_and_unlinks_a_layer_as_origin() {
     h.query_all_by_label("Straight (1 to 1)").nth(1).expect("the Y side").click();
     settle(&mut h);
     click(&mut h, "Apply");
-    assert_eq!(graph(&h).layers[1].link.unwrap().y, ScaleLink::Straight);
+    assert_eq!(graph(&h).layers[1].link.as_ref().unwrap().y, ScaleLink::Straight);
     // Link to None: unlinked, at the same place on the page.
     let on_page = graph(&h).layers[1].frame.within(graph(&h).layers[0].frame);
     h.get_by_value("Layer1").click();
@@ -645,7 +754,7 @@ fn the_stack_tab_has_origins_offset_choices_and_auto_gap() {
     {
         assert!(has_label(&h, label), "{label}");
     }
-    assert!(is_disabled(&h, "Cumulative") && is_disabled(&h, "Show Connect Line on Stacked Column/Bar"));
+    assert!(!is_disabled(&h, "Cumulative") && is_disabled(&h, "Show Connect Line on Stacked Column/Bar"));
     h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Auto")).click();
     settle(&mut h);
     click(&mut h, "OK");
@@ -753,7 +862,7 @@ fn a_dropped_data_file_goes_through_the_import_window() {
 fn deleting_a_workbook_removes_its_plots_and_can_be_undone() {
     let mut h = start(vec![data_file("delete")]);
     // The context menu of the workbook in the project explorer.
-    right_click(&mut h, "Book1 - sample");
+    right_click(&mut h, "Book1 - sample.csv");
     click(&mut h, "Delete");
     assert_eq!(project(&h).workbooks().count(), 0);
     assert_eq!(project(&h).graphs().next().unwrap().layers[0].plots.len(), 0);
@@ -908,6 +1017,10 @@ fn the_fit_window_offers_direct_weighting_and_the_scale_errors_switch() {
     click(&mut h, "Advanced");
     click(&mut h, "Scale Error with sqrt(Reduced Chi-Sqr)");
     assert!(!request(&h).scale_errors, "the box was ticked and is now off");
+    assert!(!request(&h).covariance_matrix && !request(&h).correlation_matrix, "off as in Origin");
+    click(&mut h, "Covariance Matrix");
+    click(&mut h, "Correlation Matrix");
+    assert!(request(&h).covariance_matrix && request(&h).correlation_matrix);
     // The weight column w is chosen and the fit runs with the weights from it.
     let w = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("w").unwrap().id;
     h.state_mut().fit.as_mut().unwrap().weight_column_for_test(w);
@@ -916,6 +1029,33 @@ fn the_fit_window_offers_direct_weighting_and_the_scale_errors_switch() {
     assert!(h.state().fit.is_none(), "Done closes the window");
     let b = project(&h).workbooks().next().unwrap();
     assert!(b.sheets.iter().any(|s| s.name == "FitLinear1"), "the fit was written");
+}
+
+/// Fit with Mark EC50 on the Graph (T398): a DoseResp fit's new graph gets the EC50 crosshair, in one undo step.
+#[test]
+fn the_fit_window_marks_the_ec50_of_a_dose_response_fit() {
+    let mut text = String::from("logdose,response\n");
+    for i in 0..21 {
+        let x = -3.0 + 0.2 * f64::from(i);
+        let y = 5.0 + 90.0 / (1.0 + 10f64.powf((-1.0 - x) * 1.2)) + 0.3 * (f64::from(i) * 1.7).sin();
+        text.push_str(&format!("{x},{y}\n"));
+    }
+    let mut h = start(vec![csv_file("ec50", "dr", &text)]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("DoseResp");
+    h.state_mut().fit.as_mut().unwrap().mark_ec50_for_test(true);
+    settle(&mut h);
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none(), "{:?}", h.state().status);
+    // The curve goes on the graph that already shows the data; the marks go with it.
+    let g =
+        project(&h).graphs().find(|g| g.layers.iter().any(|l| !l.straight_lines.is_empty())).expect("a marked graph");
+    let lines = &g.layers.iter().find(|l| !l.straight_lines.is_empty()).unwrap().straight_lines;
+    assert_eq!(lines.len(), 2, "the vertical and the horizontal mark");
+    assert!((lines[0].value + 1.0).abs() < 0.05 && (lines[1].value - 50.0).abs() < 1.0, "{lines:?}");
 }
 
 #[test]
@@ -1322,6 +1462,12 @@ fn file_export_graphs_opens_the_export_window_and_close_closes_it() {
     menu_path(&mut h, &["File", "Export Graphs..."]);
     assert!(h.state().export.is_some(), "the export window is open");
     assert!(h.query_by_label("Apply").is_some());
+    // T251: the preview's Image and Graph tabs.
+    let tab = |h: &Harness<'static, SheafApp>| h.state().export.as_ref().unwrap().preview_tab;
+    assert_eq!(tab(&h), crate::dialogs::export::PreviewTab::Image);
+    h.get_by_label("Export Graphs").get_by_label("Graph").click();
+    settle(&mut h);
+    assert_eq!(tab(&h), crate::dialogs::export::PreviewTab::Graph);
     click(&mut h, "Cancel");
     assert!(h.state().export.is_none());
 }
@@ -1368,7 +1514,7 @@ fn print_preview_of_a_workbook_pages_through_the_sheet() {
     }
     std::fs::write(&path, text).unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - long");
+    show_window(&mut h, "Book1 - long.csv");
     menu_path(&mut h, &["File", "Print Preview"]);
     assert!(h.state().print_preview.is_some(), "Print Preview is open for the workbook");
     // Letter portrait, 1 inch margins: 49 body rows per page, so 120 rows are 3 pages.
@@ -1615,7 +1761,7 @@ fn export_graphs_tiff_palette_and_compression_choices_write_indexed_files() {
 #[test]
 fn integrate_ranges_runs_from_the_analysis_menu_with_two_ranges() {
     let mut h = start(vec![data_file("ranges")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Integrate Ranges..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "Add range");
@@ -1635,7 +1781,7 @@ fn integrate_ranges_runs_from_the_analysis_menu_with_two_ranges() {
 fn subtract_reference_data_runs_from_the_analysis_menu_in_one_undo_step() {
     let mut h = start(vec![data_file("subref-a"), data_file("subref-b")]);
     assert_eq!(project(&h).workbooks().count(), 2);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Reference Data..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1659,7 +1805,7 @@ fn subtract_reference_data_runs_from_the_analysis_menu_in_one_undo_step() {
 #[test]
 fn simple_math_with_a_constant_adds_a_column_for_each_y_column() {
     let mut h = start(vec![data_file("math")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Simple Curve Math..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     // With no other column to use as reference the operand is the constant, 1 for a start.
@@ -1674,7 +1820,7 @@ fn simple_math_with_a_constant_adds_a_column_for_each_y_column() {
 #[test]
 fn simple_column_math_adds_ten_into_the_input_columns_as_origin() {
     let mut h = start(vec![data_file("colmath")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let before: Vec<Vec<f64>> =
         project(&h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.numeric().unwrap().to_vec()).collect();
     menu_path(&mut h, &["Analysis", "Mathematics", "Simple Column Math..."]);
@@ -1694,10 +1840,61 @@ fn simple_column_math_adds_ten_into_the_input_columns_as_origin() {
 }
 
 #[test]
+fn deconvolution_and_stft_open_from_signal_processing_and_write_a_new_sheet() {
+    let mut h = start(vec![data_file("deconv")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Deconvolution..."]);
+    assert!(h.state().analysis.is_some(), "the Deconvolution window is open");
+    // The response is the first Y column. Origin's defaults (T292): Linear keeps N - m + 1 values (one,
+    // the signals being as long as the response) and Normalize scales by the response's norm.
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("Deconvolution")).expect("a result sheet");
+    assert_eq!(sheet.columns.len(), 4, "X and Y for each of the two inputs");
+    let impulse = sheet.columns[1].numeric().unwrap();
+    let norm = (2.5f64 * 2.5 + 4.5 * 4.5 + 6.5 * 6.5 + 8.5 * 8.5).sqrt();
+    assert!(impulse.len() == 1 && (impulse[0] - norm).abs() < 1e-9, "{impulse:?}");
+
+    // STFT's default window has 256 points and overlap 128 (Origin's): 600 samples give segments at 0, 128
+    // and 256, each with 129 frequencies.
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-stft-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("long.csv");
+    let text: String = (0..600)
+        .map(|i| {
+            format!(
+                "{i},{}
+",
+                (0.4 * f64::from(i)).sin()
+            )
+        })
+        .collect();
+    std::fs::write(
+        &path,
+        format!(
+            "t,y
+{text}"
+        ),
+    )
+    .unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - long.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "STFT..."]);
+    assert!(h.state().analysis.is_some(), "the STFT window is open");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("STFT")).expect("a result sheet");
+    assert_eq!(sheet.columns.len(), 4, "frequency and three segments");
+    assert_eq!(sheet.columns[0].numeric().unwrap().len(), 129);
+    assert_eq!(h.state().doc.undo_label(), Some("STFT"));
+}
+
+#[test]
 fn convolution_and_correlation_open_from_signal_processing_and_write_a_new_sheet() {
     for (item, prefix, rows) in [("Convolution...", "Convolution", 7), ("Correlation...", "Correlation", 7)] {
         let mut h = start(vec![data_file("signal")]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         menu_path(&mut h, &["Analysis", "Signal Processing", item]);
         assert!(h.state().analysis.is_some(), "the {item} window is open");
         // The first Y column is the second signal (an input may be used: autocorrelation).
@@ -1712,7 +1909,7 @@ fn convolution_and_correlation_open_from_signal_processing_and_write_a_new_sheet
 #[test]
 fn fft_opens_from_signal_processing_and_writes_a_spectrum_sheet() {
     let mut h = start(vec![data_file("fft")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1726,7 +1923,7 @@ fn fft_opens_from_signal_processing_and_writes_a_spectrum_sheet() {
 #[test]
 fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_part() {
     let mut h = start(vec![data_file("ifft")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1740,7 +1937,7 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
 #[test]
 fn decimation_opens_from_signal_processing_and_writes_the_kept_points_to_a_new_sheet() {
     let mut h = start(vec![data_file("decimate")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "Decimation..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1752,10 +1949,74 @@ fn decimation_opens_from_signal_processing_and_writes_the_kept_points_to_a_new_s
     assert_eq!(h.state().doc.undo_label(), Some("Decimation"));
 }
 
+/// Opens Analysis > Signal Processing > Wavelet > `item` on a fresh sample sheet (4 rows) and presses OK.
+fn run_wavelet_item(item: &str) -> Harness<'static, SheafApp> {
+    let mut h = start(vec![data_file(&format!("wavelet-{}", item.trim_end_matches('.')))]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", item]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{item} ran and closed its window");
+    h
+}
+
+#[test]
+fn wavelet_decompose_and_reconstruct_open_from_signal_processing_and_write_their_sheets() {
+    let h = run_wavelet_item("Decompose...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("DWT")).expect("a result sheet");
+    let names: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["DWT_CA1", "DWT_CD1", "DWT_CA2", "DWT_CD2"],
+        "two coefficient columns for each of the two inputs"
+    );
+    assert_eq!(sheet.columns[0].numeric().unwrap().len(), 2, "four rows give two coefficients");
+    assert_eq!(sheet.columns[0].comments, "Approx Coeff of Haar dwt on B");
+    assert_eq!(h.state().doc.undo_label(), Some("Wavelet decomposition"));
+
+    // The first column of the sample sheet, t = 1..4, is the "detail" of the reconstruction of B.
+    let h = run_wavelet_item("Reconstruction...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("IDWT")).expect("a result sheet");
+    assert_eq!(sheet.columns[0].long_name, "IDWT_Result1");
+    assert_eq!(sheet.columns[0].numeric().unwrap().len(), 8, "four coefficients give eight points");
+    assert_eq!(h.state().doc.undo_label(), Some("Wavelet reconstruction"));
+}
+
+#[test]
+fn wavelet_denoise_and_smooth_open_from_signal_processing_and_write_their_sheets() {
+    let h = run_wavelet_item("Denoise...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("WTDenoise")).expect("a result sheet");
+    assert_eq!(sheet.columns[1].long_name, "Denoised Y1");
+    assert_eq!(sheet.columns[1].comments, "1 level(s) 50% threshold Haar denoise of B");
+    assert_eq!(sheet.columns[1].numeric().unwrap().len(), 4);
+    assert_eq!(h.state().doc.undo_label(), Some("Wavelet denoising"));
+
+    let h = run_wavelet_item("Smooth...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("WTSmooth")).expect("a result sheet");
+    assert_eq!(sheet.columns[1].long_name, "WT Smooth Y1");
+    assert_eq!(h.state().doc.undo_label(), Some("Wavelet smoothing"));
+}
+
+#[test]
+fn continuous_wavelet_opens_from_signal_processing_and_writes_its_coefficient_sheet() {
+    // The first Y column of the sample sheet (2.5, 4.5, 6.5, 8.5; scales 2, 4, 6, 8) serves as the scales.
+    let h = run_wavelet_item("Continuous Wavelet...");
+    let b = project(&h).workbooks().next().unwrap();
+    let sheet = b.sheets.iter().find(|s| s.name == "CWTResults1").expect("Origin's result sheet");
+    assert_eq!(sheet.columns.len(), 8, "four scales for each of the two inputs");
+    assert!(sheet.columns.iter().all(|c| c.numeric().unwrap().len() == 4));
+    assert!(sheet.columns[0].comments.starts_with("cwt of "), "{}", sheet.columns[0].comments);
+    assert_eq!(h.state().doc.undo_label(), Some("Continuous wavelet transform"));
+}
+
 #[test]
 fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
     let mut h = start(vec![data_file("fftfilter")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT Filters..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1763,6 +2024,49 @@ fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
     let added = b.sheet().columns.iter().filter(|c| c.comments.starts_with("FFT low pass filter of")).count();
     assert_eq!(added, 2);
     assert_eq!(h.state().doc.undo_label(), Some("FFT filter"));
+}
+
+/// A sheet of 60 rows (X 0..59, two signals), enough for the default FIR order.
+fn long_data_file(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sample.csv");
+    let mut text = String::from("t,up,down\n");
+    for i in 0..60 {
+        let t = f64::from(i);
+        text += &format!("{t},{},{}\n", (t * 0.05).sin() + 2.0, (t * 2.0).sin());
+    }
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn iir_filter_opens_from_signal_processing_and_adds_a_column_per_input() {
+    let mut h = start(vec![data_file("iirfilter")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "IIR Filter..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let added =
+        b.sheet().columns.iter().filter(|c| c.comments.starts_with("Butterworth low pass IIR filter of")).count();
+    assert_eq!(added, 2);
+    assert_eq!(h.state().doc.undo_label(), Some("IIR filter"));
+}
+
+#[test]
+fn fir_filter_opens_from_signal_processing_and_adds_a_column_per_input() {
+    let mut h = start(vec![long_data_file("firfilter")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FIR Filter..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let added =
+        b.sheet().columns.iter().filter(|c| c.comments.starts_with("Hamming window low pass FIR filter of")).count();
+    assert_eq!(added, 2);
+    assert_eq!(h.state().doc.undo_label(), Some("FIR filter"));
 }
 
 #[test]
@@ -1787,7 +2091,7 @@ fn envelope_opens_from_signal_processing_and_puts_its_curves_in_a_new_sheet() {
     }
     std::fs::write(&path, text).unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "Envelope..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1801,7 +2105,7 @@ fn envelope_opens_from_signal_processing_and_puts_its_curves_in_a_new_sheet() {
 #[test]
 fn coherence_opens_from_signal_processing_and_writes_a_new_sheet() {
     let mut h = start(vec![data_file("coherence")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "Coherence..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1816,22 +2120,25 @@ fn coherence_opens_from_signal_processing_and_writes_a_new_sheet() {
 #[test]
 fn trace_interpolation_opens_from_mathematics_and_writes_a_sheet_with_its_own_x() {
     let mut h = start(vec![data_file("traceinterp")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Trace Interpolation..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
+    // T326: as Origin's interp1trace, an X and a Y column for each input at the end of the input sheet.
     let b = project(&h).workbooks().next().unwrap();
-    let sheet = b.sheets.iter().find(|s| s.name.starts_with("TraceInterp")).expect("a result sheet");
-    assert_eq!(sheet.columns.len(), 4, "an X and a Y column for each of the two inputs");
-    assert_eq!(sheet.columns[0].numeric().unwrap().len(), 100, "Origin's default number of points");
-    assert!(sheet.columns[1].comments.starts_with("linear trace interpolation of"));
+    let added: Vec<&sheaf_core::Column> =
+        b.sheets[0].columns.iter().filter(|c| c.long_name.starts_with("Interpolated")).collect();
+    assert_eq!(added.len(), 4, "an X and a Y column for each of the two inputs");
+    assert_eq!(added[0].long_name, "InterpolatedX1");
+    assert_eq!(added[0].numeric().unwrap().len(), 100, "Origin's default number of points");
+    assert!(added[1].comments.starts_with("Linear trace interp of"));
     assert_eq!(h.state().doc.undo_label(), Some("Trace interpolation"));
 }
 
 #[test]
 fn hilbert_transform_opens_from_signal_processing_and_adds_a_column_per_input() {
     let mut h = start(vec![data_file("hilbert")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "Hilbert Transform..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1844,7 +2151,7 @@ fn hilbert_transform_opens_from_signal_processing_and_adds_a_column_per_input() 
 #[test]
 fn level_crossing_opens_from_mathematics_and_lists_the_crossings() {
     let mut h = start(vec![data_file("levelx")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Level Crossing..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -1861,7 +2168,7 @@ fn level_crossing_opens_from_mathematics_and_lists_the_crossings() {
 fn level_crossing_matches_origins_numbers_and_optional_outputs() {
     let data = csv_file("levelcross", "wave", "x,y\n0,0\n1,2\n2,4\n3,1\n4,-1\n5,-2\n6,1\n7,1\n8,3\n9,0.5\n10,2\n");
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - wave");
+    show_window(&mut h, "Book1 - wave.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Level Crossing..."]);
     h.state_mut().analysis.as_mut().unwrap().set_crossing_level(1.5);
     click(&mut h, "Also output directions, X indices and Y crossing values");
@@ -1920,7 +2227,7 @@ fn column_properties_switch_a_date_time_column_to_a_date_only_format() {
     h.input_mut().dropped_files.push(egui::DroppedFile { path: Some(date_file("dates-props")), ..Default::default() });
     settle(&mut h);
     click(&mut h, "OK");
-    show_window(&mut h, "Book1 - icp");
+    show_window(&mut h, "Book1 - icp.csv");
     // The long menu of a column head needs a tall window to show all its items.
     h.set_size(egui::vec2(1280.0, 1400.0));
     settle(&mut h);
@@ -1941,7 +2248,7 @@ fn column_properties_switch_a_date_time_column_to_a_date_only_format() {
 #[test]
 fn the_import_window_appends_columns_to_the_active_sheet_and_reads_thousands_separators() {
     let mut h = start(vec![data_file("modes")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // A second file, tab separated, with thousands separators in the first column.
     let more = data_file("modes").with_file_name("more.txt");
     std::fs::write(&more, "w\tz\n1,000.5\t1\n2,000.5\t2\n3,000.5\t3\n4,000.5\t4\n").unwrap();
@@ -2022,7 +2329,7 @@ fn analyze_peaks_runs_from_the_analysis_menu_and_undoes_in_one_step() {
     }
     std::fs::write(&path, text).unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - peaks");
+    show_window(&mut h, "Book1 - peaks.csv");
     menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
     assert!(h.state().analysis.is_some(), "the Peak Analyzer window is open");
     // Origin's wizard: the pages of the goal Integrate Peaks, Prev and Next.
@@ -2052,6 +2359,51 @@ fn analyze_peaks_runs_from_the_analysis_menu_and_undoes_in_one_step() {
     assert_eq!((b.sheets.len(), b.sheets[0].columns.len()), (1, 2));
 }
 
+/// The Peak Analyzer's User Defined anchors picked on the graph (T351): the Data Reader of the input's graph adds
+/// anchors on Enter, Stop Picking turns it off, and OK uses the line through the picked anchors as the baseline.
+#[test]
+fn peak_analyzer_anchors_are_picked_on_the_graph() {
+    let mut text = String::from("t,i\n");
+    for k in 0..200 {
+        let x = f64::from(k) * 0.1;
+        text.push_str(&format!("{x},{}\n", 0.5 + 0.05 * x + 2.0 * (-(x - 10.0).powi(2) / (2.0 * 0.6 * 0.6)).exp()));
+    }
+    let data = csv_file("pa-anchors", "slope", &text);
+    let mut h = start(vec![data]);
+    let gid = project(&h).graphs().next().unwrap().id;
+    show_window(&mut h, "Book1 - slope.csv");
+    menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
+    click(&mut h, "Next");
+    h.state_mut().analysis.as_mut().unwrap().choose_picked_anchors();
+    settle(&mut h);
+    assert!(has_label(&h, "Pick on Graph"), "the button of the picked anchors");
+    // The window is taller than the test screen, so the button's effect is set directly.
+    h.state_mut().analysis.as_mut().unwrap().anchor_picking = true;
+    settle(&mut h);
+    assert!(h.state().graphs[&gid].reader, "the input's graph reads data points");
+    for row in [20, 180] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    assert!(h.state().analysis.is_some(), "Enter picks, it does not press OK");
+    let picked = h.state().analysis.as_ref().unwrap().picked_anchors().to_vec();
+    assert_eq!(picked.len(), 2, "{picked:?}");
+    assert!((picked[0].0 - 2.0).abs() < 1e-9 && (picked[1].0 - 18.0).abs() < 1e-9, "{picked:?}");
+    assert!(has_label(&h, "Stop Picking"));
+    h.state_mut().analysis.as_mut().unwrap().anchor_picking = false;
+    settle(&mut h);
+    assert!(!h.state().graphs[&gid].reader, "the reader goes off when the picking stops");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    // The baseline beside the data is the line through the picked anchors.
+    let b = project(&h).workbooks().next().unwrap();
+    let base = b.sheets[0].columns[2].numeric().unwrap().to_vec();
+    let line = |x: f64| 0.5 + 0.05 * x;
+    assert!((base[0] - line(0.0)).abs() < 1e-3 && (base[199] - line(19.9)).abs() < 1e-3, "{} {}", base[0], base[199]);
+}
+
 /// The Fit Peaks goal of the Peak Analyzer offers Origin's Voigt and a function per peak; OK fits
 /// the found peaks with them.
 #[test]
@@ -2075,7 +2427,7 @@ fn peak_analyzer_fits_the_found_peaks_with_voigt() {
     }
     std::fs::write(&path, text).unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - peaks");
+    show_window(&mut h, "Book1 - peaks.csv");
     menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
     h.get_by_label("Fit Peaks").scroll_to_me();
     settle(&mut h);
@@ -2288,7 +2640,7 @@ fn clicking_a_window_makes_it_the_active_one_and_brings_it_to_the_front() {
     let mut h = start(vec![data_file("activate")]);
     let (book, graph) = window_ids(&h);
     assert_eq!(h.state().active, Some(graph), "the newest window is active");
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     assert_eq!(h.state().active, Some(book));
     assert_eq!(h.state().workspace.shown().last(), Some(&book), "and on top of the stack");
     assert_eq!(bar_names(&h).get(4).map(String::as_str), Some("Column"), "the workbook's menu bar");
@@ -2368,8 +2720,8 @@ fn a_million_row_workbook_scrolls_quickly_inside_a_window() {
     let mut h = start(vec![path]);
     assert_eq!(project(&h).workbooks().next().unwrap().sheet().row_count(), 1_000_000);
     // Scroll with the mouse wheel over the cells of the workbook, frame after frame.
-    click(&mut h, "Title Book1 - big");
-    let at = h.get_by_label("Title Book1 - big").rect().center() + egui::vec2(0.0, 120.0);
+    click(&mut h, "Title Book1 - big.csv");
+    let at = h.get_by_label("Title Book1 - big.csv").rect().center() + egui::vec2(0.0, 120.0);
     h.event(egui::Event::PointerMoved(at));
     let frames = 30;
     let started = std::time::Instant::now();
@@ -2443,17 +2795,17 @@ fn activating_a_workbook_and_then_a_graph_swaps_the_menu_bar() {
     let mut h = start(vec![data_file("bars")]);
     // The graph was made last and is active.
     assert_eq!(bar_names(&h), GRAPH_BAR);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     assert_eq!(bar_names(&h), WORKBOOK_BAR);
     // The graph's title bar is partly under the workbook: use the Window menu.
     menu_path(&mut h, &["Window", "2 Graph1 - sample"]);
     assert_eq!(bar_names(&h), GRAPH_BAR);
     // Closing every window leaves the short bar.
     click(&mut h, "Close Graph1 - sample");
-    click(&mut h, "Close Book1 - sample");
+    click(&mut h, "Close Book1 - sample.csv");
     assert_eq!(bar_names(&h), NO_WINDOW_BAR);
     // An open window brings its own bar back.
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(bar_names(&h), WORKBOOK_BAR);
 }
 
@@ -2472,11 +2824,14 @@ fn assert_reachable(h: &mut Harness<'static, SheafApp>, path: &[&str]) {
 #[test]
 fn every_command_of_a_workbook_is_reachable_from_its_origin_menu() {
     let mut h = start(vec![data_file("reach-book")]);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let paths: &[&[&str]] = &[
         &["File", "New", "Project"],
         &["File", "New", "Worksheet..."],
+        &["File", "New", "Graph"],
+        &["File", "Save Project without Data..."],
+        &["File", "Duplicate Project without Data"],
         &["File", "Open..."],
         &["File", "Save Project"],
         &["File", "Save Project As..."],
@@ -2564,7 +2919,7 @@ fn every_command_of_a_graph_is_reachable_from_its_origin_menu() {
 #[test]
 fn menu_items_sheaf_lacks_are_greyed_with_origins_name_and_a_tooltip() {
     let mut h = start(vec![data_file("grey")]);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     menu_path(&mut h, &["Plot", "Column/Bar/Pie"]);
     assert!(entry_enabled(&h, "Stacked Column"), "stacked columns exist now");
     for live in ["Stacked Bar", "100% Stacked Bar", "Floating Bar"] {
@@ -2572,14 +2927,15 @@ fn menu_items_sheaf_lacks_are_greyed_with_origins_name_and_a_tooltip() {
     }
     assert!(entry_enabled(&h, "3D Color Pie") && entry_enabled(&h, "2D B&W Pie"), "the pies exist now");
     assert!(h.query_by_label("2D Color Pie").is_none(), "Origin has no 2D Color Pie");
-    assert!(!entry_enabled(&h, "Column + Label"), "an item Sheaf lacks is greyed");
-    menu_entry(&h, "Column + Label").hover();
-    h.run_steps(30);
-    assert!(h.query_by_label_contains("Not available in Sheaf yet").is_some(), "the tooltip says why");
+    assert!(entry_enabled(&h, "Column + Label"), "Column + Label exists now");
+    assert!(entry_enabled(&h, "Grouped Columns (indexed data)"), "grouped columns exist now (T76)");
     close_menus(&mut h);
     // A greyed item with a shortcut still shows the key.
     click(&mut h, "View");
-    assert!(!entry_enabled(&h, "Command Window Alt+3"));
+    assert!(!entry_enabled(&h, "Command Window Alt+3"), "an item Sheaf lacks is greyed");
+    menu_entry(&h, "Command Window Alt+3").hover();
+    h.run_steps(30);
+    assert!(h.query_by_label_contains("Not available in Sheaf yet").is_some(), "the tooltip says why");
     close_menus(&mut h);
     // Print is live with a workbook active (it prints the sheet).
     click(&mut h, "File");
@@ -2589,7 +2945,7 @@ fn menu_items_sheaf_lacks_are_greyed_with_origins_name_and_a_tooltip() {
 #[test]
 fn a_command_that_needs_a_selection_is_greyed_until_a_column_is_selected() {
     let mut h = start(vec![data_file("needs")]);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     click(&mut h, "Column");
     assert!(!entry_enabled(&h, "Set Column Values... Ctrl+Q"), "no column is selected");
     close_menus(&mut h);
@@ -2605,10 +2961,10 @@ fn window_menu_lists_the_windows_in_order_and_choosing_one_activates_it() {
     assert_eq!(h.state().active, Some(graph));
     click(&mut h, "Window");
     // Numbered in project order; the active window (the graph) is the one the tick is drawn at.
-    assert!(h.query_by_label("1 Book1 - sample").is_some());
+    assert!(h.query_by_label("1 Book1 - sample.csv").is_some());
     assert!(h.query_by_label("2 Graph1 - sample").is_some());
     assert_eq!(h.state().menu_context().active, Some(graph));
-    h.get_by_label("1 Book1 - sample").click();
+    h.get_by_label("1 Book1 - sample.csv").click();
     settle(&mut h);
     assert_eq!(h.state().active, Some(book), "choosing a window in the list activates it");
     assert_eq!(bar_names(&h), WORKBOOK_BAR);
@@ -2619,22 +2975,22 @@ fn cascade_and_tile_arrange_the_windows() {
     let mut h = start(vec![data_file("tile")]);
     let rect = |h: &Harness<'static, SheafApp>, title: &str| h.get_by_label(&format!("Title {title}")).rect();
     menu_path(&mut h, &["Window", "Tile Vertically"]);
-    let (a, b) = (rect(&h, "Book1 - sample"), rect(&h, "Graph1 - sample"));
+    let (a, b) = (rect(&h, "Book1 - sample.csv"), rect(&h, "Graph1 - sample"));
     assert!((a.min.y - b.min.y).abs() < 1.0, "side by side: same top");
     assert!(a.max.x <= b.min.x + 8.0 || b.max.x <= a.min.x + 8.0, "and not on each other: {a:?} {b:?}");
     menu_path(&mut h, &["Window", "Tile Horizontally"]);
-    let (a, b) = (rect(&h, "Book1 - sample"), rect(&h, "Graph1 - sample"));
+    let (a, b) = (rect(&h, "Book1 - sample.csv"), rect(&h, "Graph1 - sample"));
     assert!((a.min.x - b.min.x).abs() < 1.0, "one above the other: same left edge");
     assert!((a.min.y - b.min.y).abs() > 100.0);
     menu_path(&mut h, &["Window", "Cascade"]);
-    let (a, b) = (rect(&h, "Book1 - sample"), rect(&h, "Graph1 - sample"));
+    let (a, b) = (rect(&h, "Book1 - sample.csv"), rect(&h, "Graph1 - sample"));
     assert!(((b.min - a.min).x - 26.0).abs() < 1.0 && ((b.min - a.min).y - 26.0).abs() < 1.0, "{a:?} {b:?}");
 }
 
 #[test]
 fn origins_keys_run_the_commands_they_belong_to() {
     let mut h = start(vec![data_file("keys2")]);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     // Ctrl+Q is Set Column Values ...
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Q);
@@ -2642,11 +2998,13 @@ fn origins_keys_run_the_commands_they_belong_to() {
     assert!(h.state().set_values.is_some());
     h.get_all_by_label("Cancel").last().unwrap().click();
     settle(&mut h);
-    // ... Ctrl+D adds a column ...
+    // ... Ctrl+D opens Add New Columns, whose OK adds one column (T305) ...
     let columns = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
     let before = columns(&h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::D);
     settle(&mut h);
+    assert!(h.state().add_columns.is_some(), "the window asks how many");
+    click(&mut h, "OK");
     assert_eq!(columns(&h), before + 1);
     // ... and Ctrl+Y is Origin's key for Nonlinear Curve Fit, not redo.
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Y);
@@ -2662,7 +3020,7 @@ fn origins_keys_run_the_commands_they_belong_to() {
 #[test]
 fn alt_and_the_underlined_letter_opens_a_top_level_menu() {
     let mut h = start(vec![data_file("alt")]);
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::F);
     settle(&mut h);
     assert!(h.query_by_label("Save Project Ctrl+S").is_some(), "Alt+F opens File");
@@ -2754,7 +3112,7 @@ fn sheet<'a>(h: &'a Harness<'static, SheafApp>) -> &'a sheaf_core::Worksheet {
 fn cell_regression_table(imported: bool, tag: &str) -> Harness<'static, SheafApp> {
     if imported {
         let mut h = start(vec![data_file(tag)]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         h
     } else {
         let mut h = start(Vec::new());
@@ -3004,7 +3362,7 @@ fn ctrl(h: &mut Harness<'static, SheafApp>, key: egui::Key) {
 #[test]
 fn clicking_headers_selects_columns_rows_and_everything_and_dragging_selects_a_block() {
     let mut h = start(vec![data_file("select")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let (a, b, c) = (column_id(&h, "A"), column_id(&h, "B"), column_id(&h, "C"));
 
     // A click on a column name selects the column; Ctrl extends by one, Shift by a range.
@@ -3053,6 +3411,7 @@ fn clicking_headers_selects_columns_rows_and_everything_and_dragging_selects_a_b
     assert_eq!((target.columns, target.rows, target.top_left), (vec![1, 2], 0..2, (1, 0)));
     // Showing another sheet or deleting the columns leaves nothing stale behind.
     menu(&mut h, "Column", "Add New Columns...");
+    click(&mut h, "OK");
     menu(&mut h, "Edit", "Undo Add column");
     assert_eq!(book_ui(&h).sel, Sel::Cells { anchor: (1, 0), end: (2, 1) });
 }
@@ -3060,7 +3419,7 @@ fn clicking_headers_selects_columns_rows_and_everything_and_dragging_selects_a_b
 #[test]
 fn copy_gives_tab_separated_text_and_paste_puts_it_back_in_one_undo_step() {
     let mut h = start(vec![data_file("copypaste")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     select_block(&mut h, "2.5", "20.5");
     ctrl(&mut h, egui::Key::C);
     assert_eq!(h.state().copied, "2.5\t30.5\n4.5\t20.5\n");
@@ -3134,7 +3493,7 @@ fn plain_copy_and_copy_full_precision_both_write_every_digit() {
     let path = dir.join("sample.csv");
     std::fs::write(&path, "t,v\n1,0.1234567891234\n2,5\n").unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     ctrl(&mut h, egui::Key::C);
     assert_eq!(
@@ -3151,7 +3510,7 @@ fn plain_copy_and_copy_full_precision_both_write_every_digit() {
 #[test]
 fn paste_that_is_larger_than_the_sheet_adds_rows_and_columns_with_numbers_and_text() {
     let mut h = start(vec![data_file("grow")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // The last cell of column B: a 2 x 3 block runs past the last row and the last column.
     click_text(&mut h, "8.5");
     paste(&mut h, "5\t6\t7\n8\t9\t10\n");
@@ -3191,7 +3550,7 @@ fn paste_that_is_larger_than_the_sheet_adds_rows_and_columns_with_numbers_and_te
 #[test]
 fn delete_clears_the_selected_cells_and_cut_also_copies_each_in_one_undo_step() {
     let mut h = start(vec![data_file("clear")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     select_block(&mut h, "2.5", "20.5");
     h.key_press(egui::Key::Delete);
     settle(&mut h);
@@ -3225,7 +3584,7 @@ fn delete_clears_the_selected_cells_and_cut_also_copies_each_in_one_undo_step() 
 #[test]
 fn a_calculated_column_is_left_alone_by_clear_and_paste() {
     let mut h = start(vec![data_file("locked")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     h.event(egui::Event::Text("col(B)*2".to_string()));
@@ -3241,7 +3600,7 @@ fn a_calculated_column_is_left_alone_by_clear_and_paste() {
 #[test]
 fn double_clicking_a_label_cell_edits_it_in_place_as_one_undo_step() {
     let mut h = start(vec![data_file("labels")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // The cell under the column name in the Long Name row, then Units and Comments.
     let x = text_pos(&h, "B(Y1)").x;
     for (title, text) in [("Long Name", "Signal"), ("Units", "mA"), ("Comments", "Scan 1")] {
@@ -3279,7 +3638,7 @@ fn double_clicking_a_label_cell_edits_it_in_place_as_one_undo_step() {
 #[test]
 fn a_user_parameter_gets_a_label_row_with_its_name_and_the_head_shows_designation_and_group() {
     let mut h = start(vec![data_file("params")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // Heads: "A(X1)" is the X column, the Y columns after it belong to the same data set.
     for head in ["A(X1)", "B(Y1)", "C(Y1)"] {
         grid_text(&h, head);
@@ -3304,7 +3663,7 @@ fn a_user_parameter_gets_a_label_row_with_its_name_and_the_head_shows_designatio
 #[test]
 fn the_lock_mark_shows_the_recalculate_mode_and_the_state_of_a_formula_column() {
     let mut h = start(vec![data_file("lock")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert!(h.query_by_label_contains("Lock of column").is_none(), "no lock without a formula");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
@@ -3327,7 +3686,7 @@ fn assert_in_order(h: &Harness<'static, SheafApp>, names: &[&str]) {
 fn the_column_header_menu_has_origins_items_in_origins_order_and_runs_them() {
     let mut h = start(vec![data_file("headmenu")]);
     h.set_size(egui::vec2(1280.0, 1400.0));
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     assert_eq!(book_ui(&h).selected, vec![column_id(&h, "C")], "right-clicking selects the column first");
     assert_in_order(
@@ -3382,20 +3741,19 @@ fn the_column_header_menu_has_origins_items_in_origins_order_and_runs_them() {
         "Set As",
         "Properties...",
         "Normalize...",
+        "Frequency Count...",
     ] {
         assert!(entry_enabled(&h, have), "{have} should be enabled");
-    }
-    for lack in ["Copy Columns to...", "Frequency Count..."] {
-        assert!(!entry_enabled(&h, lack), "{lack} should be greyed");
     }
     // Clear empties the column and one undo brings it back.
     click_containing(&mut h, "Clear");
     assert!(column(&h, "C").is_empty());
     ctrl(&mut h, egui::Key::Z);
     assert_eq!(column(&h, "C"), [30.5, 20.5, 10.5, 0.5]);
-    // Add New Columns adds one.
+    // Add New Columns asks how many and adds them (T305).
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Add New Columns...");
+    click(&mut h, "OK");
     assert_eq!(sheet(&h).columns.len(), 4);
     // Normalize opens its window for the selected column; Statistics on Columns too.
     right_click_text(&mut h, "C(Y1)");
@@ -3420,7 +3778,7 @@ fn the_column_header_menu_has_origins_items_in_origins_order_and_runs_them() {
 fn the_cell_and_row_menus_copy_and_clear_and_grey_what_sheaf_lacks() {
     let mut h = start(vec![data_file("cellmenu")]);
     h.set_size(egui::vec2(1280.0, 1400.0));
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "6.5");
     assert_eq!(book_ui(&h).sel, Sel::Cells { anchor: (1, 2), end: (1, 2) }, "right-clicking selects the cell");
     assert_in_order(
@@ -3428,8 +3786,9 @@ fn the_cell_and_row_menus_copy_and_clear_and_grey_what_sheaf_lacks() {
         &["Cut", "Copy", "Paste", "Paste Transpose", "Insert", "Clear", "Insert Graph...", "Format Cells..."],
     );
     assert!(entry_enabled(&h, "Copy"));
-    assert!(!entry_enabled(&h, "Paste Transpose"));
-    assert!(!entry_enabled(&h, "Insert Graph..."));
+    assert!(entry_enabled(&h, "Paste Transpose"), "T86");
+    assert!(entry_enabled(&h, "Paste Link"), "T211");
+    assert!(entry_enabled(&h, "Insert Graph..."), "T194");
     click_containing(&mut h, "Clear");
     assert!(column(&h, "B")[2].is_nan());
     ctrl(&mut h, egui::Key::Z);
@@ -3468,7 +3827,7 @@ fn right_click_tab(h: &mut Harness<'static, SheafApp>, name: &str) {
 #[test]
 fn the_sheet_tab_menu_adds_duplicates_renames_and_deletes_sheets() {
     let mut h = start(vec![data_file("tabs")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let first = sheet(&h).name.clone();
     right_click_tab(&mut h, &first);
     assert_in_order(
@@ -3486,7 +3845,7 @@ fn the_sheet_tab_menu_adds_duplicates_renames_and_deletes_sheets() {
             "Navigate...",
         ],
     );
-    assert!(!entry_enabled(&h, "Add Notes as Sheet"));
+    assert!(entry_enabled(&h, "Add Notes as Sheet"), "Add Notes as Sheet works (T188)");
     menu_entry(&h, "Add").click();
     settle(&mut h);
     assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 2);
@@ -3536,9 +3895,61 @@ fn the_sheet_tab_menu_adds_duplicates_renames_and_deletes_sheets() {
 }
 
 #[test]
-fn the_corner_menu_lists_the_grid_switches_greyed() {
+fn worksheet_comments_apply_and_undo_from_the_sheet_tab_dialog() {
+    let mut h = start(vec![data_file("sheet-tab-comments")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Add second sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::Worksheet::new("Other"));
+    });
+    settle(&mut h);
+    let before = project(&h).workbook(book).unwrap().clone();
+    let tab = before.sheets[0].name.clone();
+    let open_info = |h: &mut Harness<'static, SheafApp>| {
+        let at =
+            h.query_all_by_label(&tab).map(|node| node.rect().center()).max_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
+        right_click_at(h, at);
+        menu_entry(h, "Name and Comments...").click();
+        settle(h);
+        assert!(h.state().sheet_name.is_some());
+    };
+    let write_comments = |h: &mut Harness<'static, SheafApp>, text: &str| {
+        h.get_by_role(egui::accesskit::Role::MultilineTextInput).focus();
+        settle(h);
+        h.event(egui::Event::Text(text.to_string()));
+        settle(h);
+    };
+    open_info(&mut h);
+    write_comments(&mut h, "Discard this note");
+    click(&mut h, "Cancel");
+    assert_eq!(project(&h).workbook(book), Some(&before));
+
+    open_info(&mut h);
+    let comments = "Scan at 25 °C\nSecond sweep.";
+    write_comments(&mut h, comments);
+    click(&mut h, "OK");
+    assert!(h.state().sheet_name.is_none());
+    let mut expected = before.clone();
+    expected.sheets[0].comments = comments.into();
+    assert_eq!(project(&h).workbook(book), Some(&expected));
+    assert_eq!(h.state().doc.undo_label(), Some("Edit sheet comments"));
+
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book), Some(&before));
+    h.state_mut().apply(Action::Redo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book), Some(&expected));
+    open_info(&mut h);
+    assert_eq!(h.state().sheet_name.as_ref().unwrap().comments, comments);
+    click(&mut h, "Cancel");
+}
+
+#[test]
+fn the_corner_menu_lists_origins_view_switches() {
     let mut h = start(vec![data_file("corner")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let title_x = text_pos(&h, "Long Name").x;
     let at = egui::pos2(title_x, text_pos(&h, "A(X1)").y);
     h.event(egui::Event::PointerMoved(at));
@@ -3555,15 +3966,21 @@ fn the_corner_menu_lists_the_grid_switches_greyed() {
     assert_in_order(
         &h,
         &[
-            "Row Labels for Column Label Rows",
-            "Column Header",
-            "Row Header",
-            "Column Grid",
-            "Row Grid",
+            "✓ Long Name",
+            "✓ Units",
+            "✓ F(x)=",
+            "✓ Row Labels for Column Label Rows",
+            "✓ Column Header",
+            "✓ Row Header",
+            "✓ Column Grid",
+            "✓ Row Grid",
             "Page Break Preview Lines",
         ],
     );
-    assert!(!entry_enabled(&h, "Column Grid"));
+    // T92: both headers can be switched off. Page Break Preview Lines stays grey.
+    assert!(entry_enabled(&h, "✓ Column Grid"));
+    assert!(entry_enabled(&h, "✓ Column Header"));
+    assert!(entry_enabled(&h, "✓ Row Header"));
 }
 
 #[test]
@@ -3574,7 +3991,7 @@ fn the_grid_shows_five_decimals_and_blank_for_missing_values() {
     let path = dir.join("sample.csv");
     std::fs::write(&path, "t,v\n1,0.841470984807897\n2,\n3,-0.7568\n").unwrap();
     let mut h = start(vec![path]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     grid_text(&h, "0.84147");
     grid_text(&h, "-0.7568");
     assert!(h.query_all(By::new().role(egui::accesskit::Role::Label).value("--")).next().is_none());
@@ -3595,7 +4012,7 @@ fn bar_button_shown(h: &Harness<'static, SheafApp>, bar: &str, tip: &str) -> boo
 #[test]
 fn clicking_line_in_the_2d_graphs_bar_with_a_column_selected_makes_a_line_graph() {
     let mut h = start(vec![data_file("tb-line")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let c = project(&h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().id;
     let before = project(&h).graphs().count();
@@ -3632,23 +4049,22 @@ fn ctrl_t_opens_the_toolbars_window() {
 }
 
 #[test]
-fn greyed_toolbar_buttons_do_nothing_and_enabled_ones_follow_the_selection() {
+fn new_layout_is_live_and_enabled_toolbar_buttons_follow_the_selection() {
     let mut h = start(vec![data_file("tb-grey")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
+    // New Layout (T237), the last greyed toolbar button, now makes a page.
+    assert!(!bar_button!(h, "Standard", "New Layout").accesskit_node().is_disabled());
     let windows = project(&h).windows.len();
-    // Stacked Area is a 2D type Sheaf lacks: greyed, a click changes nothing.
-    assert!(bar_button!(h, "2D Graphs", "Stacked Area").accesskit_node().is_disabled());
-    bar_button!(h, "2D Graphs", "Stacked Area").click();
+    bar_button!(h, "Standard", "New Layout").click();
     settle(&mut h);
-    assert_eq!(project(&h).windows.len(), windows);
-    assert!(h.state().doc.undo_label().is_some_and(|l| !l.contains("Stacked Area")));
+    assert_eq!(project(&h).windows.len(), windows + 1, "New Layout makes a page");
     // Line needs a selected column.
     click_text(&mut h, "C(Y1)");
     assert!(!bar_button!(h, "2D Graphs", "Line").accesskit_node().is_disabled());
     // Set as X is enabled only with columns selected; Pointer is on.
     assert!(!bar_button!(h, "Standard", "Set as X").accesskit_node().is_disabled());
     assert!(!bar_button!(h, "Tools", "Pointer").accesskit_node().is_disabled());
-    assert!(bar_button!(h, "Tools", "Zoom In").accesskit_node().is_disabled());
+    assert!(bar_button!(h, "Tools", "Scale In").accesskit_node().is_disabled());
 }
 
 #[test]
@@ -3689,20 +4105,20 @@ fn the_explorer_slides_out_when_the_mouse_is_on_its_tab_and_goes_when_the_mouse_
     let mut h = start_auto_hide(vec![data_file("hover")]);
     // At rest only the vertical tab names are on screen, not the rows.
     assert!(h.query_by_label("Project Explorer tab").is_some());
-    assert!(h.query_by_label("Book1 - sample").is_none());
+    assert!(h.query_by_label("Book1 - sample.csv").is_none());
     assert_eq!(h.state().panels.flyout(), None);
     h.get_by_label("Project Explorer tab").hover();
     settle(&mut h);
     assert_eq!(h.state().panels.flyout(), Some(PanelId::Explorer));
-    assert!(h.query_by_label("Book1 - sample").is_some(), "the window list is shown");
+    assert!(h.query_by_label("Book1 - sample.csv").is_some(), "the window list is shown");
     assert!(h.query_by_label("Graph1 - sample").is_some());
     // Moving into the panel keeps it open; moving to the workspace closes it.
-    let row = h.get_by_label("Book1 - sample").rect().center();
+    let row = h.get_by_label("Book1 - sample.csv").rect().center();
     move_pointer(&mut h, row);
     assert_eq!(h.state().panels.flyout(), Some(PanelId::Explorer));
     move_pointer(&mut h, empty_workspace_point());
     assert_eq!(h.state().panels.flyout(), None);
-    assert!(h.query_by_label("Book1 - sample").is_none());
+    assert!(h.query_by_label("Book1 - sample.csv").is_none());
 }
 
 #[test]
@@ -3725,12 +4141,12 @@ fn the_pin_docks_the_explorer_and_the_same_button_lets_it_go_back_to_the_strip()
     assert_eq!(h.state().panels.flyout(), None);
     assert!(h.query_by_label("Project Explorer tab").is_none(), "a docked panel has no tab");
     move_pointer(&mut h, empty_workspace_point());
-    assert!(h.query_by_label("Book1 - sample").is_some(), "still on screen with the mouse elsewhere");
+    assert!(h.query_by_label("Book1 - sample.csv").is_some(), "still on screen with the mouse elsewhere");
     click(&mut h, "Auto Hide Project Explorer");
     assert!(!h.state().panels.is_pinned(PanelId::Explorer));
     assert!(h.query_by_label("Project Explorer tab").is_some());
     click_at(&mut h, empty_workspace_point());
-    assert!(h.query_by_label("Book1 - sample").is_none());
+    assert!(h.query_by_label("Book1 - sample.csv").is_none());
 }
 
 #[test]
@@ -3744,7 +4160,7 @@ fn alt_1_and_the_view_menu_hide_and_show_the_project_explorer() {
     h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::Num1);
     settle(&mut h);
     assert!(h.state().panels.is_shown(PanelId::Explorer));
-    assert!(h.query_by_label("Book1 - sample").is_some(), "shown again, slid out");
+    assert!(h.query_by_label("Book1 - sample.csv").is_some(), "shown again, slid out");
     // The same through the menu.
     menu(&mut h, "View", "Project Explorer");
     assert!(!h.state().panels.is_shown(PanelId::Explorer));
@@ -3779,7 +4195,7 @@ fn the_explorer_lists_name_long_name_short_name_and_type_with_the_active_window_
         assert!(h.query_by_label(&format!("Sort by {head}")).is_some(), "{head}");
     }
     assert_eq!(h.state().panels.explorer.bold, vec![graph], "the graph was made last and is active");
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().panels.explorer.bold, vec![book]);
     // The folder tree shows the root, named after the project (this one has no file yet).
     assert!(h.query_by_label("UNTITLED").is_some());
@@ -3789,7 +4205,7 @@ fn the_explorer_lists_name_long_name_short_name_and_type_with_the_active_window_
 fn the_short_name_of_a_window_follows_origins_rule_and_a_taken_one_is_refused() {
     let mut h = start(vec![data_file("shortname")]);
     let (book, graph) = window_ids(&h);
-    right_click(&mut h, "Book1 - sample");
+    right_click(&mut h, "Book1 - sample.csv");
     click(&mut h, "Properties...");
     // spaces and symbols dropped, a leading digit gets an A, 13 characters at most (Origin 2016)
     h.state_mut().rename.as_mut().unwrap().short_name = "2026 raw data, run #3".to_string();
@@ -3812,11 +4228,11 @@ fn the_short_name_of_a_window_follows_origins_rule_and_a_taken_one_is_refused() 
 fn the_window_menu_of_the_explorer_has_origins_commands_and_the_live_ones_work() {
     let mut h = start(vec![data_file("ctx")]);
     let (book, graph) = window_ids(&h);
-    right_click(&mut h, "Book1 - sample");
+    right_click(&mut h, "Book1 - sample.csv");
     for name in ["Show", "Hide", "Rename...", "Delete", "Duplicate", "Properties..."] {
         assert!(h.query_by_label(name).is_some(), "{name}");
     }
-    assert!(h.get_by_label("Duplicate").accesskit_node().is_disabled(), "Sheaf cannot duplicate a window yet");
+    assert!(!h.get_by_label("Duplicate").accesskit_node().is_disabled(), "the window can be duplicated");
     click(&mut h, "Hide");
     assert!(!h.state().workspace.is_shown(book));
     assert_eq!(project(&h).workbooks().count(), 1, "hiding keeps the data");
@@ -3824,7 +4240,7 @@ fn the_window_menu_of_the_explorer_has_origins_commands_and_the_live_ones_work()
     click(&mut h, "Properties...");
     assert!(h.state().rename.as_ref().is_some_and(|r| r.window == graph));
     click(&mut h, "Cancel");
-    right_click(&mut h, "Book1 - sample");
+    right_click(&mut h, "Book1 - sample.csv");
     click(&mut h, "Show");
     assert!(h.state().workspace.is_shown(book));
     assert_eq!(h.state().active, Some(book));
@@ -3844,10 +4260,10 @@ fn windows_move_into_folders_and_the_list_shows_the_selected_folder() {
     settle(&mut h);
     assert_eq!(project(&h).root.folders[0].windows, [book]);
     // Folder1 is selected: its list holds the book only.
-    assert!(h.query_by_label("Book1 - sample").is_some());
+    assert!(h.query_by_label("Book1 - sample.csv").is_some());
     assert!(h.query_by_label("Graph1 - sample").is_none());
     click(&mut h, "UNTITLED");
-    assert!(h.query_by_label("Book1 - sample").is_none(), "the root lists what no folder holds");
+    assert!(h.query_by_label("Book1 - sample.csv").is_none(), "the root lists what no folder holds");
     assert!(h.query_by_label("Graph1 - sample").is_some());
     assert_eq!(h.state().panels.explorer.folder, Vec::<usize>::new());
     // One undo step moves it back, another removes the folder.
@@ -3866,7 +4282,7 @@ fn dragging_a_row_onto_a_folder_moves_the_window_into_it() {
     h.state_mut().apply(Action::NewFolder(Vec::new()), &ctx);
     click(&mut h, "UNTITLED");
     pause(&mut h);
-    let from = h.get_by_label("Book1 - sample").rect().center();
+    let from = h.get_by_label("Book1 - sample.csv").rect().center();
     let to = h.get_by_label("Folder1").rect().center();
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -4000,6 +4416,53 @@ fn plot_details_drop_lines_label_and_fill_tabs_change_the_plot() {
 }
 
 #[test]
+fn plot_details_symbol_tab_offers_origins_shapes_interiors_and_fill_colour() {
+    let mut h = start(vec![data_file("pd-symbol")]);
+    let (_, graph) = window_ids(&h);
+    h.state_mut().doc.apply("Scatter", |p| {
+        let layer = &mut p.graph_mut(graph).unwrap().layers[0];
+        layer.group_style.dependent = false;
+        layer.plots[0].kind = sheaf_core::graph::PlotKind::Scatter;
+    });
+    h.state_mut().panels.set_pinned(PanelId::Objects, true);
+    settle(&mut h);
+    let plots = project(&h).graph(graph).unwrap().layers[0].plots.clone();
+    let at = in_right_panel(&h, &project(&h).plot_label(&plots[0]));
+    double_click_at(&mut h, at);
+    assert!(h.state().graph_props.is_some(), "Plot Details is open");
+    click(&mut h, "Symbol");
+    assert!(has_label(&h, "Fill Color"));
+    let shape = project(&h).graph(graph).unwrap().layers[0].plots[0].symbol.shape.label();
+    choose_recalc(&mut h, shape, "Hexagon");
+    let interior = project(&h).graph(graph).unwrap().layers[0].plots[0].symbol.effective_interior().label();
+    choose_recalc(&mut h, interior, "Half Up");
+    click(&mut h, "OK");
+    let sym = &project(&h).graph(graph).unwrap().layers[0].plots[0].symbol;
+    assert_eq!(sym.interior, Some(sheaf_core::graph::SymbolInterior::HalfUp));
+    assert_eq!(sym.shape, sheaf_core::graph::SymbolShape::Hexagon);
+}
+
+#[test]
+fn the_group_tab_chooses_one_of_origins_named_colour_lists() {
+    let mut h = start(vec![data_file("pd-colorlist")]);
+    let (_, graph) = window_ids(&h);
+    h.state_mut().panels.set_pinned(PanelId::Objects, true);
+    settle(&mut h);
+    let plots = project(&h).graph(graph).unwrap().layers[0].plots.clone();
+    let at = in_right_panel(&h, &project(&h).plot_label(&plots[0]));
+    double_click_at(&mut h, at);
+    assert!(h.state().graph_props.is_some(), "Plot Details is open");
+    click(&mut h, "Group");
+    choose_recalc(&mut h, "Default", "Q03 Rainbow7");
+    click(&mut h, "OK");
+    let layer = &project(&h).graph(graph).unwrap().layers[0];
+    assert_eq!(layer.palette.list.as_deref(), Some("Q03 Rainbow7"));
+    let colors: Vec<sheaf_core::Color> = layer.plots.iter().map(|q| q.line.color).collect();
+    let want = sheaf_core::template::color_list("Q03").unwrap().1;
+    assert_eq!(colors, want[..colors.len()], "the plots take the list's colours in order");
+}
+
+#[test]
 fn a_dependent_group_shares_a_change_and_an_independent_one_does_not() {
     let mut h = start(vec![data_file("pd-group")]);
     let (_, graph) = window_ids(&h);
@@ -4123,7 +4586,7 @@ fn plot_setup_opens_from_the_graph_menu_and_from_layer_contents() {
 #[test]
 fn the_status_bar_shows_average_sum_and_count_of_the_selected_cells_and_the_fixed_boxes() {
     let mut h = start(vec![data_file("stats")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert!(label_text(&h, "AU : ON") && label_text(&h, "Radian"), "Origin always shows these two");
     let sheet_name = project(&h).workbooks().next().unwrap().sheet().name.clone();
     assert!(label_text(&h, &format!("1: [Book1]{sheet_name}!")), "the active sheet");
@@ -4206,7 +4669,7 @@ fn a_message_box_is_logged_once_and_a_tool_report_goes_to_the_results_log() {
 #[test]
 fn the_statistics_menu_runs_a_t_test_and_undoes_in_one_step() {
     let mut h = start(vec![data_file("ttest")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Hypothesis Testing", "Two-Sample t-Test..."]);
     assert!(h.state().analysis.is_some(), "the t-test window is open");
     click(&mut h, "OK");
@@ -4235,10 +4698,12 @@ fn the_hypothesis_testing_menu_runs_the_variance_and_proportion_tests() {
         ("Two-Sample Test for Variance...", "VarTest", "F", true),
         ("One-Sample Proportion Test...", "PropTest", "Z", false),
         ("Two-Sample Proportion Test...", "PropTest", "Z", false),
+        ("One-Sample Poisson Rate Test...", "PoissonRate", "Z", false),
+        ("Two-Sample Poisson Rate Test...", "PoissonRate", "Z", false),
     ];
     for (item, sheet, column, has_input) in cases {
         let mut h = start(vec![data_file("vartest-menu")]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         menu_path(&mut h, &["Statistics", "Hypothesis Testing", item]);
         assert!(h.state().analysis.is_some(), "{item} opens its window");
         assert_eq!(has_label(&h, "Input"), has_input, "{item}");
@@ -4258,7 +4723,7 @@ fn the_hypothesis_testing_menu_runs_the_variance_and_proportion_tests() {
 #[test]
 fn the_statistics_menu_makes_a_histogram_graph() {
     let mut h = start(vec![data_file("histogram")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Frequency Counts..."]);
     click(&mut h, "OK");
@@ -4273,7 +4738,7 @@ fn the_statistics_menu_makes_a_histogram_graph() {
 #[test]
 fn the_statistics_menu_makes_a_discrete_frequency() {
     let mut h = start(vec![data_file("discfreq")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Discrete Frequency..."]);
     for label in ["Count", "Relative Frequency", "Cumulative Frequency", "Case Sensitive", "Sort Data by"] {
         assert!(h.query_by_label(label).is_some(), "{label} is shown");
@@ -4286,11 +4751,30 @@ fn the_statistics_menu_makes_a_discrete_frequency() {
     assert_eq!(ws.columns[1].long_name, "Count");
 }
 
+/// Statistics > Stem-and-Leaf Plot... (T275) writes the lines of the display to a new sheet.
+#[test]
+fn the_statistics_menu_makes_a_stem_and_leaf_plot() {
+    let mut h = start(vec![data_file("histogram")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Stem-and-Leaf Plot..."]);
+    for label in ["Auto Leaf Unit", "Auto Split Stem", "Max Number of Leaves per Stem", "Auto Trim Outliers"] {
+        assert!(h.query_by_label(label).is_some(), "{label} is shown");
+    }
+    click(&mut h, "OK");
+    let p = project(&h);
+    let ws = &p.workbooks().next().unwrap().sheets[1];
+    assert!(ws.name.starts_with("StemLeaf"), "{}", ws.name);
+    let names: Vec<&str> = ws.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["Data", "Count", "Stem", "Leaf"]);
+    assert!(!ws.columns[1].is_empty());
+    assert_eq!(h.state().doc.undo_label(), Some("Stem-and-leaf plot"));
+}
+
 /// Statistics > 2D Frequency Counts/Binning... opens Origin's option groups and writes the grid sheet.
 #[test]
 fn the_statistics_menu_makes_2d_frequency_counts() {
     let mut h = start(vec![data_file("bin2d")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "2D Frequency Counts/Binning..."]);
     // One group per axis, then the quantity.
     for label in ["Specify Binning Range by", "Minimum Bin Beginning", "Step by"] {
@@ -4353,6 +4837,90 @@ fn double_clicks_on_the_graph_open_the_settings_of_what_was_clicked() {
             assert_eq!(d.selected_plot(), p, "the clicked plot is the chosen one");
         }
     }
+}
+
+/// Extract Data in Region (T355): a drawn rectangle's menu copies the data points inside it to a new workbook, one
+/// undo step; a line has no such entry.
+#[test]
+fn a_drawn_rectangle_extracts_the_data_points_inside_it() {
+    let mut text = String::from("x,y\n");
+    for k in 0..=10 {
+        text.push_str(&format!("{k},{k}\n"));
+    }
+    let data = csv_file("region", "diag", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - diag");
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Region", |p| {
+        let l = &mut p.graph_mut(gid).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        l.legend.visible = false;
+        // Data 2.5..6.5 by 2..7: the points 3, 4, 5 and 6.
+        let mut r = sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Rectangle, (0.25, 0.3), (0.65, 0.8));
+        r.fill = Some(sheaf_core::Color::rgb(200, 220, 255));
+        l.shapes.push(r);
+        l.shapes.push(sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Line, (0.8, 0.1), (0.95, 0.2)));
+    });
+    settle(&mut h);
+    let books = project(&h).workbooks().count();
+    let at = on(&h, 0, ObjectKind::Shape(1));
+    right_click_at(&mut h, at);
+    assert!(h.query_by_label("Properties...").is_some() && h.query_by_label("Extract Data in Region").is_none());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    pause(&mut h);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Extract Data in Region");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Extract data in region"));
+    let book = project(&h).workbooks().last().unwrap();
+    let cols = &book.sheet().columns;
+    assert_eq!(cols.len(), 3);
+    assert_eq!(cols[0].numeric().unwrap(), [3.0, 4.0, 5.0, 6.0]);
+    assert_eq!(cols[1].numeric().unwrap(), [3.0, 4.0, 5.0, 6.0]);
+    assert_eq!(cols[2].long_name, "Source row");
+    assert_eq!(cols[2].numeric().unwrap(), [4.0, 5.0, 6.0, 7.0]);
+    assert_eq!(cols[1].long_name, "y");
+    // T413: the same region masks the four points' Y cells, then unmasks them.
+    show_window(&mut h, "Graph1 - diag");
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Mask Data in Region");
+    assert_eq!(h.state().doc.undo_label(), Some("Mask data in region"));
+    let y = graph(&h).layers[0].plots[0].y;
+    assert_eq!(project(&h).column(y).unwrap().mask.iter().copied().collect::<Vec<_>>(), [3, 4, 5, 6]);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Unmask Data in Region");
+    assert!(project(&h).column(y).unwrap().mask.is_empty());
+    assert_eq!(h.state().doc.undo_label(), Some("Unmask data in region"));
+    // T422: a second region offers the All Regions entries; masking them masks the points of both.
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    assert!(h.query_by_label("Mask Data in All Regions").is_none(), "one region only");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    h.state_mut().doc.apply("Second region", |p| {
+        let mut e = sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Ellipse, (0.75, 0.05), (0.95, 0.25));
+        e.fill = Some(sheaf_core::Color::rgb(255, 220, 200));
+        p.graph_mut(gid).unwrap().layers[0].shapes.push(e);
+    });
+    settle(&mut h);
+    pause(&mut h);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Mask Data in All Regions");
+    assert_eq!(project(&h).column(y).unwrap().mask.iter().copied().collect::<Vec<_>>(), [3, 4, 5, 6, 8, 9]);
+    let books = project(&h).workbooks().count();
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Extract Data in All Regions");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    assert_eq!(
+        project(&h).workbooks().last().unwrap().sheet().columns[0].numeric().unwrap(),
+        [3.0, 4.0, 5.0, 6.0, 8.0, 9.0]
+    );
 }
 
 #[test]
@@ -4487,6 +5055,32 @@ fn the_legend_is_dragged_to_a_manual_position_in_one_undo_step() {
 }
 
 #[test]
+fn an_axis_title_is_dragged_to_a_new_place_in_one_undo_step() {
+    let mut h = start(vec![data_file("dragtitle")]);
+    for (kind, y) in [(ObjectKind::XTitle, false), (ObjectKind::YTitle, true)] {
+        let axis = |h: &Harness<'static, SheafApp>| {
+            let l = &graph(h).layers[0];
+            if y { l.y_axis.title_offset_pt } else { l.x_axis.title_offset_pt }
+        };
+        assert_eq!(axis(&h), (0.0, 0.0));
+        let at = on(&h, 0, kind);
+        pause(&mut h);
+        drag(&mut h, at, at + egui::vec2(40.0, -30.0));
+        let (dx, dy) = axis(&h);
+        // Moved right and up, in page points (the screen shows the page smaller or larger).
+        assert!(dx > 0.0 && dy < 0.0 && (dx / dy + 40.0 / 30.0).abs() < 0.05, "{kind:?}: {dx} {dy}");
+        assert_eq!(graph_ui(&h).selected, Some((0, kind)));
+        assert_eq!(h.state().doc.undo_label(), Some("Move axis title"));
+        assert!(h.state().graph_props.is_none(), "a drag is not a double click");
+        // The title is where it was dropped: it can be picked there.
+        let moved = on(&h, 0, kind);
+        assert!((moved - at - egui::vec2(40.0, -30.0)).length() < 3.0, "{kind:?}: {at:?} -> {moved:?}");
+        menu(&mut h, "Edit", "Undo Move axis title");
+        assert_eq!(axis(&h), (0.0, 0.0));
+    }
+}
+
+#[test]
 fn reconstruct_legend_goes_back_to_the_automatic_text() {
     let mut h = start(vec![data_file("reconleg")]);
     h.state_mut().doc.apply("Legend text", |p| {
@@ -4551,7 +5145,7 @@ fn after_a_click_into_a_graph_the_next_click_reaches_the_window_title_under_it()
     right_click_at(&mut h, inside);
     close_menus(&mut h);
     assert_eq!(h.state().active, Some(graph_id));
-    click(&mut h, "Title Book1 - sample");
+    click(&mut h, "Title Book1 - sample.csv");
     assert_eq!(h.state().active, Some(book), "the click on the title was not swallowed");
 }
 
@@ -4561,7 +5155,7 @@ fn a_saved_project_reopens_with_its_windows_where_they_were() {
     let file = dir.join("arranged.sheaf");
     let mut h = start(vec![data_file("places")]);
     let (book, graph_id) = window_ids(&h);
-    click(&mut h, "Minimise Book1 - sample");
+    click(&mut h, "Minimise Book1 - sample.csv");
     click(&mut h, "Maximise Graph1 - sample");
     let before = h.state().workspace.places();
     assert_eq!(before.len(), 2);
@@ -4624,6 +5218,40 @@ fn the_integrate_gadget_shows_a_range_and_new_output_writes_the_area_to_a_sheet(
     assert!(graph_ui(&h).gadget.is_none());
 }
 
+/// The Integrate gadget's Preferences... (T357): typed X From/To, the baseline and the Absolute area type.
+#[test]
+fn the_integrate_gadget_preferences_set_the_range_baseline_and_area_type() {
+    // y = x - 5 on 0..10: the signed area is 0, the absolute area 25.
+    let mut text = String::from("x,y\n");
+    for k in 0..=20 {
+        let x = f64::from(k) * 0.5;
+        text.push_str(&format!("{x},{}\n", x - 5.0));
+    }
+    let data = csv_file("gadgetprefs", "cross", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - cross");
+    menu(&mut h, "Gadgets", "Integrate...");
+    let range = graph_ui(&h).gadget_rect.expect("the gadget is drawn");
+    right_click_at(&mut h, range.center());
+    click(&mut h, "Preferences...");
+    assert!(h.state().gadget_prefs.is_some() && has_label(&h, "Absolute Area"), "the Preferences window");
+    {
+        let p = h.state_mut().gadget_prefs.as_mut().unwrap();
+        (p.from, p.to, p.absolute) = (0.0, 10.0, true);
+    }
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().gadget_prefs.is_none());
+    let g = graph_ui(&h).gadget.unwrap();
+    assert_eq!((g.x0, g.x1, g.absolute, g.end_point_baseline), (0.0, 10.0, true, false));
+    let (x, y) = crate::gadget::plot_xy(project(&h), graph(&h).id, 0, 0).unwrap();
+    assert!((g.result(&x, &y).unwrap().area - 25.0).abs() < 1e-12);
+    // Back to the mathematical area: the halves cancel.
+    let mut signed = g;
+    signed.absolute = false;
+    assert!(signed.result(&x, &y).unwrap().area.abs() < 1e-12);
+}
+
 #[test]
 fn copy_page_puts_the_graph_on_the_clipboard_at_40_percent_with_a_border() {
     let mut h = start(vec![data_file("copypage")]);
@@ -4673,9 +5301,14 @@ fn csv_file(tag: &str, name: &str, text: &str) -> PathBuf {
 
 /// The result sheet that the last tool added to the first workbook: its name and the numbers of a column.
 fn result_column(h: &Harness<'static, SheafApp>, column: &str) -> (String, Vec<f64>) {
+    // The last sheet that has the column: a result sheet, or the input sheet for tools that write there.
     let b = project(h).workbooks().next().unwrap();
-    let ws = b.sheets.last().unwrap();
-    let c = ws.columns.iter().find(|c| c.long_name == column).unwrap_or_else(|| panic!("no column {column}"));
+    let (ws, c) = b
+        .sheets
+        .iter()
+        .rev()
+        .find_map(|ws| ws.columns.iter().find(|c| c.long_name == column).map(|c| (ws, c)))
+        .unwrap_or_else(|| panic!("no column {column}"));
     (ws.name.clone(), c.numeric().unwrap().to_vec())
 }
 
@@ -4689,7 +5322,7 @@ fn the_statistics_menu_runs_a_two_way_anova_with_text_factors() {
         "dose,batch,response\nlow,1,1\nlow,1,2\nlow,2,4\nlow,2,5\nhigh,1,3\nhigh,1,5\nhigh,2,8\nhigh,2,9\n",
     );
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - design");
+    show_window(&mut h, "Book1 - design.csv");
     menu_path(&mut h, &["Statistics", "ANOVA", "Two-Way ANOVA..."]);
     assert!(h.state().analysis.is_some(), "the two-way ANOVA window is open");
     click(&mut h, "OK");
@@ -4717,7 +5350,7 @@ fn the_descriptive_menu_runs_a_cross_tabulation_of_text_columns() {
         "treated,better\ntreated,better\ntreated,same\ncontrol,same\ncontrol,same\ncontrol,better\ncontrol,same\ntreated,better\n",
     );
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - survey");
+    show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
     assert!(h.state().analysis.is_some(), "the cross tabulation window is open");
     for label in
@@ -4747,7 +5380,7 @@ const CROSSTAB_DATA: &str = "x,u,p\ny,v,q\nx,u,r\ny,v,p\nx,v,q\ny,u,r\n";
 #[test]
 fn the_cross_tabulation_input_picker_sets_the_variables_and_offers_no_x_range() {
     let mut h = start(vec![csv_file("crosstab-picker", "survey", CROSSTAB_DATA)]);
-    show_window(&mut h, "Book1 - survey");
+    show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
     assert!(has_label(&h, "From row") && !has_label(&h, "X from"), "no X range for a table of factors");
     click(&mut h, "...");
@@ -4773,7 +5406,7 @@ fn the_cross_tabulation_input_picker_sets_the_variables_and_offers_no_x_range() 
 #[test]
 fn applying_a_cross_tabulation_again_with_more_levels_replaces_its_sheet() {
     let mut h = start(vec![csv_file("crosstab-again", "survey", CROSSTAB_DATA)]);
-    show_window(&mut h, "Book1 - survey");
+    show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
     let sheets = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets.len();
     click(&mut h, "Apply");
@@ -4798,7 +5431,7 @@ fn applying_a_cross_tabulation_again_with_more_levels_replaces_its_sheet() {
 #[test]
 fn the_two_way_anova_window_offers_no_x_range() {
     let mut h = start(vec![csv_file("anova2-xrange", "design", "a,b,y\nl,1,1\nl,2,2\nh,1,3\nh,2,5\n")]);
-    show_window(&mut h, "Book1 - design");
+    show_window(&mut h, "Book1 - design.csv");
     menu_path(&mut h, &["Statistics", "ANOVA", "Two-Way ANOVA..."]);
     assert!(has_label(&h, "From row") && !has_label(&h, "X from"));
 }
@@ -4808,7 +5441,7 @@ fn the_two_way_anova_window_offers_no_x_range() {
 #[test]
 fn the_one_way_anova_window_offers_the_holm_methods_and_dunnett() {
     let mut h = start(vec![data_file("anova-dunnett")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "ANOVA", "One-Way ANOVA..."]);
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Tukey")).click();
     settle(&mut h);
@@ -4827,7 +5460,7 @@ fn the_one_way_anova_window_offers_the_holm_methods_and_dunnett() {
 #[test]
 fn the_nonparametric_menu_runs_a_mann_whitney_test() {
     let mut h = start(vec![data_file("mannwhitney")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Nonparametric Tests", "Mann-Whitney Test..."]);
     assert!(h.state().analysis.is_some(), "the Mann-Whitney window is open");
     click(&mut h, "OK");
@@ -4844,7 +5477,7 @@ fn the_nonparametric_menu_runs_a_mann_whitney_test() {
 #[test]
 fn the_nonparametric_menu_runs_a_one_sample_signed_rank_test() {
     let mut h = start(vec![data_file("signrank")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Nonparametric Tests", "One-Sample Wilcoxon Signed Rank Test..."]);
     assert!(h.state().analysis.is_some(), "the signed rank window is open");
     click(&mut h, "OK");
@@ -4860,7 +5493,7 @@ fn the_nonparametric_menu_runs_a_one_sample_signed_rank_test() {
 #[test]
 fn the_nonparametric_menu_runs_a_paired_signed_rank_test() {
     let mut h = start(vec![data_file("signrank-paired")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Nonparametric Tests", "Paired Sample Wilcoxon Signed Rank Test..."]);
     assert!(h.state().analysis.is_some(), "the paired window is open");
     click(&mut h, "OK");
@@ -4874,7 +5507,7 @@ fn the_nonparametric_menu_runs_a_paired_signed_rank_test() {
 #[test]
 fn the_nonparametric_menu_runs_a_kruskal_wallis_test() {
     let mut h = start(vec![data_file("kruskal")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Nonparametric Tests", "Kruskal-Wallis ANOVA..."]);
     click(&mut h, "OK");
     let (sheet, value) = result_column(&h, "Value");
@@ -4897,7 +5530,7 @@ fn the_nonparametric_menu_runs_sign_ks_median_and_friedman_tests() {
         ("Friedman ANOVA...", "Friedman", "Value", "Friedman ANOVA"),
     ] {
         let mut h = start(vec![data_file("np-more")]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         menu_path(&mut h, &["Statistics", "Nonparametric Tests", label]);
         assert!(h.state().analysis.is_some(), "the window of {label} is open");
         click(&mut h, "OK");
@@ -4916,7 +5549,7 @@ fn the_descriptive_menu_runs_the_outlier_tests() {
         [("Grubbs Test...", "Grubbs", "G", "Grubbs test"), ("Dixon's Q-test...", "Dixon", "Q", "Dixon's Q test")]
     {
         let mut h = start(vec![data_file("outlier")]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         menu_path(&mut h, &["Statistics", "Descriptive Statistics", label]);
         assert!(h.state().analysis.is_some(), "the window of {label} is open");
         click(&mut h, "OK");
@@ -4931,7 +5564,7 @@ fn the_descriptive_menu_runs_the_outlier_tests() {
 #[test]
 fn the_descriptive_menu_fits_distributions() {
     let mut h = start(vec![data_file("distfit")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Distribution Fit..."]);
     assert!(h.state().analysis.is_some(), "the distribution fit window is open");
     click(&mut h, "OK");
@@ -4948,7 +5581,7 @@ fn the_descriptive_menu_fits_distributions() {
 #[test]
 fn the_multivariate_menu_runs_a_principal_component_analysis() {
     let mut h = start(vec![data_file("pca")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Principal Component Analysis..."]);
     assert!(h.state().analysis.is_some(), "the PCA window is open");
@@ -4974,7 +5607,7 @@ fn the_multivariate_menu_runs_a_principal_component_analysis() {
 #[test]
 fn the_principal_component_window_switches_the_plots() {
     let mut h = start(vec![data_file("pca-plots")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Multivariate Analysis", "Principal Component Analysis..."]);
     for label in [
@@ -5012,7 +5645,7 @@ fn the_statistics_menu_draws_a_roc_curve() {
 ",
     );
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - marker");
+    show_window(&mut h, "Book1 - marker.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "ROC Curve..."]);
     assert!(h.state().analysis.is_some(), "the ROC window is open");
@@ -5029,16 +5662,792 @@ fn the_statistics_menu_draws_a_roc_curve() {
     assert_eq!(h.state().doc.undo_label(), Some("ROC curve"));
 }
 
+/// Statistics > Quantile Regression... (T342): the independent column then the dependent one give one row of
+/// coefficients per quantile and a graph of the lines; one undo removes both.
+#[test]
+fn the_statistics_menu_runs_a_quantile_regression() {
+    // y = 2x + (x mod 3): the median line has slope 2 and intercept 1.
+    let data = csv_file(
+        "quantreg",
+        "qr",
+        "id,x,y
+1,1,3
+2,2,6
+3,3,6
+4,4,9
+5,5,12
+6,6,12
+7,7,15
+8,8,18
+9,9,18
+10,10,21
+11,11,24
+12,12,24
+",
+    );
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - qr.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Quantile Regression..."]);
+    assert!(h.state().analysis.is_some(), "the quantile regression window is open");
+    assert!(has_label(&h, "Fit an intercept"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, slope) = result_column(&h, "B: x");
+    assert!(sheet.starts_with("QuantReg"), "{sheet}");
+    assert_eq!(slope.len(), 5, "one row per default quantile: {slope:?}");
+    assert!((slope[2] - 2.0).abs() < 1e-9, "{slope:?}");
+    let (_, intercept) = result_column(&h, "Intercept");
+    assert!((intercept[2] - 1.0).abs() < 1e-9, "{intercept:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Quantile regression"));
+}
+
+/// File > Find in Project Files... (T361): the projects of a folder are searched and Open opens the chosen one.
+#[test]
+fn find_in_project_files_lists_the_matching_projects_and_opens_one() {
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-findfiles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, long) in [("one.sheaf", "Cyclic voltammetry run"), ("two.sheaf", "Impedance run")] {
+        let mut p = sheaf_core::Project::new();
+        let b = p.add_workbook(long);
+        p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+        sheaf_io::project_file::save(&p, &dir.join(name)).unwrap();
+    }
+    // An empty project: nothing to save, so Open does not ask.
+    let mut h = start(vec![]);
+    menu_path(&mut h, &["File", "Find in Project Files..."]);
+    assert!(h.state().find_files.is_some() && has_label(&h, "Include Subfolders"));
+    {
+        let d = h.state_mut().find_files.as_mut().unwrap();
+        d.folder = dir.display().to_string();
+        d.spec.text = "voltammetry".into();
+    }
+    settle(&mut h);
+    click(&mut h, "Find All");
+    // T441: the search runs on its own thread; frames take its results in.
+    let start = std::time::Instant::now();
+    while h.state().find_files.as_ref().unwrap().running.is_some() {
+        assert!(start.elapsed() < std::time::Duration::from_secs(60), "the search ends");
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    settle(&mut h);
+    let found: Vec<String> = h
+        .state()
+        .find_files
+        .as_ref()
+        .unwrap()
+        .results
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|f| f.path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(found, ["one.sheaf"]);
+    click(&mut h, "Open");
+    assert!(h.state().find_files.is_none());
+    let books: Vec<String> = project(&h).workbooks().map(|b| b.long_name.clone()).collect();
+    assert_eq!(books, ["Cyclic voltammetry run"], "the found project is open");
+    // T449: the first hit is gone to: the book whose long name matched is the active window.
+    settle(&mut h);
+    let book = project(&h).workbooks().next().unwrap().id;
+    assert_eq!(h.state().active, Some(book));
+    assert!(h.state().status.contains("hit(s) for \"voltammetry\""), "{}", h.state().status);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Analysis > Repeat Last Analysis (T360): nothing before a tool ran from its window; afterwards the same tool and
+/// options run again on the columns now chosen, as one undo step.
+#[test]
+fn repeat_last_analysis_runs_the_last_tool_on_the_new_selection() {
+    let data = csv_file("repeat", "ab", "x,a,b\n0,1,2\n1,1,2\n2,1,2\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ab.csv");
+    let steps = |h: &Harness<'static, SheafApp>| h.state().doc.undo_label().map(str::to_string);
+    let before = steps(&h);
+    menu_path(&mut h, &["Analysis", "Repeat Last Analysis"]);
+    assert_eq!(steps(&h), before, "nothing to repeat yet");
+    click_text(&mut h, "B(Y1)");
+    menu_path(&mut h, &["Analysis", "Mathematics", "Integrate..."]);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let areas = |h: &Harness<'static, SheafApp>| {
+        project(h)
+            .workbooks()
+            .next()
+            .unwrap()
+            .sheets
+            .iter()
+            .flat_map(|s| s.columns.iter())
+            .filter(|c| c.long_name == "Area")
+            .flat_map(|c| c.numeric().unwrap().to_vec())
+            .collect::<Vec<f64>>()
+    };
+    let first = areas(&h);
+    assert_eq!(first, [2.0], "the area under a = 1 over 0..2");
+    // Repeat on column b (what choosing it and the menu item send): the same Integrate runs on it.
+    let book = project(&h).workbooks().next().unwrap().id;
+    let b_col = project(&h).workbook(book).unwrap().sheets[0].columns.iter().find(|c| c.long_name == "b").unwrap().id;
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::RepeatAnalysis { book, columns: vec![b_col] }, &ctx);
+    settle(&mut h);
+    assert!(h.state().analysis.is_none(), "no window opens");
+    assert_eq!(h.state().doc.undo_label(), Some("Integrate"));
+    let after = areas(&h);
+    assert_eq!(after.len(), 2, "{after:?}");
+    assert!(after.contains(&4.0), "the area under b = 2: {after:?}");
+    // T414: on every sheet the book has now: Sheet1 (a and b) and the two result sheets (their Area columns).
+    let sheets_before = project(&h).workbook(book).unwrap().sheets.len();
+    show_window(&mut h, "Book1 - ab.csv");
+    menu_path(&mut h, &["Analysis", "Repeat Last Analysis on All Sheets"]);
+    assert_eq!(h.state().doc.undo_label(), Some("Integrate"));
+    assert!(h.state().status.contains("repeated on"), "{}", h.state().status);
+    let all = areas(&h);
+    assert!(all.len() > after.len() + 1, "a and b of Sheet1 at least: {all:?}");
+    assert!(project(&h).workbook(book).unwrap().sheets.len() > sheets_before);
+    // One undo step takes all of it back.
+    h.state_mut().doc.undo();
+    assert_eq!(areas(&h), after);
+}
+
+/// Column > Add Column to All Sheets... (T359): the column and its formula land in every sheet of the workbook,
+/// computed from each sheet's own data, as one undo step.
+#[test]
+fn add_column_to_all_sheets_reaches_every_sheet_of_the_workbook() {
+    let data = csv_file("across", "ab", "x,y\n1,1\n2,2\n3,3\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ab.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Second sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("Second"));
+        p.add_column(book, 1, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        p.add_column(book, 1, Designation::Y, ColumnData::numeric(vec![10.0, 20.0])).unwrap();
+    });
+    settle(&mut h);
+    menu_path(&mut h, &["Column", "Add Column to All Sheets..."]);
+    assert!(h.state().column_across.is_some() && has_label(&h, "Every sheet of every workbook"));
+    {
+        let d = h.state_mut().column_across.as_mut().unwrap();
+        d.long_name = "Twice".into();
+        d.formula = "col(B)*2".into();
+    }
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().column_across.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Add column to all sheets"));
+    let b = project(&h).workbook(book).unwrap();
+    let last = |s: usize| b.sheets[s].columns.last().unwrap().clone();
+    assert_eq!((last(0).long_name.as_str(), last(0).numeric().unwrap()), ("Twice", &[2.0, 4.0, 6.0][..]));
+    assert_eq!(last(1).numeric().unwrap(), [20.0, 40.0]);
+    // T412: after a named column, in every book of this one's folder (the root: every book).
+    menu_path(&mut h, &["Column", "Add Column to All Sheets..."]);
+    assert!(has_label(&h, "Every sheet of every workbook in this folder") && has_label(&h, "After Column"));
+    {
+        let d = h.state_mut().column_across.as_mut().unwrap();
+        d.long_name = "Beside".into();
+        d.after = "A".into();
+        d.folder = true;
+    }
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().column_across.is_none(), "{:?}", h.state().status);
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets[0].columns[1].long_name, "Beside");
+    assert_eq!(b.sheets[1].columns[1].long_name, "Beside");
+    // T418: only the ticked sheets; the second sheet is unticked.
+    let counts = |h: &Harness<'static, SheafApp>| {
+        project(h).workbook(book).unwrap().sheets.iter().map(|s| s.columns.len()).collect::<Vec<_>>()
+    };
+    let before = counts(&h);
+    menu_path(&mut h, &["Column", "Add Column to All Sheets..."]);
+    click(&mut h, "Only the ticked sheets");
+    let second = format!("{} / Second", project(&h).workbook(book).unwrap().name);
+    click(&mut h, &second);
+    assert_eq!(h.state().column_across.as_ref().unwrap().chosen.as_ref().unwrap().len(), 1);
+    click(&mut h, "OK");
+    assert!(h.state().column_across.is_none(), "{:?}", h.state().status);
+    let after = counts(&h);
+    assert_eq!((after[0], after[1]), (before[0] + 1, before[1]));
+}
+
+/// Statistics > Manhattan Plot... (T362): group, position and p-value columns give the per-group table and a graph.
+#[test]
+fn the_statistics_menu_makes_a_manhattan_plot() {
+    let data = csv_file("manhattan", "gwas", "chrom,pos,p\n1,10,0.5\n1,100,1e-9\n2,20,0.01\n2,50,2e-8\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - gwas.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Manhattan Plot..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Significance line at p ="));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, offsets) = result_column(&h, "Offset");
+    assert!(sheet.starts_with("Manhattan"), "{sheet}");
+    assert_eq!(offsets, [0.0, 100.0], "chromosome 2 starts after the largest position of chromosome 1");
+    let (_, above) = result_column(&h, "Above the line");
+    assert_eq!(above, [1.0, 1.0]);
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Manhattan plot"));
+}
+
+/// Statistics > Quantitative PCR > Relative Quantification... (T397): text groups and two Ct columns give the ratios;
+/// one undo step.
+#[test]
+fn the_statistics_menu_quantifies_qpcr() {
+    let data = csv_file(
+        "qpcr",
+        "q",
+        "well,sample,gene,actin\n1,ctrl,25.0,18.0\n2,ctrl,25.2,18.1\n3,ctrl,24.8,17.9\n4,treated,23.0,18.0\n5,treated,23.1,18.0\n6,treated,22.9,18.0\n",
+    );
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - q.csv");
+    menu_path(&mut h, &["Statistics", "Quantitative PCR", "Relative Quantification..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Control group (empty: the first)"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, ratio) = result_column(&h, "Expression ratio");
+    assert!(sheet.starts_with("qPCR"), "{sheet}");
+    assert!((ratio[1] - 4.0).abs() < 1e-12, "{ratio:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("qPCR relative quantification"));
+}
+
+/// Statistics > Survival Analysis > Cox Proportional Hazards... (T408): a group covariate, time and censor columns give
+/// the hazard ratio and a survival graph; one undo step.
+#[test]
+fn the_survival_menu_fits_a_cox_model() {
+    let mut text = String::from("id,group,months,cens\n");
+    for i in 0..30 {
+        let g = i % 2;
+        let t = (5.0 + f64::from(i * 7 % 11)) / (1.0 + f64::from(g));
+        text.push_str(&format!("{i},{g},{t},{}\n", i32::from(i % 9 == 4)));
+    }
+    let data = csv_file("cox", "c", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - c.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Cox Proportional Hazards..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Hazard-ratio confidence") && has_label(&h, "Tied times"));
+    assert!(has_label(&h, "Reference levels of text covariates"), "T524");
+    assert!(has_label(&h, "Numeric covariates as factors"), "T526");
+    assert!(has_label(&h, "Interactions"), "T527");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, hr) = result_column(&h, "Hazard ratio");
+    assert!(sheet.starts_with("Cox"), "{sheet}");
+    assert!(hr[0] > 1.5, "{hr:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Cox proportional hazards"));
+}
+
+/// Statistics > Survival Analysis > Life Data Regression... (T391): covariate, time and censor columns give the
+/// coefficients; one undo step.
+#[test]
+fn the_survival_menu_runs_a_life_data_regression() {
+    let mut text = String::from("id,dose,hours,cens\n");
+    for i in 0..20 {
+        let dose = f64::from(i % 2);
+        let hours = (2.0 - 0.8 * dose + 0.3 * (f64::from(i) * 1.3).sin()).exp();
+        text.push_str(&format!("{i},{dose},{hours},{}\n", i32::from(i % 7 == 3)));
+    }
+    let data = csv_file("lifereg", "lr", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - lr.csv");
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Life Data Regression..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Censoring value"));
+    assert!(has_label(&h, "Reference levels of text covariates"), "T524");
+    assert!(has_label(&h, "Numeric covariates as factors"), "T526");
+    assert!(has_label(&h, "Interactions"), "T527");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, coef) = result_column(&h, "Coefficient");
+    assert!(sheet.starts_with("LifeReg"), "{sheet}");
+    assert!((coef[1] + 0.8).abs() < 0.2, "the dose shortens life: {coef:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Life data regression"));
+    // The default percentiles at the covariate means (T437).
+    let (_, pct) = result_column(&h, "Percent");
+    let (_, life) = result_column(&h, "Percentile life");
+    assert_eq!(pct, [10.0, 50.0, 90.0]);
+    assert!(life[0] < life[1] && life[1] < life[2], "{life:?}");
+}
+
+/// Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary Censoring)... (T409): start and end columns
+/// give the Turnbull intervals and a survival graph; one undo step.
+#[test]
+fn the_survival_menu_makes_a_turnbull_estimate() {
+    let data = csv_file("turnbull", "ic", "id,start,stop\n1,,10\n2,10,20\n3,20,30\n4,5,5\n5,30,\n6,12,18\n7,8,15\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ic.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Nonparametric Analysis (Arbitrary Censoring)..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Survival graph"));
+    assert!(has_label(&h, "Confidence limits on the graph"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, p) = result_column(&h, "Probability");
+    assert!(sheet.starts_with("Turnbull"), "{sheet}");
+    assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-9, "{p:?}");
+    // Standard errors of the survival (T518).
+    let (_, se) = result_column(&h, "Survival SE");
+    assert!(se.len() == p.len() && se.iter().all(|v| v.is_finite() && *v >= 0.0), "{se:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Nonparametric analysis (arbitrary censoring)"));
+}
+
+/// Statistics > Survival Analysis > Distribution Analysis (Arbitrary Censoring)... (T384): start and end columns give
+/// the counts by censoring, the fit and a graph; one undo step.
+#[test]
+fn the_survival_menu_fits_arbitrarily_censored_data() {
+    let data =
+        csv_file("lifedist_interval", "ic", "id,start,stop\n1,,10\n2,10,20\n3,20,30\n4,5,5\n5,30,\n6,12,18\n7,8,15\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ic.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Distribution Analysis (Arbitrary Censoring)..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Fitted CDF and survival graph"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, interval) = result_column(&h, "Interval-censored");
+    assert!(sheet.starts_with("LifeInterval"), "{sheet}");
+    assert_eq!(interval, [4.0]);
+    // The fitted curves and the probability plot with the Turnbull points (T438).
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    let (_, pct) = result_column(&h, "Percent failed (Turnbull)");
+    assert!(!pct.is_empty() && pct.windows(2).all(|w| w[0] <= w[1]), "{pct:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Distribution analysis (arbitrary censoring)"));
+}
+
+/// Statistics > Survival Analysis > Distribution Overview Plot... (T366): time and censor columns give the fit and
+/// four graphs; one undo step.
+#[test]
+fn the_survival_menu_makes_a_distribution_overview() {
+    let data = csv_file("lifedist", "life", "id,t,c\n1,2,0\n2,4,0\n3,6,1\n4,8,0\n5,9,1\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - life.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Survival Analysis", "Distribution Overview Plot..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Censoring value"));
+    click(&mut h, "Exponential");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, theta) = result_column(&h, "Parameter 1");
+    assert!(sheet.starts_with("LifeDist"), "{sheet}");
+    assert!((theta[0] - 29.0 / 3.0).abs() < 1e-12, "{theta:?}");
+    let (_, failures) = result_column(&h, "Failures");
+    assert_eq!(failures, [3.0]);
+    assert_eq!(project(&h).graphs().count(), graphs_before + 4);
+    assert_eq!(h.state().doc.undo_label(), Some("Distribution overview"));
+}
+
+/// Statistics > Stability Study... (T368): time, response and batch columns give per-batch rows, the shelf life and a
+/// graph; one undo step.
+#[test]
+fn the_statistics_menu_runs_a_stability_study() {
+    let mut text = String::from("id,t,assay,batch\n");
+    let mut id = 0;
+    for b in [1, 2] {
+        for (i, t) in [0.0, 3.0, 6.0, 9.0, 12.0].iter().enumerate() {
+            id += 1;
+            let wobble = if i % 2 == 0 { 0.1 } else { -0.1 } * f64::from(b);
+            text.push_str(&format!("{id},{t},{},{b}\n", 100.0 - 0.5 * t + wobble));
+        }
+    }
+    let data = csv_file("stability", "stab", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - stab.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Stability Study..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Poolability significance level"));
+    click(&mut h, "Lower specification limit");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, n) = result_column(&h, "N");
+    assert!(sheet.starts_with("Stability"), "{sheet}");
+    assert_eq!(n, [5.0, 5.0, 10.0]);
+    let (_, life) = result_column(&h, "Shelf life");
+    assert!(life[2] > 5.0 && life[2] < 10.0, "the line meets 95 at 10: {life:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Stability study"));
+}
+
+/// Statistics > Process Capability... (T365): an upper limit only gives CPU = Cpk and no Cp; one undo step, a graph.
+#[test]
+fn the_statistics_menu_computes_process_capability() {
+    let data = csv_file("capability", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - cap.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Histogram with the fitted curve and the limits"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_some(), "no limit: the window stays");
+    click(&mut h, "Upper specification limit");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, cpk) = result_column(&h, "Cpk");
+    assert!(sheet.starts_with("Capability"), "{sheet}");
+    let (_, cpu) = result_column(&h, "CPU");
+    let (_, cp) = result_column(&h, "Cp");
+    assert!(cp[0].is_nan() && cpk == cpu && cpk[0] < 0.0, "USL 1 lies below every value: {cpk:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Process capability"));
+}
+
+/// Statistics > Process Capability... with the Box-Cox model (T419): the window shows the lambda and Cpm target
+/// boxes, and the sheet gets the fitted lambda.
+#[test]
+fn the_statistics_menu_computes_box_cox_capability() {
+    let data = csv_file("capability_boxcox", "cap", "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - cap.csv");
+    menu_path(&mut h, &["Statistics", "Process Capability..."]);
+    click(&mut h, "Box-Cox");
+    assert!(has_label(&h, "Lambda (else maximum likelihood)") && has_label(&h, "Target (Cpm)"));
+    click(&mut h, "Upper specification limit");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, lambda) = result_column(&h, "Box-Cox lambda");
+    assert!(sheet.starts_with("Capability") && lambda[0].is_finite() && lambda[0].abs() <= 5.0, "{lambda:?}");
+    // The Ppk interval (T425) holds Ppk.
+    let (_, ppk) = result_column(&h, "Ppk");
+    let (_, low) = result_column(&h, "Ppk lower");
+    let (_, high) = result_column(&h, "Ppk upper");
+    // T522: the within indices have intervals too.
+    let (_, cpk_low) = result_column(&h, "Cpk lower");
+    assert!(cpk_low.iter().all(|v| v.is_finite()), "{cpk_low:?}");
+    assert!(low[0] < ppk[0] && ppk[0] < high[0], "{low:?} {ppk:?} {high:?}");
+}
+
+/// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.
+#[test]
+fn the_statistics_menu_makes_a_rare_event_chart() {
+    let data = csv_file("rarechart", "rare", "n,t\n1,2\n2,4\n3,6\n4,8\n");
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - rare.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Rare Event Chart (G/T)..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Control chart per column"));
+    click(&mut h, "T chart (time between events)");
+    click(&mut h, "Exponential");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, mean) = result_column(&h, "Parameter 1");
+    assert!(sheet.starts_with("RareChart"), "{sheet}");
+    assert_eq!(mean, [5.0], "the exponential mean");
+    let (_, cl) = result_column(&h, "Center line");
+    assert!((cl[0] - 5.0 * 2f64.ln()).abs() < 1e-12, "{cl:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Rare event chart"));
+}
+
+/// Statistics > Two-Level Experiments > Split-Plot Effects and Design (T382): the strata of a small experiment, then a
+/// design sheet; one undo step each.
+#[test]
+fn the_statistics_menu_analyzes_and_designs_a_split_plot_experiment() {
+    let mut text = String::from("run,plot,a,b,c,y\n");
+    let mut run = 0;
+    for (w, bump) in [0.3, -0.2, 0.1, -0.2].into_iter().enumerate() {
+        let a = if w % 2 == 1 { 1.0 } else { -1.0 };
+        for k in 0..4usize {
+            let (b, c) = (if k & 1 == 1 { 1.0 } else { -1.0 }, if k & 2 == 2 { 1.0 } else { -1.0 });
+            run += 1;
+            let y = 5.0 + 2.0 * a + b + bump + 0.05 * (f64::from(run) * 1.7).sin();
+            text.push_str(&format!("{run},{},{a},{b},{c},{y}\n", w + 1));
+        }
+    }
+    let data = csv_file("splitplot", "sp", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - sp.csv");
+    menu_path(&mut h, &["Statistics", "Two-Level Experiments", "Split-Plot Effects..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Whole-plot factors (the first factor columns)"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, whole) = result_column(&h, "Whole-plot term");
+    assert!(sheet.starts_with("SplitEffects"), "{sheet}");
+    assert_eq!(whole[..2], [1.0, 0.0], "a is a whole-plot term, b is not");
+    assert_eq!(h.state().doc.undo_label(), Some("Split-plot effects"));
+    show_window(&mut h, "Book1 - sp.csv");
+    menu_path(&mut h, &["Statistics", "Two-Level Experiments", "Split-Plot Design..."]);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, plots) = result_column(&h, "Whole plot");
+    assert!(sheet.starts_with("SplitPlot"), "{sheet}");
+    assert_eq!(plots.len(), 16, "1 whole-plot and 2 subplot factors, 2 replicates");
+}
+
+/// Statistics > Two-Level Experiments (T380): a design sheet from Factorial Design, then the effects of a small
+/// experiment; one undo step each.
+#[test]
+fn the_statistics_menu_designs_and_analyzes_a_two_level_experiment() {
+    let mut text = String::from("id,a,b,c,y\n");
+    for i in 0..8 {
+        let (a, b, c) =
+            (if i & 1 == 1 { 1 } else { -1 }, if i & 2 == 2 { 1 } else { -1 }, if i & 4 == 4 { 1 } else { -1 });
+        text.push_str(&format!("{i},{a},{b},{c},{}\n", 10.0 + 3.0 * f64::from(a) + 0.1 * (f64::from(i) * 1.3).sin()));
+    }
+    let data = csv_file("factorial", "f", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - f.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Two-Level Experiments", "Factorial Effects..."]);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, effect) = result_column(&h, "Effect");
+    assert!(sheet.starts_with("Effects"), "{sheet}");
+    assert!((effect[1] - 6.0).abs() < 0.2, "the effect of a: {effect:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Factorial effects"));
+    // The design reads no data: it goes to a new sheet of the book whichever sheet is shown.
+    show_window(&mut h, "Book1 - f.csv");
+    menu_path(&mut h, &["Statistics", "Two-Level Experiments", "Factorial Design..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Centre points"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, std_order) = result_column(&h, "Standard order");
+    assert!(sheet.starts_with("Design"), "{sheet}");
+    assert_eq!(std_order.len(), 8, "2^3 runs");
+    assert_eq!(h.state().doc.undo_label(), Some("Two-level factorial design"));
+}
+
+/// Statistics > Random Forest... (T377): two predictors and a text class give the importance, the out-of-bag
+/// predictions and a graph; one undo step.
+#[test]
+fn the_statistics_menu_grows_a_random_forest() {
+    let mut text = String::from("id,a,b,kind\n");
+    for i in 0..40 {
+        let kind = if i % 10 >= 5 { "high" } else { "low" };
+        text.push_str(&format!("{i},{},{},{kind}\n", i % 10, (i * 7) % 5));
+    }
+    let data = csv_file("randomforest", "rf", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - rf.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Random Forest (Machine Learning)..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Predictors per split (0: auto)"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, imp) = result_column(&h, "Importance");
+    assert!(sheet.starts_with("RandomForest"), "{sheet}");
+    assert!(imp.len() == 2 && imp[0] > imp[1], "a decides the class: {imp:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Random forest"));
+}
+
+/// Statistics > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one undo step.
+#[test]
+fn the_statistics_menu_makes_an_arima_forecast() {
+    let mut text = String::from("t,v\n");
+    let mut y = 0.0f64;
+    for i in 0..40 {
+        y = 0.6 * y + (f64::from(i) * 1.7).sin();
+        text.push_str(&format!("{i},{}\n", 10.0 + y));
+    }
+    let data = csv_file("arima", "ts", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ts.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "ARIMA Forecast..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "AR order p") && has_label(&h, "Seasonal P"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, values) = result_column(&h, "Value");
+    assert!(sheet.starts_with("ARIMA"), "{sheet}");
+    assert_eq!(values.len(), 6, "mean, AR 1, SS, sigma^2, AIC, log-likelihood (T495)");
+    assert!((values[0] - 10.0).abs() < 1.0, "{values:?}");
+    let (_, se) = result_column(&h, "Standard error");
+    assert!(se[0] > 0.0 && se[1] > 0.0 && se[2].is_nan(), "{se:?}");
+    let (_, forecast) = result_column(&h, "Forecast");
+    assert_eq!(forecast.len(), 10);
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("ARIMA forecast"));
+}
+
+/// Statistics > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts and a graph, one undo
+/// step.
+#[test]
+fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
+    let mut text = String::from("t,v\n");
+    for i in 0..20 {
+        text.push_str(&format!("{i},{}\n", 5.0 + 0.5 * f64::from(i) + if i % 2 == 0 { 0.1 } else { -0.1 }));
+    }
+    let data = csv_file("forecast", "ts", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ts.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Exponential Smoothing Forecast..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Steps to forecast"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, forecast) = result_column(&h, "Forecast");
+    assert!(sheet.starts_with("Forecast"), "{sheet}");
+    assert_eq!(forecast.len(), 10);
+    assert!((forecast[9] - (5.0 + 0.5 * 29.0)).abs() < 1.0, "the trend goes on: {forecast:?}");
+    let (_, lower) = result_column(&h, "Lower 95%");
+    let (_, upper) = result_column(&h, "Upper 95%");
+    assert!(lower[9] < forecast[9] && forecast[9] < upper[9], "{lower:?} {upper:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Exponential smoothing forecast"));
+}
+
+/// Statistics > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet, one undo step.
+#[test]
+fn the_statistics_menu_runs_stationarity_tests() {
+    let mut text = String::from("t,walk\n");
+    let (mut st, mut y) = (7u64, 0.0);
+    for i in 0..150 {
+        st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        y += (st >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+        text.push_str(&format!("{i},{y}\n"));
+    }
+    let data = csv_file("stationarity", "ts", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ts.csv");
+    menu_path(&mut h, &["Statistics", "Stationarity Tests (ADF, KPSS)..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "KPSS null hypothesis"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, crit) = result_column(&h, "Critical 5%");
+    assert!(sheet.starts_with("Stationarity"), "{sheet}");
+    // T497: MacKinnon's finite-sample 5 % value for the regression's points (a little below the asymptotic -2.86154).
+    assert!(crit[0] < -2.86154 && crit[0] > -2.9 && crit[1] == 0.463, "{crit:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
+}
+
+/// Statistics > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo step.
+#[test]
+fn the_statistics_menu_decomposes_a_series() {
+    let pattern = [1.0, -2.0, 0.5, 0.5];
+    let mut text = String::from("t,v\n");
+    for i in 0..16 {
+        text.push_str(&format!("{i},{}\n", 3.0 + 0.5 * f64::from(i) + pattern[i as usize % 4]));
+    }
+    let data = csv_file("decompose", "ts", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ts.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Seasonal Decomposition..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Period (points per season)"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_some(), "16 points are too few for the default period 12");
+    h.state_mut().analysis.as_mut().unwrap().set_decompose_period(4);
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, idx) = result_column(&h, "Seasonal index");
+    assert!(sheet.starts_with("Decompose"), "{sheet}");
+    assert!((idx[1] + 2.0).abs() < 1e-12, "{idx:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 3);
+    assert_eq!(h.state().doc.undo_label(), Some("Seasonal decomposition"));
+}
+
+/// Statistics > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF graphs, one undo step.
+#[test]
+fn the_statistics_menu_computes_the_autocorrelation() {
+    let mut text = String::from("t,v\n");
+    for i in 0..40 {
+        text.push_str(&format!("{i},{}\n", if i % 2 == 0 { 1.0 } else { -1.0 }));
+    }
+    let data = csv_file("acf", "ts", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - ts.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Autocorrelation..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "ACF and PACF graphs"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().status);
+    let (sheet, lags) = result_column(&h, "Lag");
+    assert!(sheet.starts_with("ACF"), "{sheet}");
+    assert_eq!(lags.len(), 16, "floor(10 log10 40) lags");
+    let (_, acf) = result_column(&h, "ACF");
+    assert!((acf[0] + 0.975).abs() < 1e-12, "{acf:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 2);
+    assert_eq!(h.state().doc.undo_label(), Some("Autocorrelation"));
+}
+
+/// Worksheet > Time Series Pivot... (T358): the values per day of their date-time X, one undo step.
+#[test]
+fn the_worksheet_menu_makes_a_time_series_pivot() {
+    let data = csv_file(
+        "timepivot",
+        "tp",
+        "t,v\n2026-01-05 09:00,1\n2026-01-05 17:00,3\n2026-01-06 08:00,10\n2026-02-01 12:00,7\n",
+    );
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - tp.csv");
+    menu_path(&mut h, &["Worksheet", "Time Series Pivot..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Period"));
+    // Custom intervals and fiscal years (T404).
+    assert!(has_label(&h, "Every") && has_label(&h, "Fiscal year starts in"));
+    assert!(has_label(&h, "Within each period, by"), "T420");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, means) = result_column(&h, "Mean of v");
+    assert!(sheet.starts_with("TimePivot"), "{sheet}");
+    assert_eq!(means, [2.0, 10.0, 7.0], "one row per day");
+    assert_eq!(h.state().doc.undo_label(), Some("Time series pivot"));
+}
+
+/// Statistics > Descriptive Statistics > Binned Scatter... (T356): the bins of a column, a sheet and a graph.
+#[test]
+fn the_descriptive_menu_makes_a_binned_scatter() {
+    let mut text = String::from("t,v\n");
+    for i in 0..40 {
+        text.push_str(&format!("{i},{}\n", i % 4));
+    }
+    let data = csv_file("binscatter", "bs", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - bs.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Binned Scatter..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Number of bins"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, n) = result_column(&h, "N");
+    assert!(sheet.starts_with("BinScatter"), "{sheet}");
+    assert_eq!(n, [4.0; 10], "ten bins of four points");
+    let (_, means) = result_column(&h, "Y mean");
+    assert!(means.iter().all(|m| *m == 1.5), "{means:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Binned scatter"));
+}
+
+/// Statistics > Change Point Analysis... (T346): the segments of a series with one mean shift, and a graph;
+/// one undo removes both.
+#[test]
+fn the_statistics_menu_finds_change_points() {
+    let mut text = String::from("t,v\n");
+    for i in 0..40 {
+        let level = if i < 15 { 1.0 } else { 5.0 };
+        text.push_str(&format!("{i},{}\n", level + 0.2 * (f64::from(i * i) * 0.77).sin()));
+    }
+    let data = csv_file("changepoint", "cp", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - cp.csv");
+    let graphs_before = project(&h).graphs().count();
+    menu_path(&mut h, &["Statistics", "Change Point Analysis..."]);
+    assert!(h.state().analysis.is_some(), "the change point window is open");
+    assert!(has_label(&h, "Minimum segment length"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, starts) = result_column(&h, "Start row");
+    assert!(sheet.starts_with("ChangePoint"), "{sheet}");
+    assert_eq!(starts, [1.0, 16.0]);
+    let (_, means) = result_column(&h, "Mean");
+    assert!((means[1] - 5.0).abs() < 0.2, "{means:?}");
+    assert_eq!(project(&h).graphs().count(), graphs_before + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Change point analysis"));
+}
+
 /// Statistics > Descriptive Statistics > Probability Plot... and Q-Q Plot...: a result sheet and a graph with
 /// points and a reference line; one undo removes both.
 #[test]
 fn the_descriptive_menu_makes_probability_and_qq_plot_graphs() {
-    for (label, sheet_prefix, y_scale, undo) in [
-        ("Probability Plot...", "ProbPlot", ScaleKind::Probability, "Probability plot"),
-        ("Q-Q Plot...", "QQPlot", ScaleKind::Linear, "Q-Q plot"),
+    // The windows start with Origin's documented options (T151): the probability plot draws a 95 %
+    // band (two more lines per column), the Q-Q plot has the data on X.
+    for (label, sheet_prefix, y_scale, undo, plots) in [
+        ("Probability Plot...", "ProbPlot", ScaleKind::Probability, "Probability plot", 8),
+        ("Q-Q Plot...", "QQPlot", ScaleKind::Linear, "Q-Q plot", 4),
     ] {
         let mut h = start(vec![data_file("probplot")]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         let graphs_before = project(&h).graphs().count();
         menu_path(&mut h, &["Statistics", "Descriptive Statistics", label]);
         assert!(h.state().analysis.is_some(), "the window of {label} is open");
@@ -5048,7 +6457,7 @@ fn the_descriptive_menu_makes_probability_and_qq_plot_graphs() {
         let p = project(&h);
         assert_eq!(p.graphs().count(), graphs_before + 1, "{label}");
         let l = &p.graphs().last().unwrap().layers[0];
-        assert_eq!(l.plots.len(), 4, "{label}: points and a line for each of the two columns");
+        assert_eq!(l.plots.len(), plots, "{label}: points and lines for each of the two columns");
         assert_eq!(l.plots[0].kind, PlotKind::Scatter);
         assert_eq!(l.plots[1].kind, PlotKind::Line);
         assert_eq!(l.y_axis.scale, y_scale, "{label}");
@@ -5064,7 +6473,7 @@ fn the_descriptive_menu_makes_probability_and_qq_plot_graphs() {
 #[test]
 fn the_descriptive_menu_adds_row_statistics_columns() {
     let mut h = start(vec![data_file("rowstats")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Statistics on Rows..."]);
     assert!(h.state().analysis.is_some(), "the row statistics window is open");
     click(&mut h, "OK");
@@ -5081,7 +6490,7 @@ fn the_descriptive_menu_adds_row_statistics_columns() {
 #[test]
 fn the_statistics_menu_computes_correlation_coefficients() {
     let mut h = start(vec![data_file("corr")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Correlation Coefficient..."]);
     assert!(h.state().analysis.is_some(), "the correlation window is open");
     click(&mut h, "OK");
@@ -5217,12 +6626,144 @@ fn the_analysis_menu_on_a_graph_works_on_its_data_plot() {
     assert_eq!(dialog.columns(), &[ys[1]]);
 }
 
+/// Subtract Straight Line on a graph (T348): the two ends are picked with the Data Reader, the curve minus the
+/// line through them is written and drawn, one undo step; Cancel changes nothing.
+#[test]
+fn subtract_straight_line_on_a_graph_picks_the_two_points() {
+    // A sloped baseline 1 + 0.5 x with a bump in the middle.
+    let mut text = String::from("x,y\n");
+    for i in 0..=20 {
+        let x = f64::from(i);
+        let bump = if (8..=12).contains(&i) { 3.0 } else { 0.0 };
+        text.push_str(&format!("{x},{}\n", 1.0 + 0.5 * x + bump));
+    }
+    let data = csv_file("subpick", "base", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - base");
+    let gid = project(&h).graphs().next().unwrap().id;
+    menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Straight Line..."]);
+    assert!(h.state().analysis.is_none(), "no typed window on a graph");
+    assert!(h.state().subtract_pick.is_some(), "the picking window is open");
+    assert!(h.state().graphs[&gid].reader, "the Data Reader is on while picking");
+    for row in [2, 18] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    let points = h.state().subtract_pick.as_ref().unwrap().points.clone();
+    assert_eq!(points, [(2.0, 2.0), (18.0, 10.0)]);
+    click(&mut h, "Subtract");
+    assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert_eq!(h.state().doc.undo_label(), Some("Subtract straight line"));
+    let g = project(&h).graph(gid).unwrap();
+    assert_eq!(g.layers[0].plots.len(), 2, "the result is drawn");
+    let result = project(&h).column(g.layers[0].plots[1].y).unwrap().clone();
+    assert!(result.long_name.ends_with("minus line"), "{}", result.long_name);
+    let v = result.numeric().unwrap();
+    assert!(v[0].abs() < 1e-12 && (v[10] - 3.0).abs() < 1e-12 && v[20].abs() < 1e-12, "{v:?}");
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).graph(gid).unwrap().layers[0].plots.len(), 1);
+    // Cancel leaves everything as it was.
+    menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Straight Line..."]);
+    click(&mut h, "Cancel");
+    assert!(h.state().subtract_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert_eq!(project(&h).graph(gid).unwrap().layers[0].plots.len(), 1);
+}
+
+/// CV Charge on a graph (T349): the feet of an anodic peak are picked with the Data Reader; the charge between
+/// them above the line through them goes to a results sheet, one undo step.
+#[test]
+fn cv_charge_on_a_graph_picks_the_feet_of_the_peak() {
+    // An anodic sweep 0..1 V: a sloped background 0.2 + 0.5 E with a Gauss peak at 0.5 V.
+    let current = |e: f64| 0.2 + 0.5 * e + 2.0 * (-(e - 0.5).powi(2) / (2.0 * 0.05 * 0.05)).exp();
+    let mut text = String::from("E,I\n");
+    for k in 0..=20 {
+        let e = f64::from(k) * 0.05;
+        text.push_str(&format!("{e},{}\n", current(e)));
+    }
+    let data = csv_file("cvfeet", "cv", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - cv");
+    let gid = project(&h).graphs().next().unwrap().id;
+    menu_path(&mut h, &["Analysis", "Mathematics", "CV Charge..."]);
+    assert!(h.state().analysis.is_none() && h.state().cv_pick.is_some(), "the feet are picked on the graph");
+    assert!(h.state().graphs[&gid].reader);
+    for row in [16, 4] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    assert_eq!(h.state().cv_pick.as_ref().unwrap().feet.len(), 2);
+    click(&mut h, "Calculate");
+    assert!(h.state().cv_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert_eq!(h.state().doc.undo_label(), Some("CV charge"));
+    // The trapezoid sum of the peak above the line through the feet (0.2 V and 0.8 V), over 0.1 V/s.
+    let line = |e: f64| current(0.2) + (current(0.8) - current(0.2)) * (e - 0.2) / 0.6;
+    let want: f64 = (4..16)
+        .map(|k| {
+            let (a, b) = (f64::from(k) * 0.05, f64::from(k + 1) * 0.05);
+            0.5 * ((current(a) - line(a)) + (current(b) - line(b))) * 0.05
+        })
+        .sum::<f64>()
+        / 0.1;
+    let (sheet, charge) = result_column(&h, "Charge");
+    assert!(sheet.starts_with("CVCharge"), "{sheet}");
+    assert!((charge[0] - want).abs() < 1e-9, "{charge:?} vs {want}");
+    let (_, first) = result_column(&h, "First row");
+    assert_eq!(first[0], 5.0, "from the foot at row 5");
+}
+
+/// Integrate Ranges on a graph (T353): each range's two limits are picked with the Data Reader; the areas of the
+/// picked ranges go to the result table, one undo step.
+#[test]
+fn integrate_ranges_on_a_graph_picks_the_limits() {
+    // y = x on 0..10 in steps of 0.5: the area from 1 to 3 is 4, from 5 to 9 is 28.
+    let mut text = String::from("x,y\n");
+    for k in 0..=20 {
+        let x = f64::from(k) * 0.5;
+        text.push_str(&format!("{x},{x}\n"));
+    }
+    let data = csv_file("rangepick", "ramp", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - ramp");
+    let gid = project(&h).graphs().next().unwrap().id;
+    menu_path(&mut h, &["Analysis", "Mathematics", "Integrate Ranges..."]);
+    assert!(h.state().analysis.is_none() && h.state().range_pick.is_some(), "the limits are picked on the graph");
+    assert!(h.state().graphs[&gid].reader);
+    for row in [6, 2, 10, 18] {
+        h.state_mut().graphs.get_mut(&gid).unwrap().reader_point =
+            Some(crate::reader::Point { layer: 0, plot: 0, row });
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+    }
+    assert_eq!(h.state().range_pick.as_ref().unwrap().ranges(), [(2, 6), (10, 18)]);
+    click(&mut h, "Integrate");
+    assert!(h.state().range_pick.is_none() && !h.state().graphs[&gid].reader);
+    assert_eq!(h.state().doc.undo_label(), Some("Integrate ranges"));
+    let (sheet, areas) = result_column(&h, "Area");
+    assert!(sheet.starts_with("Integrate"), "{sheet}");
+    assert_eq!(areas.len(), 2, "{areas:?}");
+    assert!((areas[0] - 4.0).abs() < 1e-12 && (areas[1] - 28.0).abs() < 1e-12, "{areas:?}");
+}
+
 // ----- the dialogs in Origin's layout: Column Properties, the analysis frame, the Import Wizard ----
 
 /// Types into the n-th text box of the window that is open (in the order they are drawn), replacing
 /// what it holds.
 fn type_into_box(h: &mut Harness<'static, SheafApp>, n: usize, text: &str) {
-    h.query_all_by_role(egui::accesskit::Role::TextInput).nth(n).expect("the text box exists").focus();
+    h.query_all_by_role(egui::accesskit::Role::TextInput)
+        .filter(|node| {
+            // Not the toolbars' boxes, nor the Project Explorer's search box (T288).
+            !node
+                .accesskit_node()
+                .label()
+                .is_some_and(|label| label.contains(" toolbar: ") || label == "Search windows")
+        })
+        .nth(n)
+        .expect("the dialog text box exists")
+        .focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(text.to_string()));
@@ -5508,7 +7049,7 @@ fn an_auto_result_follows_its_input_in_the_same_undo_step() {
 #[test]
 fn the_mathematics_menu_averages_curves() {
     let mut h = start(vec![data_file("avecurves")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Average Multiple Curves..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     for label in
@@ -5562,14 +7103,15 @@ fn average_curves_with_one_column_is_refused_in_the_window() {
 #[test]
 fn the_mathematics_menu_finds_the_intersection_of_two_curves() {
     let mut h = start(vec![data_file("intersect")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Intersect..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     assert!(has_label(&h, "Also list the points where the curves touch without crossing"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
+    // T322: at the end of the input sheet, as Origin's intersect writes it.
     let (sheet, x) = result_column(&h, "Intersection X1");
-    assert!(sheet.starts_with("Intersect"), "{sheet}");
+    assert_eq!(sheet, project(&h).workbooks().next().unwrap().sheets[0].name, "the input sheet");
     assert_eq!(x.len(), 1);
     assert!((x[0] - 10.0 / 3.0).abs() < 1e-9, "{x:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Intersect"));
@@ -5580,7 +7122,7 @@ fn the_mathematics_menu_finds_the_intersection_of_two_curves() {
 #[test]
 fn the_mathematics_menu_gives_the_polygon_area_of_each_column() {
     let mut h = start(vec![data_file("polyarea")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Polygon Area..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
     click(&mut h, "OK");
@@ -5597,7 +7139,7 @@ fn the_mathematics_menu_gives_the_polygon_area_of_each_column() {
 fn the_polygon_area_window_measures_a_closed_loop() {
     let loop_csv = csv_file("polyloop", "loop", "x,y\n0,0\n2,0\n2,3\n0,3\n");
     let mut h = start(vec![loop_csv]);
-    show_window(&mut h, "Book1 - loop");
+    show_window(&mut h, "Book1 - loop.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Polygon Area..."]);
     click(&mut h, "OK");
     let (_, area) = result_column(&h, "Area");
@@ -5606,6 +7148,34 @@ fn the_polygon_area_window_measures_a_closed_loop() {
     assert_eq!(result_column(&h, "Centroid X").1, vec![1.0]);
     assert_eq!(result_column(&h, "Centroid Y").1, vec![1.5]);
     assert_eq!(result_column(&h, "Perimeter").1, vec![10.0]);
+}
+
+/// Analysis > Mathematics > XYZ Surface Area...: three columns X, Y, Z, taken from the sheet when nothing is
+/// selected. A tilted plane z = 2x + 3y over a unit square has the area sqrt(14).
+#[test]
+fn the_xyz_surface_area_window_measures_a_tilted_plane() {
+    let plane = csv_file(
+        "xyzplane",
+        "plane",
+        "x,y,z
+0,0,0
+1,0,2
+0,1,3
+1,1,5
+",
+    );
+    let mut h = start(vec![plane]);
+    show_window(&mut h, "Book1 - plane.csv");
+    menu_path(&mut h, &["Analysis", "Mathematics", "XYZ Surface Area..."]);
+    assert!(h.state().analysis.is_some(), "the window is open");
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none());
+    let (sheet, area) = result_column(&h, "Area");
+    assert!(sheet.starts_with("XYZArea"), "{sheet}");
+    assert!((area[0] - 14f64.sqrt()).abs() < 1e-12, "{area:?}");
+    assert_eq!(result_column(&h, "Points").1, vec![4.0]);
+    assert_eq!(result_column(&h, "Triangles").1, vec![2.0]);
+    assert_eq!(h.state().doc.undo_label(), Some("XYZ surface area"));
 }
 
 /// From a graph, Average Multiple Curves and Intersect start with the curves of the layer, so OK
@@ -5618,8 +7188,9 @@ fn from_a_graph_the_curve_tools_start_with_the_plots_of_the_layer() {
     assert!(h.state().analysis.is_some());
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "it ran with the two plots");
+    // T322: Intersect writes into the input sheet, as Origin's intersect.
     let (sheet, x) = result_column(&h, "Intersection X1");
-    assert!(sheet.starts_with("Intersect"), "{sheet}");
+    assert_eq!(sheet, project(&h).workbooks().next().unwrap().sheets[0].name);
     assert!((x[0] - 10.0 / 3.0).abs() < 1e-9, "{x:?}");
 }
 
@@ -5758,6 +7329,28 @@ fn the_analysis_window_options_change_the_result() {
     let v = added[0].numeric().unwrap();
     assert!(v.iter().copied().fold(f64::INFINITY, f64::min).abs() < 1e-12, "{v:?}");
     assert!((v.iter().copied().fold(f64::NEG_INFINITY, f64::max) - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn normalize_can_match_a_reference_columns_mean() {
+    // T260: Origin's normalize method ref: B scaled so that its mean is C's.
+    let mut h = start(vec![data_file("frame-normalize-ref")]);
+    open_analysis_on(&mut h, AnalysisKind::Normalize, &["B"]);
+    h.state_mut().analysis.as_mut().unwrap().choose_normalize_reference(Some(sheaf_core::analysis::RefStat::Mean), 1);
+    settle(&mut h);
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Match a statistic of a reference column"));
+    h.get_by_value("Statistic");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let mean = |v: &[f64]| {
+        let ok: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+        ok.iter().sum::<f64>() / ok.len() as f64
+    };
+    let c = b.sheet().column_by_name("C").unwrap().numeric().unwrap().to_vec();
+    let added: Vec<&sheaf_core::Column> =
+        b.sheet().columns.iter().filter(|c| !["A", "B", "C"].contains(&c.short_name.as_str())).collect();
+    assert_eq!(added.len(), 1, "one normalized column for B");
+    assert!((mean(added[0].numeric().unwrap()) - mean(&c)).abs() < 1e-9);
 }
 
 #[test]
@@ -5919,7 +7512,7 @@ fn the_wizard_pages_drive_the_import_options_and_finish_imports() {
 #[test]
 fn the_wizard_source_page_chooses_the_filter_and_the_import_mode() {
     let mut h = start(vec![data_file("wizard-mode")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let more = data_file("wizard-mode").with_file_name("more.txt");
     std::fs::write(&more, "w\tz\n1\t1\n2\t2\n3\t3\n4\t4\n").unwrap();
     h.state_mut().import_wizard = Some(ImportWizard::new(vec![more]));
@@ -6011,7 +7604,7 @@ fn at(col: usize, row: usize) -> Sel {
 #[test]
 fn arrow_keys_move_the_active_cell_and_shift_extends_the_block() {
     let mut h = start(vec![data_file("arrows")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     assert_eq!(cells(&h), at(1, 1));
     key(&mut h, egui::Key::ArrowDown);
@@ -6037,7 +7630,7 @@ fn arrow_keys_move_the_active_cell_and_shift_extends_the_block() {
 #[test]
 fn ctrl_arrows_home_and_end_jump_to_the_edges() {
     let mut h = start(vec![data_file("jumps")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     key_with(&mut h, egui::Modifiers::COMMAND, egui::Key::ArrowDown);
     assert_eq!(cells(&h), at(1, 3), "the last data row");
@@ -6056,7 +7649,7 @@ fn ctrl_arrows_home_and_end_jump_to_the_edges() {
 #[test]
 fn typing_starts_editing_and_enter_stores_the_value_and_moves_down() {
     let mut h = start(vec![data_file("typing")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h.event(egui::Event::Text("9".to_string()));
     settle(&mut h);
@@ -6087,7 +7680,7 @@ fn typing_starts_editing_and_enter_stores_the_value_and_moves_down() {
 #[test]
 fn tab_moves_right_shift_tab_left_and_enter_down() {
     let mut h = start(vec![data_file("tab")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "2.5");
     key(&mut h, egui::Key::Tab);
     assert_eq!(cells(&h), at(2, 0));
@@ -6100,7 +7693,7 @@ fn tab_moves_right_shift_tab_left_and_enter_down() {
 #[test]
 fn dragging_over_column_heads_selects_the_columns_in_between() {
     let mut h = start(vec![data_file("headdrag")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let (a, b, c) = (column_id(&h, "A"), column_id(&h, "B"), column_id(&h, "C"));
     let (pa, pc) = (text_pos(&h, "A(X1)"), text_pos(&h, "C(Y1)"));
     drag(&mut h, pa, pc);
@@ -6119,7 +7712,7 @@ fn dragging_over_column_heads_selects_the_columns_in_between() {
 #[test]
 fn dragging_over_row_numbers_selects_the_rows_in_between() {
     let mut h = start(vec![data_file("rowdrag")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let x = text_pos(&h, "Long Name").x;
     let (y1, y3) = (text_pos(&h, "2.5").y, text_pos(&h, "6.5").y);
     drag(&mut h, egui::pos2(x, y1), egui::pos2(x, y3));
@@ -6130,7 +7723,7 @@ fn dragging_over_row_numbers_selects_the_rows_in_between() {
 
 /// Selects the columns B and C of the first workbook with the mouse and returns their ids.
 fn select_b_and_c(h: &mut Harness<'static, SheafApp>) -> (ColumnId, ColumnId) {
-    show_window(h, "Book1 - sample");
+    show_window(h, "Book1 - sample.csv");
     click_text(h, "B(Y1)");
     click_text_with(h, "C(Y1)", egui::Modifiers::COMMAND);
     settle(h);
@@ -6164,6 +7757,48 @@ fn multi_panel_items_make_one_panel_per_selected_column() {
 }
 
 #[test]
+fn stacked_histograms_item_makes_one_shared_bin_panel_per_selected_column() {
+    let mut h = start(vec![data_file("stackhist")]);
+    let (b, c) = select_b_and_c(&mut h);
+    // The bar has a Statistics menu of its own further right; the submenu of Plot is the leftmost.
+    menu_entry(&h, "Plot").click();
+    settle(&mut h);
+    let inner = h
+        .query_all_by_label_contains("Statistics")
+        .filter(|n| n.accesskit_node().label().unwrap_or_default().trim_end_matches(" \u{23f5}") == "Statistics")
+        .min_by(|a, b| a.rect().min.x.total_cmp(&b.rect().min.x))
+        .expect("the Statistics submenu of Plot");
+    inner.click();
+    settle(&mut h);
+    menu_entry(&h, "Stacked Histograms").click();
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), 2);
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers.len(), 2);
+    assert_eq!(g.layers[0].plots[0].y, b, "the first column is the top panel");
+    assert_eq!(g.layers[1].plots[0].y, c);
+    assert_eq!(g.layers[0].plots[0].hist, g.layers[1].plots[0].hist);
+    assert!(g.layers[0].plots[0].hist.bin_size.is_some());
+    assert!(g.page_frame(0).top < g.page_frame(1).top);
+}
+
+#[test]
+fn waterfall_colour_mapping_items_make_colour_mapped_waterfalls() {
+    use sheaf_core::graph::WaterfallColor;
+    for (item, want) in
+        [("Waterfall Y:Color Mapping", WaterfallColor::Y), ("Waterfall Z:Color Mapping", WaterfallColor::Z)]
+    {
+        let mut h = start(vec![data_file("wfmap")]);
+        select_b_and_c(&mut h);
+        menu_path(&mut h, &["Plot", "Y-offset/Waterfall", item]);
+        let g = project(&h).graphs().last().unwrap();
+        assert_eq!(g.layers[0].waterfall_color, want, "{item}");
+        assert_eq!(g.layers[0].plots.len(), 2);
+        assert!(matches!(g.layers[0].stack, Stack::Waterfall { .. }));
+    }
+}
+
+#[test]
 fn y_error_plots_a_scatter_with_the_error_bars_of_the_error_column() {
     let mut h = start(vec![data_file("yerr")]);
     let book = project(&h).workbooks().next().unwrap().id;
@@ -6175,7 +7810,7 @@ fn y_error_plots_a_scatter_with_the_error_bars_of_the_error_column() {
         })
         .unwrap();
     settle(&mut h);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     menu_path(&mut h, &["Plot", "Symbol", "Y Error"]);
     assert_eq!(project(&h).graphs().count(), 2);
@@ -6188,7 +7823,7 @@ fn y_error_plots_a_scatter_with_the_error_bars_of_the_error_column() {
 #[test]
 fn y_error_without_an_error_column_still_plots_but_says_so() {
     let mut h = start(vec![data_file("yerr2")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     menu_path(&mut h, &["Plot", "Symbol", "Y Error"]);
     assert_eq!(project(&h).graphs().count(), 2);
@@ -6241,12 +7876,32 @@ mod clipboard_origin;
 #[path = "ui_tests/clipboard_formats.rs"]
 mod clipboard_formats;
 
+mod add_layer_dialog;
+mod add_plot_to_layer;
+mod analysis_lock;
+mod axis3d;
+mod change_xy;
 mod find_replace;
 mod find_selection;
+mod fit_page;
+mod gadget_filters;
 mod go_to;
 mod go_to_browser;
 mod go_to_picker;
+mod graph_walkthrough;
+mod integrate_2d_gadget;
 mod label_panels;
+mod layer_management;
+#[path = "ui_tests/merge_graphs.rs"]
+mod merge_graphs;
+mod show_elements;
+mod sparklines;
+mod table_walkthrough;
+
+#[path = "ui_tests/merge_folders.rs"]
+mod merge_folders;
+mod merge_preview;
+mod segments;
 #[path = "ui_tests/stack_panels.rs"]
 mod stack_panels;
 
@@ -6293,7 +7948,7 @@ fn window_refresh_recalculates_the_waiting_columns_of_the_workbook() {
     settle(&mut h);
     let state = |h: &Harness<'static, SheafApp>| project(h).column(c).unwrap().formula_state;
     assert_eq!(state(&h), sheaf_core::FormulaState::Pending, "Manual: waits for the user");
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().active, Some(book));
     // F5 is the key of Window > Refresh.
     h.key_press(egui::Key::F5);
@@ -6330,7 +7985,7 @@ fn sort_range_moves_the_selected_columns_together_and_sort_columns_sorts_each_al
 fn selected_cell_rows_are_preserved_by_simple_and_custom_sort_menus() {
     for custom in [false, true] {
         let mut h = start(vec![data_file(if custom { "partial-nested-sort" } else { "partial-simple-sort" })]);
-        show_window(&mut h, "Book1 - sample");
+        show_window(&mut h, "Book1 - sample.csv");
         select_block(&mut h, "4.5", "10.5");
         if custom {
             menu_path(&mut h, &["Worksheet", "Sort Columns", "Custom..."]);
@@ -6353,7 +8008,7 @@ fn selected_cell_rows_are_preserved_by_simple_and_custom_sort_menus() {
 #[test]
 fn sort_columns_preserves_row_pairs_unless_each_column_is_requested() {
     let mut h = start(vec![data_file("sort-column-modes")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     select_block(&mut h, "4.5", "10.5");
     menu_path(&mut h, &["Worksheet", "Sort Columns", "Ascending"]);
     assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
@@ -6366,7 +8021,7 @@ fn sort_columns_preserves_row_pairs_unless_each_column_is_requested() {
 #[test]
 fn row_header_selection_can_sort_a_range_and_labels_cannot_sort_data() {
     let mut h = start(vec![data_file("row-selection-sort")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let row_x = text_pos(&h, "Long Name").x;
     let a = egui::pos2(row_x, text_pos(&h, "4.5").y);
     let b = egui::pos2(row_x, text_pos(&h, "6.5").y);
@@ -6384,7 +8039,7 @@ fn row_header_selection_can_sort_a_range_and_labels_cannot_sort_data() {
 #[test]
 fn column_header_custom_sort_uses_the_selected_column_and_undoes() {
     let mut h = start(vec![data_file("column-context-custom-sort")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "B(Y1)");
     menu_path(&mut h, &["Sort Column", "Custom..."]);
     assert!(h.state().sort.is_some());
@@ -6399,7 +8054,7 @@ fn column_header_custom_sort_uses_the_selected_column_and_undoes() {
 #[test]
 fn set_values_substitute_picker_and_formula_fill_text_cells() {
     let mut h = start(vec![data_file("substitute")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     click(&mut h, "Function");
@@ -6424,7 +8079,7 @@ fn set_values_substitute_picker_and_formula_fill_text_cells() {
 #[test]
 fn column_label_formula_recalculates_after_a_grid_header_edit() {
     let mut h = start(vec![data_file("header_formula")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     h.event(egui::Event::Text(r#"col(B)[L]$+" ["+col(B)[U]$+"]""#.into()));
@@ -6451,7 +8106,7 @@ fn column_label_formula_recalculates_after_a_grid_header_edit() {
 #[test]
 fn char_and_code_functions_are_available_in_set_values() {
     let mut h = start(vec![data_file("char_code")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     menu_path(&mut h, &["Function", "Text", "char"]);
@@ -6480,7 +8135,7 @@ fn char_and_code_functions_are_available_in_set_values() {
 #[test]
 fn format_compatibility_function_fills_formatted_text_in_set_values() {
     let mut h = start(vec![data_file("format_function")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     let formula = r#"format(col(B),".2")$"#;
@@ -6498,7 +8153,7 @@ fn format_compatibility_function_fills_formatted_text_in_set_values() {
 #[test]
 fn set_values_apply_waits_for_a_change_and_recalculate_defaults_to_manual() {
     let mut h = start(vec![data_file("setvals")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     // Apply is grey until something changes; the drop-down opens on Manual.
@@ -6530,7 +8185,7 @@ fn set_values_apply_waits_for_a_change_and_recalculate_defaults_to_manual() {
 #[test]
 fn set_values_row_range_limits_the_rows_that_are_filled() {
     let mut h = start(vec![data_file("setrows")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     right_click_text(&mut h, "C(Y1)");
     click_containing(&mut h, "Set Column Values...");
     h.event(egui::Event::Text("100".to_string()));
@@ -6551,7 +8206,7 @@ fn set_values_row_range_limits_the_rows_that_are_filled() {
 #[test]
 fn ctrl_g_is_go_to_in_a_workbook_and_export_graphs_in_a_graph() {
     let mut h = start(vec![data_file("ctrl-g")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     ctrl(&mut h, egui::Key::G);
     assert!(h.state().go_to.is_some(), "Go To opened in the workbook");
     assert!(h.state().export.is_none());
@@ -6570,7 +8225,7 @@ fn ctrl_g_is_go_to_in_a_workbook_and_export_graphs_in_a_graph() {
 #[test]
 fn go_to_window_moves_the_cursor_to_the_typed_cell() {
     let mut h = start(vec![data_file("go-to")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Edit", "Go to..."]);
     assert!(h.state().go_to.is_some());
     h.get_by_label("Go to Row").focus();
@@ -6587,10 +8242,30 @@ fn go_to_window_moves_the_cursor_to_the_typed_cell() {
     assert_eq!(book_ui(&h).sel, Sel::Cells { anchor: (0, 2), end: (0, 2) });
 }
 
+/// Statistics > Power and Sample Size > the proportion and variance tests (T415): the window hides the standard
+/// deviation, names the inputs and OK writes a workbook.
+#[test]
+fn power_of_a_proportion_test_from_the_menu() {
+    let mut h = start(vec![data_file("power_prop")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Power and Sample Size", "Two-Proportion Test..."]);
+    assert!(has_label(&h, "Proportion 2") && !has_label(&h, "Standard deviation"));
+    let books = project(&h).workbooks().count();
+    click(&mut h, "OK");
+    assert!(h.state().power.is_none(), "OK runs and closes");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    let b = project(&h).workbooks().last().unwrap();
+    let p = b.sheets[0].columns[1].numeric().unwrap();
+    // 0.6 and 0.5 with 50, 100 and 200 per group: powers rise.
+    assert!(p[0] < p[1] && p[1] < p[2] && p[2] < 1.0, "{p:?}");
+    menu_path(&mut h, &["Statistics", "Power and Sample Size", "One-Sample Variance Test..."]);
+    assert!(has_label(&h, "Hypothesized variance"));
+}
+
 #[test]
 fn power_and_sample_size_menu_opens_a_dialog_that_makes_a_workbook() {
     let mut h = start(vec![data_file("power")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "Two-Sample t-Test..."]);
     let d = h.state().power.as_ref().expect("the dialog opened");
     assert_eq!(d.kind(), sheaf_core::analysis::PowerKind::TwoSampleT);
@@ -6603,9 +8278,241 @@ fn power_and_sample_size_menu_opens_a_dialog_that_makes_a_workbook() {
 }
 
 #[test]
+fn acceptance_sampling_designs_a_plan_into_a_new_book_with_its_oc_graph() {
+    let mut h = start(vec![data_file("acceptance")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Statistics", "Acceptance Sampling..."]);
+    assert!(h.state().acceptance.is_some(), "the window opened");
+    click(&mut h, "Lot size (AOQ, ATI)");
+    let (books, graphs) = (project(&h).workbooks().count(), project(&h).graphs().count());
+    click(&mut h, "OK");
+    assert!(h.state().acceptance.is_none(), "OK runs and closes");
+    assert_eq!((project(&h).workbooks().count(), project(&h).graphs().count()), (books + 1, graphs + 1));
+    let b = project(&h).workbooks().last().unwrap();
+    // AQL 1 %, LTPD 5 %, risks 5 % and 10 %: n 132, c 3 (scipy, tools/acceptance-ref.py).
+    assert_eq!(b.sheets[0].columns[1].numeric().unwrap()[..2], [132.0, 3.0]);
+    assert_eq!(b.sheets[1].columns.len(), 4);
+    assert_eq!(h.state().doc.undo_label(), Some("Acceptance sampling"));
+}
+
+#[test]
+fn plot_categorical_cause_and_effect_draws_the_selected_columns_as_categories() {
+    let mut h = start(vec![data_file("fishbone")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let graphs = project(&h).graphs().count();
+    menu_path(&mut h, &["Plot", "Categorical", "Cause-and-Effect Diagram"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let g = project(&h).graphs().last().unwrap();
+    // No column selected: every column of the sheet (t, up, down) is a category.
+    let texts: Vec<&str> = g.layers[0].labels.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(texts[..2], ["Effect", "t"]);
+    assert_eq!(g.layers[0].labels.iter().filter(|l| l.font.bold).count(), 4, "the effect and three category names");
+    assert_eq!(h.state().doc.undo_label(), Some("Plot columns"));
+}
+
+#[test]
+fn plot_categorical_sankey_uses_the_sheets_text_columns_and_the_flow() {
+    let mut h = start(vec![data_file("sankey")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let down = column_id(&h, "C");
+    let book = project(&h).locate(down).unwrap().0.id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    h.state_mut().doc.apply("text", |p| {
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+    });
+    // Nothing selected: the sheet's numeric Y columns, the last (C) the flow; its text columns the ends.
+    let graphs = project(&h).graphs().count();
+    menu_path(&mut h, &["Plot", "Categorical", "Sankey Diagram"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!((plot.kind, plot.y), (sheaf_core::graph::PlotKind::Sankey, down));
+    assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
+}
+
+#[test]
+fn plot_categorical_alluvial_takes_the_sheets_text_columns_as_stages() {
+    let mut h = start(vec![data_file("alluvial")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    h.state_mut().doc.apply("text", |p| {
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+    });
+    let graphs = project(&h).graphs().count();
+    menu_path(&mut h, &["Plot", "Categorical", "Alluvial Diagram"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!((plot.kind, plot.sankey.stages.len()), (sheaf_core::graph::PlotKind::Sankey, 2));
+}
+
+#[test]
+fn plot_categorical_network_joins_the_sheets_first_two_text_columns() {
+    let mut h = start(vec![data_file("network")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    h.state_mut().doc.apply("text", |p| {
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+    });
+    let graphs = project(&h).graphs().count();
+    menu_path(&mut h, &["Plot", "Categorical", "Network Plot"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Network);
+    assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
+}
+
+#[test]
+fn plot_categorical_upset_plot_uses_the_selected_columns_or_the_flag_columns() {
+    // T403: with nothing selected, the sheet's columns of only 0 and 1 are the sets.
+    let mut h = start(vec![data_file("upset")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let (a, b) = h.state_mut().doc.apply("flags", |p| {
+        let a =
+            p.add_column(book, 0, sheaf_core::Designation::Y, ColumnData::numeric(vec![1.0, 0.0, 1.0, 1.0])).unwrap();
+        let b =
+            p.add_column(book, 0, sheaf_core::Designation::Y, ColumnData::numeric(vec![0.0, 1.0, 1.0, 0.0])).unwrap();
+        (a, b)
+    });
+    let graphs = project(&h).graphs().count();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::PlotColumns { book, columns: vec![], template: Template::UpSet }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::UpSet);
+    assert_eq!(plot.sankey.stages, [a, b]);
+    // The menu entry is there.
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Plot", "Categorical", "UpSet Plot"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 2);
+}
+
+#[test]
+fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
+    // T402: the same columns as a network plot, drawn as arcs and ribbons.
+    let mut h = start(vec![data_file("chord")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    let (s, t) = h.state_mut().doc.apply("text", |p| {
+        let s = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        let t = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "a"])).unwrap();
+        (s, t)
+    });
+    let graphs = project(&h).graphs().count();
+    menu_path(&mut h, &["Plot", "Categorical", "Chord Diagram"]);
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
+    assert_eq!((plot.sankey.source, plot.sankey.target), (Some(s), Some(t)));
+    assert!(h.state().status.contains("Chord Diagram"), "{}", h.state().status);
+}
+
+#[test]
+fn a_sunburst_of_selected_text_columns_counts_the_rows() {
+    let mut h = start(vec![data_file("nested-freq")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+    let (a, b) = h.state_mut().doc.apply("text", |p| {
+        let a = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["x", "x", "y", "y"])).unwrap();
+        let b = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["p", "q", "p", "p"])).unwrap();
+        (a, b)
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::PlotColumns { book, columns: vec![a, b], template: Template::Sunburst }, &ctx);
+    settle(&mut h);
+    let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
+    assert_eq!((plot.kind, plot.y), (sheaf_core::graph::PlotKind::Sunburst, a));
+}
+
+#[test]
+fn define_name_on_a_cell_lets_formulas_read_it() {
+    let mut h = start(vec![data_file("named-cell")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let (b, c) = (column_id(&h, "B"), column_id(&h, "C"));
+    let entries = menus::cell_menu_for(false, (b, 1), false, false, false, false, (false, false));
+    assert!(entries.iter().any(|e| matches!(e, menus::Entry::Item(i)
+        if i.label == "Define Name..." && i.cmd == Some(menus::Cmd::DefineName { column: b, row: 1 }))));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::DefineName { column: b, row: 1 }, &ctx);
+    settle(&mut h);
+    assert!(h.state().name_cell.is_some(), "the window opened");
+    // A reserved name is refused and the window says why.
+    h.state_mut().apply(Action::SetCellName { column: b, row: 1, last: 1, last_column: None, name: "j".into() }, &ctx);
+    assert!(h.state().name_cell.as_ref().unwrap().problem.is_some());
+    h.state_mut()
+        .apply(Action::SetCellName { column: b, row: 1, last: 1, last_column: None, name: "Rate".into() }, &ctx);
+    settle(&mut h);
+    assert!(h.state().name_cell.is_none(), "OK closes");
+    assert_eq!(project(&h).name_of_cell(b, 1), Some("Rate"));
+    assert_eq!(h.state().doc.undo_label(), Some("Define Name Rate"));
+    // The sample's B is 2.5, 4.5, 6.5, 8.5: Rate is 4.5.
+    h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "Rate*2", Some(0..1))).unwrap();
+    assert_eq!(project(&h).numeric(c).unwrap()[0], 9.0);
+}
+
+#[test]
+fn define_name_on_selected_cells_of_a_column_names_the_range() {
+    // T400: rows 2 to 4 of B selected, right-click inside, Define Name...: the window covers the three rows.
+    let mut h = start(vec![data_file("named-range")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let (b, c) = (column_id(&h, "B"), column_id(&h, "C"));
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheets[0].clone();
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (1, 1), (1, 3));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::DefineName { column: b, row: 2 }, &ctx);
+    settle(&mut h);
+    let d = h.state().name_cell.as_ref().expect("the window opened");
+    assert_eq!((d.row, d.last), (1, 3));
+    h.get_by_label("Name").focus();
+    h.get_by_label("Name").type_text("Upper");
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().name_cell.is_none(), "OK closes");
+    assert_eq!(project(&h).name_of_range(b, 1, 3), Some("Upper"));
+    assert_eq!(h.state().doc.undo_label(), Some("Define Name Upper"));
+    // The sample's B is 2.5, 4.5, 6.5, 8.5: the mean of rows 2 to 4 is 6.5.
+    h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "mean(Upper)", Some(0..1))).unwrap();
+    assert_eq!(project(&h).numeric(c).unwrap()[0], 6.5);
+    // T432: a selection over two columns names the block (A and B, rows 1 to 2).
+    let a = column_id(&h, "A");
+    h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (0, 0), (1, 1));
+    h.state_mut().apply(Action::DefineName { column: b, row: 1 }, &ctx);
+    let d = h.state().name_cell.as_ref().unwrap();
+    assert_eq!((d.column, d.last_column, d.row, d.last), (a, Some(b), 0, 1));
+    let (column, row, last, last_column) = (d.column, d.row, d.last, d.last_column);
+    h.state_mut().apply(Action::SetCellName { column, row, last, last_column, name: "Corner".into() }, &ctx);
+    assert_eq!(project(&h).name_of_block(a, b, 0, 1), Some("Corner"));
+    // The sample's A is 1, 2, 3, 4 and B 2.5, 4.5, ...: the block's total is 1 + 2 + 2.5 + 4.5.
+    h.state_mut().doc.edit("formula", |p| p.set_column_values(c, "total(Corner)", Some(0..1))).unwrap();
+    assert_eq!(project(&h).numeric(c).unwrap()[0], 10.0);
+    // T434: the Name Manager lists both names and deletes one.
+    menu_path(&mut h, &["Worksheet", "Name Manager..."]);
+    assert!(h.state().name_manager.is_some());
+    let sheet_name = sheet.name.clone();
+    assert!(has_label(&h, &format!("{sheet_name}!B2:B4")), "the range");
+    assert!(has_label(&h, &format!("{sheet_name}!A1:B2")), "the block");
+    // The names are listed in the order they were defined: Upper, then Corner.
+    h.query_all_by_label("Delete").next().expect("a Delete button per name").click();
+    settle(&mut h);
+    assert!(project(&h).name_of_range(b, 1, 3).is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Delete Name Upper"));
+    click(&mut h, "Close");
+    assert!(h.state().name_manager.is_none());
+}
+
+#[test]
 fn ctrl_shift_c_copies_with_the_label_rows() {
     let mut h = start(vec![data_file("copy-labels")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     select_block(&mut h, "2.5", "20.5");
     h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::C);
     settle(&mut h);
@@ -6615,7 +8522,7 @@ fn ctrl_shift_c_copies_with_the_label_rows() {
 #[test]
 fn the_file_menu_has_recent_graphs_and_no_reimport_only_in_a_graph() {
     let mut h = start(vec![data_file("file-menus")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["File"]);
     assert!(h.query_by_label_contains("Recent Books").is_some());
     assert!(h.query_by_label_contains("Recent Graphs").is_none());
@@ -6645,7 +8552,7 @@ fn the_import_items_differ_in_what_the_chooser_takes_and_csv_presets_the_comma()
 #[test]
 fn the_explorer_keys_f2_delete_and_ctrl_a_work_on_the_highlighted_window() {
     let mut h = start(vec![data_file("explorer-keys")]);
-    h.get_by_label("Book1 - sample").click();
+    h.get_by_label("Book1 - sample.csv").click();
     settle(&mut h);
     assert!(h.state().panels.explorer.focus, "a click in the explorer gives it the keys");
     h.key_press(egui::Key::F2);
@@ -6654,13 +8561,82 @@ fn the_explorer_keys_f2_delete_and_ctrl_a_work_on_the_highlighted_window() {
     h.state_mut().rename = None;
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     settle(&mut h);
-    assert!(h.state().panels.explorer.all, "Ctrl+A highlights every window");
+    assert_eq!(h.state().panels.explorer.picked.len(), 2, "Ctrl+A highlights every window");
     h.key_press(egui::Key::Delete);
     settle(&mut h);
     assert_eq!(project(&h).windows.len(), 0, "Delete removed them all");
     h.state_mut().doc.undo();
     h.state_mut().doc.undo();
     assert_eq!(project(&h).windows.len(), 2, "each deletion can be undone");
+}
+
+/// T286: Ctrl+click and Shift+click in the explorer's list highlight several windows; Delete
+/// removes them all.
+#[test]
+fn ctrl_and_shift_clicks_in_the_explorer_pick_several_windows() {
+    let mut h = start(vec![data_file("explorer-multi")]);
+    h.state_mut().doc.apply("Books", |p| {
+        p.add_workbook("second");
+        p.add_workbook("third");
+    });
+    settle(&mut h);
+    let at = |h: &Harness<'static, SheafApp>, t: &str| h.get_by_label(t).rect().center();
+    // The rows from the top of the list down.
+    let mut rows: Vec<String> = project(&h).windows.iter().map(|w| w.title()).collect();
+    rows.sort_by(|a, b| at(&h, a).y.total_cmp(&at(&h, b).y));
+    let before = rows.len();
+    assert!(before >= 3);
+    let modified_click = |h: &mut Harness<'static, SheafApp>, pos: egui::Pos2, m: egui::Modifiers| {
+        pause(h);
+        h.event(egui::Event::PointerMoved(pos));
+        h.step();
+        for pressed in [true, false] {
+            h.input_mut().modifiers = m;
+            h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: m });
+            h.step();
+        }
+        h.input_mut().modifiers = egui::Modifiers::NONE;
+        settle(h);
+    };
+    h.get_by_label(&rows[0]).click();
+    settle(&mut h);
+    let third = at(&h, &rows[2]);
+    modified_click(&mut h, third, egui::Modifiers::SHIFT);
+    assert_eq!(h.state().panels.explorer.picked.len(), 3, "Shift+click: the run of three rows");
+    let second = at(&h, &rows[1]);
+    modified_click(&mut h, second, egui::Modifiers::COMMAND);
+    assert_eq!(h.state().panels.explorer.picked.len(), 2, "Ctrl+click took the middle row out");
+    h.key_press(egui::Key::Delete);
+    settle(&mut h);
+    let left: Vec<String> = project(&h).windows.iter().map(|w| w.title()).collect();
+    assert_eq!(left.len(), before - 2, "Delete removed the two highlighted windows");
+    assert!(left.contains(&rows[1]) && !left.contains(&rows[0]) && !left.contains(&rows[2]), "{left:?}");
+}
+
+/// T288: the explorer's search box narrows the list; Ctrl+A then takes only what is listed.
+#[test]
+fn the_explorer_search_box_narrows_the_window_list() {
+    let mut h = start(vec![data_file("explorer-search")]);
+    h.state_mut().doc.apply("Books", |p| {
+        p.add_workbook("spectra");
+    });
+    settle(&mut h);
+    let titles: Vec<String> = project(&h).windows.iter().map(|w| w.title()).collect();
+    let spectra = titles.iter().find(|t| t.contains("spectra")).unwrap().clone();
+    assert!(h.query_by_label("Search windows").is_some(), "the box is shown");
+    h.get_by_label("Search windows").click();
+    settle(&mut h);
+    h.get_by_label("Search windows").type_text("SPEC");
+    settle(&mut h);
+    assert_eq!(h.state().panels.explorer.search, "SPEC");
+    for t in &titles {
+        assert_eq!(h.query_by_label(t).is_some(), *t == spectra, "{t} listed only when it matches");
+    }
+    h.get_by_label(&spectra).click();
+    settle(&mut h);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    settle(&mut h);
+    assert_eq!(h.state().panels.explorer.picked.len(), 1, "Ctrl+A takes the listed windows");
 }
 
 #[test]
@@ -6685,11 +8661,15 @@ fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
 #[test]
 fn the_main_title_and_the_status_reference_follow_origins_pattern() {
     use std::path::Path;
-    assert_eq!(main_title(None, false, None), "Sheaf - UNTITLED");
-    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None), "Sheaf - C:/a/p.opj *");
-    assert_eq!(main_title(Some(Path::new("p.opj")), true, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(main_title(None, false, None, None), "Sheaf - UNTITLED");
+    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None, None), "Sheaf - C:/a/p.opj *");
+    assert_eq!(main_title(Some(Path::new("p.opj")), true, None, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(
+        main_title(Some(Path::new("p.opj")), false, Some("/Runs/June/"), Some("Book1".into())),
+        "Sheaf - p.opj - /Runs/June/ - [Book1]"
+    );
     let mut h = start(vec![data_file("status-ref")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().active_reference(), "1: [Book1]sample!");
     select_block(&mut h, "2.5", "20.5");
     assert_eq!(h.state().active_reference(), "1: [Book1]sample!B:C[1:2]");
@@ -6714,7 +8694,7 @@ fn the_layer_icon_menu_describes_plots_as_origin_does_and_has_the_hint_line() {
 #[test]
 fn typing_with_a_block_selected_edits_its_active_cell_and_enter_and_tab_move_inside_the_block() {
     let mut h = start(vec![data_file("blocktype")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     grid_text(&h, "4.5").click();
     settle(&mut h);
     // The block of the columns "up" and "down" over the first two rows.
@@ -6766,6 +8746,104 @@ fn exchange_axes_swaps_the_columns_and_the_axis_settings_in_one_undo_step() {
     assert_eq!(h.state().doc.undo_label(), Some("Exchange X-Y axes"));
     menu(&mut h, "Edit", "Undo Exchange X-Y axes");
     assert_eq!(graph(&h).layers[0], before);
+}
+
+const OFFSET_MENU: &str = "Offset Grouped Data in Layer";
+
+#[test]
+fn offset_grouped_data_menu_sets_the_stack_mode_through_history_and_ticks_the_current_one() {
+    let mut h = start(vec![data_file("offset-menu")]);
+    assert_eq!(h.state().menu_context().stack, Some(Stack::None), "None is ticked at the start");
+    let undo_before = h.state().doc.undo_label().map(str::to_string);
+    for (entry, want) in [
+        ("Cumulative", Stack::Cumulative),
+        ("Constant", Stack::Constant { step: 1.0 }),
+        ("Auto", Stack::Auto { gap_percent: 8.0 }),
+        ("Individual", Stack::Individual),
+        ("None", Stack::None),
+    ] {
+        menu_path(&mut h, &["Graph", OFFSET_MENU, entry]);
+        assert_eq!(graph(&h).layers[0].stack, want, "{entry}");
+        assert_eq!(h.state().menu_context().stack, Some(want), "the tick follows {entry}");
+    }
+    assert_ne!(h.state().doc.undo_label().map(str::to_string), undo_before);
+    // One undo step per change.
+    menu_path(&mut h, &["Graph", OFFSET_MENU, "Cumulative"]);
+    assert_eq!(h.state().doc.undo_label(), Some("Offset grouped data in layer"));
+    menu(&mut h, "Edit", "Undo Offset grouped data in layer");
+    assert_eq!(graph(&h).layers[0].stack, Stack::None);
+    menu(&mut h, "Edit", "Redo Offset grouped data in layer");
+    assert_eq!(graph(&h).layers[0].stack, Stack::Cumulative);
+}
+
+#[test]
+fn choosing_the_current_offset_mode_is_a_no_op_that_keeps_its_settings() {
+    let mut h = start(vec![data_file("offset-noop")]);
+    h.state_mut().doc.apply("Test", |p| {
+        p.graph_mut(window_ids_of(p)).unwrap().layers[0].stack = Stack::Auto { gap_percent: 25.0 };
+    });
+    let label = h.state().doc.undo_label().map(str::to_string);
+    menu_path(&mut h, &["Graph", OFFSET_MENU, "Auto"]);
+    assert_eq!(graph(&h).layers[0].stack, Stack::Auto { gap_percent: 25.0 }, "the stored gap is kept");
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), label, "no undo step");
+}
+
+#[test]
+fn cumulative_is_disabled_on_a_layer_without_a_line_scatter_or_symbol_plot() {
+    let mut h = start(vec![data_file("offset-cumulative-column")]);
+    assert!(h.state().menu_context().can_cumulate, "a line plot cumulates");
+    menu_path(&mut h, &["Graph", OFFSET_MENU]);
+    assert!(!menu_entry(&h, "Cumulative").accesskit_node().is_disabled());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    edit_graph(&mut h, |g| g.layers[0].plots.iter_mut().for_each(|p| p.kind = PlotKind::Column));
+    assert!(!h.state().menu_context().can_cumulate);
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    menu_path(&mut h, &["Graph", OFFSET_MENU]);
+    assert!(menu_entry(&h, "Cumulative").accesskit_node().is_disabled());
+    assert!(!menu_entry(&h, "Constant").accesskit_node().is_disabled(), "the other modes still work");
+    menu_entry(&h, "Cumulative").click();
+    settle(&mut h);
+    assert_eq!(graph(&h).layers[0].stack, Stack::None);
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo, "no undo step");
+    // The same in Plot Details.
+    assert!(!sheaf_core::stack::layer_cumulates(&graph(&h).layers[0]));
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    open_props(&mut h, 0, PropsTab::Plots, None);
+    click(&mut h, "Layer 1");
+    click(&mut h, "Stack");
+    assert!(is_disabled(&h, "Cumulative"));
+    assert!(!is_disabled(&h, "Constant"));
+}
+
+fn window_ids_of(p: &Project) -> WindowId {
+    p.graphs().next().unwrap().id
+}
+
+#[test]
+fn the_offset_menu_and_plot_details_stay_in_sync() {
+    let mut h = start(vec![data_file("offset-sync")]);
+    menu_path(&mut h, &["Graph", OFFSET_MENU, "Cumulative"]);
+    open_props(&mut h, 0, PropsTab::Plots, None);
+    click(&mut h, "Layer 1");
+    click(&mut h, "Stack");
+    let radio = |h: &Harness<'static, SheafApp>, label: &str| {
+        h.get(By::new().role(egui::accesskit::Role::RadioButton).label(label)).accesskit_node().toggled()
+    };
+    assert_eq!(radio(&h, "Cumulative"), Some(egui::accesskit::Toggled::True));
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Constant")).click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(h.state().menu_context().stack, Some(Stack::Constant { step: 1.0 }));
+    // And the other way: Plot Details can switch to Cumulative.
+    open_props(&mut h, 0, PropsTab::Plots, None);
+    click(&mut h, "Layer 1");
+    click(&mut h, "Stack");
+    h.get(By::new().role(egui::accesskit::Role::RadioButton).label("Cumulative")).click();
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(graph(&h).layers[0].stack, Stack::Cumulative);
 }
 
 #[test]
@@ -6918,6 +8996,24 @@ fn reverse_order_and_the_custom_sort_windows_work_and_undo() {
 }
 
 #[test]
+fn a_label_with_latex_math_shows_its_letters_and_scripts() {
+    // T485: Origin 2023b renders LaTeX in column labels; the label row shows the math as styled runs
+    let mut h = start(vec![data_file("labelmath")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = project(&h).workbooks().next().unwrap().sheet().column_by_name("up").unwrap().id;
+    h.state_mut().doc.apply("Name", |p| {
+        let c = p.column_mut(b).unwrap();
+        c.long_name = r"Rate $\alpha_1$".into();
+        c.units = r"$\mu$m".into();
+    });
+    settle(&mut h);
+    assert!(h.query_by_label("Rate α1").is_some(), "the math drawn as its characters");
+    assert!(h.query_by_label("μm").is_some());
+    assert!(h.query_by_label(r"Rate $\alpha_1$").is_none(), "not the raw text");
+    assert!(crate::grid::has_math(r"$\frac{a}{b}$") && !crate::grid::has_math("Costs $5 and $10"));
+}
+
+#[test]
 fn masking_cells_marks_them_for_analysis_and_undoes() {
     use crate::actions::CellOp;
     use sheaf_core::sheetops::MaskOp;
@@ -6980,7 +9076,7 @@ fn hide_masked_points_is_a_project_switch_with_a_show_label() {
     let mut h = start(vec![mask_data_file("maskhide")]);
     select_only_column(&mut h);
     let ctx = h.ctx.clone();
-    show_window(&mut h, "Book1 - values");
+    show_window(&mut h, "Book1 - values.csv");
     menu_path(&mut h, &["Column", "Mask"]);
     assert!(entry_enabled(&h, "Hide Masked Points"));
     close_menus(&mut h);
@@ -7000,7 +9096,7 @@ fn mask_change_color_and_disable_masking_are_project_wide_undoable_steps() {
     let mut h = start(vec![mask_data_file("maskmenu")]);
     let book = select_only_column(&mut h);
     let ctx = h.ctx.clone();
-    show_window(&mut h, "Book1 - values");
+    show_window(&mut h, "Book1 - values.csv");
     assert_eq!(project(&h).mask_color, 1);
     h.state_mut().apply(Action::MaskColor, &ctx);
     assert_eq!(project(&h).mask_color, 2);
@@ -7219,7 +9315,7 @@ fn set_as_categorical_toggles_and_group_and_subject_are_designations() {
 #[test]
 fn ctrl_a_selects_the_sheet_and_ctrl_or_shift_space_the_columns_or_rows_of_the_block() {
     let mut h = start(vec![data_file("excel-select")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     key_with(&mut h, egui::Modifiers::COMMAND, egui::Key::A);
     assert_eq!(cells(&h), Sel::All);
@@ -7242,7 +9338,7 @@ fn ctrl_a_selects_the_sheet_and_ctrl_or_shift_space_the_columns_or_rows_of_the_b
 #[test]
 fn backspace_empties_the_cell_and_starts_editing_it() {
     let mut h = start(vec![data_file("excel-backspace")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     key(&mut h, egui::Key::Backspace);
     assert_eq!(book_ui(&h).editing.as_ref().map(|e| (e.1, e.2.clone())), Some((1, String::new())));
@@ -7255,7 +9351,7 @@ fn backspace_empties_the_cell_and_starts_editing_it() {
 #[test]
 fn ctrl_enter_stores_the_typed_value_in_every_cell_of_the_block_in_one_undo_step() {
     let mut h = start(vec![data_file("excel-fill")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "2.5");
     key_with(&mut h, egui::Modifiers::SHIFT, egui::Key::ArrowRight);
     key_with(&mut h, egui::Modifiers::SHIFT, egui::Key::ArrowDown);
@@ -7276,7 +9372,7 @@ fn ctrl_enter_stores_the_typed_value_in_every_cell_of_the_block_in_one_undo_step
 #[test]
 fn ctrl_plus_inserts_and_ctrl_minus_deletes_at_the_selection() {
     let mut h = start(vec![data_file("excel-insert")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     key_with(&mut h, egui::Modifiers::SHIFT, egui::Key::Space);
     key_with(&mut h, egui::Modifiers::COMMAND, egui::Key::Minus);
@@ -7293,7 +9389,7 @@ fn ctrl_plus_inserts_and_ctrl_minus_deletes_at_the_selection() {
 #[test]
 fn ctrl_page_down_and_up_step_through_the_sheets() {
     let mut h = start(vec![data_file("excel-sheets")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let (book, _) = window_ids(&h);
     h.state_mut()
         .doc
@@ -7315,7 +9411,7 @@ fn ctrl_page_down_and_up_step_through_the_sheets() {
 #[test]
 fn clear_worksheet_empties_every_column_in_one_undo_step() {
     let mut h = start(vec![data_file("clearsheet")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Worksheet", "Clear Worksheet..."]);
     assert!(column(&h, "A").is_empty() && column(&h, "C").is_empty());
     assert_eq!(project(&h).workbooks().next().unwrap().sheet().columns.len(), 3, "the columns stay");
@@ -7328,7 +9424,7 @@ fn clear_worksheet_empties_every_column_in_one_undo_step() {
 fn plot_specialized_polar_makes_a_polar_graph_of_the_selected_columns() {
     use sheaf_core::graph::RadiusColumn;
     let mut h = start(vec![data_file("polar-menu")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let c = project(&h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().id;
     let before = project(&h).graphs().count();
@@ -7341,7 +9437,7 @@ fn plot_specialized_polar_makes_a_polar_graph_of_the_selected_columns() {
     assert_eq!(layer.plots[0].y, c);
 
     // Back in the worksheet, the other item.
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     menu_path(&mut h, &["Plot", "Specialized", "Polar r(X) theta(Y)"]);
     let graphs: Vec<_> = project(&h).graphs().collect();
@@ -7352,7 +9448,7 @@ fn plot_specialized_polar_makes_a_polar_graph_of_the_selected_columns() {
 #[test]
 fn the_polar_button_of_the_2d_graphs_bar_makes_a_polar_graph() {
     let mut h = start(vec![data_file("polar-button")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let before = project(&h).graphs().count();
     bar_button!(h, "2D Graphs", "Polar theta(X) r(Y)").click();
@@ -7590,7 +9686,7 @@ fn column_properties_cuts_the_short_name_like_origin() {
 #[test]
 fn plot_specialized_radar_and_its_toolbar_button_make_a_radar_graph() {
     let mut h = start(vec![data_file("radar-menu")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     let before = project(&h).graphs().count();
     menu_path(&mut h, &["Plot", "Specialized", "Radar"]);
@@ -7601,7 +9697,7 @@ fn plot_specialized_radar_and_its_toolbar_button_make_a_radar_graph() {
     assert_eq!(layer.plots.len(), 1);
     assert_eq!(layer.plots[0].kind, sheaf_core::graph::PlotKind::LineSymbol);
 
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
     bar_button!(h, "2D Graphs", "Radar").click();
     settle(&mut h);
@@ -7613,7 +9709,7 @@ fn plot_specialized_radar_and_its_toolbar_button_make_a_radar_graph() {
 #[test]
 fn plot_specialized_ternary_and_its_button_make_a_ternary_graph_of_the_selected_columns() {
     let mut h = start(vec![data_file("ternary-menu")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     let column = |h: &Harness<'static, SheafApp>, name: &str| {
         project(h).workbooks().next().unwrap().sheet().column_by_name(name).unwrap().id
@@ -7629,7 +9725,7 @@ fn plot_specialized_ternary_and_its_button_make_a_ternary_graph_of_the_selected_
     assert_eq!((layer.plots[0].y, layer.plots[0].size_from), (b, Some(c)), "Y, and the next column as Z");
 
     // The 2D Graphs button does the same.
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     bar_button!(h, "2D Graphs", "Ternary").click();
     settle(&mut h);
@@ -7718,6 +9814,78 @@ fn double_clicking_a_drawn_object_opens_its_properties() {
     click(&mut h, "OK");
     assert!(shapes(&h)[0].fill.is_some());
     assert_eq!(h.state().doc.undo_label(), Some("Edit drawn object"));
+}
+
+/// Presses at the first point, moves through the others and lets go at the last.
+fn drag_through(h: &mut Harness<'static, SheafApp>, points: &[egui::Pos2]) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.event(egui::Event::PointerMoved(points[0]));
+    h.step();
+    h.event(button(points[0], true));
+    h.step();
+    for p in &points[1..] {
+        h.event(egui::Event::PointerMoved(*p));
+        h.step();
+    }
+    h.event(button(*points.last().unwrap(), false));
+    h.step();
+    settle(h);
+}
+
+#[test]
+fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
+    // T479: y = x for x = 0..10 on axes 0..10; a lasso around the lower left half of the diagonal
+    let mut text = String::from("x,y\n");
+    for k in 0..=10 {
+        text.push_str(&format!("{k},{k}\n"));
+    }
+    let data = csv_file("lasso", "diag", &text);
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Graph1 - diag");
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Axes", |p| {
+        let l = &mut p.graph_mut(gid).unwrap().layers[0];
+        (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
+        l.legend.visible = false;
+    });
+    settle(&mut h);
+    bar_button!(h, "Tools", "Region").click();
+    settle(&mut h);
+    assert_eq!(graph_ui(&h).shape_tool, Some(sheaf_core::shape::ShapeKind::Region));
+    // a triangle from just left of the top left corner, down the left edge, along the bottom to the right
+    let mut path = Vec::new();
+    for k in 0..=10 {
+        path.push(frame_point(&h, -0.02, -0.02 + 1.04 * f64::from(k) / 10.0));
+    }
+    for k in 1..=10 {
+        path.push(frame_point(&h, -0.02 + 1.04 * f64::from(k) / 10.0, 1.02));
+    }
+    for k in 1..10 {
+        let t = f64::from(k) / 10.0;
+        path.push(frame_point(&h, 1.02 - 1.04 * t, 1.02 - 1.04 * t));
+    }
+    drag_through(&mut h, &path);
+    let s = shapes(&h);
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].kind, sheaf_core::shape::ShapeKind::Region);
+    assert!(s[0].outline.len() >= 10, "{}", s[0].outline.len());
+    assert!(graph_ui(&h).shape_tool.is_none(), "the tool returns to the Pointer");
+    assert_eq!(h.state().doc.undo_label(), Some("Add drawn object"));
+    let books = project(&h).workbooks().count();
+    pause(&mut h);
+    let at = on(&h, 0, ObjectKind::Shape(0));
+    right_click_at(&mut h, at);
+    click(&mut h, "Extract Data in Region");
+    assert_eq!(project(&h).workbooks().count(), books + 1);
+    let book = project(&h).workbooks().last().unwrap();
+    // the points below the diagonal edge; (5, 5) lies on that edge, so either way
+    let got = book.sheet().columns[0].numeric().unwrap().to_vec();
+    assert!(got.starts_with(&[0.0, 1.0, 2.0, 3.0, 4.0]) && got.iter().all(|v| *v <= 5.0), "{got:?}");
 }
 
 /// An arrow (object 0) and a rectangle (object 1), drawn with the tools.
@@ -7873,7 +10041,7 @@ fn shift_while_drawing_snaps_a_line_and_squares_a_rectangle() {
 #[test]
 fn data_manipulation_items_and_median_filter_open_and_run() {
     let mut h = start(vec![data_file("manip")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // Both columns are straight lines, so the line through the first and last point removes them.
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Subtract Straight Line..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
@@ -7891,13 +10059,13 @@ fn data_manipulation_items_and_median_filter_open_and_run() {
     }
     assert_eq!(h.state().doc.undo_label(), Some("Subtract straight line"));
 
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Mathematics", "Median Filter..."]);
     click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Median filter"));
 
     // Translate X writes a new sheet.
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let sheets_before = project(&h).workbooks().next().unwrap().sheets.len();
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Curve Translate X..."]);
     click(&mut h, "OK");
@@ -7908,7 +10076,7 @@ fn data_manipulation_items_and_median_filter_open_and_run() {
 #[test]
 fn reduce_x_and_translate_y_run_from_the_menu_and_the_menu_lists_translate_y_after_x() {
     let mut h = start(vec![data_file("manip2")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // Two of the Data Manipulation items open their windows (they are no longer greyed) and Cancel changes nothing.
     let undo_before = h.state().doc.undo_label().map(str::to_string);
     for path in [
@@ -7979,17 +10147,19 @@ fn reduce_x_and_translate_y_run_from_the_menu_and_the_menu_lists_translate_y_aft
 #[test]
 fn reduce_duplicate_x_data_runs_from_the_menu_into_origins_columns() {
     let mut h = start(vec![data_file("reducedup")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let sheets_before = project(&h).workbooks().next().unwrap().sheets.len();
     menu_path(&mut h, &["Analysis", "Data Manipulation", "Reduce Duplicate X Data..."]);
     assert!(h.state().analysis.is_some(), "the item opens its window");
     click(&mut h, "OK");
     assert_eq!(h.state().doc.undo_label(), Some("Reduce duplicate X data"));
+    // T321: as Origin's reducedup, the two columns go to the end of the input sheet.
     let sheets = &project(&h).workbooks().next().unwrap().sheets;
-    assert_eq!(sheets.len(), sheets_before + 1);
-    let cols = &sheets.last().unwrap().columns;
+    assert_eq!(sheets.len(), sheets_before, "no new sheet");
+    // The input columns up and down give two pairs after A, B, C.
+    let cols = &sheets[0].columns[3..];
     let names: Vec<&str> = cols.iter().map(|c| c.long_name.as_str()).collect();
-    assert_eq!(names[..2], ["ReduceDupX1", "ReduceDupY1"]);
+    assert_eq!(names, ["ReduceDupX1", "ReduceDupY1", "ReduceDupX2", "ReduceDupY2"]);
     // t = 1..4 has no duplicates, so the curve comes back unchanged.
     assert_eq!(cols[0].numeric().unwrap(), [1.0, 2.0, 3.0, 4.0]);
     assert_eq!(cols[1].numeric().unwrap(), [2.5, 4.5, 6.5, 8.5]);
@@ -8050,7 +10220,7 @@ fn a_median_filter_made_with_recalculate_auto_follows_the_edited_input() {
 fn the_interpolation_items_open_the_interpolate_window_with_their_method() {
     use sheaf_core::analysis::InterpMethod;
     let mut h = start(vec![data_file("interpitems")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     for (label, method) in [
         ("Linear Interpolation...", InterpMethod::Linear),
         ("Spline Interpolation...", InterpMethod::CubicSpline),
@@ -8077,7 +10247,7 @@ fn view_status_bar_hides_and_shows_the_status_bar() {
 #[test]
 fn find_in_sheets_moves_the_cursor_to_the_cell_with_the_text() {
     let mut h = start(vec![data_file("findsheet")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu(&mut h, "Edit", "Find in Sheets...");
     assert!(h.state().find.is_some(), "the window opens");
     click(&mut h, "String");
@@ -8098,7 +10268,7 @@ fn find_in_sheets_moves_the_cursor_to_the_cell_with_the_text() {
 #[test]
 fn replace_changes_the_cell_at_the_cursor_and_replace_all_every_cell_in_one_step() {
     let mut h = start(vec![data_file("replacesheet")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     menu(&mut h, "Edit", "Replace...");
     click(&mut h, "String");
     {
@@ -8131,7 +10301,7 @@ fn replace_changes_the_cell_at_the_cursor_and_replace_all_every_cell_in_one_step
 #[test]
 fn file_close_hides_the_active_window_and_keeps_its_data() {
     let mut h = start(vec![data_file("fileclose")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let book = project(&h).workbooks().next().unwrap().id;
     assert!(h.state().workspace.is_shown(book));
     menu(&mut h, "File", "Close");
@@ -8142,7 +10312,7 @@ fn file_close_hides_the_active_window_and_keeps_its_data() {
 #[test]
 fn window_duplicate_copies_the_workbook_with_its_own_columns() {
     let mut h = start(vec![data_file("dupwindow")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let before = project(&h).workbooks().count();
     menu(&mut h, "Window", "Duplicate");
     let books: Vec<_> = project(&h).workbooks().collect();
@@ -8177,7 +10347,7 @@ fn file_append_brings_another_projects_windows_in_one_undo_step() {
 #[test]
 fn interpolate_y_from_x_takes_the_x_values_of_a_column() {
     let mut h = start(vec![data_file("interpfromx")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     // B is the curve; C's values (30.5 ... 0.5) are the X values to interpolate at.
     let b = project(&h).workbooks().next().unwrap().sheet().column_by_name("B").unwrap().id;
     let ctx = h.ctx.clone();
@@ -8187,10 +10357,11 @@ fn interpolate_y_from_x_takes_the_x_values_of_a_column() {
     assert!(h.state().analysis.is_some(), "the Interpolate window opens");
     click(&mut h, "OK");
     let book = project(&h).workbooks().next().unwrap();
-    let sheet = book.sheets.last().unwrap();
-    // B against A: 2.5 4.5 6.5 8.5 at 1 2 3 4, so y = 2x + 0.5, extrapolated outside 1..4.
-    assert_eq!(sheet.columns[0].numeric().unwrap(), [30.5, 20.5, 10.5, 0.5]);
-    assert_eq!(sheet.columns[1].numeric().unwrap(), [61.5, 41.5, 21.5, 1.5]);
+    // B against A: 2.5 4.5 6.5 8.5 at 1 2 3 4, so y = 2x + 0.5, extrapolated outside 1..4; the result
+    // is a Y column at the end of the sheet, as Origin's interp1 writes it (T302).
+    let result = book.sheets[0].columns.last().unwrap();
+    assert_eq!(result.long_name, "Interpolated Y1");
+    assert_eq!(result.numeric().unwrap(), [61.5, 41.5, 21.5, 1.5]);
 }
 
 /// A drag over cells selects the block however the pointer events fall into frames: one jump to the
@@ -8199,7 +10370,7 @@ fn interpolate_y_from_x_takes_the_x_values_of_a_column() {
 #[test]
 fn a_drag_over_cells_selects_the_block_whatever_the_event_timing() {
     let mut h = start(vec![data_file("tmp-drag")]);
-    show_window(&mut h, "Book1 - sample");
+    show_window(&mut h, "Book1 - sample.csv");
     let (from, to) = (text_pos(&h, "2.5"), text_pos(&h, "10.5"));
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -8258,6 +10429,28 @@ fn type_into_number(h: &mut Harness<'static, SheafApp>, nth: usize, text: &str) 
     h.event(egui::Event::Text(text.to_string()));
     settle(h);
     key(h, egui::Key::Enter);
+}
+
+/// T305: Add New Columns asks how many columns to add; the toolbar button adds one at once.
+#[test]
+fn add_new_columns_asks_how_many_and_the_toolbar_adds_one() {
+    let mut h = start(vec![data_file("add-columns")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let columns = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
+    let before = columns(&h);
+    menu_path(&mut h, &["Column", "Add New Columns..."]);
+    assert!(h.query_by_label("Number of columns to add").is_some());
+    h.state_mut().add_columns.as_mut().unwrap().1 = 3;
+    click(&mut h, "OK");
+    assert_eq!(columns(&h), before + 3, "three Y columns at the end");
+    assert!(h.state().add_columns.is_none(), "the window closes");
+    assert_eq!(h.state().doc.undo_label(), Some("Add columns"), "one undo step");
+    let sheet = project(&h).workbooks().next().unwrap().sheet().clone();
+    assert!(sheet.columns[before..].iter().all(|c| c.designation == sheaf_core::Designation::Y));
+    bar_button!(h, "Standard", "Add New Columns").click();
+    settle(&mut h);
+    assert_eq!(columns(&h), before + 4, "the toolbar button adds one without asking");
+    assert!(h.state().add_columns.is_none());
 }
 
 #[test]
@@ -8572,7 +10765,7 @@ fn the_survival_menu_runs_the_kaplan_meier_estimator() {
 ",
     );
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - survival");
+    show_window(&mut h, "Book1 - survival.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Survival Analysis", "Kaplan-Meier Estimator..."]);
     assert!(h.state().analysis.is_some(), "the Kaplan-Meier window is open");
@@ -8596,7 +10789,7 @@ fn the_descriptive_menu_runs_a_graphical_summary() {
     }
     let data = csv_file("gsum", "summary", &text);
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - summary");
+    show_window(&mut h, "Book1 - summary.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Graphical Summary..."]);
     assert!(h.state().analysis.is_some(), "the Graphical Summary window is open");
@@ -8645,7 +10838,7 @@ fn the_multivariate_menu_runs_a_k_means_cluster_analysis() {
 ",
     );
     let mut h = start(vec![data]);
-    show_window(&mut h, "Book1 - clusters");
+    show_window(&mut h, "Book1 - clusters.csv");
     let graphs_before = project(&h).graphs().count();
     menu_path(&mut h, &["Statistics", "Multivariate Analysis", "K-Means Cluster Analysis..."]);
     assert!(h.state().analysis.is_some(), "the k-means window is open");
@@ -8659,5 +10852,298 @@ fn the_multivariate_menu_runs_a_k_means_cluster_analysis() {
     assert_eq!(h.state().doc.undo_label(), Some("K-means cluster analysis"));
 }
 
+mod audit_log;
+mod batch_peaks;
+mod batch_plot;
+mod cell_links;
+mod cluster_gadget;
+mod copy_columns;
+mod copy_variants;
+mod corner_menu;
+mod data_markers;
+mod data_range;
+mod diff_interp_gadgets;
+mod export_no_graph;
+mod favorites;
+mod fft_gadget;
+mod fill_pattern;
+mod filter_manager;
+mod find_project;
+mod fit_builder;
+mod fit_organizer;
+mod function_graph;
+mod graph_table;
+mod graph_themes;
+mod intersect_gadget;
+mod label_order;
+mod new_from_template;
+mod options;
+mod qc_chart;
+mod quick_peaks;
+mod reimport;
+mod rise_time;
+mod sample_projects;
+mod sampling;
+mod scatter_matrix;
+mod send_ppt;
+mod sheet_navigate;
+mod sheet_tab;
+mod sigmoid_gadget;
+mod slide_show;
+mod stats3;
+mod stats_fit_gadgets;
+mod stock_plots;
+mod swap_transpose;
+mod system_templates;
 #[path = "ui_tests/trendline.rs"]
 mod trendline;
+mod user_templates;
+mod vector_plots;
+mod vertical_cursor;
+mod view_windows;
+mod wks_image;
+
+mod multi_y_legend_position;
+
+#[test]
+fn the_step_and_spline_line_items_and_the_2d_toolbar_types_make_graphs() {
+    // T63 groups A and B: Plot > Line > Horizontal Step, Vertical Step, Spline Connected, and the
+    // 2D Graphs toolbar's Bar, Stacked Area, Box Chart, Histogram and Bubble buttons.
+    use sheaf_core::graph::Connect;
+    let mut h = start(vec![data_file("t63-ab")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    for (item, connect) in [
+        ("Horizontal Step", Connect::StepHorizontal),
+        ("Vertical Step", Connect::StepVertical),
+        ("Spline Connected", Connect::Spline),
+    ] {
+        click_text(&mut h, "C(Y1)");
+        let before = project(&h).graphs().count();
+        menu_path(&mut h, &["Plot", "Line", item]);
+        assert_eq!(project(&h).graphs().count(), before + 1, "{item} makes a graph");
+        let g = project(&h).graphs().last().unwrap();
+        assert_eq!(g.layers[0].plots[0].line.connect, connect, "{item}");
+        show_window(&mut h, "Book1 - sample.csv");
+    }
+    for button in ["Bar", "Stacked Area", "Box Chart", "Histogram", "Bubble"] {
+        click_text(&mut h, "C(Y1)");
+        assert!(!bar_button!(h, "2D Graphs", button).accesskit_node().is_disabled(), "{button} is live");
+    }
+    let before = project(&h).graphs().count();
+    bar_button!(h, "2D Graphs", "Box Chart").click();
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), before + 1, "Box Chart makes a graph");
+}
+
+#[test]
+fn axis_tick_labels_open_the_axis_dialog_on_its_tick_labels_tab() {
+    // T63 group I: Format > Axis Tick Labels > X/Y Axis Tick Labels...
+    use crate::dialogs::graph_axis::AxisTab;
+    let mut h = start(vec![data_file("tick-labels-menu")]);
+    for (item, tab) in [("X Axis Tick Labels...", PropsTab::XAxis), ("Y Axis Tick Labels...", PropsTab::YAxis)] {
+        show_window(&mut h, "Graph1 - sample");
+        menu_path(&mut h, &["Format", "Axis Tick Labels", item]);
+        let d = h.state().graph_props.as_ref().expect("the axis dialog is open");
+        assert_eq!((d.tab(), d.axis_tab()), (tab, Some(AxisTab::TickLabels)), "{item}");
+        click(&mut h, "Cancel");
+    }
+    // T63 group K: the column header's Frequency Count... is Statistics' Frequency Counts.
+    let c = menus::column_header_menu();
+    assert!(c.iter().any(|e| matches!(e, menus::Entry::Item(i) if menus::plain(&i.label) == "Frequency Count..."
+        && i.cmd == Some(menus::Cmd::Analyze(AnalysisKind::Histogram)))));
+}
+
+/// Peak Analyzer, goal Subtract Baseline: Origin's pages, User Defined with the 2nd derivative, and
+/// Origin's columns Subtracted_Data Y1 and Baseline_Data Y1 beside the data.
+#[test]
+fn the_peak_analyzer_subtracts_a_baseline_with_origins_anchors() {
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pabase-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("two.csv");
+    let mut text = String::from(
+        "x,y
+",
+    );
+    for k in 0..401 {
+        let x = k as f64 * 0.05;
+        let g = |c: f64, w: f64| (-(x - c) * (x - c) / w).exp();
+        text.push_str(&format!(
+            "{x},{}
+",
+            0.2 + 0.01 * x + g(5.0, 0.5) + 0.6 * g(12.0, 0.8)
+        ));
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - two.csv");
+    menu_path(&mut h, &["Analysis", "Peaks and Baseline", "Peak Analyzer..."]);
+    click(&mut h, "Subtract Baseline");
+    assert!(label_containing(&h, "Goal - Subtract Baseline"));
+    click(&mut h, "Next");
+    assert!(has_label(&h, "2nd Derivative") && has_label(&h, "Number of Points to Find"), "User Defined");
+    click(&mut h, "Next");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    assert_eq!(b.sheets.len(), 1, "no result sheet");
+    let names: Vec<&str> = b.sheet().columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names[2..], ["Subtracted_Data Y1", "Baseline_Data Y1"]);
+    let base = b.sheet().columns[3].numeric().unwrap();
+    assert!((base[1] - 0.200_500_000_002_844_2).abs() < 1e-12, "Origin's baseline: {}", base[1]);
+    assert_eq!(h.state().doc.undo_label(), Some("Subtract baseline"));
+}
+
+#[test]
+fn the_text_export_can_write_only_the_selected_cells() {
+    // T247: expASC's select.
+    let mut h = start(vec![data_file("export-select")]);
+    let (book, _) = window_ids(&h);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["File", "Export", "Worksheet as ASCII..."]);
+    assert!(
+        h.get_by_label("Selected cells only").accesskit_node().is_disabled(),
+        "nothing is selected: the choice is off"
+    );
+    click(&mut h, "Close");
+    h.state_mut().books.get_mut(&book).unwrap().sel = Sel::Cells { anchor: (1, 1), end: (2, 2) };
+    menu_path(&mut h, &["File", "Export", "Worksheet as ASCII..."]);
+    click(&mut h, "Selected cells only");
+    let d = h.state().export_sheet.as_ref().unwrap();
+    assert!(d.selected_only);
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let mut buf = Vec::new();
+    d.write(&sheet, &mut buf).unwrap();
+    let text = String::from_utf8(buf).unwrap();
+    // The data lines are those whose first field is a number; the label rows above them are not.
+    let data: Vec<&str> =
+        text.lines().filter(|l| l.split(',').next().is_some_and(|f| f.parse::<f64>().is_ok())).collect();
+    assert_eq!(data.len(), 2, "rows 2 and 3 only: {text}");
+    let cell = |c: usize, r: usize| sheet.columns[c].cell_text(r);
+    for (k, line) in data.iter().enumerate() {
+        assert_eq!(line.split(',').count(), 2, "two columns: {text}");
+        let first: f64 = line.split(',').next().unwrap().parse().unwrap();
+        let want: f64 = cell(1, k + 1).parse().unwrap();
+        assert!((first - want).abs() < 1e-9 * want.abs().max(1.0), "{line} vs {want}");
+    }
+}
+
+#[test]
+fn window_properties_keep_comments_with_undo() {
+    // T249: Window Properties' Comments.
+    let mut h = start(vec![data_file("window-comments")]);
+    let (book, _) = window_ids(&h);
+    right_click(&mut h, "Book1 - sample.csv");
+    click(&mut h, "Properties...");
+    h.get_by_label("Rename window").get_by_label("Comments");
+    h.state_mut().rename.as_mut().unwrap().comments = "calibrated 3 May".to_string();
+    click(&mut h, "OK");
+    assert_eq!(project(&h).window_comments(book), "calibrated 3 May");
+    assert_eq!(h.state().doc.undo_label(), Some("Rename window"));
+    // The window opens again with them.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::RenameWindow(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().rename.as_ref().unwrap().comments, "calibrated 3 May");
+    click(&mut h, "Cancel");
+    menu(&mut h, "Edit", "Undo Rename window");
+    assert_eq!(project(&h).window_comments(book), "");
+}
+
+/// Plot > Statistics > Run Chart... (T270) opens its window for the selected column; OK makes the
+/// RunChart workbook and graph in one undo step.
+#[test]
+fn plot_statistics_run_chart_makes_its_workbook_and_graph() {
+    let mut h = start(vec![data_file("run-chart")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let graphs = project(&h).graphs().count();
+    let mut listed = false;
+    for m in menus::bar(menus::WindowKind::Workbook) {
+        menus::walk(&m.entries, &mut |i| listed |= i.cmd == Some(menus::Cmd::RunChart));
+    }
+    assert!(listed, "Plot > Statistics lists Run Chart...");
+    let ctx = h.ctx.clone();
+    let action = menus::resolve(&menus::Cmd::RunChart, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().run_chart.as_mut().expect("the Run Chart window is open");
+    d.size = 2;
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().run_chart.is_none());
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Run Chart"));
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers[0].straight_lines.len(), 1, "the reference line");
+    assert!(project(&h).workbooks().any(|b| b.name.starts_with("RunChart")));
+}
+
+#[test]
+fn histogram_probabilities_reports_the_observations_in_the_graph() {
+    let mut h = start(vec![data_file("histogram-probabilities-results")]);
+    let b = project(&h).workbooks().next().unwrap();
+    let (book, y) = (b.id, b.sheet().columns[1].id);
+    h.state_mut().doc.apply("Histogram source fixture", |p| {
+        let sheet = p.workbook_mut(book).unwrap().sheet_mut();
+        sheet.columns[0].data = ColumnData::numeric((1..=8).map(f64::from).collect());
+        let column = &mut sheet.columns[1];
+        column.data = ColumnData::numeric(vec![99.0, 2.0, 4.0, 6.0, 300.0, 700.0, f64::NAN, 900.0]);
+        column.data_range = Some(sheaf_core::data_range::DataRange { begin: 1, end: Some(6) });
+        column.mask.insert(4);
+        p.hide_masked = true;
+        p.set_row_filter(book, 0, "col(A) != 6").unwrap();
+    });
+    show_window(&mut h, "Book1 - sample.csv");
+    h.state_mut().books.entry(book).or_default().selected = vec![y];
+    settle(&mut h);
+    let graph_count = project(&h).graphs().count();
+    assert!(h.state().logs.results.is_empty());
+    let command = menus::Cmd::Plot(Template::HistogramProbabilities);
+    let mut listed = false;
+    for m in menus::bar(menus::WindowKind::Workbook) {
+        menus::walk(&m.entries, &mut |i| listed |= i.cmd.as_ref() == Some(&command));
+    }
+    assert!(listed, "Plot > Statistics lists Histogram + Probabilities");
+    let action = menus::resolve(&command, &h.state().menu_context()).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(graph.layers.len(), 2);
+    assert_eq!(graph.layers[0].plots[0].y, y);
+    let [report] = h.state().logs.results.as_slice() else { panic!("expected one histogram report") };
+    assert_eq!(report.title, "Histogram and Probabilities for Book1 col(B)");
+    assert_eq!(report.lines, ["Mean     4", "SD       2", "Maximum  6", "Minimum  2", "Size     3"]);
+    assert!(h.state().panels.is_shown(PanelId::Results));
+
+    menu(&mut h, "Edit", "Undo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count);
+    menu(&mut h, "Edit", "Redo Plot columns");
+    assert_eq!(project(&h).graphs().count(), graph_count + 1);
+    assert_eq!(h.state().logs.results.len(), 1);
+}
+
+/// Plot > Statistics > Grouped Histogram... (T271) opens its window for the active sheet; OK makes the
+/// GroupedHist workbook and a graph with a histogram per group, one undo step.
+#[test]
+fn plot_statistics_grouped_histogram_makes_one_histogram_per_group() {
+    let path = csv_file("grouped-hist", "groups", "value,group\n1,a\n2,b\n3,a\n4,b\n5,a\n6,b\n7,a\n8,b\n");
+    let mut h = start(vec![path]);
+    let ctx = h.ctx.clone();
+    show_window(&mut h, "Book1 - groups.csv");
+    let mut listed = false;
+    for m in menus::bar(menus::WindowKind::Workbook) {
+        menus::walk(&m.entries, &mut |i| listed |= i.cmd == Some(menus::Cmd::GroupedHistogram));
+    }
+    assert!(listed, "Plot > Statistics lists Grouped Histogram...");
+    let action = menus::resolve(&menus::Cmd::GroupedHistogram, &h.state().menu_context()).unwrap();
+    h.state_mut().apply(action, &ctx);
+    settle(&mut h);
+    let d = h.state().grouped_hist.as_ref().expect("the Grouped Histogram window is open");
+    assert_ne!(d.data, d.group);
+    click(&mut h, "OK");
+    assert!(h.state().grouped_hist.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Grouped Histogram"));
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers[0].plots.len(), 2, "a histogram per group");
+}

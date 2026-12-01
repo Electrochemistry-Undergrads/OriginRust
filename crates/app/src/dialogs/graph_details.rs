@@ -10,7 +10,8 @@
 
 use eframe::egui::{self, DragValue};
 use sheaf_core::graph::*;
-use sheaf_core::{Color, ColumnId};
+use sheaf_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
+use sheaf_core::{Color, Column, ColumnId, Project};
 
 use super::details_look as look;
 use super::graph_props::{
@@ -48,6 +49,7 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
+    Vector,
     Display,
     PageDisplay,
     LegendsTitles,
@@ -94,6 +96,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind.has_line() {
                 tabs.push((DetailTab::Line, "Line", true));
             }
+            if plot.kind.is_vector() && plot.decor.vector.is_some() {
+                tabs.push((DetailTab::Vector, "Vector", true));
+            }
             if plot.kind.has_symbols() {
                 tabs.push((DetailTab::Symbol, "Symbol", true));
             }
@@ -126,7 +131,8 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind.is_bar() {
                 tabs.push((DetailTab::Spacing, "Spacing", true));
             }
-            if plot.y_error.is_some() || plot.x_error.is_some() {
+            let grouped_columns = plot.kind == PlotKind::Column && plot.indexed.is_some();
+            if plot.y_error.is_some() || plot.x_error.is_some() || grouped_columns {
                 tabs.push((DetailTab::ErrorBar, "Error Bar", true));
             }
             // Origin shows Offset for the members of a group (here: a layer of several plots).
@@ -146,6 +152,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
         DetailTab::Parallel,
         DetailTab::TreemapLayout,
         DetailTab::SunburstGeometry,
+        DetailTab::Vector,
         DetailTab::Line,
         DetailTab::Pattern,
         DetailTab::Symbol,
@@ -171,6 +178,7 @@ fn kind_name(k: PlotKind) -> &'static str {
         PlotKind::Stacked100Area => "100% Stacked Area",
         PlotKind::Histogram => "Histogram",
         PlotKind::Box => "Box Chart",
+        PlotKind::ColumnScatter => "Column Scatter",
         PlotKind::Violin => "Violin Plot",
         PlotKind::ViolinBox => "Violin with Box",
         PlotKind::ViolinPoint => "Violin with Point",
@@ -179,10 +187,26 @@ fn kind_name(k: PlotKind) -> &'static str {
         PlotKind::HalfViolin => "Half Violin",
         PlotKind::Ridgeline => "Ridgeline Chart",
         PlotKind::Hexbin => "Hexbin",
+        PlotKind::VectorXyam => "XYAM Vector",
+        PlotKind::VectorXyxy => "XYXY Vector",
+        PlotKind::HighLowClose => "High-Low-Close",
+        PlotKind::Candlestick => "Japanese Candlestick",
+        PlotKind::OhlcBar => "OHLC Bar",
+        PlotKind::MarginalHistogram => "Marginal Histogram",
+        PlotKind::MarginalBox => "Marginal Box",
+        PlotKind::QcMeans => "X bar",
+        PlotKind::QcRanges => "Range",
+        PlotKind::WindRose => "Wind Rose",
+        PlotKind::Kde2d => "2D Kernel Density",
+        PlotKind::Piper => "Piper",
         PlotKind::Parallel => "Parallel Plot",
         PlotKind::ParallelIndex => "Parallel Index",
         PlotKind::Treemap => "Treemap",
         PlotKind::Sunburst => "Sunburst",
+        PlotKind::Sankey => "Sankey",
+        PlotKind::Network => "Network",
+        PlotKind::Chord => "Chord",
+        PlotKind::UpSet => "UpSet",
         PlotKind::Pie => "Pie",
         PlotKind::Pie3D => "3D Color Pie",
         PlotKind::PieBw => "2D B&W Pie",
@@ -200,6 +224,7 @@ pub fn dialog_body(
     node: &mut Node,
     tab: &mut DetailTab,
     graph: &mut Graph,
+    project: &Project,
     labels: &[Vec<String>],
     names: &[Vec<String>],
     sources: &[Source],
@@ -264,6 +289,7 @@ pub fn dialog_body(
                                 PlotKind::Stacked100Area,
                                 PlotKind::Histogram,
                                 PlotKind::Box,
+                                PlotKind::ColumnScatter,
                                 PlotKind::Violin,
                                 PlotKind::ViolinBox,
                                 PlotKind::ViolinPoint,
@@ -317,6 +343,8 @@ pub fn dialog_body(
                                 &mut graph.page.style.connect_across_missing,
                                 "Connect line across Missing Data",
                             );
+                            ui.checkbox(&mut graph.page.style.use_master_items, "Use Master Items")
+                                .on_hover_text("Include annotations from the project's Master graph in output.");
                         }
                         DetailTab::Misc => look::misc_tab(ui, graph),
                         DetailTab::LegendsTitles => {
@@ -341,6 +369,9 @@ pub fn dialog_body(
                         _ => page_tab(ui, graph),
                     },
                     Node::Layer(l) => layer_tab(ui, *tab, graph, l, sources, add_from, spans),
+                    Node::Plot(l, p) if *tab == DetailTab::Vector => {
+                        vector_tab(ui, &mut graph.layers[l].plots[p], project);
+                    }
                     Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
                 },
             );
@@ -452,6 +483,10 @@ fn plot_tab_body(
                             Connect::Bezier,
                             Connect::StepHorizontal,
                             Connect::StepVertical,
+                            Connect::StepHorizontalCenter,
+                            Connect::StepVerticalCenter,
+                            Connect::Segment2,
+                            Connect::Segment3,
                         ] {
                             ui.selectable_value(&mut plot.line.connect, c, connect_name(c));
                         }
@@ -717,20 +752,42 @@ fn plot_tab_body(
             let plot = &mut graph.layers[l].plots[p];
             grid(ui, "plot_symbol", |ui| {
                 ui.label("Shape");
-                egui::ComboBox::from_id_salt("plot_symbol").selected_text(symbol_name(plot.symbol.shape)).show_ui(
-                    ui,
-                    |ui| {
-                        for s in SymbolShape::ALL {
+                egui::ComboBox::from_id_salt("plot_symbol")
+                    .height(480.0)
+                    .selected_text(symbol_name(plot.symbol.shape))
+                    .show_ui(ui, |ui| {
+                        for (_, s) in SymbolShape::ORIGIN {
                             ui.selectable_value(&mut plot.symbol.shape, s, symbol_name(s));
                         }
-                    },
-                );
+                    });
                 ui.end_row();
                 ui.label("Size");
                 ui.add(DragValue::new(&mut plot.symbol.size_pt).range(0.5..=40.0).speed(0.1).suffix(" pt"));
                 ui.end_row();
                 ui.label("Interior");
-                ui.checkbox(&mut plot.symbol.filled, "Filled");
+                // Origin's twelve interiors (graphing 5.4). Solid and Hollow keep the plain
+                // `filled` switch, so files and increments made before stay as they were.
+                let current = plot.symbol.effective_interior();
+                let mut chosen = current;
+                egui::ComboBox::from_id_salt("plot_symbol_interior").selected_text(current.label()).show_ui(ui, |ui| {
+                    for i in SymbolInterior::ALL {
+                        ui.selectable_value(&mut chosen, i, i.label());
+                    }
+                });
+                if chosen != current {
+                    plot.symbol.filled = chosen == SymbolInterior::Solid;
+                    plot.symbol.interior =
+                        (!matches!(chosen, SymbolInterior::Solid | SymbolInterior::Hollow)).then_some(chosen);
+                }
+                ui.end_row();
+                ui.label("Fill Color");
+                let mut fill = plot.symbol.fill_color.unwrap_or(Color::WHITE);
+                ui.add_enabled_ui(!matches!(chosen, SymbolInterior::Solid | SymbolInterior::Hollow), |ui| {
+                    color_button(ui, &mut fill);
+                });
+                if fill != plot.symbol.fill_color.unwrap_or(Color::WHITE) {
+                    plot.symbol.fill_color = Some(fill);
+                }
                 ui.end_row();
                 ui.label("Edge Thickness");
                 ui.add(DragValue::new(&mut plot.symbol.edge_width_pt).range(0.0..=10.0).speed(0.05).suffix(" pt"));
@@ -810,6 +867,67 @@ fn plot_tab_body(
             });
             ui.weak("Gap, overlap and width are shared by all column plots of the layer; a width replaces the gap.");
         }
+        DetailTab::ErrorBar if graph.layers[l].plots[p].indexed.is_some() => {
+            // Grouped columns of indexed data: the error bar is computed from the rows of each group. It is one
+            // choice for every plot of the layer (the subgroups).
+            let mut error = graph.layers[l].plots[p].indexed.as_ref().map(|i| i.error).unwrap_or_default();
+            let before = error;
+            grid(ui, "plot_indexed_error", |ui| {
+                ui.label("Error Bar");
+                egui::ComboBox::from_id_salt("indexed_error")
+                    .selected_text(match error {
+                        IndexedError::None => "None",
+                        IndexedError::Sd => "Standard Deviation",
+                        IndexedError::Se => "Standard Error",
+                    })
+                    .width(170.0)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut error, IndexedError::None, "None");
+                        ui.selectable_value(&mut error, IndexedError::Sd, "Standard Deviation");
+                        ui.selectable_value(&mut error, IndexedError::Se, "Standard Error");
+                    });
+                ui.end_row();
+            });
+            if error != before {
+                for plot in &mut graph.layers[l].plots {
+                    if let Some(i) = plot.indexed.as_mut() {
+                        i.error = error;
+                    }
+                }
+            }
+            ui.weak("Computed from the rows of each group: the bar is their mean.");
+        }
+        DetailTab::ErrorBar
+            if matches!(graph.layers[l].plots[p].stat, Some(sheaf_core::graph::StatPlot::Interval { .. })) =>
+        {
+            // Interval plot (T83): the error bar of the mean, the same for every interval point of the layer.
+            use sheaf_core::graph::{IntervalError, StatPlot};
+            let (mut error, mut level) = match graph.layers[l].plots[p].stat {
+                Some(StatPlot::Interval { error, level }) => (error, level),
+                _ => (IntervalError::Ci, 95.0),
+            };
+            let before = (error, level);
+            grid(ui, "plot_interval_error", |ui| {
+                ui.label("Error Bar");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut error, IntervalError::Ci, "Confidence Interval");
+                    ui.selectable_value(&mut error, IntervalError::Sd, "Standard Deviation");
+                    ui.selectable_value(&mut error, IntervalError::Se, "Standard Error");
+                });
+                ui.end_row();
+                ui.label("Confidence level (%)");
+                ui.add_enabled(error == IntervalError::Ci, DragValue::new(&mut level).range(0.1..=99.9).speed(0.1));
+                ui.end_row();
+            });
+            if (error, level) != before {
+                for plot in &mut graph.layers[l].plots {
+                    if matches!(plot.stat, Some(StatPlot::Interval { .. })) {
+                        plot.stat = Some(StatPlot::Interval { error, level });
+                    }
+                }
+            }
+            ui.weak("Computed from the numbers of each column: the symbol is their mean.");
+        }
         DetailTab::ErrorBar => {
             let plot = &mut graph.layers[l].plots[p];
             let name = plot
@@ -847,6 +965,161 @@ fn plot_tab_body(
         }
         _ => group_tab(ui, graph, l, p, labels, node),
     }
+}
+
+/// The vector's shaft, arrowhead and data bindings, with position and magnitude controls for XYAM.
+fn vector_tab(ui: &mut egui::Ui, plot: &mut Plot, project: &Project) {
+    let Some(spec) = &mut plot.decor.vector else { return };
+    let columns = project.locate(plot.y).map_or(&[][..], |(_, sheet, _)| sheet.columns.as_slice());
+    grid(ui, "vector_shaft", |ui| {
+        ui.label("Color");
+        let before = plot.line.color;
+        color_button(ui, &mut plot.line.color);
+        if plot.line.color != before {
+            plot.auto_color = false;
+        }
+        ui.end_row();
+        let label = ui.label("Width");
+        ui.add(
+            DragValue::new(&mut plot.line.width_pt)
+                .range(0.1..=20.0)
+                .clamp_existing_to_range(false)
+                .speed(0.05)
+                .suffix(" pt"),
+        )
+        .labelled_by(label.id);
+        ui.end_row();
+    });
+    group_box(ui, "Arrowheads", |ui| {
+        grid(ui, "vector_head", |ui| {
+            let label = ui.label("Length");
+            ui.add(
+                DragValue::new(&mut spec.head_pt)
+                    .range(0.0..=f64::MAX)
+                    .clamp_existing_to_range(false)
+                    .speed(0.1)
+                    .suffix(" pt"),
+            )
+            .labelled_by(label.id);
+            ui.end_row();
+            let label = ui.label("Angle");
+            ui.add(
+                DragValue::new(&mut spec.head_angle_deg)
+                    .range(0.0..=179.0)
+                    .clamp_existing_to_range(false)
+                    .speed(1.0)
+                    .suffix("°"),
+            )
+            .labelled_by(label.id);
+            ui.end_row();
+        });
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut spec.open_head, false, "Closed");
+            ui.radio_value(&mut spec.open_head, true, "Open");
+        });
+    });
+    if plot.kind == PlotKind::VectorXyam {
+        group_box(ui, "Position", |ui| {
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut spec.position, VectorPosition::Head, "Head");
+                ui.radio_value(&mut spec.position, VectorPosition::Midpoint, "Midpoint");
+                ui.radio_value(&mut spec.position, VectorPosition::Tail, "Tail");
+            });
+        });
+        group_box(ui, "Vector Data", |ui| {
+            grid(ui, "vector_columns", |ui| {
+                vector_column(ui, "Angle", &mut spec.a, columns, project);
+                vector_column(ui, "Magnitude", &mut spec.b, columns, project);
+            });
+        });
+        grid(ui, "vector_xyam", |ui| {
+            let label = ui.label("Magnitude multiplier");
+            ui.horizontal(|ui| {
+                ui.add(
+                    DragValue::new(&mut spec.multiplier)
+                        .range(0.0..=f64::MAX)
+                        .clamp_existing_to_range(false)
+                        .speed(0.01),
+                )
+                .labelled_by(label.id);
+                ui.checkbox(&mut spec.real_world_space, "Magnitude in real world space");
+            });
+            ui.end_row();
+            ui.label("Angle units");
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut spec.degrees, false, "Radians");
+                ui.radio_value(&mut spec.degrees, true, "Degrees");
+            });
+            ui.end_row();
+        });
+        vector_convention(ui, spec);
+    } else {
+        group_box(ui, "End Point", |ui| {
+            grid(ui, "vector_endpoints", |ui| {
+                vector_column(ui, "X End", &mut spec.a, columns, project);
+                vector_column(ui, "Y End", &mut spec.b, columns, project);
+            });
+        });
+    }
+}
+
+fn vector_convention(ui: &mut egui::Ui, spec: &mut VectorSpec) {
+    use VectorAngleConvention::{Custom, Meteorological, Polar};
+
+    group_box(ui, "Convention", |ui| {
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut spec.convention, Polar, "Polar");
+            ui.radio_value(&mut spec.convention, Meteorological, "Meteorological");
+            let custom = matches!(spec.convention, Custom { .. });
+            if ui.radio(custom, "Custom").clicked() {
+                let (offset_deg, clockwise) = spec.convention.offset_and_clockwise();
+                spec.convention = Custom { offset_deg, clockwise };
+            }
+        });
+        let custom = matches!(spec.convention, Custom { .. });
+        let (previous_offset, mut clockwise) = spec.convention.offset_and_clockwise();
+        let mut offset_deg = previous_offset;
+        grid(ui, "vector_convention", |ui| {
+            let label = ui.label("Offset Angle");
+            ui.add_enabled(custom, DragValue::new(&mut offset_deg).range(-f64::MAX..=f64::MAX).speed(1.0).suffix("°"))
+                .labelled_by(label.id);
+            ui.end_row();
+            ui.label("Direction");
+            ui.horizontal(|ui| {
+                ui.add_enabled_ui(custom, |ui| {
+                    ui.radio_value(&mut clockwise, true, "CW");
+                    ui.radio_value(&mut clockwise, false, "CCW");
+                });
+            });
+            ui.end_row();
+        });
+        if custom {
+            let offset_deg = if offset_deg.is_finite() { offset_deg } else { previous_offset };
+            spec.convention = Custom { offset_deg, clockwise };
+        }
+    });
+}
+
+fn vector_column(ui: &mut egui::Ui, label: &str, selected: &mut ColumnId, columns: &[Column], project: &Project) {
+    let column_name = |c: &Column| format!("Col({})", c.short_name);
+    let current = if let Some(c) = columns.iter().find(|c| c.id == *selected) {
+        column_name(c)
+    } else if let Some((book, sheet, c)) = project.locate(*selected) {
+        format!("[{}]{}!{}", book.name, sheet.name, c.short_name)
+    } else {
+        "Missing column".into()
+    };
+    let heading = ui.label(label);
+    egui::ComboBox::from_id_salt(label)
+        .selected_text(current)
+        .show_ui(ui, |ui| {
+            for column in columns.iter().filter(|c| c.data.is_numeric()) {
+                ui.selectable_value(selected, column.id, column_name(column));
+            }
+        })
+        .response
+        .labelled_by(heading.id);
+    ui.end_row();
 }
 
 /// A colour that can follow the plot's ("Auto", Origin's default for drop lines) or be set.
@@ -963,7 +1236,7 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
         ui.radio_value(&mut layer.group_style.dependent, false, "Independent");
         ui.radio_value(&mut layer.group_style.dependent, true, "Dependent");
     });
-    let before = (layer.palette.mode, layer.group_style);
+    let before = (layer.palette.mode, layer.group_style, layer.palette.list.clone());
     let has_symbols = layer.plots.iter().any(|q| q.kind.has_symbols());
     egui::Grid::new("group_increments").num_columns(3).striped(true).spacing([12.0, 4.0]).show(ui, |ui| {
         ui.label("");
@@ -983,6 +1256,22 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
                 ui.selectable_value(&mut layer.palette.mode, PaletteMode::Spread, "Stretch");
             });
         ui.horizontal(|ui| {
+            // Origin's named colour lists (graphing 1.5, T332); editing a colour makes the list
+            // the layer's own.
+            let shown = layer.palette.list.clone().unwrap_or_else(|| "Default".into());
+            egui::ComboBox::from_id_salt("inc_color_list").height(480.0).selected_text(&shown).show_ui(ui, |ui| {
+                let names =
+                    std::iter::once("Default").chain(sheaf_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n));
+                for name in names {
+                    if ui.selectable_label(shown == name, name).clicked()
+                        && let Some((n, colors)) = sheaf_core::template::color_list(name)
+                    {
+                        layer.palette.colors = colors;
+                        layer.palette.list = (n != "Default").then(|| n.to_string());
+                    }
+                }
+            });
+            let before = layer.palette.colors.clone();
             for c in &mut layer.palette.colors {
                 color_button(ui, c);
             }
@@ -991,6 +1280,9 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
             }
             if layer.palette.colors.len() > 1 && ui.small_button("-").clicked() {
                 layer.palette.colors.pop();
+            }
+            if layer.palette.colors != before {
+                layer.palette.list = None;
             }
         });
         ui.end_row();
@@ -1012,7 +1304,9 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
         }
     });
     look::subgrouping_ui(ui, &mut layer.group_style);
-    if (layer.palette.mode, layer.group_style) != before || ui.button("Recolor plots").clicked() {
+    if (layer.palette.mode, layer.group_style, layer.palette.list.clone()) != before
+        || ui.button("Recolor plots").clicked()
+    {
         layer.apply_palette();
         layer.apply_group_increments();
     }
@@ -1083,9 +1377,16 @@ fn layer_tab(
         link_tab(ui, graph, l);
         return;
     }
-    let link = graph.layers[l].link.map(|k| k.parent);
+    let link = graph.layers[l].link.as_ref().map(|k| k.parent);
     // The ids that `\l(n)` and `%(n)` in the legend text refer to.
-    let legend_ids = graph.legend_ids(l, &|j| graph.layers[j].plots.iter().filter(|p| p.visible).count());
+    let stock_multi_y = graph.layers[l].legend.stock_multi_y;
+    let legend_ids = if stock_multi_y {
+        graph.legend_ids_by_slot(l, |j| {
+            graph.layers[j].plots.iter().enumerate().filter(|(_, p)| p.visible).map(|(slot, _)| slot)
+        })
+    } else {
+        graph.legend_ids(l, &|j| graph.layers[j].plots.iter().filter(|p| p.visible).count())
+    };
     let page = (graph.page.width_pt, graph.page.height_pt);
     let layer = &mut graph.layers[l];
     match tab {
@@ -1147,18 +1448,17 @@ fn layer_tab(
             ui.horizontal(|ui| {
                 ui.checkbox(&mut layer.display.show_x_axes, "X Axes");
                 ui.checkbox(&mut layer.display.show_y_axes, "Y Axes");
-                // Labels: the tick labels of both axes; Frame: the lines on the opposite edges.
+                // Labels controls the tick labels of both axes.
                 let mut labels = layer.x_axis.show_tick_labels && layer.y_axis.show_tick_labels;
                 if ui.checkbox(&mut labels, "Labels").changed() {
                     layer.x_axis.show_tick_labels = labels;
                     layer.y_axis.show_tick_labels = labels;
                 }
                 ui.checkbox(&mut layer.display.show_data, "Data");
-                let mut frame = layer.x_axis.show_opposite && layer.y_axis.show_opposite;
-                if ui.checkbox(&mut frame, "Frame").changed() {
-                    layer.x_axis.show_opposite = frame;
-                    layer.y_axis.show_opposite = frame;
-                }
+                ui.add_enabled(
+                    layer.coords.is_cartesian(),
+                    egui::Checkbox::new(&mut layer.display.show_frame, "Frame"),
+                );
             });
             section(ui, "Data Drawing Options");
             ui.checkbox(&mut layer.display.clip_data, "Clip Data to Frame");
@@ -1195,7 +1495,7 @@ fn layer_tab(
             }
             group_box(ui, "Border", |ui| look::border_ui(ui, "bg_border", &mut layer.background_style.border));
         }
-        DetailTab::Legend => legend_ui(ui, &mut layer.legend, &legend_ids),
+        DetailTab::Legend => legend_ui(ui, &mut layer.legend, l, &legend_ids),
         _ => {
             ui.label(format!(
                 "{} plot(s) in this layer. Select one in the tree to change its look.",
@@ -1257,7 +1557,10 @@ fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &
                 hexbin: layer.inherited_hexbin(),
                 parallel: layer.inherited_parallel(),
                 treemap: layer.inherited_treemap(),
+                indexed: None,
+                stat: None,
                 sunburst: layer.inherited_sunburst(),
+                sankey: Default::default(),
                 size_from: None,
                 color_from: None,
                 decor: Default::default(),
@@ -1269,9 +1572,9 @@ fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &
 
 /// Origin's Link Axes Scales tab (measured, graphing spec 18.4): Link to (None or an earlier
 /// layer), then an X Axis Link and a Y Axis Link group with None, Straight (1 to 1), Align and
-/// Custom. Sheaf has None and Straight; Align and Custom are shown greyed with their boxes.
+/// Custom. Formulas created in New Layer (Axes) are shown here.
 fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
-    let current = graph.layers[l].link.map(|k| k.parent);
+    let current = graph.layers[l].link.as_ref().map(|k| k.parent);
     let name = |p: Option<usize>| p.map_or_else(|| "None".to_string(), |p| format!("Layer{}", p + 1));
     let children = graph.has_children(l);
     ui.horizontal(|ui| {
@@ -1303,16 +1606,11 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
         for (col, axis) in cols.iter_mut().zip(["X", "Y"]) {
             group_box(col, &format!("{axis} Axis Link"), |ui| {
                 ui.add_enabled_ui(linked, |ui| {
-                    let mut value = layer.link.map_or(ScaleLink::None, |k| if axis == "X" { k.x } else { k.y });
-                    ui.radio_value(&mut value, ScaleLink::None, "None");
-                    ui.radio_value(&mut value, ScaleLink::Straight, "Straight (1 to 1)");
-                    if let Some(k) = layer.link.as_mut() {
-                        if axis == "X" {
-                            k.x = value;
-                        } else {
-                            k.y = value;
-                        }
-                    }
+                    let mut none = ScaleLink::None;
+                    let value =
+                        layer.link.as_mut().map_or(&mut none, |k| if axis == "X" { &mut k.x } else { &mut k.y });
+                    ui.radio_value(value, ScaleLink::None, "None");
+                    ui.radio_value(value, ScaleLink::Straight, "Straight (1 to 1)");
                     let not_yet = "Not in Sheaf yet: the scale is a formula of the parent's";
                     ui.add_enabled(false, egui::RadioButton::new(false, "Align")).on_disabled_hover_text(not_yet);
                     let boxes = |ui: &mut egui::Ui, labels: &[String]| {
@@ -1328,8 +1626,15 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                         }
                     };
                     boxes(ui, &[axis.to_string()]);
-                    ui.add_enabled(false, egui::RadioButton::new(false, "Custom")).on_disabled_hover_text(not_yet);
-                    boxes(ui, &[format!("{axis}1"), format!("{axis}2")]);
+                    let custom = matches!(value, ScaleLink::Custom { .. });
+                    ui.add_enabled(false, egui::RadioButton::new(custom, "Custom"))
+                        .on_disabled_hover_text("Set endpoint formulas in New Layer (Axes).");
+                    if let ScaleLink::Custom { from, to } = value {
+                        ui.label(format!("{axis}1 = {from}"));
+                        ui.label(format!("{axis}2 = {to}"));
+                    } else {
+                        boxes(ui, &[format!("{axis}1"), format!("{axis}2")]);
+                    }
                 });
             });
         }
@@ -1353,7 +1658,14 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
             r
         };
         radio(ui, &mut mode, Stack::None, "None");
-        ui.add_enabled(false, egui::RadioButton::new(false, "Cumulative")).on_disabled_hover_text(later);
+        if sheaf_core::stack::layer_cumulates(layer) || layer.stack == Stack::Cumulative {
+            radio(ui, &mut mode, Stack::Cumulative, "Cumulative").on_hover_text(
+                "Sheaf: lines, scatter and line + symbol plots are drawn at their Y plus the Y of the plots before them, row by row",
+            );
+        } else {
+            ui.add_enabled(false, egui::RadioButton::new(false, "Cumulative"))
+                .on_disabled_hover_text(crate::menus::NO_CUMULATIVE);
+        }
         ui.add_enabled(false, egui::RadioButton::new(false, "Incremental")).on_disabled_hover_text(later);
         ui.horizontal(|ui| {
             radio(ui, &mut mode, Stack::Constant { step: 1.0 }, "Constant");
@@ -1433,7 +1745,7 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
     }
 }
 
-fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, ids: &[String]) {
+fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String]) {
     grid(ui, "legend_props", |ui| {
         ui.label("Show legend");
         ui.checkbox(&mut legend.visible, "");
@@ -1446,7 +1758,7 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, ids: &[String]) {
                 LegendPosition::TopLeft => "Top left",
                 LegendPosition::BottomRight => "Bottom right",
                 LegendPosition::BottomLeft => "Bottom left",
-                LegendPosition::Manual { .. } => "Custom",
+                LegendPosition::Manual { .. } | LegendPosition::ManualTopLeft { .. } => "Custom",
             };
             egui::ComboBox::from_id_salt("legend_pos").selected_text(name(&legend.position)).show_ui(ui, |ui| {
                 for p in [
@@ -1458,18 +1770,22 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, ids: &[String]) {
                 ] {
                     ui.selectable_value(&mut legend.position, p, name(&p));
                 }
-                let is_manual = matches!(legend.position, LegendPosition::Manual { .. });
+                let is_manual =
+                    matches!(legend.position, LegendPosition::Manual { .. } | LegendPosition::ManualTopLeft { .. });
                 if ui.selectable_label(is_manual, "Custom").clicked() && !is_manual {
                     legend.position = LegendPosition::Manual { x: 0.8, y: 0.5 };
                 }
             });
         });
         ui.end_row();
-        if let LegendPosition::Manual { x, y } = &mut legend.position {
-            ui.label("Centre (fraction of plot area)");
+        let top_left = matches!(legend.position, LegendPosition::ManualTopLeft { .. });
+        if let LegendPosition::Manual { x, y } | LegendPosition::ManualTopLeft { x, y } = &mut legend.position {
+            ui.label(if top_left { "Top left (fraction of plot area)" } else { "Centre (fraction of plot area)" });
             ui.horizontal(|ui| {
-                ui.add(DragValue::new(x).range(0.0..=1.0).speed(0.005).prefix("x "));
-                ui.add(DragValue::new(y).range(0.0..=1.0).speed(0.005).prefix("y "));
+                let x = DragValue::new(x).speed(0.005).prefix("x ");
+                let y = DragValue::new(y).speed(0.005).prefix("y ");
+                ui.add(if top_left { x } else { x.range(0.0..=1.0) });
+                ui.add(if top_left { y } else { y.range(0.0..=1.0) });
             });
             ui.end_row();
         }
@@ -1485,7 +1801,7 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, ids: &[String]) {
         ui.end_row();
         ui.label("Text");
         ui.vertical(|ui| {
-            let automatic = Legend::automatic_text(ids);
+            let automatic = legend.default_text(layer, ids);
             let mut text = legend.text.clone().unwrap_or_else(|| automatic.clone());
             let shown = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(260.0));
             if shown.changed() {

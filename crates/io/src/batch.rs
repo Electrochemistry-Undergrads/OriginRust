@@ -119,6 +119,9 @@ pub fn place_workbook_with(
     let Some(dest) = project.workbook_mut(t.book) else {
         unreachable!("the target was checked above");
     };
+    // Add Sparklines (T231): the columns that arrive keep their mark, and a sheet that takes in
+    // marked columns shows its Sparklines row.
+    let sparklines = sheets.first().is_some_and(|s| s.view.sparklines);
     let mut first = t.sheet;
     if !options.rename_sheet {
         for sheet in &mut sheets {
@@ -149,11 +152,33 @@ pub fn place_workbook_with(
                 }
                 dest.sheets[t.sheet] = Worksheet {
                     name,
+                    long_name: dest.sheets[t.sheet].long_name.clone(),
+                    comments: dest.sheets[t.sheet].comments.clone(),
+                    exclude_from_plotting: dest.sheets[t.sheet].exclude_from_plotting,
+                    tab_label: dest.sheets[t.sheet].tab_label,
+                    view: dest.sheets[t.sheet].view,
+                    row_sizes: new.row_sizes,
                     columns,
                     filter: None,
                     frozen: Default::default(),
                     cond_formats: Vec::new(),
                     notes: Vec::new(),
+                    cell_formats: Vec::new(),
+                    font_defaults: Default::default(),
+                    standard_colors: Default::default(),
+                    data_colors: Default::default(),
+                    column_label_colors: Default::default(),
+                    label_colors: Default::default(),
+                    comparison_source: None,
+                    notes_text: None,
+                    graph_sheet: None,
+                    cell_graphs: Vec::new(),
+                    cell_sparklines: Vec::new(),
+                    cell_images: Vec::new(),
+                    cell_arrows: Vec::new(),
+                    cell_links: Vec::new(),
+                    cell_formulas: Vec::new(),
+                    sticky: dest.sheets[t.sheet].sticky.clone(),
                 };
             }
             // Further sheets of the file (several data blocks) follow as new sheets.
@@ -181,9 +206,17 @@ pub fn place_workbook_with(
                 warnings.push(format!("the file has {} sheets; only the first was added", sheets.len()));
             }
             if let Some(new) = sheets.into_iter().next() {
-                append_rows(&mut dest.sheets[t.sheet], new, &mut warnings);
+                let marked = if sparklines { new.columns.len() } else { 0 };
+                let ws = &mut dest.sheets[t.sheet];
+                append_rows(ws, new, &mut warnings);
+                for c in ws.columns.iter_mut().take(marked) {
+                    c.sparkline = true;
+                }
             }
         }
+    }
+    if sparklines && mode != ImportMode::NewSheet {
+        dest.sheets[t.sheet].view.sparklines = true;
     }
     Placed { book: t.book, sheet: first, warnings }
 }
@@ -635,14 +668,7 @@ mod tests {
     fn book(name: &str, cols: Vec<Column>) -> Workbook {
         let mut b = Workbook::new(WindowId(0), "Book1");
         b.long_name = name.to_string();
-        b.sheets = vec![Worksheet {
-            name: name.to_string(),
-            columns: cols,
-            filter: None,
-            frozen: Default::default(),
-            cond_formats: Vec::new(),
-            notes: Vec::new(),
-        }];
+        b.sheets = vec![Worksheet { columns: cols, ..Worksheet::new(name) }];
         b
     }
 
@@ -676,11 +702,13 @@ mod tests {
     #[test]
     fn replace_keeps_the_book_and_swaps_the_data() {
         let (mut p, t) = project_with(book("old", vec![num("A", "x", &[1.0, 2.0]), num("B", "y", &[3.0, 4.0])]));
+        p.workbook_mut(t.book).unwrap().sheets[t.sheet].comments = "Run notes".into();
         let placed =
             place_workbook(&mut p, book("new", vec![num("A", "z", &[9.0])]), ImportMode::ReplaceSheet, Some(t));
         assert_eq!(placed.book, t.book);
         let s = &p.workbook(t.book).unwrap().sheets[0];
         assert_eq!(s.name, "new");
+        assert_eq!(s.comments, "Run notes");
         assert_eq!(s.columns.len(), 1);
         assert_eq!(s.columns[0].long_name, "z");
         assert_eq!(p.workbooks().count(), 1);
@@ -975,5 +1003,31 @@ mod tests {
         assert!(b.sheets.len() >= 2, "the CHI sheets and the ICP sheet share one book");
         assert!(b.sheets.iter().any(|s| s.name == "b_icp"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn added_columns_and_rows_with_sparklines_turn_the_row_on_in_the_target_sheet() {
+        let marked = || {
+            let mut b = book("new", vec![num("A", "x", &[5.0, 6.0])]);
+            crate::ascii::AddSparklines::Yes.apply(&mut b);
+            b
+        };
+        for mode in [ImportMode::NewColumns, ImportMode::NewRows, ImportMode::ReplaceSheet] {
+            let (mut p, t) = project_with(book("old", vec![num("A", "x", &[1.0]), num("B", "y", &[2.0])]));
+            place_workbook(&mut p, marked(), mode, Some(t));
+            let sheet = &p.workbook(t.book).unwrap().sheets[0];
+            assert!(sheet.view.sparklines, "{mode:?}");
+            let flags: Vec<bool> = sheet.columns.iter().map(|c| c.sparkline).collect();
+            let want = match mode {
+                ImportMode::NewColumns => vec![false, false, true],
+                ImportMode::NewRows => vec![true, false],
+                _ => vec![true],
+            };
+            assert_eq!(flags, want, "{mode:?}");
+        }
+        // Without sparklines the target sheet's row stays as it was.
+        let (mut p, t) = project_with(book("old", vec![num("A", "x", &[1.0])]));
+        place_workbook(&mut p, book("new", vec![num("A", "x", &[5.0])]), ImportMode::NewColumns, Some(t));
+        assert!(!p.workbook(t.book).unwrap().sheets[0].view.sparklines);
     }
 }

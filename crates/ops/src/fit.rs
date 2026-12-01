@@ -60,11 +60,17 @@ pub struct FitSpec {
     pub xerr: Option<String>,
     /// Multiple linear regression on these columns.
     pub regress: Vec<String>,
+    /// With `regress`: best subset selection over those columns (T347).
+    pub best_subsets: bool,
     /// Compare `model` with this model.
     pub compare: Option<String>,
     /// Rank these built-in functions.
     pub rank: Vec<String>,
     pub no_scale_errors: bool,
+    /// Add Origin's Covariance Matrix to the parameter sheet.
+    pub covariance_matrix: bool,
+    /// Add Origin's Correlation Matrix to the parameter sheet.
+    pub correlation_matrix: bool,
     pub global: bool,
     pub share: Vec<String>,
     pub confidence: f64,
@@ -73,6 +79,8 @@ pub struct FitSpec {
     pub level: f64,
     pub max_iterations: usize,
     pub tolerance: f64,
+    /// Auto Parameter Initialization off (T331).
+    pub no_auto_init: bool,
     pub y: Vec<String>,
     pub book: Option<String>,
     pub sheet: Option<String>,
@@ -98,9 +106,12 @@ impl Default for FitSpec {
             yerr: Vec::new(),
             xerr: None,
             regress: Vec::new(),
+            best_subsets: false,
             compare: None,
             rank: Vec::new(),
             no_scale_errors: false,
+            covariance_matrix: false,
+            correlation_matrix: false,
             global: false,
             share: Vec::new(),
             confidence: 0.95,
@@ -108,6 +119,7 @@ impl Default for FitSpec {
             level: 95.0,
             max_iterations: 400,
             tolerance: 1e-9,
+            no_auto_init: false,
             y: Vec::new(),
             book: None,
             sheet: None,
@@ -280,6 +292,7 @@ pub enum FitRun {
     Regression(MultiRegOutcome),
     Comparison(CompareOutcome),
     Ranking(RankOutcome),
+    BestSubsets(sheaf_core::fitting::BestSubsetOutcome),
 }
 
 /// The result of [`run`].
@@ -296,6 +309,7 @@ impl FitResult {
             FitRun::Regression(o) => o.param_sheet,
             FitRun::Comparison(o) => o.sheet,
             FitRun::Ranking(o) => o.sheet,
+            FitRun::BestSubsets(o) => o.sheet,
         }
     }
 }
@@ -352,9 +366,17 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.band_level = a.level / 100.0;
         request.max_iterations = a.max_iterations;
         request.tolerance = a.tolerance;
+        request.auto_init = !a.no_auto_init;
         request.scale_errors = !a.no_scale_errors;
+        request.covariance_matrix = a.covariance_matrix;
+        request.correlation_matrix = a.correlation_matrix;
         request.x_error = x_error;
         requests.push(request);
+    }
+    if !a.regress.is_empty() && a.best_subsets {
+        let x = named_columns(project, book, sheet, &a.regress)?;
+        let request = sheaf_core::fitting::BestSubsetRequest { y: columns[0], x, rows: prepared.rows };
+        return Ok(FitResult { book, run: FitRun::BestSubsets(project.best_subsets(&request)?) });
     }
     if !a.regress.is_empty() {
         return Ok(FitResult { book, run: FitRun::Regression(regress(project, a, book, sheet, columns[0])?) });
@@ -424,7 +446,10 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
     request.confidence_level = a.confidence;
     request.max_iterations = a.max_iterations;
     request.tolerance = a.tolerance;
+    request.auto_init = !a.no_auto_init;
     request.scale_errors = !a.no_scale_errors;
+    request.covariance_matrix = a.covariance_matrix;
+    request.correlation_matrix = a.correlation_matrix;
     let outcome = project.fit(&request)?;
     Ok(FitResult { book, run: FitRun::Fits { summary: None, outcomes: vec![outcome], columns: vec![z] } })
 }

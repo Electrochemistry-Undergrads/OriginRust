@@ -92,6 +92,16 @@ A data plot references X column (or row index), Y column, optional error column,
 
 The byte layout is [INF], cross-checked on "Q03 Rainbow7", which decodes to red, orange, yellow, green, blue, violet, purple. **Measured (U1 closed, 2026-11-13):** a fresh `plotxy iy:=(1,2:26) plot:=200` of 25 Y columns, exported with `expGraph type:=png path:="DIR" filename:=NAME overwrite:=1 tr1.unit:=2 tr1.width:=800` and read pixel by pixel from the legend, colours the plots with the BASE palette below in order, not with the theme list above: black, red, green, blue, cyan, magenta, yellow, dark yellow, navy, purple, wine, olive, dark cyan, royal, orange, violet, pink, white (the 18th plot is invisible), light gray, gray, light yellow, light cyan, light magenta, dark gray (24 entries; the 25th plot is black again). Lines, scatter, line+symbol and columns all use this order. Sheaf's templates copy it (`ORIGIN_COLOR_LIST` in `template.rs`); the `.opj` writer's `PALETTE` has the same 24 entries. The file "System Color List" holds 13 RGB values, role unconfirmed: (240,0,130) (250,60,60) (240,130,40) (230,175,45) (230,220,50) (160,230,50) (0,220,0) (0,210,140) (0,200,200) (0,160,255) (30,60,255) (110,0,220) (160,0,200).
 
+**Named colour lists (T332).** Origin 2016 installs 18 lists in `Themes\Color` (Q01 Black and RGB, Q02 Basic, Q03
+Rainbow7, Q04 Paired Color, Q05-Q08 Season Spring/Summer/Fall/Winter, S01 Gray Scale, S02 Cyan, S03 Green, S04 Red,
+D01 Pumpkin Patch, D02 Maple, D03 Sea and Land, D04 Watermelon, D05 Blue-Greens, System Color List), each one blob
+decoded as above (4 to 23 entries). Q02 Basic decodes to exactly the list measured on the area templates
+(`THEME_COLOR_LIST`). Sheaf keeps them as `template::ORIGIN_COLOR_LISTS` (`color_list` finds one by name or code,
+`Default` is the base-palette list of a new graph); Plot Details > Group > Line Color > Details chooses one (the
+plots are recoloured; editing a colour makes the list the layer's own) and `Palette::list` keeps its name in the
+project; `sheaf plot --color-list Q03` does the same from the command line. Choosing a list in Origin's dialog was not
+measured: `themeApply2g` with a colour theme file left a grouped graph's colours unchanged.
+
 **Base palette** (0-based index = LabTalk index minus 1) [W:labtalk list-of-colors]: 0 black 0,0,0; 1 red 255,0,0; 2 green 0,255,0; 3 blue 0,0,255; 4 cyan 0,255,255; 5 magenta 255,0,255; 6 yellow 255,255,0; 7 dark yellow 128,128,0; 8 navy 0,0,128; 9 purple 128,0,128; 10 wine 128,0,0; 11 olive 0,128,0; 12 dark cyan 0,128,128; 13 royal 0,0,160; 14 orange 255,128,0; 15 violet 128,0,255; 16 pink 255,0,128; 17 white; 18 light gray 192; 19 gray 128; 20 light yellow 255,255,128; 21 light cyan 128,255,255; 22 light magenta 255,128,255; 23 dark gray 64. Specials: -9 automatic, -4 none.
 
 **Default line style list:** ids 0..7 in order (solid, dash, dot, dash dot, dash dot dot, short dash, short dot, short dash dot) [F:Themes\Graph\Line Style Default.OTH; addline.OXF]. **Default symbol shape list:** ids 1..16 (square, circle, up triangle, down triangle, diamond, plus, cross, star(*), h-bar, v-bar, numbers, capital letters, lowercase letters, right arrow, left triangle, right triangle) [F:Symbol Type Default.OTH]. **Default interior list:** ids 0..11 [F:Symbol Interior Default.OTH]. Other themes shorten lists (Triangles: 3,4,6,7; Dash and Dot: 1,2,3). [REC] a new overlay increments color only and keeps one solid style and one symbol shape; confirm (U2).
@@ -233,7 +243,7 @@ from the installed 2016 application rather than current documentation defaults.
 |---|---|---|
 | from, to | axis limits | from data |
 | reverse | swap limits | off |
-| type | linear; log10; ln; log2; probability (norminv(x/100), valid 0.0001..99.999); probit (step = 1 sd, 5 = mean); reciprocal (1/x); offset reciprocal (1/(x+273.14)); logit (ln(y/(100-y))); double-log reciprocal / Weibull (ln(-ln(1-x))); custom (direct and inverse formula of x); discrete (labels from first plot's X, skips gaps) | linear |
+| type | linear; log10; ln; log2; probability (norminv(x/100), valid 0.0001..99.999); probit (a tick every 1 sd, 5 = mean; the increment is ignored); reciprocal (1/x); offset reciprocal (1/(x+273.14)); logit (ln(y/(100-y))); double-log reciprocal / Weibull (ln(-ln(1-x))); custom (direct and inverse formula of x); discrete (labels from first plot's X, skips gaps) | linear |
 | script type codes | linear, log10, prob, probit, recip, offset, logit, ln, log2 [F:laysetscale.OXF] | |
 | symmetric log | allows negative values on log axes; linear threshold 1; linear length 1 major interval | off |
 | rescale mode | Fixed (never refit; zoom prompts); Normal (manual/zoom allowed; refit only on explicit Rescale); Auto (also refits when data change); From and To can have different modes | UNKNOWN U17 |
@@ -280,6 +290,38 @@ Observed themes: "Ticks All In" sets major=minor=1; "Ticks All Out" 2; "Ticks YL
 
 ### 3.4 Title tab [W:axesref-title, quick-help/customize-axistitle, options-dialog-axis-tab]
 Default text: the long name of the first plot's X (or Y) column, else its short name, plus the units when the page-level "show units" option is on. The notation is `%(?X)` and `%(?Y)` ("?" = first plot of the layer; `%(1X, @LL)` explicit). Units are written in a style chosen globally: parentheses, brackets, braces, slash, dash, "in", two lines; default Auto (language-dependent). Options: show, color or follow plot, rotation (positive counter-clockwise), offset along axis (begin / middle / end), font, size, same-for-opposite. Origin.ini has commented keys `XTitle`, `YTitle`, `Legend` to redefine defaults; example `%(1Y, @LG)` = long name plus unit.
+
+**Rotation and position (T291, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t291`).**
+Origin's titles are text objects `XB`, `YL` (and `XT`, `YR`): `yl.rotate` is 90 and `xb.rotate` 0 by
+default, and a rotation turns the title about its own middle (`yl.rotate = 45` leaves the centre of
+the "B" where the upright title had it). `xb.x`, `xb.y`, `yl.y` place a title in the layer's axis units
+(+3 X units and -10 Y units moved the X title right and down by those amounts on the page) and a
+moved title stays where it was put. Sheaf: the Axis window's Title tab has Rotate (deg.) (Default
+or a number) and Offset (pt) right and down; the title turns about its middle and then moves by the
+offset (`Axis::title_rotation_deg`, `Axis::title_offset_pt`, `turned_title` in
+`crates/plot/src/layout.rs`). The `.opj` reader keeps a title's angle when it is not the default; the
+writer writes the angle and the offset (the moved position as the object's centre). Dragging a title
+with the mouse (T335) adds the move, in page points, to that offset in one undo step ("Move axis title"), so
+the title stays where it was dropped, as Origin keeps a moved title; the Title tab shows the new offset.
+
+**Tokens inside a title (T246).** A title of Sheaf's own may hold `%(?X)` and `%(?Y)` anywhere, with
+or without options after a comma (`%(?X,@LG)`, letter case ignored); when the graph is drawn each is
+replaced by the title Sheaf builds for that axis from the first plot (the automatic title of the X or
+Y axis), so `%(?Y) per cycle` shows `Current (mA) per cycle`. Other `%(?...)` forms and an unclosed
+token are drawn as typed. The title editor shows the text with the tokens. The `.opj` reader takes a
+title that is only one token as the automatic title (as before) and now keeps a title with text
+around the token instead of dropping that text. **Options (T281, measured in Origin 2016 on 2026-11-21
+with `yl.text$ = "[%(?Y,option)]"` and exported pictures, `re-workspace/scratch/t281`):** for a
+column with long name Volt, units mV and comments cmt, Origin draws: no option, `@LG` and `@U`
+`Volt (mV)` (the built title); `@LL` and `@L` `Volt`; `@LU` `mV`; `@LC` `cmt`; `@LS` and `@C` the
+short name `B`; `@LA` `Volt`; `@LN` `cmt (mV)`; `@D` `Book1_B`; `@W` `Book1`; `@WS` `Sheet1`; `@WL`
+and `@LP` nothing (the book had no long name); an unknown option (`@X`) `###`. Without labels, `@LL`,
+`@L`, `@LU` and `@LC` give nothing while the built title, `@LG`, `@LA` and `@LN` fall back to the
+short name; with comments only `@LN` gives them and `@LA` the short name. Sheaf draws the same
+(`token_option_text`); a title not named by a column (Count, Row, a sampling interval) shows its
+built text for every option. Tests: `axis_title_tokens_are_replaced_by_the_built_titles`, `axis_token_options_give_what_origin_2016_draws`
+(`crates/plot/src/offset_axis_tests.rs`), `only_a_lone_axis_token_is_the_automatic_title`
+(`crates/io/src/opj/graph.rs`).
 
 ### 3.5 Grids [W:axesref-grids]
 Per direction: major and minor grid each with show, color, style, thickness; plus "opposite" line and "line at value" (for columns/bars Y=0 is on). Shipped system theme stores two line sets per axis: {color 18 = light gray, style 1 = dash, width 0.3} and {color 19 = gray, style 0 = solid, width 0.5} with ids 66 color, 67 style, 68 width; which set is major is unconfirmed (U8) [F:Themes\Graph\Dark Colors & Light Grids.oth]. Grids off by default for new graphs [REC].
@@ -367,7 +409,7 @@ then the limits are rounded outwards as below.
 | reciprocal | -1/x | x > 0 | margin in the transformed value; limits rounded outwards to multiples of half the step; a lower limit of 0 becomes 1. Data 1..9 gives 1..25, inc 2; 10..100 gives 1..360, inc 20; 2..3 gives 1.75..3.25, inc 0.5. The measured increment rule and its limits are below (57 positive ranges) | majors at multiples of `inc` in data units; one minor tick (`minorticks` = 1) in the middle of each gap in data units |
 | offset reciprocal | -1/(x + 273.14) | x > -273.14 | as reciprocal. Data 0..100 gives -25..125, inc 50; 20..300 gives 0..350, inc 100; 5..40 gives 0..45, inc 10 (step: nearest of 1, 2, 5 x 10^k to span/3, fits 3 of 3) | as reciprocal |
 | probability | norminv(p/100) | 0 < p < 100 | margin in z; then the list entry at or below (above) the limit. 1..99 gives 0.1..99.9; 5..60 gives 2..70; 10..90 gives 5..95; 0.1..99.9 gives 0.01..99.99 | list 0.01, 0.1, 0.5, 1, 2, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 98, 99, 99.5, 99.9, 99.99 in percent; every `inc`-th entry counted from the first (0.01) is major, `inc` 3 by default (majors 0.01, 1, 10, 40, 70, 95, 99.5; a lower limit of 0.1 is labelled as well); the lower limit is always labelled; entries in between are minor ticks |
-| probit | norminv(p/100) + 5 | 0 < p < 100 | margin in z, then rounded to the nearest whole sd. 1..99 gives 0.135..99.865 % (probit 2..8); 5..60 gives 2.275..50 (3..5); 10..90 gives 15.87..84.13 (4..6, inside the data) | integer probits (labels 2..8), `inc` 1 sd |
+| probit | norminv(p/100) + 5 | 0 < p < 100 | margin in z, then rounded to the nearest whole sd. 1..99 gives 0.135..99.865 % (probit 2..8); 5..60 gives 2.275..50 (3..5); 10..90 gives 15.87..84.13 (4..6, inside the data) | a major tick and label at every whole probit (labels 2..8), no minor ticks. `inc` reads 3 after a rescale (as for probability) but is not used: inc 3, 1 and 2 draw the same axis (T263, Origin 2016 pictures of data 0.5..80, 2026-11-20) |
 | logit | ln(p/(100-p)) | 0 < p < 100 | as probability, within 0.1..99.9. 1..99 gives 0.1..99.9; 5..60 gives 1..75 | list 0.01, 0.1, 1, 5, 10, 25, 50, 75, 90, 95, 99, 99.9, 99.99; `inc` 1 by default; with `inc` 2 the labels are 0.1, 1, 10, 50, 90, 99 |
 | Weibull | ln(-ln(1 - p/100)) | 0 < p < 100 | as probability. 1..9 gives 0.5..50; 0.1..0.9 gives 0.01..5; 5..99 gives 1..99.9 | list 0.001, 0.01, 0.1, 0.5, 1, 5, 10, 50, 90, 99, 99.9; default `inc` 2 for limits 0.5..50, 1 for 0.01..5 and 0.001..5, 3 for 1..99.9 (ours: 1 below span 10, 2 below 60, else 3) |
 
@@ -450,14 +492,26 @@ Line (200), scatter (201), line+symbol (202) are one plot object differing in co
 | Spline | 9 | cubic through points; X increasing; max 900 points; resolution = SplineStep |
 | Step horizontal | 11 | |
 | Step vertical | 12 | |
-| Step horizontal centred | 13 | |
-| Step vertical centred | not documented | |
+| Step horizontal centred | 13 | horizontal to the middle between two X values, vertical, horizontal on (Sheaf T252; measured T268) |
+| Step vertical centred | 14 (measured) | vertical to the middle between two Y values, horizontal, vertical on (Sheaf T252; measured T268) |
 | Bezier | 15 | groups of 4, passes through 1st and 4th; leftovers unused |
 **Measured in Origin** (line graphs, `set %C -l N`, PNG export, curve read pixel by pixel; seven points X 0..6, Y 0 3 1 4 1 5 2):
 - **Spline (9)** is a *natural* cubic spline y(x) (zero second derivative at both ends): rms 0.5 px against the picture; not-a-knot, clamped, Akima and PCHIP are 10 to 38 px off. It is drawn only when X is strictly increasing and the plot has at most 900 points (900 splined, 901 straight, also when zoomed in to show 30 points; the count is all points of the plot, not the visible ones). Decreasing X, repeated X or more than 900 points: the whole plot is drawn with straight segments in row order. Two or three points work. Between points the curve is drawn as chords, with no inner points when a segment is shorter than about 4 px on screen (dense data therefore looks straight; at about 7 px a segment gets one inner point).
 - **B-spline (8)** is a uniform cubic B-spline over the points with the first and last point repeated three times, so it starts and ends at the end points and winds around the others: rms 0.4 px. It is parametric, so any X order works (loops appear when X goes back).
 - **Bezier (15)** is a cubic Bezier over points 0-3, then 3-6, 6-9 and so on (groups share their end point); leftover points are not drawn (5 and 6 points draw only the first group, 8 points end at the 7th point, 10 points at the 10th). Standard cubic Bezier formula, rms 1.5 px, largest error 3.8 px at the cusp where two groups meet (Origin draws fewer chords). Fewer than 4 points: not measured, Sheaf draws straight.
 - Raw probes and images: `re-workspace/scratch/spline-connect/` (local). Not measured: SplineStep resolution dependence, 900 limit for B-spline and Bezier (Sheaf applies none), the `.opj` file codes of 8/9/15 (Sheaf reads 8 as B-spline, 15 as Bezier, 5 to 10 else as Spline, writes 5, 8, 15).
+- **Centred steps (13, 14)** (measured 2026-11-20, T268, `set %C -l N` and PNG exports of the points
+  (0,0), (1,2), (3,1), (4,4), (7,3), `re-workspace/scratch/t268`): 13 steps at the X midpoints 0.5, 2,
+  3.5, 5.5, starting at the first point and ending at the last; 14 steps at the Y midpoints the same
+  way (vertical first). Codes 16 and 17 drew nothing and a straight line. Sheaf: `Connect::
+  StepHorizontalCenter` / `StepVerticalCenter`, read and written as 13 and 14.
+- **2 and 3 Point Segment (2, 3)** (measured 2026-11-15, T71): Plot > Line + Symbol > 2 Point Segment and
+  3 Point Segment make a line + symbol graph whose plot has line connection 2 (3): points 1-2, 3-4, ...
+  (1-2-3, 4-5-6, ...) are joined and the groups are not; with 9 points the 9th stands alone (2) and the
+  three groups fill exactly (3). Sheaf: `Connect::Segment2`/`Segment3`, templates `segment2`/`segment3`,
+  the Plot Details and plot-settings connect lists, groups counted from the first point of each piece of
+  line (missing data starts a new piece); `.opj` codes 2 and 3 (LabTalk's codes; the file field is
+  taken to use the same codes, not checked in a file).
 Also: connect begin and end (closes; off), connect within subset (on for line plots), Akima/modified Bezier (later versions).
 
 ### 5.3 Line options
@@ -474,6 +528,28 @@ Also: connect begin and end (closes; off), connect within subset (on for line pl
 ### 5.4 Symbols [W:labtalk list-of-symbol-shapes, pd-dialog-sym-tab]
 Shapes: 0 none, 1 square, 2 circle, 3 up triangle, 4 down triangle, 5 diamond, 6 plus, 7 cross, 8 star(*), 9 h-bar, 10 v-bar, 11 numbers, 12 capital letters, 13 lowercase letters, 14 right arrow, 15 left triangle, 16 right triangle, 17 hexagon, 18 star, 19 pentagon, 20 sphere; 56 data markers, 58 X-position marker lines.
 Interiors: 0 solid, 1 open, 2 dot centre, 3 hollow, 4 + centre, 5 x centre, 6 - centre, 7 | centre, 8 half up, 9 half right, 10 half down, 11 half left. Hollow lets objects beneath show; open hides them unless fill is none.
+
+**Measured in Origin 2016 (T323, 2026-11-21; `tools/origin-ref/symbols.lines.txt`, PNGs exported with `expGraph`,
+plots ungrouped with `layer -gu` because a plot group gives every member the first one's shape and interior).**
+- Shapes 1-20 are drawn as the list says: 9 and 10 are a horizontal and a vertical stroke as wide as the symbol;
+  11 writes the row number (row 11 shows "11"), 12 and 13 the row's capital and small letter (row 12 "L", row 13
+  "m"); 15 and 16 are triangles pointing left and right; 17 a hexagon with a point up; 18 a five-pointed star; 19 a
+  pentagon with a point up; 20 a shaded sphere (a lighter spot to the upper left). **14 (right arrow) drew nothing.**
+  The legend sample of 11 is "1" and of both 12 and 13 "a".
+- Interiors on a circle, square, triangle, diamond and hexagon: Open is filled white and hides a yellow layer behind it,
+  Hollow is not filled. Dot centre is a small dot; + centre and - / | centre reach the edge; x centre reaches the
+  corners of the symbol's square (beyond a circle or diamond). The halves fill that half of the shape (cut through
+  the centre) in the edge colour and the rest white. `set -cf` (fill colour) changed nothing that could be seen.
+- The .opj curve record keeps the shape number at 0x17 and the interior number at 0x18 (opj-format 10.5).
+
+**Sheaf (T323).** `SymbolShape` has the 19 drawn shapes (`SymbolShape::ORIGIN` maps Origin's numbers; 14 is read as a
+square with a note), `SymbolStyle::interior` one of the 12 `SymbolInterior`s (`None` keeps the older `filled`
+switch: solid, or an unfilled outline, so earlier files draw as before) and `SymbolStyle::fill_color` the colour of
+the open part (`None` white). Plot Details > Symbol lists every shape and interior and has Fill Color. A file
+Origin wrote reads every shape and interior; Sheaf writes them back the same way. The sphere's gradient is drawn as
+two lighter discs (the scene has no gradients); the fill colour other than white is Sheaf's reading of the dialog,
+not measured. The Symbol Type increment still steps through the first 8 shapes; a first plot with a shape beyond
+them keeps it.
 Other: size (pt, default 9, shape square, solid), edge thickness (2), colour automatic = line colour, fill colour (global default), size from column with scaling factor and formula (`s`, `s1` min, `s2` max), user bitmap/SVG symbols (P2).
 
 ### 5.5 Error bars (P0)
@@ -504,6 +580,15 @@ Per entry: `\L(n) %(n)`. `\L(n)` (also `\l`) draws the sample of plot n; `\L(2.1
 | @W, @WS | workbook, worksheet name |
 | @GF | graph filter condition |
 | @V, @WT | cell access (point-by-point legend) |
+**Measured in Origin 2016 (T339, 2026-11-21, `re-workspace/scratch/t338`):** `string s$ = "%(1,@opt)"` on a graph window
+whose plot 1 is column B (long name Volt, units mV, comment cmt; book long name BookLong) and plot 2 column C (no
+labels): no option `cmt` / `C` (comment's first line, else long name, else short name); `@LL` and `@L` Volt / empty;
+`@LU` mV / empty; `@LC` cmt / empty (not the fallback the table above says); `@LS` and `@C` B / C; `@LG` and `@U`
+`Volt (mV)` / C; `@LA` Volt / C; `@LN` `cmt (mV)` / C; `@LM` cmt / C; `@D` Book1_B; `@W` Book1; `@WS` Sheet1; `@WL`
+BookLong; `@LP` empty; `@R` `[Book1]Sheet1!Col("Volt")[1:5]` / `[Book1]Sheet1!Col(C)[1:5]`; `@X`, `@LD` (without a
+number), `@N` `###`. These are the axis-title answers (T281) plus `@LM` and `@R`. Sheaf draws them in legends and
+free labels with `%(n, option)` (`layout::legend_name`); the combined form `%(1,@(...))` is not read.
+
 Combine: `%(1,@(@LL(@LU)))` = long name followed by (units). Other legend kinds: categorical, box-chart components, point-by-point. Legend symbols not tied to a plot: `\L(O Shape:=..., ...)` (P2) [W:legend-substitution-notation].
 
 ### 6.2 Which label is used; translation modes
@@ -517,6 +602,71 @@ Scope: whole page, active layer, specific page, specific layer. Mode: reconstruc
 
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Sheaf's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
+
+**Marker size in plot samples (T58).** Origin 2016 EMF exports kept captions at the
+same coordinates when `\l(n,s:5)` changed a square marker from 35 to 19 logical
+units. With 11, 22 and 33 point Arial legend fonts, the largest absolute sizes
+measured 35, 69 and 103 units. The respective `s:p50` widths were 19, 37 and 57
+units. At 22 points, `p1` and `p15` both gave 13 units, `p150` gave 113, and
+`p1000` gave 749. Line+Symbol samples also resized their markers. Pure line samples
+kept their length. [Origin guide to graph legends](https://docs.originlab.com/origin-help/legend-colorscale/)
+
+Sheaf applies `S:points` or `S:pPercent` to each referenced scatter or line-and-marker
+sample. It accepts positive whole numbers and percentages through 1000. The
+absolute diameter is capped at 0.8 times the base font size. Percentage sizes
+use 0.87 times that font size, with a floor of 18 percent of that basis. These
+ratios approximate the measured Arial glyph sizes. The sample keeps its existing
+layout slot and the saved plot style is unchanged. Dotted layer-and-plot
+references work, and a point number may appear before the size option. Malformed
+or unsupported size values use the sample's ordinary marker size.
+
+**Data-backed point samples (T58, Origin 2016).** With a color-mapped scatter
+plot, `\l(1,2)` took the second row's color. Raising the plot's Begin to row 2
+made bare `\l(1)` use that row, while explicit `\l(1,1)` still used row 1.
+An indexed-size bubble plot used the requested row's diameter, and the
+optional `s:5` overrode it. Text Color Follows Plot took the selected sample
+color after the escape. Origin also resolved hand-edited special points.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf uses the plot's existing color and diameter scales for these samples.
+An omitted point selects the first plotted row. A point number is an absolute,
+one-based row in the source data. A missing color alone uses the plot's base
+marker color, and a sample with an unavailable bubble diameter draws no marker.
+An explicit size option applies after successful point resolution. Origin's
+hand-edited point styles are outside the data-backed model.
+
+**Line sizing in plot samples (T58).** OriginLab illustrates absolute
+`LineWidth:3`, relative `LineWidth:p1000` and `Length:p50` on Line+Symbol
+samples. In the shortened example the marker remains centered on the line.
+Comparing glyph sizes in the published thumbnails suggests the caption shifts
+by about half the change in line length. Origin 2016 EMF probes kept the default
+sample size for the tested width and length percentages and whole-number
+widths. The decimal `LineWidth:2.5` drew only its caption in that version.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf applies the documented controls to visible line segments in plot samples.
+Width is in points or a percentage of the referenced plot's stroke width.
+Length is a percentage of the standard sample length. The parser accepts
+positive values through 1000 points or 1000 percent and falls back to ordinary
+dimensions for invalid values. The caption advances by half the change for a
+shortened sample and by the full change for a longer one. The frame and tab
+layout use this advance. Marker size is independent and the saved plot keeps
+its own line style. Filled boxes use their standard sample geometry.
+
+**Component selection in Line+Symbol samples (T58).** Current OriginLab
+examples show `style:s` for a centered marker, `style:l` for the full line,
+and `style:sls` for two markers joined by a line. Origin 2016 export attempts
+produced no usable comparison for these options.
+[OriginLab legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Sheaf uses these options on Line+Symbol plots with a visible line sample.
+Style values are case-insensitive. Unrecognized values use the ordinary
+line and centered marker. The style alone preserves the caption and frame
+layout. The end markers use the same source point and marker size, inset from
+the sample ends by half the marker diameter up to a quarter of the sample
+length. Line width and length apply to samples that show a line.
+Text Color Follows Plot uses the stroke color for the line-only sample and
+the sample marker color for a rendered marker.
 
 ---
 
@@ -533,7 +683,7 @@ Frame tab (none, line, shadow...), position by anchor corner, size, arrange vert
 | `\=(sub,sup)` | sub and superscript together (`\v(,)` for literal comma) |
 | `\g(text)` | Greek letters (`\g(a)` alpha, `\g(m)` mu) |
 | `\f:Name(text)` | font by name |
-| `\cN(text)` | colour by palette position N (base U12) |
+| `\cN(text)` | indexed or RGB-tagged colour (7.2-7.3) |
 | `\pN(text)` | size as percent of current (200 doubles) |
 | `\xHHHH(...)` | Unicode by hex code, e.g. `\x(03b8)` |
 | `\(code)` | character by ASCII code |
@@ -544,12 +694,796 @@ Frame tab (none, line, shadow...), position by anchor corner, size, arrange vert
 | `\q(text)`, `\_(text\)`, `\[text\]` | LaTeX equation (P2) |
 | `\L(n)` | legend symbol |
 | `\sep:nn` | extra line gap, % of font height |
-| `\sc(...)` | one conditional space |
+| `\sc` or `\sc(...)` | one conditional horizontal space between visible spans |
 | `\ww(text)` | literal wrapped text in legends |
 | `%(...)` | substitution |
 Unsupported codes and a bare backslash are dropped silently. Literal backslash: `\\`. Examples: `i / \g(m)A`, `cm\+(-1)`, `H\-(2)O`.
 
+### 7.1 Sheaf underline and strikethrough rendering (T58 graph text)
+
+The first `T58-graph-text-formatting.md` rendering slice (2026-11-15,
+`codex/text-decorations`) draws `\u(text)` and `\s(text)` using shared scene paths. The
+[Origin escape reference](https://docs.originlab.com/origin-help/escape-sequences/) defines
+these two operations. Nested decorations inherit bold/italic, size and baseline shifts and
+end with their own closing parenthesis. In `\u(a\+(2)b)`, the raised, smaller `2` has its own
+raised, thinner underline. Titles, free labels, legends and tick-label prefixes/suffixes use
+the same placement function. A single decorated run retains the renderer's original anchor.
+
+OriginPro 2016 controls are local in `scratch/text-decorations/origin-verified.lines.txt` and
+`origin-facts.json`. A successful 3200 x 2449 PNG export shows six 32 pt Arial cases: plain,
+underline, strike, both, a decorated superscript, and 90-degree text. The `ABCdef` underline
+covers 456 pixels and is 10 pixels thick; the strike covers 456 pixels and is 7 pixels thick.
+The rotated underline is vertical and 10 pixels thick. Nested script underlines move with
+their glyphs. Initial invalid/timeout export attempts and the unavailable SVG export are
+excluded from these observations. The successful export uses a fresh synthetic data graph.
+
+System-font layout reads each resolved face's OpenType `post` underline and `OS/2` strikeout
+metrics, cached by face (including bold/italic). Their positions describe the stroke's top;
+the scene converts to a stroke centre and a downward Y axis, then scales and rotates with
+the run ([post](https://learn.microsoft.com/en-us/typography/opentype/spec/post),
+[OS/2](https://learn.microsoft.com/en-us/typography/opentype/otspec190/os2)). On this machine,
+Arial has 2048 units/em: underline top -217, thickness 150; strikeout top 530, thickness 102.
+These thicknesses agree with the observed raster widths after rounding. Pixel differences
+from native font rasterization, baseline rounding and fallback fonts remain.
+
+For a missing font table or a fixed-metric measurer, Sheaf uses fallback em values:
+underline centre 0.14 below baseline/thickness 0.07; strikeout centre 0.23 above/thickness 0.05.
+These rounded fallback values are Sheaf choices. Existing text measurers can retain their
+width-only implementation through default metric methods. Every backend draws the same
+decoration paths: screen/PNG/PDF through SVG, and direct EPS/EMF. Tests cover nesting limits,
+anchors, rotation, script scaling, font style/colour, title/legend/label/tick placement and
+export. The SVG golden includes text; the PNG golden isolates stroke geometry so font
+installation differences do not change it. This slice adds no model fields. Per-run font
+switching, combined scripts, editor/toolbar formatting and whole-object underline
+remain open in the graph-text brief.
+
+### 7.2 Indexed text colours (T58 graph text)
+
+`codex/text-run-colors` (2026-11-15) adds `\cN(text)` for the original indexed colour list.
+For example, `\c2(red \c4(blue) red)` restores red after the nested blue span. A closing
+parenthesis restores the surrounding span or label font colour. Explicit indexed colours
+are opaque; uncoloured text retains the label's colour/opacity. Bold, italic, Greek, size and
+script styles compose with colour; underlines and strikeout strokes take their run's colour.
+Single-run glyph anchors and rotations are retained.
+
+The [original Origin list](https://docs.originlab.com/labtalk/ref/list-of-colors/) has 24 entries,
+starting black, red, bright green, blue, cyan and magenta. Index 9 is navy (0,0,128), 14 is royal
+(0,0,160), 18 is white and 24 is dark gray (64,64,64). This is independent of a graph's plot
+colour cycle. OriginPro 2016 measurements in `scratch/text-run-colors/` use 33 palette controls
+and 12 separate boundary controls (`palette-vector.lines.txt`, `boundaries.lines.txt`). Exact
+EMF text-colour records confirm every RGB triplet, including white. Native label reference
+points establish their order; the exporter draws labels in reverse creation order. The PNG
+capture is useful for appearance, but its current quantization changes channel values and is
+excluded from exact RGB fixtures.
+
+For positive untagged numeric indices, Origin uses the low byte as a one-based palette
+position; byte values outside 1-24 give black. Independent vector controls confirm 258 red,
+280 dark gray, 9999 orange, and black for 25, 99, 255, 256, 257, 281, 512, 1000 and 65535.
+Leading zeros work (`\c0002` is red). Sheaf accepts at most ten decimal digits, checks u32
+overflow. Untagged values through 0x01000000 use the palette lookup; the boundary itself
+is black. RGB-tagged values follow 7.3; other special-colour encodings and signed codes
+remain literal text pending separate support.
+
+Zero retains Sheaf's previous neutral style and preserves its enclosed text. Origin's `\c0`
+and `\c00` controls instead displayed only a literal `\c` fragment; that invalid-index
+behaviour is excluded from the supported subset. Literal `\v(...)`, malformed escapes and
+nesting limits retain their existing rules. No global palette/settings or persistent model
+fields are added. The `text_color_tests` cover the native palette and boundary fixtures,
+restoration, inherited opacity, style/script combinations, anchors, rotation, decoration
+colours, overflow/literal cases, SVG/PNG goldens and EPS/EMF/PDF output. The PNG golden isolates
+decoration strokes from installed glyph fonts and checks every RGB value directly.
+
+
+### 7.3 RGB text colours (T58 graph text)
+
+`codex/text-run-rgb` (2026-11-15) extends `\cN(text)` to RGB codes without adding
+model fields or changing global palettes. The [Color function reference](https://docs.originlab.com/labtalk/ref/color-func/)
+distinguishes internal colour codes from plain RGB decimals. OriginPro 2016 scalar controls
+confirm `Color(r,g,b) = 0x01000000 + r + 256*g + 65536*b`. Text escapes use a **one-based**
+colour code: add one to that return value to reproduce exactly the requested RGB. Using the
+return value verbatim instead subtracts one from the entire 24-bit colour, including borrows
+between channels; it does not merely clamp the red channel.
+
+The independent native captures in `scratch/text-run-rgb/` (`rgb.lines.txt` and
+`rgb-boundaries.lines.txt`, their scalar outputs and EMF exports) establish these cases:
+
+| Escape N | EMF text RGB |
+|---|---|
+| 16777216 | (0,0,0), palette/tag boundary |
+| 16777471 | (254,0,0) |
+| 16842496 | (255,254,0) |
+| 33488896 | (255,255,254) |
+| 33554431 | (254,255,255) |
+| 25249549 | (12,71,129) |
+| 22426642 | (17,52,86) |
+| 22352368 | (239,17,85) |
+| 16974337 | (0,2,3) |
+| 18890880 | (127,64,32) |
+| 16777217 / 16777218 | (0,0,0) / (1,0,0) |
+| 16842497 / 33488897 | (0,255,0) / (0,0,255) |
+| 33554432 | (255,255,255) |
+| 25249550 / 22426643 / 22352369 | (13,71,129) / (18,52,86) / (240,17,85) |
+
+Thus the supported RGB range is 0x01000001 through 0x02000000 inclusive: subtract one,
+then decode the low three bytes as R, G and B. The preceding 0x01000000 control is black;
+0x02000001 produced black natively but belongs to another tag and stays literal in Sheaf.
+Signed Auto/None and other special tags remain unsupported. Existing decimal-digit/overflow,
+literal-wrapper and nesting limits apply. Native reference coordinates identify each control;
+EMF creation order is reversed and PNG quantization is excluded from these numeric fixtures.
+
+The native `\c25249549(a\c2(b)c)d` control returns to (12,71,129) after red `b`, and to
+the label's (200,100,20) for `d`. Sheaf uses the same existing run-colour path for glyphs,
+underline and strikeout, including nested font/script styles and rotated text. Explicit RGB
+is opaque, while text outside the span retains its parent's alpha. Seven focused regressions
+cover the measured values, boundaries, nesting, glyph placement and EPS/EMF/PDF/SVG output;
+new SVG and font-independent stroke PNG goldens also check the channel values directly.
+
+### 7.4 Whole-object Format toolbar (T58 slice 3)
+
+The shared Format bar now targets a selected free label, legend, X title or Y title in the
+active graph, including automatically generated titles. Font family lists installed families;
+size, Bold, Italic, Increase/Decrease Font Size and Font Color change the existing object's
+`Font`. Text, escapes, worksheet values and other objects are preserved. One action is one
+Undo step. Undo/Redo and `.sheaf` / `.opj` with its companion retain all five font fields.
+The same scene carries the chosen face, style and colour into the screen and exports.
+
+OriginPro 2016 whole-object controls (2026-11-15, local `scratch/t58-format-toolbar/`): a
+single-selected legend shows 22 pt and `Default: Arial`. Selecting Times New Roman changes its
+font index to 325 on this installation; clicking the red swatch changes its colour index to 2.
+Neither operation rewrites `legend.text$`. Entering 18 in the size box changes `legend.fsize`
+to 18. Increase/decrease from 10 gives 12/8; from 14, 17/12; from 18, 22/15; from 30, 36/25.
+From 22, Increase gives 26 and Decrease returns 26 to 22. Sheaf uses `round(size * 1.2)` and
+`round(size / 1.2)`, matching these controls. Screenshots with selection handles and property
+reads establish the target; stale export snapshots and attempts obscured by tooltips or missing
+the smaller legend are excluded. The final refreshed Original-theme EMF contains Times New Roman.
+
+The tested native single-selected legend did **not** change style on Bold/Italic clicks;
+its text stayed unchanged. Sheaf deliberately exposes whole-object Bold/Italic through its
+existing font flags to meet this brief's whole-object goal. Their native whole-object parity
+is **unestablished**; this is not evidence of Origin's internal style storage. The current
+[Format toolbar reference](https://docs.originlab.com/origin-help/format-toolbar/) documents
+font controls on graph annotations; it does not settle that 2016 selection-state difference.
+
+Sheaf choices: the size box accepts finite 1 to 1000 pt values and commits on Enter; Escape or
+leaving the box cancels the draft. Font Color keeps eight named basic RGB colours (black, red,
+green, blue, cyan, magenta, yellow, white) and adds the other 16 through More Classic colors,
+completing the 24 Classic entries measured in 7.2. Origin's Auto, other system/custom lists and
+palette management remain open. Family selection is restricted to installed families; fallback rendering
+retains its existing behaviour. Text-window selection controls and the T59 worksheet adapter
+are separate slices.
+
+Classic graph-font palette follow-up (2026-11-16): all 24 swatch-centre RGB triples from the
+accepted selected-legend Font Color screenshot (`scratch/t58-format-toolbar/whole-object/`)
+match the independent worksheet palette measurements and the 7.2 EMF controls. Dark Yellow is
+128/128/0, Olive 0/128/0 and Royal 0/0/160; the original Green remains 0/255/0. The fresh pilot
+refused an existing foreign Origin instance before COM creation; no new native colour-change
+result is claimed. The accepted earlier red-swatch mutation and palette pixels remain the
+reference. The compact named submenu is Sheaf layout, rather than Origin’s swatch layout.
+It shares the existing worksheet-font presets while keeping worksheet Custom... and graph
+object Fill/Line palettes separate. Both menu levels close after a choice. All four text targets,
+rendered RGB, unchanged raw markup/styles, no-op/stale requests, one-step Undo and project/companion
+roundtrips are covered by graph-toolbar regressions; explicit inline colour escapes retain their
+existing precedence over the base font. No renderer, model or persistence fields change.
+
+Custom graph-font RGB follow-up (2026-11-16): Font Color > Custom RGB... adds three opaque
+RGB channel fields, a colour preview, Apply font color and Cancel font color. The current base
+font colour seeds the fields each time the root menu opens. Only whole numbers from 0 to 255
+are accepted; invalid text disables Apply and Enter. A valid Enter or Apply uses the existing
+captured font request and closes both menu levels. Cancel or dismissal changes no document
+state. Unchanged acceptance adds no history; stale target/revision/generation requests retain
+the existing rejection rules. Worksheet custom colours keep their separate dialog; graph
+object Fill/Line and inline text-editor palettes retain their controls. Explicit inline colour
+escapes still override the base font. No model, renderer, request type or IO code changes.
+
+Origin's [Color function](https://docs.originlab.com/labtalk/ref/color-func/) documents RGB
+components from 0 to 255, and the Format toolbar reference above covers selected graph text.
+A fresh private Origin 2016 control (`scratch/t58-graph-font-rgb/native-clean/`) sets both
+`legend.color` and a named label's colour through `color(r,g,b)`: 17/131/213 reads 30769937,
+black reads 16777216, and white reads 33554431. The legend's raw substitution text and 22 pt
+size stay unchanged; the label's raw text also stays unchanged. Its setup flag text was literal,
+so no positioning/layout claim is inferred. The inspected RGB screenshot contains 2,198 exact
+17/131/213 pixels in the measured text region. Every clean LabTalk step was checked; the first
+pilot used a malformed wait delimiter and is excluded. Both owned instances/helpers closed.
+These property/pixel controls establish RGB application, not the native custom-picker geometry;
+the compact numeric submenu is Sheaf UI. Other colour lists, Auto and palette storage remain open.
+
+`text_format::{Snapshot, Target, Change, Request}` separates widget changes from target application.
+T59 can add its cell target behind the same toolbar. Requests capture graph/layer/object plus
+document generation and revision. Dispatch rechecks active selection and dialog/cell editing state;
+invalid, unchanged or stale requests add no history. Open family/colour lists retain their original
+target rather than following a later selection. No model or file-format fields were added.
+
+Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
+request/staleness rules, own `Action::FormatObject`). Origin's online
+[Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] describes the first
+four as acting on selected characters and does not document whole-object behaviour. Fill and
+line/border colour are described on Origin's
+[Style toolbar](https://docs.originlab.com/origin-help/style-toolbar) as setting the fill or line
+colour of the selected object; Sheaf shows them in the Format row (gui-look.md, Format and Style toolbar description). Sheaf whole-text choices,
+**unmeasured** in Origin 2016: the four text buttons wrap the whole
+text in one `\u(`, `\+(`, `\-(` or `\g(` group, or remove that group when the text is exactly one
+such group (nesting counted as the parser does; `\u(a)b` is wrapped, not unwrapped; a group may
+span lines, so multi-line text is one group) and show pressed when wrapped; they apply to free
+labels and to X/Y titles with their own non-empty text, not to the legend or automatic titles.
+Fill Color (palette: None plus the 24 Classic colours) sets a rectangle's or circle's fill and a
+visible legend's background; Line Color sets a drawn object's or straight line's colour. Both are
+disabled with a hover reason elsewhere (the legend frame has no colour field). The selection
+survives; undo labels are "Format graph text" and "Format graph object". No model fields added.
+
+Classic object-colour follow-up (2026-11-16): a fresh private Origin 2016 graph contained a
+named rectangle and a named straight line. For each index 1 through 24, the rectangle's
+`fillColor` and `color` and the line's `color` were set to that index. All commands succeeded;
+all three getters returned the assigned index. Each independently exported EMF contains at
+least two matching pen and two matching solid-brush records with the RGB triples in 7.2,
+including Royal 0/0/160, Wine 128/0/0 and Dark Gray 64/64/64. The Royal export was inspected.
+The isolated `Origin.Application` instance and watchdog closed; pre-existing process identities
+were identical before/after. Evidence: ignored `scratch/t58-object-classic-colors` (24 EMFs,
+checked script/log, native-proof.json and native-royal.png). The public properties and creation
+syntax are documented in [Graphic Objects](https://docs.originlab.com/labtalk/ref/graphic-objs/)
+and [Draw](https://docs.originlab.com/labtalk/ref/draw-cmd/).
+
+Sheaf retains the eight basic choices in the root Fill/Line menu and puts the other 16 in
+More Classic colors. This grouping, the visible-legend background mapping and the supported
+target restrictions remain Sheaf UI choices; no native toolbar geometry or legend-background
+measurement is claimed. Extra choices use the original captured target/revision/generation,
+close both menus, preserve the selection, and have the same one-step Undo and unchanged/stale
+no-op rules. The public eight-colour palette constant and font/worksheet controls are unchanged.
+Auto, other lists and palette storage remain open.
+
+Custom object RGB follow-up (2026-11-16): five fresh private Origin 2016 controls set a named
+rectangle's fill/outline and a named straight line's colour with `color(r,g,b)`: 17/131/213,
+0/0/0, 255/255/255, 0/255/128 and 1/2/3. All commands and exports succeeded; all three getters
+retained the assigned internal RGB code. Every EMF has at least two exact matching pens and
+solid brushes. The asymmetric RGB export was inspected. The private `Origin.Application`
+instance and watchdog closed, with pre-existing process identities unchanged. Evidence:
+ignored `scratch/t58-object-rgb` (checked script/log, five EMFs, native-proof.json, native-rgb.png).
+These are property/value/rendering measurements, not a native picker-layout or legend-background
+measurement. The [Color function](https://docs.originlab.com/labtalk/ref/color-func/) documents
+RGB assignment; the existing target mapping above remains Sheaf policy.
+
+Fill Color and Line Color > Custom RGB... provide three integer fields (0 to 255), a preview
+and Apply/Cancel; valid unmodified Enter accepts from a channel field. Invalid, dismissed,
+unchanged and stale choices add no history. Reopening seeds the captured object's current
+property, independently for fill/line and each new target. An absent fill seeds white as a
+draft; opening or cancelling preserves None, while accepting white explicitly adds a fill.
+That seed and the compact numeric submenu are Sheaf choices. Presets retain all 24 Classic
+colours and Fill retains None; presets replace an unapplied RGB draft. Accepted colours use
+the same selection, history and native/companion save paths. Font/worksheet pickers, models,
+renderer/backends and the public basic-palette contract are unchanged.
+
+
 ---
+
+### 7.5 Text label selection editor (T58)
+
+Origin's [Text Object Properties, Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/)
+documents selection/caret formatting buttons above a raw text box and a formatted preview below.
+The buttons insert commands around selected text or insert an empty command group at the caret.
+This is a documentation reference, not a fresh measurement of Origin's dialog geometry.
+
+Sheaf's free-label Text window now offers Normal, bold, italic, underline, strikethrough,
+superscript, subscript and Greek. A button keeps the raw characters outside the selected range
+and returns focus to the selected body. With no selection, typing enters the empty group.
+Selecting `-2` in `cm-2` and choosing superscript produces `cm\+(-2)`; Unicode cursor offsets
+are characters, not UTF-8 bytes. Applying the same format to its complete selected body removes
+that wrapper. Normal removes complete inline formatting wrappers from the selection and its
+immediate surrounding wrappers, preserving literal `\v(...)`, substitution and Unicode escapes.
+These toggle/Normal details are Sheaf choices, not measured Origin rules. The existing whole-label
+Bold/Italic checkboxes still change the base font; Normal affects inline markup only.
+
+The preview uses the public graph export renderer with an isolated one-label graph. It therefore
+shares the published parser, glyphs, script layout, colours, decorations and rotation with exports.
+Its cache changes with text, font, rotation or display scale. It fits large text into a bounded
+preview and reports text over 8,192 characters or excessive dimensions without truncating the
+stored text. Size and base styles also update the preview. Buttons and preview do not mutate the
+project: OK/Apply performs the existing single history operation; Cancel discards the draft.
+A new draft containing only empty formatting groups adds no invisible label.
+
+The button labels, compact layout and Ctrl+B/I/U/G and Ctrl+= / Ctrl+Shift+= bindings are
+Sheaf choices based on the published command forms and existing shortcut map; their behaviour
+inside Origin's properties dialog has not been measured. Inline colour selection is covered
+in 7.8/7.9, family selection below, title/legend reuse in 7.7, and paired-script insertion
+in 7.10. The shared Format bar remains a separate target-dispatch implementation.
+No renderer/model/persistence changes are introduced by this editor slice.
+
+### 7.6 Inline font families (T58 graph text)
+
+`codex/text-run-fonts` (2026-11-15) carries a requested family through each markup run.
+For full font names, `\f:Times New Roman(a\f:Courier New(b)c)d` sets `a` and `c` in
+Times New Roman, `b` in Courier New, and restores the label's own font for `d`. The
+[escape reference](https://docs.originlab.com/origin-help/escape-sequences/) documents the
+family switch. Runs with the same family and other style coalesce; differing families
+remain separate even when their weight, size and colour agree.
+
+OriginPro 2016 controls in `scratch/text-run-fonts/` use `fonts.lines.txt` (eleven cases)
+and `font-names.lines.txt` (eight edge/name cases). Exact selected-font records in EMF,
+associated with text reference coordinates, confirm full Arial, Times New Roman and
+Courier New names, the four nested `a/b/c/d` families above, and a Times span containing
+bold (weight 700), italic and underlined text. At 24 pt these selected faces have height
+-100 in the captured EMF coordinate system. Parent text is confirmed Arial by its selected
+face; the second probe's quoted `label -f` request did not change it, so no Courier-parent
+behaviour is inferred from that request.
+
+The native Symbol controls use the Symbol face and private character U+F06D for `m`.
+Sheaf keeps its established Unicode Greek mapping: `\f:Symbol(m\f:Arial(x)m)y` produces
+mu, Latin x, mu, Latin y, with the requested Symbol/Arial/Symbol/parent families. Switching
+to a non-Symbol family ends Greek mapping inside that span. Unicode or literal wrappers
+continue to suppress Greek remapping. Actual glyph coverage and fallback on a machine can
+differ from Origin's Symbol encoding; this does not add a new Symbol character map.
+
+The same effective family is used for widths, placed glyphs and font-table decoration
+metrics. Mixed-family anchors and rotation therefore use the sum of the measured run
+widths. A single unshifted run retains the existing native text anchor. Bold, italic,
+script size/baseline and colour compose with family changes. Titles, legends, labels and
+tick strings share this placement path. No model, file-format, global font setting or
+backend implementation changes are needed; existing font fallback and export warnings
+still apply. EPS maps the three standard families to Helvetica, Times-Roman and Courier;
+SVG/EMF retain their requested family and PNG/PDF use the existing SVG font resolution.
+
+This slice supports full, nonempty names with no edge whitespace, up to the existing
+64-character bound. An empty name keeps the complete `\f:(...)` text literal, matching the
+accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names retain Sheaf's
+previous neutral-family behaviour and enclosed text. A whitespace Times name and missing or
+abbreviated names selected Arial in the native controls; those whitespace, short-name and
+alias/default-name behaviours are not claimed as matching Origin. Missing fonts retain the
+existing platform-dependent fallback. Nesting limits and other malformed/literal text rules
+remain unchanged.
+
+The empty-name correction uses the already accepted `font-names.emf`, its all-successful
+command log and synthetic `font-names.lines.txt`: N6 contains one Arial run with the seven
+literal characters `\f:(MM)`, reference (1694, 1047), font height -100 and advance 317.
+The two-character `MM` controls advance 166 in the same export. The earlier quoted parent-font
+request did not select Courier New, so no Courier-parent inference is made. Three regressions
+retain the full literal text, surrounding family/underline state and measured advance, and
+compare SVG, EPS, EMF and raster output with an explicit literal span. Valid full-name escapes
+and existing goldens are unchanged.
+
+A fresh 21-control Origin 2016 probe (2026-11-16) sets the parent with
+`Probe.font=font(Courier New)` and verifies the selected Courier New EMF face. All commands
+and exports succeeded in a separate hidden COM server; its exact process identity was closed
+and the pre-existing server's identity stayed unchanged. `A\f:(B)C` is one complete Courier
+New run (advance 480); inside Times New Roman the text `B\f:(C)D` remains in Times, with the
+outer Courier restored afterward. Full Times New Roman, Courier New and Symbol controls
+confirm the family switches. Default/default/Default: Arial, e/a/g/s, Swiss, Times, Helvetica,
+an unknown name and an edge-whitespace Times name select Arial in this configuration; these
+results do not distinguish special aliases from ordinary missing-name fallback. Roman and
+Courier select those named faces. No short-name substitution or platform font lookup policy
+is changed. Raw exports, selected-font records and identity checks are hashed in ignored
+`t58-font-aliases/native-proof.json`.
+
+Modern special defaults require separate version and configuration evidence: Origin's
+[2022b release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2022b2ORG-23928)
+introduces the special-default-font controls and mixed-font `\f:e` / `\f:a` examples; the
+[current dialog reference](https://docs.originlab.com/origin-help/special_default_fonts/)
+links those names to configurable categories. These references do not establish their
+behaviour in Origin 2016. This correction adds no short-name aliases or global font settings.
+
+**Installed-family abbreviations (T58).** The current Origin escape reference documents
+abbreviating a name when it identifies a single font family. Sheaf compares inline names with
+installed family names without regard to case. An exact family name takes priority. A prefix of
+at least two characters expands only when it has one match. Ambiguous and missing names go
+through the existing font fallback. One-letter special defaults and names beginning `Default:`
+remain outside this rule. Matching uses the font database available at render time, so a prefix
+can be ambiguous on another machine. The full name reaches widths, glyphs, decorations and
+vector output through the existing text layout. A prefix that resolves to Symbol follows the
+same Greek mapping as the full name. Saved markup keeps the original spelling. This follows
+the documented abbreviation rule with Sheaf's matching policy. Origin 2016 abbreviation
+parity and the configurable 2022b defaults remain unverified.
+
+Eight font regressions cover native family/style restoration, same-family coalescing,
+family-sensitive widths and decoration geometry, rotation, Greek/literal/Unicode behaviour,
+name bounds, an empty font database and EPS/EMF/PDF/SVG output. New SVG and stroke-only PNG
+goldens use deliberately different deterministic test-family metrics; those synthetic
+metrics are not Origin measurements or installed-font rasterization fixtures.
+
+**Inline family picker (2026-11-16, `codex/t58-inline-font-family`).** The shared label/title/
+legend editor adds Text font, with a case-insensitive search of installed family names. Names
+must fit the existing full-name grammar: nonempty, no edge whitespace, at most 64 characters,
+no control characters, parentheses or backslashes. It uses the existing font database; no new
+font loading, fallback, parser, model or export behaviour is added. The accepted Origin EMF
+controls above establish the full-name escapes and Symbol mapping; this picker layout and its
+selection/replacement policy are Sheaf choices, without a new Origin GUI-selection measurement.
+
+A choice writes `\f:Family(...)` around the selected raw text, or inserts an empty group at the
+caret, restores the selected body and returns keyboard focus to the text box. Inside the chosen
+range, existing family wrappers are replaced; other styles, colours, scripts and literal blocks
+remain intact. Repeating the same family on its selected group is idempotent. A neutral style
+probe reuses the editor's raw-fragment validation before family replacement; the actual family
+change retains the renderer's documented start/end of Symbol Greek mapping. Invalid names and
+unsafe fragments add no markup. The object's base font stays unchanged.
+
+Search/dismissal alone keeps automatic text automatic and adds no history. A changed family
+remains a draft until Apply/OK; Cancel discards only unapplied edits. Legend samples and line
+boundaries stay outside text-format groups, while name substitutions remain raw. All four text
+targets use the existing preview, rendering, one-step history and project/companion save paths.
+The six UI and four private-helper regressions cover these rules, installed-family output,
+Unicode/script selection, styles/literals, Symbol transitions, stale generation and persistence.
+
+### 7.7 Axis-title and legend text editors (T58)
+
+The existing X/Y axis titles and legend content now use the selection editor from 7.5.
+Format > Axis Titles opens the active layer's X or Y title; each title's context menu has
+Edit Text. A legend's context menu has Edit Text, and Graph > Legend > Edit Legend Text
+also reaches a hidden or off-page legend. A multi-layer graph names the layer in the window.
+These entry points and compact window layout are Sheaf choices, not newly measured Origin UI.
+
+Origin documents axis titles and legends as text objects and shares its Text tab between
+common text and legends: [graph annotations](https://docs.originlab.com/user-guide/customizing-graphs/),
+[Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/) and
+[manual legend control](https://docs.originlab.com/origin-help/legend-manualcontrol/).
+The editor preserves raw column-metadata escapes, legend sample codes and name references.
+Automatic text is retained on unchanged OK, Cancel and base-font-only edits; editing raw text
+chooses custom text. Automatic text restores the existing generated title or legend, and
+Show on graph controls the existing visibility flag. Base font sizes through 1,000 points
+are preserved, matching the published Format toolbar's supported range. Titles/legend have
+no invented label-rotation property. OK or Apply writes one history step when values change;
+Cancel discards only the unapplied draft. A replaced project closes a stale editor.
+
+Generated titles come from a read-only facade over the renderer's existing resolver, including
+histogram, category and transposed-plot rules. Preview uses the actual selected scene object's
+glyphs, decorations and legend samples, with the project's data-name substitutions. A read-only
+cropped-scene facade reuses the existing SVG/raster path and supports negative off-page bounds;
+no glyph, layout or export rules change. Only the selected object is shown on the preview canvas.
+
+A selected literal parenthesis is safely encoded when necessary to preserve the text.
+Whole-legend formatting keeps symbol codes and row boundaries outside text-format groups;
+name substitutions remain raw, so formatting does not freeze their data links. This is a Sheaf
+editing choice using the published renderer, not a measured Origin command-rewrite algorithm.
+The existing screenshot hooks accept `--show text:x`, `text:y` and `text:legend` for the first
+layer of the first graph, alongside the existing `text:N` label hook.
+
+### 7.8 Selected-text colour palette (T58)
+
+The shared label, axis-title and legend editor has Text color beside its formatting buttons.
+Black, Red, Green, Blue, Cyan, Magenta, Yellow and White remain the basic choices (indices
+1-7 and 18). More Classic colors adds the other 16, completing the measured list in 7.2.
+Dark Yellow is index 8 (128,128,0), Olive index 12 (0,128,0), Royal index 14 (0,0,160) and
+White index 18; Green remains bright green. The existing renderer and base font apply.
+
+Origin's [Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/) documents
+font-colour selection, raw text, selection formatting and preview. The basic-eight/extra-sixteen
+menu grouping and rewrite policy are Sheaf choices, not a newly measured Origin dialog layout
+or command algorithm. Numeric Classic colours are measured by the EMF controls in 7.2; both
+worksheet swatch lists independently agree (GUI 3).
+
+A choice colours the selected characters or inserts a colour group at the caret for typing.
+It replaces existing colour groups in that selection while preserving scripts, font/style
+groups, literal blocks and raw substitutions. Repeating a choice is idempotent; Normal removes
+inline colour together with other inline formatting. Legend samples and row boundaries stay
+outside text-format groups, as in 7.7. All 24 choices use their one-based Classic index escapes.
+Both menus close after a choice, restore typing focus to the original selection/caret and seed
+the custom RGB fields in 7.9.
+
+Opening/dismissing the palette keeps automatic text automatic. A changed colour remains a
+draft until Apply/OK, shares the existing Undo step and preview, and preserves the base font.
+Native and Origin-companion saves retain the raw markup. Other native colour lists, palette
+storage, inline family selection and combined-script insertion remain separate work.
+
+### 7.9 Custom RGB text colours (T58 editor)
+
+Text color > Custom RGB... in the shared label/title/legend editor has Red, Green and Blue
+fields, a swatch and Apply color. Each field accepts a whole number from 0 through 255;
+invalid or empty values disable the choice and show the permitted range. The fields start
+from the object's base font colour. A named palette choice also seeds them; subsequent typed
+values stay in the current editor's picker. Alpha is unsupported; the numeric draft
+is transient. Explicit reusable Custom wells use the separate preference pool in7.12.
+
+Editing the fields or dismissing the menus does not change the text draft, automatic-text
+state or project. Apply color closes both menus, formats the original selection (or inserts
+a group at the caret) and restores typing focus to the text. The result is still a draft
+until the Text window's Apply/OK. Other styles, script columns, font-family groups, literal
+blocks and legend name references keep their existing meaning. Repeating the same RGB
+choice on the selection is idempotent; existing history and project round trips apply.
+
+The command reuses the measured opaque RGB text encoding in 7.3:
+`0x01000001 + r + 256*g + 65536*b`, written as a decimal colour escape. This includes Black
+and White at the existing tag boundaries. The renderer/parser and base font are unchanged.
+Origin's [Text tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/) documents
+font-colour selection, formatting and preview; this compact numeric submenu, validation
+policy and explicit draft choice are Sheaf UI choices, not a newly measured Origin layout.
+The 24 named Classic colours from 7.8 remain available. Other editor insertion controls and
+persistent native palette lists remain separate work.
+
+### 7.10 Paired subscript and superscript columns (T58 renderer)
+
+Origin's [escape-sequence reference](https://docs.originlab.com/origin-help/escape-sequences/)
+defines `\=(sub,sup)` and a literal comma via `\v(,)`. On 2026-11-16, Origin 2016 was
+measured with twenty quoted synthetic Arial labels at 24 pt, exported to EMF. Raw commands,
+records and extracted runs are in local `scratch/text-script-pairs/pairs-quoted.*`;
+four additional 12/24/48/72 pt controls are in `pair-sizes.*`. Unquoted commands containing
+`=` were rejected by LabTalk and provide **no paired-script evidence**. The private runner
+held the global reference mutex, refused any existing COM Origin, and closed only its own
+instance; every native run completed before renderer validation.
+
+Measured relative to the baseline and height of the surrounding run:
+
+- Both branches begin immediately after the preceding glyph at the same left edge.
+  The next ordinary glyph advances by the **maximum** of the two branch widths, with no
+  extra gap. For `P\=(1234,5)Q` and `P\=(1,2345)Q`, P advances 67 EMF units, the wider
+  branch 132, and Q begins 199 units after P in both cases. Equal branches advance once.
+- Branches use 60% of the surrounding size. Superscript is raised by 49% and subscript
+  lowered by 35%. At base heights 50, 100, 200 and 300 the upper shifts are -25, -49,
+  -98 and -147; lower shifts +18, +35, +70 and +105 (integer rounding). The renderer
+  retains fractional coordinates. These measurements apply to paired scripts; the
+  existing standalone `\+` / `\-` placement constants are unchanged.
+- The first comma outside balanced parentheses separates branches. `\v(1,2)` stays
+  intact in the lower branch; `\=(1,2,3)` renders lower `1` and upper `2,3`.
+  With no comma, all content is lower text. Either branch may be empty; both empty
+  produce no glyph and consume no width.
+- Each branch inherits its surrounding style and restores it afterwards. Native controls
+  cover bold/italic, red/blue, Symbol Greek, Courier New/Times New Roman and underline/
+  strikeout. The family test has lower width 72 and upper width 60, so Q follows 72.
+- Nested pairs scale again: `P\=(\=(1,2),3)Q` has 36%-size inner scripts, at baseline
+  offsets +56 and +6 against P; the other branch is at -49. Native EMF paints upper
+  before lower; the shared layout does likewise.
+
+The private parsed layout tree retains each paired column for width and placement;
+public `markup::parse` still returns styled runs in logical lower/upper order and
+`plain` returns their text without delimiters. Existing single-run native anchors,
+font fallback, colour and decoration paths remain in use. Nesting is bounded by the
+existing 24-level escape limit; deeper content and malformed unclosed groups keep
+Sheaf's existing tolerant parser convention, which was not measured in Origin.
+SVG glyph/stroke and font-independent stroke PNG goldens, exact scene geometry,
+rotation/anchors, effective-font width, EMF positions, EPS and PDF exercise this path.
+The renderer slice adds no project field or font backend; editor insertion follows below.
+
+**Paired-script editor insertion (2026-11-16, `codex/t58-paired-script-editor`).** Paired
+scripts in the shared label/title/legend editor opens Subscript text and Superscript text fields.
+The selected raw text seeds the lower branch; the upper starts empty. With only a caret, both
+start empty. Insert scripts requires at least one nonempty field and writes the existing
+`\=(sub,sup)` form into the draft. Either individual branch may be empty. Focus returns to the
+raw text box with the caret after the column, so subsequent typing is ordinary text.
+
+Literal top-level commas in either field use the measured `\v(,)` form; commas inside balanced
+markup/literal groups stay intact. Unmatched literal parentheses use the existing Unicode
+escapes. Incomplete formatting groups and unsafe selection fragments cannot be inserted.
+An inline pair cannot span rows or contain legend sample controls: select text within one
+legend entry instead. Normal entry text and raw name references remain editable; symbol and
+row selections stay unchanged. The existing raw-fragment validation and 24-level parser bound
+remain in use. This limited two-field UI, lower-branch seeding and caret policy are Sheaf
+choices; the earlier twenty quoted native controls and four size controls above establish
+rendering syntax, not a new Origin properties-dialog insertion measurement.
+
+Nested styles, colours, families and paired columns use the unchanged renderer. Only the
+selected raw fragment is replaced; base fonts and worksheet values stay intact. Editing these
+fields or dismissing the menu leaves automatic text and history unchanged. Insert changes
+only the editor draft; Apply/OK makes the existing single history step, and Cancel discards
+unapplied changes. Preview and screen/export share the same placement. Six UI and four private
+helper regressions cover shared-column glyph positions, Unicode/focus, commas/literal blocks,
+styles/fonts/nesting, unsafe fragments, automatic text, cancellation, stale generation and
+label saves and title/legend project/companion roundtrips.
+
+### 7.11 Prime escape characters (T58, documented contract)
+
+Origin's [escape reference](https://docs.originlab.com/origin-help/escape-sequences/)
+documents the prime and double-prime forms; [FAQ159](https://docs.originlab.com/quick-help/add-prime-symbol/)
+lists Origin 2015 SR0 as its minimum version. This is a documentation check on
+2026-11-16, not a fresh Native2016 measurement: local COM activation is unavailable.
+
+Sheaf recognizes only the exact closed forms \y(') and \y("), producing Unicode
+U+2032 and U+2033 through the existing glyph path. Surrounding family, weight,
+italic, colour, underline and strikeout apply and restore normally; Greek spans
+do not remap these characters. The escape itself adds no scale or baseline shift.
+Existing superscript and paired-script wrappers still use their published layout
+rules. This Unicode mapping is Sheaf policy; Native full-height glyph geometry,
+combining-prime placement and the configurable @TAPP extra offset are unmeasured,
+and that offset is not implemented.
+
+Literal blocks retain the original notation. Other bodies, whitespace, missing
+closing parentheses, uppercase codes and the 24-level bound retain existing
+unknown/malformed handling. No font aliases, lookup, project fields, editor
+controls or backend implementations change. Modern special-default fonts remain
+deferred under 7.6. Regressions compare styles, placement, rotation, vector/
+raster output and actual legend/title/tick scenes with explicit Unicode controls.
+
+**Overbar escape (T58).** The [Origin escape reference](https://docs.originlab.com/origin-help/escape-sequences/)
+defines `\ab(text)` as a bar above the enclosed text. Sheaf renders one continuous stroke
+over the full span, including changes of font or style and shared script columns. The stroke
+uses the color at the opening escape. Its position clears the highest nominal glyph top or
+nested bar in the span. The gap and thickness are proportional to the span's font size.
+The bar follows the text's rotation and anchor and adds no horizontal advance. Empty spans
+produce no mark. The shared scene carries the same stroke to vector and raster output.
+These placement choices follow Sheaf's layout metrics. Native bar geometry is unmeasured.
+
+The same span layout handles the documented `\ad(text)` dot and `\at(text)` tilde.
+The dot is filled, and the tilde uses a short wave that fits the enclosed span. Both are
+centered over the measured text and inherit the color and font size at the opening escape.
+They stack with other accents, add no advance and rotate with the text. The wave dimensions
+and dot size are Sheaf choices based on the surrounding font size. Native geometry remains
+unmeasured.
+
+**Legend line separators (T58).** The [Origin 2022b release note](https://www.originlab.com/releasenotes/detail.aspx?id=2022b3ORG-24940)
+introduces `\sep:nn` for irregular line spacing. The [escape reference](https://docs.originlab.com/origin-help/escape-sequences/)
+shows it on its own line between legend entries and defines the added gap as a percentage
+of font height. Standard Sheaf graph legends accept a standalone `\sep:nn` line with an
+unsigned 32-bit decimal integer. It adds that percentage of the legend's base font size
+before the next row. The separator does not occupy a row or draw ink. Consecutive separators
+add together within one column. Separators at the start or end of a column have no effect.
+The legend frame covers the tallest column including its added gaps. These rules use Sheaf
+layout metrics. Native multi-column geometry is unmeasured.
+
+**Free graph-label line separators (T58).** The
+[Origin text properties documentation](https://docs.originlab.com/origin-help/textob-prop-text-tab/)
+describes the same escape for multiline text objects. Sheaf free labels lay out CRLF, LF and CR as
+line breaks, with the first row attached at the existing anchor. An ordinary row advances by
+1.3 times the base font size. A standalone top-level `\sep:nn` adds that percentage of the base
+size before the next row. Gaps add together and only affect spacing between rows. Styles can
+span line breaks, and each row rotates with the label. Literal spans and malformed separators
+render as text. Picking and exports use the same scene rows. The line advance and exact placement
+are Sheaf's layout choices. Axis titles, table cells and inline separator placement are outside this slice.
+
+**Protected substitution text (T58).** The Origin escape table shows `\h(...)` displaying
+legend notation literally. Sheaf draws the contents of `\h(...)` as literal text with the
+surrounding font, color and decorations. In a legend, both `\h(...)` and `\v(...)` protect
+plot symbol and name references within the block. Parentheses balance within a row,
+and an unclosed block protects the remainder of that row. References outside a block
+expand through the ordinary legend rules. Literal handling for the entire body is Sheaf's
+reading of the documented example. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+**Conditional spaces (T58).** Current Origin documentation lists bare `\sc` for legend
+substitutions and `\sc(text)` in the text escape table. Both forms rendered literally
+in our Origin 2016 Arial label EMFs. A legend with the documented metadata pattern
+also retained the escapes in the 2016 EMF. [Legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/), [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+Sheaf accepts both forms in the shared graph text parser. The parenthesized form lays
+out its contents using the surrounding style. Once substitutions are resolved, consecutive
+conditional spaces contribute at most one ordinary space between nonblank spans on the
+same line. The space uses the first escape's style. Adjacent authored whitespace already
+separates the spans and retains its original width. Leading and trailing conditional
+spaces disappear. Literal and protected spans keep the escape characters. For example,
+`\b(%(1,@LL)\sc%(1,@LC)\sc(%(1,@LU)))` draws the bold long name and units with one
+space when Comments are empty. The legend frame is sized from the resulting runs.
+
+**Literal legend captions (T58).** The current escape table shows `\ww(text)`
+wrapping a literal caption inside the legend's allocated text box. Our Origin 2016
+EMFs drew `ww(...)` on one line. LabTalk box-width writes of 20 and 35 were rejected,
+and the caption text and measured legend dimensions matched the width-zero control.
+[Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/), [graph legend help](https://docs.originlab.com/origin-help/legend-colorscale/)
+
+Sheaf supports a balanced, top-level `\ww(text)` on a legend entry. Wrapped text
+uses the legend font, keeps its contents literal and breaks at whitespace. A word
+wider than its allocation stays whole. The layer frame supplies the total width
+budget, divided among the legend's columns after padding and column gaps. Each
+entry reserves its sample and ordinary text widths before dividing the remaining
+space among its wrapped captions. Continuation lines align with the start of the
+caption and add height within the same entry's column. The sample is drawn once on
+the first line. The frame encloses the actual measured widths and heights. This is
+Sheaf's frame-based allocation rule.
+
+**Legend line-break tokens (T58).** Assigning `legend.text$` in Origin 2016 expanded
+`%(CRLF)`, `%(CR)` and `%(LF)` into line breaks. Lowercase, mixed case and spaces
+around the keyword worked. In the 22-point Arial EMFs the first and third rows with
+samples started at X 2581, and the unsampled second row started at the column left,
+X 2379. The 2019 release separately added the token to Custom Legend Translation,
+where the help example aligns the continuation with the sampled row's text.
+[LabTalk string substitution](https://docs.originlab.com/labtalk/guide/string-substitution/), [Origin 2019 release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=20193ORG-18328), [legend FAQ](https://docs.originlab.com/quick-help/customize-legend/)
+
+Sheaf expands the three tokens in authored legend text before resolving plot
+samples and metadata. Case and whitespace inside the token follow the measured
+script rules. Each new line follows the ordinary legend row layout, including
+column assignment and the omission of the final empty row. Protected `\h(...)`,
+literal `\v(...)` and wrapped `\ww(...)` spans keep the token text. Values read
+from worksheet metadata are resolved after this pass. The raw authored legend
+continues to be saved with its tokens.
+
+**Legend tab stops (T58).** Assigning `legend.text$` in Origin 2016 expanded
+`%(TAB)` into horizontal tabs. The 11, 22 and 33 point Arial EMFs placed consecutive
+stops 160, 320 and 480 logical units apart respectively. At 22 points a 300-unit
+prefix advanced to 320, a 320-unit prefix advanced to 640, and a 900-unit prefix
+advanced to 960. The measured stops were relative to the start of each row, with
+the legend sample and styled glyph widths counted before advancing. A trailing
+tab widened the frame. Bold, italic and an inline Courier New span retained their
+styles across the tab. [LabTalk string substitution](https://docs.originlab.com/labtalk/guide/string-substitution/)
+
+Sheaf treats an authored tab and case-insensitive `%(TAB)` alike. Stops are spaced at
+3.5 times the legend base font size, the normalized approximation of the Arial
+measurements. Each tab advances to the next strictly greater stop. The same
+advances size the frame and position the text and samples. Protected and wrapped
+spans keep the token text, and worksheet metadata is resolved after keyword
+expansion. Ordinary inline style spans continue across a tab. When a row also contains
+wrapped captions, the width budget reserves
+one interval per tab before placing the captions and resolving the actual stops.
+
+**Legend Text Color Follows Plot (T58).** Origin 2016 changed a fixed magenta legend
+to red, green and blue captions matching the line samples when `legend -tt` set its
+color to `-9`. Each new row started in the first plot's color, including text-only
+rows. After each `\l(n)` sample, the caption used that plot's color across tabs
+and metadata substitutions. The `%(n)` name reference itself supplied no color, and
+an explicit `\c6(...)` still drew magenta. Recoloring an ungrouped line from black
+to cyan changed its caption without another legend command.
+[Origin FAQ 726](https://docs.originlab.com/quick-help/same-text-and-symbol-color-in-legend/)
+
+In Sheaf, right-click an ordinary legend and choose **Legend > Text Color Follows
+Plot** to toggle the setting as one undoable edit. Each row starts with the first
+resolved entry's color. Each resolved sample supplies the base color until the next
+sample or row. Scatter and Line+Symbol use the symbol edge color. Columns, area
+plots and lines with filled samples use the fill, as in the measured Origin 2016
+EMFs. Sheaf uses the line color for vector samples. Inline colors take
+precedence. Turning the option off restores the saved fixed text color. Copy
+Format Styles and All carry the setting. The native OPJ legend stores the follow
+mode, and the companion retains a nondefault fixed color for later use or the
+mode for a hidden legend (opj-format 10.8).
+
+The Format toolbar's **Font Color > Auto** selects the same mode for the current
+ordinary legend. Choosing a fixed preset or custom color turns follow mode off and
+applies that color in the same undo step. Origin 2016 EMFs showed black and red
+captions in follow mode, then two blue captions when LabTalk set a fixed blue color.
+The toolbar entry point is documented by Origin. [Origin FAQ 726](https://docs.originlab.com/quick-help/same-text-and-symbol-color-in-legend/)
+
+**Plot-colored graph text (T58).** `\cpN(text)` uses the color of the Nth plot in the
+text object's layer. Repainting the graph after a style change resolves the color again.
+Nested styles, literal blocks and glyph decorations follow the existing text rules.
+[Origin LabTalk Label reference](https://docs.originlab.com/labtalk/ref/label-cmd/)
+
+Sheaf counts the layer's saved plots in order, including hidden ones. It uses the same
+representative line or symbol color as its axis color-following control. Index zero and
+missing plot slots leave the text in its enclosing color. The slot and fallback behavior are
+Sheaf choices. This applies to free labels, ordinary legends, Cartesian axis titles and
+point labels sourced from worksheet columns.
+Graph exports and the legend and title editors' scene previews use the same rendering.
+A shared-frame legend resolves the
+color from its owning layer even when its text names a plot in a different layer. For example,
+`\l(2.1) \cp1(%(2.1))` draws the sample and name of the second layer's first plot and
+colors the name with the owning layer's first plot. A title shared by touching Cartesian
+panels uses the plot color from the panel that draws the title. Specialized
+axis titles, the parallel coordinates group legend and the standalone free-label editor
+preview remain open.
+
+**Worksheet-sourced point labels (T58).** Origin documents escape sequences for text plotted
+from a Label column. Sheaf interprets the existing inline formatting escapes for point labels
+that read a worksheet column, including nested styles, scripts, literal spans and plot color.
+The frame and White Out use the width of the rendered runs with the existing height and
+padding rules. Text that produces no runs draws no frame. Generated X, Y, XY and row-number
+labels use their existing number formatting. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+### 7.12 Reusable Custom RGB wells (T58/T59, documented contract)
+
+Origin's [FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/)
+documents custom wells in the font-colour chooser and, for 2016 onward, adding
+multiple RGB choices without applying them until accepted. It describes local
+reuse and preservation of applied colours in a saved project/window. This is a
+documentation contract, not a fresh Native2016 measurement. Color Manager starts
+in 2021; [FAQ1076](https://docs.originlab.com/quick-help/5-rows-of-colors/) labels
+automatic System Color List storage as 2017 onward. Neither establishes a 2016
+named-list manager, file format or automatic system-list workflow.
+
+The graph Format toolbar's font/fill/line Custom RGB pickers offer Add to Custom.
+A valid opaque RGB draft is added to one shared pool without applying it to the
+graph. Cancel discards the document draft but retains an added well. Custom colors
+offers the pool in all three graph pickers; choosing a well uses their existing
+captured target/revision/generation checks, no-op handling and one-step Undo.
+An entry's context menu removes it from the pool without changing any applied
+object colour. The 24 Classic presets, None and numeric Apply/Cancel remain.
+Worksheet controls use this same pool through their existing draft dialogs (GUI3,
+workbook13b). The shared graph text editor
+also offers Add to Custom in its numeric picker and the same Custom colors pool.
+Adding stores only the preference and leaves the selected raw-text draft, caret,
+automatic-text state and document unchanged. Choosing a well maps its channels to
+the existing opaque inline RGB colour command: it colours the selection or inserts
+a group at the caret, restores typing focus and seeds the numeric RGB fields.
+The text remains a draft until the Text window's existing Apply/OK. Cancel discards
+unapplied text changes while retaining added wells; removing a well does not rewrite
+the draft. Legend samples/name references, base fonts, script groups, no-op history,
+project-generation guards and native/companion saves keep the existing7.8/7.9 rules.
+This compact inline integration is Sheaf policy under the documented reusable
+chooser and [Text-tab](https://docs.originlab.com/origin-help/textob-prop-text-tab/)
+selection/caret contract, not a newly measured Native2016 editor workflow.
+
+The following are explicit Sheaf policies: up to 64 unique opaque RGB entries in
+insertion order; no names; preference-only removal; a private version1 JSON file
+named custom-colors.json beside profile settings; a 64KiB read bound and complete
+same-directory atomic replacement. Missing, corrupt, unsupported-version,
+over-capacity or nonopaque records load an empty pool without rewriting the file;
+duplicate entries retain their first position. Startup loads once. Add/remove
+writes the pool, and failure keeps the session's values with a visible message.
+Other running instances do not refresh; the last successful writer supplies the
+next startup. An explicit absent startup path keeps tests memory-only.
+
+Applied colours use existing project fields and export paths; unused wells are
+profile-only and are not embedded as a project palette. Named lists, OTH/PAL
+import/export, incremental plot lists and Color Manager remain deferred.
+No Core, renderer, font resolution or project/IO schema changes
+are part of this slice.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
@@ -678,6 +1612,101 @@ Sheaf (`sheaf_plot::render_multipage_pdf`, `crates/plot/src/multipage.rs`):
 - CLI: repeated `--graph NAME` or `--all-graphs` on `sheaf export` (output must be `.pdf` for several graphs) and `sheaf print` (`--output` writes one paper-sized PDF; submission to `lp` sends one job per graph). MCP: `export_graph` with `graphs` or `all_graphs` (docs/spec/mcp.md).
 
 ---
+
+
+### 9.7a Export from a workbook or with no window (T182, Origin 2016 measured 2026-11-24)
+
+Origin 2016's workbook Export submenu defines As Image File... (`expWks`) and As Multipage PDF File...
+(`expPDFw`) in `Themes/Menus/ExportMenu.xml`. Both dialogs opened on Current Sheet, `[Book1]Sheet1`.
+With two graph windows, the graph's Export Graphs command opened `expGraph` on Active Page and named
+the active graph `GSecond` in the file-name preview. Queuing that command with the workbook active
+opened no dialog. Calling `expGraph` directly from a workbook or an empty project opened Active Page
+with an empty file-name preview and the message "Input graph is invalid".
+[Origin's expGraph reference](https://docs.originlab.com/x-function/ref/expgraph/).
+
+A separate `expGraph` script requested a project-wide multipage PDF after hiding both graphs and
+the workbook. Origin returned failure and produced no PDF in that run. The active-window control
+and the File menu with all windows hidden remain unverified because the repeat probes failed to
+start an Origin COM instance.
+
+Sheaf provides project graph shortcuts in File > Export from a workbook or with no window active.
+Graphs... and Graph as Image... open Export Graphs on **every graph of the project** in PNG.
+Multi-Page PDF... preselects PDF and ticks "Export as multi-page PDF file" (9.7). The most recently
+active graph supplies the first file name. With no graph in the project, the status line reports
+that there is no graph to export.
+
+### 9.7b Export Graphs from a folder (T250, the order not measured for expGraph)
+
+Select Graph(s) also lists **All in Active Folder** and **All in Active Folder (Recursive)**
+(expGraph's `export` "all in folder" and "recursive", 9.1) when the window opens from a graph or from
+File > Export. They take the graphs of the Project Explorer folder that was open when the window
+opened, the recursive one with its subfolders, in the order measured for `merge_graph` (15.11: the
+folder's own graphs in project order, then each subfolder depth first, subfolders by name). If the
+folder tree changes while the window is open the choices give no graphs and nothing is written.
+File names follow File Name(s) with its substitution (`<long name>`, `<short name>`, `<index>`) and
+the Overwrite Existing rule, as for All Graphs in Project; with PDF and two or more graphs, the
+multi-page box (9.7) applies. Not built: Open (visible only), embedded graphs and Specified.
+
+### 9.7c Preview tabs (T251, Origin's tab contents not measured)
+
+The preview pane has Origin's two tabs, **Image** and **Graph** (gui-look: the pane shows tabs
+"Image" and "Graph"). Image is the picture the export writes (the area of Export Settings' margin
+mode). Graph shows the whole page with a red outline around the area the export takes (with Tight
+the outline can reach past the page). The tab is part of what makes Auto Preview redraw. Test:
+`the_graph_tab_outlines_the_exported_area_on_the_page` (`crates/app/src/dialogs/export.rs`).
+
+### 9.8 Export Dialog Themes (T05)
+
+**Origin 2016, measured on Windows 2026-11-15.** Five isolated synthetic-graph sessions
+under the reference lock established the row above Image Type, its theme field and flyout.
+The installed profile opened with `<Last used>` selected. The flyout offers Save as
+`<default>`, Save, Save As..., System Default, Delete..., Compare..., Generate Script and
+the available built-in/named themes. Save and Delete are disabled for a built-in selection.
+Save As opens **Theme Save as...**, with Theme Name and OK/Cancel; Cancel returns to the
+export window without exporting. Changing settings adds `*` to the selected named theme.
+System Default cleared the field on this installation; its current image type was affected
+by the installation's preferences, so this is not a fresh factory-format measurement.
+
+A uniquely named PNG theme was saved, the type changed to TIFF and the named theme loaded
+again: combo selections and WM_GETTEXT changed PNG -> TIFF -> PNG with the saved name restored.
+The last bitmap was stale and is excluded as evidence of the restored type. The one generated
+`.ois` was removed after Origin exited. Raw captures and the cleanup manifest remain local in
+`scratch/t05-export-dialog-themes/`; no Origin theme file is included in Sheaf.
+
+The [Dialog Themes guide](https://docs.originlab.com/origin-help/dialog-theme/) describes
+custom default settings, last-confirmed settings and named reusable sets. The
+[export guide](https://docs.originlab.com/user-guide/publishing-and-export/) documents saving
+export settings as dialog themes. Newer versions' graph-specific settings (since 2021) are a
+separate feature; they were not measured in Origin 2016 here.
+
+**Sheaf.** The export window's Dialog Theme flyout saves and loads named settings, overwrites
+a selected named theme with Save, marks modified named settings with `*`, saves a custom
+`<default>`, restores System Default and
+resets the custom default with Reset. Delete... asks for confirmation. Save As and Delete
+prompts disable the export window until answered; Cancel/Escape leave settings files alone.
+Named/default settings can be saved without exporting. Loading a theme changes the dialog,
+not the graph or its undo history, and clears an obsolete overwrite confirmation and preview.
+
+Themes keep the supported format, graph scope, filename/substitution, output folder, overwrite
+rule, multi-page choice, DPI/depth/compression/quality, width/unit and margin/border settings.
+They exclude graph/window ids, preview textures and pending operations. `<Last used>` is
+written only after a successful export, including Apply, not Cancel, an unanswered replacement,
+a failed export or a skip that writes nothing. A settings-write error is reported as a warning;
+an image already exported remains a successful export.
+
+The startup order is a saved custom default, otherwise last used, otherwise Sheaf's existing
+system settings (PNG/24-bit, deliberately retained as described in T05). The injected dialog-theme
+folder holds `graph-export.json` for named/last-used settings and `graph-export-default.json`
+for the custom default. These use the existing locked, atomic theme-store API, separate from
+importer files. A missing settings folder disables persistence. Unknown settings are ignored;
+missing fields use the system settings, and invalid known fields reject the load before any
+control changes. Name whitespace normalization, case-insensitive replacement and the 60-character
+limit are Sheaf's choices, shared with import themes.
+
+Compare, Generate Script, graph-specific theme attachment and Origin `.ois`
+interchange remain open. Graph Theme application and the preview's Graph tab are still separate
+T05 leftovers; no exporter or renderer behavior changes here.
+
 
 ## 10. Themes and templates
 
@@ -1238,9 +2267,126 @@ then `layer -g`; Y = x, x+1, x+2, x+3 for X = 0..10, so each curve is 10 high); 
   "3" gives 0, 3, 6; "2 5" on four curves gives 0, 2, 7, 9 (the steps between neighbours, repeated).
 
 Sheaf (`graph_details.rs` `stack_tab`): the same Offset group of choices. Constant takes one step, not a
-list; Auto chosen on this tab starts at 8 %; Cumulative, Incremental, Keep Proportion, the X/Y ticks and the
-column/bar options are greyed (no stacked columns yet, GP-COL-01); Waterfall is Sheaf's own extra choice
+list; Auto chosen on this tab starts at 8 %; Cumulative is live for line, scatter and line + symbol plots
+(13.15); Incremental, Keep Proportion, the X/Y ticks and the column/bar options are greyed (no stacked columns
+yet, GP-COL-01); Waterfall is Sheaf's own extra choice
 with its two shifts. The per-plot offsets of Individual stay listed under the group.
+
+### 13.15 Graph > Offset Grouped Data in Layer and Cumulative lines (T62 slice 1)
+
+Origin facts (13.1, 13.14, measured as far as listed there): the submenu has None, Cumulative, Constant, Auto
+and Individual, one of them ticked; Cumulative adds each plot's Y values point by point to those of the plots
+before it. **Not measured** (Sheaf's choices, labelled so): whether the menu items prompt, what Cumulative does
+with missing rows or different X, and the menu's undo text.
+
+Sheaf:
+
+- **Menu.** Graph > Offset Grouped Data in Layer has the five items, live, with a tick on the active layer's
+  present mode. A choice changes the active layer's `stack` as one history step (undo text "Offset grouped data
+  in layer"); the mode the layer already has is a no-op (no history step, the stored values stay). Plot Details'
+  Stack tab edits the same field, so the tick and the radio buttons always agree (Waterfall, Sheaf's own
+  mode, has no menu item and ticks none).
+- **No prompts.** Constant and Auto use stored values as the Stack tab does: a layer not yet in that mode starts
+  at Constant step 1 or Auto gap 8 % (the tab's own start values); individual offsets stay in `plot_offsets`.
+  Origin's own prompting (if any) is unmeasured.
+- **Cumulative rule** (`core/stack.rs` `cumulative_add`): the members (13.3) are summed in plot order,
+  pointwise by **row index**, whatever their X values; plot k is drawn at `Y_k[row] + sum over j<k of Y_j[row]`.
+  A previous plot adds 0 at a row where it is missing (not a finite number), outside its row range, or removed
+  by a worksheet row filter, or hidden by a mask while Hide Masked Points is on (drawing treats those points as
+  gaps, so they add nothing either), so one hole does not break the curves above it; the plot's own missing value stays a
+  gap. Hidden plots still add their share (13.3). A fitted curve following a member is moved by that member's
+  added amount at the fit's own X (linear interpolation along the leader's X, clamped at its ends).
+  Applies to line, scatter and line + symbol plots; other plot types in the layer are drawn as they are and add
+  nothing. Places (`places`) carry no offset in this mode (it is not a pair of offsets), so the `.opj` writer and
+  Individual are unaffected: the writer warns that Cumulative was written as plain curves and the `.sheaf`
+  companion keeps the mode.
+- **Everything follows the drawing.** The plot data (`PlotData.y`), hence automatic axis ranges, filters,
+  symbols, drop lines, labels and error bars, the Data Reader and the Data menu tools (which take the added share
+  back when a point is moved) use the summed Y. The Integrate gadget's shading still follows the source values.
+- **Menu and Plot Details only offer Cumulative where it acts:** the Cumulative item (and the Plot Details
+  Cumulative radio button) is greyed, with the hover reason "Cumulative needs a line, scatter or line + symbol
+  plot in the layer", when the active layer has no such plot (a column, bar or area layer would otherwise tick and
+  add an undo step with no visible change). The other modes are unaffected.
+- **CLI/MCP:** `--stack cumulative` (and the MCP `stack` string).
+
+
+### 13.16 Plot > Statistics > Stacked Histograms (T62 slice 2)
+
+Origin: the command makes one graph with one histogram panel per selected Y column, the panels stacked
+vertically.
+
+**Measured 2026-11-16 in Origin 2016** (Plot > Statistics > Stacked Histograms on three columns A, B, C of
+200, 150 and 100 deterministic values, `re-workspace/scratch/t62-origin`, PNG `stackhist.png`):
+- A portrait page (the export was 1600 x 2089 px) with three layers. Layer 1 holds the **first** selected
+  column and sits at the **bottom** (top 66.67 %), layer 3 the last one at the top (top 10 %); every layer is
+  at left 25 %, width 70 %, height 23.33 %, so the panels are 5 % of the page apart (not touching).
+- **Each panel has its own bins and its own X scale** (A: -2.5..2.5 step 2 with bins of 0.5; B: -2..5 step 2,
+  bins of 0.5; C: -1.6..-0.4 step 0.2, bins of 0.1) and its own count axis (0..60, 0..34, 0..23). Every
+  panel shows its X tick labels; only the bottom panel has the X title (the first column's name); every
+  panel has the Y title "Count".
+- Every panel is drawn the same way: red outline and a red diagonal hatch on white, not the next colour of a
+  list; each panel has its own legend at its top right (overlapping the panel above).
+
+**Differences from Sheaf's provisional rules below (to change in a code slice):** panel order (Sheaf puts the
+first column at the top), shared bins and linked X (Origin: per-panel bins and scales), colours (Origin: the
+same red hatch everywhere), page orientation and the gaps between panels.
+
+Sheaf (`Project::plot_stacked_histograms`; GUI Plot > Statistics > Stacked Histograms; CLI
+`sheaf plot -t stacked-histograms`):
+
+- One panel per Y column that holds numbers (text columns are left out; no numbers at all is an error),
+  **top to bottom in selection order**. The panels reuse `PanelLayout::stack` (one column, no gap, X linked to
+  the first panel so all share one X scale and the inner panels show no X tick labels) with the order turned
+  top-down, and the shared panel helpers `plot_panels`/`panel_layers` of 15.
+- **Shared bins** (provisional): the bin width, first edge and last edge are the ones the histogram rule
+  (frequency-counts automatic bins, measured for single histograms) gives for the **union of the finite values
+  each panel's histogram uses**: the rows its sheet's row filter lets show, and not masked while Hide Masked Points
+  is on (`Project::shown_values`), so a hidden outlier does not widen the shared bins; they are stored explicitly on every plot (`hist`), so the panels have identical bin edges
+  and later editing one panel's bins does not touch the others. Each panel has its own count axis.
+- Each panel gets the next colour of the layer palette (starting at the Histogram template's red).
+- `--panels` and `--y2` (a right Y axis, also refused by `plot_columns_double_y`) are refused with this template; the legend of each panel names its column.
+
+
+### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
+
+Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:Color Mapping (3D waterfall is B15).
+
+**Measured 2026-11-16 in Origin 2016** (four Gaussian columns B..E against A, both menu items,
+`re-workspace/scratch/t62-origin`, `waterY.png`, `waterZ.png`):
+- Both draw Origin's oblique waterfall: a skewed three-sided frame with grey grid lines, the curves set back
+  one behind the other along a Z axis whose ticks are labelled with the column names (B at the back, E at the
+  front), the Y axis on the right; no legend and no colour scale.
+- **The colour runs from red at the low end through orange, yellow, green and cyan to blue at the high end**
+  (the reverse of Sheaf's blue-to-red ramp).
+- Y mapping colours each curve along its length by its Y value on one scale for the layer (baselines red, the
+  tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
+- Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
+
+**Differences from Sheaf's provisional rules below:** the ramp direction (Origin red low, blue high) and the
+oblique 3D-looking frame of Origin's waterfall template (Sheaf's waterfall is the flat 2D offset of 13.6).
+
+Sheaf (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
+GUI Plot > Y-offset/Waterfall; CLI `sheaf plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
+unchanged), the legend hidden, and:
+
+- **Colours** come from the shared ramp (`plots::map_color`: blue, cyan, green, yellow, red) also used by colour
+  mapped symbols, parallel plots and sunburst plots.
+- **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
+  with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
+  colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
+  two ends (read back off the page in data units, less the curve's stack offset, so it is on the source Y scale; a
+  segment colour, not a gradient inside a segment; runs of one colour are drawn as one path). One scale for the
+  whole layer: the smallest and largest shown Y of all curves. Fill under the curve is not applied to the mapped
+  line; symbols of line + symbol plots keep the plot colour.
+- **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
+  layer. Z is the number in the long name of the curve's Y column; else the number in its comments; else the curve's
+  place in the stack counted from 1 (`core::stack::waterfall_z`).
+- **Colour scale:** `hexbin::draw_color_bar` beside the layer's whole frame (the right end of the back curve),
+  titled Y or Z, ticks at nice values; an equal-valued scale puts one tick in the middle.
+- The mapping is stored in the layer (`waterfall_color`), so it round-trips in `.sheaf`. The `.opj` writer writes
+  the curves in their plot colours, without a scale, and warns (the companion keeps the mapping).
+- A mapping on a layer that is not drawn as a waterfall (linked layers, other stack modes) is ignored.
+
 
 ---
 
@@ -1483,8 +2629,27 @@ unchanged, in one Undo/Redo step. Confirming the current source creates no undo 
 Escape and the close button discard choices. Changed/reordered plots and missing/non-numeric
 sources cannot be applied; switching projects closes the chooser. No data or designation is
 changed. Pure-text columns are excluded. Short, missing or negative error values retain the
-renderer’s existing handling. Origin's percentage/standard-deviation/square-root generation and
-its layout remain separate work; this chooser is not claimed as matching that dialog.
+renderer’s existing handling.
+
+**Generated errors (T241, not measured: Origin unusable on this computer on 2026-11-20).** OriginLab's
+help ("Adding Error Bars to Your Graph", section "Adding error bars to an existing graph by
+calculating simple dataset statistics") says the tool computes "a user-specified percentage of each
+data point", the "standard deviation with specified scaling factor of the data set" or the "square
+root of each data value", and that "the error data is output to a new column on the source
+worksheet. The column includes a comment indicating the error bar type. The formula used for error
+bar calculation will appear in the Set Column Values dialog." Sheaf's **Source of Errors** now lists
+**Percent of Data (%)** (a number, default 5), **Standard Deviation of Data** with **Scaling Factor**
+(default 1), **Square Root of Data**, and **Existing Column** (the chooser above). A plot that has, or
+sits next to, a Y error column starts on Existing Column, otherwise on Percent of Data (Origin's
+first choice, selected in the 14.13a capture). OK with a generated source inserts a new column
+right of the plot's Y column (Origin requires error data right of its Y), designation Y Error,
+comment `Error bars: Percent of Data 5%` / `Error bars: Standard Deviation of Data, Scaling Factor
+1` / `Error bars: Square Root of Data`, filled by Set Column Values with `abs(col(B))*5/100`,
+`sd(col(B))*1` (the sample standard deviation on every row) or `sqrt(col(B))` (negative values give
+missing errors), the formula kept on the column, run once; the plot's Y errors become that column.
+Column, link and values are one undo step ("Add error bars"). Percent and Scaling Factor must be
+positive. Not measured: Origin's defaults (the capture showed empty edits), its column name and
+long name, whether Percent uses the magnitude, and its rounding.
 
 ### 14.14 Colour lists of column and area templates; stacked area and fill area (T12)
 
@@ -1516,8 +2681,8 @@ Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; 
 Measured through COM: `plotxy iy:=[Book]Sheet1!(1,2) plot:=201 ogl:=[<new template:=BUBBLE>]` with the third column set as Z (`wks.col3.type=5`; X is 4 and Y 1) draws the bubbles (the plot type numbers 245 to 247 gave nothing). Probe: X 1..8, Y 2 4 3 6 5 7 6 8, Z 1 4 2 9 3 6 8 5.
 
 - Bubbles are open circles in the first colour (black rings). Their width is linear in Z from the smallest to the largest value: measured on the 800 px export 2.5, 5, 7, 9, 12, 14, 19 and 22 px (about 2.4 to 21 pt) for Z = 1, 2, 3, 4, 5, 6, 8, 9. Sheaf uses 2 pt to 20 pt (the outline adds the rest).
-- Origin adds a size legend beside the frame (title = the Z column, four circles labelled 1.00, 3.66, 6.32, 8.98: the smallest value and three equal steps to the largest). Not drawn by Sheaf.
-- Colour mapped symbols: Origin's default colour map was not measured (no plot number reached the Color Mapped command); Sheaf maps the smallest to the largest Z over blue, cyan, green, yellow and red. No colour scale is drawn.
+- Origin adds a size legend beside the frame (title = the Z column, four circles labelled 1.00, 3.66, 6.32, 8.98: the smallest value and three equal steps to the largest). Drawn only by Add Bubble Scale (section 27).
+- Colour mapped symbols: Origin's default colour map was not measured (no plot number reached the Color Mapped command); Sheaf maps the smallest to the largest Z over blue, cyan, green, yellow and red. Graph > New Color Scale and the legend's Add Color Scale draw one (section 27).
 - Model: `Plot::size_from` and `Plot::color_from` name the Z column (found from the Z designation after the Y column by `Project::z_column_for`); `Template::Bubble`, `ColorMapped`, `BubbleColorMapped`; CLI `-t bubble` needs a project file with a Z column. `.opj`: written as plain scatter, the save warns.
 
 ### 14.17 Pie; what was seen of polar (T12)
@@ -1685,7 +2850,7 @@ Origin's documented facts (from its help, not measured; no Origin was at hand; [
 
 - Kinds `PlotKind::{Violin, ViolinBox, ViolinPoint, ViolinQuartile, ViolinStick, HalfViolin}` (one kind per variant,
   so no new field of `Plot` and old files load unchanged; `PlotKind::violin_inner()` says what is drawn inside) and the
-  templates of the same names, in Plot > Statistics after the grey Grouped Box Charts / Interval Plot: "Violin Plot"
+  templates of the same names, in Plot > Statistics after Grouped Box Charts and Interval Plot: "Violin Plot"
   (`violin`), "Violin with Box" (`violin-box`), "Violin with Point" (`violin-point`), "Violin with Quartile"
   (`violin-quartile`), "Violin with Stick" (`violin-stick`), "Half Violin" (`half-violin`). They are box chart
   templates: page, axes and the colours starting at red are the box chart's (the box chart is measured, 14.15).
@@ -1866,7 +3031,7 @@ Origin's documented facts (Origin 2027 help, not measured; no Origin was at hand
   `tools/hexbin-ref.py`, which also checks a numpy brute force; matplotlib 3.11.2, numpy 2.5.4; these are not Origin
   numbers) and hand cases in `hexbin.rs`; `hexbin_tests.rs` (regular hexagons on a square and a wide frame, colours,
   colour scale, autoscale, corners inside the clip over seeds and bin counts, log axis, shared colour scale); core template/serde test; CLI test; UI menu, Plot Details and derived-axis tests; `.opj` warning test.
-- Not done: XYZ and matrix input, Binned Scatter, UpSet, a hexbin toolbar button, colour map choice, a tick count
+- Not done: XYZ and matrix input, Binned Scatter, a hexbin toolbar button, colour map choice, a tick count
   setting, Origin's real defaults, outlines, hover read-out of bin counts.
 
 ### 14.25 Parallel Plot and Parallel Index (T49)
@@ -2105,6 +3270,309 @@ Origin's documented facts (Origin 2022 help, not measured; no Origin was at hand
   the Radius/Center settings, tangential labels for thin rings, a colour-by-category-palette option, a label font setting, reading
   Origin's sunburst from .opj.
 
+**Nested frequency charts (T392, Origin 2026 feature, Sheaf's rule, not measured).** A treemap (14.26) or sunburst
+plot (14.27) whose chosen columns are all text counts its rows instead of summing a value: every row counts 1, so the
+rectangles or wedges are the frequencies of the category combinations, nested by the columns in order. In the app,
+select the text columns only; on the command line give no numeric `-y` (`sheaf plot FILE -t sunburst|treemap
+[--group A,B,...]`; without `--group` every text column of the sheet). The plot's Y column is then the first category
+column; the sunburst's colour scale is titled "Count", the treemap's value labels show the counts. A file of text only
+needs `--header-lines 1 --long-name-line 1` on import, or its header row is counted.
+
+### 14.28 Grouped Columns (indexed data) and Grouped Box Charts (T76)
+
+Origin's documented facts (documentation only, **not measured**; no Origin was at hand; paraphrased;
+[W:docs.originlab.com/x-function/ref/plot_gindexed], [W:docs.originlab.com/origin-help/grouped-column-index-data],
+[W:docs.originlab.com/x-function/ref/plot_gboxindexed], [W:docs.originlab.com/origin-help/groupedboxcharts-indexeddata],
+[W:docs.originlab.com/tutorials/grouped-box-plot]):
+
+- The two items run the X-Functions `plot_gindexed` and `plot_gboxindexed`, available since Origin 9.1 SR0 (so in 2016). Both
+  open a dialog: the data form (summarized or raw), the bar and error-bar statistics, stacking, themes, panels or pages
+  split by a group column. Plot > Column/Bar/Pie > Grouped Columns (indexed data) is the greyed name in Sheaf's menu; in
+  newer help the same function sits under Plot > Categorical.
+- Indexed data: one or more group columns label the rows of the data column. The order of the group columns is the
+  hierarchy: the first is the main group on the axis, the next one nested inside. Groups sort alphabetically by default.
+- The result is one grouped plot (not one plot per group). With two or more group columns the X tick labels are a table
+  of rows, one per level. The fill colour is indexed by the subgroup by default.
+- Not documented on the pages read: the default bar statistic and error bar, the spacing and gap numbers, the legend,
+  the maximum number of group levels.
+
+**What Sheaf does** (everything below that is not in the list above is Sheaf's choice, **unmeasured**):
+
+- Items: Plot > Column/Bar/Pie > Grouped Columns (indexed data) (`Template::GroupedColumns`, CLI `grouped-columns`) and
+  Plot > Statistics > Grouped Box Charts (`Template::GroupedBox`, `grouped-box`). They plot straight from the selection
+  with no dialog (Origin's dialog is a leftover).
+- Selection: the data is the one selected numeric column designated Y; every other selected column is a group column, in
+  selection order, one or two (a numeric group column such as a scan number must be designated X or Group first). Anything else
+  is a status-bar warning, "Select one or two group columns and one data column (a numeric group column must be designated X or Group)", and no graph. More than two group
+  columns and a right Y axis are refused with a message. CLI: `sheaf plot -t grouped-columns|grouped-box -y DATA --group
+  G1[,G2]` (`--group` required; the data is the last numeric `--y` column, designation is not checked) and `--group-error none|sd|se` for the columns; panels, overlay, graph styling and
+  `--y2` are refused. MCP's `plot` takes the same names and `group_error`.
+- Model: the plots stay `PlotKind::Column` and `PlotKind::Box`; the new per-plot field `Plot.indexed` holds the group column,
+  for two group columns the second column and this plot's level, and the error bar. One group column gives one plot; two
+  give one plot per level of the second column, labelled with the level, so the legend names the subgroups and the colours
+  follow the layer's palette. The X axis shows the levels of the main group only (single-row labels) and takes the group
+  column's title. `.sheaf` round-trips the field; `.opj` export writes plain plots of the data column with a save warning;
+  user templates refuse these graphs.
+- Levels: the sorted distinct values of a group column (numbers numerically when every level is a number, otherwise plain
+  case-sensitive text order). Rows with a missing data value or an empty group cell are dropped. The main-group levels are
+  those of all rows with data, so every subgroup plot shares the positions 1..K.
+- Columns: the bar is the mean of the rows of the category (and subgroup); a category with no rows in a subgroup has no
+  bar. The error bar is None by default, or the SD (n-1) or the SE of those rows (a single row has none); Plot Details >
+  Error Bar sets it for every plot of the layer, one undo step. Bars side by side come from the layer's gap and overlap.
+- Boxes: the existing box statistics (Hazen quartiles, 1.5 IQR whiskers, outliers, mean) of the rows of the category and
+  subgroup. S subgroups share the 0.8 box band, each box 0.8/S wide; one subgroup keeps the plain box width. The Y range
+  covers whiskers, outliers and error bar ends. No significance brackets on grouped boxes.
+- Tests: `crates/core/src/template.rs`, `crates/core/src/indexed.rs`, `crates/plot/src/grouped_tests.rs` (goldens
+  `grouped-box.svg`, `grouped-columns.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
+  `crates/cli/tests/grouped_indexed.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
+
+**Arrow at Begin / Arrow at End (T245, not measured: Origin 2016 has no LabTalk property for them, `layer.x.arrowEnd` reads 0 and setting it changes nothing, T266).** The Line and Ticks tab's **Arrow** row has
+**Arrow at Begin** and **Arrow at End** (`Axis::arrow_begin`, `arrow_end`). A filled arrowhead in
+the axis line's colour sits with its base on that end of the axis line and its tip outward: the
+beginning is the left end of an X axis and the bottom end of a Y axis, the end is the right or top
+end, as the page shows them (a reversed axis keeps its arrows on the page ends). The head is 5 times
+the line width long and 3.5 times wide (at least 6 by 4 points), Sheaf's own sizes. It moves with
+the axis line (`% From` offsets and At Position =), belongs to the axis' click area, and is drawn on
+the main side only. The `.opj` writer names it; the companion keeps it. Test:
+`axis_arrows_point_out_of_the_chosen_ends_in_the_line_colour` (`crates/plot/src/offset_axis_tests.rs`).
+
+**Leftovers:** Origin's dialog and data forms, raw-data bar statistics and the other error-bar statistics (CI, percentile
+ranges, MAD), stacking, two-row table tick labels, more than two group levels, Grouped Scatter, panels or pages split by a
+group, themes (half box, violin, ...), colour indexed by the main group, and a measurement of all of it in Origin 2016.
+
+### 14.29 Interval Plot and Pareto chart (T83)
+
+Use: Plot > Statistics > Interval Plot and Pareto. Status: written from Origin's documentation on a machine without Origin;
+nothing here was measured, so every choice not listed as documented is Sheaf's and **unmeasured**.
+
+**Documented** [W: docs.originlab.com/origin-help/interval-plot, .../create-pareto-chart, .../paretochart-rawdata,
+docs.originlab.com/x-function/ref/plot_paretoraw, .../plot_paretobin]:
+
+- An interval plot is a box chart with the box hidden: only the mean shows, as a solid circle (template BoxInterval). The
+  default error statistic, confidence level, labels and colours are not given.
+- Pareto: one command for binned data (category and count columns) and one for raw data (cells counted per distinct value;
+  template ParetoRaw). Bars from most to least significant. The cumulative percent is a line with symbols in a new layer
+  whose right Y axis always runs 0 to 100 (option `cum`, default on); drop lines at 80, a count table, combining small
+  categories into "Other" and groups are options. Fill, gap, colours, tie order and missing values are not given.
+- Pareto, raw data, option `symr` (default 1): the cumulative-percent symbols sit at the right edge of each bar, and the
+  cumulative line starts at (0, 0), the left edge of the first bar at 0 %. Sheaf copies both (placed from the drawn bar
+  width, so they follow the layer's gap); the first and the last point carry no data labels.
+
+**Measured 2026-11-16 in Origin 2016** (Plot > Statistics > Interval Plot and Pareto Chart - Raw Data through the
+menu, PNG exports `re-workspace/scratch/t83-origin/interval.png`, `pareto.png`):
+
+- Interval Plot of A = 1..10, B = 2, 4, ..., 16, C = {3, 5, 4, 8, 10}: one filled circle per column at the mean
+  (5.5, 9, 6) with a capped bar of the Student-t 95 % confidence interval (3.33..7.67, 4.90..13.10, 2.38..9.62),
+  so Sheaf's default statistic and level match. Colours black, red, blue (the column order through Origin's
+  list), bars in the symbol's colour; X at 1, 2, 3 labelled with the column names, range 0.5..3.5, no X title; Y
+  title "Range"; Y axis -2..20 (wider than the intervals); **one legend with two entries**, an error-bar sample
+  "Mean ± 95% CI" and a circle "Mean", not one entry per column.
+- Pareto Chart - Raw Data of one text column (b ×5, a ×4, c ×2, d, e, f ×1; 14 cells): two layers. Bars red with a
+  black outline, most frequent first, ties in order of first occurrence (d, e, f) as Sheaf; X tick labels the
+  categories, no X title. Left Y "Count" from 0 to **1.1 × the total** (15.4); right Y "Cumulative Frequency"
+  from 0 to 110 with ticks every 20 labelled **0% ... 100%**, so 100 % stands level with the total count.
+  The cumulative percent is a thin blue line with blue squares at the **bar centres** (no (0, 0) point), each
+  labelled with its value to 7 significant digits (35.71429, 64.28571, ..., 100) above it. No legend.
+
+**Copied by T316 (2026-11-21):** the interval plot's Y title "Range"; the Pareto chart's red bars with a black
+outline, left axis "Count" from 0 to 1.1 × the total and no X title, and the cumulative percent as a thin blue line
+with blue squares at the bar centres (no (0, 0) start), each labelled above, on a right axis "Cumulative Frequency"
+from 0 to 110 with a tick every 20 labelled 0% to 100%. **Still different:** the interval plot's two-entry legend
+(Sheaf lists one entry per column) and the labels' 7 significant digits (Sheaf writes the full value).
+
+**Pareto Chart - Binned Data (measured 2026-11-21 in Origin 2016, T319):** `plot_paretobin` takes a Data Input Range
+(the categories) and a Count Input Range, with Recalculate (Auto), Combine Smaller Values (off; By Percent or By Count,
+tick label "Other") and Output Data. On dent 4, scratch 9, crack 2, chip 4, stain 1 it writes a sheet ParetoBin1 to the
+book with the columns Data, Count and Cumulative Frequency (comments: the category column's name), sorted by count
+with equal counts in sheet order (scratch 9, dent 4, chip 4, crack 2, stain 1; 45, 65, 85, 95, 100 %), and draws it
+exactly as the raw-data chart (Count 0..22 = 1.1 x the total 20, right axis 0..110 %). Sheaf: Plot > Statistics >
+Pareto with two columns selected (the categories, then the counts) does the same (`Project::plot_pareto_binned`);
+rows without a category or a count are left out; Combine Smaller Values is not built.
+
+**What Sheaf does** (unmeasured unless listed above):
+
+- Pareto counts every cell of the column: row filters and Hide Masked Points are not applied to it (Sheaf's choice; the
+  interval plot does honour them). A column with no usable values is skipped and does not use up a category slot.
+- Items: Plot > Statistics > Interval Plot (`Template::IntervalPlot`, CLI `interval-plot`) and Pareto (`Template::Pareto`,
+  `pareto`), no dialog. Model: the new per-plot field `Plot.stat` (`StatPlot::{Interval{error, level}, Pareto,
+  ParetoCumulative}`), skipped in `.sheaf` while empty. `.opj` export writes plain plots of the data column with a save
+  warning; user templates refuse these graphs; a right Y axis is refused for both.
+- Interval Plot: one `Scatter` plot per selected numeric Y column (symbol: a filled circle, as documented; colours and
+  size are Sheaf's), at X = 1, 2, ... in plot order, named by the column on
+  the X axis (like box charts; no X title). The symbol is the mean of the finite numbers; the error bar is symmetric:
+  the Student-t confidence interval of the mean (default, level 95 %, the Graphical Summary's `mean_confidence_limits`,
+  statistics 22), or the SD (n - 1) or SE. A column of one number has no bar. Plot Details > Error Bar chooses
+  CI/SD/SE and the level for every interval plot of the layer. CLI `--interval-error ci|sd|se`, `--interval-level`.
+  Selection: one or more numeric columns, else the status warning "Nothing to plot".
+- Pareto: select one column (text or numbers), or a category and a count column (binned, above); anything else is a
+  status warning. The left layer holds `Column` bars of the count per distinct value, most frequent first
+  (ties in the order of first occurrence; empty cells are not counted; numbers compare as text without a trailing ".0");
+  the categories are the tick labels at 1..K, with no X title. The right layer (the usual linked right-Y layer)
+  holds a `LineSymbol` plot of the running percent of the counted cells at the bar centres, styled and scaled as
+  Origin 2016's (above). Sheaf adds no drop lines, count table, "Other" merge, binned-data input or groups.
+- Tests: `crates/core/src/template.rs`, `crates/plot/src/grouped_tests.rs` (hand-computed mean, SD, SE, t quantiles and
+  Pareto percentages; goldens `interval-plot.svg`, `pareto.svg`), `crates/app/src/app/ui_tests/grouped_indexed.rs`,
+  `crates/cli/tests/interval_pareto.rs`, `crates/io/src/opj/write/graph_feature_tests.rs`.
+
+**Leftovers:** Origin's dialogs, measured defaults (error bar, symbol, colours, gaps), box-chart based interval themes and
+grouped intervals, Scatter Interval, Pareto binned data, groups, drop lines at 80, count table, combine small categories,
+and a measurement of all of it in Origin 2016.
+
+### 14.30 Run chart (T270)
+
+Use: Plot > Statistics > Run Chart... with a numeric column selected (else the sheet's first numeric Y
+column). Origin added it in 2025b (`plot_runchart`, also in 2026's Graph Maker); OriginLab's help page
+[W: docs.originlab.com/origin-help/run-chart] was the source, and Origin 2016 has no run chart, so
+nothing here is measured.
+
+- **Documented:** subgroups of one column by a size (or by a reference column, or each row of several
+  columns: not built); the mean or median of each subgroup as a Line+Scatter plot over the sequence;
+  optional individual data points at their subgroup; a horizontal dashed line at the mean or median of
+  the whole input as the reference. Template Runchart; the statistics table on the graph is not built.
+- **Sheaf's choices** (`crates/core/src/runchart.rs`, window `dialogs/run_chart.rs`): Subgroup Size 1
+  by default (each value is its own subgroup), Connect Mean or Median (Mean), Show Individual Data
+  Points on. Subgroups are consecutive rows; missing values are left out and an empty subgroup has no
+  point; the last subgroup may be shorter. A new workbook `RunChart<n>` gets Subgroup (X), Mean or
+  Median (Y) and, with the points, Point Subgroup (X) and Data (Y); the graph `RunChart<n>` shows the
+  statistic as black squares joined by a black line, the values as small grey circles, X from 0 to
+  the number of subgroups + 1 (a tick per subgroup up to 20), X title "Subgroup", Y title the source
+  column, and a blue dashed straight line at the statistic of all values, labelled
+  "Mean = 5.5" (four significant digits) right of the frame. One undo step ("Run Chart").
+
+### 14.31 Grouped histogram (T271)
+
+Use: Plot > Statistics > Grouped Histogram... on a worksheet. Origin 2026 added it as Plot > Categorical:
+Grouped Histogram (`plot_ghist`); OriginLab's help page [W: docs.originlab.com/origin-help/grouped-histogram]
+was the source, and Origin 2016 has no such plot, so nothing here is measured.
+
+- **Documented:** a Y column (optionally with Y error) and at least one group column; Multiple Data
+  "Overlay on Same Graph", "Separate Layers on Same Graph" or "Separate Graphs"; Split Data by a label
+  row; panels by group columns; Split Pages; Share Y; Share X and Bins; a distribution curve (with
+  Hide Bins); Data Height; the Hist template; output to graphs or a report sheet.
+- **Sheaf's choices** (`crates/core/src/grouped_hist.rs`, window `dialogs/grouped_hist.rs`): one group
+  column; the window offers Data (the first selected numeric column, else the first numeric Y column),
+  Group (the first other selected column, else the first text column, else the first X column) and
+  Overlay on Same Graph (default) or Separate Layers on Same Graph. The group's levels are sorted as for
+  the grouped box charts (numbers numerically, else text order; empty cells and missing values left
+  out). Each level's values go to a column of a new workbook `GroupedHist<n>` whose long name is the
+  level (so the legend names the groups). Overlay is the Histogram graph of those columns in one layer;
+  Separate Layers is their Stacked Histograms graph. The bins are shared (the usual rule for all the
+  values together). One undo step ("Grouped Histogram"). Separate Graphs, panels, pages, distribution
+  curves and data height are not built.
+
+### 14.32 Sankey diagram (T379, Origin 2020 feature, Sheaf's look, not measured)
+
+Plot > Categorical > Sankey Diagram and `sheaf plot FILE -t sankey [--group SOURCE,TARGET]` (`PlotKind::Sankey`,
+`Template::Sankey`, `Project::plot_sankey`; layout `sheaf_calc::sankey`, drawing `crates/plot/src/sankey.rs`): every
+row is a flow of the value column (the last numeric Y column) from the node named in the source column to the one in
+the target column. Without `--group` (or text columns selected in the app) the first two text columns of the sheet
+are the source and the target. The plot keeps them in `Plot::sankey` (saved in `.sheaf`); the `.opj` writer saves a
+column plot of the flow with a warning.
+
+- Nodes are the distinct names, in order of first appearance; flows with the same ends are summed; rows with an
+  empty name, a missing or non-positive value or the same source and target are left out, and so is a flow that
+  would close a cycle.
+- A node's stage (column) is the longest path to it from a node without incoming flows; stages are spread evenly
+  across the layer's frame. A node is as tall as the larger of its inflow and outflow, one scale for all stages
+  (the fullest stage fills the height less a 20 % share of gaps); every stage is centred vertically. No crossing
+  reduction: nodes keep their order of first appearance within a stage.
+- Each flow is a band of two cubic curves from the source's right edge to the target's left edge, stacked on both
+  nodes in the order of the other end, filled with the source node's palette colour at 40 % opacity; nodes are boxes
+  in the layer palette's colours with a darker 0.5 pt outline; names are written right of their nodes (left of the
+  last stage's) in the X axis tick font at 0.8 of its size. No axes, no legend.
+- Not done: node reordering, value labels, the Plot Details pages of Origin's Sankey plot.
+- **Alluvial diagram (T381):** Plot > Categorical > Alluvial Diagram and `sheaf plot FILE -t alluvial [--group
+  A,B,C] [-y WEIGHT]` (`Template::Alluvial`, `Project::plot_alluvial`, `SankeyStyle::stages`): the category columns
+  are the stages, left to right (default: every text column of the sheet; in the app the selected text columns,
+  else the sheet's). Every row flows through its cells, from each stage to the next; a node is a (stage, value)
+  pair, so the same value in two columns makes two nodes, each in its column's stage. A row weighs its value in
+  the weight column (`-y`, or the last selected numeric column), else 1 (counts; the plot's Y column is then the
+  first stage). An empty cell breaks the row's flow at that stage. Drawn as the Sankey diagram above. A file of
+  text only needs `--header-lines 1 --long-name-line 1` on import, or its header row becomes a flow.
+
+### 14.33 Network plot (T383, Origin 2021b feature, Sheaf's look, not measured)
+
+Plot > Categorical > Network Plot and `sheaf plot FILE -t network [--group SOURCE,TARGET] [-y WEIGHT] [--directed]`
+(`PlotKind::Network`, `Template::Network`, `Project::plot_network`; layout `sheaf_calc::network`, drawing
+`crates/plot/src/network.rs`): every row is an edge between the nodes named in the source and target columns (default:
+the sheet's first two text columns; in the app the selected text columns, else those), weighted by the weight column
+(`-y`, or the last selected numeric column) or 1 per row. The columns are kept in `Plot::sankey` (source, target).
+
+- Edges are undirected; rows joining the same two names (either way) are one edge with the summed weight. Empty
+  names, missing or non-positive weights and self-loops add no edge.
+- Layout: Fruchterman and Reingold force-directed placement, 300 steps from the nodes evenly on a circle (no
+  randomness, so the same data always gives the same picture), then fitted into a square in the middle of the
+  layer's frame with an 8 % margin.
+- Edges are grey lines at 60 % opacity, 0.5 to 4 pt wide by weight; nodes are circles in the layer palette's colours
+  (node order), 3 to 10 pt in radius by the square root of the weighted degree, with a white outline; names right of
+  the circles in the X axis tick font at 0.8 of its size. No axes, no legend. The `.opj` writer saves a column plot of
+  the weight column with a warning.
+- **Directed** (T510; `--directed`, `SankeyStyle::directed`, saved with the plot): the arcs keep their direction
+  (rows of the same source and target summed, A to B and B to A apart; the layout is unchanged). Each arc is a grey
+  line from the edge of the source's circle to 1 pt short of the target's, 0.5 to 4 pt wide by its weight among the
+  arcs, with a filled head at the target `4 pt + width` long and 0.6 of that wide on each side; a pair joined both
+  ways gets its two arcs 2.5 pt to either side of the line between the centres.
+- Not done: node grouping colours, other layouts, label collision avoidance, Origin's Plot Details.
+
+### 14.34 Chord diagram (T402, Origin 2021 feature, Sheaf's look, not measured)
+
+Plot > Categorical > Chord Diagram and `sheaf plot FILE -t chord [--group SOURCE,TARGET] [-y WEIGHT]`
+(`PlotKind::Chord`, `Template::Chord`, `Project::plot_chord`; layout `sheaf_calc::chord`, drawing
+`crates/plot/src/chord.rs`): the same columns as a network plot (14.33), kept in `Plot::sankey` (source, target);
+every row is a flow from the source's name to the target's, of the weight column's value or 1.
+
+**From a flow matrix** (T506; `sheaf plot FILE -t chord --matrix [--group SOURCES] [-y T1,T2..]`, or with one text
+column and two or more numeric columns selected; `Project::plot_chord_matrix`): the text column names the sources down
+the rows, each numeric column is a target (named by its long name, else its short name) and each cell the flow from
+the row's source to the column's target; empty names and missing, zero or negative cells are no flow. The flows are
+written to a new sheet `ChordFlows` of the book (Source, Target, Weight, column by column and row by row), which the
+diagram then plots as above. Without `--group` the sources are the sheet's first text column; without `-y` the targets
+are every numeric column. `--matrix` with another template is refused.
+
+- Nodes are the names in order of first appearance. Rows of the same source and target are one flow (summed); A to
+  B and B to A are two flows. Empty names and missing or non-positive weights are left out; a row from a name to
+  itself is a flow that leaves and returns to its own arc.
+- Each node's arc takes a share of the circle in proportion to its outgoing plus incoming flows, clockwise from
+  the top in node order, with 2 degree gaps (smaller with so many nodes that the gaps would take over half the
+  circle). Within an arc the outgoing flows come first (by target), then the incoming ones (by source).
+- The ring of arcs is drawn from 0.40 to 0.43 of the frame's shorter side from its centre, each arc in the layer
+  palette's colour (node order) with a white outline. Each flow is a ribbon from its part of the source's arc to
+  its part of the target's, curving through the centre, in the source's colour at 65 % opacity. Names sit 4 pt
+  outside the middle of their arcs in the X axis tick font at 0.8 of its size (on the left half ending there). No
+  axes, no legend. The `.opj` writer saves a column plot of the weight column with a warning.
+- Not done: a matrix as the input, directed arrow heads, ticks and values round the ring, label rotation, Origin's
+  Plot Details.
+
+### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
+
+Plot > Categorical > UpSet Plot and `sheaf plot FILE -t upset [-y SET ...] [--upset-sort size|degree|sets]
+[--upset-limit N] [--upset-color-degree] [--upset-color-sets]` (`PlotKind::UpSet`, `Template::UpSet`,
+`Project::plot_upset`; counts `sheaf_calc::upset`, drawing `crates/plot/src/upset.rs`): two or more set columns,
+kept in `Plot::sankey.stages` (the plot's Y column is the first). Default sets: the selected columns (app) or the `-y`
+columns (CLI), else every column of the sheet holding only 0 and 1 (`sheaf_core::project::flag_columns`).
+
+- A row is in a set when its cell holds a number other than 0, or text other than empty, `0`, `false` or `no`
+  (letter case ignored). Masked rows and rows in no set are left out.
+- Intersections are exclusive: a row counts once, for the exact sets it is in. They are sorted by size (largest
+  first; ties by fewest sets, then set order); at most 40 are shown. A set's size counts all its rows. Sort and limit
+  (T507; `Plot::sankey.upset_sort` and `upset_limit`, saved with the plot): the limit keeps that many of the largest
+  intersections (1 to 40; 0 or none for up to 40), and the sort orders those shown: by size (default), by degree (the
+  number of sets joined, fewest first, then size) or by their sets in set order.
+- Colours by degree (T511; `Plot::sankey.upset_by_degree`, `--upset-color-degree`): each intersection's bar, member
+  dots and connecting line take the layer palette's colour for its number of sets (one set the first colour, and so
+  on up to the largest degree shown); the set bars stay dark grey and the non-member dots light grey.
+- Colours by set (T512; `Plot::sankey.upset_by_set`, `--upset-color-sets`): each set's size bar and its member dots
+  take the layer palette's colour of the set (set order); the intersection bars and lines keep their colour (dark
+  grey, or by degree when that is on too).
+- Layout in the layer's frame: the dot matrix in the lower 38 % (a row per set in column order, a column per
+  intersection), every other row on a light grey band; the intersection bars above it with their counts; the set
+  names left of the matrix (X axis tick font at 0.8 of its size) and the set-size bars left of the names, growing
+  leftwards, with the sizes at their ends. Bars and member dots dark grey (64), other dots light grey (210), the
+  member dots of a column joined by a 2 pt line. No axes, no legend. The `.opj` writer saves a column plot of the
+  first set column with a warning.
+- Not done: list-style input (a column of members per set), sorting and limiting choices, colouring by set or
+  degree, axes with ticks for the two bar charts, Origin's Plot Details.
+
 ## 15. Multi-panel graphs (P0, GP-PAN-01)
 
 Use: several panels on one page, most often a vertical stack of cyclic voltammograms or XRD patterns that share the potential or 2-theta axis, with the X tick labels shown only under the bottom panel. Status: researched on 2026-11-12 from the definition files of Origin's plotting functions (variable names and defaults only), the public help pages on stacked and multi-panel graphs, and three Origin runs through COM on our own synthetic data (scripts and pictures in `re-workspace/scratch/graph-p0/`, git-ignored). Tags as in section 12; **[COM]** is behaviour seen in Origin. Where the current online help **[W]** and Origin disagree, Origin decides.
@@ -2146,7 +3614,7 @@ Check values [COM]: 3 panels gave (14.99, 63.33, 75, 26.68) for layer 1 and tops
 
 **Arrange Layers** (`layarrange`): 2016 defaults are gaps of 5 and margins of 15 on every side. Width = (100 - left - right - (cols - 1) x h_gap) / cols and height likewise; layers fill the grid row by row from the top left. Check: 4 layers in 4 x 1 gave tops 15, 33.76, 52.51 and 71.26, height 13.75, width 69.99 [COM].
 
-**Merge Graph** (`merge_graph`): 2016 defaults are gaps 5 and 5 and margins 15 (left), 10 (right), 10 (top) and 15 (bottom). 2 graphs gave 2 x 1, 3 gave 2 x 2 with one empty cell and no layer in it, 4 gave 2 x 2 and 5 gave 3 x 2 (fits rows = ceil(sqrt(n)) and cols = ceil(n / rows) [INF]). The rectangles follow the Arrange Layers formula exactly; merged layers are not linked and text is scaled (0.46 for 2 x 2, 0.36 for 3 x 2) [COM].
+**Merge Graph** (`merge_graph`): 2016 defaults are gaps 5 and 5 and margins 15 (left), 10 (right), 10 (top) and 15 (bottom). 2 graphs gave 2 x 1, 3 gave 2 x 2 with one empty cell and no layer in it, 4 gave 2 x 2 and 5 gave 3 x 2 (fits rows = ceil(sqrt(n)) and cols = ceil(n / rows) [INF]). The rectangles follow the Arrange Layers formula exactly; merged layers are not linked and text is scaled (0.46 for 2 x 2, 0.36 for 3 x 2) [COM]. Measured in full in 15.7c.
 
 ### 15.2 Model
 
@@ -2356,6 +3824,502 @@ disabled. UI tests cover the measured grouping/frames, source immutability, para
 comments, selected rows, Column/Scatter, manual dimensions/spacing, invalid geometry, Cancel/Escape
 and one-step Undo/Redo; grid regression cases include the measured 1/2/3/5-group arrangements.
 
+### 15.7c Merge Graph Windows (T60, measured 2026-11-15)
+
+Graph > Merge Graph Windows copies finished graphs into the cells of one new graph. Measured in
+Origin 2016 through `merge_graph` (its interface names and defaults, then 40 scripted merges of stock
+Line graphs and its dialog; probes and outputs in the ignored `re-workspace/scratch/t60/`):
+
+- **Page:** 11.41 x 7.973 in (6846 x 4784 dots at 600 dpi), landscape whatever the sources' pages;
+  Portrait turns it; Width/Height/Unit set another size (a 30 x 20 in page kept every percentage
+  and factor).
+- **Cells:** the Arrange Layers formula (15.1) with gaps 5 and 5 and margins 15 (left), 10 (right),
+  10 (top), 15 (bottom), filled row by row from the top left. 3 x 1 gave (15, 9.992, 75.01, 21.68),
+  tops 36.66 and 63.34; 1 x 3 lefts 15, 41.67, 68.33 (21.66 x 75); ygap 0 heights 25. Rows and
+  columns default to `ceil(sqrt(n))` x `ceil(n / rows)` (2: 2 x 1, 3 and 4: 2 x 2, 5: 3 x 2); an
+  empty cell gets no layer ("Add Extra Layer(s) for Grid" off).
+- **Layers:** a source's layers stay together in its cell; a double-Y source kept its right Y
+  layer linked to its left one (link index remapped, `x.link` 1, frame 100 % of the parent).
+  Source graphs remain independent of each other by default. Keep Source Graphs is on by default.
+  "Rearrange Layout" off leaves every layer at its source frame (they overlap) with factor 1.
+- **Link Source Graphs:** layers 2 and up get `layer.link` 1 in "% of Linked Layer" units (layer 2
+  of a 3 x 1 at (0, 123, 100, 100)) with `x.link` and `y.link` 0: position only.
+- **Show Axes Frame** (with a gap of 0): the panels with a panel below them get no X tick labels
+  (`x.showlabels` 0), no ticks (`x.ticks` 0) and no X title (`xb.show` 0); the bottom panel keeps
+  all three. In a row (xgap 0) the panels with one on their left lose their Y title, tick labels and
+  ticks. The dialog notes "Overlapping axes/ticks are hidden".
+- **Keep Layer Aspect Ratio:** the layer keeps its width-to-height ratio in percent of each page,
+  as large as fits, at the top left of its cell (3 x 1: 20.57 x 21.68 for a 68.16 x 71.83 source).
+- **Text factor** (`layer.factor`; Scale Mode Auto and "Scale with Layer Frame" gave the same in
+  every case; Fixed Factor sets it): 1 when the cell is at least 68.16 % wide or 71.83 % tall (the
+  stock template layer's size), otherwise `sqrt(w h) / 75.6` (w, h the cell in percent), shown to two
+  decimals: 2 x 2 0.46, 3 x 2 and 2 x 3 0.36, 3 x 3 0.29, 4 x 4 0.20, no gaps and margins 0.66,
+  margins 30 0.23, a 65 x 21.68 cell 0.50 but 70 x 21.68 gives 1, 21.66 x 70 gives 0.52 but 21.66
+  x 74 gives 1. Neither the page nor the source's own layer size (30 x 30, 50 x 50, 80 x 40 %)
+  changed it. 75.6 is fitted (between 75.4 and 75.9); Origin's own formula is not known.
+- **Dialog** (our description): Merge (Active Page, All in Active Folder, ... (Open) by default,
+  All in Project, Specified), Graphs list, Keep Source Graphs, Rearrange Layout, then collapsible
+  Arrange Settings (rows, columns, Add Extra Layer(s) for Grid, Keep Layer Aspect Ratio, Treat Each
+  Source Graph as a Unit (on), Link Source Graphs, Set Layer Width/Height by Common Scale, Show
+  Axes Frame), Spacing (in % of Page Dimension), Page Setup (Orientation, Original Size, Width,
+  Height, Unit), Scale Elements (Scale Mode, Fixed Factor), Add Label (None, A, a, Custom; Top
+  Left/Right Outside/Inside), a preview, OK and Cancel.
+
+**Sheaf** (`sheaf_core::merge`): `MergeOptions` holds these settings with Origin's defaults and
+`Project::merge_graphs` makes the graph (fresh name `Graph<n>`, first source's page style, the
+measured page and cells; `auto_text_factor` multiplies the fonts of axis titles, tick labels,
+legends and text labels). A source whose layers stand side by side on its page is fitted into its
+cell by the box round its unlinked layers. Validly linked layers keep their frames, so double-Y and
+stacked sources stay intact. With Link Source Graphs, an unlinked layer that other layers follow (the
+left layer of a double-Y source) stays unlinked, because a linked layer cannot be a parent. Sheaf
+adds **Share X** (`share_x`, `--share-x`): the linked layers also follow the first one's X scale one
+to one, the vertical shared-X figure of the brief. Linking needs Rearrange Layout (the dialog greys
+it with Arrange Settings). A typed page size is used as given. The text factor also scales the
+plots' data labels (unmeasured) and a Fixed Factor applies without rearranging (unmeasured; Auto then
+gives 1 as measured). The app's Merge choices include the project-wide list, a Specified
+checklist with Up and Down, and the source choices below. All in Project is the
+Sheaf default for projects with multiple graphs. Duplicate, missing or non-graph
+sources, too few sources or cells, a factor outside 0.05 to 20 and a page side
+outside 0.5 to 200 in are refused without changing the project.
+
+**Treat Each Source Graph as a Unit** (Origin 2016 measured 2026-11-22) starts
+selected. With it off, the merge gives each independent layer a separate grid
+cell. Linked layers stay with their parent and keep their order in the graph.
+Two sources with three independent layers between them gave an automatic 2 × 2
+grid. A right Y layer stayed with its parent even when it came after another
+independent layer in the source layer list. The extra blank layer filled the
+last cell when requested. Common Scale used the first layer of each cell, and
+panel labels still appeared once per source graph. Rearrange Layout off
+preserved the source frames.
+[Origin Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/)
+
+With grouping on, the measured merge placed the source's independent layers
+by their shared bounding box and added a position-only link to its first
+layer. Sheaf preserves its existing grouped behavior with independent root
+layers and one text factor per source graph. With grouping off, a manual grid
+must have room for every panel. Origin 2016 placed overflow back in the first
+cell in the measured 1 × 2 merge of three panels.
+
+**Common Scale** (Origin 2016 measured 2026-11-22). The width and height
+checkboxes independently size each panel in proportion to the displayed X or Y
+axis span on the panel's first layer. Origin measures the absolute difference
+between the two endpoints in data units. A reversed axis gives the same
+length, and a log axis uses the endpoint difference. A linked second Y axis
+does not contribute to the panel height. Each column starts after the widest
+panel and gap in the preceding column. Each row starts after the tallest
+panel and gap in the preceding row. A wholly vacant track takes the mean
+size of occupied tracks. The existing margins and gaps leave the space
+allocated to the tracks. In a 2 × 2 grid of X spans 50, 30, 20, 60 and Y
+spans 30, 80, 60, 20, the widest panels in the two columns are 31.81% and
+38.18% of page width. The tallest panels in the rows are 40.01% and 30% of
+page height. Selecting either common scale supersedes Keep Layer Aspect Ratio.
+[Origin Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/)
+
+Sheaf resolves source axes through the plot renderer during preview and
+merge, including automatic limits. With Share X on, a panel whose first
+layer follows the merged root is sized using the shared X span. The chosen
+frames also determine automatic text scaling. These controls apply only
+with Rearrange Layout on.
+
+**Add Extra Layer(s) for Grid** puts an independent empty Line layer in each
+unused cell when Rearrange Layout is on. The layers have automatic axes and
+use the selected text scale. With Common Scale they fill their row and column
+slots. With source grouping off, Origin 2016 also placed the blank layer
+in its grid position. With grouping on, the scripted merge appended blank
+layers at the default page position, overlapping the source panels in its
+PNG output. The [T60 brief](../tasks/T60-merge-graphs-layer-management.md) records the measurements.
+
+**Panel labels** (T60, Origin 2016 measured 2026-11-22). Three source graphs
+arranged in a 2 × 2 grid received one editable text object per source on its
+first layer. This held with both a double-Y source and a source with two
+separated unlinked layers. The fourth, empty cell had no label.
+The letter choices produced A/B/C and a/b/c in source order. Custom
+`Graph##` produced Graph01/Graph02/Graph03 and `Panel $(i)` produced
+Panel 1/Panel 2/Panel 3. Plain custom text was repeated on each source.
+The four corner positions put the label on the chosen side of both the
+horizontal and vertical edges of the first layer with about 2% of its extent as
+padding in each direction. The label used a nominal 30 pt font, scaled with
+the layer. Labels were also created with Rearrange Layout off.
+[Origin merge command](https://docs.originlab.com/x-function/ref/merge_graph/) ·
+[Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/)
+
+Sheaf exposes these controls in Add Label. None is the default. A and a use
+alphabetical labels and extend past Z/z with AA/aa. Custom accepts literal
+text and the measured numbering forms, with a run of hashes specifying the
+padding width. The dialog measures the text in the figure's default font.
+The merge engine creates regular graph labels at the selected corner using
+Sheaf's existing text scale for the source layers. The
+draft uses the same settings for Preview and OK, and Undo removes the
+merged graph with its labels.
+
+**Custom enumeration codes** (Origin 2016 measured 2026-11-22). Passing
+`labelcustom` as a LabTalk literal string showed `%(u$)` generating A/B/C,
+`%(v$)` generating a/b/c and `%(p$)` generating a literal hash. Combined
+forms work, for example `%(p$)##` gives #01, #02 and #03. Sheaf expands
+these codes in source order alongside the existing numeric forms.
+
+**Source graph names.** The current Origin guide describes static labels from source
+short names. An Origin 2016 scripted merge of `SourceZ` and `SourceA` with `%H` instead
+produced two `Graph1` labels, the destination short name. The export after renaming
+`SourceZ` to `RenamedZ` retained both `Graph1` labels. In Sheaf, **Source Graph Name**
+copies each selected graph's short name into one editable panel label. Preview and OK
+use the same selection order, and later renames leave the copied text in place.
+[Origin Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/)
+
+**Roman panel labels.** The current Origin guide lists uppercase and lowercase Roman
+enumeration. Seven Origin 2016 script exports of 12 panels confirmed the letter and hash
+control. The tested Roman forms returned literal text, empty labels, or text with the
+substitution removed. Sheaf offers `I, II, III` and `i, ii, iii` in Label Text. Both start
+at one, follow source order, use IV and IX, and share the Preview and OK path with the
+other label modes. Custom still keeps unfamiliar tokens as literal text.
+[Origin Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/)
+
+**Folder source choices** (Origin 2016, T60 follow-up measured 2026-11-16): fresh
+standard Line graphs were placed using public Project Explorer commands. RootZ/RootA remain
+at the root, LocalZ/LocalA are direct members of Scope, ChildZ is in Scope/Zulu, OtherZ is in
+Outside, ChildA is in Scope/Alpha and DeepA is in Scope/Alpha/Deep. Graphs were created in that
+order; Zulu was created before Alpha, and LocalA was active for the Scope controls.
+`merge_graph option:=folder keep:=1` selected LocalZ then LocalA; `recursive` selected LocalZ,
+LocalA, ChildA, DeepA, ChildZ; root `folder` selected RootZ then RootA. Every source was
+validated as a one-layer graph and its folder path read back independently. Layer-by-layer
+plot dataset names establish membership/order; checked 800-pixel PNG exports establish two,
+five and two panels. The earlier three-member recursive control agrees. These direct-graph controls agree with creation order, and recursive traversal visits named
+child folders depth first;
+the measured ASCII folder names sort Alpha before Zulu despite folder creation order.
+
+The project-wide Native control selected root graphs, Outside, then Scope and its descendants.
+Sheaf keeps its existing All in Project/manual-list order; changing that separate contract is
+outside this source-filter slice. Current documentation describes the folder/recursive modes:
+[merge_graph](https://docs.originlab.com/x-function/ref/merge_graph/).
+Accepted command/readback/image hashes and owned-instance cleanup are in ignored scratch
+`t60-merge-folder-choices/native-proof.json`. Two initial shared-workbook probes used an
+unusable short-name reference and are excluded before any merge result. The accepted runs
+used independently validated active-workbook plots; all owned instances/guards closed,
+with foreign process identities preserved. Additional reverse-arrival controls could not start
+because COM reported Class Not Registered in both client architectures; no registration was
+changed. Native order after reversing folder arrival remains unestablished.
+
+Sheaf captures the Explorer folder when the dialog opens through either the menu or `--show`.
+Folder lists exclude workbook windows, respect implicit root membership, and show graphs in
+the order that will be merged. Direct graphs use existing Project creation order, matching the
+accepted fixture. Recursive child-folder sorting uses case-folded names (Unicode
+and equal-name tie behavior are Sheaf policy; Native controls covered distinct ASCII names).
+Changing only the Explorer selection keeps the captured source folder. Any folder-tree edit
+requires reopening before a folder-mode merge, preventing index paths from silently targeting
+another folder. All in Project/Specified keep their existing live graph-list behavior, ticks
+and manual ordering. Empty/one-graph choices are refused without history; source removal,
+multilayer grouping, layout, Undo and native/companion saves reuse the existing core merge.
+New-graph destination placement is outside these source choices.
+
+**Active Page, Open and Include Embedded** (T60, measured 2026-11-21).
+On Origin 2016, the scripted `merge_graph` Active Page mode made a new graph
+from the active window, with one or two layers in the measured examples.
+Scripted Open selected the active folder's two visible single-layer windows
+and two visible multilayer windows, in creation order, for six layers total.
+It excluded a minimized window, a hidden window and the graph in a child
+folder. This was a command probe. The current guide describes a one-frame
+preference for the dialog's initial list. An actual cell embedding was verified
+with `page.isEmbedded` (1). On that fixture, direct-folder mode returned eight
+layers. Include Embedded returned nine, with the embedded graph first.
+[Origin merge command](https://docs.originlab.com/x-function/ref/merge_graph/) ·
+[Merge Graph dialog](https://docs.originlab.com/origin-help/graphref-mergegraph/) ·
+[Insert Graph](https://docs.originlab.com/x-function/ref/insertgraph/)
+
+In Sheaf, Active Page uses the graph active when the dialog opens and is the
+initial choice for a project with only that graph. Open uses the captured
+folder and the current workspace visibility, excluding minimized windows.
+Include Embedded starts with graphs referenced by graph sheets and by cells
+of workbooks in that folder. It follows workbook order, sheet order and the
+stored order of a sheet's cell references, then appends the folder's ordinary
+graphs in creation order. Sheaf stores these worksheet items as links to
+standalone graph windows, so it resolves every link to its live graph and
+includes each window at most once. The three new choices can merge a single
+graph. The original choices and CLI still require two. Preview and OK use
+the same selection rules, and Keep Source Graphs applies to the selected
+graph windows, including the ones found through worksheet references.
+
+The Merge dialog's vertical scroll viewport fills the available dialog width. Short source
+choices no longer shrink its clipping rectangle around the narrow top controls, so longer
+option labels remain readable. The existing height limit, source choices and footer remain.
+This is a Sheaf layout correction, checked against desktop captures, not a new Origin measurement.
+
+**Merge preview** (T60 follow-up, 2026-11-16): Origin's current
+[FAQ139](https://docs.originlab.com/quick-help/mergegraphs/) documents a Preview button and
+an Auto Preview checkbox, and notes that previewing many graphs can be slow. Its
+[multilayer tutorial](https://docs.originlab.com/tutorials/multilayer-graph-customization/)
+shows an approximation of the merged page to the right of the settings. These are documentation
+contracts; no fresh Origin 2016 timing, default checkbox state or exact geometry was measured
+because COM activation is currently unavailable. No registry or installation changes were made.
+
+Sheaf shows the full draft page to the right of the scrollable settings. **Preview** renders
+on demand; **Auto Preview** updates after a draft or source change. Auto starts off (Sheaf policy),
+avoiding an initial expensive render on large projects. Both use the exact same `MergeOptions`
+and existing core operation as OK, applied to a disposable project clone. The normal screen/export
+renderer draws the resulting plots, axes, linked layers, labels and page margins; source-removal
+options affect only that clone. Preview does not allocate IDs in the real project or change its
+revision, dirty flag, Undo or Redo. OK retains the existing one-step edit; Cancel/Escape discard
+the preview.
+
+The cached image is invalidated by any option, document revision/generation, folder validity or
+pixel-density change. With Auto off, a changed draft shows the Preview prompt instead of an
+outdated image. Invalid merges show the core validation error instead of the previous image;
+folder-tree changes require reopening before any preview computation. The whole page is fitted
+inside a 640 by 480 pixel raster at normal density (up to 1280 by 960 at high density), preserving
+its aspect ratio. The right-hand image is fitted to the available width and at most 240 screen
+points high. These bounds, responsive geometry, invalidation and error rules are Sheaf policies,
+not measured Origin behavior. No model, renderer, file-format, CLI or MCP behavior changes.
+
+**Command line:** `sheaf merge-graphs PROJECT (--graph NAME ... | --all-graphs) [--rows N]
+[--cols N] [--gap H,V] [--margins L,R,T,B] [--portrait] [--page-size W,H] [--keep-aspect]
+[--link] [--share-x] [--hide-inner] [--text-scale auto|keep|FACTOR] [--remove-sources] [-o FIGURE]
+[--dpi N] [--save PROJECT]`; at least one of `-o` and `--save`.
+
+### 15.7d Layer Management and fitting the page (T60, measured 2026-11-15)
+
+**Origin's Layer Management window** (opened by `laymanage`; our description): a "Layer Selection"
+grid (#, Name, Link to) on the left; tabs Add, Arrange, Size/Position, Link, Axes and Display; a
+preview on the right; the note "Use the Apply buttons on each tab to update your preview graph. Use
+the OK button to apply the changes in preview graph to source graph."; Undo, OK and Cancel.
+- Add: Type (the nine presets in 21.1), Link To, X Scale and Y Scale. The Origin 2016 capture
+  starts at Bottom-X Left-Y, None, Linear and Linear. See 21.17 for plot and scale readback.
+- Arrange: Arrange Order (Layer Index Order, Current Position Order), Number of Rows and Columns
+  (1, 1), Add Extra Layer(s) for Grid (on), Keep Layer Aspect Ratio, Treat Linked Layers as a
+  group, Link Layers, Set Layer Width/Height by Common Scale, Show Axes Frame; spacing gaps 5 and
+  5, margins 15, 10, 10, 15 (the merge values, not `layarrange`'s 15 on every side).
+- Size/Position: Option Resize, Move, Swap, Align. Resize and Move take Units (% of Page, inch, cm,
+  mm, pixel, point, % of Reference Layer (default)), a Reference Layer and Width/Height (100, 100)
+  or Left/Top (0, 0); Swap takes two layers and a Reorder tick; Align a Reference Layer and a
+  Direction (Left, Top, Right, Bottom).
+- Link: Link To (None or a layer), X and Y Axis Link (None, Straight(1 to 1) default for X of a
+  linked layer, Align, Custom with X1/X2 or Y1/Y2), Units (% of Linked Layer default) and "When
+  dragged to reposition, also reposition parent layer".
+- Axes (scales; per side Axis, Tick In & Out/In/Out/None, Title, Tick Label, Formula) and Display
+  (Drawing Order; Color, Border Dimensions (% of Layer: 16.6, 10, 12.4, 15.2), Scale Elements:
+  Scale with Layer Frame or Fixed Factor).
+
+**Sheaf's Layer Management** (`sheaf_core::layer_manage`, `dialogs/layer_management.rs`; Graph menu,
+page right-click and layer icon menu, the icon's layer selected): the layer list allows several
+layers. Add, Arrange, Size/Position, Link, Axes and Display work on a copy shown as
+numbered frames on a page-shaped preview. Undo takes back the last Apply. OK writes the copy in one
+undo step. Cancel and Escape discard it. Link displays Custom Formula expressions set in New
+Layer (Axes), section 21.15. Align, the Units combo and the reposition-parent switch are disabled.
+Arrange with no selection takes every layer; "Treat Linked
+Layers as a group" places a layer with the layers linked to it as one unit; Link Layers links the
+later units to the first in position only. Sheaf choices (not measured): Move in "% of Reference
+Layer" counts from the reference layer's top left corner, a pixel is 1/96 in, the reference layer
+starts at layer 1, and a reference layer that follows a selected layer is refused (it would move
+with it). The Link tab shows the first selected layer's link; Swap with Reorder refuses an order that
+puts a parent after its child.
+
+**Add Extra Layer(s) for Grid** (T60, 2026-11-22). Apply creates an independent,
+empty Line layer in each cell left by the arranged layers or groups. The
+numbered preview shows each addition in its cell. Common Scale supplies the
+cell frames when selected. The new layers have automatic axes and stay
+independent when Link Layers is selected.
+When arranging a selection, the new layers join the preview selection so a
+second Apply can include them. Undo removes layers created by the last Apply,
+and OK commits the whole preview in one document edit. Sheaf starts with the
+checkbox off to preserve the existing arrangement workflow.
+
+The Origin Arrange tab documents filling the unused cells. Origin 2016's
+checkbox started on in the captured dialog. The applied Origin 2016 geometry
+remains unverified.
+[Origin Arrange tab](https://docs.originlab.com/origin-help/laymanage-arrangetab/)
+
+**Arrange by Common Scale** (T60, 2026-11-22). The width and height choices
+use the displayed X and Y axis spans of each selected layer. With Treat
+Linked Layers as a group selected, a group uses its root's axes and relative
+frame positions. The calculation follows the chosen Arrange Order and the
+Common Scale grid rules in 15.7c. Selecting either axis takes priority over
+Keep Layer Aspect Ratio. Apply resolves the axes of the current preview,
+including scale links applied on the Link tab. Undo rolls back that Apply
+and OK commits the preview as one document history entry.
+
+Origin documents proportional widths and heights in the Arrange tab. Its
+Origin 2016 `layarrange` command exposes only uniform sizing, and attempts
+to drive the affected dialog did not produce a fresh geometry measurement.
+Sheaf uses the sizing rules measured for Merge Graph Windows.
+[Origin Arrange tab](https://docs.originlab.com/origin-help/laymanage-arrangetab/)
+
+**Modify Axes** (T60, 2026-11-22 through 2026-11-23). Select one or more Cartesian layers and use
+the Axes tab to change X or Y scale type, move or hide the primary axis, set its tick direction,
+show its title and tick labels, or enter a numeric tick-label formula of `x`. Opposite Line,
+Opposite Ticks, Opposite Title, Opposite Tick Label and Opposite Formula set the edge facing it.
+For the usual bottom and left primary edges, these settings affect the top and right.
+The facing edge shares the dimension's resolved scale, title text and fonts.
+Tick direction applies to both major and minor ticks on the chosen edge.
+The facing title and labels may remain visible with the facing line hidden.
+Clearing an authored facing formula displays the numeric tick values on that edge.
+
+Apply changes the chosen settings in the preview. A mixed value stays as it was on each layer
+until explicitly edited. Scale type applies to independent axes only. Straight-linked axes keep
+their parent scale while remaining eligible for display edits. Scale changes retain explicit
+limits and use Sheaf's normal axis resolution. The preview remains a numbered frame view. Undo
+restores the settings loaded into the tab, and OK writes the preview as one document edit.
+
+Origin 2016 shows Bottom, Left, Top and Right controls for line, tick direction, title, labels
+and formula. A single Line layer was exported with bottom major ticks pointing out and top
+major ticks pointing in. The EMF bottom axis was at y = 2053 with ticks ending at 2087,
+and the top axis was at y = 285 with ticks ending at 319. The top formula `x*10+100`
+showed 100 through 150 while bottom labels showed 0 through 5. The right formula `x+200`
+showed 200 through 210 while left labels showed 0 through 10. Hiding the top line removed its
+ticks and kept its title and labels. Hiding the right labels retained the right title.
+[Origin Axes tab](https://docs.originlab.com/origin-help/laymanage-axestab/),
+[LabTalk axis and label settings](https://docs.originlab.com/labtalk/ref/layer-axis-obj/)
+
+Sheaf retains the inherited settings for existing mirrored and paired axes until an override
+is edited. The independent display settings survive in `.sheaf` and `.opj.sheaf`. Bare
+`.opj` reports the omitted facing style.
+
+**Display > Color > Background Color** (T60 follow-up, measured in Origin 2016 on
+2026-11-16): the stock layer starts at None (`layer.color=0`). The palette has None,
+Classic colours and custom colours. Two independent layers initially green (3) and blue (4)
+were used to check scope. Selecting layer 1, choosing Red and Apply, then Cancel left the
+source at (3, 4); repeating with OK gave (2, 4), changing only layer 1. Selecting both layers
+showed a mixed-value marker. Explicitly choosing None, Apply and OK gave (0, 0).
+The preview is separate from the source until OK. Seven isolated native runs completed;
+accepted settled captures, control lists and readbacks are hashed in ignored scratch
+`t60-layer-display/native-proof.json`. Earlier delayed-paint captures and a misdirected
+palette click are excluded as colour-change evidence.
+
+Sheaf now exposes this background control for one or more selected layers, using the existing
+`Layer.background`, export and persistence paths. None clears that field. The eight shared
+basic presets and editable opaque RGB bytes are the current Sheaf palette; the full native
+palette layout is not copied. Mixed layers keep their individual colours until an explicit
+choice; switching the selection reloads its draft. Apply changes only the working preview,
+Undo restores the previous preview, OK makes one document history entry, and Cancel/Escape
+leave the source alone. No selection, an unchanged colour and a final preview equal to the
+source add no history. OK refuses to overwrite layer edits made behind the window. Frames,
+links, axes, plots, legends, gradient settings and border settings are preserved. The small
+numbered-frame preview shows base colours; it does not render gradients or full plots.
+Native `.sheaf` saves and `.opj` companions retain the colour. The native writer reports the
+omission from bare `.opj`. Supporting current docs:
+[Display tab](https://docs.originlab.com/origin-help/laymanage-displaytab/) and
+[Layer properties](https://docs.originlab.com/labtalk/ref/layer-obj/).
+
+**Display > Color > Border Fill Color and Border Color** (T60 follow-up, Origin 2016,
+2026-11-16): these use a rectangle outside the plot frame. A fresh standard Origin-template
+three-point Line graph starts with Background Color, Border Fill Color and Border Color at
+None. Its frame is left 17.91, top 11.58, width 68.16, height 71.83 percent of the page.
+Border Dimensions shows left 16.6, top 10, right 12.4, bottom 15.2 percent of the layer.
+These are measured fixture values, not defaults established for every template.
+
+Separate fresh graphs were used for a red outline and a red fill, chosen through the settled
+Display palette, Apply and OK. Both checked PNG exports are 800 x 612 pixels. In each,
+the red rectangle's inclusive bounds are (53, 27) to (756, 577), matching the rounded bounds
+from expanding the layer frame by those four percentages of its width/height. The plot frame
+itself is approximately (143, 71) to (689, 510). The outline surrounds the plot and its margins;
+the fill colors both the plot interior and the expanded margins. In the fill export, pixels
+(80, 300), (400, 300) and (400, 50) are red while (10, 10) stays white; those four samples
+are white in the outline control. `layer.color` stays 0 (None), `layer.border` stays 0 and
+the frame percentages do not change. `layer.border` is the separate legacy ornament setting
+(off/shadow/marble/whiteout/blackout); it is not either of these colour controls.
+
+Accepted settled control captures, property readbacks, exports and hashes are recorded in
+ignored scratch `t60-layer-border-display/native-border-proof.json`. Export calls returning
+False and the interrupted first fill run are excluded; the accepted replacement fill completed
+with its own Origin instance and helpers closed. Other sessions' instances were preserved.
+These controls establish the geometry and independence from Background Color; multi-layer
+mixed/selection behavior, overlap drawing order and changes to Border Dimensions remain open.
+
+**Sheaf Display border (2026-11-22).** The Color option has Background Color, Border Fill Color
+and Border Color, each with None, the shared presets and RGB channels. Border Dimensions accepts
+left, top, right and bottom outsets from 0 to 1000 percent. Left and right use the layer width.
+Top and bottom use its height. The default values follow the measured Line fixture. Sheaf draws
+the independent border fill beneath the plot-frame background, with a 0.75 pt outline. The
+800 × 612 Sheaf reference exports match the measured red fill and outline bounds within one
+pixel. Tight exports include the visible expanded rectangle. The preview uses the same
+percentages with its numbered layer frames.
+
+Apply changes the edited fields on the selected layers. Mixed fields keep their individual
+values until edited. Undo reverts the last preview Apply and OK makes one document history
+entry. A native `.sheaf` file or the `.opj.sheaf` companion stores colours and dimensions.
+The writer reports the omission from bare `.opj`. The existing Background tab and View >
+Show > Frame still use the plot rectangle. Sheaf's overlap ordering and numeric input bounds
+are implementation choices.
+
+The **Drawing Order** setting applies to the graph page. An Origin 2016 two-layer
+Line graph reported `page.cntrl=0` by default. With a white inset, that setting
+left 1,704 red pixels in its 700 × 535 export. Setting `page.cntrl=4` reduced
+that count to 833, then removing the inset background restored it to 1,699.
+The changed pixels lay around the inset. [Origin Display tab](https://docs.originlab.com/origin-help/laymanage-displaytab/) · [LabTalk page properties](https://docs.originlab.com/labtalk/ref/page-obj/)
+
+In Sheaf, Draw Composite paints the visible layer fills before the layers' data,
+axes and other foreground items. Draw Layer by Layer paints an entire layer
+before the next layer, so a later opaque fill can cover earlier data. The latter
+is the default for Sheaf projects to preserve existing rendering when a saved
+file predates the option. The Display tab's Apply and Undo update the working
+preview, and OK commits the page choice in one project Undo step. The `.sheaf`
+file and the Origin project companion save the choice. Sheaf's raw `.opj` writer
+reports the omitted flag when exporting the composite choice.
+
+**Scale Elements** changes the selected layers. In Origin 2016, a stock Line
+layer started at 68.16 × 71.83% of the page with `layer.fixed=0` and
+`layer.factor=1`. Halving only its width kept factor 1. Halving only its
+height gave 0.65, and halving both sides gave 0.46. Fixed Factor 0.75
+survived a resize. The axis title and legend still reported their authored
+22 pt sizes. The two prominent EMF font heights changed from 91 and 75
+units at factor 1 to 42 and 34 at 0.46 and to 69 and 56 at 0.75. The
+curve pen changed from 7 units to 3 and 5. Restoring the auto-scaled
+stock frame restored the original font heights and pen widths.
+[Origin Display tab](https://docs.originlab.com/origin-help/laymanage-displaytab/) · [LabTalk layer properties](https://docs.originlab.com/labtalk/ref/layer-obj/)
+
+Sheaf's **Scale with Layer Frame** fits the measured factors with the
+square root of the nominal frame area divided by 0.7554. The area uses page
+fractions, including the parent frame for a linked layer. For frames narrower
+than 68.5% and shorter than 71%, it rounds the factor to hundredths with a
+minimum of 0.10. At either threshold it uses 1. These bounds and the area
+formula are a fit to the measured cases. **Fixed Factor** accepts 0.05 through
+20 and stays constant through resize. The default is Fixed Factor 1 to
+preserve existing Sheaf graphs. The factor scales supported axis, legend,
+free-text and data-label fonts, axis lines, ticks and grids, and plot pens,
+symbols and error caps through the shared scene layout. The authored sizes
+stay available for editing. Apply stages the selected layers, Undo restores
+the previous preview, and OK commits one project Undo step. The `.sheaf`
+file and `.opj.sheaf` companion store the mode. Bare `.opj` reports the
+omission and writes the authored styles.
+
+**Fit Page to Layers** (`pfit2l`; Margin Control Border (default) or Tight, Border Width 5, Adjust
+Direction Height and Width (default), Height Only, Width Only), measured on the stock page: the
+layers keep their size and distance from each other in dots; the page becomes the box round the
+content plus, with Border, the border width in percent of the **old** page on each side (5: 321 of
+6432 and 246 of 4923 dots; 10 twice that); Tight adds about 13 dots. Height Only keeps the page width
+and every left; Width Only the reverse. The content box is the layer frames and the page's
+objects, **not** the tick labels or axis titles: with a border of 0 the layer's left edge became the
+page's (its Y tick labels and title fall off the page) while the box reached 370 dots above the
+frame, where the stock legend stands. A graph with data and an empty one gave the same numbers.
+
+**Fit Layer to Graph** did nothing measurable in Origin 2016: on a one-layer graph (layer moved to
+30, 20, 40, 40 percent, or 130 x 120 at -10, -10) and a two-layer graph, the page size, every layer
+position and the picture were the same before and after, from the menu and by its accelerator, with
+no dialog. What it acts on (a selected object, perhaps) is unknown, so Sheaf leaves it grey (tag `N`).
+
+**Sheaf's Fit Page to Layers** (`Graph::fit_page_to_content`, `sheaf_plot::fit_content_bounds`): Graph
+> Fit Page to Layers... opens Margin Control (Border, Tight), Border Width (5) and Adjust Direction
+(Height and Width, Height Only, Width Only); Format > Fit Page To Layers... opens the same window, as
+Origin's Format item does (measured 2026-11-15, T70). The content box is the layer
+frames and the boxes of legends, text labels, drawn shapes and slope annotations; Tight leaves
+1.56 pt (13 dots at 600 dpi). One undo step.
+
+**Fit Page To Printer** (Format menu, T70, measured 2026-11-15): acts at once; the page becomes the
+default printer's printable area for the Page Setup paper in the page's orientation (the stock 10.72 x
+8.205 in page became 10.667 x 8.0 in on landscape Letter: 1/6 in less on the left and right, 1/4 in on
+top and bottom); the layers keep their frames in percent of the page. Sheaf asks the default printer
+(Windows) and otherwise uses the paper less those measured edges (12 pt, 18 pt). One undo step.
+
+**Change X, Change Y, Ungroup** (plot right-click menu, T73, measured 2026-11-15): Change X and Change Y
+list the plot's sheet's columns (`[Book1]Sheet1!A(X)`, ...) in column order, the current one ticked and
+the one the plot uses on the other axis greyed; choosing one replaces that column, the legend and axis
+title follow, and the axis keeps the range it was drawn with (Sheaf fixes an automatic range at its
+drawn values). On a plot of a group Change X/Y are greyed and Ungroup ends the group with every plot
+keeping its drawn colour (Sheaf makes those colours explicit); on a plot in no group Ungroup is greyed.
+One undo step each.
+
+**Axis Center** (axis right-click menu, after Axis Zoom In/Out; T70, measured): the axis keeps its span
+and its range moves so that the value under the right-click becomes the middle (X 0..11 at 5.42 gave
+-0.08..10.92); only that axis changes and its range becomes fixed. Sheaf works in the axis' own scale
+(decades on a log axis) and keeps an axis reversed by its limits reversed (Axis Zoom too).
+
 ### 15.8 Origin project files
 
 The `.opj` reader reads the layers of a panel graph as independent layers with the limits stored in the file, so the owner's panel graphs already draw at Origin's ranges without links (only the second layer of a double-Y graph is linked, by the rule of section 12.7). Where Origin stores `layer.link`, `x.link` and `y.link` was not found in the layer header (section 12.7 lists bytes that differ for the linked layer of a double-Y graph); reading panel links, and writing panel graphs, needs that first.
@@ -2377,7 +4341,8 @@ The `.opj` reader reads the layers of a panel graph as independent layers with t
 - The `.opj` bytes of layer links (15.8).
 - Owner choices: the page size of stacks with many panels (Origin keeps the page; a 6-panel stack on the upright Line page has panels of about 61 pt), one Y title by default instead of one per panel, panel labels such as (a) and (b) (Merge Graph can add them; not measured), and one colour per panel across the graph instead of Origin's colours per layer (with the cyclic voltammetry palette, every one-curve panel gets the first light blue).
 - Merge Graph's automatic rows and columns were seen only for 2 to 5 graphs.
-- Not tested in Origin: the column assignment of PAN2VERT and PAN4 with several X columns, horizontal stacks, and the defaults of the Layer Management dialog's Arrange tab.
+- Not tested in Origin: the column assignment of PAN2VERT and PAN4 with several X columns and horizontal stacks. The Layer Management Arrange defaults were measured on 2026-11-15 (15.7d).
+- Merge Graph Windows: Origin's own text-factor formula (15.7c fits it).
 
 ## 16. Free text labels (P0, GP-TXT-01)
 
@@ -2399,7 +4364,7 @@ The `.opj` reader reads the layers of a panel graph as independent layers with t
 **Desktop app.**
 - Graph > Add Text... and the page's right-click "Add Text...": open the Text window for a new label in the active layer, placed in the middle of its frame (`0.5, 0.5`).
 - The Text tool of the Tools toolbar: a click on the page places the label at that point in the layer under the click (a click outside every frame uses the active layer) and opens the Text window. The tool ends after one label, or with Esc.
-- The Text window has the text (several lines; escapes allowed), Size, Bold, Italic and Rotation, and OK, Apply and Cancel. A new label is in the project only after OK or Apply; Cancel, or OK with no text, adds none. OK or Apply on an existing label with no text is refused with a message (Delete removes a label).
+- The Text window has inline formatting buttons, text (several lines; escapes allowed), Size, Bold, Italic, Rotation and a rendered preview (7.5), and OK, Apply and Cancel. A new label is in the project only after OK or Apply; Cancel, or OK with no text, adds none. OK or Apply on an existing label with no text is refused with a message (Delete removes a label).
 - Double click on a label, or its right-click "Properties...", opens the window for it. A click selects it; dragging it moves it (the selection handles follow the pointer; the label moves when the button is let go). Delete removes it.
 - Each of Add text, Edit text, Move text and Delete text is one undo step.
 - `sheaf-app --show text:N` opens the Text window of the N-th label of the first graph (for pictures).
@@ -2446,6 +4411,8 @@ Unmeasured, so chosen by Sheaf: the default line width and colour, the arrow hea
 - Add, Move, Edit and Delete of a drawn object are one undo step each ("Add drawn object", "Move drawn object", "Edit drawn object", "Delete drawn object").
 - The right-click menu of a drawn shape has Delete, Properties..., "Bring to the front" and "Push to the back". The ordering commands move that shape to the end or beginning of its layer's shape list, retaining all geometry and style. Cut and Copy remain greyed. This within-layer shape ordering is Sheaf's choice and has not been measured in Origin.
 - Ordering changes the renderer and topmost hit together. The moved shape's selection follows its new index; undo/redo clears a selected shape when its layer's shape list changed, so later Delete or Properties cannot silently target another object. An open shape-properties window closes when the layer's shapes change, as for other shape edits. An edge move or stale index does nothing and adds no undo step. Labels, legends and other layers retain their existing stacking behavior.
+- A selected line or arrow has two endpoint resize handles; a rectangle or ellipse has four corner handles. Their positions come from the shape's coordinates, not the stroke/arrowhead bounding box. In Pointer mode, dragging a handle fixes the opposite endpoint/corner and changes only the chosen coordinates. Arrow endpoint identities and all styles are retained; inverted/crossed corners and off-frame coordinates are allowed. This resize interaction is Sheaf's choice, not measured Origin behavior.
+- A resize previews without changing the project and commits one "Resize drawn object" undo step on release. A no-op, Escape or stale/cancelled drag leaves the project unchanged. Collapsed line/arrow geometry and zero-span rectangle/ellipse geometry are rejected with a 0.001 UI-point tolerance to absorb screen-coordinate roundoff. Resizing has no Shift aspect/snap constraint; the separate drawing-tool constraints above still apply.
 - `sheaf-app --show shape:N` opens the window of the N-th object of the first graph (for pictures).
 
 **Command line** (`sheaf plot`, `sheaf export`, style option):
@@ -2457,7 +4424,7 @@ An `.opj` file written here does not hold drawn objects. The writer says so in a
 
 ### 17.5 Not done
 
-Colour of the head apart from the line, head width, dash of the head, rounded rectangles, pattern fills, page and scale attachment, resizing by handles, Cut, Copy and Paste, ordering across object kinds/layers, grouping, snapping to a grid, polylines, curves, pictures and the inset graph.
+Colour of the head apart from the line, head width, dash of the head, rounded rectangles, pattern fills, page and scale attachment, ordering across object kinds/layers, snapping to a grid, polylines, curves, pictures and the inset graph.
 
 
 Measured with LabTalk's `draw` command (2026-11-13, `re-workspace/scratch/draw17/draw1.out.txt`), which
@@ -2477,6 +4444,237 @@ Selectable, movement, resizing, rotating, skewing and Edit locks) for lines, and
 Dimensions, Control for rectangles. Sheaf now uses 0.5 pt, a 10 pt head and the LT Gray (192, 192, 192)
 fill of a new rectangle; it still attaches every object to the frame (lines and arrows do not follow the
 axis scale), and the ellipse tool was not measured.
+
+### 17.6 Slope annotation (T52)
+
+A slope marked between two data points of a plot, linked to the data (Origin 2026b's Slope Annotation tool).
+
+**What Origin does** (documentation only, not measured; this was written on a machine without Origin):
+
+- [W:originlab.com/2026b] "Graph Annotation Improvements": "New Slope Annotation tool".
+- [W:origin-help/tools-toolbar] The Tools toolbar entry reads "Add a slope Annotation object".
+- [W:2026b release notes, ORG-32493, summary only] The slope is computed between two selected points from their coordinate values.
+
+Everything below is Sheaf's own choice, unmeasured, and must be checked against Origin before it is called Origin's behaviour.
+
+**Model.** `Layer::slopes: Vec<SlopeAnnotation>` (saved only when not empty). `SlopeAnnotation { plot, x, row_a, row_b, show_legs, label_offset_pt, color, width_pt }`:
+`plot` is the Y `ColumnId` of the plot and `x` its X `ColumnId` (stable when plots are reordered; `Graph::remap_columns` renumbers both on File > Append, as for the rugs). The annotation belongs to the first plot of the layer with that Y and, when `x` is stored, that X, so two plots that share a Y column (other X, offsets or multipliers) are told apart; `x` of `None` (saved without it, or a plot with no X column) matches any X, and if several plots still match the first one is used. The tool, `--slope` and MCP store both columns. Moving a plot to another layer (Move Plot to Right/Left Y, `move_plot_to_layer`) moves its annotations with it in the same undo step, unless another plot left behind is also theirs; the right Y layer a new right axis creates starts without annotations. the rows count from 0 (the worksheet shows them from 1), `show_legs` defaults to true, `color` `None` is the plot's colour, `width_pt` is 1.
+
+**What is drawn.** The two points are the plot's rows as drawn: multipliers, offsets and stacking applied, masked, filtered and missing rows excluded. A segment joins them (`width_pt`), the optional legs run horizontally from the first point to the second point's X and then vertically to the second point (dashed, 0.75 of the width), and the label sits at the middle of the segment, 8 pt to the upper side of it (plus `label_offset_pt`); on a steep segment (the normal pointing more than 0.1 sideways) the label is anchored beside it, starting to the right of the segment or ending to its left, so it never covers the segment, in the legend's font and the annotation's colour. Nothing is drawn, and no label, when a row is missing, not a number, masked, filtered out or outside the plot's range, when the plot is not in the layer or has no one-point-per-row data (pie, box, violin, ridgeline, hexbin, histogram, parallel, treemap, sunburst), when a value cannot be placed on its axis (not positive on a log axis), when the two X values are equal (dx = 0), when either point is outside the frame, in a waterfall layer, or in a polar or ternary layer. The drawn objects of section 17 keep their order; the annotations are drawn after the data and before the legend and labels.
+
+**The value.** `slope = dy / dx` in the axes' own coordinates: data units on a linear axis; on a log10 axis the logarithm to base 10 of the values, so a slope is per decade of that axis; ln and log2 axes use their base (per e-fold, per octave); other scales (reciprocal, probability, ...) use the data values. A Tafel plot of potential (mV) against current on a log10 X axis therefore reads in mV per decade, whichever two rows are picked. Four significant digits (`sheaf_calc::trend::sig_str`, the trendlines' format). With the axes' units the label is `slope = 118.3 mV/dec`: the numerator is the unit of the column on the drawn Y axis or `dec`, `e-fold` or `oct` on a log Y axis; the denominator is the unit of the column on the drawn X axis (horizontal bars swap the axes: their drawn X axis shows the Y column) or `dec`, `e-fold`, `oct` on a log X axis or `dec`, `e-fold`, `oct` on a log X axis; the unit text is appended only when both parts are known (so a log X axis needs only the Y unit; a linear X axis needs both columns' units). Both axes log10: `dec/dec`.
+
+**Commands.**
+
+- Desktop app: Tools toolbar > Slope (after Circle; the status bar says what to click). A click near a data point (the Data Reader's snapping, 30 screen points, nearest point of the nearest plot) picks the first point; a click near a point of the same plot (the nearest point of that plot only) adds the annotation, selects it and the tool is the Pointer again. A click on the same row, or too far from a point, only repeats the hint. A click on a plot without one point per row (histogram, box, violin, ridgeline, hexbin, parallel, treemap, sunburst, pie) is ignored and the status bar says "Slopes need a plot with one point per row"; a masked, filtered or missing point is refused the same way ("Row N is masked, filtered out or not a number"), the first point staying picked. Esc cancels. The new annotation is one undo step ("Add slope annotation"). A click on the segment or its label selects it; Delete or the right-click menu removes it ("Delete slope annotation"); a double click or Properties... opens a window with Show Legs, colour (Auto is the plot's) and width; OK and Apply are one undo step each ("Edit slope annotation"), and the window closes when its annotation is deleted or undone.
+- `sheaf plot ... --slope A,B` (also `sheaf export`): worksheet rows from 1, repeatable; every `--slope` applies to the first plot of the first layer. A value that is not two different whole numbers from 1, a row beyond the first plot's data, a first plot without one point per row, or a row that is masked, filtered out or not a number, is an error that quotes the value and writes nothing. The annotations are saved with `--save`. MCP: `style.slope`, a list of `"A,B"` strings or `{row_a, row_b}` objects.
+- `.opj`: not written; the save warns ("layer 1 has 2 slope annotations that an Origin project file written here cannot hold ...") and the `.opj.sheaf` companion keeps them.
+
+**Not done.** Dragging the label, a free decimals setting, a unit-less "per decade" switch, attaching an annotation to a plot by position instead of by column, annotations across plots, slope annotations in the Graph Slicer or copied with the layer's other objects.
+
+**Object Edit Bring to Front / Send to Back (T63 G).** In Sheaf the two Object Edit toolbar buttons
+dispatch the same `OrderShape` operation as the shape context menu (one undo step, selection follows
+the moved shape). They are enabled only when a drawn shape is selected and the move is possible
+(already frontmost / backmost greys the matching button); text, legend and axis-title selections keep
+them disabled (broader object ordering is B2). Not measured in Origin 2016 yet; the greyed-without-
+selection behaviour follows Origin's convention for Object Edit buttons.
+
+### 17.7 Straight lines (T67, measured 2026-11-15)
+
+Origin 2016's Graph > Add Straight Line (`addline`; probes `tools/origin-ref/addline-*.lines.txt`):
+Type Vertical (default) or Horizontal, At Value (0), Color (black), Style (Solid, Dash, Dot, Dash
+Dot, Dash Dot Dot, Short Dash, Short Dot, Short Dash Dot), Label Display Format (automatic;
+".2" gives two decimals), Label Location Top (default), Bottom, Left or Right,
+Selectable and Moveable (on), Name. It makes the line (`vline`, `vline1`, ..., `hline`, ... or the
+name) and its label (`<name>Text`), 0.5 pt wide, attached to the layer's scales; a vertical line
+runs from the Y axis' from to its to at X = value, and these ends stay where they were after a
+rescale. The label is the value, in the line's colour and the layer's text size, its centre 5 % of
+the axis span from the line: a vertical line's Top label above the frame, Bottom below it, Left and
+Right beside the line half-way up; a horizontal line's Top label above the line at the middle of
+the X range, Bottom below it, Left and Right outside the frame's edges at the line's Y.
+
+**Automatic label precision (Origin 2016, 2026-11-29).** In the same graph's EMF
+exports, X = 2.345678 and Y = 3.456789 read as 2.34568 and 3.45679 with major
+steps of (2, 5) and (0.25, 0.5). Setting the axes to three and four decimal
+places gave the same labels. Decimal labels use up to five places after the
+decimal point for magnitudes from 0.001 through 1,000,000, with trailing zeros
+trimmed. Nonzero values outside that range use six significant digits in E
+notation. With the axis tick labels set to Scientific, the line label uses
+six significant digits in power-of-ten notation. Exact powers display as
+the power alone. A separate .2 format on the line gives
+two fixed decimals. [OriginLab addline reference](https://docs.originlab.com/x-function/ref/addline/)
+
+**Sheaf** (`sheaf_core::straight_line::StraightLine` in `Layer::straight_lines`; drawn by
+`plot/src/straight_line.rs`): the same options and names, label placement and formats (the 5 % is
+taken of the frame, which is the axis span on linear axes; on log axes in the frame too, unmeasured);
+a line whose value is outside the axis range is not drawn; `span` keeps the ends the app's dialog saw
+(None, as the command line makes them, runs across the frame). Graph > Add Straight Line... opens the
+window; OK adds the line in one undo step; a click on the line or its label selects it (after axes
+and plots, which a line across the frame would otherwise hide), Delete removes it, a double click or
+Properties edits it ("Straight Line"). Clearing Selectable lets clicks through.
+`sheaf plot --vline X[,top|bottom|left|right]`
+and `--hline Y` add lines to the first layer. `.sheaf` keeps them; `.opj` leaves them out with a
+warning and the companion keeps them.
+
+OriginLab documents dragging with **Selectable** and **Moveable** checked and
+updating the position label from the new value. [OriginLab's straight-line guide](https://docs.originlab.com/origin-help/insert-axis-related-objects/)
+
+In Sheaf, drag either the line or its label with the Pointer. A vertical line
+moves in X, and a horizontal line moves in Y. The selection previews the move
+within the visible axis range using that axis's scale. Releasing sets the value
+and updates the label in one Undo step. Esc cancels the move. The line retains
+its original span along the other axis.
+
+### 17.8 Drawn-shape clipboard audit (T125, documentation only)
+
+The [official drawing-object guide](https://docs.originlab.com/origin-help/create-draw-objects/)
+was read on 2026-11-17. It documents single-object Copy through context/Edit menus
+or Ctrl+C, and ordinary Paste at a clicked graph destination. Same-location
+Ctrl+Shift+V is explicitly a 2025 addition. The default placement behind the last
+pasted object changed to placement in front in 2018b. This version split prevents
+claiming a same-coordinate append as ordinary Origin2016 Paste. These are [DOC]
+facts; no fresh Native measurement, COM retry or installation change was made.
+
+The first implementation is scoped in [T125](../tasks/T125-drawn-shape-clipboard.md)
+to one existing line/arrow/rectangle/ellipse. It remains open. A clicked anchor,
+physical dimensions across unequal layer frames, source/target attachment, exact
+2016 insertion order, Cut/history, focus precedence and clipboard lifetime still
+need an explicit tested contract. Current Shape coordinates are frame fractions;
+test-only graph-view coordinate helpers do not supply a production paste-point
+route. That route borders the active resize/drag/geometry ownership and must be
+coordinated before implementation. No Rust, model, renderer, IO or menu behavior
+changes in this audit; Cut/Copy remain grey and no new Paste shortcut is enabled.
+Multiple selection, Ctrl-drag, worksheet XY extraction, OLE/Copy Page and format
+copying are distinct routes outside this slice.
+
+**Implemented 2026-11-19 (T125, Claude Windows "t30-origin"; not measured).** The contract
+(`crates/app/src/shape_clip.rs`):
+
+- **Copy and Cut:** a drawn object's right-click Copy keeps a snapshot of it, with its two points
+  in page points from the top-left corner of its bounding box. Cut does the same and then deletes the
+  object, one undo step ("Delete drawn object"). Copy changes nothing in the project.
+- **Lifetime:** the snapshot is taken when copied. Later edits to the source or deleting it do not
+  change it, and it stays across projects until the program closes. It is Sheaf's own clipboard, not
+  the system one, and it holds one object.
+- **Paste:** while an object is copied, the right-click menu of the page or of a layer's empty area
+  starts with Paste.
+  - Paste puts the top-left corner of the bounding box at the clicked point: in the clicked layer, or
+    in layer 1 on the bare page.
+  - The copy keeps its size in points in a frame of another size, its endpoint order (an arrow keeps
+    its direction) and its style.
+  - The copy goes in front of the layer's other drawn objects (Origin's 2018b order; 2016 put it
+    behind the last pasted object, which Sheaf does not track). One undo step ("Paste drawn object").
+- **Text labels (T147, 2026-11-19):** a text label's right-click Cut and Copy use the same
+  clipboard. A label holds the clipboard instead of a drawn object, and the other way round. Paste
+  puts the label's anchor (a table's top-left corner) at the clicked point, with its text, font and
+  rotation unchanged ("Paste text"). Cut deletes it in one undo step ("Delete text").
+- **Axis titles (T148, 2026-11-19):** an axis title's right-click Copy puts a text label on the
+  clipboard. It has the title as shown (the automatic one built from the column too), the axis's
+  title font, and a 90-degree turn for a vertical axis. Paste makes it a free text label. Cut also
+  deletes the title in one undo step ("Delete axis title"). The title's Bring to the front and Push
+  to the back stay grey.
+- **Edit menu and keys (T149, 2026-11-19):** on a graph, Edit > Cut, Copy, Paste and Clear act on
+  the selected object, and so do Ctrl+X, Ctrl+C and Ctrl+V (while no text field has the keyboard).
+  - Cut and Copy work on a drawn object, a text label or an axis title. Clear deletes whatever the
+    Delete key deletes (also a legend, a slope, a straight line or a scale).
+  - Paste goes to the active layer, at the page point clicked last with either button, or the
+    middle of the layer before any click.
+  - Each item is greyed while it has nothing to work on.
+- **Not done:** attachment to data or page, several objects at once, and Ctrl+drag copies.
+
+
+### 17.9 Pictures on a graph page (T216, 2026-11-20, not measured)
+
+Origin's graph page right-click menu has Insert Images From Files... (section 26.2 lists it). Sheaf's
+version: the item opens the system file picker for a PNG file; the picture becomes a drawn object of the
+clicked layer (`ShapeKind::Image`, its PNG kept in the project as base64 text) with its top left corner
+at the clicked point, 96 pixels to the inch (0.75 point a pixel), made smaller with its proportions kept
+to fit two thirds of the page; one undo step ("Insert Image"). A file that is not a readable PNG is
+refused. Like the other drawn objects it is selected, moved, resized, aligned, grouped, cut, copied,
+pasted and deleted; it has no border unless its line width is set. It is drawn on screen and into SVG,
+PNG/TIFF/JPEG/BMP and PDF exports (an SVG `<image>` with a data URL) and into EMF as a 24-bit
+`EMR_STRETCHDIBITS` bitmap, transparency blended onto the page colour (T237 slice 9); EPS leaves it out,
+and an `.opj` written here leaves it out with the other drawn objects (the `.opj.sheaf` companion keeps
+it). Only PNG files; Origin's link-to-file and other formats were not measured.
+
+### 17.10 Plot by group from the command line (T224, 2026-11-20, not measured)
+
+Origin's `plotgroup` X-Function plots worksheet data grouped by the values of a column. Sheaf's command line
+does the data-grouping part: `sheaf plot FILE -t line -y Current --group Cell` (any ordinary XY template:
+line, scatter, line + symbol, column, ...) splits the rows of the Y columns (and of the X column they are
+plotted against) by the values of the group column, in order of first appearance, into a new sheet
+`Grouped` (per value an X column and the Y columns, named after the value; rows with an empty group value
+are left out; `Project::group_columns`), and plots its Y columns: one curve per value, the legend naming the
+values. The group column is never plotted. Not with `--y2`, `--graph` or `--panels`. Origin's graph and
+layer grouping (a graph or layer per value) and the dialog are not offered.
+
+### 17.11 Send Graphs to PowerPoint (T232, 2026-11-20, Sheaf's file, not measured)
+
+Origin's graph page and window title-bar menus have **Send Graphs to PowerPoint...** (`sendppt`), which hands
+graphs to a running PowerPoint. Sheaf writes a PowerPoint file instead (`sheaf_io::pptx`): the graph page's
+menu item (after Export Graphs...) opens a small window, **Active graph (name)** (the default) or **All graphs
+in the project (N)** in project order, OK then asks for a `.pptx` file (Graphs.pptx). The file has one slide per
+graph, 16:9 (13.333 x 7.5 in, PowerPoint's Widescreen), white, with nothing on it but the graph: a PNG of the
+page at 300 dpi (Export Graphs' default) made as large as fits inside a quarter-inch margin, proportions kept,
+centred, named after the graph. The command line does the same with `sheaf export project -o slides.pptx`
+(`--graph` repeated or `--all-graphs`; `--dpi`, `--image-width`, `--image-height` and `--margin` apply to the
+pictures). Checked by opening the file in PowerPoint (Microsoft 365, through COM: 2 slides, 960 x 540 pt, one
+picture each, no repair prompt). Origin's slide template, placement and title options are not offered.
+
+**Word (T242, 2026-11-20).** The same window has **PowerPoint (.pptx)** (the default) and **Word (.docx)**; with
+Word, OK asks for a `.docx` (Graphs.docx) and writes one graph per page (`sheaf_io::docx`): a US Letter page with
+one-inch margins, the graph's 300 dpi PNG as an inline picture as large as fits the 6.5 in text width (and 8.5 in
+of height, leaving room for the caption), centred, with the graph's name in a centred paragraph under it and a
+page break before each graph but the first. The page menu keeps Origin's one item; Origin's own "Send Graphs to
+Word" (later versions) was not compared. `sheaf export project -o graphs.docx` does the same (`--graph` repeated
+or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
+468 pt wide, the captions Graph1 and Graph2).
+### 17.12 Extract Data in Region (T355, Origin 2024b feature, not measured)
+
+Origin 2024b copies the data inside rectangular, oval or freeform regions drawn on a graph to a worksheet; Origin 2016
+has no such tool, so this is Sheaf's own. The right-click menu of a drawn rectangle or ellipse has Extract Data in
+Region (lines, arrows and pictures do not): every plot of the object's layer is searched over the rows it shows, and a
+point is inside when its place on the page, through the layer's axis scales (log, reciprocal, reversed limits), lies
+inside the rectangle or the ellipse inscribed in it (`sheaf_plot::region::points_in_shape`); rows with a missing X or Y
+are left out and the offsets of stacked plots are not applied. The points go to a new workbook "Extracted from
+region": per plot with points inside, an X column (the plot's X name, "Row" without one), a Y column (its Y name) and a
+Disregard column "Source row" (1-based), each commented "in the region of <plot>". One undo step ("Extract data in
+region").
+
+Mask Data in Region and Unmask Data in Region (T413, same menu) mask or unmask the Y cells of those points (the
+plots' Y columns, rows found the same way, masked rows included), as one undo step ("Mask data in region" / "Unmask
+data in region"); the status line counts the cells changed, and nothing happens when none would change.
+
+Several regions (T422): when the layer has two or more drawn rectangles or ellipses, the menu of each also has
+Extract Data in All Regions, Mask Data in All Regions and Unmask Data in All Regions, which work on the points inside
+any of them (a point inside two overlapping regions counts once; `sheaf_plot::region::points_in_shapes`).
+
+Freeform regions (T479): the Tools bar's **Region** button (after Circle; Origin 2016's Tools bar has a Region tool too, not
+measured) draws a closed freeform outline by dragging: a point is kept every 2 page points along the pointer, the outline closes
+from the last point back to the first, and letting go adds it as a drawn object ("Add drawn object", the tool returns to the
+Pointer; a scribble with a box under 3 points across draws nothing). The object (`ShapeKind::Region`) keeps its points as
+fractions of its bounding box, so moving, resizing and aligning it move and stretch the outline; it has a line colour, width,
+dash and an optional fill like a rectangle and is saved in `.sheaf` files (an `.opj` names it among the drawn objects it cannot
+hold). Its menu has the region entries above, and it counts among the layer's regions for the All Regions entries; a point is
+inside by the even-odd rule (`Shape::outline_contains`), so the parts of a self-crossing lasso enclosed twice are outside.
+
+### 17.13 Cause-and-effect (fishbone) diagram (T375, Origin 2026 feature, Sheaf's layout, not measured)
+
+Plot > Categorical > Cause-and-Effect Diagram and `sheaf plot FILE -t fishbone [-y COL,...] [--effect TEXT]`
+(`Template::Fishbone`, `Project::plot_fishbone`, `sheaf_core::fishbone`): each chosen column is a category, named
+by its long name (else its short name), and its non-empty cells, as shown, are the causes, in row order. With no
+column chosen (no `-y`), every column of the sheet is one. The effect's text defaults to "Effect"
+(`--effect` on the command line; in the app it is edited on the graph like any label).
+
+The graph has one layer without axes or legend, the frame over most of the page, and the diagram is made of
+ordinary drawn objects and text labels, so each part can be moved, restyled or edited: a 2 pt horizontal arrow
+(the spine) across the frame's middle with the effect in 14 pt bold right of its head; one 1 pt slanted rib per
+category, alternately above and below (the first above), meeting the spine at even steps, with the category's
+name in 11 pt bold beyond its outer end; one 0.75 pt horizontal twig per cause, evenly spaced along the rib from
+its outer end towards the spine, ending on the rib, with the cause in 9 pt starting at the twig's left end just
+above it. Long causes may run past their twig; nothing measures text yet. A text-only file needs its header line
+named on import (`--header-lines 1 --long-name-line 1`), because the import cannot tell a header of text from
+text data. Not done: nested sub-causes, Origin's own look and its nested frequency charts.
 
 ## 18. Plot Details: drop lines, fill under the curve, data labels, layer background (T13)
 
@@ -2735,7 +4933,7 @@ that multipliers are omitted. Screen and all exports share the transformed scene
 plot/coordinate combinations beyond Cartesian line/scatter are not Origin-measured here.
 
 Display tab (measured, section 18 list): Sheaf offers Labels (the tick labels of both axes), Data
-(`LayerDisplay::show_data`), Frame (the opposite-edge lines of both axes), Clip Data to Frame (off: the
+(`LayerDisplay::show_data`), Frame (the plotting rectangle, see 22.10), Clip Data to Frame (off: the
 data may run over the whole page), Grid on Top of Data (the grid lines are drawn after the plots), and
 X Axes and Y Axes (off hides that axis: line, ticks, tick labels and title; the grid stays; what Origin
 hides is not measured). Data on Top of Axes (`LayerDisplay::data_on_top`, default off) draws the
@@ -2832,8 +5030,9 @@ Measured with `tools/origin-ref/origin-dialog.ps1` on a graph whose second layer
   None (a new link starts unlinked).
 
 Sheaf (`graph_details.rs` `link_tab`, `Graph::set_link`): the same tab for every layer after the first, with
-None and Straight; Align and Custom are drawn greyed with their boxes (Sheaf has no formula links). Link to
-lists None and the earlier layers that are not linked themselves (Sheaf follows one level of links); a layer
+None and Straight and a read-only display of Custom Formula expressions set in New Layer (Axes),
+section 21.15. Align is greyed. Link to lists None and the earlier layers eligible to be parents
+(Sheaf follows one level of links); a layer
 that others are linked to cannot be linked. Changing the link keeps the layer where it is on the page: its
 frame is converted between fractions of the page and of the parent's frame.
 
@@ -3337,7 +5536,61 @@ Masked Points. Nothing of the graph tools themselves has been measured. Every ch
 **[Sheaf choice]** (made without Origin, change it when measured) or **[?]** (not known). The mechanism, the
 core edits, is independent of those choices.
 
+### 18.12 Vertical Drop Line and Column + Label (T68, measured)
+
+Origin 2016's Plot > Symbol > Vertical Drop Line and Plot > Column/Bar/Pie > Column + Label are its `DROPLINE`
+and `ColumnLabel` templates, measured 2026-11-15 by plotting through them and exporting 1600 px PNGs
+(`re-workspace/scratch/t68`): DROPLINE draws the scatter's symbols and a 0.5 pt vertical drop line in each plot's
+colour from every point to the bottom of the frame (the axis, not zero); with two plots the symbols go square,
+circle (the plain scatter keeps squares). ColumnLabel draws the column plot (red, green, ...) with each value
+written above its own column in Arial 22 pt, about 5.8 pt above the top, centred on the bar also when columns are
+grouped. Sheaf: `Template::VerticalDropLine` (scatter, `decor.drop.vertical` on, symbol type By One) and
+`Template::ColumnLabel` (column, data labels on, position Above, a quarter of the font size, 5.5 pt, above);
+data labels of grouped columns and bars are now centred on their own bar. CLI `-t vertical-drop-line`, `-t
+column-label`.
+
+### 18.15 Line Series (T82, measured 2026-11-16)
+
+Origin 2016's Plot > Line + Symbol > Line Series makes the graph at once: every worksheet row of the
+selected Y columns is one line through its values at X = 1, 2, ..., k (k columns, column order); rows are
+not joined. It is one plot with the k-point segment connection (`get %C -l` 2 for two columns, 3 for
+three), filled black squares of size 8, the X axis labelled with the column names and titled "Series",
+the Y axis "Values" (X 0.75..2.25 for two columns, 0.5..3.5 for three); Origin keeps the rearranged
+data out of sight (lock icon). Sheaf: `Project::plot_line_series` adds a `LineSeries<n>` sheet to the
+workbook (positions and values row by row, and the column names), one Line + Symbol plot with
+`Connect::Segment2`/`Segment3`/`Segments(k)` (k >= 4, saved as `{"segments":k}`; `.opj` writes it
+straight with a note), all rows black, the names as X tick labels with a tick at every position, titles
+Series and Values; one undo step. Segment connections group the plot's rows by their index (rows
+1..n, n+1..2n, ...): a missing value breaks its group's line and never shifts later groups.
+
+### 18.14 Column Scatter (T79, measured 2026-11-16)
+
+Origin 2016's Plot > Symbol > Column Scatter draws every selected Y column as points standing at its
+position 1, 2, ... in plot order: filled diamonds of size 8 coloured by the group (black, red, ...), no
+line, the points of a column spread sideways by a jitter (within about +-0.15), the X axis from 0.5 to
+n + 0.5 with one tick per column labelled with its name, the Y title "Range", the usual legend. Sheaf:
+`PlotKind::ColumnScatter` and template `column-scatter` (menu, `sheaf plot -t column-scatter`), placed
+by the box chart's category axis; the jitter is a fixed golden-ratio sequence within +-0.15 (Sheaf's
+choice: Origin's rule was not measured). Trendlines, rugs and slopes do not use the jittered X. `.opj`
+writes a scatter of the data with a warning.
+
+### 18.13 Scatter Central (T75, measured 2026-11-15)
+
+Origin 2016's Plot > Symbol > Scatter Central is the scatter graph with both axes crossing in the middle
+of a boxed frame: `layer.x.position` and `layer.y.position` -50 with `posType` 1 (percent), against 0
+for Scatter. The Y title stands horizontally above the frame at the Y axis' x, the X title rotated left
+of the frame at the X axis' height. Sheaf: template `scatter-central` (menu, `sheaf plot -t
+scatter-central`) with `Axis::offset_pct` -50 on both axes (the X offset is new here: percent of the
+frame height, "% From Bottom/Top" in the axis window), the frame drawn as a box, and the titles of any
+axis moved into the frame placed at its end as above; offsets 0 and outward (T61) are unchanged. New
+layers start at offset 0. `.opj` notes a lost X offset as it does a Y one.
+
 ### 20.1 Sheaf's rules
+
+**Superseded in part by 20.4 and 20.6** (Origin measured, Sheaf changed to follow it): the click in Mask mode,
+Remove Bad (pick, then Enter), the undo labels, the reach, the plots a mask acts on (Tab) and the ending of a mode
+are as 20.6 says; the paragraphs below keep their [Sheaf choice] text where 20.6 does not replace it (Move
+entirely, hidden masked points, clipping, Skip Points, waterfall).
 
 - **Any shown plot of any layer [Sheaf choice].** A tool acts on the points of the plots the pointer picks, the
   nearest point that the graph draws within the Data Reader's reach (30 screen points), in any layer; a
@@ -3464,24 +5717,2523 @@ designation and the row counted from 1 (`Document::mask_points`, `remove_bad_poi
 - `--show data-tool:mask|move|remove` and `--show mask-points:4,5` (rows from 1 of the first plot) put the
   first graph in a mode or mask rows, for screenshots (the Data Reader's `--show reader` does the same).
 
-### 20.4 To measure on Windows (`tools/origin-ref`)
+### 20.4 Measured in Origin 2016 (`tools/origin-ref`, 1024x768 window, `origin-dialog.ps1 -NoDialog`)
 
-1. Cursor shape while Data > Mask Data Points, Move Data Points and Remove Bad Data Points are on; whether the
-   menu item shows a check mark, and how the mode ends (Esc, double-click, right-click, another tool).
-2. Mask: rectangle or click or both; which plots (active plot, all plots of the layer, all layers); whether
-   the X cell is masked with the Y cell; the effect of Ctrl and Shift (add to, toggle); whether it can unmask
-   from the graph and how (Data > Mask Data Points again on a masked point, or Ctrl).
-3. Remove Bad: whether it sets the Y cell missing or deletes the row (read the worksheet afterwards with
-   LabTalk `wks.nRows` and the cell value), whether the X cell stays, and what happens in a formula column.
-4. Move: whether X and Y both change or only Y, the numbers written (exact or snapped, a rounding step?),
-   behaviour on log axes, with an offset or multiplier, in a column that a formula fills, and on a plot with
-   no X column; whether Shift or Ctrl constrains the direction; whether Esc during a drag cancels it.
-5. Whether each action is one Undo step in Origin (Edit > Undo's text), and whether the worksheet shows the
-   change at once.
-6. Whether the tools work on plots other than line, scatter and line + symbol (column, area, bubble), on
-   a graph with Hide Masked Points on, and on a worksheet with an active filter.
-7. The picking radius and whether a point under the pointer is highlighted first.
-8. Whether points clipped by the axis range, rows that Skip Points leaves without a symbol and the plots of a
-   layer with Show Elements Data off can be picked or masked; and, in a waterfall, whether the tools work on
-   the shifted curves at all.
-9. Move: whether the point follows the drag distance (Sheaf) or jumps to the pointer.
+Setup of every run: a workbook with X = 1..10 (A), Yb = 2X+1 (B), Yc = 20-X (C, plain numbers unless said),
+a Line + Symbol graph (or Scatter) of Yb and Yc against X in a 1024x768 Origin window, mouse and keys sent to
+it, the worksheet read afterwards by LabTalk (`stats` per cell with masking off gives n=0 for a masked or
+missing cell; the cell text with masking on gives `--` only for a missing cell; `wks.nRows`). Screenshots and raw
+runs are local (`re-workspace/scratch/t48`). Everything below is what Origin did; where Sheaf differs it is in 20.5.
+
+**Status of the nine items.** 1 cursor, check mark, ending: measured (Move's cursor not obtainable). 2 Mask: measured.
+3 Remove Bad: measured (what a formula column does: one run, see M3). 4 Move: **unmeasured** (M4). 5 undo: measured
+for Mask and Remove Bad, not for Move. 6 other plot kinds, Hide Masked Points, filter: **unmeasured**. 7 hit radius:
+measured roughly (M7), highlight before the click: none seen. 8 clipped, Skip Points, Show Elements Data, waterfall:
+**unmeasured**. 9 follow vs jump: **unmeasured** (Move). Origin runs are slow (about a minute per ten-row dump)
+and the last session was stopped by its time limit, so these were not reached.
+
+**M1. Menu, cursors, ending a mode.**
+- The graph's Data menu lists, under the three tools, one line per plot of the active layer ("1 g1 [Book1]Sheet1!
+  "X"(X), "Yb"(Y) [1*:10*]", numbered) with a check mark on the **active plot**. The three tool items show no check
+  mark while their mode is on. Origin has an active plot (the first one until another is picked; the Data Reader
+  click on a point of a plot makes that plot active, see M3).
+- Mask Data Points: a custom cursor (an arrow with a small icon at its lower right); the status bar reads that a
+  drag selects a region, Tab toggles the mode and Space toggles the shape; a yellow hint with the same words appears
+  the first time (it has a "do not show again" box). The green box in the toolbar row repeats the text.
+  The Tools toolbar has a mask button (own flyout, M2); the Pointer button is not pressed while Mask is on.
+- Remove Bad Data Points: the graph goes into the **Data Reader** (crosshair cursor, a Data Info window with
+  `[Book1]Sheet1[row]`, X and Y, a green readout `[Book1]Sheet1![5]: X = 5, Y = 11`, status text "Data Reader: Click
+  to read data value. Left/right keys go from point to point ..."); the Data Reader button of the Tools toolbar is
+  pressed. The point is then removed by pressing **Enter** (M3).
+- Move Data Points: the mode shows no change that was visible (no status text, no cursor change, Pointer button
+  stays pressed). The hollow squares seen after a click on a plot are the ordinary **plot selection** (a click on a
+  point selects the plots of the layer, a second click one point with a bold square), not the Move mode.
+  While the mode was on a click on the menu bar did not open the menu (the first click was swallowed) and clicks on
+  points selected nothing.
+- Ending: Esc ends the Mask mode; **right-click** ends it too and opens the graph's context menu (which has Mask,
+  Analysis Markers and Plot Details); a double-click does **not** end it (a drag after it still masks); a click on the
+  Pointer or the Data Reader button ends it (a drag after that changes nothing).
+- Opening the menu with the keyboard (Alt+D, Down, Enter) works as the mouse path.
+
+**M2. Mask Data Points.**
+- Default region mode: a **rectangle** drag. When the button is let go every point of **every plot of the layer**
+  inside the rectangle has its **Y cell masked** (Yb and Yc both, same rows); X cells are not masked. Masked points
+  are drawn in the mask colour (red).
+- **Tab** toggles between "all plots" and "active plot only" (a drag over points of both plots then masked only the
+  active plot's). **Space** toggles the shape between the rectangle and a **freehand closed path** (a drag that
+  traces a path; the points inside the path are masked; a triangle around one point masked just that point and a big
+  loop masked every point inside in both plots). The re-entry state after the menu is chosen again was not measured
+  (every run started fresh with all plots, rectangle).
+- A **click** (no drag) on an unmasked point **masks** it (the point must be within the hit radius, M7); a click on
+  a masked point leaves it masked; Ctrl, Shift or double-click make no difference to a drag or click.
+- The Tools toolbar mask button has a flyout of four modes: Mask Points on Active Plot, Mask Points on All Plots,
+  Unmask Points on Active Plot, Unmask Points on All Plots. A rectangle drag with an Unmask mode **unmasks** the
+  points inside (all plots or the active one). That is the only way to unmask from the graph: the Data menu's tool
+  masks only. The flyout choice reached by the menu path was not kept: choosing Data > Mask Data Points after the
+  flyout's Active Plot mode still masked both plots.
+- Esc, right click and the Pointer or Data Reader button end the mode before a drag, then the drag does nothing.
+- One Undo step per drag or click; Edit shows **"Undo Set Mask Data"** after a mask drag (a second Undo step below
+  it is the graph's creation). The Tools toolbar mask button's tip reads "Mask Points on Active Plot"; the Data
+  Reader tip is "Get data point".
+
+**M3. Remove Bad Data Points** (Data Reader plus Enter).
+- A click on a point (the reader picks it, shows its Data Info) changes nothing by itself. **Enter** then removes
+  the point. The arrow keys Left/Right move the reader from point to point and Enter removes the one reached (after
+  menu choice, no click, two Right keys reached row 7 and Enter removed Yb row 7). Delete, Backspace, Ctrl+Delete,
+  double-click and Ctrl+click do nothing; Enter in the plain Data Reader (button of the toolbar, not via the menu)
+  removes nothing.
+- The system variable `@YPR` (default 1) decides what is removed: with 1 the plot's **Y cell becomes missing**
+  (the row stays: X cell, other columns and `wks.nRows` unchanged, the text `--`); with 0 the **whole worksheet row**
+  is deleted (every column below shifts up, the last row of the data becomes missing).
+- The mode stays on after a removal (a second click and Enter removed a second point; one of the other plot works).
+- One Undo (Ctrl+Z) restores all of it; Edit shows **"Undo Remove Data Point"** (for `@YPR` 1 and 0 and for a
+  formula column).
+- A column set by a Set Column Values formula with Auto recalculation (Yc = 20 - X): Enter on its point: **inconclusive**.
+  The worksheet dump after the run showed no missing cell in the formula column (only the earlier Yb cell), so it is
+  not known whether Origin clears or refuses a formula column; unmeasured.
+
+**M7. Hit radius.** Clicking at a measured pixel distance from a plot's point (below, above, right or left)
+masked it at 2, 4, 6 and 8 pixels and not at 9 and more pixels for the default symbol size; for symbol size 24
+masked at 6, 10 and 14 and not at 15 or more, for symbol size 3 masked up to at least 9. So the radius is about
+the half symbol size plus a margin and not below 8 to 9 pixels. [Re-measured below if better pinned.]
+
+**M4. Move Data Points: not measured.** In about thirty Origin runs (menu by mouse and by Alt+D with the key
+count, with and without a plot or a single point selected first, with the Data Reader point set first, `@MDS=20`
+to enlarge the points, scatter and line + symbol, one and two plots, drags with `SetCursorPos` moves, with relative
+and with absolute `mouse_event` moves, slow and fast, from points and from offsets of 2 to 6 pixels around them, with
+Ctrl, Shift and Alt held, double-click first, click-move-click, arrow keys and Enter) no cell ever changed and the
+screen showed no drag feedback. Whether Move needs input that synthetic mouse events do not give, or a state not
+found, is unknown: what Move writes (X and Y or Y only), snapping, log axes, formula columns, Esc during a drag,
+modifiers and the undo text are all **unmeasured**. Origin's system variable `@MDS` is the size of the points of the
+Move tool (default -1, size 6), which is the only fact found about it.
+
+**M5. Undo.** One step each for a mask drag/click ("Undo Set Mask Data") and for a removal ("Undo Remove Data Point",
+`@YPR` 0 or 1); the worksheet shows the change at once (read right after the action).
+
+### 20.5 Where Sheaf differed from Origin (before part 2; what was done is in 20.6)
+
+1. **Active plot.** Origin has one; Sheaf has none. Origin's Mask default acts on all plots of the layer by region;
+   Tab switches to the active plot, and the toolbar flyout offers active-plot and all-plots modes. Sheaf: the pointer
+   decides, a rectangle masks every plot (same as Origin's default).
+2. **Click in Mask mode.** Origin: a click on an unmasked point masks it, a click on a masked point does nothing,
+   unmasking is only through the Unmask modes (rectangle). Sheaf: a click on a masked point unmasks it, a click on an
+   unmasked point does nothing. Sheaf has no Unmask modes, no Tab (active plot) toggle, no Space (freehand shape).
+3. **Remove Bad.** Origin: pick with the Data Reader (click or Left/Right) and confirm with Enter; Y cell missing
+   (rows kept) with `@YPR` 1, whole row deleted with 0; undo text "Undo Remove Data Point". Sheaf: a click removes at
+   once, always only the Y cell; no row-delete variant; no formula-column difference was measured (the one Origin run
+   was inconclusive; Sheaf refuses).
+4. **Ending.** Origin: right-click ends and opens the context menu, double-click does not end. Sheaf: Esc or Pointer
+   ends (Esc matches; right-click and double-click not defined).
+5. **Menu.** Origin lists the plots under the tools with the active plot checked; Sheaf has no such list. No check
+   on the tool items in either.
+6. **Undo labels.** Origin "Undo Set Mask Data" and "Undo Remove Data Point"; Sheaf "Mask 4 points of B(Y)" and
+   "Remove bad point B(Y) row 12" (Sheaf's own wording may stay).
+7. **Hit radius.** Origin about 8 to 9 pixels for the default symbol (more for larger symbols); Sheaf 30 points.
+8. **Move.** Unmeasured; Sheaf's design stays [Sheaf choice].
+
+### 20.6 What Sheaf does now (part 2, following 20.4)
+
+Changed to match Origin (core unit tests in `graph_data.rs`, UI tests in `ui_tests/graph_data_tools.rs`):
+
+1. **Mask click.** A click on an unmasked point masks it (that plot's Y cell); a click on a masked point leaves it
+   masked and records no undo step. The old rule (click unmasks) was wrong and its test was replaced.
+2. **Plots.** The drag masks the Y cell of every plot of the layer in the region (X cells never). Tab toggles
+   "active plot only" (the label in the corner of the graph names the mode: "Mask rectangle on all plots"). Sheaf's
+   active plot is the first plot until a click picks a point of another plot (Origin: the same, M1). The state is
+   reset when the mode is left, so re-entering starts with all plots; Origin's re-entry is unmeasured.
+3. **Shapes and unmask.** Space switches the rectangle to a freehand closed path (even-odd rule, the points inside
+   the traced path). Origin unmasks only from its Tools toolbar flyout; Sheaf has no such button, so **U** toggles an
+   unmask mode (rectangle, path and click) [Sheaf choice].
+4. **Remove Bad.** A click (or Left/Right, `reader::step`) picks a point, drawn with a heavy ring; **Enter** makes its
+   Y cell missing and the mode stays on; Delete, Backspace and double-click do nothing; Enter with nothing picked
+   does nothing; nothing is picked after a removal. Not built: the row-delete variant of `@YPR` 0 (Sheaf has no
+   system variables) and the starting point of Left/Right without a click (Origin's was not measured; Sheaf needs a
+   pick first). A formula-kept column is still refused with the message (Origin's behaviour was not obtained: one inconclusive run).
+5. **Undo text.** "Set Mask Data" (mask and unmask; Origin's unmask text was not measured) and "Remove Data Point"
+   (Edit shows "Undo Set Mask Data", "Undo Remove Data Point"). Move keeps Sheaf's "Move point B(Y) row 12".
+6. **Reach.** The Mask click picks within max(9, half the symbol size + 2) screen points (default symbol about 9,
+   size 24 about 14: M7, measured for the Mask click only); Remove Bad's click and Move's grab keep 30, like the Data
+   Reader, since no reach was measured for them [Sheaf choice]. The hover ring was dropped (Origin showed no highlight).
+7. **Ending.** Esc or a right-click ends the mode (the right-click also reaches the context menu); a double click does
+   not end it. The Pointer and Data Reader buttons end it as before.
+
+Still different: the Data menu has no plot list with a check on the active plot; no Tools-toolbar mask flyout (U
+instead); Move is Sheaf's design, unmeasured (M4): the reach for the grab (30), X-and-Y, follow-by-distance, undo text
+stay [Sheaf choice]. Unmeasured and left: items 6 and 8 (other plot kinds, Hide Masked Points, filters, clipped
+points, Skip Points, Show Elements Data, waterfall), the exact hit radius, log axes, column plots.
+
+## 21. Layers, insets and three/four Y axes (T61, measured 2026-11-15, Origin 2016)
+
+Everything here was measured in OriginPro 2016 on our own synthetic data (21 rows, X = 0 to 10, five Y columns of very different size) through COM/LabTalk and by driving the menus (`tools/origin-ref`). Raw outputs, pictures and the generator scripts stay in the git-ignored `re-workspace/scratch/t61/`. Anything not listed was **unmeasured**. Layer numbers are 1-based as in LabTalk; frames are in the layer's own unit (`layer.unit` 1 = % of page, 7 = % of linked layer); `showAxes` of an axis is 1 = bottom/left only, 2 = top/right only, 3 = both, 0 = none (`showLabels` follows it).
+
+### 21.1 Graph > New Layer(Axes) and the Graph toolbar
+
+**Menu** (Graph menu of Origin 2016; the short menu shows Add Plot to Layer, Layer Management..., Add Straight Line..., New Layer(Axes), Merge Graph Windows..., Legend, Fit Page to Layers..., Exchange X-Y Axes; the full menu adds Layer Contents... F12, Plot Setup..., Add Error Bars..., Add Function Graph..., Rescale to Show All Ctrl+R, Add Axis Scrollbar, Extract to Graphs..., Apply Palette to Color Map..., Add Graphs to Layout..., Speed Mode..., New Table..., New Color Scale, New Bubble Scale, New XY Scaler, Set Active Layer By Layer Icon Only, Fit Layer to Graph, Offset Grouped Data in Layer, Convert to Standard Font Size). **New Layer(Axes)** has nine items and then a separator and "Open Dialog..." (the `layadd` dialog):
+
+1. Bottom-X Left-Y
+2. Top-X (Linked Y Scale and Dimension)
+3. Right-Y (Linked X Scale and Dimension)
+4. Left-Y (Linked X Scale and Dimension)
+5. Top-X Right-Y (Linked Dimension)
+6. Bottom-X Right-Y (Linked Dimension)
+7. Inset (Linked Dimension)
+8. Inset With Data (Linked Dimension)
+9. No Axes (Linked XY Scale and Dimension)
+
+**There is no "Horizontal Axis Layer..." or "Vertical Axis Layer..." item in Origin 2016** (neither in the menu nor in `layadd`'s `type` list). The two greyed Sheaf items have no reference behaviour and are reassigned (21.8).
+
+**Toolbar.** The vertical Graph toolbar has six layer buttons, top to bottom, with these tooltips: "Add Bottom-X Left-Y Layer" (tooltip text "Add a new layer (X axis at the bottom and Y axis on the left)"), "Add Top-X Layer", "Add Right-Y Layer", "Add Top-X Right-Y Layer", "Add Inset Graph" ("Add a linked inset layer to the active layer") and "Add Inset Graph With Data" ("Add a linked inset layer and include the data from the active layer"). They add the layers of menu items 1, 2, 3, 5, 7 and 8 (the same result in the picture; Bottom-X Right-Y, Left-Y and No Axes have no button). Left-Y and Bottom-X Right-Y exist only in the menu and in `layadd`.
+
+**LabTalk.** `layadd type:=NAME;` with `NAME` = `normal`, `topx`, `righty`, `lefty`, `txry`, `bxry`, `inset`, `insetdata`, `noxy`. The layer is appended as the last layer, becomes the active layer (`page.active` = new index) and is named by `layer.name$` as in the table. `layadd userdef:=1 bottom:=B left:=L top:=T right:=R linkto:=P xaxis:=none|straight|custom yaxis:=none|straight|custom;` makes any combination. A probe with `bottom:=1 left:=0 top:=1 right:=1 linkto:=1 xaxis:=straight yaxis:=custom` gave link 1, x.link 1, y.link 2 = custom, both X sides shown (`x.showAxes` 3) and the right Y side (`y.showAxes` 2). The preset offset measurements are in 21.15.
+
+**Parent.** The parent of the new linked layer is the **active layer** (`layer.link` = its number): with three layers and layer 2 active, `type:=righty` gave link 2; `righty` then `topx` gave the top-X layer link 2. A linked layer's `unit` is 7 (% of linked layer) and its frame is the parent's, `0 0 100 100`.
+
+Measured on a plain Line graph (parent frame left 17.91, top 11.58, width 68.16, height 71.83 % of page; X -2.5 to 12.5, Y -25 to 125; the new layer is empty, so its own scales are the empty defaults 0 to 10, step 2):
+
+| type | `layer.name$` | link | x.link / y.link | frame | axes shown X / Y | scales |
+|---|---|---|---|---|---|---|
+| normal | BottomXLeftY | none (0) | 0 / 0 | unit 1, 15.59 / 8.531 / 68.17 / 71.83 (first run; 20.69 / 7.963 in a second run after data was plotted; the offset from the parent was **not** constant) | 1 / 1 | own |
+| topx | TopX | parent | 0 / 1 (straight) | 0 / 0 / 100 / 100 | 2 / 0 (top line, ticks and labels) | X own, Y = parent's |
+| righty | RightY | parent | 1 (straight) / 0 | 0 / 0 / 100 / 100 | 0 / 2 | X = parent's, Y own |
+| lefty | LeftY | parent | 1 / 0 | 0 / 0 / 100 / 100 | 0 / 1 (a second left axis over the first) | X = parent's, Y own |
+| txry | TopXRightY | parent | 0 / 0 | 0 / 0 / 100 / 100 | 2 / 2 | both own |
+| bxry | BottomXRightY | parent | 0 / 0 | 0 / 0 / 100 / 100 | 1 / 2 | both own |
+| inset | Inset | parent | 0 / 0 | 75 / 0 / 25 / 25 (left / top / width / height, % of linked layer) | 1 / 1 | own (empty 0 to 10) |
+| insetdata | InsetWithData | parent | 0 / 0 | 75 / 0 / 25 / 25 | 1 / 1 | **copied** from the parent (-2.5 to 12.5, -25 to 125) but not linked; the parent's first plot is plotted again in it |
+| noxy | NoAxes | parent | 1 / 1 | 0 / 0 / 100 / 100 | 0 / 0 | both = parent's |
+
+Pictures (PNG exports of each type are in the scratch folder): top-X, right-Y and top-X right-Y layers show ticks pointing out, tick labels and the placeholder titles "X Axis Title" / "Y Axis Title" until data is plotted in them; an empty layer has no curve. The inset is a small box in the parent's top-right corner (left 75 %, top 0 %, 25 % by 25 % of the parent's frame, so it overlaps the parent's own data and legend) with only a bottom X and a left Y axis, no top or right line, and tick label, title and legend fonts scaled down with the layer. Plotting data into any new layer gives it its own legend; with data, right-Y and inset layers show the data's long name and units as the axis title (for example "Sine (mA)"), rotated like the left title, to the right of the right axis. The inset with data keeps the parent's X and Y title text.
+
+Plotting into a new layer: `plotxy iy:=[Book]Sheet!(1,3) plot:=200 ogl:=[Graph1]2!;` (layer 2). Autoscale of an unlinked scale fits that layer's data (an inset's Y became -0.075 to 0.075 for the sine column); a linked scale follows the parent.
+
+### 21.2 Toolbar and menu facts that the app copies
+
+- Undo text after adding any of these layers (button or menu): "Undo Create".
+- The graph shows layer icons "1 2 3 ..." in its top-left corner; the active layer's icon is dark, the others grey (see 21.3).
+
+### 21.3 Layer icon: right-click menu, Hide, Layer Properties
+
+**Icons.** A graph with several layers shows numbered icons in the top-left corner of the window; clicking one makes that layer active. Right-clicking an icon (the same menu for the first and for any other layer) shows:
+
+1. Hide Layer (a check mark when the layer is hidden)
+2. Hide Other Layers
+3. Show Active Layer Only
+4. Set Active Layer By Layer Icon Only
+5. Delete Layer
+6. separator; Layer Contents... (F12); Plot Setup...; Double click to open Plot Setup
+7. separator; Axis...; Layer Properties...; Layer Management...
+8. separator; one row per plot of the layer ("1  [DQ]Sheet1! A(X), B(Y) [1*:21*]", ticked)
+
+(The effects of "Set Active Layer By Layer Icon Only", "Show Active Layer Only" and "Hide Other Layers" were **unmeasured**; only their presence in the icon menu, and for the first also in the Graph menu, is known.)
+
+**Hide Layer** hides everything the layer draws: its curves and its axes, ticks and labels disappear from the window (the other layers keep their positions); it is a toggle on the same menu item. It does not delete anything. It did not add an Undo entry (the Edit menu still said "Undo Create" from the layer added before; weak evidence).
+
+**Layer Properties...** opens the Plot Details dialog (title "Plot Details - Layer Properties") with the layer's node selected in the tree on the left (the tree lists the graph, then Layer1, Layer2, ... each with a check box, and each layer expands to its plots). The right side has five tabs for a layer:
+
+- **Background**: Color (None), Border Style (None), Gradient Fill: Mode (None), Color (Black), Direction (Top Bottom).
+- **Size/Speed**: Layer Area Left / Top / Width / Height with a Units combo (measured for a linked layer: 0, 0, 100, 100, "% of Linked Layer"); "Link Axis Length to Scale with X:Y Ratio" (off, value 1); "When dragged to reposition, also reposition parent layer" (on); Graphic Image Caching (None); Speed Mode, Skip Points if needed: Worksheet data, maximum points per curve (on, 3000), Matrix data (off, 32 by 32).
+- **Display**: Scale Elements: Scale With Layer Frame (selected) or Fixed Factor (0.87 greyed); Show Elements: X Axes, Y Axes, Labels, Data (all on), Frame (off), Z Axes (grey); Data Drawing Options: Clip Data to Frame (on), Data on Top of Axes (off), Grid on Top of Data (off); Clipping Margins (%) Horizontal 0, Vertical 0.
+- **Link Axes Scales**: "Link to" combo (the parent layer, "Layer1"); "Link Axes in Child Layer to Parent"; X Axis Link and Y Axis Link groups each with None / Straight (1 to 1) / Align (X = or Y =) / Custom (X1 =, X2 = or Y1 =, Y2 =). For a right-Y layer: X Straight, Y None.
+- **Stack**: Offset None / Cumulative / Incremental / Constant / Auto (Gap 8, Keep Proportion of Plot Range) / Individual, and the stacked-column options (as section 13.14).
+
+The dialog has OK, Cancel and Apply and a ">>" button; Apply is disabled until something changes. The axis dialog opened by Axis... or by double-clicking an axis ("Y Axis - Layer 3") has a left strip with Bottom, Top, Left, Right (or Horizontal, Vertical when the layer shows one side per direction) and the tabs Scale, Tick Labels, Title, Grids, Line and Ticks, Special Ticks, Breaks. **Line and Ticks** has, per side: Show Line and Ticks, "Use Same Options for Left and Right", Line: Show, Color (Auto), Thickness (0.2, 0.5, 1, 1.5, 2, 3, 4, 5; default 1.5), **Axis Position** with three items and **Percent/Value**; Major Ticks and Minor Ticks: Style (In & Out, In, Out, None; Out), Length (3, 5, 8, 10, 15; major 8), Color, Thickness.
+
+**Axis Position** items: for the left axis "Left", "% From Left", "At Position ="; for the right axis "Right", "% From Right", "At Position =". "% From Right" with 12 draws the right axis 12 % of the layer's width **outside** the frame; "% From Left" with 11 draws the left axis 11 % outside; a negative value moves the axis inside (-50 puts a left axis at 50 % of the layer's width). In LabTalk the left/bottom axis reads as `layer.y.position`, `layer.y.posType`, `layer.x.position`, `layer.x.posType` and the right/top axis as **`layer.y2.position`, `layer.y2.posType`, `layer.x2.position`, `layer.x2.posType`** (`layer.y.opposite` is something else; names such as `axisPos` or `offset` do not exist). `posType` 0 = "Left"/"Right" (at the frame), 1 = "% From ..." (the value is the offset in % of the **X axis length**, outward positive), the "At Position =" type was not read. A hidden side of an axis keeps stale values (for example `posType` 1 with 0 on the left of a right-only layer), so read only the shown side.
+
+**"At Position =" (T243; measured in Origin 2016 on 2026-11-20, T266).** In LabTalk it is
+`layer.x.posType = 2` (`layer.y.posType` for the Y axis) with the value in `layer.x.position`
+(probes and PNG exports in `re-workspace/scratch/t266`, local). The Axis window's Line and Ticks tab
+lists Left/Right (Bottom/Top) and **At Position =**; choosing it shows **X =** (for a Y axis) or
+**Y =** (for an X axis), starting at 0, and stores `Axis::at_position`. Measured: the axis line, its
+ticks, tick labels and title stand where the other axis has that value (an X axis at Y = 0 on a
+-4..8 axis crosses at 0, labels and title below the line; a Y axis at X = 5 stands in the middle,
+labels and title on its left), and the frame edge it left is not drawn. At Y = 8, the top of the
+range, the X axis lies on the top edge with its labels and title below it, inside the frame. A
+value outside the range is **not** clamped: Y = -4.5 draws the X axis below the frame and Y = 8.5
+above it, where they would be (Y = 20 is above the page and not seen). Sheaf does all of this as an
+offset computed when the layer is drawn, following the other axis' range, scale, reversal and
+breaks; a value the other axis cannot place (non-positive on a log axis, inside a break) leaves the
+axis at its edge (not measured). Choosing Left/Right (Bottom/Top) again clears the value. The
+`.opj` writer does not write `posType` 2 (the axis reopens at the frame in Origin) and names it, so
+the `.opj.sheaf` companion keeps it. Tests: `crates/plot/src/offset_axis_tests.rs`
+(`an_axis_at_a_position_...`), `crates/app/src/app/ui_tests.rs`
+(`the_axis_position_can_be_at_a_value_of_the_other_axis`),
+`crates/io/src/opj/write/graph_feature_tests.rs`.
+
+### 21.4 Deleting a layer
+
+Right-click icon > Delete Layer deletes the layer at once (no question). LabTalk: `layer -d;` deletes the **active** layer; `layer -d N;` deletes layer N. Undo text in the Edit menu afterwards: **"Undelete frame"** (Ctrl+Z). The icons renumber (4 layers: deleting layer 2 left icons 1 2 3).
+
+Measured on the 3Ys templates (layers linked to each other, all `x.link` straight):
+
+| state | deleted | result |
+|---|---|---|
+| Y-YY: L2 linked to L1, L3 linked to L2 | L2 (a parent) | 2 layers; the old L3 is now L2, **unlinked** (`layer.link` 0), its frame became the parent's absolute rectangle (page % 9.593 / 19.89 / 75.73 / 66.52, same as L1), its own scales, axes and `x.link` = 1 setting stay |
+| same | L1 (the root, and the parent of L2) | 2 layers; the old L2 becomes L1 and is unlinked with the old L1's absolute frame (and keeps its right-only axis, so the graph now has no left axis); the old L3, linked to the old L2, keeps its link to it (now `layer.link` 1, frame 0 0 100 100) |
+| Y-Y-Y: L2 and L3 both linked to L1 | L1 | 2 layers, **both children unlinked** (`layer.link` 0), each with L1's absolute frame, so they sit on top of each other; no axes are added back |
+| Y-YY | L3 (last, no children) | 2 layers, nothing else changes |
+
+So Origin has no refusal and no re-parenting: deleting a parent turns every child into an independent layer that keeps the parent's rectangle, and links of other layers are renumbered. The legend text is **not** rewritten: a four-layer graph whose legend lists layer 1 to 4 plots showed "B, D, E, ???" after deleting layer 2 (the entries are references by layer index, so the one pointing at the removed layer index 4 shows "???").
+
+Not measured: deleting through the icon menu a layer that is a parent (the LabTalk `layer -d` behaviour above is taken as the same command), deleting the only layer, and the effect on `layer.y.link`.
+
+### 21.5 The multi-Y templates (Plot > Multi-Y)
+
+**Menu.** Plot > Multi-Y has: Double-Y, 3Ys Y-YY, 3Ys Y-Y-Y, 4Ys Y-YYY, 4Ys YY-YY, Multiple Y Axes... (21.6). The templates are `3Ys_Y-YY.otp`, `3Ys_Y-Y-Y.otp`, `4Ys_Y-YYY.otp`, `4Ys_YY-YY.otp` (and `DOUBLEY.OTP`) in the program folder. LabTalk: select the Y columns, `worksheet -s 2 0 4 0; worksheet -p 200 3Ys_Y-YY;` (the Plot > Multi-Y item is this call; columns 2 to 4 = three Y columns, column 1 is X). `plotxy ... template:=` was not used.
+
+**Layer count and Y assignment.** The number of layers is fixed by the template (3, 3, 4, 4) **whatever the number of columns**: one Y column still makes all three layers (the two empty layers show a 0 to 1 scale and their axes); the GUI menu item behaved the same for one selected column (no refusal, no message). Y column *i* of the selection (1-based, in column order) goes to layer ((*i* - 1) mod *N*) + 1, so the first *N* columns go one per layer and the next ones go round again: with five Y columns in a 3-layer template layers 1 and 2 hold two plots each and layer 3 one (measured for both 3Ys and 4Ys, 1 to 5 columns). Plots added to a layer that already has one are drawn in the next colour of that layer's sequence (a second curve in layer 1 came out red after a black one; legend line colours in the PNG did not always agree with the curve colours, so legend colours here are **unmeasured**).
+
+**Common to all four templates** (measured with exactly *N* Y columns):
+- Layer 1 is the root (`layer.link` 0), shows the bottom X axis with labels and one left Y axis. Every other layer is linked with `x.link` = 1 (straight), `y.link` = 0 (own scale), frame `0 0 100 100` in % of the linked layer (unit 7), shows no X axis (`x.showAxes` 0) and one Y axis. The X range is shared (-1 to 11 for X = 0..10, the template's autoscale margin 8 %), each Y scale fits its own layer's data.
+- The box is open: no top line and no right line on layer 1 (the right-hand axes belong to the other layers).
+- Every axis (line, ticks and tick labels) uses the "automatic" colour = the colour of its layer's first plot (`layer.y.color` / `y2.color` read -9), thickness 1.5, ticks Out, major length 8. Axis titles: none (the Y title text objects hold " "), so the Y axes are identified by colour and by the legend only; the X title is layer 1's (here "Time (s)").
+- One legend in layer 1 lists every plot of every layer, one row per plot as "long name (units)", in layer order; it sits above the frame (outside it). No other layer has a legend. Approximate positions in the 800 px PNG: 3Ys at the top-left (left edge about 19 % of the width), 4Ys Y-YYY at the top-right corner, 4Ys YY-YY at the top-left (about 18 %).
+- Plot colours are fixed by the template (below), not by the default colour list. The PNG exporter quantises to a palette, so the greens and oranges read as (0, 132, 0) and (255, 132, 0); they are taken as Origin's (0, 128, 0) and (255, 128, 0).
+- Frames are template values, not computed: the frame of layer 1 as % of the page (left / top / width / height) is given per template.
+
+| template | layers | layer 1 frame | layer 1 | layer 2 | layer 3 | layer 4 |
+|---|---|---|---|---|---|---|
+| 3Ys Y-YY | 3 | 9.593 / 19.89 / 75.73 / 66.52 | left axis at the frame, black (0, 0, 0) | right axis at the frame (posType 0, offset 0), red (255, 0, 0); link 1 | right axis `% From Right` **10**, blue (0, 0, 255); **linked to layer 2** (`layer.link` 2) | none |
+| 3Ys Y-Y-Y | 3 | 9.764 / 15.7 / 81.69 / 68.84 | left axis, black | **left** axis `% From Left` **-50** (the axis stands in the middle of the plot, tick labels on its left), red; link 1 | right axis at the frame, blue; link 1 | none |
+| 4Ys Y-YYY | 4 | 6.856 / 21.47 / 67.72 / 64.07 | left, blue (0, 0, 255) | right at the frame, green (0, 128, 0) | right `% From Right` **12**, orange (255, 128, 0) | right `% From Right` **23**, magenta (255, 0, 255) |
+| 4Ys YY-YY | 4 | 14.91 / 21.25 / 68.5 / 63.48 | left, blue | **left** `% From Left` **11**, green | right at the frame, magenta | right `% From Right` **11**, orange |
+
+All of layers 2 to 4 are linked to layer 1 (link 1) except layer 3 of Y-YY. The offsets are in % of the X axis length as in 21.3; in the 800 px pictures the outer axes stand 62 px (Y-YY, 10.2 % of the frame width), 66 and 128 px (Y-YYY, 12.2 and 23.6 %), 59 px (YY-YY left, 10.8 %) from the frame edge, which agrees with the stored 10, 12, 23 and 11 % within the picture's resolution.
+
+**Colour of the data in the templates.** The plot of layer *k* has colour index 1, 2, 4 (3Ys: black, red, blue) or 4, 12, 15, 6 (4Ys Y-YYY: blue, green, orange, magenta) or 4, 12, 6, 15 (YY-YY: blue, green, magenta, orange) in LabTalk's `get %C -c`, which are 1-based entries of Origin's colour list (1 black, 2 red, 4 blue are certain; 12 green, 15 orange and 6 magenta read from the pixels, not from the list). Layer 1's axes and plot in 3Ys are black (the colour is the plot's).
+
+**PNG per template**: `re-workspace/scratch/t61/png/C_3Ys_Y_YY_3.png`, `C_3Ys_Y_Y_Y_3.png`, `C_4Ys_Y_YYY_4.png`, `C_4Ys_YY_YY_4.png` (800 px wide, local only).
+
+**Unmeasured**: the number of columns the GUI warns about (none observed), the effect of selecting columns with two X columns, grouped column selections of several sheets, legend position values in page units, the exact text of any message for too many columns.
+
+### 21.6 Plot > Multi-Y > Multiple Y Axes... (`plotmyaxes`)
+
+**Dialog** ("Plotting: plotmyaxes", description "Customize Multi-Axes plot", with a Dialog Theme row, an Auto Preview check box, Preview, OK, Cancel and a preview pane on the right; the controls, top to bottom):
+
+- **Input**: the selected columns as a range, for example `[Book1]Sheet1!((A,B),(A,C),(A,D),(A,E))` (one X/Y pair per Y column); a range picker button.
+- **Plot Type**: combo Line (default), Scatter, Line+Symbol, Custom.
+- **Axis and Plot Assignment**: "Number of Left Y Axes" (a number with an Auto check box, ticked), "Number of Right Y Axes" (same), "Add Middle Y Axis" (check box, off), a blue summary "4 Y axes and 4 plots in total", "Number of Plots in Each Layer" (text, default 1, hint "Separate numbers by space. Example: 1 2 3") and a blue line "Actual number of plots in each layer : 1 1 1 1".
+- **Options**: "Link Axis Color to Plot" (on), "Show Y Title" (off), "Show Top X Axis" (off), "Y Axes Gap (%)" (a number, shown 10, with an Auto check box, ticked).
+
+LabTalk: `plotmyaxes iy:=[Book]Sheet!(1,2:5) plottype:=line|scatter|linesymb|custom ly:=N ry:=N my:=0|1 number:="2 1 1" axiscolor:=0|1 ytitle:=0|1 topx:=0|1 gap:=G hide:=0|1;` (`plotmyaxes` is an X-Function; `iy` takes several ranges; `ly`, `ry` and `gap` default to `<auto>`).
+
+**What it builds** (Origin 2016, Line template for the frame; layer 1's frame is 17.91 / 11.58 / 68.16 / 71.83 % of the page for a plain Line graph; the new layers are linked as in 21.5: `link` 1, X straight, Y own, frame 0 0 100 100 in % of linked layer):
+
+- With *N* Y columns it makes *N* layers, one plot each, and the default split of axes is `ly` = floor(*N* / 2) left axes and `ry` = *N* - `ly` right axes (measured *N* = 2: 1 and 1; 3: 1 and 2; 4: 2 and 2; 5: 2 and 3; 6: 3 and 3). *N* = 1 makes an ordinary one-layer graph (no extra layer).
+- Layer 1 is the first left axis (at the frame). Layers 2 to `ly` have **left** axes at `% From Left` = gap, 2 gap, ... (10 % steps by default). Layers `ly` + 1 to *N* have **right** axes at `% From Right` = 0, gap, 2 gap, ... (the first right axis is at the frame). With "Add Middle Y Axis" the layer after the left ones is a left axis at `% From Left` **-50** (the middle of the plot), then the right axes follow; the total of axes is still the number of columns (3 columns, middle on: 1 left, the middle, 1 right).
+- `ly:=0` makes layer 1's own axis a right one (right axes at 0, 10, 20 for three columns); `ry:=0` makes all axes left axes (0, 10, 20).
+- Default gap **10** (% of the X axis length); `gap:=20` gave right offsets 0, 20. With `ytitle:=1` and `topx:=1` (and `axiscolor:=0`) the automatic gap was **14** (which of the three options needs the room was not separated); an explicit gap is used as given.
+- The **frame of layer 1 moves** so that the frame plus the outward offsets is centred on the page: left = (100 - W - L - R) / 2 + L, with W = 68.16, L = (number of left offsets) * gap * W / 100 and R = (number of right offsets) * gap * W / 100 (checked on six layouts, for example 12.52 for one right offset, 9.111 for two, 15.92 for one left and one right, 22.73 for two left offsets and none right, 11.15 for one right offset at gap 14); width and top do not change.
+- Plot colours are Origin's default colour list in order, not the template colours of 21.5: black (0, 0, 0), red (255, 0, 0), green (0, 255, 0), blue (0, 0, 255), cyan (0, 255, 255); `plottype:=scatter` draws squares, circles and up-triangles in the same colours. With `axiscolor:=1` (default) each axis line, tick and label takes its plot's colour; `axiscolor:=0` keeps them black (the picture showed black axes). `ytitle:=1` shows "long name (units)" next to each Y axis, rotated like the left title; `topx:=1` shows the top X axis line with ticks and labels on layer 1 (`x.showAxes` 3).
+- A legend lists every plot of every layer (one legend, in layer 1, top-right above the frame).
+- `number:="2 1 1"` with four columns made three layers (the number of layers is the number of numbers) with 2, 1 and 1 plots in them.
+
+**Unmeasured**: `hide:=1`, the `custom` plot type's template choice, the preview, how the dialog refuses a column count that does not fit `ly + ry (+ 1)` (the OK path was not run), the legend text format, the axis title placement values.
+
+### 21.7 Exact LabTalk used (Origin 2016, through COM, one line at a time; setup `newbook name:=DQ sheet:=1 option:=lsname;` and a worksheet with X in column 1)
+
+```
+plotxy iy:=[DQ]1!(1,2) plot:=200 ogl:=[<new>]; win -r %H G1; win -a G1;
+layadd type:=righty;                       // also normal, topx, lefty, txry, bxry, inset, insetdata, noxy
+page.active = 2; layadd type:=righty;      // the parent is the active layer
+layadd userdef:=1 bottom:=1 left:=0 top:=1 right:=1 linkto:=1 xaxis:=straight yaxis:=custom;
+plotxy iy:=[DQ]1!(1,3) plot:=200 ogl:=[G1]2!;
+page.active = 2; layer -d;                 // delete the active layer; "layer -d 1;" deletes layer 1
+double pv0 = layer.link;  pv0 = layer.x.link;  pv0 = layer.y.link;  pv0 = layer.unit;  pv0 = layer.left;
+pv0 = layer.top;  pv0 = layer.width;  pv0 = layer.height;  pv0 = layer.x.from;  pv0 = layer.x.to;
+pv0 = layer.y.from;  pv0 = layer.y.to;  pv0 = layer.x.showAxes;  pv0 = layer.y.showAxes;
+pv0 = layer.y.position;  pv0 = layer.y.posType;  pv0 = layer.y2.position;  pv0 = layer.y2.posType;
+pv0 = layer.y.color;  pv0 = layer.y2.color;
+string ts$ = layer.name$;  ts$ = xb.text$;  ts$ = yl.text$;  ts$ = %C;   // %C after layer.plot = n;
+get %C -c cc;                              // plot colour index
+win -a DQ; worksheet -s 2 0 4 0; worksheet -p 200 3Ys_Y-YY;     // 3Ys_Y-Y-Y, 4Ys_Y-YYY, 4Ys_YY-YY
+plotmyaxes iy:=[DQ]1!(1,2:5) plottype:=line ly:=2 ry:=2 my:=0 number:="1 1 1 1" axiscolor:=1 ytitle:=0 topx:=0 gap:=10;
+expGraph type:=png path:="DIR" filename:=NAME overwrite:=1 tr1.unit:=2 tr1.width:=800;
+```
+
+A LabTalk variable named `v1` to `v9` is not usable in `double v1 = ...;` (the call returned false; the names `pv1` or `q` work). Properties that do not exist read as -1.23456789E-300. `layer.nplots` does not exist here; count a layer's plots by stepping `layer.plot = n;` and watching `%C` repeat (the index clamps at the last plot).
+
+### 21.8 What Sheaf takes from this
+
+- Add Layer buttons and menu: the nine types of 21.1 (the six toolbar ones as buttons). "Horizontal Axis Layer..." and "Vertical Axis Layer..." do not exist in Origin 2016: the greyed items are reassigned to a later task (not implemented).
+- The new layer's parent is the active layer; a linked layer is placed over its parent (% of linked layer 0 0 100 100); the inset is 75 / 0 / 25 / 25 of the parent.
+- Delete: children of the deleted layer become unlinked and keep its absolute rectangle; other links are renumbered; Undo text "Undelete frame"; no confirmation.
+- 3Ys / 4Ys: build as in 21.5; Multiple Y Axes with the defaults of 21.6; an axis position is a percentage of the X axis length, outward positive, one value per shown side.
+
+### 21.9 How Sheaf builds layers (slice 1)
+
+Implemented in `crates/core/src/layers.rs` (`Graph::add_layer`, `Graph::delete_layer`), the Graph > New Layer(Axes) menu, the Graph toolbar (six buttons) and the layer icon menu (Delete Layer, Layer Properties...).
+
+- The nine kinds are as in 21.1. The parent is the active layer; Sheaf's model allows a link only to an unlinked earlier layer, so when the active layer is itself linked the new layer follows that layer's root (Origin chains links; **provisional deviation**). A Bottom-X Left-Y layer is unlinked, has the root's width and height and starts 2.3 % of the page width left and 3.05 % of the page height above it (from one measurement; Origin's offset varied, so the value is Sheaf's own). New layers hide their legend (unmeasured in Origin). Inset With Data copies the parent's limits and major step, its axis title text and its first plot, not its link. Both insets scale their tick label and title fonts by 0.25 (the inset's share of the parent; Origin's Scale With Layer Frame factor is **unmeasured**, provisional). Deleting a layer freezes the X/Y range that a child took from a straight link (the app passes the drawn ranges), as Origin keeps x.from and x.to.
+- Delete follows 21.4: children are unlinked and keep their place on the page (the parent's rectangle for a layer that covers it; for an inset the inset's own place, **unmeasured**), later links are renumbered, no confirmation, undo text "Undelete frame". Deleting the **only** layer is refused (Origin's behaviour unmeasured). After a delete the active layer is the one before the deleted layer (or the first), a selection in a later layer moves up, a selection in the deleted layer is cleared, and Plot Details, Layer Contents, Plot Setup and the drawn-object window of that graph close.
+- Add makes the new layer active and clears the selection; one undo step each ("Create", "Undelete frame").
+- Layer Properties... (Format menu and layer icon) opens Plot Details on the layer's node with the Background tab. Sheaf's layer node keeps its Layer Contents and Legend tabs as well.
+- Still grey: Show Active Layer Only and Set Active Layer By Layer Icon Only (effects unmeasured). Hide Layer is a reversible whole-layer toggle (21.13); Hide Other Layers toggles whole-layer isolation/show-all from the published contract in 21.14; its live 2016 behavior remains unmeasured.
+
+### 21.10 How Sheaf draws a displaced Y axis (slice 2)
+
+`Axis::offset_pct` (Y axis, default 0, kept in `.sheaf` files only when not 0) is Origin's axis position "% From Left" / "% From Right" (21.3): the distance in percent of the frame's **width** (the X axis length), outward positive, negative inward (-50 puts a left axis in the middle). Implemented in `crates/plot/src/axis_offset.rs` and used by the layout.
+
+- The axis line, its ticks, its tick labels and its title move together; the frame, the grid, the data and the line on the opposite edge stay. The left axis of a layer moves left, a right axis moves right.
+- Automatic margins: the labels of the displaced axis count in the label edges of the group, so the frame narrows exactly as it does for a right axis at the frame (the existing "Keeping labels on the page" rule). The offset is a share of the frame as finally fitted.
+- Clipping: data stay clipped to the frame; the axis is drawn outside the clip, in the overlay.
+- Hit testing: the displaced line, ticks and labels are the Y axis object of the layer that owns them; the line at the edge stays the object of the layer whose axis is there.
+- Linked ranges: unchanged (`ScaleLink::Straight` shares the parent's limits, offset or not).
+- Layer Properties/Axis dialog: Line and Ticks tab, Axis Position, a "% From Left" / "% From Right" field (vertical axes). Plot context menu: "Move to Layer > Layer N" (**Sheaf's own design, not measured in Origin**: the item, its label and its place in the menu) moves a plot to another layer with that layer's axes (the existing Move to Right Y Axis stays).
+- The offset is not written to .opj yet (slice 3). A displaced Y title is placed beyond the displaced labels and can collide with the titles of the axes between; the multi-Y templates show no Y titles (21.5) and Origin raises the automatic gap when titles are on (21.6, 14 %); that rule is **unmeasured** in Sheaf.
+- Origin's offset of the X axis (bottom/top) is **unmeasured** and not implemented.
+
+### 21.11 Sheaf rules for the 3Ys / 4Ys templates and Multiple Y Axes (slice 3)
+
+Implemented in `crates/core/src/multi_y.rs` (plans, options), `Template::Multi3YYy`, `Multi3YYY`, `Multi4YYyy` and `Multi4YyYy` (names `3ys-y-yy`, `3ys-y-y-y`, `4ys-y-yyy`, `4ys-yy-yy`; labels "3Ys Y-YY" and so on), `Project::plot_multi_y_template` and `Project::plot_multi_y`, the Plot > Multi-Y menu and `dialogs/multi_y.rs`. The same names work in `sheaf plot -t` and the MCP `plot` tool.
+
+- **Templates** take the frames, sides, offsets and colours of the table in 21.5 (`MultiYKind::plan`). Layer 1 is the root with the bottom X axis; every other layer is linked to it with a straight X scale and its own Y scale, covers it and shows only its Y axis. The box is open, the Y axes have no titles, each axis takes its plot's colour, one legend in layer 1 lists every plot. **Provisional deviation:** layer 3 of Y-YY is linked to layer 1, not to layer 2 (Sheaf links only to an unlinked layer; the X range is the same either way).
+- **Columns** go to layer *i* mod *N* (21.5), N = 3 or 4. Fewer columns than layers still make every layer (Origin did the same, no message); the empty layers draw their axis with a 0 to 1 scale. No column at all is refused ("a multiple Y axes graph needs at least one Y column"). `--y2` and `--panels` are refused with these templates.
+- **Colours**: the layer's colour first, then Origin's colour list without it, so a second plot in the layer takes the next colour. Section 21.12 records the stock legend anchors, font sizes, spacing and membership.
+- **Multiple Y Axes...** follows 21.6: Plot Type (Line, Scatter, Line + Symbol; Custom is not offered), Number of Left/Right Y Axes with Auto (floor(N/2) left, rest right), Add Middle Y Axis (-50 %), Number of Plots in Each Layer (the sum must equal the number of columns, a layer cannot be empty), Link Axis Color to Plot, Show Y Title, Show Top X Axis (line and ticks only; tick labels on the top axis are not drawn), Y Axes Gap (Auto 10, and 14 when Y titles or the top X axis are on: which of the options causes it is **unmeasured**, Sheaf uses titles or top X; `axiscolor:=0` alone is unmeasured). The first frame is centred with the outward offsets by the formula of 21.6; one Y column makes an ordinary graph with a left axis and the frame at 17.91 %. A count of axes that does not fit the number of layers is reported in the dialog and nothing is made. The Preview button and `hide` are not built.
+- **Files**: `.sheaf` keeps `offset_pct` and the layer links. The `.opj` writer writes one ordinary layer per Y axis but no axis position; the save names "the position of a Y axis away from the frame" so the `.opj.sheaf` companion keeps it (ADR 0008). CLI and MCP have the four template names only; the Multiple Y Axes options are in the app.
+- Goldens: `crates/plot/tests/golden/multi-y-3ys-y-yy.svg`, `-3ys-y-y-y`, `-4ys-y-yyy`, `-4ys-yy-yy` and `multi-y-multiple-axes.svg`.
+
+### 21.12 Stock multi-Y legend anchors (T61 follow-up)
+
+Measured in Origin 2016 on 2026-11-16, using our own X = 0,1,2 and synthetic Y columns
+named Alpha, Beta, Gamma, Delta and Extra. Four normal controls, twelve long-name/one-Y/
+five-Y controls and eight post-export readbacks are in local
+`scratch/multi-y-template-legends/{templates,vary,post}.*`; EMF records and property
+readbacks are retained there. The private runner held the reference mutex, refused existing
+COM instances and closed its own instance; all three runs completed normally.
+
+Origin's [graphical object guide](https://docs.originlab.com/labtalk/guide/creating-and-accessing-graphical-objs/)
+defines `x1`/`y1` as the top-left in axis units. The table converts their post-export
+readbacks to fractions of the layer frame: `(x1-x.from)/(x.to-x.from)` and
+`(y.to-y1)/(y.to-y.from)`. This avoids depending on the data scale or text width.
+
+| Stock template | Left / frame width | Top / frame height | Legend font size |
+|---|---:|---:|---:|
+| 3Ys Y-YY | 0.1248203654 | -0.2112977099 | 22 pt |
+| 3Ys Y-Y-Y | 0.1507422916 | -0.1956329301 | 22 pt |
+| 4Ys Y-YYY | 1.0027548209 | -0.3123018389 | 22 pt |
+| 4Ys YY-YY | 0.0583295506 | -0.2771200000 | 20 pt |
+
+The values were identical for one and five Y columns despite their different Y ranges.
+Longer names expand rightward from the same left edge, rather than moving the left edge
+around a fixed centre. Native properties report layer attachment, automatic text anchor,
+black text, and no background (`attach=0`, `anchor=0`, `color=1`, `background=0`);
+EMF controls identify Arial. A blank `font$` and experimental unsupported property reads
+were excluded from conclusions. Negative top fractions place the legend above the frame;
+the Y-YYY legend also starts just beyond its right edge.
+
+Sheaf's compatible `LegendPosition::ManualTopLeft { x, y }` retains this anchor as labels
+grow, while the existing `Manual` remains centre-based. The new anchor aligns the visible
+sample/glyph/frame bounds used for picking, excluding unpainted internal padding. A measured
+first pass followed by centre placement keeps the last row above the plot rather than
+allowing a padded-box offset to collide with a top tick label. The four named template plans use
+the measured points, font sizes, no frame and no background. Independently constructed Multiple Y
+Axes dialog plans keep their existing defaults. The existing Legend properties page labels
+the coordinates as top-left and allows values outside the frame without clamping on Apply.
+The Cartesian and parallel legend/scale paths handle the new anchor consistently.
+
+`.sheaf` and Origin companions preserve the anchor variant. The `.opj` writer places the
+annotation rectangle using its top-left plus half its width/height, and warns that the
+anchor was written as a fixed position. A bare native reopen therefore has the existing
+centre-based representation; the companion restores dynamic top-left placement.
+
+**Legend entries and spacing (Origin 2016, 2026-11-23).** A fresh set of 24 EMF exports
+used independently named selections of 1, 2, N, 5, 6 and 8 Y columns for each N-axis template.
+`layer -c` confirmed the round-robin plot assignments. The visible legend starts with the
+first plot of each populated layer, followed by the extra plots in the first layer. With
+eight plots, both three-axis templates show selection positions 1, 2, 3, 4 and 7. Both
+four-axis templates show positions 1, 2, 3, 4 and 5. Empty layers contribute no row. The
+raw legend text reports only the first-plot references even after export.
+[Origin legend substitution notation](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+
+Twelve more exports checked plot visibility and edits in one template of each size.
+Hiding the first plot of layer 2 removes its row until it is shown again. Removing
+that plot promotes the next plot in layer 2. Adding a plot to layer 1 appends a row.
+Adding one to layer 2 leaves the selected rows as they were.
+
+| Stock template | Font height (EMF units) | Baseline step | Sample length | Gap after sample |
+|---|---:|---:|---:|---:|
+| 3Ys Y-YY | 91 | 111 | 202 | 25 |
+| 3Ys Y-Y-Y | 90 | 109 | 198 | 25 |
+| 4Ys Y-YYY | 80 | 98 | 178 | 22 |
+| 4Ys YY-YY | 84 | 103 | 188 | 23 |
+
+The eight-plot exports provide the sample and gap measurements. The baseline step is
+constant in the multirow exports of each template. Sheaf uses the measured membership
+rule and ratios of 1.22 font heights for the baseline step, 2.22 for the line sample and
+0.275 for the gap. An explicitly edited legend can refer to any visible plot by its
+layer and plot number. Existing graphs and independently constructed Multiple Y Axes
+plans use ordinary legend defaults. The Sheaf project and OPJ companion save the stock
+legend settings. A bare OPJ export writes the selected rows as text references, using
+`@LG` for the plot's column name and units.
+
+### 21.13 Reversible layer visibility (T61 follow-up, 2026-11-16)
+
+Fresh Origin 2016 controls use our own X = 0, 0.5, ..., 10 and three Y columns
+(X squared, 0.05 sin(X), 10+X), plotted with the stock 3Ys Y-YY template. The
+private COM runner held the reference mutex, verified a newly created process,
+and closed its own instance and watchdog; pre-existing process identities were
+preserved. Five accepted 800 x 612 PNG exports and per-layer readbacks are local
+in `re-workspace/scratch/t61-hide-layer-axes/native-1/`.
+
+Origin's [layer command reference](https://docs.originlab.com/labtalk/ref/layer_options_for_layer/)
+provides `layer -h 1` and `layer -h 0`; its
+[layer properties reference](https://docs.originlab.com/labtalk/ref/layer-obj/)
+also exposes `layer.show`. The installed 2016 controls confirm:
+
+- Hiding layer 2 changes only its `layer.show` from 1 to 0. Its curve and right
+  axis disappear; the other two curves and axes retain their positions. The
+  graph legend, owned by layer 1, keeps the hidden curve's entry.
+- Hiding layer 1 through `layer.show=0` removes its curve, X/left-Y axes, titles
+  and graph legend. Layers 2 and 3 still draw their curves and right axes.
+- `layer.showData`, `layer.showx`, `layer.showy`, frames, links and both axis
+  ranges remain unchanged in all three layers. Hiding layers 2 and 1 changes
+  3,985 and 8,347 pixels respectively; each corresponding restore export has
+  zero different pixels from the original.
+
+Sheaf stores a compatible `LayerDisplay.hidden` flag (false when absent),
+independent of individual plot visibility and Display-tab switches. Newly added
+layers start visible even when their parent is hidden (Sheaf creation policy;
+the follow-up native creation probe failed before COM activation and is excluded). The icon
+menu checks Hide Layer while hidden and uses the same entry to show it again.
+Hidden layers contribute no drawing or pickable frame; reader/edit tools ignore
+their points. Geometry, scale resolution and layer indices remain intact so
+linked visible layers do not move. A graph-scoped legend follows its owner's
+visibility and retains sibling entries, matching the controls above. Other
+layer-owned annotations are suppressed too; specific annotation types beyond
+the native legend/title controls have not been measured separately.
+
+Each toggle uses one existing "Hide layer" Undo step (Sheaf policy; Origin's
+Undo behavior remains weakly established in 21.3). `.sheaf` and `.opj.sheaf`
+companions retain visibility; the native `.opj` hidden bit remains unmeasured,
+so saves explicitly warn that bare Origin files show the layer. Hide Other
+Layers follows the published contract in 21.14; the disabled icon-mode commands remain separate follow-ups.
+
+### 21.14 Hide Other Layers (T61 follow-up, documented contract)
+
+The published [Origin guide](https://docs.originlab.com/origin-help/labels-data-layer-hide/)
+describes isolating the active layer through Hide Other Layers and displaying all layers
+by choosing the entry again. Layer visibility affects graph output as well as its window.
+This is a published-document check on 2026-11-16, not a new Origin2016 measurement:
+local COM activation is currently refused before creating a server instance.
+
+Sheaf's existing icon-menu command now uses `LayerDisplay.hidden`, preserving each
+plot's own visibility and all axis/display settings. One invocation shows the requested
+layer and hides every other whole layer; when it is already the only shown layer, the
+same entry shows all layers. Previously hidden siblings are shown by this second action,
+consistent with the documented show-all contract. Linked geometry stays fixed and the
+existing renderer, readers and native/companion save paths apply the same visibility.
+Each effective invocation is one existing "Hide other layers" Undo step.
+
+The check mark is derived from a visible target and all siblings being hidden. This
+avoids introducing a second mode state. Isolating a hidden target first shows that target;
+an all-hidden graph therefore isolates the requested layer on the first click. These
+edge choices are explicit Sheaf policies, unmeasured in Origin2016. A single-layer or
+stale/invalid request changes no document, history or revision. Selecting another icon
+does not automatically transfer isolation; the separate Show Active Layer Only and
+Set Active Layer By Layer Icon Only modes remain disabled pending verification.
+
+### 21.15 New Layer (Axes) preset dialog (T61 follow-up, 2026-11-16)
+
+Origin's [layer-add guide](https://docs.originlab.com/origin-help/addlayers-insertlayer/) and
+[layadd reference](https://docs.originlab.com/x-function/ref/layadd/) document Open Dialog...,
+the nine layer presets, a normal-layer default and Activate New Layer enabled by default.
+They also document custom axis definitions/scale formulas and an automatic overlap-offset
+option, disabled by default. These are primary-documentation references, not fresh Native2016
+measurements; live COM was unavailable and no registration/installation repair was attempted.
+
+Sheaf's Graph > New Layer(Axes) > Open Dialog... and the corresponding graph-page menu open
+New Layer (Axes). The first slice selects among the same nine preset helpers as the existing
+menu and toolbar, retaining all measured/provisional rules in 21.9. Activate New Layer chooses
+whether the new child or its captured source remains active. The source graph is fixed when
+opened and the source layer is shown; changing the active layer later does not retarget it.
+OK adds exactly one layer through the existing Create history operation, clears object selection
+and focuses that graph; Cancel, Escape and closing the dialog make no edit. Any intervening
+project revision or replacement closes a stale draft instead of applying it. Source capture,
+conservative stale rejection, this compact layout and post-confirmation focus are Sheaf choices.
+
+Choosing another input graph inside the dialog remains open. The developer capture route is
+`--show add-layer`.
+
+**Auto Offset Overlapped Axes (Origin 2016, 2026-11-22).** Four private LabTalk runs read
+`layer.x.position`, `layer.x2.position`, `layer.y.position` and `layer.y2.position` after
+`layadd offset:=1`. Twelve colored EMFs compare the same additions with the option off and on.
+For the default frame (68.16% of page width and 71.83% of height), three added left Y axes
+read 2%, 4% and 6%. Three right Y axes read 0%, 2% and 4%, and three top X axes read 0%, 3%
+and 6%. Bottom-X Right-Y added to the default frame put the bottom axis at 3% and the right
+axis at 0%. A right axis already at 8% allowed the next right axis at the free edge, then
+moved the following one to 10%. Across the measured frame sizes, the gap rounded to whole
+percentages of the width for Y and of the height for X. At roughly 45% frame width and
+height, the respective increments were 3% and 5%. The native linked frames and earlier
+axis positions stayed fixed. [Origin layer-axis position properties](https://docs.originlab.com/labtalk/ref/layer-axis-obj/)
+
+Sheaf enables the option for the five linked presets that use the full parent frame and have
+axes. It starts unchecked. A coincident visible axis on the same model frame triggers an
+outward offset for that side of the new layer. The step is the nearest whole percent of the
+frame dimension (at least 1%), using nominal spacing of 1.5% of page width for Y and 2.03% of
+page height for X. This fit reproduces the measured 20–90% frame-size controls. Sheaf counts
+saved edge and percent-offset axes and omits axes positioned by a scale value. Linked frames,
+scale links and earlier axes stay in place. Undo removes the added layer and its offset
+together. The existing axis-position field carries the result into `.sheaf` projects and
+Origin project companions. Inset and no-axis presets keep the control disabled.
+
+For the unlinked Bottom-X Left-Y preset, two more Origin 2016 runs compared 42 additions
+with `offset:=0` and 45 with `offset:=1`. Both settings gave zero X and Y axis positions,
+including two coincident frames (to the readback precision) in an enabled sequence. Both
+settings placed a stock-sized frame (about 68.16% by 71.83% of the page) near the stock frame
+origin, with roughly equal horizontal and vertical displacements of 105–198 internal page
+units in any of the four sign combinations. Resizing the source layer or changing the active
+layer preserved that stock placement, and doubling either page dimension approximately halved
+its percent displacement. The varying placement accounts for the differences between the
+paired exports. Sheaf keeps the checkbox disabled for this preset and uses its deterministic
+placement from 21.9.
+
+**User Defined (Origin 2016, 2026-11-22).** With `userdef:=1`, Bottom and Left are selected by
+default. The four edge settings override the preset and can show both sides of a dimension or
+hide both. `showAxes` and `showLabels` both returned 3 for the two sides, 1 for the bottom or left,
+2 for the top or right, and 0 for neither. Without a parent, requesting Straight still used an
+independent scale and a page-relative frame. With parent Layer 1, the frame read 0/0/100/100 in
+percent of that layer. The X and Y scale links independently returned 1 for Straight and 0 for
+Independent. For a parent with X 2–14 and Y 3–27, the linked dimensions used those limits and
+each independent dimension used 0–10. `activate:=0` left the source layer active.
+
+With all four sides shown on the parent and two linked additions with auto offset, the first
+new layer moved both X axes 3% and both Y axes 2%. The second moved both X axes 6% and both
+Y axes 4%. With the opposite parent edges open, only the bottom and left edges shifted.
+
+Sheaf shows the four edge choices, Link To, and separate X and Y Scale Link choices when a
+parent is selected. Link To lists earlier independent layers under the model's link rule.
+Without a parent, the layer uses the existing independent placement from 21.9. The dialog
+still captures its source, so leaving Activate New Layer off keeps the source active even
+when Link To names a different layer. Selecting both edges of a dimension gives each edge a
+line, ticks, tick labels and a title. The edges share the resolved scale and use the same
+label and title settings, including the default title from the first plot or the placeholder
+on an empty layer. Auto Offset calculates the distance independently for each edge. The paired
+axis settings are saved in the Sheaf project and the OPJ companion. A plain OPJ export warns
+that the facing edge's tick labels, title and offset are omitted.
+
+**Custom Formula scale links (Origin 2016, 2026-11-23).** A linked top-X child with
+`layer.x.link=2` and endpoint expressions `X1+10` and `X2+50` reported From 12 and To 64
+over a parent X scale of 2–14. Both expression properties read back as entered.
+The `layadd` reference documents custom endpoint inputs for both dimensions. The 2016
+`layadd` custom arguments used in the probe were rejected, so the recorded limits come from
+the linked layer properties. [Axis link properties](https://docs.originlab.com/labtalk/ref/layer-axis-obj/)
+and [layadd endpoint inputs](https://docs.originlab.com/x-function/ref/layadd/).
+
+Sheaf's User Defined controls offer Custom Formula for either dimension once a parent is
+selected. From and To start with the corresponding parent endpoints. Expressions can use
+`X1`, `X2`, `Y1` and `Y2` (also lowercase) for the parent's current limits in drawn order.
+The child resolves its own ticks and scale type within the resulting interval, including
+decreasing ranges. Automatic parent limits still include the parent and straight-linked
+data. Formula-linked data affect the child only. Polar angle and ternary axes use fixed coordinate limits.
+
+OK rejects expressions that fail to produce two distinct finite limits in the child scale's
+domain. An existing formula pair that becomes invalid after a parent change temporarily
+uses the child's independent limits. Those rules and preserving the child's displayed limits
+when its parent is deleted are Sheaf choices. The existing Link tabs display saved formulas
+and allow switching to their existing link choices. Create is one Undo step. Sheaf project
+files and OPJ companions keep the formulas. Plain OPJ export warns that it omits them.
+
+---
+
+
+### 21.16 Layer icon menu switches (T183, 2026-11-19, not measured)
+
+The layer icon's right-click menu (Origin 2016 names in 21.x) now runs its three switches. **Show Active
+Layer Only** is View > Show > Active Layer Only (22.7, the 21.14 engine), ticked the same way, grey with
+one layer. **Set Active Layer By Layer Icon Only** (ticked when on) makes a click, double click or right
+click inside the page leave the active layer as it is; only a layer icon changes it (selection and the
+other click results are unchanged). **Double click to open Plot Setup** (ticked when on) makes a double
+click on a layer icon open Plot Setup for that layer instead of Plot Details. Both are page settings saved
+in the `.sheaf` file (`PageStyle::activate_by_icon_only`, `icon_double_click_plot_setup`; off by default,
+not written when off), one undo step each, not written to `.opj`. Origin's exact scope and saving were not
+measured.
+
+### 21.17 Layer Management Add tab (T61, 2026-11-22)
+
+Add offers the nine layer presets and X and Y scale choices. Bottom-X Left-Y creates an independent
+layer. The linked presets accept an independent layer from the preview as their parent, defaulting
+to the opening layer's root or the first eligible layer. A straight-linked scale displays the
+parent's type. Independent scales start at Linear and offer the ten built-in types, Custom Formula
+and Discrete. Apply adds a layer to the numbered preview. Undo, OK and Cancel
+follow 15.7d.
+
+**Custom Formula scale (Origin 2016, 2026-11-23 and 2026-11-24).** Setting `layer.x.type=11`
+gave empty `formula$` and `invformula$` properties at first. For X limits 1 to 5 and increment 1,
+the EMFs labelled 1 through 5 under each transform. The tick at 2 lay 25% of the way along
+the linear axis, 12.5% with `x*x` and `sqrt(x)`, and about 43.1% with `ln(x)` and `exp(x)`.
+The plotted sample at X=2 moved by the same amount. A decreasing pair `-x` and `-x` kept
+ascending data values along the axis. A Y run using `x*x` and `sqrt(x)` also kept its data-space
+tick values and changed their positions. Setting From to 0 on the log formula was accepted by
+LabTalk but the EMF's tick positions collapsed. [Origin's Scale tab](https://docs.originlab.com/origin-help/axesref-scale/)
+and [LabTalk axis properties](https://docs.originlab.com/labtalk/ref/layer-axis-obj/).
+
+In Sheaf's Add tab, Custom Formula on an independent Cartesian dimension exposes its Direct
+Formula, Inverse Formula, From and To. Both expressions use `x` as their input, including on Y.
+The default expressions are `x` and `x`. Empty limits use the layer's usual automatic range.
+Apply checks that the two expressions agree as inverses at sampled points across the resulting
+range and that the direct mapping changes strictly in one direction. An invalid pair or range
+leaves the preview and its Undo history intact. Ticks keep their usual data values and use
+the direct formula for positions. Coordinate reading and Scale In use the inverse.
+
+If a previously saved pair becomes invalid following a range change, the axis temporarily
+draws linearly with the current limits and retains the pair for later valid ranges. The Axis
+dialog displays the saved formulas. Sheaf saves and OPJ companions keep the expressions.
+A bare OPJ writes the axis as Linear and warns.
+
+**Discrete scale (Origin 2016, 2026-11-24).** LabTalk type 12 spaced the five X values
+10, 11, 15, 22 and 23 at equal intervals in an EMF. With limits 8 to 25 and increment 1,
+the tick labels were 8, 9, 10, 11, 15, 22, 23, 24 and 25. A second plot's X value of 13
+landed halfway between 11 and 15. The Y values 1, 3, 4, 9 and 14 also drew at equal intervals
+with Y type 12. Descending source values produced the same positions, and adjacent equal
+values shared a position. An unsorted series fell back to linear spacing. The saved project
+used OPJ scale byte 11 on both axes.
+
+Sheaf offers Discrete on independent Cartesian dimensions in Add and on the Axis Scale tab.
+The first plot supplies the positions. Each coordinate between its values is interpolated
+linearly and either end uses the adjacent interval to extend the mapping. Limits and
+coordinate reading remain in data units. Sheaf labels the visible source values, thinning
+them above 200, and applies the major and minor tick settings to the range outside the first
+plot. Origin can also thin the interior labels with its increment and layout rules. With
+fewer than two distinct finite values or a change of direction in the first plot, Sheaf draws
+linearly and keeps the scale type for later data changes. Sheaf files and bare OPJ files
+preserve the choice. [Origin's Scale tab](https://docs.originlab.com/origin-help/axesref-scale/).
+
+Inset With Data copies all plots from the chosen parent and uses automatic independent ranges.
+The [Origin Add tab](https://docs.originlab.com/origin-help/laymanage-addtab/) documents copying
+all plots. In an Origin 2016 `layadd type:=insetdata linkto:=lay1` probe, `layer -c` returned
+the same two datasets in the inset and the parent. The inset was dimension-linked with independent
+Linear axes even though the source X was Log10. The source Y range was 1–22 with step 5, and the
+inset had 1.5–8.5 with step 1. In the same graph, `layadd type:=righty linkto:=lay1` created an empty
+layer with a straight Log10 X link and an independent Linear Y. The dialog's individual scale
+edits were covered by Sheaf UI tests. The Origin live readback used `layadd`.
+
+## 22. Graph view modes, Show toggles and Full Screen (T66, measured 2026-11-15, Origin 2016)
+
+Measured in OriginPro 2016 on our own synthetic data (a workbook with X = 1 to 10, Y = 2X+1 and 20-X, a Line + Symbol graph, once with an extra right-Y layer), a 1024x768 Origin window, menus and keys driven through `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@CLICK`, `@KEY`, `@SHOT`) and `page.viewmode` read through LabTalk. Pictures and raw outputs are local (`re-workspace/scratch/t66/`). Anything not listed is **unmeasured**.
+
+### 22.1 View menu of a graph window
+
+Origin collapses its menus: the short form of View shows Toolbars..., Apps, Project Explorer, Object Manager, Zoom In, Zoom Out, Whole Page and Full Screen, and a chevron; the short form changes after items are used (a ticked or used mode joins it), so the chevron moves. The full form is: Menu >, | Toolbars... (Ctrl+T), Status Bar (ticked), | Command Window (Alt+3), Code Builder (Alt+4), Quick Help (Alt+5), | Apps (Alt+9, ticked), Project Explorer (Alt+1), Object Manager (Alt+8), View Windows >, | Results Log (Alt+2), View Mode >, | Messages Log (Alt+6), Smart Hint Log (Alt+7), | **Print View (Ctrl+2), Page View (Ctrl+1), Window View, Draft View (Ctrl+0)**, | Zoom In (Ctrl+I), Zoom Out (Ctrl+M), Whole Page (Ctrl+W), Zoom All, | Show >, Show Data Info, Full Screen (Ctrl+Shift+J). Page View is ticked on a new graph; the four modes are mutually exclusive (one tick).
+
+### 22.2 The four modes
+
+LabTalk `page.viewmode` is 1 Print, 2 Page (default of a new graph), 3 Window, 4 Draft; writing 0 or 5 left the value unchanged. Ctrl+2, Ctrl+1 and Ctrl+0 set 1, 2 and 4 (read back 1, 4, 2 in order). Evidence: the step script and the screenshots of each value are in the local scratch folder (`re-workspace/scratch/t66/a5.txt`, `a5-m0.png` to `a5-m5.png`; 0 and 5 show a `PAGE.VIEWMODE: object property not found!` toast), but the raw stdout of the `?page.viewmode` queries was not saved, so the read-back numbers (and the .opj reopen read-back in the last bullet) come from the session notes and should be re-measured before anything depends on them.
+- **Print and Page View** looked the same in both window sizes tried (a maximized graph window and a small one): the page is drawn at its own size from the top-left with the grey window colour to the right where the page is narrower than the window. A difference (print-size fonts? margins?) was not found: **unmeasured**.
+- **Window View and Draft View** stretch the page over the whole window (no grey area; in the small window the layer grew with the window and the axes moved). Window View draws the text with different smoothing from Print and Page View (the rotated axis title looks coarse); Draft View draws the plot like Page View with crisper, unsmoothed text and the same lines and symbols. Whether Draft hides other items (fills, images, patterns) **unmeasured**.
+- `page.width` and `layer.width` were not compared between modes: **unmeasured**.
+- **Saved with the project:** set to 3, saved as `.opj` (`save` with an unquoted path; a quoted path produced an error dialog), set to 1, reopened: the graph reported 3 again.
+
+### 22.3 Show submenu
+
+In order, with separators after the third, fifth and ninth item: Layer Icons, Active Layer Indicator, Axis Layer Icons | Object Grid, Layer Grid | Frame, Labels, Data, Active Layer Only | Master Items on Screen. Ticks of a new graph: **Layer Icons, Labels and Data**; the other seven are off. Show Data Info (below the submenu) is ticked on a new graph.
+- **Layer Icons** unticked: the numbered layer icons ("1", "2" in the top-left corner of the page) disappear; no dialog.
+- Frame was later measured in 22.10. Switching Active Layer Indicator, Axis Layer Icons, Object Grid, Layer Grid, Labels, Data, Active Layer Only, Master Items on Screen and Show Data Info remained unmeasured in this run. The collapsed View menu changed between attempts.
+
+### 22.4 Full Screen
+
+Ctrl+Shift+J (View > Full Screen; the page right-click item "View Full Screen" has the same key, as listed in gui-look.md; its own click was not run in Origin: **unmeasured**, Sheaf wires it to the same Full Screen): the graph page covers the whole screen, with no menu bar, toolbars, status bar or window frame, and fits its aspect to the screen height (white page, no grey). A "Reminder Message" dialog appears in the middle when it starts (text: "Hit ESC to exit", "Arrow Keys to shift to different graphs.", "Home and End key to first and last graph.", a "Do not show this message in the future" tick and OK; Enter confirms it). **Esc ends it** and the normal window comes back as it was. With a single graph a Right arrow did not leave a visible change before Esc (the window was already back in the next picture: unclear whether Right ended it; **unmeasured**). Switching between several graphs with the arrow keys, Home and End: **unmeasured**.
+
+### 22.5 What Sheaf does (T66, built)
+
+- The mode is per graph window and kept in `Project::view_modes` (Page View, the default, is not stored); it is saved in the `.sheaf` file, is not an undo step (undo and redo keep the mode now in effect), and is not written to `.opj` (the `page.viewmode` block of the OPJ format was not located: unmeasured).
+- Print View and Page View draw the same picture (as measured). Window View and Draft View give the page the window's aspect with its own width (layers grow with the window, text keeps its size, no grey border; the zoom layout works over the window grown by its 12 px margin). Draft View rasterises without anti-aliasing of the text (the lines and symbols stay as they were), as measured. **Not reproduced:** Origin's Window View smooths text differently from Page View (coarser, 22.2); Sheaf's Window View uses the normal rasteriser, so its text looks like Page View's. `page.width`/`layer.width` per mode is unmeasured, so Sheaf does not change the stored page size.
+- Show > Layer Icons toggles the existing page setting (`Plot Details > Miscellaneous > Show the layer icons`; one undo step). Active Layer Only later shares the existing Hide Other Layers engine under22.7; the remaining Show items and Show Data Info are grey.
+- Full Screen: Sheaf's window goes to the whole screen and shows the page only (white ground, page fitted into the screen, no menu, toolbars, panels or status bar), the Reminder Message first (Enter or OK ends it; the tick is kept for the run only, Sheaf has no settings file yet), Esc ends it; Left/Right/Home/End switch between the graphs in window order as the reminder says (not measured beyond the reminder text; Right on the last graph does nothing).
+
+### 22.6 What Sheaf took from this (T66, plan)
+
+Page View as Sheaf's current picture and the default; Window View (page stretched to the window, aspect not kept) and Draft View (the same with plain text) as in 22.2; modes saved in the `.sheaf` file; the Layer Icons tick; Full Screen with Esc and the reminder; leave the unmeasured Show items and Show Data Info grey until they are measured.
+
+### 22.7 Remaining Show contract audit and Active Layer Only wire-up (2026-11-17)
+
+The current official [hiding guide](https://docs.originlab.com/origin-help/labels-data-layer-hide/)
+explicitly gives View > Show > Active Layer Only and layer-icon Hide Other Layers
+as equivalent isolation/show-all routes. Hidden elements are excluded from output.
+The [hotkey reference](https://docs.originlab.com/origin-help/hotkey-in-origin/)
+assigns Ctrl+Alt+D with a multi-layer graph active. This supports wiring the menu
+and shortcut to the already-published21.14 engine without a second visibility model.
+The2016 menu label/default check observations in22.3 remain separate from this
+documentation contract; no new live2016 effect, shortcut or edge measurement is claimed.
+
+Sheaf resolves the current graph and active layer at command activation and calls
+the existing HideOtherLayers action. The check is derived from exactly that layer
+being visible and every other layer hidden. Toggling off shows all layers. A hidden
+target is shown when isolated; all-hidden is unchecked; fewer than two layers or
+an invalid active index disables the menu/shortcut. These are existing Sheaf21.14
+policies, including one history step, no-op guards and companion-only native layer
+visibility. Individual plot/axis flags, data, geometry and zoom/view mode are kept.
+Changing which layer is active does not introduce a persistent follow-active mode;
+that Native edge remains unmeasured. Only menu dispatch/check and read-only context
+data change. Two context-menu constructors supply an inert absent value; their
+graph/grid behavior and the visibility/render/IO engines are unchanged.
+
+The other nine entries remain disabled. The audit records these distinctions for
+their future implementation rather than treating them as equivalent toggles:
+
+- The [layer reference](https://docs.originlab.com/labtalk/ref/layer-obj/) defines
+  showData separately from showLabel. Hiding text/graphic labels through showLabel
+  retains their selectability, unlike deleting objects or hiding a whole layer.
+  Exact2016 menu scope, hit behavior, history and persistence remain unmeasured.
+- [Data Info](https://docs.originlab.com/origin-help/data-info-tool/) is a window
+  associated with reader/cursor data and worksheet metadata. The guide distinguishes
+  it from configurable hover tooltips introduced in2019. A generic hover tooltip
+  does not establish the2016 Show Data Info window/lifecycle contract.
+- The [system-variable reference](https://docs.originlab.com/labtalk/ref/sys-var-list/)
+  notes that Object Grid became Layer Grid in2020. Modern naming does not establish
+  which of the two distinct2016 menu entries controls the same overlay or settings.
+- [Master Page Layout](https://docs.originlab.com/origin-help/master-page-layout/)
+  describes a saved workspace-display toggle whose hidden master items still appear
+  in copy/print/export. The option depends on Use Master Items. This differs from
+  ordinary layer hiding; master-page state/rendering is not supplied in this slice.
+
+### 22.8 View > Show > Labels and Data (T177, 2026-11-19, documentation contract, not measured)
+
+Origin's [layer reference](https://docs.originlab.com/labtalk/ref/layer-obj/) has `layer.showLabels`
+and `layer.showData`, separate switches of a layer; the menu items were not measured (22.3: both are
+ticked on a new graph). Sheaf reads them as page-wide switches of every layer:
+
+- **Labels** turns `LayerDisplay::show_labels` on or off on every layer of the graph: off draws no
+  legend, free text labels (tables included) or drawn objects (lines, arrows, rectangles, ellipses) in
+  the layer, on screen and in exports. Axis titles, tick labels, plots, slope annotations, straight
+  lines and colour scales stay. The hidden objects cannot be picked (Origin keeps them selectable:
+  not followed).
+- **Data** turns the existing Show Elements: Data (`LayerDisplay::show_data`) on or off on every
+  layer.
+- Each is ticked when every layer shows its labels (or data), and each click is one undo step
+  ("Show Labels", "Show Data"). Older files read `show_labels` as on; the `.opj` written here does
+  not hold it (its save warns that the layer's Display tab was not written).
+- At the end of T177, seven items were still grey. The Active Layer Indicator follows in 22.9.
+
+### 22.9 View > Show > Active Layer Indicator (T66, 2026-11-21)
+
+Origin's guide describes a per-graph highlight of the active layer's axes. The
+original Origin 2016 menu inspection in 22.3 found the control unchecked in a
+new graph. A synthetic OriginPro 2016 probe returned an undefined value for
+`page.ali`, a setting listed in current LabTalk documentation. Live activation
+of the 2016 menu item and its persistence remain unverified.
+[Origin layer guide](https://docs.originlab.com/origin-help/customize-layer-element/) ·
+[LabTalk page reference](https://docs.originlab.com/labtalk/ref/page-obj/)
+
+Sheaf stores the graph-window setting in its project and toggles it as one undo
+step. The graph view highlights the active layer's rendered primary Cartesian
+axis positions with the app's selection color. Hidden axes and hidden layers
+produce no highlight, and gaps at axis breaks stay open. The overlay follows
+layer activation, axis placement, pan and zoom. It belongs to the graph editor,
+so exports and printed output use the same graph scene. Indicators for
+non-Cartesian axes and for opposite axes are outside this implementation.
+
+### 22.10 View > Show > Frame (T66, Origin 2016, measured 2026-11-22)
+
+In a graph with two separate Cartesian layers, invoking the View > Show > Frame
+command (menu ID 33092 via LabTalk) added a thin black rectangle to the active
+layer. The rectangle followed the plot bounds with both axes hidden and with the
+X axis moved inward by 25%. The colored axes and opposite-line settings kept
+their values. Switching the command off on the same layer restored the original
+PNG pixels. Saving and reopening kept the frame. Invoking the command in the
+other layer added its frame independently. The Origin EPS used a hairline for
+the frame.
+[Origin 2019b release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2019b3ORG-19899)
+
+Sheaf's View > Show > Frame toggles the active Cartesian layer's frame in
+one undo step. The menu check follows the active layer and shares the
+setting with Plot Details > Display. The graph scene uses a 0.5 pt black
+outline under the axes, including when clipping
+to the frame is off. Screen, print and exports share the scene. The setting
+defaults to off in older Sheaf projects and persists in `.sheaf` and the
+`.opj` graph layer header (opj-format 10.2). Existing opposite-edge line
+settings keep their effect.
+[Origin Plot Details guide](https://docs.originlab.com/origin-help/pd-dialog-display-speed-tab/)
+
+### 22.11 View > Show > Axis Layer Icons (T66, Origin 2016, measured 2026-11-24)
+
+On a double-Y graph, command 33097 added badges labelled 1 to the left Y and bottom X
+axes and 2 to the right Y axis. Clicking the right badge made layer 2 active. Turning
+off the numbered layer row through the Layer Icons command left the badges visible.
+A second graph kept its setting and saving and reopening the OPJ kept the badges.
+The EMF exports with badges on and off drawn from the same graph had identical text
+and drawing records. The flag is stored in the graph window header (opj-format 10.1).
+
+Sheaf starts with this switch off and saves it per graph in `.sheaf` and `.opj`.
+The View menu toggle is undoable. The graph window draws the buttons at the midpoints
+of the visible Cartesian axis lines. Each button activates the layer that owns
+its axis and works with the numbered layer row hidden. Print and export use the
+same graph scene with the switch on or off.
+
+### 22.12 View > Show > Object Grid (T66, Origin 2016, measured 2026-11-25)
+
+Command 33090 drew thin light gray lines across the graph page, behind the plots,
+axes and legend. They appeared in Page, Print, Window and Draft View. The second
+graph kept its setting, and saving and reopening kept the grid on the first graph.
+EMF exports from the same graph with the grid on and off were byte-identical.
+The flag is stored in the graph window header (opj-format 10.1).
+
+On two page sizes, the fitted Page View showed about 36 grid intervals along each
+dimension. Origin 2016 reported `system.page.objSpacing=20`. Changing it to 40
+roughly doubled the on-screen line spacing in both directions.
+[LabTalk System.Page reference](https://docs.originlab.com/labtalk/ref/system-page-obj/)
+
+Sheaf draws the object grid under the graph in the editing window. It uses 36
+equal intervals in each page dimension for the measured default density. The
+switch defaults to off, is undoable, and is saved per graph in `.sheaf` and `.opj`.
+Print and export use the normal graph scene.
+
+### 22.13 View > Show > Layer Grid (T66, Origin 2016, measured 2026-11-25)
+
+Command 33091 drew a light gray page-wide grid beneath the graph, with about
+25 intervals in each fitted page dimension. A test with two different-sized
+layers kept the same grid positions when the active layer changed. Switching
+from Layer Grid to Object Grid replaced the coarse grid with the finer one.
+Switching back restored the coarse grid. The second graph kept its own setting.
+The first graph kept Layer Grid after reopening its OPJ. EMF drawing records
+were the same after accounting for unused alignment bytes in text records.
+[Origin Options Page tab](https://docs.originlab.com/origin-help/options-dialog-page-tab/)
+
+Sheaf draws Layer Grid at 25 intervals per page dimension in the graph editing
+window. Object Grid and Layer Grid change the same per-page setting. Enabling
+one replaces the other in one undo step, and clicking the checked item clears
+the grid. Both settings are saved in `.sheaf` and `.opj`. Older `.sheaf` files
+with Object Grid enabled still open with that grid. Print and export use the
+normal graph scene.
+
+### 22.14 View > Show > Master Items on Screen (T66, Origin 2016, measured 2026-11-25)
+
+In a private project, a graph named `Master` and Graph1 had pages of
+6,432 by 4,923 native page units. A synthetic text object on Master was
+absent from the Graph1 window at first and appeared after View > Show >
+Master Items on Screen (command 33096). Both EMF exports contained the
+same shared text. Page Properties > Display had **Use Master Items**
+checked initially. Clearing it removed the shared text from the window
+and export, and Graph1 still omitted it after reopening. The two switches
+are saved independently. In the graph window header, bit `0x80` at
+`0x34` shows the items on screen and bit `0x80` at `0x72` enables
+Use Master Items. Clearing only the latter bit in a private copy
+reproduced the effect on reopening.
+[Origin's legacy Master Page guide](https://www.originlab.com/pdfs/12_Page.pdf)
+
+The View switch showed the items in Print, Page, Window and Draft View.
+Reducing Graph1's width from 6,432 to 5,500 and then 4,000 native units
+kept the shared text in its original EMF positions as the exported page
+became narrower and then portrait.
+
+In Sheaf, give a graph the short name `Master`. With **Use Master Items**
+checked in the graph page's Plot Details > Display, the target uses the
+Master's text and drawn shapes, including pictures, as a background in
+output at their original positions. The View item also shows them in
+that graph's window, including Full Screen. Edit the inherited objects
+on Master. The screen switch starts off and is undoable. Both settings
+are saved per graph in `.sheaf` and bare OPJ.
+
+### 22.15 View > Show Data Info (T66, Origin 2016, measured 2026-11-28)
+
+On a scatter plot of the three source rows (1,2), (2,5), (3,3), starting
+the Data Reader opened a floating **Data Info** window and a separate
+**Data Display** bar. The report identified the source sheet, X and Y
+columns, and first row. View > Show Data Info (command 33100) hid or
+reopened the report while Data Display stayed visible. Disabling the
+command before starting the reader also suppressed the report. The report
+could be opened from the graph before starting the reader, and when
+shown it stayed open after returning to the Pointer and focusing a
+workbook or another graph. The Origin guide describes the same
+report and its default coordinate fields. [Origin Data Info guide](https://docs.originlab.com/origin-help/data-info-tool/)
+
+In Sheaf the View menu checks the session-wide preference, initially
+enabled. The toolbar's Data Reader opens a movable Data Info window with
+the active layer's first readable point. Clicking or stepping through
+points updates the source, row and X and Y values, including while the
+report is hidden. The report can stay visible when the tool ends and
+when another window receives focus. Closing the report clears the View
+check. The report is cleared when replacing the project. The preference
+starts enabled in a new app session. Show Data Info is a workspace
+control with no document edits or effect on the reader's point labels
+and crosshair. This is the default Data Reader report. Configurable
+report layouts and the separate Annotation and Data Cursor tools are
+outside this slice.
+
+## 23. View > Zoom All and the Tools-bar Scale In / Scale Out (T69, measured 2026-11-15, Origin 2016)
+
+Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graph; one run with a right-Y layer from `layadd type:=righty`; one with both axes logarithmic; a 4-graph project), a 1024x768 Origin window, drags and clicks sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@DRAG`, `@CLICK`, `@DCLICK`, `@KEYDOWN`, `@SHOT`, `@CURSOR`) and the axis ends read after each action with `?layer.x.from` / `.to` / `layer.y.from` / `.to` (raw outputs and pictures are local: `re-workspace/scratch/t69/`, `*.out.txt`, `*.png`). Anything not listed is **unmeasured**.
+
+### 23.1 Correction: Zoom All is not a presentation
+
+gui-look 4.x and T65 recorded "Zoom All = a presentation of all graphs with a reminder". That was wrong: the reminder text ("Hit ESC to exit", arrow keys, Home and End) is the **Full Screen** dialog (22.4), which probably came from a click that landed on Full Screen in the collapsed View menu (in this study the same mis-click happened once: the short form of View changes between runs). **View > Zoom All is a zoom of the active graph window.**
+
+### 23.2 View > Zoom All
+
+- It sits in the View menu between Whole Page and Show (full form: Zoom In, Zoom Out, Whole Page, **Zoom All**). No key is listed. It was not in the collapsed form of View until it had been used once (then it joined the short form, as 22.1 says of other items).
+- **It zooms the active graph window so that everything fits, including objects that lie outside the page.** With a text label placed far outside the page (x = 30 on an axis that ends at 11) the view went to 48 % (zoom combo of the Standard toolbar), the page drawn small at the top-left corner of the window and the outside label visible near the right edge of the window. The same click again changed nothing (idempotent). **Ctrl+W (Whole Page) returned to 100 %** with the page fitted to the window as before; the outside label is out of view again.
+- On a graph with nothing outside the page the zoom combo read **115 %** and the page was drawn smaller than Whole Page (about 0.87 of its size, 347 x 276 px against 401 x 307 px in the 1024x768 window) at the top-left corner with a small gap, and a horizontal scroll bar appeared under the page. How the combo's percentage relates to the drawn size (it does not follow a single ratio: 115 % for 0.87 and 48 % for 0.56) is **unmeasured**, as is the exact margin around the bounding box (about 10 px was seen).
+- **It does not touch other windows and is not a mode.** With four graph windows in the project, Zoom All changed only the active graph (Graph4); `%H` still named Graph4. No dialog or reminder appeared, and Enter, Right, Home and Esc afterwards changed nothing (the 115 % view stayed). `page.viewmode` stayed 2.
+- Unmeasured: Zoom All in a maximized window, from a zoomed (200 %) view (Whole Page undoes a zoom, so Zoom All probably replaces it), whether it counts hidden objects, whether it is saved, the page context menu (no such item was looked for), the Undo text (none looked at).
+
+### 23.3 The Tools-bar magnifiers are axis Scale In and Scale Out
+
+- Tools toolbar, second and third buttons (the first is the Pointer). Tool tip of the first: "**Scale In**: Axes magnification, double-click to restore, ctrl-drag to create zoom graph"; the second is **Scale Out** (its tip was not read separately).
+- **Scale In is a rectangle tool.** After choosing it (the button stays pressed and the pointer over the page is a custom magnifier cursor), a left-button drag draws a dotted rectangle (a plain rubber band) and on release the active layer's axes are rescaled **exactly to the rectangle**: x from the left to the right edge of the rectangle, y from its bottom to its top edge, both axes at once. Example (layer shown from x 0 to 11, y 1 to 23, plot frame 165 to 439 px by 206 to 407 px): a drag from (250,260) to (350,340) gave x 3.402 to 7.437 and y 8.727 to 16.735, which is the rectangle in axis units. Ticks were recalculated for the new range, and the data are clipped to the layer frame.
+- **The tool ends after one drag**: the Pointer tool is selected again (the Pointer button pressed, the cursor an arrow). To zoom again, choose Scale In again. Choosing a button that is already active unselects it.
+- A rectangle can run outside the layer frame: it is not clipped, the range is extended by the same scale (a drag starting at x = 100 px, left of the 165 px frame edge, gave x from -2.650). A drag of 3 x 2 px changed nothing. A plain click with the tool changed nothing and appears to end the tool (the next drag acted as a Pointer drag).
+- Scale In steps nest: three rectangles in a row gave three successively smaller ranges; each rectangle is read against the current view (x 3.402 to 7.437, then 3.910 to 6.870, then 4.826 to 5.911).
+- **Scale Out does not zoom out by a factor. It steps back**: with the tool chosen, **one click** (anywhere on the page) or **one drag of any rectangle** restores the axis ends of the layer from before the last Scale In, and the tool ends. Three Scale In steps then three Scale Out clicks passed through 3.910 to 6.870, then 3.402 to 7.437, then 0 to 11 (the original range); a further Scale Out at the original range changed nothing. So Origin keeps a stack of previous scales for Scale In and Scale Out takes one off per use.
+- **Which axes change:** only the **active layer** (the layer chosen with `page.active`, shown highlighted among the layer icons). With a right-Y layer linked to layer 1 in X: Scale In on layer 1 changed layer 1's x and y and layer 2's x (linked) but **not layer 2's y** (9 to 20 stayed); Scale In with layer 2 active mapped the rectangle through layer 2's own right y axis (12.86 to 16.87 for the same rectangle) and rescaled layer 1's x (linked) but not layer 1's y (1 to 23 stayed). Scale Out restored both layers.
+- **Log axes:** the rectangle is applied in the axis's scale: with x logarithmic 0.5 to 20 and y logarithmic 2.5E-9 to 2500, the rectangle (250,260 to 350,340) gave x 1.565 to 6.055 and y 4.10E-5 to 0.956 (a linear map in log10 of the end values, as the pixel positions predict), the axes stayed logarithmic, and Scale Out restored 0.5 to 20 and 2.5E-9 to 2500.
+- **Undo:** the Edit menu reads **"Undo Zoom In/Out"** (Ctrl+Z) after a Scale In, and also after a Scale Out. Ctrl+Z after three Scale In steps undid them one at a time (4.826 to 5.911, then 3.910 to 6.870, then 3.402 to 7.437).
+- **Ctrl+drag with Scale In creates a new graph window named "Enlarged"** (the "zoom graph" of the tool tip; the source graph's scale did not change). Its content, link to the source and layout were not studied: **unmeasured**.
+- **Double-click "to restore"** (tool tip) did not restore anything in two runs (a double-click on the plot right after choosing the tool left the zoomed range as it was, and with the tool unselected it opened Plot Details > Layer Properties, as a double-click on a layer does). What the double-click needs (the axis? a longer gap between the clicks?) is **unmeasured**; Scale Out is the measured way back.
+- Not measured: Esc during the drag, a drag starting on an axis or outside the layer area, Scale In on a graph with an axis break, 3D or polar axes, the status-bar text during the drag, the cursor shape of Scale Out (the cursor over the page was a custom cursor for both), whether a LabTalk or dialog change of the scale clears the Scale Out stack, whether the stack is saved with the project.
+
+### 23.4 What Sheaf takes from this (T69, built 2026-11-15)
+
+- Zoom All: a command on the active graph view only (no reminder, no keys, no mode). It sets the T65 view transform so that the bounding box of the page and every object drawn outside it fits in the window, page at the top-left, with a small margin; with all objects inside the page it shows the page with the same margin. The toolbar displays Sheaf's actual view factor rounded to a whole percent. Origin's percentage for Zoom All is unmeasured. Whole Page restores the fitted page.
+- Scale In: a one-shot tool on the Tools bar that maps the dragged rectangle (screen to page to axis units, linear or log10 like the axis) to the active layer's x and y ends, linked layers following in the linked axis only; one undo step named "Zoom In/Out"; the tool ends after the drag; a click or a tiny drag does nothing. Scale Out: a one-shot tool whose click or drag pops the last Scale In of the active layer from a per-window stack (nothing when empty). Ctrl+drag (the "Enlarged" graph) and the double-click restore stay unbuilt.
+- Built in `crates/app/src/graph_scale.rs` (pure `rect_to_ends`, `zoom_all`; the stack steps check that the axes still hold the ends the step wrote, so a step undone with Ctrl+Z is dropped, not replayed). Choices that were not measured: a tiny drag (under 4 px on a side) ends Scale In without a change, as a click does in Origin (measured, 23.3); Scale Out ends after one click even with an empty stack; layers with axis breaks, polar and ternary layers are refused (a status hint); Ctrl+drag with Scale In does nothing but a hint; Zoom All centres the page (T65's layout; Origin puts it at the top-left, a known departure) with a 10 px margin and the factor never above 1, and what lies outside the page is not drawn (the raster is the page), so only the fitting is built, not the view of the outside objects.
+
+## 24. User templates: Save Template As and Plot > User Templates (T56)
+
+Sheaf's own file kind and rules; Origin's `.otp`/`.otpu` templates are never read or written, and nothing
+here is measured in Origin (to measure on Windows: what an Origin template keeps, how extra or fewer
+datasets are styled, the default folder and name).
+
+- **Saving** (File > Save Template As... on a graph; on a workbook it saves a workbook template,
+  `workbook-model.md` 13o (T160); greyed without a template folder): a name prompt
+  filled with the graph's short name; OK saves the graph's look as `<name>.sheaftemplate` in the folder
+  `templates` of the settings folder (`sheaf_io::user_templates::default_dir`; `--templates-dir DIR` and
+  `--no-templates` at start). A template of the same name (letter case ignored) is replaced, and the prompt
+  says so before OK. Names are cleaned for the file system (`clean_name`: control characters dropped, white
+  space collapsed, `/ \ : * ? " < > |` to `_`, device names such as `CON` get `_`, at most 60 characters).
+- **What is kept** (`UserTemplate::from_graph`): the whole graph without data: page, layers and their
+  placement and links, axes (fixed ranges stay fixed, automatic ones rescale to the new data), each plot's
+  style in order, legend and text objects (with `%(...)` substitutions, re-evaluated on the new data), drawn
+  objects and straight lines. Each plot becomes a numbered slot; columns, row ranges, data-label and
+  tick-label columns are dropped. Refused: treemaps, sunbursts, parallel plots, floating bars and fills
+  between two curves, whose look is made of their data. The file is a `.sheaf` archive with the marker
+  `"template": "graph"` and no workbook.
+- **Plotting** (Plot > User Templates > a saved name, on a workbook with Y columns selected; `sheaf plot -t
+  NAME`): column `i` takes slot `i mod n`; columns beyond the slots repeat the styles and take colours from
+  the layer's palette in plot order, and the layer's group increments apply; with fewer columns the extra
+  slots are left out, and a linked layer left without plots (the right Y of a double-Y template given one
+  column) is removed. The new graph's long name is that of the first column's workbook. One undo step.
+- **Managing** (Plot > User Templates > Manage...): the saved names with Rename (refused onto another
+  template's name) and Delete, and the folder shown. The list is read from the folder at start and after
+  every change, so templates survive a restart and two running copies agree.
+- **Command line**: `sheaf plot -t NAME` looks a name that is no built-in template up among the user
+  templates in `--templates-dir`, else `$SHEAF_TEMPLATES_DIR`, else the settings folder; an unknown name
+  lists the built-in templates and points to Save Template As. A user template plots one sheet's Y columns
+  (not with `--panels`, `--y2`, `--group` or several input files). MCP's `plot` never reads user templates
+  (the folder is outside its allowed roots).
+- **File > New > From Template** (T103, measured 2026-11-16 in Origin 2016, `re-workspace/scratch/t103`):
+  Origin's item is a submenu listing templates by file name (workbook templates such as `Assays.ogw`), a
+  separator and More... (a file picker). Sheaf lists the saved user templates, then (after a separator) the
+  workbook templates of T160, then More... (a file picker for `.sheaftemplate` and `.sheafbooktemplate`
+  files starting in the templates folder); a graph template makes a new graph in the template's look
+  without data (no plots; axes, text and page as saved), one undo step ("New graph from template"); a
+  workbook template makes an empty workbook (`workbook-model.md` 13o).
+- **Plot > System Templates...** (T104, measured 2026-11-16 in Origin 2016, `re-workspace/scratch/t104`):
+  Origin's "System Templates" window has a Category tree under "Graph Template (*.otp)" (Line, Symbol, Line &
+  Symbol, Columns & Bars, Multi-Curve, 3D XYY, Statistics, Area, Contour, Specialized, Stock, 3D Surface, 3D
+  Symbols & Bars & Vector, Image), a Preview Window (picking Line drew its sample graph), Description,
+  Location (the `.otp` file) and Date Modified, and Plot Setup..., Plot (greyed until a template is picked)
+  and Cancel. Sheaf's window lists its 62 built-in templates in those categories (only the ones it has;
+  Sheaf files templates Origin keeps elsewhere by its own choice, `dialogs/system_templates.rs`), previews a
+  picked template with sample data, and Plot plots the selected columns with it (the Plot menu's own action,
+  one undo step). Not done: Plot Setup..., user templates in the tree (Plot > User Templates has them).
+- Tests: `crates/core/src/user_template/tests.rs`, `crates/io/src/user_templates/tests.rs`,
+  `crates/plot/src/user_template_tests.rs`, `crates/app/src/app/ui_tests/user_templates.rs`,
+  `crates/cli/tests/user_templates.rs`.
+
+## 25. File > New > Graph and the Standard toolbar's New Graph (T77)
+
+Origin's documentation (not measured, Origin 2016 is on Windows only) says both open an empty graph
+built from the default graph template, named Graph1, Graph2, ..., with no shortcut. [W]
+(https://www.originlab.com/doc/origin-help/standard-toolbar, https://www.originlab.com/doc/origin-help/create-childwindow)
+Sheaf: `Project::add_graph(Template::default())` (the Line template, which carries the owner defaults), no plots;
+axes with nothing to plot run 0 to 1. The graph is one undo step ("New graph") and is shown in front.
+UNMEASURED Sheaf choices: the axis ranges and the look of an empty layer.
+
+## 26. Copy Format and Paste Format (T72, measured 2026-11-15/16, Origin 2016)
+
+Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graphs). One styled source graph ("Src": axis colours, tick-label sizes and colours, layer background yellow, x scale 2 to 8, layer width 40 % and top 5 %, page width 5200, a text label of size 40 in red, plot colours, symbol size and shape) and untouched targets of the same data; clicks, right-clicks and menu choices sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` (`@CLICK`, `@RCLICK`, `@MOVE`, `@KEY`, `@SHOT`), the layer, axis, page and text-object properties read back with `?layer.x.color`, `?layer.x.label.pt`, `?layer.color`, `?layer.x.from`, `?layer.width`, `?txName.fsize` and so on (raw outputs and pictures are local: `re-workspace/scratch/t72/`). Anything not listed is **unmeasured**.
+
+### 26.1 Method notes (for repeating this)
+
+- Origin's collapsible menus hide items and re-order the short form by use. Unticking Tools > Options > Miscellaneous > Enable Collapsible Menus and pressing OK did not stick (the box read ticked again in the next instance), so each run used the keyboard: Up then Enter on an open menu expands it (the last item is the chevron). A submenu opens on a click on its parent item (a plain mouse move does not open it); an item inside it reacts to a click only after the pointer was moved onto it first.
+- **The format clipboard survives a restart of Origin** (a copy made in an earlier instance was pasted in a later one), so a run that pastes without copying uses a stale clipboard. Fonts once pasted the Colors of the run before for this reason.
+- The Apply Formats window appears about 4 s after the menu click; a screenshot at 1.5 s showed nothing and looked as if the command had done nothing.
+- `get <dataset> -c/-z/-k`, `range ... .symbol.size` and `page.color` did not read plot or page formats back in this build (zero or False); plot formats were judged from pictures only.
+
+### 26.2 Where the commands are
+
+- **Edit menu** (a graph window): Undo, Copy, Copy Page, **Copy Format** ▸, **Paste Format...**, Find in Project... in the short form; the full form adds Cut, Paste, Paste Link, Paste Link Transpose, Paste Special, Clear, Insert New Object, Links, Button Edit Mode, Update Client. Copy Format ▸, full: **All** | **All Style Formats**, **Colors**, **Fonts**, **Background**, **Symbol, Line and Fill** | **Dimensions**, **Scales** | **Text**. With an axis selected, Edit > Copy Format > All copied an *axis* format (Paste Format... then showed the axis check boxes, 26.5).
+- **Graph page context menu** (right-click on the page outside the layer), full form: Paste, Paste Link, Paste Link Transpose, Add Text..., Add/Modify Layer Title, Insert Images From Files..., Insert OLE Object ▸, Layer Management..., Add Axis Scrollbar ▸, New Layer(Axes) ▸, Extract to Graphs..., Copy Sparkline, Fit Page To Layers..., Fit Page To Printer, Show Active Layer Only, Set Active Layer By Layer Icon Only, Print View, Rotate Page, Add Shortcut to Favorites, Go to Original Folder, Copy Page, Export Graphs..., Send Graphs to PowerPoint..., View Full Screen, Print..., Mask ▸, **Copy Format** ▸, **Paste Format**, Save Format as Theme..., Paste Operation. Its Copy Format ▸: **Page Background**, **Legend Translation Mode**, **Dimensions**, **Scales** | **Colors**, **Fonts**, **Background**, **All Style Formats** | **All** (no Symbol, Line and Fill and no Text here; the order in the short form follows use).
+- The item after Copy Format is **Paste Format** (no dots, acts at once) when the clipboard holds a graph format, and **Paste Format To** ▸ when it holds an axis format; its first level on the page menu is Bottom Axes ▸, All X Axes ▸, All Axes ▸, All ▸ (second level not opened). In the Edit menu it is always **Paste Format...** with dots (26.5).
+- **Layer area context menu** (right-click inside the layer frame, no object under the pointer) has Copy Format ▸, Paste Format and Save Format as Theme... as well, among Plot Setup... items; its Copy Format list was not opened.
+- **Axis context menu** (click the axis line first, then right-click it): Hide Axis, Hide Grids (ticked when grids are hidden), Rescale To Show All (Ctrl+R), Axis Zoom In, Axis Zoom Out, Center | **Copy Format** ▸, **Paste Format To** ▸ (only with an axis format on the clipboard), Save Format as Theme... | Scale..., Tick Labels..., Properties.... Copy Format ▸: **Styles**, **Scales**, **Dimensions** | **All**. Paste Format To ▸: **Tick Direction**, **Ticks**, **Line**, **Tick Labels**, **Title Styles**, **Colors**, **Thickness**, **Styles** | **Scales** | **Title Dimensions**, **Title Text** | **All** (the same twelve names as the Apply Formats check boxes).
+- **Legend context menu** (select the legend, right-click its frame edge; a right-click on an entry gives only Hide Data Plot and Hide Others): Plot Details..., Legend ▸, Add Color Scale, Add Bubble Scale, Cut, Copy, Delete, Bring to the front, Push to the back, Bring to front of data, Push to back of data, Programming Control..., Properties... | **Copy Format** ▸, Save Format as Theme.... Copy Format ▸: **Styles**, **Dimensions** | **All**. No Paste Format appeared with an empty or axis clipboard; what a legend format does when pasted is unmeasured.
+- **Save Format as Theme...** (B11, not this slice) lists "Formats to Save": All, Colormap, All Styles, Fonts, Colors, Symbol, Line and Fill, Dimension, Scale, Background, Text: the category names behind the Copy Format choices.
+
+### 26.3 Graph: what each Copy Format choice copies (page menu or Edit menu to another graph's Paste Format)
+
+Pasted into an untouched graph of the same data and read back (changed properties only):
+
+- **All**: axis colours (x 2, y 3), tick-label sizes (30, 26) and colour (4), axis thickness, layer background colour, **x scale ends (2 to 8)**, **layer width, left and top** (40, 17.9, 5.0), **page width** (5200), the text object's size (40) and colour (2) **and its text** (the target's own label read "SourceText" afterwards, the object kept its name), plot line and symbol colours, symbol sizes, line style (dashed) and the legend. One step, no window.
+- **All Style Formats**: colours, fonts and thickness (axis colours, tick-label sizes and colour, y thickness, layer background, text size and colour). **Not** the scale ends, the layer and page size or the text content.
+- **Colors**: axis line colours, tick-label colour, layer background colour, text colour, plot line and symbol colours; not sizes, fonts, scales or text content.
+- **Fonts**: tick-label sizes (x 30, y 26) and the text object's size (40); no colours.
+- **Dimensions**: layer width, left and top and the page width; the layer height was not tested (it equalled the source's).
+- **Scales**: the x scale ends (2 to 8); the y ends were the same in both graphs, so whether y follows is unmeasured.
+- **Background**: the layer background colour (7), and, unexplained, both axis thicknesses read 4 and the text colour read 2 afterwards (repeated in a second run); what Background includes beyond the fill is unmeasured.
+- Not measured: Symbol, Line and Fill and Text (Edit menu only), Page Background and Legend Translation Mode (no readable change; the page colour cannot be set by LabTalk here), Copy Format with objects selected on the page (a text label, a drawn shape).
+- **Undo text: "Undo Apply Theme"** (Edit menu, Ctrl+Z) after a graph paste.
+
+### 26.4 Axis
+
+- With the Src X axis selected, Copy Format > All and, in the target with its X axis selected, Paste Format To > All: **only that axis changed**: line colour (2), tick-label size (30) and colour (4) and the scale (2 to 8). The Y axis (colour, label size, thickness, ends), the layer width and background and the text size stayed. The picture shows the axis, its ticks and numbers recoloured. Undo text again "Undo Apply Theme".
+- Styles, Scales and Dimensions of the axis menu were not pasted one by one: unmeasured (the twelve Paste Format To names are the Apply Formats check boxes).
+
+### 26.5 Edit > Paste Format... (the Apply Formats window)
+
+- Opens a modeless window titled **Apply Formats**, slowly (about 4 s). **Apply From**: Clipboard (default) or Theme File (a list and a "..." button), and a Description line. With an **axis** format on the clipboard: **Formats to Apply**: All (ticked, the rest greyed while All is ticked), Line, Colors, Scales, Tick Direction, Tick Labels, Thickness, Title Dimensions, Ticks, Title Styles, Styles, Title Text; **Apply Scope** ("Selection" with an axis selected, "Active Graph" when the page is active), and then **Apply To** ("Bottom Axes"). Buttons: a pencil tool button with a chevron (its menu was not opened), Save, Save As..., **Undo Apply**, **Apply**, **Close**.
+- With a **graph** format on the clipboard (seen once, the grid still empty then): a Property / Value grid, List View and Collections check boxes, **Apply Selected Properties Only**, **Apply Scope** "Active Graph", Undo Apply, Apply, Close. The grid contents, the scope list and what Apply does there were not measured.
+
+### 26.6 Mismatches (Copy Format All of a two-plot, one-layer graph)
+
+- No message appeared. A target with **one plot** took the first plot's colours and symbol size (its symbol shape and line colour did not visibly follow: reason unmeasured); a target with **three plots** got the two source styles on plots 1 and 2 and a third, blue dashed, large-triangle style on plot 3 (not derived from anything we set); a target with **two layers**: the active layer read back with the source's values (the other layer was not read).
+- Graph clipboard onto an axis, and legend clipboards: not measured. An axis clipboard with the page active offers Paste Format To (Bottom Axes first); nothing was pasted that way.
+
+### 26.7 What Sheaf takes from this (T72)
+
+- The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Sheaf's own: plot formats go to plots by index with surplus plots left alone; the target layer is the active one; say so in the item's status.
+
+### 26.8 As built (T72 step 2)
+
+- Core `crates/core/src/format_clip.rs`: a copy holds the formatted values of every layer (or of one axis) and the groups the choice copies; a paste applies the groups it asks for that the copy holds. Groups: Dimensions (layer left, top, width; page width, not heights), Scales (scale type, limits, steps, reverse, first tick, minor ticks, rescale margin, both axes), Colors, Fonts (family, size, bold, italic; colours stay), Background (layer colour, gradient, border), Thickness (axis line and tick width), Symbol/Line/Fill (the plots' whole line and symbol style), Text (the words of the text labels). All = all eight; All Style Formats = Colors, Fonts, Background, Thickness, Symbol/Line/Fill (no Dimensions, Scales, Text); Colors also takes the layer background colour and the plots' line and symbol colours; Fonts takes tick-label, title, legend and text fonts.
+- Sheaf's own choices where Origin was not measured: layers and plots are paired by position, surplus target layers and plots are left as they are, surplus source ones are dropped; text labels are paired by position and are never created; a paste that changes nothing makes no undo step; the y axis follows Scales; the fill under a curve is not part of Symbol/Line/Fill. The clipboard stays internal; the private profile snapshot now survives a restart (26.10). Another running instance does not automatically refresh its in-memory copy.
+- Enabled (measured behaviour): Edit > Copy Format ▸ All, All Style Formats, Colors, Fonts, Background, Dimensions, Scales; Edit > Paste Format... (the Apply Formats window: Apply From Clipboard, one check box per group the clipboard holds or Scales and Styles for an axis format, Apply To for an axis, Undo Apply, Apply, Close; the grid Origin shows for a graph format is unmeasured, so this window is Sheaf's reading of it); page menu Copy Format (same items) and Paste Format; axis menu Copy Format ▸ All and Paste Format To ▸ All. One undo step "Apply Theme" each.
+- At the end of this slice the remaining entries included Symbol/Line/Fill and Text (Edit), Page Background and Legend Translation Mode (page), axis Dimensions and other Paste Format To choices, the page menu's Paste Format To submenus, and legend Dimensions and All. The axis Scales and Styles follow-ups are in 26.9 and 26.11. Legend Styles, Dimensions and All follow in 26.12 and 26.16.
+
+- Added after review: Edit > Copy Format with an axis selected copies an axis format (All, All Style Formats and Scales map to the axis parts; Colors, Fonts, Background and Dimensions copy nothing, since an axis format for them is unmeasured); the context menus and Paste Format To follow the clipboard kind. Colors and axis styles also carry the "follows plot colour" flags (Sheaf's reading; unmeasured in Origin). Dimensions pastes a layer frame only between layers of the same kind (root to root, linked to linked) because a linked frame is relative to its parent; mixed pairs are left alone (unmeasured in Origin).
+
+### 26.9 Axis scale-only context entries (T72 follow-up)
+
+The axis Copy Format and Paste Format To submenus now enable Scales through the
+existing AxisPart::Scales capture/apply path. Origin2016 menu presence and the
+All operation are measured in 26.2/26.4. The
+[official selective-copy guide](https://docs.originlab.com/origin-help/copypaste-format/)
+describes choosing object properties; it does not establish the exact Scales
+per-choice whitelist. The following property mapping is existing Sheaf policy,
+not a new Native measurement. Live COM is unavailable; no retry or repair is made.
+
+Copy holds scale values only. Paste applies scale type, min/max, automatic-range
+policy, rescale margin, major step, minor-tick count, reversal and first tick to
+the selected axis only, and only if an axis clipboard contains scales. It leaves
+fonts, colours, thickness, title/text, data, other axes/layers and page geometry
+unchanged. A scale-only clipboard pasted with All still cannot supply styles;
+Scales pasted from All ignores its styles. Existing typed-clipboard and no-op
+guards retain one Apply Theme Undo step per effective paste and none for repeats
+or invalid targets. No core, persistent schema or clipboard lifecycle changes.
+
+Axis Styles later gains its context entries in26.11. Other still-grey choices
+remain deferred, including Dimensions, other property groups, legend and page crossing. Existing All and
+Apply Formats behavior remains. UI regressions check root/inset X/Y targets,
+partial capture/paste, full-graph preservation, Undo/Redo, repeated and stale
+requests; Native per-choice parity remains unmeasured.
+
+### 26.10 Format clipboard across restart (T72)
+
+The accepted Origin2016 observation in 26.1 establishes that a copied format can
+be pasted after restarting the reference application. Sheaf now retains that
+behavior through a private profile snapshot. The file name, JSON encoding,
+resource bounds, error handling and instance policy below are Sheaf choices,
+not measurements of Origin storage. No system clipboard format is used.
+
+Normal startup loads format-clipboard.json beside the existing profile settings.
+Startup.format_clipboard_path can instead select an isolated path; None keeps
+memory only and reads/writes nothing. Disabling recovery does not disable this
+separate clipboard. Only successful Copy Format requests save a version-1 JSON
+envelope containing the existing Core FormatClip. Graph groups and axis
+styles/scales flags survive exactly; unavailable groups cannot be pasted merely
+because a stored axis contains other captured fields. Stale/invalid copy requests
+leave the held snapshot alone. Copy still changes no document revision/history.
+
+The reader accepts at most 16 MiB. Missing/unreadable/corrupt/unknown-version or
+oversized records start empty and are not rewritten by loading. A new valid copy
+can replace a damaged record. Writes create a unique same-directory temporary
+file, synchronize it and rename it over the destination, with cleanup limited to
+the owned temporary file on failure. Oversized snapshots or I/O failures retain
+the current in-memory copy and report once until a save succeeds; the last
+successfully saved snapshot remains available at the next startup.
+
+There is no live file watcher: each app loads once, and the last successful writer
+controls the next startup. Paste, Undo/Redo, closing a project and Apply Formats
+do not save or clear the clipboard. Existing typed paste, scope, no-op and history
+rules remain; no Core/project/IO schema, menu, action or dialog behavior changes.
+Isolated tests exercise graph/partial-axis restarts after explicitly clearing
+memory, corrupt/unknown/oversized files, concurrent atomic replacement, failed
+writes with memory fallback and document/storage independence.
+
+### 26.11 Axis Styles context entries (T72 selective-format audit, 2026-11-17)
+
+The axis Copy Format > Styles and Paste Format To > Styles entries now call the
+existing AxisPart::Styles capture/apply path, already used by the Apply Formats
+window. Origin2016 menu names and All effects are measured in26.2/26.4; the
+[official selective-copy guide](https://docs.originlab.com/origin-help/copypaste-format/)
+documents object-specific groups but does not specify this exact Styles whitelist.
+The field group below remains existing Sheaf policy, not new Native2016 parity.
+No Core, clipboard lifecycle/profile, schema or Apply Formats-body change is made.
+
+Copy stores only the styles-available flag. Paste can apply axis colour and the
+axis/title follows-plot-colour flags; tick colour; axis/tick thickness; tick/title
+fonts including their colours; major/minor tick directions and lengths. It does
+not apply scale type, limits, range policy, steps/minor-tick count, reversal/first
+tick, raw title text, grids/display/labels, data, other axes/layers or geometry.
+Styles copied then pasted with All cannot supply scales. Styles pasted from All
+ignores its scales; a scales-only clipboard supplies no styles. Existing typed
+scope, stale-target and effective no-op checks preserve one Apply Theme Undo per
+real paste and no history for repeats or unavailable groups.
+
+The audit leaves Dimensions and legend formats deferred. The axis has no typed
+Dimensions group, so the graph Dimensions group is not substituted. The current
+[legend reference](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
+includes translation mode/custom-format settings in legend Copy Format > All;
+existing graph font groups alone do not establish that legend contract. The
+selective-copy guide also distinguishes raw inline escape formatting in text
+objects from copied object properties. No graph/axis/legend crossing, raw-text
+rewriting or invented property whitelist is introduced.
+
+### 26.12 Legend Styles context entries (T72)
+
+Origin 2016 shows Styles under the legend's Copy Format menu (26.2). Origin's documentation
+describes applying customizations between legends through their context menus and places
+translation mode and custom format strings under Copy Format > All.
+[Origin legend guide](https://docs.originlab.com/origin-help/legend-colorscale/),
+[Legends/Titles reference](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
+
+Sheaf's legend Copy Format > Styles captures the complete legend font, frame switch, and
+background color. Open the target legend's Paste Format To > Styles to apply those fields.
+The field mapping is Sheaf policy. Origin 2016's exact per-field Styles behavior remains
+unmeasured. Copy is read-only and uses the private clipboard snapshot. A changed paste
+is one Apply Theme step. Repeated pastes of the same style add no history.
+
+### 26.13 Axis Paste Format To groups (T171, 2026-11-19, not measured)
+
+The axis's Paste Format To ▸ names twelve groups (26.2); Styles, Scales and All were built (26.8, 26.9,
+26.11). The other groups now paste too, each a part of what Styles pastes, with Sheaf's field choices
+(Origin's per-group fields were not measured): **Tick Direction** the major and minor tick directions;
+**Ticks** the directions, lengths, tick width and tick colour; **Line** the axis colour (and following the
+plot) and line thickness; **Tick Labels** shown or hidden, the tick-label font, angle, number format, prefix
+and suffix, minor labels and the end label; **Title Styles** the title font and following the plot's
+colour; **Colors** every colour (line, ticks, tick labels, title) and the follow-the-plot switches;
+**Thickness** the line and tick widths. They need a clipboard that holds Styles (Copy Format > Styles or
+All); a Scales copy pastes nothing for them. **Title Text** pastes the title's text and whether it is shown,
+only from a Copy Format > All clipboard. No group touches the scale, the other axis or other layers; each
+paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions follows in 26.17.
+
+### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
+
+With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened, and OriginLab's Copying and Pasting
+Formats page does not name these targets). Sheaf's meanings: **Bottom Axes** the X axis of every layer that
+is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
+every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
+Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
+undo step ("Apply Theme"). The first-level **All** stays grey: Sheaf cannot tell it apart from All Axes.
+
+### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
+
+The three were not measured (26.3). Sheaf's choices: the Edit menu's **Symbol/Line/Fill** copies the
+plots' lines and symbols (the Symbol, Line and Fill group that All already holds) and **Text** the words of
+the text labels (the Text group of All), each alone; the page menu's **Page Background** copies the page
+colour, which Paste Format (page menu; it now pastes every group the clipboard holds) and Paste Format...
+(Apply Formats, listed as "Page Background") give the target page. All and All Style Formats keep Origin's measured groups and do not carry the page
+colour. Each paste is one undo step ("Apply Theme"). **Legend Translation Mode** stays grey (unknown).
+
+### 26.16 Legend Copy Format Dimensions and All (T179, 2026-11-19)
+
+Origin 2016's legend Copy Format lists Styles, Dimensions | All (26.2); OriginLab's legend guide puts the
+translation mode and custom format strings under All. Sheaf's choices: **Dimensions** copies the legend's
+position (automatic corner or manual place) and its number of columns; **All** copies the styles (26.12),
+the dimensions and the legend text (Sheaf's custom text, `None` for the automatic one). The legend's
+Paste Format To then lists Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
+hold them (a Dimensions copy holds no styles), and All pastes whatever the copy holds. Each paste is one
+undo step ("Apply Theme"); hidden legends are left alone. Clipboards saved before this read as Styles copies.
+
+**Origin 2016 format API (2026-11-21).** On the synthetic legend, Origin C
+`GetFormat(FPB_DIMENSION, ...)` returned the position, coordinate units, attachment
+and background margins. Applying the tree with `ApplyFormat` changed Left and Top
+to the source values. The target kept its text and 9-point font. Applying the
+`FPB_ALL` tree changed position, text colour, font size (9 to 19 points) and
+the literal legend text. The Dimensions tree did not expose a column count.
+Margins and attachment had equal values in this fixture. These results are for
+the format API. The context-menu field mapping, column layout and transfer of
+the layer's legend translation mode still need live verification.
+[Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/) ·
+[Origin C ApplyFormat](https://docs.originlab.com/originc/ref/originobject-applyformat/)
+
+### 26.17 Axis Dimensions and Title Dimensions (T72, Origin 2016 format API)
+
+On 2026-11-25, a bottom X axis had a 26-point title rotated by 31 degrees,
+offsets `(7, -4)` in its format tree, and a scale from 2 to 14. Origin C
+`GetFormat(FPB_DIMENSION, FOB_ALL, TRUE, TRUE)` captured the title offsets
+and title background margins. `ApplyFormat` moved the receiving title
+from `(0, 0)` to `(7, -4)`. The target kept its axis scale and line,
+11-point title, zero-degree rotation and literal text. Both graphs had
+zero background margins. The native menu labels were observed in 26.2.
+The field measurement used the format API.
+[Origin C GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/)
+
+Sheaf's axis **Copy Format > Dimensions** captures the two title offsets
+in page points. **Paste Format To > Title Dimensions** and the matching
+Apply Formats checkbox apply the offsets to the chosen axis. A new All
+copy also holds them. An earlier clipboard file without the field retains
+its stored groups. The receiving title keeps its text, font and rotation.
+A changed paste is one Apply Theme undo step.
+
+## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
+
+Not measured: Origin 2016 is on Windows only and this slice was built on macOS from Origin's help, so everything
+below that is not a quoted fact is an unmeasured Sheaf choice. The one measured fact is in 14.16 (the bubble size
+legend: four circles at the smallest Z and three equal steps up to the largest, the step truncated to two decimals,
+labelled 1.00, 3.66, 6.32, 8.98 for Z 1..9, titled with the Z column).
+
+Origin's documentation [W] (https://www.originlab.com/doc/origin-help/colorscale,
+https://www.originlab.com/doc/origin-help/bubblescale):
+- A colour scale is an object of the layer reached by Insert > Color Scale, its toolbar button and the legend's Add
+  Color Scale. It can follow a plot's colour map (Fill > Map) or stand alone, and has its own Colour Scale Control
+  dialog (Fill, Levels, Labels, Layout, Title, Line and Ticks). A Bubble + Color Map plot gets a bubble scale by
+  default but no colour scale: the user adds it.
+- A bubble scale is a label-type object, a legend of sample bubbles with numeric labels, for any symbol plot that
+  uses size indexing; Layout is Linear (a row) or Nested; Levels by increment, count or dataset.
+- When the items are enabled, where the objects land by default and what they take as defaults are undocumented.
+
+Sheaf (this slice):
+- Model: `Layer::scales: Vec<LayerScale>` (`sheaf_core::layer_scale`; serde default, skipped while empty,
+  `FORMAT_VERSION` unchanged). `LayerScale` stores a kind, an optional title and an optional manual position. A scale describes the
+  first visible plot of its layer that has `color_from` (colour) or `size_from` (bubble); there is no Map setting.
+  A scale whose layer has no such plot draws nothing and takes no room.
+- Automatic placement: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
+  colour scale takes (`hexbin::scale_reserve`; the bubble scale 6 pt less than that plus its widest circle), the
+  room added to the layer's label edges (`layer_scale::reserve`). Not drawn on polar and ternary layers.
+- Colour scale: the bar of `hexbin::draw_color_bar` (64 strips of `plots::map_color`, title in the Y title font,
+  nice ticks from `sunburst::scale_ticks` over `plots::z_range`, the smallest to the largest finite Z of the
+  plot's rows). Title: the Z column's name.
+- Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
+  `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
+  titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
+  lo) / 3` truncated to two decimals (Z 1..9 gives 2.66 and labels 1.00, 3.66, 6.32, 8.98), and the exact step when
+  that truncation gives zero. The truncation rule is inferred from that one measurement, not confirmed on other ranges.
+- Items: Graph > New Color Scale (active layer) is enabled when the active layer has a colour mapped plot, else
+  grey with a reason; the legend context menu's Add Color Scale / Add Bubble Scale are enabled when the layer has a
+  colour (size) mapped plot. One undo step each ("Add color scale", "Add bubble scale"). Graph > New Bubble Scale
+  (listed in ui-command-map) is not in Sheaf's menu.
+- Selecting: a click picks a scale (`ObjectKind::Scale(i)`, rank of the legend), Delete or its context menu removes
+  it ("Delete scale"), a double click opens Plot Details. Selection JSON: `{"kind": "scale", "index": n}`.
+- Moving (2026-11-29): drag either scale with the Pointer. The selection outline previews the move.
+  Release saves its top-left as fractions of the layer frame in one Undo step. Esc cancels the drag.
+  Sheaf keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
+  documents layer-percentage positions for color scales and describes bubble scales as specialized label objects.
+  [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
+- Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
+- Open: a properties dialog (orientation, levels, labels, background, nested layout), a
+  Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
+  own), a CLI flag, the real default colour map.
+
+## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
+
+With a graph active, Origin 2016's Window menu has Duplicate (Batch Plotting) > **Duplicate with New
+Sheets/Books...** and **Duplicate with New Columns...** (screenshots `re-workspace/scratch/t99`, local
+only; Book1 with two sheets of A (X), B, C, and Graph1 a line plot of Sheet1's B):
+
+- *With New Sheets/Books...* opens **Select Worksheet**: a list of the other sheets (`[Book1]Sheet2`),
+  Match Plot Columns by (Column Index), Graph Short Name and Graph Long Name (`<auto>`), OK (greyed until a
+  sheet is picked) and Cancel. Picking Sheet2 made **Graph2**, long name **"Graph1 - Copy"**, plotting
+  Sheet2's B (`Book1_B@2`): the columns at the same positions of the chosen sheet.
+- *With New Columns...* opens **Select Column - [Book1]Sheet1**: the sheet's other Y columns (C), Use
+  Associated X (ticked), the two name fields, OK and Cancel. Picking C made a copy plotting C against A,
+  the axis title and legend following.
+- After making the copy Origin asked "A significant portion of the new data lie outside the current axes
+  limits. Would you like to rescale the axes to show all the data?" (Yes by default); the axes were
+  rescaled (Y 100 to 425 for Sheet2, 4 to 9 for C).
+
+Sheaf (`sheaf_core::batch_plot`, window `dialogs/batch_plot.rs`): the same two windows with tick boxes
+(several sheets or columns at once, one copy each), Match Plot Columns by Column Index, Short Name or Long
+Name, and Use Associated X. The axes rescale without asking (Origin's default answer). One undo step
+covers all the copies. The graph page's right-click menu has the same submenu with Duplicate (a plain
+copy, as Window > Duplicate) first. Batch plotting with whole books remains open.
+
+**Graph Short Name and Graph Long Name (2026-11-29).** Both windows accept literal names and
+Sheaf's plot metadata substitutions, evaluated after each copy maps its plots to the new data.
+For example, `Run%(1,@LS)` uses the first plotted column's short name, and `%(1,@WS) - %(1,@LA)`
+uses its worksheet and column display names. `%(n, …)` counts the plots from one. `%(2.1, …)`
+refers to the first plot of layer 2. See [OriginLab's Batch Plotting guide](https://docs.originlab.com/origin-help/graphing-batch-plotting/)
+and [plot metadata notation](https://docs.originlab.com/labtalk/ref/options-substitution-notation/).
+
+Blank or `<auto>` uses the measured defaults for these windows (`Graph<n>` and `<graph> - Copy`).
+Sheaf applies its short-name rules and adds a number to resolve case-insensitive collisions.
+
+## 29. Graph themes: Save Format as Theme and Theme Organizer (T102, measured 2026-11-16, Origin 2016)
+
+Measured with screenshots (`re-workspace/scratch/t102`, local only):
+
+- **Theme Organizer** (Tools, F7): "A system theme can be applied automatically when making new graphs";
+  Current system theme (Dark Colors & Light Grids); tabs Graph, Worksheet, Dialog, Function; a list with
+  Name, Size, Path (System or User) and Date (Origin's system themes listed first, e.g. B&W Publication);
+  "Right-click to set system theme or to choose other operations"; Apply Theme to (Current Graph), Apply
+  Now, Undo Apply; Exclude increment lists (ticked); Close.
+- **Save Format as Theme...** (an axis's right-click menu, after Copy Format): Name of the new theme
+  (**Theme1**, a list of the existing names), Description, Current System Theme (read-only), Set as System
+  Theme, Formats to Save (All ticked and the rest greyed: Colormap, All Styles, Fonts, Colors, Symbol Line
+  and Fill, Dimension, Scale, Background, Text), OK, Cancel.
+
+Sheaf (`sheaf_io::graph_themes`, windows `dialogs/graph_themes.rs`): Save Format as Theme... on an axis
+copies the axis's format as Copy Format > All does (section 26) and saves it as `<name>.json` in
+`graph-themes` of the settings folder (`--graph-themes-dir DIR` at start), with the description and the time;
+the name starts as the first free ThemeN and a theme of the same name is replaced. Theme Organizer lists the
+saved themes (Name, Size, Path User, Date); Apply Now gives the current graph's every axis the theme (one
+undo step, "Apply theme"); Delete removes a theme. Sheaf ships no system themes (Origin's are its own) and
+has no system theme, Worksheet/Dialog/Function tabs, Undo Apply button (Edit > Undo does it) or Formats to
+Save choice yet.
+
+**Legend themes** (T167, 2026-11-19, not measured): the legend's right-click Save Format as Theme... (last
+item of the menu) saves the legend's Styles as Copy Format > Styles copies them (font, frame, background;
+section 26.12) through the same window and file; it needs a shown legend. Apply Now of such a theme gives
+every shown legend of the current graph those styles (one undo step, "Apply theme"); hidden legends stay
+as they are. Origin's legend theme options (Formats to Save) were not measured.
+
+## 30. Vector plots: Plot > Specialized > Vector XYAM and Vector XYXY (T107, measured 2026-11-16, Origin 2016)
+
+Measured with screenshots and LabTalk (`re-workspace/scratch/t107`, local only):
+
+- **Vector XYAM** with A(X), B(Y), C, D selected plots B at its X with C as the angle and D as the
+  magnitude (the plot is named `D(M), C(A), A(X), B(Y)`). Plot Details > Vector: Color Black, Width 0.5,
+  Arrowheads Length 45, Angle 30, Closed; Magnitude Multiplier (0.16 for magnitudes 50 to 100, 9.6 for 0.5
+  to 2), Magnitude in real world space off; Position Tail; Angle Units System, Convention Polar, CCW. The
+  "System" unit is radians: angles 0, 45 and 90 drew arrows at 0, 58.3 and 116.6 degrees (45 and 90
+  radians). The axes span the start points only (X 0.75 to 4.25 for X 1 to 4).
+- **Vector XYXY** needs the columns designated X, Y, X, Y (otherwise "To make this plot, you need to select
+  columns designated as 'XYXY'"); it draws an arrow from (X1, Y1) to (X2, Y2), and the axes take in both
+  ends (X 0.8 to 2.7 and Y 0.75 to 3.25 for ends up to 2.5 and 3). Plot Details > Vector: Color Black,
+  Width 0.5, Arrowheads Length 65, Angle 30, Closed; End Point X End, Y End.
+- The archived `xyam.png` and `xyxy.png` captures both show a horizontal, right-pointing
+  arrow before the series text in the legend.
+
+Sheaf (`sheaf_core::vector`, `sheaf-plot` `vector_plot.rs`): plot kinds `vector_xyam` and `vector_xyxy`
+with the extra columns and the arrow settings in `PlotDecor::vector` (saved in `.sheaf`). XYAM takes the
+selection's Y columns three at a time (Y, angle, magnitude), radians by default, length magnitude x
+multiplier points from the start; the multiplier is 16 points over the largest magnitude (Origin's 0.16 for
+100; Origin's rule for other data is not known: 9.6 for magnitudes up to 2 gives 19.2 points). XYXY takes the
+Y columns two at a time with the X column of each and refuses a selection without a second X column. Both
+draw a black 0.5 pt shaft and a closed 30-degree head, 4.5 pt (XYAM) or 6.5 pt (XYXY) long (Origin's 45 and
+65 read as tenths of a point, matching the size on screen). `sheaf plot -t vector-xyam` / `vector-xyxy`. The
+`.opj` writer saves them as scatter plots of their start points and says so.
+
+Plot Details > Vector edits the shaft Color and Width and the arrowhead Length, Angle and
+Closed/Open style for both plot kinds. XYAM also has Head, Midpoint and Tail positions,
+the magnitude multiplier, and explicit Radians and Degrees options. The saved X,Y point
+anchors the selected position in page space. XYXY keeps both data endpoints. Older
+`.sheaf` projects load with Tail and Closed. Changes use the live preview, Apply, Cancel
+and Undo behavior of Plot Details.
+
+The Origin 2016 captures `pd1-c.png` and `pd-xyxy-c.png` show the available controls and
+initial settings. The [Origin Vector tab documentation](https://docs.originlab.com/origin-help/pd-dialog-vector-tab/)
+describes the positions, angle units and open head. Sheaf shows head dimensions in points
+and renders the open head as two unfilled arms meeting the shaft at its tip. The changed
+positions and open-head geometry have no separate native measurement. Origin's exact initial
+multiplier rule remains open.
+
+The archived Vector tab shows **Angle** and **Magnitude** in Vector Data for XYAM and
+**X End** and **Y End** in End Point for XYXY, with column names such as `Col(C)`. Each
+selected column supplies values from the corresponding rows. [Origin Vector tab](https://docs.originlab.com/origin-help/pd-dialog-vector-tab/),
+[Origin dataset controls](https://docs.originlab.com/origin-help/plotattribute-datasetcontrol/)
+
+Sheaf offers columns with numeric storage from the plotted Y column's worksheet. Existing
+external bindings display their qualified names, and unavailable bindings display Missing
+column until a replacement is chosen. A selection changes the corresponding saved vector
+column ID and uses the standard Plot Details live preview, Apply, Cancel and Undo. The
+selection scope and handling of unavailable bindings are Sheaf policy. Constant values for
+XYAM and reassigning to a different worksheet remain open.
+
+The archived XYAM Vector tab shows Polar, Meteorological and Custom conventions. Sheaf's
+Polar preset measures counterclockwise from +X. Meteorological measures clockwise from +Y.
+The preset offsets and directions are read-only. Custom lets the user set the zero direction
+in degrees counterclockwise from +X and choose CW or CCW for the signed data angles, which
+use the Angle Units setting. Older projects keep Polar. Origin's documentation gives the
+preset values and editable Custom fields. The custom angle calculation follows Sheaf's
+reading of those fields. [Origin Vector tab](https://docs.originlab.com/origin-help/pd-dialog-vector-tab/)
+
+The archived XYAM Vector tab shows **Magnitude in real world space**, off by default.
+With the switch on, Sheaf computes both endpoints using the scaled magnitude and angle
+in X and Y data units. Tail, Midpoint or Head still identifies the data anchor. Changing
+the axis scales changes the arrow's page length while its data endpoints stay fixed.
+Sheaf's auto ranges include both endpoints of visible rows, subject to each axis scale.
+The switch is saved and defaults off in older projects. The exact Origin 2016 auto range
+behavior remains unmeasured. Per-axis magnitude options and the reference ruler remain
+open. [Origin Vector tab](https://docs.originlab.com/origin-help/pd-dialog-vector-tab/)
+
+Standard legend samples use the same shaft stroke and head style as the plotted
+arrows. The sample points right and occupies the regular legend sample width. Sheaf limits
+the head to half that width and one font height so long or wide heads stay within the row.
+The shared scene carries the sample to the exports.
+
+## 31. Stock plots: Plot > Stock > High-Low-Close, Japanese Candlestick, OHLC Bar Chart (T108, measured 2026-11-16, Origin 2016)
+
+Probed with X = 1..5 (and 1..8) and Open, High, Low, Close columns.
+
+- **High-Low-Close** (Plot > Stock, Plot > Specialized and the 2D Graphs toolbar) takes X and exactly three Y
+  columns, read as High, Low, Close. Any other selection is refused: "To make this plot, you need to select
+  columns designated as 'XYYY' with exact number of columns". Each row draws a vertical line from high to
+  low and a tick to the right at the close. Y title "B - C - D", X title "A".
+- **Japanese Candlestick** and **OHLC Bar Chart** take X and exactly four Y columns: Open, High, Low, Close.
+  - A candle is a body from open to close, about 0.4 of the X spacing wide, with wicks from the body to the
+    high and the low.
+  - An OHLC bar is a vertical high-low line with a tick to the left at the open and one to the right at the
+    close, each about 0.3 of the X spacing long.
+- Colours (Plot Details' "Advancing Price" and "Declining Price" tabs): a day whose close is below its open
+  is drawn entirely red (the candle's body filled red, its wicks and the OHLC bar red too). Every other day
+  is black, the candle's body hollow (Fill None). Lines are 0.5 pt. One five-day probe left a falling OHLC
+  day black; the eight-day probe coloured every falling day red, which Sheaf follows.
+- Axes: X ran exactly from the first to the last X (1 to 5, 1 to 8), so the end candles are cut in half;
+  Y took in every high and low (8.5 to 15.5 for prices 9 to 15). Origin's X axis was a date axis showing
+  "--" for plain numbers; Sheaf keeps a numeric X axis.
+- **OHLC-Volume** (T109) takes X and exactly five Y columns, read as Open, High, Low, Close, Volume;
+  otherwise "To make this plot, you need to select columns designated as 'XYYYYY' with exact number of
+  columns". It makes a two-layer graph:
+  - Layer 1 (price) sits at left 8.66 %, top 4.69 %, width 88.23 %, height 65.92 % of the page. It shows
+    candlesticks as above but with bodies half the X spacing wide, and its X axis has tick labels on top
+    and ticks only at the bottom (showAxes 3).
+  - Layer 2 (volume) is linked to layer 1 at left 0, top 100 %, width 100 %, height 34.98 % in units of
+    layer 1. Its X axis is shared and drawn at the bottom; its Y axis ran 0 to 325 (step 50, labels "50.0").
+    The volume columns are grey (128, 128, 128) with a black border and take half the X spacing.
+  - Neither layer has a legend.
+- **Stock > Line** (T109) is a line plot of every selected Y column in one layer. Its colours come from the
+  theme list (black, red, blue, magenta, green) and it has a legend; Y title "B", X title "A", Y axis
+  0 to 325 for volumes up to 300.
+- Sheaf: plot kinds `high_low_close`, `candlestick`, `ohlc_bar` with the price columns in
+  `PlotDecor::stock` (`sheaf_core::stock::StockSpec`: open, high, low, close, the falling colour, the
+  width fraction); templates `high-low-close`, `candlestick`, `ohlc-bar`, `ohlc-volume` (the volume layer's 50 % gap is set on
+  the plot, not in the template) and `stock-line`. Sheaf's price layer leaves the usual margin at the X
+  ends where Origin ran exactly from the first to the last X. The .opj writer saves the first
+  price column as a scatter plot and warns.
+
+## 32. Marginal plots: Plot > Statistics > Marginal Histograms, Marginal Box Charts (T110, measured 2026-11-16, Origin 2016)
+
+Probed with twelve (X, Y) points selected as A(X), B(Y).
+
+- Both make a three-layer graph:
+  - Layer 1 is the scatter of B against A, at left 15 %, top 25.01 %, width 60 %, height 60 % of the page.
+  - Layer 2 is linked to layer 1 at left 0, top -33.01 %, width 100 %, height 33.01 % (in units of layer
+    1), so it sits directly above. It shares the X scale and holds the X values' histogram or box.
+  - Layer 3 is linked at left 100 %, top 0, width 33.01 %, height 100 %, directly right. It shares the Y
+    scale and holds the Y values' histogram (bars lying on their side) or a standing box.
+  - No legends; the margins show no tick labels or titles.
+- **Marginal Histograms:**
+  - Black scatter dots. Light grey (192, 192, 192) bars with black edges.
+  - The bins were 2 wide from 0 for values from 1.2 to 8.8.
+  - The count axes start at 0: 0 to 7 for a largest count of 6, 0 to 4.5 for 4.
+  - Each margin draws only the base line under its bars, which closes the scatter's frame. The scatter
+    itself has only its bottom and left axes.
+- **Marginal Box Charts:**
+  - Blue scatter dots. Red boxes, each about 0.4 of the box layer's 0.5 to 1.5 position span wide.
+  - The top box lies along X; the right one stands along Y.
+  - Each box has a median line and the mean as a small hollow square. The whiskers reached the minimum and
+    maximum, marked with crosses, for data without outliers.
+  - The scatter's frame is closed; the box layers draw no axes. Origin's scatter Y axis ran -2.5 to 12.5.
+- Sheaf: plot kinds `marginal_histogram` and `marginal_box`, with the margin in `PlotDecor::marginal`
+  (`top`, `right`); templates `marginal-histograms` and `marginal-box-charts`. Plot > Statistics takes one Y
+  column with its X column.
+  - Sheaf's choices: bins come from the histogram's automatic binning. Box whiskers follow Sheaf's box chart
+    rule (1.5 IQR, outliers drawn as small crosses). The scatter dots are 4 pt circles, and the scatter's
+    axes keep Sheaf's usual end margins.
+  - The .opj writer saves the margins as scatter plots of their values, with a warning.
+- **Grouped marginal plots (T373, Origin 2021b; Sheaf's layout, not measured):** `sheaf plot -t
+  marginal-histograms|marginal-box-charts -y Y --group G` splits the rows by the values of G into a `Grouped`
+  sheet (as `--group` with XY templates, 17.10) and plots one scatter per group in the palette's colours
+  (`Project::plot_marginal_groups`). Each margin gets a histogram per group in the group's colour, half
+  transparent with an outline in the colour, so overlapping bars stay visible; the groups share their bins (T508:
+  the automatic bins of all the groups' values of that margin, `sheaf_calc::freq` with automatic size, written into
+  every group's histogram settings as bin size, begin and end; before T508 each group was binned on its own),
+  or a box per group side by side at positions 1, 2, ... (`PlotDecor::marginal_slot`; the box margins then span
+  0.5 to k + 0.5). The Y axis title is the Y column's name (and units), not the first group's value; this
+  applies to every `--group` plot with one Y column. The menu items still take one Y column (no group column
+  in the window yet).
+
+## 33. QC (X bar R) chart: Plot > Statistics > QC (X bar R) Chart (T111, measured 2026-11-16, Origin 2016)
+
+Probed with 20 values in column B, selected alone.
+
+- Origin first asks "Please specify subgroup size for Book1_B" (window "X bar R chart", default 3).
+- It writes a new workbook `QC1`:
+  - columns Mean(Y), R(Y) and Sigma(Y), one row per subgroup;
+  - a "Make QC Chart" panel (Worksheet, Group Size, Num Sigma 3.0, Column 1, Column 2, Graph Window).
+- It then plots a graph `XbarR1`.
+- Subgroups are taken in row order, and a short last subgroup is kept: 20 values in groups of 3 gave 7
+  subgroups, the last of 2. Sigma is the subgroup's sample standard deviation.
+- Statistics (graph table "X bar R chart"):
+  - X Bar is the mean of the means; R Bar is the mean of the ranges.
+  - Sigma = R Bar / (d2 sqrt(n)), with the exact d2 (1.692569 for n = 3; the rounded 1.693 does not match).
+  - UCL and LCL = X Bar +- 3 Sigma.
+  - Range UCL = D4 R Bar with the table D4 (2.575 for n = 3); Range LCL = D3 R Bar (0 for n < 7).
+  - Probe: X Bar 10.13095, R Bar 0.6714, Sigma 0.2290, UCL 10.81804, LCL 9.443862, Range UCL 1.728929,
+    Range LCL 0.
+- Layers:
+  - Layer 1 (range chart) sits at left 13.99 %, top 47.95 %, width 65.01 %, height 37 % of the page.
+  - Layer 2 (mean chart) is linked at left 0, top -107 %, width 100 %, height 100 % (in units of layer 1).
+  - X runs 0 to subgroups + 1 with step 1, shared.
+  - The mean chart's Y axis runs from LCL - 0.3 (UCL - LCL) to UCL + 0.3 (UCL - LCL); the range chart's
+    from 0 to 1.5 Range UCL. Tick labels have two decimals.
+  - Titles: "Subgroup Mean (XBAR)", "Range" and "Subgroup Number"; the mean chart has no X tick labels.
+    No legends.
+- Drawing:
+  - The means are small black squares, each with a line to the centre line.
+  - The ranges are red, black-edged bars from the centre line, 0.8 of the spacing wide.
+  - Each chart has a blue centre line and red limit lines, labelled right of the frame in their colours:
+    "UCL = 10.82", "CL = 10.13", "LCL = 9.444", "UCL = 1.729", "CL = 0.6714", "LCL = 0" (four
+    significant digits).
+  - A hatched band fills the gap between the layers. The statistics table stands right of the page.
+- Sheaf (`sheaf_calc::qc`, `Project::plot_qc_xbar_r`, plot kinds `qc_means` / `qc_ranges` with
+  `PlotDecor::qc_center`, template `qc-xbar-r`):
+  - Same workbook, statistics, layers, ranges, lines and labels. The lines are the layers' straight lines;
+    the labels are free text labels.
+  - Subgroup sizes are 2 to 10, at 3 sigma.
+  - Left out: the hatched band, the statistics table, the "Make QC Chart" panel, and a Num Sigma setting.
+  - `plot_columns` with the template (the CLI) uses subgroups of 3.
+
+## 34. Zoom graph: Plot > Specialized > Zoom (T112, measured 2026-11-16, Origin 2016)
+
+Probed with X = 1..50 and Y = 10 sin(X/5), B selected.
+
+- Two layers:
+  - **Layer 1** (the whole curve) sits at left 16 %, top 8 %, width 75 %, height 30 % of the page. It is a
+    closed box with grey (128, 128, 128) major grid lines, and has no axis titles or legend. Its axes ran
+    -10 to 60 and -15.4 to 15.4.
+  - **Layer 2** (the zoom) is linked at left -5.979 %, top 127.1 %, width 106 %, height 152 % (in units of
+    layer 1), so it sits below it, a little wider. It has a cyan (0, 255, 255) background and bottom and
+    left axes only.
+- Layer 1 holds a cyan rectangle with a blue edge: the region. Layer 2's X and Y ranges are exactly the
+  region's (-5.7125 to 7.704 and -2.759 to 6.716). Dragging the rectangle in Origin moves the zoom.
+- The region starts centred on the first data point. Its size is 0.19167 of layer 1's width and 0.30764
+  of its height.
+- Sheaf (`Project::plot_zoom`, template `zoom`):
+  - **Zoom field:** `Layer::zoom` names the rectangle among the root layer's shapes, and the layout gives the
+    zoom layer that rectangle's extent in the root's data. Moving or resizing the rectangle like any other
+    shape moves the zoom.
+  - **Placing the region:** `sheaf_plot::place_zoom_regions` centres the region on the first point on the
+    resolved axes. The app and the CLI call it after plotting.
+  - **Differences from Origin:** shapes are drawn over the data, so the region hides the curve under it
+    (Origin draws the curve on top). The axes keep Sheaf's automatic ranges.
+
+## 35. Scatter matrix: Plot > Statistics > Scatter Matrix (T114, 2026-11-16; measured by T313, 2026-11-21)
+
+Built first from OriginLab's pages for `plot_matrix`. T313 measured Origin 2016's own (its window and
+graphs of 2, 3 and 4 variables; probes in `re-workspace/scratch/t313`).
+
+- **Origin's window (measured):** Input, Grouping Range; Matrix Display (Square, Upper Triangular, Lower
+  Triangular); Show in Diagonal Cells (`<None>`, Box Chart, Histogram); Variables in Diagonal Cells (ticked);
+  Show Tick and Label (None, All by default, Alternate, Bottom&Left, Bottom&Right, Top&Left, Top&Right); Gap (in %
+  of Page Dimension), 0; Confidence Ellipse and its level 95; Linear Fit; Pearson's r; Adj. R-Square; Exclude
+  Missing Value Listwise; Graph Templates; Output Results. The graph is named ScatterMatrix1.
+- **Origin's graph (measured; Sheaf does the same for a square matrix):**
+  - The usual landscape page (6432 x 4923). The grid starts 8 % from the left and 5 % from the top, and its cells
+    are 87 / n % wide and tall (29 % for three variables, 21.75 % for four, 43.5 % for two) with no gap.
+  - Show Tick and Label All: every outer side of the grid has tick labels, the top row's at the top and the right
+    column's at the right, except in the diagonal cells. The bottom row and the left column carry the variables'
+    names as axis titles, the diagonal cells too. The names are also written in the middle of the diagonal cells.
+  - Symbols: blue squares of size 9.
+  - Tick step: a quarter of the axis range rounded to two significant digits, the ticks at its multiples (range
+    5.25 gives 1.3 with ticks 2.6, 3.9, 5.2, 6.5; 21 gives 5.3; 1.61 gives 0.4).
+  - Axis limits follow a rule not found (data 2.3..6.2 gives 1.5..6.75, 12..30 gives 10.5..31.5, 0.4..1.6 gives
+    0.23..1.84, 1..10 gives 0..12.25, 0..100 gives -19.5..117, -3..5 gives -4.65..6.2, 100..109 gives 98..110.25,
+    0.001..0.010 gives 0..0.01225). Sheaf keeps its automatic range (below).
+
+- Input:
+  - Origin takes two or more selected columns, every one of them a variable whatever its designation.
+  - Sheaf takes 2 to 8 numeric columns (8 x 8 = 64 layers, the most a grid has), in selection order. With no
+    selection it takes the sheet's numeric Y columns, whatever their units.
+  - A selection that includes a text column is refused.
+- Layout: one graph, one layer per cell of an n x n grid, the cells row by row from the top left.
+  - The cell in row r, column c plots column c (X) against column r (Y).
+  - So a grid column shares its X variable and a grid row its Y variable. Cells (r, c) and (c, r) are the same
+    pair either way round.
+- Options (Origin's names, its defaults first):
+  - **Matrix Display:** Square (every cell), Upper Triangular (the diagonal and the cells right of it), or
+    Lower Triangular (the diagonal and the cells left of it). Cells left out get no layer.
+  - **Show in Diagonal Cells:** None, or Histogram (the variable's histogram with automatic bins, counts from
+    0).
+  - **Variables in Diagonal Cells:** on. The column's long name (else its short name) is written in its
+    diagonal cell, in the middle, or near the top above a histogram.
+  - **Gap:** 0 to 10 % of the page between neighbouring cells, 0 by default.
+  - Origin's Mixed display, box chart and distribution curves on the diagonal, Show Tick and Label modes,
+    confidence ellipse, linear fit with Pearson's r / adjusted R² / equation labels, significance marks,
+    grouping and listwise missing values are not built. The dialog shows the ellipse, the fit and the
+    listwise switch disabled.
+- Sheaf's own choices (unmeasured):
+  - **Triangular matrices:** the margins above; an upper matrix mirrors them (5 % left, 8 % right, 8 % top, 5 %
+    bottom). Only the outer cells carry tick labels: the bottom row (X) and the left column (Y) of a lower matrix,
+    the top row and the right column of an upper one, with both axes of every cell moved to those sides. No axis
+    titles. A diagonal histogram never labels its counts.
+  - **Axes and marks:** no legends. Each cell is a closed box with inward ticks and no minor ticks.
+  - **Sizes:** tick labels (18 pt) and tick lengths shrink by 2/n from three variables on, labels to 9 pt at
+    least and ticks to half length. Symbols stay at size 9.
+  - **Ranges:** every cell gets its X variable's limits and step on X, and its Y variable's on Y, so a grid
+    column or row lines up even with missing values. A diagonal histogram's counts are the exception: they
+    start at 0 on an automatic scale.
+    - The limits are the automatic range of the variable's finite values (T20's rule, the limits a scatter
+      of it gets alone). A constant variable gets one unit either side.
+    - The step is Origin's: a quarter of the range to two significant digits.
+  - **Diagonal names:** each is written at 1.25 times the tick-label size. A long name is made smaller so that
+    it takes at most 80 % of the cell's width, assuming an average glyph of 0.55 em. It is centred across the
+    cell, at mid-height, or 10 % from the top above a histogram, where a tall bar can run under it.
+  - **Recalculation:** the graph is not recalculated from the dialog's settings, as Origin's lock icon does.
+    The limits are fixed when the graph is made and stay as they are when the data changes.
+- Sheaf:
+  - `Project::plot_scatter_matrix(columns, &ScatterMatrixOptions)` in `core/scatter_matrix.rs`, with the
+    template `scatter-matrix`. Plot > Statistics > Scatter Matrix opens the options window. OK makes the graph
+    in one undo step.
+  - CLI: `sheaf plot -t scatter-matrix [--matrix-display square|upper|lower] [--matrix-diagonal
+    none|histogram] [--matrix-gap PCT] [--matrix-no-names]`.
+  - MCP: the `plot` tool's `matrix_*` options.
+  - The graph is ordinary scatter, histogram and empty layers with text labels, so `.sheaf` and `.opj` save it
+    with no new fields.
+
+## 36. Wind rose: Plot > Specialized > Wind Rose - Binned Data, Wind Rose - Raw Data (T113, 2026-11-16; Raw Data measured by T324, 2026-11-21)
+
+**Origin 2016, Wind Rose - Raw Data (`plot_windrose`, measured through its menu on 20 rows, speeds also x3 and x0.1;
+probes in `re-workspace/scratch/t324`):**
+
+- Options and defaults: From Minimum 0, To Maximum 337.5, Number of Direction Sectors 16 (4, 8 or 16), Direction
+  Labels N-NNE-NE... (16), speeds automatic (Step by Increment or Intervals), Orientation Direction (Blowing
+  From), Quantity to Compute **Count** (or Percent Frequency), Subtotal Count off, Output Worksheet new.
+- It writes a sheet WindRose1 into the book: Bin Centers of the direction column (0, 22.5, ..., 337.5), one Count
+  column per speed band (its comment the band, "0 - 2"), and Calm.
+- Sectors are centred on 0, 22.5, ...; a direction on a boundary goes to the next sector (11.25 counts under
+  22.5).
+- Speed bands: the step is the 1-2-5 value nearest a fifth of the top speed (8.5 gives 2, 25.5 gives 5, 0.85
+  gives 0.2). The bands run [k s, (k + 1) s) up to the first multiple above the top speed, then an open band
+  ">= that" (8.5: 0 - 2, ..., 8 - 10, >= 10; 25.5: 0 - 5, ..., 25 - 30, >= 30).
+- The wedges are counts, piled from the slowest band out. Band colours black, yellow, red, blue, green, cyan,
+  with black edges. The legend lists the fastest band first. The circle is labelled N, NNE, ... clockwise
+  from north. The radius axis runs 0 to 4.5 for a pile of 4, drawn left of the circle. The page also has
+  "Calms: 0" and the direction column's name at the bottom left.
+
+**Sheaf** (Raw Data copies the measured bands, counts and colours):
+
+- **Layer:** a wind rose is a polar layer on the polar page (graphing 14.18). North (0 degrees) points up,
+  the angles run clockwise in degrees, and the radius is the frequency.
+- **Plots:** one plot per speed band, so the legend lists the bands with filled swatches. In each direction
+  sector a band is a wedge, piled on the bands plotted before it in the same layer.
+- **Colours:** bands are black, yellow, red, blue, green and cyan (Origin's), with black 0.5 pt edges.
+- **Binned Data** (measured by T327: Origin 2016 opens no window and plots the selection at once; eight
+  directions 45 degrees apart with three frequency columns gave wedges 22.5 degrees wide, piled in column order,
+  coloured black, yellow, red, the radius axis 0 to 6.5 for a pile of 6, compass labels, the legend last column
+  first):
+  - The X column holds the sector directions in degrees. A text X column, such as N, NNE, ..., spreads
+    its rows evenly round the circle.
+  - Each selected Y column is one band's frequencies, piled in selection order.
+  - Wedges are 22.5 degrees wide as Origin's (360 / rows when there are more than 16 rows, Sheaf's choice).
+- **Raw Data:** the X column holds directions in degrees; the one selected Y column holds the speeds. 16
+  sectors and Origin's speed bands (above, `windrose::raw_bands`); a wedge is the count of the rows in its
+  sector and band.
+- **Sheaf internals:** plot kind `wind_rose` with `PlotDecor::wind_rose` (sectors, the band's speed range);
+  templates `wind-rose-binned` and `wind-rose-raw`. The .opj writer saves the columns as scatter plots,
+  with a warning.
+- **Legend:** the fastest band (the last plot) first, as Origin's: the legend text is `\l(n) %(n)` down to
+  `\l(1) %(1)`.
+- **Left:** Origin's WindRose1 sheet, the Calm count and note, compass labels on the circle, and the options
+  window (sectors, Percent Frequency, Blowing To).
+
+## 37. Smith chart: Plot > Specialized > Smith Chart (T115, 2026-11-16; measured by T385, 2026-11-22)
+
+**Origin 2016 (measured through its menu on X = resistance, Y = reactance; probes in `re-workspace/scratch/t385`):**
+no window; a graph on a page of 6848 x 4784 with one square layer (left 7.1 %, top 0.3 %, 68.2 % x 97.7 % of the
+page). The data are taken as normalised impedances (Z0 = 1): (1, 0) is the centre, (0, 0) the left end. They are
+drawn as a black line plot with a legend at the right.
+
+- **Grid:** circles of constant resistance and arcs of constant reactance at 0.2, 0.5, 1, 2, 5 and 20 in solid
+  gray (Origin's Gray; 132 in the antialiased picture), and dotted light-gray ones (198 in the picture) halfway
+  between them in gamma: u = (r - 1) / (r + 1) = +-1/6, +-1/2, +-5/6, so 1/11, 1/3, 5/7, 1.4, 3 and 11 (read as
+  0.09, 0.34, 0.72, 1.4, 3.0; the outermost reactance read between 11 and 14). The real axis and the unit circle
+  are black.
+- **Labels:** the resistances 0.2, 0.5, 1.0, 2.0, 5.0 just right of where their circles meet the axis, below it;
+  the reactances 0.2j ... 5.0j and -0.2j ... -5.0j outside the rim at the ends of their arcs (20 is not labelled).
+
+**Sheaf** draws the same grid, colours (Origin's Gray 128 and LT Gray 192, the minor dotted) and labels (in the
+layer's tick-label font), and plots the data as a line (`smith::draw_grid`, template `smith-chart`).
+
+- **Layer:** a square layer on the polar page (graphing 14.18) with `Coords::Smith`.
+- **Data mapping:** each plot's X column is the resistance and its Y column the reactance of an impedance, divided
+  by the layer's characteristic impedance `z0` (1 by default, as Origin's). The point drawn is the reflection
+  coefficient gamma = (z - 1) / (z + 1).
+- **Axes:** they run from -1 to 1 and are not drawn.
+- **Left:** Origin's page and layer proportions, the legend at the right.
+
+## 38. 2D kernel density: Plot > Statistics > 2D Kernel Density... (T116, 2026-11-16; measured by T289, 2026-11-21)
+
+Origin 2016's item runs `plot_kde2`. T289 measured it on 20 points (scratch `re-workspace/scratch/t289`; the
+matrices are in `crates/calc/tests/fixtures/kde2d_origin.rs`).
+
+- **Input:** one Y column with its X column.
+- **Origin's dialog:** Method "Bivariate Kernel Density Estimator" (default) or "Rule of Thumb"; plot type
+  Contour (default) or Image; a number of lowest-density points to display, 0 by default, with an All tick.
+- **Origin's output:** a 32 x 32 density matrix. Each axis runs from min - range / 4 to max + range / 4, both
+  ends included. The density is the Gaussian product kernel `1 / (2 pi n wx wy) * sum exp(-((x - xi) / wx)^2 / 2
+  - ((y - yi) / wy)^2 / 2)`: fitted to Origin's matrix it agrees to 5e-8 relative.
+- **Bandwidths (measured):**
+  - Rule of Thumb: `sd * n^(-1/6) / 2` per axis, with the sample SD (n - 1). Exact: 0.412003 and 0.386052
+    on the test data. Sheaf matches Origin's matrix to 1e-15 of its peak.
+  - Bivariate: data-driven, 0.732066 and 0.662596 on the test data. The rule is not documented. Sheaf uses
+    the published diffusion estimator of Botev, Grotowski and Kroese (2010), with the data scaled over the
+    grid's extent and 256 cosine terms per axis. It gives 0.7493 and 0.6653 (+2.4 % and +0.4 %), and the
+    matrix is within 1.3 % of the peak everywhere. Where the estimator finds no root, Rule of Thumb is used.
+- **Sheaf's density:** `sheaf_calc::kde::density_2d_with` (`Kde2dMethod::Bivariate` by default, or
+  `RuleOfThumb`) on Origin's grid.
+- **Drawing (Sheaf, not yet matched):** Sheaf draws the grid as cells in its shared colour map, from 0 to
+  the highest density, which is closest to Origin's Image type. Origin's default is a contour plot. Sheaf
+  draws all the points on top as 3 pt black dots (a second, scatter plot), where Origin's default shows 0
+  points. The axes take in the grid. No legend. The plot has no method choice yet.
+- **Sheaf internals:** plot kind `kde2d`, template `kde-2d`.
+- **Not measured:** Origin's contour levels and colours, its colour scale, and its picture (the dialog could
+  not be confirmed from the screenshot tool).
+
+## 39. Piper diagram: Plot > Specialized > Piper (T117, 2026-11-16; measured by T389, 2026-11-23)
+
+**Origin 2016 (`plotpiper`, measured through its menu on three samples; probes in `re-workspace/scratch/t389`):** the
+window takes Input (six columns, "Column order of input data need to range as Ca, Mg, Na+K, Cl, SO4, CO3+HCO3"),
+Sample ID and Total Dissolved Solids (both optional) and Output Graph (a new graph from the piper template).
+The graph has three layers: the cation triangle at the bottom left, the anion triangle at the bottom right and the
+diamond above between them. Corners as below. Grid lines every 20 % in solid gray and every 10 % dotted. Each
+side is labelled 0 to 100 by 20, counting toward the corner it ends at (the cation bottom 100 at the left), and
+titled with the column names (A, B, C on the cation triangle, D, E, F on the anion one, "D+E" and "A+B" on the
+diamond's upper sides). Each sample is its own plot with the next symbol and colour (1 black square, 2 red
+circle, 3 green triangle), listed in a legend.
+
+**Sheaf** (one layer, `piper` template): the same input order, corners, grids, side labels and titles, and the
+samples in Origin's symbol and colour sequence.
+
+- **Input:** six Y columns, in order Ca, Mg, Na+K, Cl, SO4, HCO3+CO3, in any unit (meq/L or percent).
+  Each row's cation triple and anion triple are turned into percentages of their sums. Rows with an empty
+  or non-positive triple are left out.
+- **Geometry:** in one layer with equal X and Y units (`Layer::fit_xy_ratio(1)`), with sides of length 1:
+  - **Cation triangle:** Ca at (0, 0), Na+K at (1, 0), Mg at the top (0.5, 0.866).
+  - **Anion triangle:** 0.2 to its right, with HCO3+CO3 at the bottom left, Cl at the bottom right and SO4
+    at the top.
+  - **Diamond:** above them. Each sample sits where the line from its cation point, parallel to the cation
+    triangle's right side, meets the line from its anion point, parallel to the anion triangle's left
+    side. Pure Ca + HCO3 water is the diamond's left corner, Na + Cl its right corner, Na + HCO3 its
+    bottom (as Origin's).
+- **Drawing:** black 1 pt outlines; Origin's Gray grid every 20 % and LT Gray dotted between; the side labels in
+  8 pt and the titles in 10 pt Arial; each sample's three points filled with Origin's increment (square, circle,
+  up triangle, down triangle, diamond; black, red, green, blue, cyan, magenta); hidden axes.
+- **Sheaf internals:** plot kind `piper` with `PlotDecor::piper` (the five columns after Ca), template `piper`.
+- **Left:** Sample ID and TDS columns, a legend entry per sample, Origin's three layers.
+
+## 40. Data markers and display range: graph Data menu (T118, 2026-11-16; marker look measured by T390, 2026-11-23)
+
+**Origin 2016 (measured from its window, `re-workspace/scratch/t390`):** the graph Data menu reads Set Display Range,
+Reset to Full Range | Mark Data Range (Ctrl+Alt+M), Clear Data Markers (Ctrl+Alt+N, greyed with no markers) |
+Analysis Markers >, Lock Position > | Mask Data Points, Move Data Points, Remove Bad Data Points | the plot list.
+Mark Data Range puts its two markers at the first and last points of the plot. Each is a **red vertical line
+across the whole layer** at the point, with a small cursor on the point, and the markers stay after Esc.
+
+Origin 2016's graph Data menu has Set Display Range, Reset to Full Range, Mark Data Range (Ctrl+Alt+M) and
+Clear Data Markers (Ctrl+Alt+N). They could not be probed (Origin's COM class unregistered, see 36), so
+this follows Origin's documented behaviour.
+
+- **Mark Data Range** puts two data markers on the active layer's first plot, at its first and last plotted
+  rows (inside its display range when it has one).
+  - The markers are drawn as Origin's: a red 1 pt line across the layer at each point, with a short bar at the
+    point (a third of the Analysis Markers size, 12 pt for Large).
+  - A Data tool then runs: a click on a point moves the nearer marker of that point's plot to its row.
+    Each move is one undo step. Esc or a right-click ends the tool; the markers stay.
+- **Set Display Range** gives every plot with markers the rows between them, both included
+  (`Plot::rows`), and removes the markers.
+- **Reset to Full Range** plots every row of every plot again.
+- **Clear Data Markers** removes every marker of the graph.
+- **Sheaf internals:** core `data_markers` (`Project::mark_data_range`, `Graph::set_data_markers`,
+  `clear_data_markers`, `set_display_range`, `reset_full_range`); markers in `PlotDecor::markers`.
+- **Left:** whether Origin's markers are per plot or per layer, how they are moved (drag or click), and Set
+  Display Range's result (its menu did not open while the marker tool was active in the probe).
+
+## 41. Add Function Graph: Graph > Add Function Graph... (T119, 2026-11-16; partly measured by T322, 2026-11-21)
+
+**Origin 2016 (measured through its menu, T322):** Graph > Add Function Graph... (in the expanded Graph menu, after
+Add Error Bars) adds a function plot F1 to the active layer and opens Plot Details on its Function tab:
+Points 100; From and To greyed, with **Auto** ticked, so the curve follows the X axis range; Y(x) = (empty); a
+Before Formula Script box; Plot Type Line (or Scatter, Line + Symbol, Column / Bar); a Workbook button that turns
+the function into worksheet data; tabs Line, Function, Drop Lines and Label. Origin keeps the curve as a function
+dataset. What its OK draws was not read back (the collapsible menu moved the item between runs).
+
+**Sheaf:**
+
+- **The window "Add Function Graph":**
+  - y(x) = an expression in Sheaf's expression language (`docs/spec/expression-language.md`), with the
+    variable `x` (default `sin(x)`).
+  - From and To: the X range; from Graph > Add Function Graph the range the layer's X axis shows (as Origin's Auto,
+    but fixed once added), from File > New > Function Plot 0 to 10.
+  - Points: the number of evenly spaced points (default 100 as Origin's, at least 2).
+  - Plot Type: Line (default), Scatter, Line + Symbol or Column / Bar, as Origin's.
+- **OK:** samples the function and adds its curve as a line plot to the active layer, one undo step.
+  - An expression error is reported, and the window stays open.
+  - A point where the function has no value is missing in the curve.
+- **Where the points go:** Origin keeps such a curve as a function dataset. Sheaf writes the points to a
+  new workbook, `FuncN` (long name "y = <expression>"), with an X column `x` and a Y column whose long name
+  is the expression. The curve is therefore an ordinary plot that saves, exports and edits like any other.
+- **Sheaf internals:** `sheaf_core::function_graph::sample`, `Project::add_function_graph`.
+- **Left:** a curve that follows the X axis as it changes (Origin's Auto), Before Formula Script, the function as
+  a dataset of its own.
+
+
+- **File > New > Function Plot (T213, not measured):** opens the same window for a graph that does
+  not exist yet. OK makes a new graph from the default template with the function's curve in it, as
+  one undo step ("New function plot"), and shows it. Cancel makes nothing.
+## Analysis markers: graph Data > Analysis Markers (T135, 2026-11-18, **not measured**)
+
+Origin 2016's graph Data menu has Analysis Markers with Hide, Show Partial Ranges, Show All, then Tiny,
+Small, Medium and Large. They could not be probed (Origin's COM class was unregistered), so this follows
+Origin's documented behaviour. The markers they act on are the data markers of Data > Mark Data Range
+(section 40).
+
+- **Scope:** each item applies to every layer of the graph, as one undo step ("Analysis markers"). The
+  setting is kept per layer (`Layer::markers`, saved with the project).
+- **Which markers are drawn:**
+  - Show All (the default): every plot's markers.
+  - Show Partial Ranges: only markers that leave out some of the rows the plot draws.
+  - Hide: none.
+- **Size:** the height of the markers' I-beams: Tiny 8 pt, Small 16 pt, Medium 24 pt (the default, as in
+  section 40), Large 36 pt.
+- **Analysis locks and Data > Lock Position (T186, not measured).** Origin marks an analysis that
+  follows a graph's data with a lock icon on the graph; its hotkey reference lists Data > Lock Position >
+  Layer Icon, First Point and Last Point for where it sits. Sheaf draws a lock, on screen only (not in
+  exports or prints), for each shown layer whose first visible plot with such an analysis has its Y
+  column read by an Auto or Manual analysis link (Recalculate Auto or Manual in the analysis window):
+  - a 10 x 8 px padlock, green while the results are current and yellow while a result waits for
+    Recalculate; its hover text names the plot, the mode and the state;
+  - Layer Icon (the default) puts it just below the layer's icon (T195: clear of it, so the icon keeps
+    its clicks); First Point and Last Point
+    beside the plot's first or last drawn point (8 px left of it and 12 px above).
+  - Lock Position is a page setting (`PageStyle::lock_position`, ticked in the menu), one undo step
+    ("Lock position"); the `.opj` written here does not hold it (its save warns that page settings
+    were not written).
+  - **Click menu (T195):** a click on the lock opens Recalculate, which runs the analysis again on its
+    result columns as the column menu's Recalculate does (one undo step, "Recalculate"; the lock turns
+    green), and Go to Results, which brings the workbook of its first result column forward on that
+    sheet.
+  - Not done: Origin's Change Parameters and View > Show > Lock Icons. [Origin hotkeys](https://docs.originlab.com/origin-help/hotkey-in-origin/)
+
+## Tables: Graph > New Table (T136, 2026-11-18; window measured by T395, 2026-11-23)
+
+**Origin 2016 (measured, `re-workspace/scratch/t395`):** Graph > New Table... (in the expanded Graph menu, after Legend)
+opens a window "Add a linked table to a graph or a layout". It has Layer ([Graph1]1), Number of Columns 5 and Number
+of Rows 8 (lists of 1 to 9), Table Title (empty), Show Column Labels (off) and Table Name (an automatic name, ticked).
+Origin's table is linked to a worksheet. Its OK left no table on the graph in the probe, so its look is not measured.
+
+Origin 2016's Graph menu has New Table, which puts a table object on the graph. It could not be probed
+(Origin's COM class was unregistered), so this follows Origin's documented behaviour.
+
+- **Making a table:** Graph > New Table opens the "New Table" window with a grid of 8 rows of 5 empty cells
+  (Origin's defaults). Add Row, Remove Row, Add Column and Remove Column change the size, up to 9 rows and
+  9 columns as Origin's lists allow. OK puts the table into the active layer,
+  its top-left corner at 10 % of the frame from the left and top, in the layer's new-label font. It is one
+  undo step.
+- **Editing:** a double-click on a table opens the same grid, titled "Table". OK changes the cells in one
+  undo step.
+- **Drawing:**
+  - Each column is as wide as its widest cell (at least 2.5 font sizes) plus 0.4 font size on each side.
+  - Each row is 1.6 font sizes high.
+  - Grid lines are black 0.5 pt; cell text is left aligned and centred in the row.
+- **The object:** the whole grid is the object. It selects, moves and deletes like a free text label.
+- **Model:** a table is a free text label with `table: true`. Its lines are the rows and tabs part the
+  cells, so it saves with the project. The .opj writer writes it as a text label.
+
+## Text label order: Bring to the front / Push to the back (T137, 2026-11-18, **not measured**)
+
+A graph text label's right-click menu (Origin 2016) has Bring to the front and Push to the back. The
+labels of a layer are drawn in list order, so the last one is drawn on top.
+
+- **Bring to the front** moves the label to the end of its layer's labels; **Push to the back** moves it to
+  the start. Each is one undo step ("Bring text to front", "Push text to back").
+- **Selection:** the label stays selected at its new place, and another selected label of the layer keeps
+  pointing at the same label.
+- **Tables:** tables (T136) are labels and order the same way.
+- **Scope:** the order is among the layer's text labels only. Drawn shapes have their own order (T24), and
+  across kinds the drawing order stays legend, labels, then shapes. Origin's order across object kinds is
+  not measured.
+
+## Integrate gadget Preferences (T357, 2026-11-22, **not measured**)
+
+Origin's Integrate gadget has a Preferences dialog (its ROI box, integration and output pages; Origin's help, not
+measured: the gadget needs Origin's GUI). Sheaf's gadget menu has Preferences..., a small window with X From and X
+To (typed range ends; they must differ), Baseline (Zero, or the straight line through the end points, as the menu's
+toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the area of `|y - baseline|`, Origin's
+`integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
+passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
+
+## Rise Time gadget: Gadgets > Rise Time... (T138, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Rise Time.... It could not be probed (Origin's COM class was unregistered),
+so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, over the middle half of the X axis. Origin first shows a settings window; Sheaf has none.
+- **Moving the range:** its edges and body drag as the Integrate gadget's do.
+- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of
+  rows whose X lies in it):
+  - The amplitude runs from the smallest to the largest Y.
+  - The levels are 10 % and 90 % of the amplitude above the smallest Y.
+  - A range whose last value is not below its first is a rise; otherwise it is a fall.
+  - The time is the X distance from the first crossing of the first level (10 % for a rise, 90 % for a
+    fall) to the next crossing of the other. Crossings are interpolated between neighbouring points.
+- **What it draws:** blue lines at the two levels across the range, and red circles at the two crossings.
+  The label at the top reads "Rise Time = t" or "Fall Time = t" (six significant digits), or
+  "Rise Time: no step in the range".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+
+## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Intersect.... It could not be probed (Origin's COM class was unregistered),
+so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
+- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer,
+  with X inside the range. Crossings are computed by `sheaf_calc::curves::intersections`, with both curves
+  taken as polylines in row order; points where the curves only touch are left out.
+- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits). The
+  label at the top reads "N intersections", "1 intersection" or "No intersection in the range".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Limits:** the points are found in the plots' own values. On stacked (offset) plots they are drawn with
+  the gadget plot's offset.
+
+## Quick Peaks gadget: Gadgets > Quick Peaks... (T140, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Quick Peaks.... It could not be probed (Origin's COM class was
+unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
+- **What it finds:** the positive peaks among the rows inside the range (the first unbroken run of rows
+  whose X lies in it). It uses `sheaf_calc::peaks::find_peaks` with Peak Analyzer's defaults: a peak is
+  higher than its 2 neighbours on each side, and it keeps peaks of at least 20 % of the largest magnitude.
+- **What it draws:** a red triangle above each peak with its X value (four significant digits). The label
+  at the top reads "N peaks", "1 peak" or "No peak in the range".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+
+## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Quick Sigmoidal Fit.... It could not be probed (Origin's COM class was
+unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
+- **What it fits:** the built-in Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))`, fitted to
+  the rows inside the range (the first unbroken run of rows whose X lies in it). It uses Nonlinear Curve
+  Fit with its default options and guessed starting values. At least five points are needed.
+- **What it draws:** the fitted curve across the range in red, 2 pt. The label at the top reads
+  "x0 = …, dx = …", or "Sigmoidal fit failed in the range".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+
+## FFT gadget: Gadgets > FFT... (T142, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has FFT.... It could not be probed (Origin's COM class was unregistered), so
+this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
+- **What it computes:** the one-sided amplitude spectrum of the rows inside the range (at least four, all
+  with numbers).
+  - It uses `sheaf_calc::fft::fft_spectrum` with Analysis > FFT's defaults (rectangle window, amplitude
+    correction).
+  - The sampling interval is the mean X step of those rows.
+- **What it draws:**
+  - A small chart in the top third of the range: frequency across, amplitude up, both scaled to their
+    largest values.
+  - The label at the top reads "Strongest frequency = f" (the largest amplitude above zero frequency), or
+    "FFT: too few points in the range".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not done:** Origin shows its spectrum in a preview graph window and can output it to a sheet; Sheaf has
+  neither yet.
+
+## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu starts with Statistics... and Quick Fit.... They could not be probed (Origin's
+COM class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate
+gadget's range, which opens on the active plot over the middle half of the X axis and drags as before.
+They work on the points with numbers among the rows inside the range.
+
+- **Statistics:** the label reads "N = n, Mean = m, SD = s" and, on a second line, "Min = a, Max = b" (five
+  significant digits; SD is the sample standard deviation), or "No points in the range".
+- **Quick Fit:** a straight line fitted by least squares, drawn across the range in red, 2 pt. The label
+  reads "y = a + b x" and "R² = r", or "Quick Fit: too few points in the range" (fewer than two points or no
+  spread in X).
+- **Right-click menu:** Delete (Esc) closes either gadget.
+- **Not done:** Origin's Quick Fit offers other functions and both gadgets can write their results to a
+  sheet; Sheaf's do not yet.
+
+## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Vertical Cursor.... It could not be probed (Origin's COM class was
+unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+
+- **Opening:** a thin band (2 % of the X axis) in the middle of the active layer. Its centre is the cursor;
+  dragging the band moves the cursor.
+- **What it shows:**
+  - A red vertical line at the cursor; the label at the top reads "x = …".
+  - For every visible plot of the layer whose curve spans the cursor, a red circle at the curve's Y there
+    and the value beside it (five significant digits). The Y comes from straight interpolation on the
+    first segment that spans the cursor.
+- **Right-click menu:** Delete (Esc) closes the gadget.
+
+## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18, **not measured**)
+
+Origin 2016's Gadgets menu has Differentiate... and Interpolate.... They could not be probed (Origin's COM
+class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate gadget's
+range: they open on the active plot over the middle half of the X axis, and the range drags as before.
+
+- **Differentiate:**
+  - Computes the first derivative at the rows inside the range, with Analysis > Mathematics >
+    Differentiate's defaults (`sheaf_calc::differentiate`).
+  - Draws it as a small chart in the top third of the range, scaled to its own extent.
+  - The label reads "dy/dx = d at x = x", taken at the row nearest the middle of the range, or
+    "Differentiate: too few points in the range".
+- **Interpolate:**
+  - Draws the not-a-knot cubic spline through the points with numbers inside the range, at 200 even
+    steps, in red, 2 pt.
+  - At least three points are needed. The label reads "Cubic spline through the range", or
+    "Interpolate: too few points in the range".
+- **Right-click menu:** Delete (Esc) closes either gadget.
+
+## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19, **not measured**)
+
+Origin 2016's Gadgets menu has Cluster.... It could not be probed (Origin's COM class was unregistered),
+so this follows Origin's documented behaviour.
+
+- **Region:** a rectangle on the active plot. It opens over the middle half of both axes. The left and
+  right edges and the top and bottom edges each drag one side, and dragging inside moves the rectangle,
+  all kept inside the layer frame.
+- **Result:** every point with numbers inside the rectangle (edges included) gets a red ring. The label
+  reads "N = n, Mean X = x, Mean Y = y", or "No points in the region".
+- **Right-click menu:** Delete (Esc) closes the gadget.
+
+## 2D Integrate gadget: Gadgets > 2D Integrate... (T189, 2026-11-20, **not measured**)
+
+Origin's help ("2D Integration Gadget", OriginPro) describes it for a contour or image plot of a matrix
+or of XYZ data: the volume from a base to the surface inside a region, with N, minimum, maximum, mean,
+standard deviation, sum of Z and FWHM, updated as the region moves. Sheaf's first version:
+
+- **Where:** the active layer when it has a heat map or contour plot (`Layer::field`), else the
+  graph's first such layer; on other graphs it says that it needs one.
+- **Region:** a rectangle, opened over the middle half of both axes and dragged like the Cluster
+  gadget's.
+- **Result:** of the grid cells whose centres are inside the rectangle (edges included, missing Z
+  left out): "Volume = v", then N, Mean, SD (n - 1), Min, Max and Sum of Z. The volume is the sum of Z
+  times the area of one cell (|dX dY| of the grid), from a zero base. XYZ columns are read on the grid
+  the plot uses. "No cells in the region" when none is inside.
+- **Right-click menu:** New Output (T198) adds a row to the "2D Integrate Results" workbook, made
+  the first time with the columns X From, X To, Y From, Y To (the rectangle, smallest first), Volume,
+  N, Mean, SD, Min, Max, Sum, FWHM X and FWHM Y; each output is one undo step ("2D Integrate").
+  Delete (Esc) closes the gadget.
+- **FWHM (T203):** the label's last line, FWHM X and FWHM Y: along the row (and the column) of the
+  highest cell in the region, the width of the run around it that stays at or above half the maximum
+  (zero base), its ends found linearly between neighbouring cells. Shown as NaN when the values do not
+  fall below half on both sides inside the region.
+- **Region (T201):** the right-click menu's Region > Rectangle (the default) or Circle, ticked. The
+  circle is the ellipse that fills the rectangle (a circle when the rectangle is square on screen,
+  drawn in red over it); it takes the cells whose centres are inside it, edge included, and its
+  outputs keep the rectangle's From and To. The edges still drag the rectangle.
+- **Base (T206):** the right-click menu's Base: Plane Through Boundary (and back with Base: Zero)
+  fits the least-squares plane through the region's boundary cells (in each row its first and last
+  cell, in each column its lowest and highest), as Origin's help says the boundary is used to fit the
+  base plane. Volume and FWHM then use the height above that plane; N, Mean, SD, Min, Max and Sum stay
+  statistics of Z. Too few boundary cells for a plane (or all on one line) leave the zero base.
+- **Not done:** free-hand regions. [Origin 2D Integration Gadget](https://www.originlab.com/doc/Origin-Help/surface-integ-gadget)
+
+## Step and spline line plots: Plot > Line > Horizontal Step, Vertical Step, Spline Connected (T63 groups A and B, 2026-11-19, **not measured**)
+
+Origin 2016's Plot > Line submenu has these three items under Line. Origin's COM class was
+unregistered, so Origin's own templates for them were not checked.
+
+- **Templates:** each is the Line template with another connection between the points: Step,
+  horizontal first (`step-horizontal`), Step, vertical first (`step-vertical`) and Spline
+  (`spline-connected`). These are the same connections as Plot Details > Line > Connect. The names
+  also work with `sheaf plot --template`.
+- **2D Graphs toolbar:** Bar, Stacked Area, Box Chart, Histogram and Bubble are live. Each runs the
+  Plot menu item of the same name on the selected columns, as Line, Scatter and Column already did.
+
+## Axis Tick Labels menu: Format > Axis Tick Labels (T63 group I, 2026-11-19, **not measured**)
+
+- Format > Axis Tick Labels > X Axis Tick Labels... and Y Axis Tick Labels... open the axis window on
+  that axis's Tick Labels tab. Origin's item names say what they open; the window was not compared.
+- An axis's right-click Tick Labels... opens the same tab; Scale... and Properties... open the Scale tab.
+- The worksheet column header's Frequency Count... (T63 group K) runs the same Frequency Counts
+  window as Statistics > Descriptive Statistics > Frequency Counts..., since Origin uses `freqcounts`
+  for both.
+
+## Format > Object Properties... on a graph (T150, 2026-11-19, **not measured**)
+
+- With an object of the graph selected, Format > Object Properties... opens what a double-click on
+  that object opens:
+  - the axis window for an axis or its title (on that axis), Plot Details for a plot or a scale,
+    and the legend settings for the legend;
+  - the text window for a text label, and the drawn object, slope or straight line window for those.
+- With nothing selected it is greyed. On a workbook it stays greyed (Sheaf has no worksheet objects
+  yet).
+
+## Histogram + Probabilities: Plot > Statistics (T85, 2026-11-19; Origin 2016 measured in the T85 brief)
+
+- **Graph:** `Template::HistogramProbabilities` (`histogram-probabilities`) needs one column of numbers
+  (`Project::plot_histogram_probabilities`). It makes two layers:
+  - Layer 1 is the histogram of the column, in the Histogram template's look, with the Y axis titled
+    "Counts" as Origin.
+  - Layer 2 is linked to layer 1 in X. Its right Y axis spans 0–100 and is titled “Cumulative
+    Percent”, as in OriginLab's published chart. The blue cumulative line
+    (`StatPlot::HistogramCumulative`) uses one point per bin center, with the percentage of
+    observations through that bin. The vertical-first step rises at the current bin center and
+    holds the new percentage through the next center. In the Origin 2016 capture
+    (`re-workspace/scratch/t85/hp2.png`), the curve starts at X = 2.25 and 2%, then rises to
+    8% at the same X before extending to X = 2.75. [OriginLab's histogram probabilities chart](https://docs.originlab.com/origin-help/histogramprobabilites-graph/)
+- **Bins:** the curve takes the bins of its own plot's histogram settings. These are the same automatic
+  bins as the histogram's until one of the two is changed (Sheaf does not tie them together).
+- **Results Log (2026-11-28):** the desktop command adds a report headed by the source column and
+  reveals the Results Log. Origin 2016's capture shows Mean, SD, Maximum, Minimum and Size, also
+  listed in [OriginLab's histogram guide](https://docs.originlab.com/origin-help/create-histogram/).
+  Sheaf calculates these from the finite observations read by the histogram, respecting its row
+  range, the column's Begin/End range, active filters and Hide Masked Points. SD is the sample
+  standard deviation. The report remains in the session log through graph Undo and Redo.
+
+## Legend order: right-click Bring to the front, Push to the back, front / back of data (T152, 2026-11-19, **not measured**)
+
+- **Over or under the labels:** a legend is drawn under its layer's free text labels and drawn objects,
+  as before. The legend's right-click Bring to the front draws it over them (`Legend::on_top`), and Push
+  to the back puts it under them again. One undo step each ("Bring legend to front", "Push legend to
+  back").
+- **Behind the data:** Push to back of data (`Legend::behind_data`) draws the legend before the plots
+  of the layer its items are in, in the overlay part drawn before the data (`LayerScene::underlay_len`).
+  Bring to front of data undoes it.
+  - A legend that lists several layers is drawn with the last layer, so it goes under that layer's
+    plots only.
+  - A click where the legend lies under the data picks the plots and axes first.
+  - With Data on Top of Axes, the legend goes under the data together with the axes.
+  - Hit-testing now reads `LayerScene::data_on_top` for that mode, not "the underlay is not empty".
+- Both flags are saved only when set, so older files load unchanged.
+- **Cut and Copy (T178, not measured):** the legend's right-click Cut and Copy, and the graph Edit
+  menu's Cut, Copy and Ctrl+X/C with the legend selected, copy it as a free text label. The label has
+  the legend's text as drawn, in Origin's notation (its custom text, or the automatic
+  `\l(1) %(1)` lines), and the legend's font. The page's Paste puts it at the clicked point, as for
+  other labels (17.8). Cut also hides the legend, as one undo step ("Delete legend").
+- **Plot references in free text labels (T178):** Origin's text objects may hold `\l(n)` and `%(n)`,
+  and a legend is such a text object. A free text label that refers to a plot this way is drawn with
+  the legend's line layout and the plots of its own layer: a line and symbol sample per `\l(n)`, the
+  plot's name per `%(n)`, one row per line. It has no frame and no fill, whatever the legend has. The
+  top of its first row sits half a font size above the anchor, so a label keeps about its place when
+  `\l(n)` is typed into it. Labels without such references, labels turned away from 0 degrees and
+  labels in a layer without plots keep the plain text path, where the escapes stay literal text.
+  This rendering is a Sheaf choice; Origin's exact spacing for text objects is not measured.
+- **Axis titles (T153):** an axis title's right-click Bring to the front (`Axis::title_on_top`) draws
+  it last in its layer, over the labels, drawn objects and legend. Push to the back returns it to its
+  place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
+  title to back"). Picking still tries labels before titles.
+
+## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
+
+- **Origin (Object Edit Toolbar help page):** each button acts on the selected objects and takes the
+  **last-selected** object as the reference. Left, Right, Top and Bottom align the objects with that
+  edge of the reference. "Vertical" aligns them on the reference's vertical axis and "Horizontal" on
+  its horizontal axis. "Uniform Width" and "Uniform Height" give them the reference's width or height.
+- **Several objects selected:** Shift+click on a drawn object or a free text label adds it to the
+  selection, and it becomes the reference. Shift+click on one that is already selected takes it out.
+  A plain click, a drag or a click on anything else selects one object again. Every selected object
+  gets handles. A right click on one of them keeps the selection. Objects in different layers can be
+  selected together.
+- **Buttons:** Align Left, Align Right, Align Top, Align Bottom, Align Horizontal Center (same centre Y:
+  Origin's "Horizontal"), Align Vertical Center (same centre X: Origin's "Vertical"), Make Same Width
+  and Make Same Height. They have no menu entries and are state-disabled until two or more drawn
+  objects or text labels are selected. Each press is one undo step ("Align objects", "Make same width",
+  "Make same height"). A press that changes nothing adds no step. The selection stays, so the next
+  button acts on the same objects.
+- **Sheaf choices, not measured:**
+  - Alignment uses each object's drawn bounds (what the handles surround).
+  - A resized drawn object keeps its left (or top) edge. Its new size is the reference's own extent,
+    from its two points without line width or arrow heads, or a text label's drawn size.
+  - A text label keeps its size, because its font sets it. A line with no extent in that direction is
+    left as it is.
+- **Index safety:** the selection names drawn objects by their place in the layer's list. Any other
+  change to that list (delete, reorder, undo, redo) takes them out of the selection. Deleting a layer
+  ends the selection.
+- **Group and Ungroup (T162, Origin: "Group the selected objects" / "Ungroup the selected objects",
+  not measured):**
+  - Group gives the selected drawn objects and text labels a new group number of their layer
+    (`Shape::group`, `TextLabel::group`). It needs two or more objects in one layer that are not
+    already exactly one group. A member of another group leaves it, and the rest of that group stays
+    together.
+  - Ungroup dissolves every group a selected object is in. Both buttons are state-disabled when they
+    have nothing to do. One undo step each ("Group objects", "Ungroup objects").
+  - A click on a grouped object selects the whole group, with the clicked object as the reference.
+    Shift+click adds or removes the whole group.
+  - A pasted copy of a member is not in the group. Delete removes only the reference object.
+  - The group number is saved in the `.sheaf` file only when set, so older files load unchanged.
+    `.opj` files do not carry it.
+- **Dragging a selection (T162):** a drag that starts on one of several selected objects, or on a
+  grouped object, moves all of them by the same page distance. Their handles follow the pointer, and
+  the move is made when the button is released, as one undo step ("Move objects"). The selection
+  stays.
+
+## 3D Scatter and 3D Trajectory: Plot > 3D Symbol/Bar/Vector (T155, 2026-11-19, **not measured**)
+
+Origin draws its 3D graphs with OpenGL, and they were not probed (its COM class was unregistered).
+Sheaf draws a fixed view of the XYZ box in the ordinary 2D renderer, so it exports to every format.
+
+- **Data:** like a ternary plot, each plot of a Y column takes its Z column: the Z-designated column
+  after it, else the next numeric column. Z is stored in `Plot::size_from` and sizes no symbol. X is
+  the plot's X column, or the row numbers.
+- **Layer:** `Coords::Space3d` with an azimuth (turn about Z, 40 degrees) and an elevation (tilt, 25
+  degrees), Sheaf's choice.
+  - The layer frame is square. Its own X and Y axes are hidden and run from -1.8 to 1.8
+    (`SPACE3D_EXTENT`).
+  - Each variable's automatic range (with about five ticks) maps to the cube -1..1. A point is drawn
+    at `u = x cos a - y sin a`, `w = z cos e + (x sin a + y cos a) sin e`.
+- **Box:** the three far planes (the two back walls and the floor) have LT Gray grid lines at the
+  major ticks and black outlines.
+  - Tick labels and the column names as titles sit on the near edges: X and Y along the floor, Z up the
+    near-left edge.
+  - Where two labelled edges meet, X leaves out its end label and Z its bottom one.
+- **Templates:** `3d-scatter` (symbols) and `3d-trajectory` (line and symbols).
+- **3D Scatter + Error Bar (T156, `3d-scatter-error`):** the numeric column after the Z column holds
+  the Z errors (`Plot::y_error`). A change of Z moves a point straight up the page, so the ordinary
+  error bars draw them, scaled by `2 cos e / (Z range)`.
+- **3D Bars (T156, `3d-bars`):** each bar stands from the floor of the box under its point up to the
+  point. It is drawn as a flat bar facing the page, red with a black edge, not as a prism.
+  - The bars are drawn from the back to the front, so nearer bars cover farther ones. The rows are
+    reordered for that, so masks and row filters do not apply to 3D bars.
+- **3D Vector XYZ XYZ and XYZ dXdYdZ (T157, `3d-vector-xyz-xyz`, `3d-vector-xyz-dxdydz`):**
+  `Project::plot_vectors_3d` takes the Y column's X, then the next four numeric columns after it:
+  Z, then the end X, Y and Z (or the changes of X, Y and Z).
+  - The arrow runs from each row's point to its end, as the 2D Vector XYXY arrow draws it. The head
+    is 6.5 pt at 30 degrees, black, 0.5 pt.
+  - The box takes the ends into its ranges. The end columns are in `VectorSpec::a`, `b` and `c`, and
+    `delta` marks dXdYdZ.
+- **3D XYY (T158):** XYY 3D Bars (`xyy-3d-bars`), 3D Walls (`3d-walls`) and 3D Waterfall
+  (`3d-waterfall`, also under Plot > Y-offset/Waterfall) set `Space3dCoords::xyy`.
+  - Each selected Y column is one plot. Its values are Z, and it stands at its own depth along Y:
+    the first column farthest back, so later columns are drawn over it. No Z column is read.
+  - The depth axis has one tick per plot, labelled with the plot's name, and no title. The Z title
+    is the first plot's column.
+  - XYY 3D Bars are 3D Bars per column. Bars of different columns are drawn column by column, so a
+    bar can be misordered against another column's bar.
+  - 3D Walls fill each curve down to the floor of the box (Area plots with the floor as their base).
+  - 3D Waterfall draws the curves as lines.
+- **3D Ribbons (T161, `3d-ribbons`):** a 3D Walls layer with `Space3dCoords::ribbons` set. Each Area
+  plot is a ribbon instead of a wall: the curve at its depth widened to half a depth step, from a
+  quarter step in front of it to a quarter step behind (Sheaf's width, not measured).
+  - Each pair of consecutive rows is one quadrilateral, filled with the plot's fill colour and edged
+    with its line. A missing value breaks the ribbon.
+  - The quadrilaterals of a ribbon are drawn from the farthest to the nearest; the ribbons in plot
+    order, the first farthest back.
+- **3D Axis window (T164, Sheaf's window; Origin's 3D axis dialog was not probed):** Format > Axes >
+  Z Axis... opens it on Z, and X Axis... or Y Axis... (also Axes...) open it on X or Y when the active
+  layer is 3D, in place of the 2D axis dialog (the layer's own axes are the hidden frame of the view).
+  Z Axis... is greyed on other layers.
+  - X Axis, Y Axis and Z Axis buttons choose the axis; From, To and Increment are each Auto until
+    set (`Space3dCoords::scales`). OK and Apply set all three axes as one undo step ("3D Axis").
+  - From must be less than To and the Increment more than 0, or the window says so and changes
+    nothing. Auto shows what the box shows now.
+  - A set From or To fixes that end of the box; with Auto Increment the box keeps its about five
+    steps. Points outside the box (and ribbon rows) are not drawn.
+  - The Y axis of a 3D XYY layer keeps one tick per plot and is not set here.
+  - **View (T172):** Turn (the azimuth, -180 to 180 degrees, default 40) and Tilt (the elevation, 0
+    seen from the side to 90 seen from above, default 25) turn the box about Z and tilt it towards
+    the viewer, in the same undo step as the scales. The labelled edges and the back planes follow
+    the turn. Tools > 3D OpenGL Settings... stays grey: Sheaf draws 3D without OpenGL.
+- **3D Surface from XYZ columns (T166, not measured):** Color Map Surface (`3d-colormap-surface`),
+  Color Fill Surface (`3d-color-fill-surface`), Wire Frame (`3d-wire-frame`) and Wire Surface
+  (`3d-wire-surface`) set `Space3dCoords::surface`. They read X, Y and Z columns as 3D Scatter does
+  (Origin also draws them from matrices, which Sheaf does not have yet).
+  - Each plot's points inside the box are joined by a Delaunay triangulation over X and Y (in the
+    box's units, so both axes weigh alike). Of points with the same X and Y the first is kept; fewer
+    than three points, or points on one line, draw nothing.
+  - The triangles are drawn from the farthest to the nearest (by their corners' mean depth), each
+    edged with the plot's line: black, 0.5 pt. The mesh keeps its line colour when plots are
+    recoloured, as a column's outline does.
+  - Color Map fills each triangle by its mean Z over the plot's Z range with the colour-mapped
+    symbols' map (blue, cyan, green, yellow, red); Color Fill with the plot colour (red first);
+    Wire Surface with white, which hides the mesh behind; Wire Frame does not fill, so every line shows.
+  - **Colormap Surface with Projection (T168, `3d-colormap-surface-projection`):** the Color Map
+    surface, and under it the same triangles flat on the floor of the box in the same colours,
+    without mesh lines (each edged in its own colour, 0.25 pt, so that no seams show). The
+    projection is drawn before the surface.
+  - **X Constant with Base and Y Constant with Base (T170, `3d-x-constant-base`,
+    `3d-y-constant-base`):** the points of each X value (or Y value) are joined in order of Y (or X)
+    into a curve of Z and filled down to the floor of the box: one wall per value, in the plot
+    colour (red first) with the black line as edge. Values with one point draw nothing. The walls
+    are drawn from the farthest to the nearest by their mean depth.
+  - **3D Ternary Colormap Surface (T173, `3d-ternary-colormap-surface`):** `Space3dCoords::ternary`.
+    The plot's X, Y and Z columns are the three parts of a composition (normalised as in a ternary
+    layer: rows with a missing or negative part, or a zero sum, are left out); the numeric column
+    after Z is the height (`Plot::color_from`).
+    - The floor is an equilateral triangle as the 2D ternary layer has it: Z = 1 at the front
+      left, X = 1 at the front right, Y = 1 at the back (at Turn 40). The height runs up the box.
+    - The box is a prism: grid lines at every 0.2 of each part on the floor, the floor and top
+      triangles and the three upright edges in black. The fractions 0.2 to 0.8 label the sides
+      (X along Z-X, Y along X-Y, Z along Y-Z); a side behind the middle of the floor has its labels
+      under the data. The parts' column names are at their corners; the height's ticks and column
+      name are up the leftmost upright edge.
+    - The Color Map surface (T166) is drawn over the triangle.
+- **Not done:**
+  - rotating the view with the mouse or a 3D Rotation toolbar; axis titles, tick label and scale
+    type settings of the 3D axes;
+  - hiding points behind each other (points are drawn in row order);
+  - surfaces from matrices, a colour scale for colour map surfaces, and 3D OpenGL settings.
+  - The Data Reader shows the view's coordinates, not X, Y and Z.
+
+## Graph Slicer: Graph > Graph Slicer... (T406, 2026-11-23; Origin 2025's Graph Slicer, base slice, Sheaf's own)
+
+Origin 2025 added a Graph Slicer that filters the plots from a common source sheet at page, layer or plot scope.
+Origin 2016 has none, so nothing here is measured.
+
+- **The window "Graph Slicer":** Slice by: a column of the sheet the graph's first plot comes from (the first text
+  column to start with, or the graph's slicer column). The column's distinct values are listed in the order of
+  their first cell, each with a tick (all ticked), with Select All and Clear All. OK is disabled with nothing
+  ticked. OK applies the slicer (one undo step, "Graph Slicer"). Remove Slicer takes it off ("Remove Graph
+  Slicer"). Cancel and Esc change nothing.
+- **Effect (page scope):** every plot of the graph whose Y column is in the slicer column's sheet draws only the
+  rows whose cell in the slicer column holds a ticked value. The other rows are left out as the worksheet filter
+  leaves rows out (lines join across them). Plots from other sheets are not sliced. The worksheet itself is not
+  filtered.
+- **When it is worked out:** when it is applied, as the worksheet filter; editing the column later does not change
+  the rows until the slicer is applied again.
+- **Model:** `Graph::slicer` (`sheaf_core::slicer::GraphSlicer`: the column, the shown values and the row filter),
+  saved with the project; `Project::set_graph_slicer`, `clear_graph_slicer`, `slicer_values`.
+- **Scope (T444):** on a graph of several layers, Scope offers Page (every layer, the default) or Layer 1, Layer 2,
+  ...; with a layer chosen only that layer's plots are sliced. A new choice of values keeps the scope.
+- **Extract (T444):** applies the slicer like OK and copies the rows it shows of its sheet to a new workbook
+  ("<book> sliced"), every column with its designation, short and long name, units and comments, and makes that
+  workbook active. One undo step, "Extract Slice".
+- **Plot scope (T467):** with a layer chosen, a second list offers All plots or one plot of that layer (by its
+  legend name); with one plot chosen only that plot is sliced. Choosing Page clears it. A new choice of values keeps
+  it, as it keeps the layer.
+- **Several slicer columns (T487, 2026-11-26):** Add Slicer Column adds an "And by" column of the same sheet (the next
+  one not used yet) with its own ticks, all ticked, and a Remove button; changing its column lists that column's values.
+  A row is shown when its cell in every slicer column holds a ticked value (a row past a column's end holds none). OK
+  needs a tick in every column. The further columns are kept in `GraphSlicer::more` (`SlicerColumn`), applied with
+  `Project::set_graph_slicer_columns` (a column of another sheet or given twice is refused) and shown again when the
+  window reopens; Extract copies the rows they all show.
+- **Not built:** plots whose values are computed (histograms, box charts) reading the slicer,
+  and the slicer in .opj files.
+
+## Browser Graph: Graph > Browser Graph... (T410, 2026-11-24; Origin 2020b's Browser Graph, Sheaf's own)
+
+Origin 2020b added a Browser Graph that shows one of several similarly structured datasets at a time and switches
+between them inside the graph; Origin 2024 browses datasets on different sheets too. Origin 2016 has none, so nothing
+here is measured.
+
+- **The window "Browser Graph":** Plot: one of the active layer's plots (the first to start with, or the graph's
+  browsed plot). Browse: "The Y columns of the sheet" or "The same column in every sheet of the book". OK makes the
+  plot a browser (one undo step, "Browser Graph"); fewer than two datasets is refused with a message. Remove Browser
+  (enabled when the graph has one) takes it off and leaves the plot on the dataset it shows ("Remove Browser").
+  Cancel and Esc change nothing.
+- **The datasets:** by columns, the numeric Y columns of the plot's sheet in sheet order (the plot's own column
+  always among them); by sheets, in every sheet of the workbook the column with the plot's column's short name, else
+  the one at the same position, when it holds numbers. Each dataset takes the X column and the Y error column its
+  sheet gives it, as plotting it would.
+- **The bar above the graph:** Previous, Next (each disabled at its end of the list) and the caption, for example
+  `B (2 of 3)`, or `[Sheet2] B (2 of 3)` by sheets. A step points the plot at that dataset's columns and rescales the
+  layer's X and Y axes to it. Consecutive steps on a graph make one undo step ("Browse Graph").
+- **Keys (T450):** Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) step the active graph's browser, as
+  Next and Previous do; at the end of the list nothing happens. On a graph without a browser they step a Time Series
+  Explorer's interval, and otherwise say there is nothing to step.
+- **Model:** `Graph::browser` (`sheaf_core::browser::GraphBrowser`: what it browses by, the plot's layer and index,
+  the datasets and the one shown), saved with the project and renumbered with the graph's other columns;
+  `Project::set_graph_browser`, `browse_graph`, `clear_graph_browser`, `browser_items`.
+- **Across workbooks (T456):** Browse "The same column of the same sheet in every book": in every workbook (project
+  order) the sheet with the plot's sheet's name, else the one at its position, and in it the column found as by
+  sheets; the caption names the book (`[Book2] B (2 of 3)`).
+- **All plots of the layer (T489, 2026-11-26):** with the same column in every sheet or book, Browse all plots of the
+  layer makes every plot of the layer step together: each takes its own column (found as above) of the sheet or book
+  shown, with its X and error columns. A plot whose list has another count or another place for the sheet it shows now
+  is left out (it keeps its data). Not with the Y columns of a sheet. `GraphBrowser::others`
+  (`BrowsedPlot`), `Project::set_graph_browser_all`; saved with the project.
+- **Not built:** browsed plots in several layers, picking a dataset from a list, the browser in .opj files and in
+  the CLI/MCP.
+
+## Time Series Explorer: Plot > Specialized > Time Series Explorer (T416, 2026-11-24; Origin 2024b's, Sheaf's own)
+
+Origin 2024b added a Time Series Explorer that shows the whole series with a detail panel for a chosen interval and
+steps or plays through successive intervals. Origin 2016 has none, so nothing here is measured.
+
+- **The graph:** the Zoom graph of section 34 (template `time-series-explorer`, `sheaf plot -t
+  time-series-explorer`): every selected curve in both layers. The upper layer's X axis runs exactly from the
+  smallest to the largest X of its curves (the row numbers when a curve has no X column), so that equal fractions
+  of the frame are equal X intervals. The region is a band the full height of the upper layer covering interval 1
+  of 10; the lower layer shows the band, so it keeps the upper layer's Y range and successive intervals compare on
+  one scale.
+- **The bar above the graph:** Previous and Next (disabled at the first and last interval), Play / Pause, the caption
+  `Interval k of n` and Intervals, the count (2 to 1000). Play steps one interval a second and stops at the last one;
+  Play on the last interval starts again at the first. Changing the count shows the interval that holds the start of
+  the one shown before. Consecutive steps on a graph make one undo step ("Explore Interval"), as do consecutive
+  changes of the count ("Explorer Intervals").
+- **Model:** `Graph::explorer` (`sheaf_core::explorer::SeriesExplorer`: the count and the interval shown), saved with
+  the project; `Project::plot_time_series_explorer`, `explore_interval`, `set_explorer_intervals`. Moving the band by
+  hand moves the detail as in any Zoom graph; the next step puts it back on an interval.
+- **By length (T453):** By length on the bar splits the X extent into intervals of a set X length instead (1 for a day
+  of dates, 7 for a week), a tenth of the extent to start with, edited beside it; the count follows (as many as it
+  takes, the last one shorter) and its field is disabled. More than 1000 intervals is refused. Turning it off goes back
+  to equal parts. The shown interval is the one holding the start of the one shown before.
+- **Rescale Y (T488, 2026-11-26):** a tick on the bar (off at first) fits the lower layer's Y axis to the data of the
+  interval shown: the smallest and largest Y of its plots at an X inside the band (filtered rows left out), widened by
+  the axis's Rescale Margin as an automatic axis is (half a unit each way when they are equal). Off keeps the whole Y
+  range so intervals compare on one scale. One undo step ("Explorer Rescale Y"); `SeriesExplorer::rescale_y`,
+  `Project::set_explorer_rescale_y`, saved with the project.
+- **Not built:** overlapping steps, the playback speed, and picking an
+  interval by clicking the upper layer.
+
+## LaTeX math in graph text (T436, 2026-11-24; Origin 2023b's built-in equation rendering, slice 1, Sheaf's own)
+
+Origin 2023b renders LaTeX equations in graph labels. Origin 2016 has none, so nothing here is measured. Sheaf
+turns LaTeX math into the label markup of section 7 before the text is laid out, so math draws with the label's
+font, size and colour, takes part in the label's layout, and exports as vectors like any other text.
+
+- **Where:** any graph text that goes through the label markup: text labels, axis titles, tick labels from text,
+  legends. A `$...$` span is math when it holds a backslash, `^`, `_` or `{`, or when it starts with a letter and has
+  no space at either end (`$x$`, `$dE/dt$`). Other spans stay as typed (`$5 and $10`, `US$ and AU$`), a `$` before
+  `(` is a LabTalk substitution, not math, and `\$` is a dollar sign.
+- **Letters and spacing:** Latin letters in italics (a run of them in one span), digits and signs upright; spaces
+  in math are dropped; `\,` is a thin space, `\;` `\:` `\ ` a space, `\quad` and `\qquad` em spaces, `\!` nothing.
+- **Scripts:** `x^2` is `\i(x)\+(2)`, `x_i` is `\i(x)\-(\i(i))`, both on one item (`x_i^2`, either order) are a
+  paired column `\=(sub,sup)`; braces group a longer script; a script with no item before it (`s$^{-1}$`) attaches
+  to the text before the span.
+- **Characters:** Greek letters (`\alpha` to `\omega`, `\Gamma` to `\Omega`), operators and relations (`\pm`
+  `\times` `\cdot` `\leq` `\neq` `\approx` `\propto` `\infty` `\partial` `\nabla` `\sum` `\int` ...), arrows,
+  `\circ`/`\degree` °, `\AA` Å, `\hbar`, `\ell`, `\ldots`, and the escaped `\{ \} \% \$ \_ \& \#`.
+- **Structures:** `\frac{a}{b}` (and `\dfrac`, `\tfrac`) is a stacked fraction (T480, 2026-11-26): the markup escape
+  `\fr(num,den)` (Sheaf's own; a comma of a part is written `\(44)`) draws the numerator over a bar over the
+  denominator, both at 70 % of the surrounding size and centred in one column 0.08 em wider on each side than the
+  longer part; the numerator's baseline is 0.55 em up, the denominator's 0.36 em down and the bar 0.28 em up, as thick
+  as the markup's accent bar. Fractions nest; read as plain text (for example a text export of the runs) it is `a/b`;
+  `\sqrt{x}` is √x, `\sqrt[n]{x}` a raised n before it; `\bar`/`\overline`, `\dot` and `\tilde` are the markup's
+  bar, dot and tilde accents; `\hat` and `\vec` add combining marks.
+- **Fonts:** `\mathrm{...}` and `\operatorname{...}` upright (scripts inside still work), `\text{...}` literal
+  upright text, `\mathbf{...}` bold, `\mathit{...}` italic; `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\lim`, `\max` ...
+  upright. The `\big` sizes are dropped and their delimiters kept; an unknown command is
+  written by its name.
+- **Limits (T481):** `\sum`, `\prod`, `\coprod`, `\bigcup`, `\bigcap`, `\bigoplus`, `\bigotimes` (drawn at 140 %) and `\lim`,
+  `\max`, `\min`, `\sup`, `\inf` take their scripts below and above them: the markup escape `\lm(op,below,above)` (Sheaf's
+  own) centres the operator and its limits over one column as wide as the widest of them; the limits are at 70 % of
+  the size, 0.08 em clear of the operator's ink (reckoned with an ascent of 0.72 em and a descent of 0.21 em). `\int`
+  keeps its scripts beside it, as LaTeX does in text.
+- **Delimiters (T482):** `\left` ... `\right` encloses what is between them in delimiters as tall as its ink plus
+  0.06 em above and below (at least a letter's height): `( )`, `[ ]`, `\{ \}`, `|` (`\vert`), `\langle \rangle`, or none for `.`; the
+  markup escape is `\dl(lr,body)` (Sheaf's own; `l`, `r` one of `p` `b` `c` `v` `a` `n`). They are drawn as lines 0.06 em wide,
+  0.36 em boxes (0.25 em for a bar); read as plain text they are the bracket characters.
+- **Matrices (T483):** `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix` (`\begin{...}` cells split by `&`, rows by `\\`,
+  `\end{...}`) become a grid, the markup escape `\mx(cols,cells...)` (Sheaf's own, cells row by row), inside the
+  environment's stretchy delimiters. Each column is as wide as its widest cell, the cells centred, 0.8 em between columns;
+  row baselines are 1.25 em apart, or further where tall cells (a fraction) would come within 0.25 em of the next row, and
+  the block is centred about the fraction bar's height. Short rows get empty cells.
+- **Worksheet labels (T485):** a label-row cell (Long Name, Units, Comments, parameter rows) holding a math span is
+  drawn as the parsed runs, like a Rich Text cell: italic letters, Greek, raised and lowered scripts in the cell's font;
+  stacked structures read flat there (`a/b`, `(a, b; c, d)`). Editing shows the typed text. Graph text that takes a
+  column's labels (axis titles, legends) draws the math in full.
+- **Axis titles with tall math (T484):** an axis title keeps Origin's gap of 0.6 of its size from the tick labels, measured
+  from a letter's ascent or descent; where a stacked fraction, limits, stretchy delimiters or a matrix reach further, from
+  their ink (`text::tall_extent`). Scripts and accents do not count, so ordinary titles stay where Origin puts them.
+- **Not built:** stretchy delimiters,
+  display equations on their own lines, and equations from worksheet metadata carried into legends and axis titles.
+

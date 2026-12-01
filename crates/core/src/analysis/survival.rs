@@ -8,7 +8,7 @@
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::roc::is_positive as cell_equals;
-use super::statistics::num;
+use super::statistics::{cell_left_out, num};
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 
@@ -35,6 +35,10 @@ pub struct KaplanMeierSpec {
     pub curve: bool,
     /// Add the confidence limits of the curve to the graph.
     pub band: bool,
+    /// Log-log limits of the curve instead of the linear ones (T531; the quartile limits stay linear, as Origin's).
+    pub loglog: bool,
+    /// The last chosen column holds each row's frequency (count) (T429).
+    pub frequency: bool,
 }
 
 impl Default for KaplanMeierSpec {
@@ -49,6 +53,8 @@ impl Default for KaplanMeierSpec {
             tarone_ware: false,
             curve: true,
             band: false,
+            loglog: false,
+            frequency: false,
         }
     }
 }
@@ -98,9 +104,10 @@ pub(super) fn run(
     if !(spec.confidence > 0.0 && spec.confidence < 100.0) {
         return Err(AnalysisError::BadOption("the confidence level must lie between 0 and 100 percent".into()));
     }
+    let (columns, counts) = super::lifedist::split_frequency(sheet, columns, spec.frequency)?;
     if columns.len() < 2 || columns.len() > 3 {
         return Err(AnalysisError::BadOption(
-            "the Kaplan-Meier estimator takes two or three columns: time, censor and, optionally, group".into(),
+            "the Kaplan-Meier estimator takes two or three columns: time, censor and, optionally, group (and the frequency last)".into(),
         ));
     }
     if matches!(rows, RowRange::XBetween(..)) {
@@ -121,8 +128,13 @@ pub(super) fn run(
     // Cases per group, in the order of the group labels (numbers by value, otherwise as text).
     let mut cases: Vec<(String, Vec<f64>, Vec<bool>)> = Vec::new();
     let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut total = 0usize;
     for row in first..=last {
         let t = times.get(row).copied().unwrap_or(f64::NAN);
+        // A masked or filtered censor or group cell leaves the case out, as a masked time does (T255).
+        if cell_left_out(sheet, censor_col, row) || group_col.is_some_and(|g| cell_left_out(sheet, g, row)) {
+            continue;
+        }
         let Some(is_censored) = cell_equals(censor_col, row, censor, censor_number) else { continue };
         if t.is_nan() {
             continue;
@@ -134,11 +146,12 @@ pub(super) fn run(
             },
             None => column_label(time_col),
         };
-        match index.get(&label) {
-            Some(&k) => {
-                cases[k].1.push(t);
-                cases[k].2.push(is_censored);
-            }
+        let copies = super::lifedist::count_of(&counts, row)?;
+        if copies == 0 {
+            continue;
+        }
+        let k = match index.get(&label) {
+            Some(&k) => k,
             None => {
                 if cases.len() >= MAX_GROUPS {
                     return Err(AnalysisError::BadOption(format!(
@@ -146,9 +159,16 @@ pub(super) fn run(
                     )));
                 }
                 index.insert(label.clone(), cases.len());
-                cases.push((label, vec![t], vec![is_censored]));
+                cases.push((label, Vec::new(), Vec::new()));
+                cases.len() - 1
             }
+        };
+        for _ in 0..copies {
+            cases[k].1.push(t);
+            cases[k].2.push(is_censored);
         }
+        total += copies;
+        super::lifedist::check_total(total)?;
     }
     if cases.is_empty() {
         return Err(AnalysisError::Empty(time_col.short_name.clone()));
@@ -355,10 +375,16 @@ pub(super) fn run(
         let mut y = vec![1.0];
         let (mut lo, mut hi) = (vec![1.0], vec![1.0]);
         for s in &km.steps {
+            let (l, u) = if spec.loglog {
+                calc::survival::loglog_limits(s.survival, s.se, spec.confidence)
+                    .map_err(|e| AnalysisError::BadOption(e.to_string()))?
+            } else {
+                (s.lower, s.upper)
+            };
             x.extend([s.time, s.time]);
             y.extend([*y.last().unwrap(), s.survival]);
-            lo.extend([*lo.last().unwrap(), s.lower]);
-            hi.extend([*hi.last().unwrap(), s.upper]);
+            lo.extend([*lo.last().unwrap(), l]);
+            hi.extend([*hi.last().unwrap(), u]);
         }
         if km.last_time > *x.last().unwrap() {
             x.push(km.last_time);
@@ -502,6 +528,28 @@ mod tests {
     }
 
     #[test]
+    fn log_log_limits_of_the_curve_stay_inside_zero_and_one() {
+        // T531: the same data as above, whose linear limits leave [0, 1].
+        let (mut p, ids) = project();
+        let spec = KaplanMeierSpec { band: true, loglog: true, ..Default::default() };
+        let r = p.analyze(&request(ids, spec)).unwrap();
+        let sheet = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        let col = |n: &str| sheet.columns.iter().find(|c| c.long_name == n).unwrap().numeric().unwrap().to_vec();
+        let (upper, lower, y) = (col("95% UCI"), col("95% LCI"), col("Curve survival"));
+        for ((u, l), s) in upper.iter().zip(&lower).zip(&y) {
+            assert!(*l <= *s && *s <= *u && *l >= 0.0 && *u <= 1.0, "{l} {s} {u}");
+            if *s > 0.0 && *s < 1.0 && u > l {
+                // Back on the log-log scale the limits are symmetric about the estimate.
+                let t = |v: f64| (-v.ln()).ln();
+                assert!(((t(*l) - t(*s)) + (t(*u) - t(*s))).abs() < 1e-9, "{l} {s} {u}");
+            }
+        }
+        // The calc function by itself: 0, 1 and no spread are their own limits.
+        assert_eq!(calc::survival::loglog_limits(1.0, 0.1, 95.0).unwrap(), (1.0, 1.0));
+        assert_eq!(calc::survival::loglog_limits(0.5, 0.0, 95.0).unwrap(), (0.5, 0.5));
+    }
+
+    #[test]
     fn groups_and_tests_and_errors() {
         let (mut p, ids) = project();
         let spec =
@@ -519,5 +567,23 @@ mod tests {
         assert!(p.analyze(&request(ids[..1].to_vec(), spec.clone())).is_err());
         assert!(p.analyze(&request(ids.clone(), KaplanMeierSpec { censor: " ".into(), ..spec.clone() })).is_err());
         assert!(p.analyze(&request(ids, KaplanMeierSpec { confidence: 100.0, ..spec })).is_err());
+    }
+
+    #[test]
+    fn masked_group_and_censor_cells_leave_the_case_out() {
+        // T255: as a masked time does.
+        let (mut p, ids) = project();
+        let spec = KaplanMeierSpec { log_rank: true, curve: false, ..Default::default() };
+        let table = |p: &mut Project| format!("{:?}", p.analyze(&request(ids.clone(), spec.clone())).unwrap().table);
+        let all = table(&mut p);
+        let mut gone = p.clone();
+        gone.column_mut(ids[0]).unwrap().mask.insert(1);
+        let want = table(&mut gone);
+        assert_ne!(all, want);
+        for col in [ids[1], ids[2]] {
+            let mut q = p.clone();
+            q.column_mut(col).unwrap().mask.insert(1);
+            assert_eq!(table(&mut q), want, "{col:?}");
+        }
     }
 }

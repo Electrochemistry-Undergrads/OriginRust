@@ -53,6 +53,31 @@ fn set_mtime(path: &Path, when: SystemTime) {
 }
 
 #[test]
+fn writes_of_one_file_at_once_all_succeed() {
+    // T230: the temporary file was named after the process only, so two threads writing one file
+    // shared it and the second rename failed with NotFound.
+    let dir = scratch("atomic-writers");
+    let path = dir.join("store.json");
+    let handles: Vec<_> = (0..8)
+        .map(|w| {
+            let path = path.clone();
+            std::thread::spawn(move || {
+                for i in 0..20 {
+                    write_atomically(&path, format!("{w}-{i}").as_bytes()).unwrap();
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.ends_with("-19"), "the last write of some writer: {text}");
+    let left: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.file_name()).collect();
+    assert_eq!(left, vec![std::ffi::OsString::from("store.json")], "no temporary file is left");
+}
+
+#[test]
 fn a_name_without_extension_becomes_opj() {
     let dir = scratch("ext");
     let out = save_project(&workbook_project(), &dir.join("lab")).unwrap();
@@ -69,6 +94,29 @@ fn an_explicit_sheaf_path_stays_a_sheaf_project_without_companion() {
     assert_eq!(project_file::load(&dir.join("lab.sheaf")).unwrap().graphs().count(), 1);
     assert!(!project_file::is_companion(&dir.join("lab.sheaf")));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+}
+
+#[test]
+fn worksheet_comments_round_trip_in_native_and_opj_companion_saves() {
+    let dir = scratch("sheet-comments");
+    let mut p = workbook_project();
+    let book = p.workbooks().next().unwrap().id;
+    let text = "Thermal scan\nKeep baseline at 25 °C.\n";
+    p.workbook_mut(book).unwrap().sheets[0].comments = text.into();
+
+    let native = dir.join("lab.sheaf");
+    let saved = save_project(&p, &native).unwrap();
+    assert!(saved.main_written && saved.companion.is_none());
+    let opened = open_project(&native).unwrap();
+    assert_eq!(opened.project.workbook(book).unwrap().sheets[0].comments, text);
+
+    let opj = dir.join("lab.opj");
+    let saved = save_project(&p, &opj).unwrap();
+    assert!(saved.main_written && saved.companion.is_some());
+    assert!(saved.warnings.iter().any(|warning| warning.contains("1 sheet(s) have worksheet comments")));
+    let opened = open_project(&opj).unwrap();
+    assert!(opened.companion_used);
+    assert_eq!(opened.project.workbook(book).unwrap().sheets[0].comments, text);
 }
 
 #[test]
@@ -387,4 +435,151 @@ fn automatic_legend_position_survives_native_and_companion_saves() {
     let reopened = open_project(&opj).unwrap();
     assert!(reopened.companion_used);
     assert_eq!(reopened.project, p);
+}
+
+#[test]
+fn legend_follow_plot_color_survives_sheaf_bare_opj_and_companion_saves() {
+    use sheaf_core::{Color, graph::LegendPosition};
+    let dir = scratch("legend-follow-plot");
+    let mut p = workbook_project();
+    let column = p.workbooks().next().unwrap().sheet().columns[1].id;
+    let graph = p.plot_columns(Template::Line, &[column]).unwrap();
+    let layer = &mut p.graph_mut(graph).unwrap().layers[0];
+    layer.plots[0].line.color = Color::BLUE;
+    let legend = &mut layer.legend;
+    legend.position = LegendPosition::TopRight;
+    legend.background = None;
+    legend.text_color_follows_plot = true;
+
+    let opj = dir.join("bare.opj");
+    let out = save_project(&p, &opj).unwrap();
+    assert!(out.main_written && out.companion.is_none(), "{:?}", out.warnings);
+    let raw = crate::opj::read_opj(&opj).unwrap();
+    assert!(raw.graphs[0].layers[0].legend.text_color_follows_plot);
+    assert_eq!(raw.graphs[0].layers[0].plots[0].line.color, Color::BLUE);
+
+    p.graph_mut(graph).unwrap().layers[0].legend.font.color = Color::RED;
+    let sheaf = dir.join("legend.sheaf");
+    save_project(&p, &sheaf).unwrap();
+    assert_eq!(open_project(&sheaf).unwrap().project, p);
+    let opj = dir.join("legend.opj");
+    let out = save_project(&p, &opj).unwrap();
+    assert!(out.warnings.iter().any(|w| w.contains("fixed legend text colour")), "{:?}", out.warnings);
+    let reopened = open_project(&opj).unwrap();
+    assert!(reopened.companion_used);
+    assert_eq!(reopened.project, p);
+
+    p.graph_mut(graph).unwrap().layers[0].legend.visible = false;
+    let out = save_project(&p, &opj).unwrap();
+    assert!(out.warnings.iter().any(|w| w.contains("legend's text color mode")), "{:?}", out.warnings);
+    assert_eq!(open_project(&opj).unwrap().project, p);
+}
+
+#[test]
+fn a_project_without_data_reloads_with_its_columns_and_no_values_in_both_formats() {
+    let mut p = project_with_graph();
+    p.add_graph(Template::Line); // a graph without plots as well
+    if let Some(Window::Workbook(b)) = p.windows.first_mut() {
+        b.sheets[0].columns[1].long_name = "Signal".into();
+        b.sheets[0].columns[1].units = "mV".into();
+    }
+    let stripped = p.without_data();
+    let dir = scratch("nodata");
+    for name in ["a.sheaf", "b.opj"] {
+        let path = dir.join(name);
+        save_project(&stripped, &path).unwrap();
+        let back = open_project(&path).unwrap().project;
+        let book = back.workbooks().next().unwrap();
+        assert_eq!(book.sheets[0].columns.len(), 2, "{name}");
+        assert!(book.sheets[0].columns.iter().all(|c| c.is_empty()), "{name}");
+        assert_eq!(book.sheets[0].columns[1].long_name, "Signal", "{name}");
+        assert_eq!(book.sheets[0].columns[1].units, "mV", "{name}");
+        assert_eq!(back.windows.iter().filter(|w| matches!(w, Window::Graph(_))).count(), 2, "{name}");
+    }
+    // The project that was saved from is not touched.
+    assert_eq!(p.workbooks().next().unwrap().sheets[0].columns[0].len(), 3);
+}
+
+#[test]
+fn window_comments_of_books_go_in_the_opj_itself() {
+    // T283 (was T249's companion): an .opj keeps a workbook's Comments in its label, as Origin does,
+    // so no warning and no companion are needed for them.
+    let dir = scratch("window-comments");
+    let opj = dir.join("lab.opj");
+    let mut p = workbook_project();
+    let book = p.windows[0].id();
+    p.set_window_comments(book, "calibrated");
+    let out = save_project(&p, &opj).unwrap();
+    assert!(!out.warnings.iter().any(|w| w.contains("Window comments")), "{:?}", out.warnings);
+    let opened = open_project(&opj).unwrap();
+    assert_eq!(opened.project.window_comments(opened.project.windows[0].id()), "calibrated");
+}
+
+#[test]
+fn custom_scale_links_round_trip_in_native_and_opj_companion_saves() {
+    use sheaf_core::graph::ScaleLink;
+    use sheaf_core::layers::UserDefinedLayer;
+
+    let dir = scratch("custom-scale-link");
+    let mut project = project_with_graph();
+    let id = project.graphs().next().unwrap().id;
+    let graph = project.graph_mut(id).unwrap();
+    let x = ScaleLink::Custom { from: "X1+10".into(), to: "X2+50".into() };
+    graph
+        .add_user_defined_layer(
+            UserDefinedLayer { parent: Some(0), x_link: x.clone(), y_link: ScaleLink::Straight, ..Default::default() },
+            0,
+            false,
+        )
+        .unwrap();
+
+    let native = dir.join("lab.sheaf");
+    let saved = save_project(&project, &native).unwrap();
+    assert!(saved.main_written && saved.companion.is_none());
+    let opened = open_project(&native).unwrap().project;
+    assert_eq!(opened.graph(id).unwrap().valid_link(1).unwrap().x, x);
+
+    let opj = dir.join("lab.opj");
+    let saved = save_project(&project, &opj).unwrap();
+    assert!(saved.main_written && saved.companion.is_some());
+    assert!(saved.warnings.iter().any(|warning| warning.contains("axis link formulas")), "{:?}", saved.warnings);
+    let opened = open_project(&opj).unwrap().project;
+    let link = opened.graph(id).unwrap().valid_link(1).unwrap();
+    assert_eq!(link.x, x);
+    assert_eq!(link.y, ScaleLink::Straight);
+}
+
+#[test]
+fn nonlinear_custom_scale_preserves_formulas_in_project_and_companion() {
+    use sheaf_core::graph::ScaleKind;
+    use sheaf_core::scales::CustomScale;
+
+    let dir = scratch("nonlinear-custom-scale");
+    let mut project = project_with_graph();
+    let id = project.graphs().next().unwrap().id;
+    let axis = &mut project.graph_mut(id).unwrap().layers[0].x_axis;
+    let formula = CustomScale { direct: "x*x".into(), inverse: "sqrt(x)".into() };
+    axis.scale = ScaleKind::CustomFormula;
+    axis.custom_scale = Some(formula.clone());
+    axis.min = Some(1.0);
+    axis.max = Some(5.0);
+
+    let native = dir.join("lab.sheaf");
+    assert!(save_project(&project, &native).unwrap().main_written);
+    let reopened = open_project(&native).unwrap().project;
+    let axis = &reopened.graph(id).unwrap().layers[0].x_axis;
+    assert_eq!(axis.scale, ScaleKind::CustomFormula);
+    assert_eq!(axis.custom_scale, Some(formula.clone()));
+
+    let opj = dir.join("lab.opj");
+    let saved = save_project(&project, &opj).unwrap();
+    assert!(saved.main_written && saved.companion.is_some());
+    assert!(saved.warnings.iter().any(|warning| warning.contains("Custom Formula scale")), "{:?}", saved.warnings);
+    let opened = open_project(&opj).unwrap();
+    assert!(opened.companion_used);
+    let axis = &opened.project.graph(id).unwrap().layers[0].x_axis;
+    assert_eq!(axis.scale, ScaleKind::CustomFormula);
+    assert_eq!(axis.custom_scale, Some(formula));
+    let bare = crate::opj::read_opj(&opj).unwrap();
+    assert_eq!(bare.graphs[0].layers[0].x_axis.scale, ScaleKind::Linear);
 }

@@ -30,6 +30,32 @@ fn data_file(dir: &Path) -> PathBuf {
     path
 }
 
+/// EC50 marks on a dose-response fit figure (T398).
+#[test]
+fn a_dose_response_fit_marks_its_ec50_on_the_figure() {
+    let dir = scratch("ec50");
+    let data = dir.join("dr.csv");
+    let mut text = String::from("logdose,response\n");
+    for i in 0..21 {
+        let x = -3.0 + 0.2 * f64::from(i);
+        let y = 5.0 + 90.0 / (1.0 + 10f64.powf((-1.0 - x) * 1.2)) + 0.3 * (f64::from(i) * 1.7).sin();
+        text.push_str(&format!("{x},{y}\n"));
+    }
+    std::fs::write(&data, text).unwrap();
+    let d = data.to_str().unwrap();
+    let figure = dir.join("dr.svg");
+    let (ok, out, err) =
+        sheaf(&["fit", d, "--y", "response", "--model", "DoseResp", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("EC50 marked at X = -0.99"), "{out}");
+    let svg = std::fs::read_to_string(&figure).unwrap();
+    assert!(svg.contains("<svg"), "a figure was written");
+    let (ok, _, err) = sheaf(&["fit", d, "--y", "response", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
+    assert!(!ok && err.contains("has no EC50"), "a straight line has none: {err}");
+    let (ok, _, err) = sheaf(&["fit", d, "--y", "response", "--mark-ec50"]);
+    assert!(!ok && err.contains("--plot"), "{err}");
+}
+
 fn sheaf(args: &[&str]) -> (bool, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
     (
@@ -344,4 +370,72 @@ fn a_surface_fit_takes_z_and_a_surface_function() {
     assert!(!ok && stderr.contains("--plot"), "{stderr}");
     let (ok, _, stderr) = sheaf(&["fit", d, "--x", "x", "--y", "z"]);
     assert!(!ok && stderr.contains("--z"), "{stderr}");
+}
+
+#[test]
+fn covariance_and_correlation_matrices_go_to_the_parameter_sheet() {
+    let dir = scratch("matrices");
+    let data = data_file(&dir);
+    let export = dir.join("params.csv");
+    let (ok, _, stderr) = sheaf(&[
+        "fit",
+        data.to_str().unwrap(),
+        "--y",
+        "noisy",
+        "--covariance",
+        "--correlation",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "stderr: {stderr}");
+    let params = std::fs::read_to_string(&export).unwrap();
+    let header = params.lines().next().unwrap();
+    assert!(header.ends_with("Intercept,Slope,Intercept,Slope"), "{params}");
+    let cells = |name: &str| -> Vec<f64> {
+        let line = params.lines().find(|l| l.starts_with(&format!("{name},"))).unwrap();
+        line.split(',').rev().take(4).map(|c| c.parse().unwrap()).collect::<Vec<f64>>().into_iter().rev().collect()
+    };
+    let (i, s) = (cells("Intercept"), cells("Slope"));
+    assert_eq!((i[2], s[3]), (1.0, 1.0), "{params}");
+    assert!(
+        (i[1] - s[0]).abs() < 1e-15 && i[3] < 0.0 && (i[3] - i[1] / (i[0] * s[1]).sqrt()).abs() < 1e-12,
+        "{params}"
+    );
+}
+
+/// `--no-auto-init` (T331): the fit starts from 1 (or --param) instead of the guess and still converges.
+#[test]
+fn auto_parameter_initialization_can_be_turned_off() {
+    let dir = scratch("no-auto-init");
+    let data = data_file(&dir);
+    let d = data.to_str().unwrap();
+    let (ok, stdout, stderr) = sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init"]);
+    assert!(ok, "stderr: {stderr}");
+    let t1: f64 = row(&stdout, "t1")[1].parse().unwrap();
+    assert!((t1 - 4.0).abs() < 1e-4, "{stdout}");
+    let (ok, _, stderr) =
+        sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init", "--max-iterations", "1"]);
+    assert!(ok || stderr.contains("iteration"), "{stderr}");
+}
+
+/// `fit --regress ... --best-subsets` (T347): the table of every subset with the preferred ones.
+#[test]
+fn best_subsets_ranks_every_subset_of_the_regressors() {
+    let dir = scratch("best-subsets");
+    let mut text = String::from("a,b,c,y\n");
+    for i in 0..30 {
+        let (a, b, c) = (f64::from(i) / 3.0, (f64::from(i) * 1.7).sin(), (f64::from(i) * 0.4).cos() * 2.0);
+        text.push_str(&format!("{a},{b},{c},{}\n", 3.0 + 1.5 * a + 0.8 * c + 0.02 * (f64::from(i) * 5.1).sin()));
+    }
+    let data = dir.join("mr.csv");
+    std::fs::write(&data, text).unwrap();
+    let (ok, stdout, stderr) =
+        sheaf(&["fit", data.to_str().unwrap(), "--y", "y", "--regress", "a,b,c", "--best-subsets"]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("Adj. R^2") && stdout.contains("BestSubsets"), "{stdout}");
+    let line =
+        stdout.lines().find(|l| l.contains("BIC") && l.starts_with('a') && l.contains(", c")).unwrap_or_default();
+    assert!(!line.is_empty(), "the a, c subset is marked best by BIC: {stdout}");
+    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "--y", "y", "--best-subsets"]);
+    assert!(!ok && stderr.contains("regress"), "{stderr}");
 }

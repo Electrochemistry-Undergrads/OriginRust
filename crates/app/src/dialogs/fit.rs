@@ -193,6 +193,9 @@ pub struct FitDialog {
     has_error_column: bool,
     /// Scale Error with sqrt(Reduced Chi-Sqr) (Advanced > Fit Control).
     scale_errors: bool,
+    /// Quantities > Fit Parameters > Covariance Matrix and Correlation Matrix (off, as in Origin).
+    covariance_matrix: bool,
+    correlation_matrix: bool,
     /// Every numeric column of the sheet, for the weight column of direct weighting.
     weight_choices: Vec<(ColumnId, String)>,
     weight_col: Option<ColumnId>,
@@ -209,6 +212,8 @@ pub struct FitDialog {
     band_level: f64,
     max_iterations: usize,
     algorithm: Algorithm,
+    /// Origin's "Auto Parameter Initialization" (on; T331).
+    auto_init: bool,
     /// The tolerance is 10^-digits (Origin's default 1e-9 is 9 digits).
     tolerance_digits: u32,
     row_mode: RowMode,
@@ -231,6 +236,8 @@ pub struct FitDialog {
     curve_to: f64,
     /// Fitted Curves page: add the curve to the source graph, and rebuild its legend.
     plot_on_graph: bool,
+    /// Mark the EC50 of a dose-response fit on the graph (T398; off by default, as Origin 2016 draws none).
+    mark_ec50: bool,
     update_legend: bool,
     /// How the last trial fit (Fit until converged, 1 Iteration) went.
     message: Option<String>,
@@ -341,6 +348,8 @@ impl FitDialog {
             weighting: FitWeighting::None,
             has_error_column: false,
             scale_errors: true,
+            covariance_matrix: false,
+            correlation_matrix: false,
             weight_choices,
             weight_col,
             dataset_choices,
@@ -352,6 +361,7 @@ impl FitDialog {
             band_level: 95.0,
             max_iterations: 400,
             algorithm: Algorithm::LevenbergMarquardt,
+            auto_init: true,
             tolerance_digits: 9,
             row_mode: RowMode::All,
             rows_in_sheet,
@@ -369,6 +379,7 @@ impl FitDialog {
             curve_from: 0.0,
             curve_to: 1.0,
             plot_on_graph: true,
+            mark_ec50: false,
             update_legend: false,
             message: None,
             log: Vec::new(),
@@ -564,6 +575,12 @@ impl FitDialog {
         self.converged_at.as_ref() == Some(&self.params)
     }
 
+    /// Ticks Mark EC50 on the Graph (for tests).
+    #[cfg(test)]
+    pub(crate) fn mark_ec50_for_test(&mut self, on: bool) {
+        self.mark_ec50 = on;
+    }
+
     /// Test hooks: the built-in function in use, the table, the status line.
     #[cfg(test)]
     pub(crate) fn choose_for_test(&mut self, name: &str) {
@@ -658,11 +675,14 @@ impl FitDialog {
             r.y_error = self.weight_col;
         }
         r.scale_errors = self.scale_errors;
+        r.covariance_matrix = self.covariance_matrix;
+        r.correlation_matrix = self.correlation_matrix;
         r.confidence_level = self.confidence / 100.0;
         r.bands = self.bands;
         r.band_level = self.band_level / 100.0;
         r.max_iterations = self.max_iterations;
         r.algorithm = self.algorithm;
+        r.auto_init = self.auto_init;
         r.curve_points = self.curve_points;
         r.curve_range = self.curve_custom.then_some((self.curve_from, self.curve_to));
         r.add_to_graphs = self.plot_on_graph;
@@ -1109,6 +1129,7 @@ impl FitDialog {
         });
         ui.checkbox(&mut self.plot_on_graph, "Plot on Source Graph");
         ui.checkbox(&mut self.update_legend, "Update Legend on Source Graph");
+        ui.checkbox(&mut self.mark_ec50, "Mark EC50 on the Graph (dose-response functions)");
         ui.weak(
             "Fitted values and residuals go next to the column; the curve is added to a graph that shows it.              Origin's other options here (plot type, stacking with the residual plot, preview on the graph) are not offered.",
         );
@@ -1145,6 +1166,12 @@ impl FitDialog {
             ui.label("Confidence level");
             ui.add(DragValue::new(&mut self.confidence).range(50.0..=99.99).speed(0.1).suffix(" %"));
         });
+        ui.checkbox(&mut self.covariance_matrix, "Covariance Matrix").on_hover_text(
+            "Adds the covariance matrix of the parameters to the parameter sheet, one column per parameter.",
+        );
+        ui.checkbox(&mut self.correlation_matrix, "Correlation Matrix").on_hover_text(
+            "Adds the correlation matrix of the parameters to the parameter sheet, one column per parameter.",
+        );
         ui.weak("Parameters and statistics go to new sheets.");
     }
 
@@ -1159,6 +1186,13 @@ impl FitDialog {
         }
         // A linear fit can fix the intercept and the slope; a polynomial only the intercept.
         let closed_form = matches!(self.kind, FitKind::Linear | FitKind::LinearXError | FitKind::Polynomial);
+        if !closed_form {
+            // Origin's tick above the parameter table (T331): off, a fit starts from the values
+            // typed here, else the function's own starting values, instead of the guess.
+            ui.checkbox(&mut self.auto_init, "Auto Parameter Initialization").on_hover_text(
+                "Start from values guessed from the data. Off: start from the typed values, else the function's own (1 for most).",
+            );
+        }
         let global = self.global();
         egui::Grid::new("fit_params").num_columns(if global { 4 } else { 3 }).spacing([14.0, 4.0]).striped(true).show(
             ui,
@@ -1525,6 +1559,7 @@ impl FitDialog {
                 }
                 return if open && !cancel { FitDialogOutcome::Open } else { FitDialogOutcome::Closed };
             }
+            let mark = self.mark_ec50;
             let result = doc.edit("Fit", |p| -> Result<(FitOutcome, Option<WindowId>), FitRequestError> {
                 let outcome = p.fit(&request)?;
                 let graph = if outcome.graphs.is_empty() && !outcome.surface {
@@ -1532,6 +1567,10 @@ impl FitDialog {
                 } else {
                     None
                 };
+                // The marks go on the graph that shows the fitted curve (T398).
+                if mark && let Some(g) = graph.or_else(|| outcome.graphs.first().copied()) {
+                    p.mark_ec50(g, &outcome).map_err(FitRequestError::BadOption)?;
+                }
                 Ok((outcome, graph))
             });
             match result {
@@ -1779,6 +1818,9 @@ mod tests {
         assert_eq!(r.algorithm, Algorithm::LevenbergMarquardt);
         d.algorithm = Algorithm::Simplex;
         assert_eq!(d.request().unwrap().algorithm, Algorithm::Simplex);
+        assert!(d.request().unwrap().auto_init, "Auto Parameter Initialization is on by default");
+        d.auto_init = false;
+        assert!(!d.request().unwrap().auto_init);
 
         // Switching to a straight line keeps only fixed values.
         let (p, book, y) = project();

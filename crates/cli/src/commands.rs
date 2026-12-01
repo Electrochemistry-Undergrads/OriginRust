@@ -24,6 +24,12 @@ pub fn run(cli: Cli) -> Result<()> {
         Command::Analyze(a) => crate::analyze::analyze(a),
         Command::Fit(a) => crate::fit::fit(*a),
         Command::Simulate(a) => crate::simulate::simulate(a),
+        Command::SimulateSurface(a) => crate::simulate_surface::simulate_surface(a),
+        Command::FitImplicit(a) => crate::fit_datasets::fit_implicit(a),
+        Command::CompareDatasets(a) => crate::fit_datasets::compare_datasets(a),
+        Command::MergeGraphs(a) => crate::merge::merge_graphs(a),
+        Command::Matrix(a) => crate::matrix::matrix(a),
+        Command::Batch(a) => crate::batch::batch(a),
     }
 }
 
@@ -119,12 +125,24 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
         long_name_line: r.long_name_line,
         units_line: r.units_line,
         comments_line: r.comments_line,
+        comments_to: r.comments_to,
         param_lines: r.param_lines.clone(),
         short_name_line: r.short_name_line,
         no_rename_columns: r.no_rename_columns,
         no_rename_sheet: r.no_rename_sheet,
         no_rename_book: r.no_rename_book,
         blocks_as_sheets: r.blocks_as_sheets,
+        non_numeric: match r.non_numeric {
+            NonNumericArg::Text => sheaf_io::ascii::NonNumeric::ReadAsText,
+            NonNumericArg::Stop => sheaf_io::ascii::NonNumeric::Stop,
+            NonNumericArg::NewSheet => sheaf_io::ascii::NonNumeric::NewSheet,
+            NonNumericArg::NewColumns => sheaf_io::ascii::NonNumeric::NewColumns,
+        },
+        sparklines: match r.sparklines {
+            SparklinesArg::No => sheaf_io::ascii::AddSparklines::No,
+            SparklinesArg::Yes => sheaf_io::ascii::AddSparklines::Yes,
+            SparklinesArg::Auto => sheaf_io::ascii::AddSparklines::Auto,
+        },
         sheets: r.sheets.clone(),
         hidden_sheets: r.hidden_sheets,
         skip_hidden_sheets: r.skip_hidden_sheets,
@@ -158,6 +176,15 @@ fn describe(project: &Project) {
             println!(
                 "graph {} ({} layer(s), {} plot(s), {:.2} x {:.2} in)",
                 g.title, g.layers, g.plots, g.width_in, g.height_in
+            );
+        }
+    }
+    for m in &summary.matrices {
+        println!("matrix book {}", m.title);
+        for s in &m.sheets {
+            println!(
+                "  sheet {} ({} columns x {} rows, x {} to {}, y {} to {})",
+                s.name, s.cols, s.rows, s.x_from, s.x_to, s.y_from, s.y_to
             );
         }
     }
@@ -506,12 +533,16 @@ fn export(a: ExportArgs) -> Result<()> {
             a.project.display()
         );
     }
-    if a.graph.len() > 1 && !is_pdf(&a.output) {
+    let pptx = sheaf_ops::render::is_pptx(&a.output);
+    let docx = sheaf_ops::render::is_docx(&a.output);
+    // A presentation or a Word document takes several graphs, as a PDF does.
+    let pptx = pptx || docx;
+    if a.graph.len() > 1 && !is_pdf(&a.output) && !pptx {
         bail!(multipage_needs_pdf(a.graph.len(), &a.output));
     }
     let mut project = load_project(&a.project)?;
     let graphs = pick_graphs(&project, &a.graph, a.all_graphs)?;
-    if graphs.len() > 1 && !is_pdf(&a.output) {
+    if graphs.len() > 1 && !is_pdf(&a.output) && !pptx {
         bail!(multipage_needs_pdf(graphs.len(), &a.output));
     }
     let style = style_spec(&a.style);
@@ -524,6 +555,18 @@ fn export(a: ExportArgs) -> Result<()> {
         }
     }
     let settings = export_settings(a.dpi, &a.image_width, &a.image_height, &a.margin);
+    if docx {
+        // Send Graphs to Word (T242): one graph per page.
+        sheaf_ops::render::write_graphs_docx(&project, &graphs, &a.output, &settings)?;
+        println!("wrote {} ({} pages)", a.output.display(), graphs.len());
+        return Ok(());
+    }
+    if pptx {
+        // Send Graphs to PowerPoint (T232): one slide per graph.
+        sheaf_ops::render::write_graphs_pptx(&project, &graphs, &a.output, &settings)?;
+        println!("wrote {} ({} slides)", a.output.display(), graphs.len());
+        return Ok(());
+    }
     match graphs.as_slice() {
         [graph] => {
             sheaf_ops::render::write_graph(&project, *graph, &a.output, &settings)?;

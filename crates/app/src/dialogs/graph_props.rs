@@ -31,12 +31,17 @@ pub enum PropsTab {
     XAxis,
     /// The axis dialog on the vertical axis.
     YAxis,
+    /// The axis dialog on the horizontal or vertical axis, on its Tick Labels tab (T63 group I).
+    XTickLabels,
+    YTickLabels,
     /// Plot Details on a plot (when one is given) or on the layer (Layer Contents).
     Plots,
     /// Plot Details on the legend settings of the layer.
     Legend,
     /// Plot Details on the page of the graph.
     Page,
+    /// Layer Properties: Plot Details with the layer's node and its Background tab.
+    Layer,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -133,9 +138,12 @@ impl GraphPropsDialog {
         let view = match tab {
             PropsTab::XAxis => View::Axis { vertical: false, tab: AxisTab::Scale },
             PropsTab::YAxis => View::Axis { vertical: true, tab: AxisTab::Scale },
+            PropsTab::XTickLabels => View::Axis { vertical: false, tab: AxisTab::TickLabels },
+            PropsTab::YTickLabels => View::Axis { vertical: true, tab: AxisTab::TickLabels },
             PropsTab::Plots => View::Details { node: Node::Layer(layer), tab: DetailTab::LayerContents },
             PropsTab::Legend => View::Details { node: Node::Layer(layer), tab: DetailTab::Legend },
             PropsTab::Page => View::Details { node: Node::Graph, tab: DetailTab::Page },
+            PropsTab::Layer => View::Details { node: Node::Layer(layer), tab: DetailTab::Background },
         };
         GraphPropsDialog {
             graph,
@@ -158,7 +166,17 @@ impl GraphPropsDialog {
             View::Axis { vertical: true, .. } => PropsTab::YAxis,
             View::Details { node: Node::Graph, .. } => PropsTab::Page,
             View::Details { node: Node::Layer(_), tab: DetailTab::Legend } => PropsTab::Legend,
+            View::Details { node: Node::Layer(_), tab: DetailTab::Background } => PropsTab::Layer,
             View::Details { .. } => PropsTab::Plots,
+        }
+    }
+
+    /// The axis dialog's tab, `None` in Plot Details.
+    #[cfg(test)]
+    pub fn axis_tab(&self) -> Option<AxisTab> {
+        match self.view {
+            View::Axis { tab, .. } => Some(tab),
+            View::Details { .. } => None,
         }
     }
 
@@ -296,6 +314,7 @@ impl GraphPropsDialog {
                             node,
                             tab,
                             &mut graph,
+                            doc.project(),
                             &labels,
                             &names,
                             &sources,
@@ -452,6 +471,7 @@ pub(super) fn font_ui(ui: &mut egui::Ui, font: &mut Font) {
         ui.add(DragValue::new(&mut font.size_pt).range(4.0..=96.0).speed(0.25).suffix(" pt"));
         ui.checkbox(&mut font.bold, "Bold");
         ui.checkbox(&mut font.italic, "Italic");
+        ui.checkbox(&mut font.underline, "Underline");
         color_button(ui, &mut font.color);
     });
 }
@@ -493,7 +513,10 @@ pub(super) fn dash_ui(ui: &mut egui::Ui, id: &str, dash: &mut Dash) {
     });
 }
 
-pub(super) fn connect_name(c: Connect) -> &'static str {
+pub(super) fn connect_name(c: Connect) -> String {
+    if let Connect::Segments(k) = c {
+        return format!("{k} Point Segment");
+    }
     match c {
         Connect::Straight => "Straight",
         Connect::Spline => "Spline",
@@ -501,18 +524,15 @@ pub(super) fn connect_name(c: Connect) -> &'static str {
         Connect::Bezier => "Bezier",
         Connect::StepHorizontal => "Step, horizontal first",
         Connect::StepVertical => "Step, vertical first",
+        Connect::StepHorizontalCenter => "Step Horizontal Center",
+        Connect::StepVerticalCenter => "Step Vertical Center",
+        Connect::Segment2 => "2 Point Segment",
+        Connect::Segment3 => "3 Point Segment",
+        Connect::Segments(_) => unreachable!("handled above"),
     }
+    .to_string()
 }
 
 pub(super) fn symbol_name(s: SymbolShape) -> &'static str {
-    match s {
-        SymbolShape::Square => "Square",
-        SymbolShape::Circle => "Circle",
-        SymbolShape::TriangleUp => "Triangle up",
-        SymbolShape::TriangleDown => "Triangle down",
-        SymbolShape::Diamond => "Diamond",
-        SymbolShape::Plus => "Plus",
-        SymbolShape::Cross => "Cross",
-        SymbolShape::Star => "Star",
-    }
+    s.label()
 }

@@ -78,11 +78,17 @@ fn of_points(points: impl IntoIterator<Item = (f64, f64)>) -> Option<Rect> {
 /// The bounding box of one item in page points.
 pub(crate) fn item_bounds(item: &Item, m: &dyn TextMeasurer) -> Option<Rect> {
     match item {
-        Item::Rect { rect, .. } => Some(*rect),
+        Item::Rect { rect, .. } | Item::Image { rect, .. } => Some(*rect),
         Item::Path { d, .. } => of_points(subpaths(d).into_iter().flatten()),
         Item::Text(t) => {
-            let font =
-                Font { family: t.family.clone(), size_pt: t.size, bold: t.bold, italic: t.italic, color: t.color };
+            let font = Font {
+                family: t.family.clone(),
+                size_pt: t.size,
+                bold: t.bold,
+                italic: t.italic,
+                underline: false,
+                color: t.color,
+            };
             let w = m.width(&t.text, &font, t.size);
             let x0 = match t.anchor {
                 crate::scene::Anchor::Start => 0.0,
@@ -186,7 +192,7 @@ fn segment_distance((px, py): (f64, f64), (ax, ay): (f64, f64), (bx, by): (f64, 
 /// True when `p` is within `tol` points of a line or symbol of the items.
 fn near_items(items: &[Item], p: (f64, f64), tol: f64) -> bool {
     items.iter().any(|item| match item {
-        Item::Rect { rect, .. } => contains(*rect, p, tol),
+        Item::Rect { rect, .. } | Item::Image { rect, .. } => contains(*rect, p, tol),
         Item::Path { d, fill, stroke } => {
             let half = stroke.as_ref().map_or(0.0, |s| s.width / 2.0);
             subpaths(d).iter().any(|sub| {
@@ -247,39 +253,48 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
         })
     };
     let rank = |layer: &LayerScene, k: ObjectKind| match k {
-        ObjectKind::Label(_) | ObjectKind::Shape(_) => 0,
-        ObjectKind::Legend => 1,
+        ObjectKind::Label(_) | ObjectKind::Shape(_) | ObjectKind::Slope(_) => 0,
+        // A straight line runs across the whole frame: axes and plots under it are tried first.
+        ObjectKind::StraightLine(_) => 5,
+        ObjectKind::Legend | ObjectKind::Scale(_) => 1,
         ObjectKind::XTitle | ObjectKind::YTitle => {
-            if layer.underlay_len > 0 {
+            if layer.data_on_top {
                 3
             } else {
                 2
             }
         }
         ObjectKind::XAxis | ObjectKind::YAxis => {
-            if layer.underlay_len > 0 {
+            if layer.data_on_top {
                 4
             } else {
                 3
             }
         }
         ObjectKind::Plot(_) => {
-            if layer.underlay_len > 0 {
+            if layer.data_on_top {
                 2
             } else {
                 4
             }
         }
     };
-    for wanted in 0..=4 {
+    for wanted in 0..=5 {
         for (layer, o) in all(wanted == 0) {
-            if rank(layer, o.kind) != wanted || !contains(o.bounds, p, tol) {
+            let under_data =
+                o.kind == ObjectKind::Legend && o.list == ItemList::Overlay && o.items.start < layer.underlay_len;
+            let rank = if under_data { 5 } else { rank(layer, o.kind) };
+            if rank != wanted || !contains(o.bounds, p, tol) {
                 continue;
             }
             let hit = match o.kind {
                 // Lines can be far apart inside their box (ticks on both edges, a curve across the
                 // frame): only a click near a line, a symbol or a tick label counts.
                 ObjectKind::Shape(_) => near_shape(&list(layer, o.list)[o.items.clone()], p, tol),
+                ObjectKind::Slope(_) | ObjectKind::StraightLine(_) => {
+                    o.boxes.iter().any(|&b| contains(b, p, tol))
+                        || near_shape(&list(layer, o.list)[o.items.clone()], p, tol)
+                }
                 ObjectKind::Plot(_) | ObjectKind::XAxis | ObjectKind::YAxis => {
                     o.boxes.iter().any(|&b| contains(b, p, tol))
                         || near_items(&list(layer, o.list)[o.items.clone()], p, tol)
@@ -293,7 +308,7 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
     }
     // The topmost frame that holds the point.
     for (i, layer) in scene.layers.iter().enumerate().rev() {
-        if contains(layer.clip, p, 0.0) {
+        if layer.clip.w > 0.0 && layer.clip.h > 0.0 && contains(layer.clip, p, 0.0) {
             return Hit::Layer(i);
         }
     }

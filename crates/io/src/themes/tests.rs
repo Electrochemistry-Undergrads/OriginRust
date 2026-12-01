@@ -21,15 +21,19 @@ fn busy_ascii() -> AsciiOptions {
         long_name_line: Some(2),
         units_line: Some(3),
         comments_line: Some(1),
+        comments_to: None,
         rename_columns: false,
         short_name_line: 5,
         rename_sheet: false,
         rename_book: false,
+        sheet_name_range: (2, 5),
+        book_name_range: (1, -4),
         decimal_comma: true,
         thousands: Thousands::Apostrophe,
         param_lines: vec![6, 7],
         param_name_from_first_cell: false,
         blocks: Blocks::Sheets,
+        non_numeric: crate::ascii::NonNumeric::Stop,
         first_column_x: false,
         skip_rows: 2,
         max_rows: Some(100),
@@ -37,6 +41,7 @@ fn busy_ascii() -> AsciiOptions {
         columns: ImportSelection { first: 2, last: 9, read: 3, skip: 2 },
         dates: DateImport::AsText,
         date_order: DateOrder::Dmy,
+        sparklines: crate::ascii::AddSparklines::Yes,
     }
 }
 
@@ -449,8 +454,10 @@ fn the_file_is_pretty_text_with_a_version() {
 #[test]
 fn two_writers_do_not_lose_each_others_themes() {
     let dir = scratch("writers");
-    let writers = 6;
-    let each = 5;
+    // Every round takes the settings lock twice; 4 writers x 3 rounds still race, and stay well inside the 60 s
+    // lock wait when the machine runs two workspace test runs at once (6 x 5 timed out there, T411).
+    let writers = 4;
+    let each = 3;
     let gate = Arc::new(Barrier::new(writers));
     let handles: Vec<_> = (0..writers)
         .map(|w| {

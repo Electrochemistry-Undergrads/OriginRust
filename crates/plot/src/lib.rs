@@ -10,17 +10,30 @@
 //! [`render_pdf`], [`export_file`] and, for an interactive view,
 //! [`render_raster`] together with [`layout_geometry`].
 
+mod axis_offset;
+mod brackets;
 mod break_cut;
 mod dash;
 mod data;
 mod emf;
 mod eps;
+mod field;
+mod layout_render;
+pub use field::field_cells;
+pub use layout_render::{
+    layout_item_aspect, layout_shape_svg, layout_text_svg, render_layout_emf, render_layout_image, render_layout_item,
+    render_layout_raster, render_layout_svg,
+};
 mod fill;
 mod fonts;
 mod hexbin;
 pub mod hit;
+pub mod latex;
+mod layer_scale;
 mod layout;
 mod legend;
+pub use legend::substitute_plot_names;
+mod legend_anchor;
 mod margin;
 pub mod markup;
 mod multipage;
@@ -30,34 +43,65 @@ mod plots;
 mod polar;
 mod psd;
 mod raster;
+pub mod region;
 mod ridgeline;
 mod rug;
 pub mod scene;
 mod shapes;
 mod sheet;
+mod worksheet_font;
+pub use worksheet_font::{WorksheetFont, worksheet_font};
+mod slope;
+mod straight_line;
+pub use slope::{NOT_USABLE as SLOPE_NOT_USABLE, check_point as slope_check_point};
+mod kde2d;
+mod marginal_plot;
+mod piper_plot;
+mod qc_plot;
+pub mod smith;
+mod space3d;
+pub use space3d::space3d_scales;
+mod chord;
+mod network;
+mod sankey;
 mod stack;
+mod stock_plot;
 mod sunburst;
 mod svg;
 mod symbol_gaps;
+mod table;
 mod ternary;
 mod text;
 pub mod ticks;
 mod ticks_scales;
 mod treemap;
 pub(crate) mod trend;
+mod upset;
 mod vector;
+mod vector_plot;
 mod violin;
+mod wind_rose;
 
+#[cfg(test)]
+mod column_scatter_tests;
 #[cfg(test)]
 mod dash_tests;
 #[cfg(test)]
+mod data_range_tests;
+#[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
+mod explorer_rescale_tests;
+#[cfg(test)]
 mod export_tests;
+#[cfg(test)]
+mod field_tests;
 #[cfg(test)]
 mod fill_inclusive_tests;
 #[cfg(test)]
 mod fill_sideline_tests;
+#[cfg(test)]
+mod grouped_tests;
 #[cfg(test)]
 mod hexbin_tests;
 #[cfg(test)]
@@ -65,13 +109,29 @@ mod label_frame_tests;
 #[cfg(test)]
 mod label_whiteout_tests;
 #[cfg(test)]
+mod layer_scale_tests;
+#[cfg(test)]
+mod layer_visibility_tests;
+#[cfg(test)]
+mod layers_tests;
+#[cfg(test)]
+mod legend_option_tests;
+#[cfg(test)]
 mod legend_tests;
 #[cfg(test)]
 mod lollipop_tests;
 #[cfg(test)]
 mod margin_tests;
 #[cfg(test)]
+mod marginal_plot_tests;
+#[cfg(test)]
+mod multi_y_legend_tests;
+#[cfg(test)]
+mod multi_y_tests;
+#[cfg(test)]
 mod multipage_tests;
+#[cfg(test)]
+mod offset_axis_tests;
 #[cfg(test)]
 mod offset_multiplier_tests;
 #[cfg(test)]
@@ -81,9 +141,17 @@ mod ridgeline_tests;
 #[cfg(test)]
 mod rug_tests;
 #[cfg(test)]
+mod sampling_tests;
+#[cfg(test)]
 mod skip_tests;
 #[cfg(test)]
+mod slope_tests;
+#[cfg(test)]
 mod sort_x_tests;
+#[cfg(test)]
+mod stock_plot_tests;
+#[cfg(test)]
+mod straight_line_tests;
 #[cfg(test)]
 mod sunburst_tests;
 #[cfg(test)]
@@ -91,19 +159,47 @@ mod symbol_gap_tests;
 #[cfg(test)]
 mod symbol_line_order_tests;
 #[cfg(test)]
+mod symbol_shape_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_color_tests;
+#[cfg(test)]
+mod text_decoration_tests;
+#[cfg(test)]
+mod text_font_tests;
+#[cfg(test)]
+mod text_fraction_tests;
+#[cfg(test)]
+mod text_prime_tests;
+#[cfg(test)]
+mod text_rgb_tests;
+#[cfg(test)]
+mod text_script_pair_tests;
 #[cfg(test)]
 mod treemap_tests;
 #[cfg(test)]
 mod trend_tests;
 #[cfg(test)]
+mod user_template_tests;
+#[cfg(test)]
+mod vector_plot_tests;
+#[cfg(test)]
 mod violin_tests;
+#[cfg(test)]
+mod wind_rose_tests;
+#[cfg(test)]
+mod zoom_tests;
 
 pub use eps::EpsOutput;
-pub use fonts::{FALLBACK_FAMILIES, FixedMetrics, SystemFonts, TextMeasurer};
+pub use fonts::{FALLBACK_FAMILIES, FixedMetrics, SystemFonts, TextLineMetrics, TextMeasurer};
 pub use margin::{DEFAULT_BORDER_PT, ExportLayout, Margin, drawn_bounds};
 pub use raster::{ColorDepth, RasterOptions, TiffCompression};
-pub use sheet::{SheetPages, render_sheet_emf_pages, render_sheet_pdf, render_sheet_raster, sheet_pages};
+pub use sheet::{
+    SheetPages, render_sheet_emf_pages, render_sheet_pdf, render_sheet_raster, sheet_image_bytes, sheet_image_pdf,
+    sheet_image_png, sheet_image_raster, sheet_image_size, sheet_image_svg, sheet_page_breaks, sheet_pages,
+    sheet_selection_image_bytes,
+};
 
 use sheaf_core::graph::ScaleKind;
 use sheaf_core::{Project, WindowId};
@@ -376,8 +472,41 @@ pub struct Raster {
 /// to another one has its frame placed relative to its parent's (the same frame for the right Y
 /// axis of a double-Y graph, its own place for a panel of a stack) and, when its X scale is
 /// linked, its parent's X axis.
+/// Centres the region rectangle of each zoom layer (T112, `Layer::zoom`) of `graph` on the first point of the
+/// root layer's first plot, on the root's resolved axes, as Origin places it when it makes the graph. Graphs
+/// without zoom layers are left as they are.
+pub fn place_zoom_regions(project: &mut Project, graph: WindowId) {
+    let Some(g) = project.graph(graph) else { return };
+    let regions: Vec<usize> = g.layers.iter().filter_map(|l| l.zoom).collect();
+    if regions.is_empty() {
+        return;
+    }
+    let Ok(geoms) = layout_geometry(project, graph) else { return };
+    let pds = data::collect_graph(project, g);
+    let first = pds
+        .first()
+        .and_then(|l| l.plots.first())
+        .and_then(|pd| pd.rows().map(|r| (pd.x_at(r), pd.y_at(r))).find(|(x, y)| x.is_finite() && y.is_finite()));
+    let (Some((x, y)), Some(geom)) = (first, geoms.first()) else { return };
+    let (fx, fy) = (geom.x.to_unit(x), 1.0 - geom.y.to_unit(y));
+    if !(fx.is_finite() && fy.is_finite()) {
+        return;
+    }
+    let Some(g) = project.graph_mut(graph) else { return };
+    for k in regions {
+        if let Some(r) = g.layers[0].shapes.get_mut(k) {
+            let (w, h) = ((r.x2 - r.x1).abs(), (r.y2 - r.y1).abs());
+            r.x1 = fx - w / 2.0;
+            r.x2 = fx + w / 2.0;
+            r.y1 = fy - h / 2.0;
+            r.y2 = fy + h / 2.0;
+        }
+    }
+}
+
 pub fn layout_geometry(project: &Project, graph: WindowId) -> Result<Vec<LayerGeometry>, PlotError> {
-    let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    let styled = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?.scaled_layer_elements();
+    let g = styled.as_ref();
     let pds = data::collect_graph(project, g);
     Ok(layout::graph_geometry(project, g, &pds, SystemFonts::shared()))
 }
@@ -430,6 +559,18 @@ pub fn render_svg_with(project: &Project, graph: WindowId, measurer: &dyn TextMe
     Ok(svg::write_svg(&scene))
 }
 
+/// The raw title of an axis, including markup from column metadata when it is automatic.
+/// Uses the same plot-kind and category rules as the graph renderer.
+pub fn axis_title(project: &Project, graph: WindowId, layer: usize, vertical: bool) -> Result<String, PlotError> {
+    let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
+    let axis = if vertical { &l.y_axis } else { &l.x_axis };
+    Ok(axis.title.clone().unwrap_or_else(|| {
+        let plots = data::collect(project, l);
+        layout::first_title(project, axis, &plots.plots, vertical)
+    }))
+}
+
 /// The text of the legend of layer `layer`: its own text when it has one, otherwise the automatic
 /// text with one `\l(n) %(n)` line per plot the legend lists (see [`sheaf_core::graph::Legend::text`]).
 pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
@@ -441,11 +582,13 @@ pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<S
 /// The automatic text of the legend of layer `layer`, which "Refresh legend" goes back to.
 pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
-    if layer >= g.layers.len() {
-        return Err(PlotError::NoSuchLayer(layer));
-    }
-    let counts: Vec<usize> = g.layers.iter().map(|l| data::collect(project, l).plots.len()).collect();
-    Ok(sheaf_core::graph::Legend::automatic_text(&legend::ids(g, layer, &|j| counts[j])))
+    let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
+    let ids = g.legend_ids_by_slot(layer, |j| {
+        let member = &g.layers[j];
+        let data = data::collect(project, member);
+        legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
+    });
+    Ok(l.legend.default_text(layer, &ids))
 }
 
 /// The scene of a graph, with the pickable objects that [`hit::hit_test`] looks at, measured
@@ -454,10 +597,107 @@ pub fn graph_scene(project: &Project, graph: WindowId) -> Result<scene::Scene, P
     layout::build_scene(project, graph, SystemFonts::shared())
 }
 
+/// Scene for a graph window, with master annotations controlled by its View switch.
+pub fn graph_screen_scene(project: &Project, graph: WindowId) -> Result<scene::Scene, PlotError> {
+    let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    let master = if g.page.style.master_items_on_screen { project.master_graph_for(g) } else { None };
+    Ok(layout::build_scene_with_master(project, g, master, SystemFonts::shared()))
+}
+
+#[cfg(test)]
+#[test]
+fn master_annotations_stay_behind_the_graph_and_follow_the_screen_switch() {
+    use sheaf_core::graph::{Font, TextLabel};
+    use sheaf_core::template::Template;
+
+    let mut project = Project::new();
+    let target = project.add_graph(Template::Line);
+    let master = project.add_graph(Template::Line);
+    project.rename_window(master, "Master").unwrap();
+    let source = &mut project.graph_mut(master).unwrap().layers[0];
+    source.x_axis.title = Some("Master axis title".into());
+    source.labels.push(TextLabel::new("Shared label", 0.3, 0.4, Font::new("Arial", 12.0)));
+    let hidden = graph_screen_scene(&project, target).unwrap();
+    let output = graph_scene(&project, target).unwrap();
+    assert!(!svg::write_svg(&hidden).contains("Shared label"));
+    let svg = svg::write_svg(&output);
+    assert!(svg.find("Shared label").unwrap() < svg.find("class=\"plots\"").unwrap());
+    assert!(!svg.contains("Master axis title"));
+    assert_eq!(output.layers[0].objects, hidden.layers[0].objects);
+
+    project.graph_mut(target).unwrap().page.style.master_items_on_screen = true;
+    assert_eq!(graph_screen_scene(&project, target).unwrap(), output);
+    project.graph_mut(target).unwrap().page.height_pt *= 2.0;
+    let stretched = graph_screen_scene(&project, target).unwrap();
+    assert_eq!(stretched.layers[0].grid, output.layers[0].grid);
+    assert_eq!(stretched, graph_scene(&project, target).unwrap());
+}
+
+/// The box Origin's Fit Page to Layers fits the page to (graphing spec 15.7d), as `(x, y, width,
+/// height)` in page points: the frames of the layers and the boxes of the page's objects (legends,
+/// text labels, drawn shapes and slope annotations), but not the tick labels or axis titles, as
+/// measured in Origin 2016. `None` when the graph has no layer.
+pub fn fit_content_bounds(project: &Project, graph: WindowId) -> Result<Option<(f64, f64, f64, f64)>, PlotError> {
+    use scene::ObjectKind;
+    let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
+    let scene = graph_scene(project, graph)?;
+    let (pw, ph) = (g.page.width_pt, g.page.height_pt);
+    let mut boxes: Vec<(f64, f64, f64, f64)> = (0..g.layers.len())
+        .map(|i| {
+            let f = g.page_frame(i);
+            (f.left * pw, f.top * ph, (f.left + f.width) * pw, (f.top + f.height) * ph)
+        })
+        .collect();
+    for layer in &scene.layers {
+        for o in &layer.objects {
+            if matches!(
+                o.kind,
+                ObjectKind::Legend
+                    | ObjectKind::Label(_)
+                    | ObjectKind::Shape(_)
+                    | ObjectKind::Slope(_)
+                    | ObjectKind::StraightLine(_)
+                    | ObjectKind::Scale(_)
+            ) && o.bounds.w.is_finite()
+                && o.bounds.h.is_finite()
+            {
+                boxes.push((o.bounds.x, o.bounds.y, o.bounds.x + o.bounds.w, o.bounds.y + o.bounds.h));
+            }
+        }
+    }
+    let Some(first) = boxes.first().copied() else { return Ok(None) };
+    let (x0, y0, x1, y1) = boxes.iter().fold(first, |a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)));
+    Ok(Some((x0, y0, x1 - x0, y1 - y0)))
+}
+
 /// Renders a scene from [`graph_scene`] to pixels at `pixels_per_point` (1 = 72 dpi). The
 /// picture is the same as [`render_raster`] of the graph the scene was made from.
 pub fn render_scene_raster(scene: &scene::Scene, pixels_per_point: f64) -> Result<Raster, PlotError> {
     raster::rasterise(&svg::write_svg(scene), pixels_per_point, SystemFonts::shared())
+}
+
+/// Renders a region of a scene, including objects outside the graph page.
+/// The region uses page points; drawing and fonts follow the normal scene renderer.
+pub fn render_scene_raster_region(
+    scene: &scene::Scene,
+    region: Rect,
+    pixels_per_point: f64,
+) -> Result<Raster, PlotError> {
+    if ![region.x, region.y, region.w, region.h, pixels_per_point].iter().all(|v| v.is_finite())
+        || region.w <= 0.0
+        || region.h <= 0.0
+        || pixels_per_point <= 0.0
+    {
+        return Err(PlotError::Size("the scene region must be finite with positive size and pixel scale".into()));
+    }
+    raster::rasterise(&svg::write_svg_view(scene, region, 1.0), pixels_per_point, SystemFonts::shared())
+}
+
+/// [`render_scene_raster`] for Draft View: the same drawing with unsmoothed (crisp, not
+/// anti-aliased) edges and text, as Origin's Draft View shows plain text (graphing spec 22.2).
+pub fn render_scene_raster_draft(scene: &scene::Scene, pixels_per_point: f64) -> Result<Raster, PlotError> {
+    let svg = svg::write_svg(scene).replacen("<svg ", "<svg text-rendering=\"optimizeSpeed\" ", 1);
+    raster::rasterise(&svg, pixels_per_point, SystemFonts::shared())
 }
 
 /// Renders a graph to pixels at `pixels_per_point` (1 = 72 dpi), for showing on screen.

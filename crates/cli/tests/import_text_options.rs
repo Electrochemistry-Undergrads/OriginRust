@@ -158,3 +158,59 @@ fn the_data_import_options_change_names_and_labels() {
     assert_eq!(book.long_name, "");
     assert_eq!(book.sheets[0].columns[1].units, "");
 }
+
+#[test]
+fn sparklines_yes_marks_the_columns_and_shows_the_row() {
+    let dir = scratch("sparklines");
+    let text = "t,i\n1,2\n2,3\n3,4\n";
+    let (ok, err, p) = import(&dir, "s.csv", text, &["--sparklines", "yes"]);
+    assert!(ok, "{err}");
+    let sheet = &p.workbooks().next().unwrap().sheets[0];
+    assert!(sheet.view.sparklines);
+    assert!(sheet.columns.iter().all(|c| c.sparkline));
+    let (ok, err, p) = import(&dir, "s.csv", text, &[]);
+    assert!(ok, "{err}");
+    assert!(!p.workbooks().next().unwrap().sheets[0].view.sparklines, "no sparklines by default");
+}
+
+/// T299: Comments From .. To, joined with line breaks as Origin 2016's impasc.
+#[test]
+fn comment_lines_from_to_are_joined() {
+    let dir = scratch("comments-to");
+    let text = "E	I
+V	A
+first	c1
+second	c2
+1	2
+2	3
+3	4
+";
+    let (ok, err, p) = import(&dir, "cv.txt", text, &[]);
+    assert!(ok, "{err}");
+    assert_eq!(
+        p.workbooks().next().unwrap().sheets[0].columns[0].comments,
+        "first
+second",
+        "detected 3 to 4"
+    );
+    let (ok, err, p) = import(&dir, "cv.txt", text, &["--comments-line", "3", "--comments-to", "3"]);
+    assert!(ok, "{err}");
+    assert_eq!(p.workbooks().next().unwrap().sheets[0].columns[1].comments, "c1");
+}
+
+/// `--non-numeric` (Origin 2016's NonNum, T312): a text cell in a numeric column.
+#[test]
+fn non_numeric_choices_cut_at_the_text_row() {
+    let dir = scratch("non-numeric");
+    let text = "x\ty\n1\t10\n2\t20\n3\toops\n4\t40\n5\t50\n";
+    let (ok, err, p) = import(&dir, "data1.txt", text, &["--non-numeric", "stop"]);
+    assert!(ok, "{err}");
+    assert_eq!(p.workbooks().next().unwrap().sheets[0].columns[1].numeric().unwrap(), [10.0, 20.0]);
+    let (ok, err, p) = import(&dir, "data1.txt", text, &["--non-numeric", "new-sheet"]);
+    assert!(ok, "{err}");
+    let names: Vec<String> = p.workbooks().next().unwrap().sheets.iter().map(|s| s.name.clone()).collect();
+    assert_eq!(names, ["data1", "data1_"]);
+    let (ok, err, p) = import(&dir, "data1.txt", text, &["--non-numeric", "new-columns"]);
+    assert!(ok, "{err}");
+    assert_eq!(p.workbooks().next().unwrap().sheets[0].columns.len(), 4);
+}

@@ -24,6 +24,13 @@ fn strs(d: &str) -> Value {
     json!({"type": "array", "items": {"type": "string"}, "description": d})
 }
 
+fn number_list(len: usize, description: &str) -> Value {
+    json!({
+        "type": "array", "items": {"type": "number"},
+        "minItems": len, "maxItems": len, "description": description,
+    })
+}
+
 fn en(values: &[&str], d: &str) -> Value {
     json!({"type": "string", "enum": values, "description": d})
 }
@@ -79,7 +86,7 @@ fn style_schema() -> Value {
             ("colors", strs("Plot colors in legend order: names or #RRGGBB.")),
             ("labels", strs("Legend text of the plots, in legend order.")),
             ("no_legend", t("boolean", "Hide the legend.")),
-            ("stack", t("string", "none, auto, auto:GAP or step:STEP.")),
+            ("stack", t("string", "none, cumulative, auto, auto:GAP or step:STEP.")),
             ("offsets", json!({"type": "array", "items": {"type": "number"}, "description": "Y offset of each plot."})),
             ("waterfall", json!({"type": "array", "items": {"type": "number"}, "description": "Waterfall offsets."})),
             ("no_y_tick_labels", t("boolean", "Hide the Y tick labels.")),
@@ -105,6 +112,19 @@ fn style_schema() -> Value {
             ),
             ("treemap_depth", n("Treemaps: the number of levels shown, 1 or more (default: all).")),
             ("treemap_gap", n("Treemaps: gap between rectangles in pt, 0 to 20 (default 1.5).")),
+            ("interval_error", t("string", "Interval plots: error bar on each column's mean, ci (default), sd or se.")),
+            (
+                "interval_level",
+                n("Interval plots: confidence level in percent for ci, above 0 and below 100 (default 95)."),
+            ),
+            ("matrix_display", t("string", "Scatter matrices: square (default), upper or lower cells.")),
+            ("matrix_diagonal", t("string", "Scatter matrices: the diagonal cells show none (default) or histogram.")),
+            ("matrix_gap", n("Scatter matrices: gap between cells in percent of the page, 0 to 10 (default 0).")),
+            (
+                "matrix_names",
+                t("boolean", "Scatter matrices: write the column names in the diagonal cells (default true)."),
+            ),
+            ("group_error", t("string", "Grouped columns: error bars on the group means, none (default), sd or se.")),
             (
                 "sunburst_start",
                 n(
@@ -128,6 +148,11 @@ fn style_schema() -> Value {
                            ("x1", n("First corner X.")), ("y1", n("First corner Y.")),
                            ("x2", n("Second corner X.")), ("y2", n("Second corner Y.")),
                        ], &["kind", "x1", "y1", "x2", "y2"])}),
+            ),
+            (
+                "slope",
+                json!({"type": "array", "description": "Slope annotations on the first plot of the first layer: two worksheet row numbers counted from 1 (a string \"A,B\" or an object). The label reads slope = <value> in the axes' own units (per decade on a log10 axis).",
+                       "items": {"anyOf": [{"type": "string"}, obj(vec![("row_a", n("First row, from 1.")), ("row_b", n("Second row, from 1."))], &["row_a", "row_b"])]}}),
             ),
         ],
         &[],
@@ -337,7 +362,7 @@ pub fn defs() -> Vec<Def> {
                     (
                         "template",
                         s(
-                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), ... (the names of sheaf plot --template). Default: what the data suggests.",
+                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), ... (the names of sheaf plot --template). Default: what the data suggests.",
                         ),
                     ),
                     ("book", s(BOOK)),
@@ -348,7 +373,7 @@ pub fn defs() -> Vec<Def> {
                     (
                         "group",
                         s(
-                            "Parallel plots: the group column of parallel-index (default: the first text column), or the numeric colour column of parallel (default: the last y column; none = one colour); for treemap and sunburst the category columns, comma-separated, first = top level or innermost ring (default: the text columns of the sheet).",
+                            "Parallel plots: the group column of parallel-index (default: the first text column), or the numeric colour column of parallel (default: the last y column; none = one colour); for treemap and sunburst the category columns, comma-separated, first = top level or innermost ring (default: the text columns of the sheet); for grouped-columns and grouped-box one or two group columns (required), the first on the X axis.",
                         ),
                     ),
                     ("panels", panels),
@@ -377,6 +402,61 @@ pub fn defs() -> Vec<Def> {
                 &[],
             ),
             example: json!({"template": "line", "y": ["B"], "style": {"x_title": "E / V", "y_title": "I / A"}}),
+        },
+        Def {
+            name: "merge_graphs",
+            description: "Arrange existing graphs into one new graph. Source graphs are kept by default. Returns the new graph name for export_graph.",
+            read_only: false,
+            mutates: true,
+            headless_only: false,
+            schema: obj(
+                vec![
+                    ("graphs", strs("At least two distinct graph names, in grid order. Use graphs or all_graphs.")),
+                    ("all_graphs", b("Use every graph in project order. Default: false.")),
+                    ("rows", t("integer", "Number of rows. Default: automatic.")),
+                    ("cols", t("integer", "Number of columns. Default: automatic.")),
+                    (
+                        "gap",
+                        number_list(2, "Horizontal and vertical gaps as percentages of the page. Default: [5, 5]."),
+                    ),
+                    ("margins", number_list(4, "Left, right, top and bottom margins as percentages of the page.")),
+                    ("page_size", number_list(2, "Width and height in inches. Default: [11.41, 7.973].")),
+                    ("portrait", b("Turn the longer side of the page upright. Default: false.")),
+                    ("keep_aspect", b("Keep each source panel's aspect ratio. Default: false.")),
+                    (
+                        "group_sources",
+                        b(
+                            "Use one cell per source graph. If false, each independent layer and its linked layers get a cell. Default: true.",
+                        ),
+                    ),
+                    ("rearrange", b("Arrange panels on the grid. If false, keep the original frames. Default: true.")),
+                    ("add_extra_layers", b("Fill vacant grid cells with independent blank layers. Default: false.")),
+                    (
+                        "link",
+                        b(
+                            "Link later panels to the first in position when their existing layer links allow it. Default: false.",
+                        ),
+                    ),
+                    (
+                        "share_x",
+                        b("Also link the X scales to the first layer where possible. Implies link. Default: false."),
+                    ),
+                    ("hide_inner", b("Hide labels, titles and ticks at touching inner edges. Default: false.")),
+                    (
+                        "text_scale",
+                        json!({
+                            "anyOf": [{"enum": ["auto", "keep"]}, {"type": "number", "minimum": 0.05, "maximum": 20}],
+                            "description": "Text size: auto, keep, or a numeric multiplier. Default: auto."
+                        }),
+                    ),
+                    (
+                        "remove_sources",
+                        b("Remove the source graph windows only after a successful merge. Default: false."),
+                    ),
+                ],
+                &[],
+            ),
+            example: json!({"graphs": ["Graph1", "Graph2"], "cols": 1, "gap": [5, 0], "share_x": true, "hide_inner": true}),
         },
         Def {
             name: "export_graph",
@@ -550,6 +630,14 @@ pub fn defs() -> Vec<Def> {
                     ("max_iterations", t("integer", "Iteration limit (default 400).")),
                     ("tolerance", n("Convergence tolerance (default 1e-9).")),
                     ("scale_errors", b("Scale parameter errors with the reduced chi-square (default true).")),
+                    (
+                        "covariance_matrix",
+                        b("Add the parameters' covariance matrix to the parameter sheet (default false)."),
+                    ),
+                    (
+                        "correlation_matrix",
+                        b("Add the parameters' correlation matrix to the parameter sheet (default false)."),
+                    ),
                     ("compare_with", s("Compare model with this model (F-test, AIC, BIC).")),
                     ("rank", strs("Rank these built-in functions on the data.")),
                     ("global", obj(vec![("share", strs("Parameters shared by all columns."))], &[])),
@@ -615,6 +703,59 @@ pub fn defs() -> Vec<Def> {
                 &[],
             ),
             example: json!({"function": "Gauss", "params": {"xc": 5, "w": 2, "A": 4}, "from": 0, "to": 10, "points": 101, "plot": true}),
+        },
+        Def {
+            name: "simulate_surface",
+            description: "Simulate Surface: XYZ data of one of Origin's 22 surface functions (Chebyshev2D, Cosine, DoseResp2D, Exponential2D, Extreme2D, ExtremeCum, Fourier2D, Gauss2D, Gaussian2D, GaussCum, LogisticCum, LogNormal2D, Lorentz2D, Parabola2D, Plane, Poly2D, Polynomial2D, Power2D, Rational2D, RationalTaylor, Voigt2D, Voigt2DMod) on a grid, X changing fastest, as X, Y and Z columns of a new sheet (SimulateSurface1, ...). Parameters, ranges (default 20 points each) and noise not given are the values of Origin's window for the function (Gauss2D: -1 to 1, noise 10 %). Noise is a percentage of the mean of Z from a seeded generator.",
+            read_only: false,
+            mutates: true,
+            headless_only: false,
+            schema: obj(
+                vec![
+                    ("function", s("Surface function name, case does not matter. Default Gauss2D.")),
+                    (
+                        "params",
+                        json!({"type": "object", "additionalProperties": {"type": "number"},
+                            "description": "Parameter values by name, for example {\"xc\": 0.5, \"w1\": 0.2}."}),
+                    ),
+                    ("x_min", t("number", "X minimum (default: the function's range in Origin's window).")),
+                    ("x_max", t("number", "X maximum.")),
+                    ("x_points", t("integer", "Number of X points, at least 2 (default 20).")),
+                    ("y_min", t("number", "Y minimum (default: the function's range).")),
+                    ("y_max", t("number", "Y maximum.")),
+                    ("y_points", t("integer", "Number of Y points, at least 2 (default 20).")),
+                    (
+                        "noise",
+                        t(
+                            "number",
+                            "Noise level in percent of the mean of Z (default: the function's, 10 for Gauss2D, Gaussian2D, Voigt2D and Voigt2DMod, else 0).",
+                        ),
+                    ),
+                    ("seed", t("integer", "Seed of the noise (default 1).")),
+                    ("book", s(BOOK)),
+                    ("values", b("Put the X, Y and Z values in the reply (default true up to 1000 points).")),
+                ],
+                &[],
+            ),
+            example: json!({"function": "Gauss2D", "params": {"xc": 0.2}, "x_points": 10, "y_points": 10, "noise": 0}),
+        },
+        Def {
+            name: "batch_process",
+            description: "Batch Processing (File > Batch Processing..., sheaf batch): one new workbook per data file from a saved workbook or analysis template (.sheafbooktemplate); the file's columns fill the template's data columns and the template's analysis runs and formulas run again on them. With summary, a new Batch Summary book stacks the rows of that template sheet of every book, led by a column of file names (identifier); delete_books then removes the books made. A file that cannot be read is listed in errors; the others are processed.",
+            read_only: false,
+            mutates: true,
+            headless_only: false,
+            schema: obj(
+                vec![
+                    ("files", strs("Data files, folders or wildcards (in the file name); one workbook each.")),
+                    ("template", s("The workbook or analysis template file (.sheafbooktemplate).")),
+                    ("summary", s("The template sheet whose rows from every book are stacked in a new summary book.")),
+                    ("identifier", s("Name of the summary's first column, the file names. Default Dataset.")),
+                    ("delete_books", b("Delete the books made once the summary holds their rows (needs summary).")),
+                ],
+                &["files", "template"],
+            ),
+            example: json!({"files": ["runs/*.csv"], "template": "templates/Assay.sheafbooktemplate", "summary": "Data"}),
         },
     ]
 }

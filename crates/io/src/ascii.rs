@@ -112,6 +112,83 @@ pub enum Blocks {
     Sheets,
 }
 
+/// What a text cell in a numeric column does (Origin's impASC `options.Miscellaneous.NonNum`, T312,
+/// measured in Origin 2016). A column is numeric when its first non-empty data cell is a number or a
+/// date; a "bad" row is a data row with a text cell (not a missing marker) in a numeric column.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum NonNumeric {
+    /// Read the cell as text (Origin's default 1): the column becomes Text & Numeric.
+    #[default]
+    ReadAsText,
+    /// Stop at the first bad row: the rows above it are imported (Origin's 0 "terminate", and 5).
+    Stop,
+    /// The rows after each bad row go to a new sheet, named after the first with `_` added
+    /// (`data1`, `data1_`, ...); the bad row is left out (Origin's 2).
+    NewSheet,
+    /// The rows after each bad row continue in new columns to the right, from row 1; the bad row is
+    /// left out (Origin's 3).
+    NewColumns,
+}
+
+/// Import Options > Add Sparklines of Origin's impASC window (T231): whether the imported columns get
+/// sparklines and the sheet shows its Sparklines row (workbook-model T175).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum AddSparklines {
+    /// No sparklines (Sheaf's default: the `.opj` writer does not keep sparklines yet, so a default
+    /// import would otherwise always need a companion file).
+    #[default]
+    No,
+    /// Every imported column.
+    Yes,
+    /// Every imported column when the sheet has fewer than 50 columns (Origin's default).
+    Auto,
+}
+
+impl NonNumeric {
+    /// Every choice, in the order of the window's list.
+    pub const ALL: [NonNumeric; 4] =
+        [NonNumeric::ReadAsText, NonNumeric::Stop, NonNumeric::NewSheet, NonNumeric::NewColumns];
+
+    /// The text of the window's list.
+    pub fn label(self) -> &'static str {
+        match self {
+            NonNumeric::ReadAsText => "Read as text",
+            NonNumeric::Stop => "Stop the import",
+            NonNumeric::NewSheet => "Rows after it in a new sheet",
+            NonNumeric::NewColumns => "Rows after it in new columns",
+        }
+    }
+}
+
+impl AddSparklines {
+    /// The texts of Origin's list.
+    pub fn label(self) -> &'static str {
+        match self {
+            AddSparklines::No => "No",
+            AddSparklines::Yes => "Yes",
+            AddSparklines::Auto => "Yes(if less than 50 columns)",
+        }
+    }
+
+    /// Marks every column of each sheet for a sparkline and turns its Sparklines row on, as the
+    /// setting says (a sheet of 50 or more columns gets none with `Auto`).
+    pub fn apply(self, book: &mut sheaf_core::Workbook) {
+        for sheet in &mut book.sheets {
+            let on = match self {
+                AddSparklines::No => false,
+                AddSparklines::Yes => true,
+                AddSparklines::Auto => sheet.columns.len() < 50,
+            };
+            if on && !sheet.columns.is_empty() {
+                for c in &mut sheet.columns {
+                    c.sparkline = true;
+                }
+                sheet.view.sparklines = true;
+            }
+        }
+    }
+}
+
 /// A 1-based input range, optionally taking `read` entries and skipping `skip`, repeatedly.
 /// A last position of zero means through the end. The pattern starts at `first`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -156,6 +233,11 @@ pub struct AsciiOptions {
     pub units_line: Option<usize>,
     /// 1-based line number holding the comments.
     pub comments_line: Option<usize>,
+    /// Last 1-based line of the comments (Origin's Comments From .. To, T299): the lines from
+    /// `comments_line` to this one are joined with line breaks into each column's comment. `None`
+    /// takes the end of the detected label block when the comments line is detected, else the
+    /// comments line alone.
+    pub comments_to: Option<usize>,
     /// Header lines fill the long name, units and comments of the columns (Origin's "rename
     /// columns" in Data Import Options). When false the columns keep empty labels; the header
     /// lines are still skipped.
@@ -166,8 +248,15 @@ pub struct AsciiOptions {
     pub short_name_line: usize,
     /// Name the sheet after the file (without its extension). When false it is `Sheet1`.
     pub rename_sheet: bool,
-    /// Give the book the file name as long name. When false the long name is empty.
+    /// Give the book the file name (with its extension, as Origin) as long name. When false the long
+    /// name is empty.
     pub rename_book: bool,
+    /// The part of the file name (without extension) the sheet is named after: 1-based character
+    /// positions `(from, to)`, both included, negative counting from the end, `to` 0 meaning the end
+    /// (Origin's Trim Filename From/To, [`trim_file_name`]). `(1, 0)` keeps the whole name.
+    pub sheet_name_range: (i32, i32),
+    /// The same for the book long name, taken from the file name with its extension.
+    pub book_name_range: (i32, i32),
     /// Numbers use `,` as decimal separator; `,` then cannot be the delimiter.
     pub decimal_comma: bool,
     /// The digit-grouping character. It is removed from numbers (`1,234.5` is 1234.5); dot and
@@ -182,6 +271,8 @@ pub struct AsciiOptions {
     pub param_name_from_first_cell: bool,
     /// What to do with a file that holds several blocks of data separated by blank lines.
     pub blocks: Blocks,
+    /// A text cell in a numeric column (T312).
+    pub non_numeric: NonNumeric,
     /// The first column is X and the others Y (otherwise all are Y).
     pub first_column_x: bool,
     /// Data rows to skip at the start.
@@ -197,6 +288,8 @@ pub struct AsciiOptions {
     /// Which order `11/12/2026` is read in when the file does not settle it
     /// (a day above 12 anywhere in the column does settle it).
     pub date_order: DateOrder,
+    /// Import Options > Add Sparklines (T231).
+    pub sparklines: AddSparklines,
 }
 
 impl Default for AsciiOptions {
@@ -207,15 +300,19 @@ impl Default for AsciiOptions {
             long_name_line: None,
             units_line: None,
             comments_line: None,
+            comments_to: None,
             rename_columns: true,
             short_name_line: 0,
             rename_sheet: true,
             rename_book: true,
+            sheet_name_range: (1, 0),
+            book_name_range: (1, 0),
             decimal_comma: false,
             thousands: Thousands::Auto,
             param_lines: Vec::new(),
             param_name_from_first_cell: true,
             blocks: Blocks::One,
+            non_numeric: NonNumeric::ReadAsText,
             first_column_x: true,
             skip_rows: 0,
             max_rows: None,
@@ -223,6 +320,7 @@ impl Default for AsciiOptions {
             columns: ImportSelection::default(),
             dates: DateImport::Detect,
             date_order: DateOrder::Mdy,
+            sparklines: AddSparklines::No,
         }
     }
 }
@@ -251,6 +349,8 @@ pub struct Detected {
     pub long_name_line: usize,
     pub units_line: usize,
     pub comments_line: usize,
+    /// Last line of the comments (equal to `comments_line` for a single line; 0 with none).
+    pub comments_to: usize,
     /// Number of columns the sheet will have.
     pub columns: usize,
     /// Numbers are read with a decimal comma (chosen, or implied by the thousands separator).
@@ -793,14 +893,18 @@ fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usi
 }
 
 /// Detects the long-name, units and comments lines (1-based, 0 = none).
-fn detect_labels(rows: &[(usize, Vec<String>)], header_lines: usize, ncols: usize) -> (usize, usize, usize) {
+/// The label lines of the header: the run of up to 15 consecutive lines just above the data with one
+/// cell per column (Origin's sub-header block; its defaults read the long names from its first line,
+/// the units from the second and the comments from the third to the fifteenth, T299). Returns the
+/// long name, units, first and last comments line (1-based; 0 for none).
+fn detect_labels(rows: &[(usize, Vec<String>)], header_lines: usize, ncols: usize) -> (usize, usize, usize, usize) {
     let header: Vec<&(usize, Vec<String>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
     let Some(last) = header.iter().rposition(|(_, f)| f.len() == ncols) else {
-        return (0, 0, 0);
+        return (0, 0, 0, 0);
     };
     let mut block = vec![header[last].0];
     let mut k = last;
-    while block.len() < 3 && k > 0 {
+    while block.len() < 15 && k > 0 {
         let (prev_line, prev_fields) = header[k - 1];
         if prev_fields.len() == ncols && prev_line + 1 == header[k].0 {
             block.push(*prev_line);
@@ -811,7 +915,7 @@ fn detect_labels(rows: &[(usize, Vec<String>)], header_lines: usize, ncols: usiz
     }
     block.reverse();
     let line = |i: usize| block.get(i).map_or(0, |l| l + 1);
-    (line(0), line(1), line(2))
+    (line(0), line(1), line(2), if block.len() > 2 { line(block.len() - 1) } else { 0 })
 }
 
 impl Analysis {
@@ -833,6 +937,7 @@ impl Analysis {
                 long_name_line: layout.long_name_line,
                 units_line: layout.units_line,
                 comments_line: layout.comments_line,
+                comments_to: layout.comments_to,
                 columns: source_columns.len(),
                 decimal_comma: false,
                 thousands: Thousands::Off,
@@ -854,6 +959,7 @@ pub(crate) struct Layout {
     pub(crate) long_name_line: usize,
     pub(crate) units_line: usize,
     pub(crate) comments_line: usize,
+    pub(crate) comments_to: usize,
 }
 
 /// Finds the data start (unless `opts.header_lines` says) and the label lines (unless the options
@@ -867,13 +973,21 @@ pub(crate) fn find_layout(all: &[(usize, Vec<String>)], ns: NumStyle, opts: &Asc
         },
     };
     let columns = start.map_or(0, |s| all[s].1.len());
-    let (dl, du, dc) = detect_labels(all, header_lines, columns);
+    let (dl, du, dc, dc_to) = detect_labels(all, header_lines, columns);
+    let comments_line = opts.comments_line.unwrap_or(dc);
+    let comments_to = match (opts.comments_to, opts.comments_line) {
+        _ if comments_line == 0 => 0,
+        (Some(to), _) => to.max(comments_line),
+        (None, None) => dc_to.max(comments_line),
+        (None, Some(_)) => comments_line,
+    };
     Layout {
         header_lines,
         start,
         long_name_line: opts.long_name_line.unwrap_or(dl),
         units_line: opts.units_line.unwrap_or(du),
-        comments_line: opts.comments_line.unwrap_or(dc),
+        comments_line,
+        comments_to,
     }
 }
 
@@ -939,6 +1053,7 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
             long_name_line: layout.long_name_line,
             units_line: layout.units_line,
             comments_line: layout.comments_line,
+            comments_to: layout.comments_to,
             columns,
             decimal_comma,
             thousands,
@@ -965,10 +1080,44 @@ pub fn preview(text: &str, opts: &AsciiOptions, max_rows: usize) -> Vec<Vec<Stri
 
 // ----- parsing -------------------------------------------------------------------
 
+/// The part `range = (from, to)` of a file name, by Origin's Trim Filename rule (measured in Origin
+/// 2016, import-ascii.md "File name trimming"): 1-based character positions, both included; a negative
+/// number counts from the end (`len + n`); a `from` of 0 or before the start is the first character;
+/// a `to` of 0, past the end or before `from` is the last character. Empty for a `from` past the end.
+pub fn trim_file_name(name: &str, range: (i32, i32)) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let len = chars.len() as i64;
+    let pos = |n: i32| -> i64 { if n < 0 { len + i64::from(n) } else { i64::from(n) } };
+    let from = pos(range.0).max(1);
+    let mut to = if range.1 == 0 { len } else { pos(range.1) };
+    if to > len || to < from {
+        to = len;
+    }
+    if from > len {
+        return String::new();
+    }
+    chars[(from - 1) as usize..to as usize].iter().collect()
+}
+
+/// [`parse_ascii`] for a file named `file_name` (with its extension): the sheet is named after the
+/// name without extension and the book long name is the name with it, as Origin names them, each cut
+/// by its range of the options.
+pub fn parse_ascii_named(text: &str, file_name: &str, opts: &AsciiOptions) -> Result<AsciiImport, IoError> {
+    let stem = std::path::Path::new(file_name)
+        .file_stem()
+        .map_or_else(|| file_name.to_string(), |s| s.to_string_lossy().into_owned());
+    let mut r = parse_ascii(text, &stem, opts)?;
+    if opts.rename_book {
+        r.workbook.long_name = trim_file_name(file_name, opts.book_name_range);
+    }
+    Ok(r)
+}
+
 /// Reads delimited text into a workbook with one sheet.
 ///
 /// Rows that consist only of empty fields are skipped. Quoted fields may span
 /// lines; line numbers in the options then count records, not physical lines.
+/// `file_stem` is the name without extension; [`parse_ascii_named`] takes the whole file name.
 pub fn parse_ascii(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<AsciiImport, IoError> {
     for (name, selection) in [("row", &opts.rows), ("column", &opts.columns)] {
         if !selection.valid() {
@@ -1004,10 +1153,110 @@ pub fn parse_ascii(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<A
         }
         _ => {}
     }
-    if opts.blocks == Blocks::Sheets {
-        return parse_blocks(text, file_stem, opts);
+    let mut r = if opts.non_numeric != NonNumeric::ReadAsText
+        && let Some(r) = parse_non_numeric(text, file_stem, opts)
+    {
+        r
+    } else if opts.blocks == Blocks::Sheets {
+        parse_blocks(text, file_stem, opts)
+    } else {
+        parse_block(text, file_stem, opts)
+    }?;
+    opts.sparklines.apply(&mut r.workbook);
+    Ok(r)
+}
+
+/// [`NonNumeric`] other than reading as text: the text cut at the bad rows into the part above the first
+/// one and the parts between them, each read on its own and put together as Origin 2016 does. `None`
+/// when there is no bad row (the file is read as usual).
+fn parse_non_numeric(text: &str, file_stem: &str, opts: &AsciiOptions) -> Option<Result<AsciiImport, IoError>> {
+    let a = analyze(text, opts);
+    let ncols = a.rows.iter().map(Vec::len).max().unwrap_or(0);
+    let numeric: Vec<bool> = (0..ncols)
+        .map(|j| {
+            a.rows
+                .iter()
+                .filter_map(|r| r.get(j))
+                .map(|c| classify(c, a.ns))
+                .find(|c| !matches!(c, Cell::Empty | Cell::Marker))
+                .is_some_and(|c| matches!(c, Cell::Number | Cell::Date))
+        })
+        .collect();
+    let bad: Vec<usize> = a
+        .rows
+        .iter()
+        .zip(&a.row_lines)
+        .filter(|(r, _)| {
+            r.iter().enumerate().any(|(j, c)| numeric.get(j) == Some(&true) && classify(c, a.ns) == Cell::Text)
+        })
+        .map(|(_, line)| *line)
+        .collect();
+    let first = *bad.first()?;
+    let lines: Vec<&str> = split_records(text, &opts.delimiter);
+    let head = lines[..first.min(lines.len())].join("\n");
+    // The parts after each bad row, without a header.
+    let mut parts: Vec<String> = Vec::new();
+    for (k, &b) in bad.iter().enumerate() {
+        let end = bad.get(k + 1).copied().unwrap_or(lines.len()).min(lines.len());
+        let part: Vec<&str> = lines[(b + 1).min(end)..end].iter().copied().filter(|l| !l.trim().is_empty()).collect();
+        if !part.is_empty() {
+            parts.push(part.join("\n"));
+        }
     }
-    parse_block(text, file_stem, opts)
+    let mut fixed = opts.clone();
+    fixed.delimiter = a.detected.delimiter.clone();
+    fixed.non_numeric = NonNumeric::ReadAsText;
+    let head_opts = AsciiOptions { header_lines: Some(a.detected.header_lines), ..fixed.clone() };
+    let tail_opts = AsciiOptions {
+        header_lines: Some(0),
+        long_name_line: Some(0),
+        units_line: Some(0),
+        comments_line: Some(0),
+        short_name_line: 0,
+        param_lines: Vec::new(),
+        skip_rows: 0,
+        ..fixed
+    };
+    Some((|| {
+        let mut result = parse_block(&head, file_stem, &head_opts)?;
+        let mut warnings = vec![format!(
+            "{} row{} with text in a numeric column {} the import ({})",
+            bad.len(),
+            if bad.len() == 1 { "" } else { "s" },
+            if bad.len() == 1 { "was cut out of" } else { "were cut out of" },
+            match opts.non_numeric {
+                NonNumeric::Stop => "the import stopped at the first",
+                NonNumeric::NewSheet => "the rows after each went to a new sheet",
+                _ => "the rows after each went to new columns",
+            }
+        )];
+        if opts.non_numeric == NonNumeric::Stop {
+            result.warnings.append(&mut warnings);
+            return Ok(result);
+        }
+        let base = result.workbook.sheets[0].name.clone();
+        for (k, part) in parts.iter().enumerate() {
+            let mut p = parse_block(part, file_stem, &tail_opts)?;
+            let mut sheet = p.workbook.sheets.remove(0);
+            match opts.non_numeric {
+                NonNumeric::NewSheet => {
+                    sheet.name = format!("{base}{}", "_".repeat(k + 1));
+                    result.workbook.sheets.push(sheet);
+                }
+                _ => {
+                    let target = &mut result.workbook.sheets[0];
+                    let next_id = target.columns.iter().map(|c| c.id.0).max().unwrap_or(0) + 1;
+                    for (i, mut col) in sheet.columns.into_iter().enumerate() {
+                        col.id = ColumnId(next_id + i as u64);
+                        col.short_name = default_short_name(target.columns.len());
+                        target.columns.push(col);
+                    }
+                }
+            }
+        }
+        result.warnings.append(&mut warnings);
+        Ok(result)
+    })())
 }
 
 /// Splits the text at blank lines into blocks that each hold data. A block of text without any
@@ -1053,10 +1302,12 @@ fn parse_blocks(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<Asci
     let mut warnings = Vec::new();
     for (i, chunk) in chunks.iter().enumerate() {
         let mut part = parse_block(chunk, file_stem, &fixed)?;
+        let base = trim_file_name(file_stem, opts.sheet_name_range);
         let name = match (opts.rename_sheet, i) {
             (false, _) => format!("Sheet{}", i + 1),
-            (true, 0) => sheet_name(file_stem),
-            (true, _) => sheet_name(&format!("{file_stem}_{}", i + 1)),
+            (true, 0) => sheet_name(&base),
+            (true, _) if base.is_empty() => format!("Sheet{}", i + 1),
+            (true, _) => sheet_name(&format!("{base}_{}", i + 1)),
         };
         for w in part.warnings.drain(..) {
             warnings.push(format!("block {}: {w}", i + 1));
@@ -1087,7 +1338,11 @@ fn parse_block(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<Ascii
             detail: "no source columns match the import selection".into(),
         });
     }
-    let sheet_name = if opts.rename_sheet { sheet_name(file_stem) } else { "Sheet1".to_string() };
+    let sheet_name = if opts.rename_sheet {
+        sheet_name(&trim_file_name(file_stem, opts.sheet_name_range))
+    } else {
+        "Sheet1".to_string()
+    };
     let (sheet, warnings) = assemble(&a, opts, sheet_name, |j, short, a, warnings| {
         let cells: Vec<&str> = a.rows.iter().map(|r| r.get(j).map_or("", String::as_str)).collect();
         if opts.dates == DateImport::Detect
@@ -1124,7 +1379,8 @@ fn parse_block(text: &str, file_stem: &str, opts: &AsciiOptions) -> Result<Ascii
     });
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     if opts.rename_book {
-        workbook.long_name = file_stem.to_string();
+        // without an extension here; parse_ascii_named puts the whole file name in
+        workbook.long_name = trim_file_name(file_stem, opts.book_name_range);
     }
     workbook.sheets = vec![sheet];
     Ok(AsciiImport { workbook, detected: a.detected, warnings })
@@ -1164,7 +1420,19 @@ pub(crate) fn assemble(
     let label_line = |n: usize| if opts.rename_columns { n } else { 0 };
     let mut long_names = label_row(label_line(d.long_name_line));
     let mut units = label_row(label_line(d.units_line));
-    let comments = label_row(label_line(d.comments_line));
+    // Comments From .. To: the lines joined with line breaks, empty cells left out (T299, as Origin 2016).
+    let comments: Vec<String> = {
+        let from = label_line(d.comments_line);
+        let rows: Vec<Vec<String>> =
+            if from == 0 { Vec::new() } else { (from..=d.comments_to.max(from)).map(label_row).collect() };
+        (0..ncols)
+            .map(|j| {
+                let parts: Vec<&str> =
+                    rows.iter().filter_map(|r| r.get(j)).map(|c| c.as_str()).filter(|c| !c.trim().is_empty()).collect();
+                parts.join("\n")
+            })
+            .collect()
+    };
     let short_names = short_names_from(&label_row(opts.short_name_line), ncols);
     if d.long_name_line > 0 && d.units_line == 0 {
         for (name, unit) in long_names.iter_mut().zip(units.iter_mut()) {
@@ -1201,8 +1469,14 @@ pub(crate) fn assemble(
             }
         })
         .collect();
-    let used: Vec<usize> = [d.long_name_line, d.units_line, d.comments_line]
+    let comment_lines: Vec<usize> = if d.comments_line == 0 {
+        Vec::new()
+    } else {
+        (d.comments_line..=d.comments_to.max(d.comments_line)).collect()
+    };
+    let used: Vec<usize> = [d.long_name_line, d.units_line]
         .into_iter()
+        .chain(comment_lines)
         .chain(opts.param_lines.iter().copied())
         .chain([opts.short_name_line])
         .filter(|n| *n > 0)
@@ -1367,6 +1641,36 @@ mod tests {
     }
 
     #[test]
+    fn file_names_are_trimmed_by_origins_rule() {
+        // Origin 2016 on abcdefgh.csv: the sheet from "abcdefgh", the book long name from "abcdefgh.csv"
+        let (stem, full) = ("abcdefgh", "abcdefgh.csv");
+        let t = trim_file_name;
+        assert_eq!((t(stem, (1, 0)), t(full, (1, 0))), ("abcdefgh".into(), "abcdefgh.csv".into()));
+        assert_eq!((t(stem, (2, 5)), t(full, (2, 5))), ("bcde".into(), "bcde".into()));
+        assert_eq!((t(stem, (1, -4)), t(full, (1, -4))), ("abcd".into(), "abcdefgh".into()));
+        assert_eq!((t(stem, (-6, 0)), t(full, (-6, 0))), ("bcdefgh".into(), "fgh.csv".into()));
+        assert_eq!((t(stem, (-6, -4)), t(full, (-6, -4))), ("bcd".into(), "fgh".into()));
+        assert_eq!((t(stem, (3, 3)), t(full, (3, 3))), ("c".into(), "c".into()));
+        assert_eq!((t(stem, (5, 2)), t(full, (5, 2))), ("efgh".into(), "efgh.csv".into()));
+        assert_eq!((t(stem, (0, 0)), t(stem, (1, 20)), t(stem, (-20, 0))), (stem.into(), stem.into(), stem.into()));
+        assert_eq!((t(stem, (9, 0)), t(full, (9, 0))), (String::new(), ".csv".into()));
+    }
+
+    #[test]
+    fn a_named_import_keeps_the_extension_in_the_book_title_and_trims_by_the_ranges() {
+        let text = "x,y\n1,2\n3,4\n";
+        let plain = parse_ascii_named(text, "abcdefgh.csv", &AsciiOptions::default()).unwrap();
+        assert_eq!(plain.workbook.long_name, "abcdefgh.csv", "the extension stays, as in Origin");
+        assert_eq!(plain.workbook.sheets[0].name, "abcdefgh");
+        let opts = AsciiOptions { sheet_name_range: (2, 5), book_name_range: (1, -4), ..AsciiOptions::default() };
+        let cut = parse_ascii_named(text, "abcdefgh.csv", &opts).unwrap();
+        assert_eq!((cut.workbook.sheets[0].name.as_str(), cut.workbook.long_name.as_str()), ("bcde", "abcdefgh"));
+        // nothing left: the default sheet name
+        let empty = AsciiOptions { sheet_name_range: (9, 0), ..AsciiOptions::default() };
+        assert_eq!(parse_ascii_named(text, "abcdefgh.csv", &empty).unwrap().workbook.sheets[0].name, "Sheet1");
+    }
+
+    #[test]
     fn fixed_width_counts_characters_not_bytes() {
         assert_eq!(split_fixed("é1.5 ü2.5", &[4, 5]), vec!["é1.5", "ü2.5"]);
         assert_eq!(split_fixed("日本語abc", &[3]), vec!["日本語", "abc"]);
@@ -1404,6 +1708,33 @@ mod tests {
         assert_eq!(imp.warnings, vec!["1 header line was not imported".to_string()]);
         assert_eq!(imp.workbook.sheets[0].name, "file");
         assert_eq!(col(&imp, 1).short_name, "B");
+    }
+
+    /// Origin 2016's impasc (T299, measured): sub-header lines from the third on are joined into the
+    /// comment with line breaks, by default and as Comments From .. To.
+    #[test]
+    fn comment_lines_are_joined_as_origin_does() {
+        let text = "Potential (V)\tCurrent [A]\nunit a\tunit b\nfirst a\tfirst b\nsecond a\t\n1\t2\n3\t4\n5\t6\n";
+        let imp = parse(text);
+        let d = &imp.detected;
+        assert_eq!((d.long_name_line, d.units_line, d.comments_line, d.comments_to), (1, 2, 3, 4));
+        assert_eq!(col(&imp, 0).comments, "first a\nsecond a");
+        assert_eq!(col(&imp, 1).comments, "first b", "an empty cell adds nothing");
+        assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
+        // Long names from line 1, no units, comments from 2 to 4 (the measured LNames 1, CommsFrom 2, CommsTo 3).
+        let opts = AsciiOptions {
+            long_name_line: Some(1),
+            units_line: Some(0),
+            comments_line: Some(2),
+            comments_to: Some(3),
+            ..AsciiOptions::default()
+        };
+        let imp = parse_with(text, &opts);
+        assert_eq!(col(&imp, 0).comments, "unit a\nfirst a");
+        assert_eq!(imp.warnings.len(), 1, "line 4 is not used: {:?}", imp.warnings);
+        // A comments line given alone stays one line.
+        let one = AsciiOptions { comments_line: Some(3), ..AsciiOptions::default() };
+        assert_eq!(col(&parse_with(text, &one), 0).comments, "first a");
     }
 
     #[test]
@@ -1651,6 +1982,43 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         assert_eq!(c[2].params.get("Purpose").map(String::as_str), Some("y"));
     }
 
+    /// Origin 2016's impasc `options.Miscellaneous.NonNum` (T312, measured 2026-11-21) on
+    /// x/y = 1..5 / 10, 20, oops, 40, 50.
+    #[test]
+    fn non_numeric_cells_are_treated_as_origin_does() {
+        let text = "x\ty\n1\t10\n2\t20\n3\toops\n4\t40\n5\t50\n";
+        let read =
+            |nn| parse_ascii(text, "data1", &AsciiOptions { non_numeric: nn, ..AsciiOptions::default() }).unwrap();
+        let nums = |c: &Column| c.numeric().map(|v| v.to_vec()).unwrap_or_default();
+        // Read as text (the default): every row, the text kept.
+        let t = read(NonNumeric::ReadAsText);
+        assert_eq!(t.workbook.sheets[0].columns[1].cell_text(2), "oops");
+        // Stop: the rows above the bad one.
+        let s = read(NonNumeric::Stop);
+        assert_eq!(nums(&s.workbook.sheets[0].columns[1]), [10.0, 20.0]);
+        assert_eq!(s.workbook.sheets[0].columns[1].long_name, "y", "the header is kept");
+        // New sheet: data1 with 1, 2 and data1_ with 4, 5.
+        let n = read(NonNumeric::NewSheet);
+        let names: Vec<&str> = n.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["data1", "data1_"]);
+        assert_eq!(nums(&n.workbook.sheets[1].columns[0]), [4.0, 5.0]);
+        // New columns: x, y, then 4, 5 and 40, 50 in columns C and D from row 1.
+        let c = read(NonNumeric::NewColumns);
+        let cols = &c.workbook.sheets[0].columns;
+        assert_eq!(cols.len(), 4);
+        assert_eq!((cols[2].short_name.as_str(), nums(&cols[2])), ("C", vec![4.0, 5.0]));
+        assert_eq!(nums(&cols[3]), [40.0, 50.0]);
+        assert!(!c.warnings.is_empty());
+        // No bad row: read as usual.
+        let plain = parse_ascii(
+            "x\ty\n1\t2\n3\t4\n5\t6\n",
+            "p",
+            &AsciiOptions { non_numeric: NonNumeric::Stop, ..AsciiOptions::default() },
+        )
+        .unwrap();
+        assert_eq!(plain.workbook.sheets[0].columns[0].numeric().unwrap().len(), 3);
+    }
+
     #[test]
     fn blocks_become_sheets_when_asked() {
         // The shape of a file we ran through Origin: a title line, then two tables with the same header.
@@ -1887,6 +2255,20 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         );
         assert!(col(&imp, 0).text().is_some());
         assert_eq!(col(&imp, 0).text().unwrap()[1], "1:2");
+    }
+
+    /// Origin 2016's impasc reads M/d/yy as a date column (T315, measured): 00-44 are the 2000s.
+    #[test]
+    fn two_digit_years_make_a_date_column() {
+        let imp = parse("d\tv\n1/2/21\t1\n5/6/30\t2\n12/31/99\t3\n1/1/00\t4\n");
+        let c = col(&imp, 0);
+        assert_eq!(c.format, NumberFormat::Date(sheaf_core::datetime::DatePattern::Mdy));
+        assert_eq!(c.numeric().unwrap(), [2_459_216.0, 2_462_627.0, 2_451_543.0, 2_451_544.0]);
+        // Day first when a day is above 12; dotted day-first dates with two-digit years too.
+        let dmy = parse("d\tv\n13/2/21\t1\n25/12/29\t2\n");
+        assert_eq!(col(&dmy, 0).format, NumberFormat::Date(sheaf_core::datetime::DatePattern::Dmy));
+        let dot = parse("d\tv\n13.02.21\t1\n31.01.50\t2\n");
+        assert_eq!(col(&dot, 0).numeric().unwrap()[1], 2_433_312.0);
     }
 
     #[test]
@@ -2294,5 +2676,30 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         assert_eq!(cols[1].numeric().unwrap().len(), 4, "the header lines are still skipped");
         assert_eq!(plain.workbook.sheets[0].name, "Sheet1");
         assert_eq!(plain.workbook.long_name, "");
+    }
+
+    #[test]
+    fn add_sparklines_marks_the_columns_and_shows_the_row_as_origins_list_says() {
+        let text = "t,a,b\n1,2,3\n2,3,4\n3,4,5\n";
+        let with = |s: AddSparklines| AsciiOptions { sparklines: s, ..AsciiOptions::default() };
+        let r = parse_ascii(text, "f", &AsciiOptions::default()).unwrap();
+        let sheet = &r.workbook.sheets[0];
+        assert!(!sheet.view.sparklines && sheet.columns.iter().all(|c| !c.sparkline), "Sheaf's default is No");
+        for s in [AddSparklines::Yes, AddSparklines::Auto] {
+            let r = parse_ascii(text, "f", &with(s)).unwrap();
+            let sheet = &r.workbook.sheets[0];
+            assert!(sheet.view.sparklines && sheet.columns.iter().all(|c| c.sparkline), "{s:?}");
+        }
+        // Yes(if less than 50 columns): 50 columns get none, 49 get them; Yes always does.
+        let wide = |n: usize| {
+            let line = (0..n).map(|i| i.to_string()).collect::<Vec<_>>().join(",");
+            format!("{line}\n{line}\n{line}\n")
+        };
+        let sheet_of =
+            |n: usize, s: AddSparklines| parse_ascii(&wide(n), "f", &with(s)).unwrap().workbook.sheets.remove(0);
+        assert!(!sheet_of(50, AddSparklines::Auto).view.sparklines);
+        assert!(sheet_of(49, AddSparklines::Auto).view.sparklines);
+        assert!(sheet_of(50, AddSparklines::Yes).view.sparklines);
+        assert_eq!(AddSparklines::Auto.label(), "Yes(if less than 50 columns)");
     }
 }

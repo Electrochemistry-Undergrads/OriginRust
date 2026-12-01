@@ -25,6 +25,26 @@ impl Frozen {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Worksheet {
     pub name: String,
+    /// The sheet's long name (Origin's `wks.longname$`), shown on the tab when [`Worksheet::tab_label`]
+    /// asks for it (T90).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub long_name: String,
+    /// Plain-text comments about the whole sheet, edited from its tab (T90).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub comments: String,
+    /// Navigate Worksheets' Exclude from Plotting dialogs (T184): Plot Setup and Layer Contents do not
+    /// list the sheet's columns.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exclude_from_plotting: bool,
+    /// The sheet tab's Sheet Name to Show, per sheet as in Origin 2016.
+    #[serde(default, skip_serializing_if = "crate::sheet_tab::SheetLabel::is_default")]
+    pub tab_label: crate::sheet_tab::SheetLabel,
+    /// The corner menu's View switches: label rows, row labels and grid lines (T92).
+    #[serde(default, skip_serializing_if = "crate::sheet_view::SheetView::is_default")]
+    pub view: crate::sheet_view::SheetView,
+    /// Explicit heights from Resize Cells to Fit Content, stored in grid pixels.
+    #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
+    pub row_sizes: crate::worksheet_row_sizes::RowSizes,
     pub columns: Vec<Column>,
     /// Column > Filter: hides the rows that fail a condition (see [`crate::rowfilter`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -38,18 +58,295 @@ pub struct Worksheet {
     /// Cell notes (see [`crate::notes`]), sorted by column and row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<crate::notes::CellNote>,
+    /// Cell formats (see [`crate::cellformat`]): ranges of columns and rows; later ranges win.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_formats: Vec<crate::cellformat::FormatRange>,
+    /// Category fonts under per-range formatting (T59); absent in older project files.
+    #[serde(default, skip_serializing_if = "crate::sheet_fonts::WorksheetFonts::is_empty")]
+    pub font_defaults: crate::sheet_fonts::WorksheetFonts,
+    /// Standard text color for data and label cells and Standard fill for data cells (T59).
+    #[serde(default, skip_serializing_if = "crate::cellformat::CategoryColors::is_empty")]
+    pub standard_colors: crate::cellformat::CategoryColors,
+    /// Worksheet Properties colors for data cells (T59).
+    #[serde(default, skip_serializing_if = "crate::cellformat::DataColors::is_empty")]
+    pub data_colors: crate::cellformat::DataColors,
+    /// Worksheet Properties colors for the Column Labels category (T59).
+    #[serde(default, skip_serializing_if = "crate::cellformat::CategoryColors::is_empty")]
+    pub column_label_colors: crate::cellformat::CategoryColors,
+    /// Worksheet Properties colors for individual column label rows (T59).
+    #[serde(default, skip_serializing_if = "crate::cellformat::LabelColors::is_empty")]
+    pub label_colors: crate::cellformat::LabelColors,
+    /// Set on the report sheet of a one-way ANOVA with a means comparison and of a two-sample t-test: the groups
+    /// the report was made from, so that "Multiple Comparisons Plot" (T64) can draw them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison_source: Option<crate::compplot::ComparisonSource>,
+    /// Add Notes as Sheet (T188): `Some` makes this a Notes sheet, a page of free text with no columns,
+    /// shown as a text box in place of the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes_text: Option<String>,
+    /// Add Graph as Sheet (T190): `Some` makes this a graph sheet that shows that graph window of the
+    /// project in place of the grid. It has no columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph_sheet: Option<WindowId>,
+    /// Graphs shown in data cells (the cell menu's Insert Graph..., T194), at most one per cell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_graphs: Vec<CellGraph>,
+    /// Sparklines drawn in data cells (the cell menu's Insert Sparklines..., T200), at most one per cell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_sparklines: Vec<CellSparkline>,
+    /// Pictures shown in data cells (the cell menu's Insert Images from Files..., T202), at most one per cell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_images: Vec<CellImage>,
+    /// Arrows drawn across data cells (the cell menu's Insert Arrow, T205), at most one per cell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_arrows: Vec<CellArrow>,
+    /// Linked cells (Paste Link, T211, ADR 0014), at most one link per cell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_links: Vec<crate::cell_links::CellLink>,
+    /// Cell formulas (T448).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cell_formulas: Vec<crate::cell_formula::CellFormula>,
+    /// The sheet's sticky note (T421).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sticky: Option<crate::sticky::StickyNote>,
+}
+
+/// An arrow drawn across a data cell (T205): left to right, with a head at the right end, or at both
+/// ends for a double arrow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellArrow {
+    pub column: ColumnId,
+    pub row: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub double: bool,
+}
+
+/// A picture in a data cell (T202): the PNG file's bytes, kept in the project (written as base64 text).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellImage {
+    pub column: ColumnId,
+    pub row: usize,
+    #[serde(with = "base64_bytes")]
+    pub png: std::sync::Arc<Vec<u8>>,
+}
+
+/// Bytes as standard base64 text (RFC 4648, with padding), so that a picture stays inside `project.json`.
+/// Standard base64 text of bytes (used for pictures kept in a project and drawn into SVG, T202/T216).
+pub use base64_bytes::encode as encode_base64;
+
+pub(crate) mod base64_bytes {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    pub fn encode(bytes: &[u8]) -> String {
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+        for chunk in bytes.chunks(3) {
+            let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+            let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+            for k in 0..4 {
+                if k <= chunk.len() {
+                    out.push(ALPHABET[((n >> (18 - 6 * k)) & 63) as usize] as char);
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
+    }
+
+    pub fn decode(text: &str) -> Option<Vec<u8>> {
+        let value = |c: u8| ALPHABET.iter().position(|&a| a == c).map(|v| v as u32);
+        let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+        if !clean.len().is_multiple_of(4) {
+            return None;
+        }
+        let mut out = Vec::with_capacity(clean.len() / 4 * 3);
+        for quad in clean.chunks(4) {
+            let pad = quad.iter().rev().take_while(|&&c| c == b'=').count();
+            if pad > 2 {
+                return None;
+            }
+            let mut n = 0u32;
+            for &c in &quad[..4 - pad] {
+                n = (n << 6) | value(c)?;
+            }
+            n <<= 6 * pad as u32;
+            let bytes = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+            out.extend_from_slice(&bytes[..3 - pad]);
+        }
+        Some(out)
+    }
+
+    pub fn serialize<S: Serializer>(bytes: &std::sync::Arc<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&encode(bytes))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<std::sync::Arc<Vec<u8>>, D::Error> {
+        let text = String::deserialize(d)?;
+        decode(&text).map(std::sync::Arc::new).ok_or_else(|| serde::de::Error::custom("bad base64 picture"))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn round_trips_every_length() {
+            for n in 0..40u8 {
+                let bytes: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37).wrapping_add(n)).collect();
+                assert_eq!(super::decode(&super::encode(&bytes)).unwrap(), bytes);
+            }
+            assert_eq!(super::encode(b"Man"), "TWFu");
+            assert_eq!(super::encode(b"Ma"), "TWE=");
+            assert!(super::decode("abc").is_none(), "not a multiple of four");
+        }
+    }
+}
+
+/// A sparkline in a data cell (T200): the cell draws the values of column `source` as a small line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellSparkline {
+    pub column: ColumnId,
+    pub row: usize,
+    pub source: ColumnId,
+}
+
+/// A graph shown in a data cell (T194): the cell holds a picture of graph window `graph`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellGraph {
+    pub column: ColumnId,
+    pub row: usize,
+    pub graph: WindowId,
 }
 
 impl Worksheet {
     pub fn new(name: impl Into<String>) -> Self {
         Worksheet {
             name: name.into(),
+            long_name: String::new(),
+            comments: String::new(),
+            exclude_from_plotting: false,
+            tab_label: Default::default(),
+            view: Default::default(),
+            row_sizes: Default::default(),
             columns: Vec::new(),
             filter: None,
             frozen: Frozen::default(),
             cond_formats: Vec::new(),
             notes: Vec::new(),
+            cell_formats: Vec::new(),
+            font_defaults: Default::default(),
+            standard_colors: Default::default(),
+            data_colors: Default::default(),
+            column_label_colors: Default::default(),
+            label_colors: Default::default(),
+            comparison_source: None,
+            notes_text: None,
+            graph_sheet: None,
+            cell_graphs: Vec::new(),
+            cell_sparklines: Vec::new(),
+            cell_images: Vec::new(),
+            cell_arrows: Vec::new(),
+            cell_links: Vec::new(),
+            cell_formulas: Vec::new(),
+            sticky: None,
         }
+    }
+
+    /// The arrow drawn across a data cell (T205).
+    pub fn cell_arrow(&self, column: ColumnId, row: usize) -> Option<CellArrow> {
+        self.cell_arrows.iter().find(|a| a.column == column && a.row == row).copied()
+    }
+
+    /// Draws an arrow (`Some(double)`) across a data cell, replacing the one there; `None` takes it
+    /// out (T205).
+    pub fn set_cell_arrow(&mut self, column: ColumnId, row: usize, double: Option<bool>) {
+        self.cell_arrows.retain(|a| !(a.column == column && a.row == row));
+        if let Some(double) = double {
+            self.cell_arrows.push(CellArrow { column, row, double });
+        }
+    }
+
+    /// The picture shown in a data cell (T202).
+    pub fn cell_image(&self, column: ColumnId, row: usize) -> Option<&CellImage> {
+        self.cell_images.iter().find(|i| i.column == column && i.row == row)
+    }
+
+    /// Puts a PNG picture in a data cell, replacing the one there; `None` takes it out (T202).
+    pub fn set_cell_image(&mut self, column: ColumnId, row: usize, png: Option<std::sync::Arc<Vec<u8>>>) {
+        self.cell_images.retain(|i| !(i.column == column && i.row == row));
+        if let Some(png) = png {
+            self.cell_images.push(CellImage { column, row, png });
+        }
+    }
+
+    /// The column whose sparkline a data cell draws (T200).
+    pub fn cell_sparkline(&self, column: ColumnId, row: usize) -> Option<ColumnId> {
+        self.cell_sparklines.iter().find(|s| s.column == column && s.row == row).map(|s| s.source)
+    }
+
+    /// Draws `source`'s sparkline in a data cell, replacing the one there; `None` takes it out (T200).
+    pub fn set_cell_sparkline(&mut self, column: ColumnId, row: usize, source: Option<ColumnId>) {
+        self.cell_sparklines.retain(|s| !(s.column == column && s.row == row));
+        if let Some(source) = source {
+            self.cell_sparklines.push(CellSparkline { column, row, source });
+        }
+    }
+
+    /// The graph shown in a data cell (T194).
+    pub fn cell_graph(&self, column: ColumnId, row: usize) -> Option<WindowId> {
+        self.cell_graphs.iter().find(|g| g.column == column && g.row == row).map(|g| g.graph)
+    }
+
+    /// Puts graph `graph` in a data cell, replacing the one there; `None` takes it out (T194).
+    pub fn set_cell_graph(&mut self, column: ColumnId, row: usize, graph: Option<WindowId>) {
+        self.cell_graphs.retain(|g| !(g.column == column && g.row == row));
+        if let Some(graph) = graph {
+            self.cell_graphs.push(CellGraph { column, row, graph });
+        }
+    }
+
+    /// Follows new column ids (or drops the cell graphs of deleted columns); called by
+    /// [`Worksheet::remap_note_columns`], which every column re-id and deletion goes through.
+    pub(crate) fn remap_cell_graph_columns(&mut self, map: &dyn Fn(ColumnId) -> Option<ColumnId>) {
+        // Cell links (T211) follow their target and source columns.
+        self.remap_cell_link_columns(map);
+        // Cell arrows (T205) follow their column.
+        self.cell_arrows.retain_mut(|a| match map(a.column) {
+            Some(c) => {
+                a.column = c;
+                true
+            }
+            None => false,
+        });
+        // Cell pictures (T202) follow their column.
+        self.cell_images.retain_mut(|i| match map(i.column) {
+            Some(c) => {
+                i.column = c;
+                true
+            }
+            None => false,
+        });
+        // Cell sparklines (T200) follow their cell's column and their data column; either gone drops it.
+        self.cell_sparklines.retain_mut(|s| match (map(s.column), map(s.source)) {
+            (Some(c), Some(src)) => {
+                s.column = c;
+                s.source = src;
+                true
+            }
+            _ => false,
+        });
+        self.cell_graphs.retain_mut(|g| match map(g.column) {
+            Some(c) => {
+                g.column = c;
+                true
+            }
+            None => false,
+        });
+    }
+
+    /// True for a Notes sheet (Add Notes as Sheet, T188).
+    pub fn is_notes(&self) -> bool {
+        self.notes_text.is_some()
     }
 
     /// Number of rows: the length of the longest column.
@@ -135,6 +432,15 @@ pub struct Workbook {
     /// file can be imported again with the same settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<ImportSource>,
+    /// Named cells (T396): a formula of this workbook reads a name as its cell's value.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<crate::named::NamedCell>,
+    /// The workbook's sticky note (T421).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sticky: Option<crate::sticky::StickyNote>,
+    /// File > Import > Auto Refresh (T442): re-import the source on a timer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh: Option<crate::auto_refresh::AutoRefresh>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -142,9 +448,63 @@ pub struct ImportSource {
     pub path: String,
     /// Name of the importer that read the file, for example `chi` or `ascii`.
     pub importer: String,
+    /// Serialized reader settings. The importer owns their interpretation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<String>,
+}
+
+impl ImportSource {
+    pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
+        Self { path: path.into(), importer: importer.into(), options: None }
+    }
 }
 
 impl Workbook {
+    /// Add Graph as Sheet (T190): a new sheet after the last one that shows graph `graph`, named
+    /// `name` (or `name2`, `name3`, ... when a sheet has that name), made the active sheet. Returns its
+    /// index.
+    pub fn add_graph_sheet(&mut self, graph: WindowId, name: &str) -> usize {
+        let base = if name.trim().is_empty() { "Graph" } else { name.trim() };
+        let name = std::iter::once(base.to_string())
+            .chain((2..).map(|n| format!("{base}{n}")))
+            .find(|n| !self.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("the name sequence is unbounded");
+        let mut sheet = Worksheet::new(name);
+        sheet.graph_sheet = Some(graph);
+        self.sheets.push(sheet);
+        self.active_sheet = self.sheets.len() - 1;
+        self.active_sheet
+    }
+
+    /// Add Notes as Sheet (T188): a new empty Notes sheet after the last sheet, named `Notes` (then
+    /// `Notes2`, `Notes3`, ... when taken), made the active sheet. Returns its index.
+    pub fn add_notes_sheet(&mut self) -> usize {
+        let name = std::iter::once("Notes".to_string())
+            .chain((2..).map(|n| format!("Notes{n}")))
+            .find(|n| !self.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(n)))
+            .expect("the name sequence is unbounded");
+        let mut sheet = Worksheet::new(name);
+        sheet.notes_text = Some(String::new());
+        self.sheets.push(sheet);
+        self.active_sheet = self.sheets.len() - 1;
+        self.active_sheet
+    }
+
+    /// The title a graph made from this book takes: the book's long name, except that an imported
+    /// book titled with its whole file name (`data.csv`, as Origin titles imports) gives the name
+    /// without the extension, so graph titles and exported file names stay `data`.
+    pub fn title_for_graph(&self) -> String {
+        if let Some(src) = &self.source {
+            let path = std::path::Path::new(&src.path);
+            if path.file_name().is_some_and(|n| n.to_string_lossy() == self.long_name)
+                && let Some(stem) = path.file_stem()
+            {
+                return stem.to_string_lossy().into_owned();
+            }
+        }
+        self.long_name.clone()
+    }
+
     pub fn new(id: WindowId, name: impl Into<String>) -> Self {
         Workbook {
             id,
@@ -153,6 +513,9 @@ impl Workbook {
             sheets: vec![Worksheet::new("Sheet1")],
             active_sheet: 0,
             source: None,
+            names: Vec::new(),
+            sticky: None,
+            refresh: None,
         }
     }
 
@@ -179,6 +542,17 @@ impl Workbook {
 mod tests {
     use super::*;
     use crate::column::ColumnData;
+
+    #[test]
+    fn worksheet_comments_default_to_empty_and_preserve_multiline_text() {
+        let mut sheet: Worksheet = serde_json::from_str(r#"{"name":"Sheet1","columns":[]}"#).unwrap();
+        assert!(sheet.comments.is_empty());
+        assert!(serde_json::to_value(&sheet).unwrap().get("comments").is_none());
+        sheet.comments = "  Run at 25 °C\nSecond sweep.\n".into();
+        let saved = serde_json::to_string(&sheet).unwrap();
+        let opened: Worksheet = serde_json::from_str(&saved).unwrap();
+        assert_eq!(opened, sheet);
+    }
 
     fn col(id: u64, name: &str, d: Designation) -> Column {
         Column::new(ColumnId(id), name, d, ColumnData::numeric(vec![0.0; id as usize]))
@@ -223,5 +597,160 @@ mod tests {
         let text = serde_json::to_string(&ws).unwrap();
         let back: Worksheet = serde_json::from_str(&text).unwrap();
         assert_eq!(back.frozen, Frozen { rows: 3, columns: 2 });
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn a_graph_of_an_imported_book_is_titled_without_the_extension() {
+        let mut b = Workbook::new(WindowId(1), "Book1");
+        b.long_name = "data.csv".into();
+        b.source = Some(ImportSource::new("C:/runs/data.csv", "ascii"));
+        assert_eq!(b.title_for_graph(), "data");
+        // a title the user changed, or a book that was not imported, is used as it is
+        b.long_name = "My data.csv run".into();
+        assert_eq!(b.title_for_graph(), "My data.csv run");
+        b.source = None;
+        b.long_name = "notes.txt".into();
+        assert_eq!(b.title_for_graph(), "notes.txt");
+    }
+
+    #[test]
+    fn a_notes_sheet_is_added_after_the_last_sheet_with_a_free_name() {
+        let mut b = Workbook::new(WindowId(1), "Book1");
+        let first = b.add_notes_sheet();
+        assert_eq!((first, b.sheets[first].name.as_str()), (1, "Notes"));
+        assert!(b.sheets[first].is_notes() && b.sheets[first].columns.is_empty());
+        let second = b.add_notes_sheet();
+        assert_eq!(b.sheets[second].name, "Notes2");
+        assert_eq!(b.active_sheet, second);
+        let json = serde_json::to_string(&b).unwrap();
+        let back: Workbook = serde_json::from_str(&json).unwrap();
+        assert!(back.sheets[1].is_notes() && !back.sheets[0].is_notes());
+    }
+
+    #[test]
+    fn a_graph_sheet_names_itself_after_the_graph_and_round_trips() {
+        let mut b = Workbook::new(WindowId(1), "Book1");
+        let i = b.add_graph_sheet(WindowId(7), "Graph1");
+        let j = b.add_graph_sheet(WindowId(8), "Graph1");
+        assert_eq!((b.sheets[i].name.as_str(), b.sheets[j].name.as_str()), ("Graph1", "Graph12"));
+        assert_eq!((b.sheets[i].graph_sheet, b.active_sheet), (Some(WindowId(7)), j));
+        let back: Workbook = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+        assert_eq!(back.sheets[j].graph_sheet, Some(WindowId(8)));
+        assert_eq!(back.sheets[0].graph_sheet, None);
+    }
+
+    #[test]
+    fn a_cell_picture_round_trips_as_text_and_follows_its_column() {
+        let mut s = Worksheet::new("S");
+        let png = std::sync::Arc::new(vec![137u8, 80, 78, 71, 0, 255, 7]);
+        s.set_cell_image(ColumnId(1), 3, Some(png.clone()));
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"png\":\"iVBORwD/Bw==\""), "{json}");
+        let back: Worksheet = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.cell_image(ColumnId(1), 3).map(|i| i.png.clone()), Some(png));
+        s.remap_note_columns(&|_| None);
+        assert!(s.cell_images.is_empty());
+    }
+
+    #[test]
+    fn a_cell_arrow_is_replaced_removed_and_follows_its_column() {
+        let mut s = Worksheet::new("S");
+        s.set_cell_arrow(ColumnId(1), 0, Some(false));
+        s.set_cell_arrow(ColumnId(1), 0, Some(true));
+        assert_eq!(s.cell_arrows.len(), 1);
+        assert!(s.cell_arrow(ColumnId(1), 0).is_some_and(|a| a.double));
+        s.remap_note_columns(&|c| Some(ColumnId(c.0 + 1)));
+        assert!(s.cell_arrow(ColumnId(2), 0).is_some());
+        s.set_cell_arrow(ColumnId(2), 0, None);
+        assert!(s.cell_arrows.is_empty());
+    }
+
+    #[test]
+    fn a_cell_sparkline_follows_both_its_columns() {
+        let mut s = Worksheet::new("S");
+        s.set_cell_sparkline(ColumnId(1), 0, Some(ColumnId(2)));
+        assert_eq!(s.cell_sparkline(ColumnId(1), 0), Some(ColumnId(2)));
+        s.remap_note_columns(&|c| Some(ColumnId(c.0 + 10)));
+        assert_eq!(s.cell_sparkline(ColumnId(11), 0), Some(ColumnId(12)));
+        s.remap_note_columns(&|c| (c.0 != 12).then_some(c));
+        assert!(s.cell_sparklines.is_empty(), "a deleted data column takes the sparkline");
+    }
+
+    #[test]
+    fn a_cell_holds_one_graph_and_follows_its_column() {
+        let mut s = Worksheet::new("S");
+        s.set_cell_graph(ColumnId(1), 2, Some(WindowId(9)));
+        s.set_cell_graph(ColumnId(1), 2, Some(WindowId(10)));
+        assert_eq!((s.cell_graphs.len(), s.cell_graph(ColumnId(1), 2)), (1, Some(WindowId(10))));
+        s.remap_note_columns(&|c| Some(ColumnId(c.0 + 100)));
+        assert_eq!(s.cell_graph(ColumnId(101), 2), Some(WindowId(10)));
+        s.remap_note_columns(&|_| None);
+        assert!(s.cell_graphs.is_empty(), "a deleted column takes its graphs");
+        s.set_cell_graph(ColumnId(3), 0, Some(WindowId(4)));
+        s.set_cell_graph(ColumnId(3), 0, None);
+        assert!(s.cell_graphs.is_empty());
+    }
+}
+
+impl crate::project::Project {
+    /// Draws an arrow across the data cell of `column` at `row` (`Some(double)`), or takes it out with
+    /// `None` (T205). False when there is no such column.
+    pub fn set_cell_arrow(&mut self, column: ColumnId, row: usize, double: Option<bool>) -> bool {
+        for w in &mut self.windows {
+            if let crate::project::Window::Workbook(b) = w
+                && let Some(s) = b.sheets.iter_mut().find(|s| s.column(column).is_some())
+            {
+                s.set_cell_arrow(column, row, double);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Puts a PNG picture in the data cell of `column` at `row`, or takes it out with `None` (T202).
+    /// False when there is no such column.
+    pub fn set_cell_image(&mut self, column: ColumnId, row: usize, png: Option<std::sync::Arc<Vec<u8>>>) -> bool {
+        for w in &mut self.windows {
+            if let crate::project::Window::Workbook(b) = w
+                && let Some(s) = b.sheets.iter_mut().find(|s| s.column(column).is_some())
+            {
+                s.set_cell_image(column, row, png);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Draws column `source`'s sparkline in the data cell of `column` at `row`, or takes it out with
+    /// `None` (T200). False when there is no such column.
+    pub fn set_cell_sparkline(&mut self, column: ColumnId, row: usize, source: Option<ColumnId>) -> bool {
+        for w in &mut self.windows {
+            if let crate::project::Window::Workbook(b) = w
+                && let Some(s) = b.sheets.iter_mut().find(|s| s.column(column).is_some())
+            {
+                s.set_cell_sparkline(column, row, source);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Puts graph `graph` in the data cell of `column` at `row`, or takes it out with `None` (T194).
+    /// False when there is no such column.
+    pub fn set_cell_graph(&mut self, column: ColumnId, row: usize, graph: Option<WindowId>) -> bool {
+        for w in &mut self.windows {
+            if let crate::project::Window::Workbook(b) = w
+                && let Some(s) = b.sheets.iter_mut().find(|s| s.column(column).is_some())
+            {
+                s.set_cell_graph(column, row, graph);
+                return true;
+            }
+        }
+        false
     }
 }

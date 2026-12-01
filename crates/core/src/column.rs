@@ -233,6 +233,10 @@ pub struct Column {
     /// The "set column values" expression that produced this column, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formula: Option<String>,
+    /// Set Column Values' Before Formula Scripts (T307): `name = expression` statements whose
+    /// names the formula uses; kept with the formula and used whenever it runs again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_formula: Option<String>,
     /// Whether and when the formula runs again. Only meaningful with a formula.
     #[serde(default, skip_serializing_if = "is_default")]
     pub recalc: RecalcMode,
@@ -252,6 +256,11 @@ pub struct Column {
     /// source column (ADR 0006). They are left out of the default column choice for fitting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fit_result: bool,
+    /// The column this one mirrors (T435, Copy Columns to with Mirror): its formula is a reference
+    /// to that column with Recalculate Auto. Kept only while that formula stays (see
+    /// [`crate::Project::mirror_source`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_of: Option<ColumnId>,
     /// True for a column hidden in the worksheet (Column > Hide/Unhide Columns). It stays in the
     /// sheet, plots and formulas still use it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -273,14 +282,27 @@ pub struct Column {
     /// that need a grouping column, such as Unstack Columns, offer these columns first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub categorical: bool,
+    /// Add or Update Sparklines (T175): the worksheet's Sparklines row draws a small line of the
+    /// column's values.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sparkline: bool,
+    /// Column > Set Sampling Interval: the column's own X (`x0 + i * inc` for row `i`), which its
+    /// plots use instead of an X column (Origin's `colint`; see [`crate::sampling`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sampling: Option<crate::sampling::SamplingInterval>,
+    /// Edit > Set As Begin / Set As End: the rows the column uses; the worksheet shows the cells
+    /// outside blank and plots leave them out (see [`crate::data_range`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_range: Option<crate::data_range::DataRange>,
     /// The values. Not part of the JSON description: the project file stores
     /// column data separately (see the `sheaf-io` crate).
     #[serde(skip)]
     pub data: ColumnData,
 }
 
-/// Origin's default column width in characters.
-pub const DEFAULT_WIDTH: u16 = 8;
+/// Origin's default column width in characters: 7, as `wks.col1.width` gives for a new book in
+/// Origin 2016 (T295, measured).
+pub const DEFAULT_WIDTH: u16 = 7;
 
 /// How a column keeps its cells (the data side of Origin's Format list).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -381,6 +403,25 @@ impl Column {
         self.width.unwrap_or(DEFAULT_WIDTH)
     }
 
+    /// The Categories label lists distinct present values in first-appearance order (T187).
+    /// A space separates values, and quotes preserve values that contain whitespace.
+    pub fn categories_text(&self) -> String {
+        if !self.categorical {
+            return String::new();
+        }
+        let mut seen: Vec<String> = Vec::new();
+        for r in 0..self.len() {
+            let t = self.shown_text(r);
+            if !t.is_empty() && t != "--" && !seen.contains(&t) {
+                seen.push(t);
+            }
+        }
+        seen.into_iter()
+            .map(|text| if text.chars().any(char::is_whitespace) { format!("\"{text}\"") } else { text })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     /// True for a column whose values come from a formula that keeps running (mode Auto or
     /// Manual). Origin shows a lock on such a column and refuses hand edits of its cells.
     pub fn is_locked(&self) -> bool {
@@ -397,17 +438,22 @@ impl Column {
             designation,
             format: NumberFormat::default(),
             formula: None,
+            before_formula: None,
             recalc: RecalcMode::None,
             formula_state: FormulaState::Current,
             formula_rows: None,
             analysis: None,
             params: BTreeMap::new(),
             fit_result: false,
+            mirror_of: None,
             hidden: false,
             width: None,
             mask: BTreeSet::new(),
             mask_disabled: false,
             categorical: false,
+            sparkline: false,
+            sampling: None,
+            data_range: None,
             data,
         }
     }
@@ -754,5 +800,18 @@ mod tests {
         a.numeric_mut().unwrap()[0] = 9.0;
         assert_eq!(snapshot.numeric().unwrap(), &[1.0, 2.0]);
         assert_eq!(a.numeric().unwrap(), &[9.0, 2.0]);
+    }
+
+    #[test]
+    fn the_categories_row_lists_the_categories_in_order_of_appearance() {
+        let mut c = Column::new(
+            ColumnId(1),
+            "A",
+            Designation::Y,
+            ColumnData::text(vec!["b".into(), "a group".into(), String::new(), "b".into(), "c".into()]),
+        );
+        assert_eq!(c.categories_text(), "", "not categorical");
+        c.categorical = true;
+        assert_eq!(c.categories_text(), "b \"a group\" c");
     }
 }

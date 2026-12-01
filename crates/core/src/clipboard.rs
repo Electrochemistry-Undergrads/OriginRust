@@ -27,6 +27,26 @@ pub struct CopyOptions {
     pub full_precision: bool,
     /// Add the label rows (Long Name, Units, Comments, F(x)=, user parameters) above the values.
     pub label_rows: bool,
+    /// Which rows are written: the values (with the label rows when `label_rows`), or one of the
+    /// Edit > Copy variants of whole columns (T88).
+    pub part: CopyPart,
+}
+
+/// What Edit > Copy writes of the selected columns, as Origin 2016 puts it on the clipboard
+/// (measured 2026-11-16; workbook-model.md 13.4c).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+pub enum CopyPart {
+    /// The values (Copy, Copy full precision, Copy including label rows).
+    #[default]
+    Values,
+    /// Copy (formula): the F(x)= row alone.
+    Formula,
+    /// Copy (label rows): Long Name, Units, Comments, F(x)= and the user parameter rows.
+    LabelRows,
+    /// Copy (formula and label rows): F(x)= first, then Long Name, Units, Comments and parameters.
+    FormulaAndLabels,
+    /// Copy All: F(x)=, the label rows and the values.
+    All,
 }
 
 /// What a paste did, for the status line.
@@ -41,6 +61,8 @@ pub struct PasteReport {
     pub locked_columns: usize,
     /// Pasted texts that are not numbers but landed in a number column and became missing values.
     pub not_numbers: usize,
+    /// Pasted `=...` cells that became cell formulas (T492).
+    pub formulas: usize,
 }
 
 /// The shortest text that reads back as exactly this number, without a useless ".0".
@@ -118,26 +140,109 @@ impl Worksheet {
                 out.push('\n');
             }
         };
-        if options.label_rows {
+        let formula = || cols.iter().map(|c| c.formula.clone().unwrap_or_default()).collect::<Vec<_>>();
+        let names = self.parameter_names();
+        let params = |line: &mut dyn FnMut(Vec<String>, bool)| {
+            for name in &names {
+                if cols.iter().any(|c| c.params.contains_key(name)) {
+                    line(cols.iter().map(|c| c.params.get(name).cloned().unwrap_or_default()).collect(), false);
+                }
+            }
+        };
+        let lnc = |line: &mut dyn FnMut(Vec<String>, bool)| {
             line(cols.iter().map(|c| c.long_name.clone()).collect(), false);
             line(cols.iter().map(|c| c.units.clone()).collect(), false);
             line(cols.iter().map(|c| c.comments.clone()).collect(), false);
-            // Origin 2016 keeps the F(x) row even when every formula is empty.
-            line(cols.iter().map(|c| c.formula.clone().unwrap_or_default()).collect(), false);
-            for name in self.parameter_names() {
-                if cols.iter().any(|c| c.params.contains_key(&name)) {
-                    line(cols.iter().map(|c| c.params.get(&name).cloned().unwrap_or_default()).collect(), false);
+        };
+        // Origin 2016 keeps the F(x) row even when every formula is empty.
+        let values = match options.part {
+            CopyPart::Values => {
+                if options.label_rows {
+                    lnc(&mut line);
+                    line(formula(), false);
+                    params(&mut line);
                 }
+                true
             }
-        }
-        for row in rows {
-            line(cols.iter().map(|c| copy_cell(c, row, options.full_precision, external)).collect(), true);
+            CopyPart::Formula => {
+                line(formula(), false);
+                false
+            }
+            CopyPart::LabelRows => {
+                lnc(&mut line);
+                line(formula(), false);
+                params(&mut line);
+                false
+            }
+            CopyPart::FormulaAndLabels | CopyPart::All => {
+                line(formula(), false);
+                lnc(&mut line);
+                params(&mut line);
+                options.part == CopyPart::All
+            }
+        };
+        if values {
+            for row in rows {
+                line(cols.iter().map(|c| copy_cell(c, row, options.full_precision, external)).collect(), true);
+            }
         }
         out
     }
 
     /// The names of the user parameters (extra label rows) that any column of the sheet has, in
     /// alphabetical order.
+    /// Adds an empty user parameter row named `name` to every column of the sheet (T309), so that
+    /// the row shows and its cells can be typed into. Refuses an empty name and one the sheet
+    /// already has (any case); the error says why.
+    pub fn add_parameter_row(&mut self, name: &str) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("a parameter row needs a name".into());
+        }
+        if self.parameter_names().iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            return Err(format!("the sheet already has a parameter row named {name}"));
+        }
+        if self.columns.is_empty() {
+            return Err("the sheet has no column to hold the row".into());
+        }
+        for c in &mut self.columns {
+            c.params.insert(name.to_string(), String::new());
+        }
+        Ok(())
+    }
+
+    /// Renames the user parameter row `old` to `new` in every column (T310); refuses an empty or a
+    /// taken name (another row's, any case) and a row the sheet does not have.
+    pub fn rename_parameter_row(&mut self, old: &str, new: &str) -> Result<(), String> {
+        let new = new.trim();
+        if new.is_empty() {
+            return Err("a parameter row needs a name".into());
+        }
+        let names = self.parameter_names();
+        if !names.iter().any(|n| n == old) {
+            return Err(format!("the sheet has no parameter row named {old}"));
+        }
+        if names.iter().any(|n| n != old && n.eq_ignore_ascii_case(new)) {
+            return Err(format!("the sheet already has a parameter row named {new}"));
+        }
+        for c in &mut self.columns {
+            if let Some(v) = c.params.remove(old) {
+                c.params.insert(new.to_string(), v);
+            }
+        }
+        Ok(())
+    }
+
+    /// Deletes the user parameter row `name` and its cells from every column (T310). Returns
+    /// whether the sheet had it.
+    pub fn remove_parameter_row(&mut self, name: &str) -> bool {
+        let mut found = false;
+        for c in &mut self.columns {
+            found |= c.params.remove(name).is_some();
+        }
+        found
+    }
+
     pub fn parameter_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self.columns.iter().flat_map(|c| c.params.keys().cloned()).collect();
         names.sort();
@@ -223,8 +328,15 @@ fn is_missing(text: &str) -> bool {
     t.is_empty() || t == "--"
 }
 
+/// Rows become columns and columns rows; short rows give empty cells.
+pub fn transpose_table(table: Vec<Vec<String>>) -> Vec<Vec<String>> {
+    let width = table.iter().map(Vec::len).max().unwrap_or(0);
+    (0..width).map(|j| table.iter().map(|r| r.get(j).cloned().unwrap_or_default()).collect()).collect()
+}
+
 /// Splits pasted text into rows and fields. Tabs outside quoted fields take precedence over
-/// commas outside quoted fields; otherwise every line is one field. Double-quoted fields may
+/// commas outside quoted fields (and, T499, outside the parentheses of a field that starts with `=`, a pasted
+/// formula's arguments); otherwise every line is one field. Double-quoted fields may
 /// contain separators and line breaks; doubled quotes stand for one. Unclosed or non-field
 /// quotes stay literal. One line break at the very end is ignored.
 pub fn parse_table(text: &str) -> Vec<Vec<String>> {
@@ -241,12 +353,26 @@ pub fn parse_table(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
+/// The depth of parentheses inside a field that starts with `=` (a pasted formula, T499), after `ch`: commas inside
+/// its parentheses (function arguments) separate nothing. `None` outside formula fields.
+fn formula_depth(depth: Option<i32>, field_start: bool, ch: char) -> Option<i32> {
+    match (depth, ch) {
+        (_, '=') if field_start => Some(0),
+        (Some(d), '(') => Some(d + 1),
+        (Some(d), ')') => Some((d - 1).max(0)),
+        (d, _) => d,
+    }
+}
+
 fn table_delimiter(text: &str) -> char {
     let mut chars = text.chars().peekable();
     let mut field_start = true;
     let mut comma = false;
+    let mut depth: Option<i32> = None;
     while let Some(ch) = chars.next() {
+        depth = formula_depth(depth, field_start, ch);
         match ch {
+            ',' if depth.is_some_and(|d| d > 0) => field_start = false,
             '"' if field_start => {
                 // Quotes after either candidate separator protect their contents, including
                 // CSV fields after the first one that contain a tab.
@@ -257,8 +383,12 @@ fn table_delimiter(text: &str) -> char {
             ',' => {
                 comma = true;
                 field_start = true;
+                depth = None;
             }
-            '\r' | '\n' => field_start = true,
+            '\r' | '\n' => {
+                field_start = true;
+                depth = None;
+            }
             _ => field_start = false,
         }
     }
@@ -298,8 +428,14 @@ fn parse_fields(text: &str, delimiter: char) -> Vec<Vec<String>> {
     let mut field = String::new();
     let mut chars = text.chars().peekable();
     let mut field_start = true;
+    let mut depth: Option<i32> = None;
     while let Some(ch) = chars.next() {
+        depth = formula_depth(depth, field_start, ch);
         match ch {
+            c if c == delimiter && depth.is_some_and(|d| d > 0) => {
+                field.push(c);
+                field_start = false;
+            }
             '"' if field_start => {
                 if let Some(value) = quoted_field(&mut chars) {
                     field.push_str(&value);
@@ -313,10 +449,12 @@ fn parse_fields(text: &str, delimiter: char) -> Vec<Vec<String>> {
                 row.push(std::mem::take(&mut field));
                 rows.push(std::mem::take(&mut row));
                 field_start = true;
+                depth = None;
             }
             c if c == delimiter => {
                 row.push(std::mem::take(&mut field));
                 field_start = true;
+                depth = None;
             }
             c => {
                 field.push(c);
@@ -335,7 +473,9 @@ impl Project {
     /// sheet; rows are added when it is longer. Numbers are stored as numbers and other text as
     /// text: a column that was empty before takes the type of what is pasted into it, a column
     /// with data keeps its type (text pasted into a number column becomes a missing value). A
-    /// column that a formula keeps up to date is not changed.
+    /// column that a formula keeps up to date is not changed. A cell whose text starts with `=` becomes a cell
+    /// formula (T492; a spreadsheet formula, see [`Project::paste_cell_formulas`]); every other pasted cell loses
+    /// the formula it had, as a cell typed over does.
     pub fn paste_text(
         &mut self,
         book: WindowId,
@@ -344,7 +484,30 @@ impl Project {
         row: usize,
         text: &str,
     ) -> Result<PasteReport, ProjectError> {
-        let table = parse_table(text);
+        self.paste_table(book, sheet, col, row, parse_table(text))
+    }
+
+    /// Edit > Paste Transpose (T86): pastes as [`Project::paste_text`] does, with the rows of the
+    /// text as columns and its columns as rows. Short rows of the text give empty cells.
+    pub fn paste_text_transposed(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+        col: usize,
+        row: usize,
+        text: &str,
+    ) -> Result<PasteReport, ProjectError> {
+        self.paste_table(book, sheet, col, row, transpose_table(parse_table(text)))
+    }
+
+    fn paste_table(
+        &mut self,
+        book: WindowId,
+        sheet: usize,
+        col: usize,
+        row: usize,
+        table: Vec<Vec<String>>,
+    ) -> Result<PasteReport, ProjectError> {
         let mut report =
             PasteReport { rows: table.len(), columns: table.first().map_or(0, Vec::len), ..Default::default() };
         if table.is_empty() {
@@ -367,14 +530,32 @@ impl Project {
         let ws =
             self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?.sheets.get_mut(sheet).expect("checked");
         let block = row..row + table.len();
+        let mut formulas = Vec::new();
+        let mut pasted = Vec::new();
         for j in 0..report.columns {
             let column = &mut ws.columns[col + j];
             if column.is_locked() {
                 report.locked_columns += 1;
                 continue;
             }
-            let cells: Vec<&str> = table.iter().map(|r| r[j].as_str()).collect();
+            pasted.push(column.id);
+            // T492: `=...` cells become cell formulas; they are pasted empty first.
+            let cells: Vec<&str> = table
+                .iter()
+                .enumerate()
+                .map(|(i, r)| match r[j].trim().strip_prefix('=').map(str::trim).filter(|f| !f.is_empty()) {
+                    Some(f) => {
+                        formulas.push((column.id, row + i, f.to_string(), r[j].clone()));
+                        ""
+                    }
+                    None => r[j].as_str(),
+                })
+                .collect();
             report.not_numbers += paste_column(column, &block, &cells);
+        }
+        ws.cell_formulas.retain(|f| !(pasted.contains(&f.column) && block.contains(&f.row)));
+        if !formulas.is_empty() {
+            report.formulas = self.paste_cell_formulas(formulas);
         }
         Ok(report)
     }
@@ -431,6 +612,46 @@ mod tests {
     use super::*;
     use crate::history::Document;
 
+    #[test]
+    fn a_parameter_row_is_renamed_and_deleted_in_every_column() {
+        // T310.
+        let mut ws = Worksheet::new("Sheet1");
+        for (i, n) in ["A", "B"].iter().enumerate() {
+            let mut c = Column::new(crate::ColumnId(i as u64 + 1), *n, Designation::Y, ColumnData::numeric(vec![1.0]));
+            c.params.insert("Dose".into(), format!("{i}0 mg"));
+            c.params.insert("Run".into(), String::new());
+            ws.columns.push(c);
+        }
+        assert!(ws.rename_parameter_row("Dose", "run").unwrap_err().contains("already"));
+        assert!(ws.rename_parameter_row("Nope", "X").is_err());
+        ws.rename_parameter_row("Dose", "Amount").unwrap();
+        assert_eq!(ws.parameter_names(), ["Amount", "Run"]);
+        assert_eq!(ws.columns[1].params["Amount"], "10 mg", "the values move with the row");
+        assert!(ws.remove_parameter_row("Run"));
+        assert!(!ws.remove_parameter_row("Run"));
+        assert_eq!(ws.parameter_names(), ["Amount"]);
+    }
+
+    #[test]
+    fn a_new_parameter_row_reaches_every_column_and_names_are_unique() {
+        // T309.
+        let mut ws = Worksheet::new("Sheet1");
+        for (i, n) in ["A", "B"].iter().enumerate() {
+            ws.columns.push(Column::new(
+                crate::ColumnId(i as u64 + 1),
+                *n,
+                Designation::Y,
+                ColumnData::numeric(vec![1.0]),
+            ));
+        }
+        assert!(ws.add_parameter_row(" Dose ").is_ok());
+        assert_eq!(ws.parameter_names(), ["Dose"]);
+        assert!(ws.columns.iter().all(|c| c.params.get("Dose").is_some_and(String::is_empty)));
+        assert!(ws.add_parameter_row("dose").unwrap_err().contains("already"));
+        assert!(ws.add_parameter_row("  ").is_err());
+        assert!(Worksheet::new("Empty").add_parameter_row("X").is_err());
+    }
+
     fn book_with(columns: Vec<ColumnData>) -> (Project, WindowId) {
         let mut p = Project::new();
         let b = p.add_workbook("");
@@ -456,6 +677,31 @@ mod tests {
         assert_eq!(shown, "0.30\ta b\n--\t\"x\ty\"\n2.00\t\n");
         let full = ws.copy_text(&[0], 0..3, CopyOptions { full_precision: true, ..Default::default() });
         assert_eq!(full, "0.30000000000000004\n--\n2\n", "a whole number has no useless .0");
+    }
+
+    #[test]
+    fn the_copy_variants_write_what_origin_puts_on_the_clipboard() {
+        // Origin 2016, columns B (Bee, mA, note; 10 20 30) and C (Double, F(x) col(B)*2; 20 40 60)
+        // selected (re-workspace/scratch/t88, local only).
+        let (mut p, b) =
+            book_with(vec![ColumnData::numeric(vec![10.0, 20.0, 30.0]), ColumnData::numeric(vec![20.0, 40.0, 60.0])]);
+        {
+            let ws = &mut p.workbook_mut(b).unwrap().sheets[0];
+            ws.columns[0].long_name = "Bee".into();
+            ws.columns[0].units = "mA".into();
+            ws.columns[0].comments = "note".into();
+            ws.columns[1].long_name = "Double".into();
+            ws.columns[1].formula = Some("col(B)*2".into());
+        }
+        let ws = &p.workbook(b).unwrap().sheets[0];
+        let copy = |part| ws.copy_external_text(&[0, 1], 0..3, CopyOptions { part, ..Default::default() });
+        assert_eq!(copy(CopyPart::Formula), "\tcol(B)*2");
+        assert_eq!(copy(CopyPart::LabelRows), "Bee\tDouble\r\nmA\t\r\nnote\t\r\n\tcol(B)*2");
+        assert_eq!(copy(CopyPart::FormulaAndLabels), "\tcol(B)*2\r\nBee\tDouble\r\nmA\t\r\nnote\t");
+        assert_eq!(copy(CopyPart::All), "\tcol(B)*2\r\nBee\tDouble\r\nmA\t\r\nnote\t\r\n10\t20\r\n20\t40\r\n30\t60");
+        // Copy including label rows (Ctrl+Shift+C), unchanged: the label rows, F(x)= and the values.
+        let with = ws.copy_external_text(&[0, 1], 0..3, CopyOptions { label_rows: true, ..Default::default() });
+        assert_eq!(with, "Bee\tDouble\r\nmA\t\r\nnote\t\r\n\tcol(B)*2\r\n10\t20\r\n20\t40\r\n30\t60");
     }
 
     #[test]
@@ -496,6 +742,14 @@ mod tests {
         // Clearing the last values shortens the column.
         ws.clear_cells(&[0], 3..4);
         assert_eq!(ws.columns[0].len(), 1);
+    }
+
+    #[test]
+    fn a_pasted_formula_keeps_the_commas_of_its_arguments() {
+        // T499: commas inside the parentheses of a field that starts with = separate nothing.
+        assert_eq!(parse_table("=IF(A1>1, 2, 3)"), vec![vec!["=IF(A1>1, 2, 3)"]]);
+        assert_eq!(parse_table("=SUM(A1,B1),3\n4,5"), vec![vec!["=SUM(A1,B1)", "3"], vec!["4", "5"]]);
+        assert_eq!(parse_table("1,(2,3)"), vec![vec!["1", "(2", "3)"]], "plain CSV splits as before");
     }
 
     #[test]

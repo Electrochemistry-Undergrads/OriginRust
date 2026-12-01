@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use sheaf_core::{ColumnData, Project, Window};
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Read, Write};
+use std::io::{BufReader, BufWriter, Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
@@ -31,6 +31,29 @@ struct Manifest {
     /// Set on a companion file that Sheaf wrote next to an `.opj` (see `crate::save`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     companion: bool,
+    /// Set on a window file (File > Save Window As): `workbook` or `graph`. See `crate::window_file`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    window: Option<String>,
+    /// Set on a user graph template (File > Save Template As): `graph`. See `crate::user_templates`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    template: Option<String>,
+}
+
+/// What a file says it is, besides a project.
+#[derive(Clone, Copy)]
+enum Marker<'a> {
+    Project,
+    Companion,
+    Window(&'a str),
+    Template(&'a str),
+}
+
+/// What a reader wants a file to be; anything else is refused before data is read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Want {
+    Project,
+    Window,
+    Template,
 }
 
 fn numeric_member(id: u64) -> String {
@@ -47,17 +70,55 @@ fn mixed_member(id: u64) -> String {
     format!("data/{id}.mixed.json")
 }
 
+/// The member that holds the numbers of a matrix sheet: `rows * cols` doubles, row by row.
+fn matrix_member(data_id: u64) -> String {
+    format!("data/m{data_id}.f64")
+}
+
 /// Saves a project. The archive is written to a temporary file next to
 /// `path` and then renamed over it, so a crash never leaves a half-written
 /// project behind.
 pub fn save(project: &Project, path: &Path) -> Result<(), IoError> {
-    save_marked(project, path, false)
+    save_marked(project, path, Marker::Project)
 }
 
 /// Like [`save`], and marks the file as a companion of an `.opj` that Sheaf wrote, so that Sheaf
 /// can tell it from a project the user made and delete it when it is no longer needed.
 pub fn save_companion(project: &Project, path: &Path) -> Result<(), IoError> {
-    save_marked(project, path, true)
+    save_marked(project, path, Marker::Companion)
+}
+
+/// Writes a window file: the same archive as a project, with `window` (`workbook` or `graph`) in the
+/// manifest so that it is never taken for a project.
+pub(crate) fn save_window_file(project: &Project, path: &Path, window: &str) -> Result<(), IoError> {
+    save_marked(project, path, Marker::Window(window))
+}
+
+/// Writes a user template file: the same archive as a project, with `template` (`graph`) in the
+/// manifest so that it is never taken for a project or a window file.
+pub(crate) fn save_template_file(project: &Project, path: &Path, template: &str) -> Result<(), IoError> {
+    save_marked(project, path, Marker::Template(template))
+}
+
+/// The manifest of `path`; `None` for a file that is not a Sheaf archive and a file that cannot be read.
+fn sheaf_manifest(path: &Path) -> Option<Manifest> {
+    let file = File::open(path).ok()?;
+    let mut archive = ZipArchive::new(BufReader::new(file)).ok()?;
+    let bytes = read_member(&mut archive, path, MANIFEST).ok()??;
+    let manifest = serde_json::from_slice::<Manifest>(&bytes).ok()?;
+    (manifest.format == FORMAT_NAME).then_some(manifest)
+}
+
+/// The `window` marker of the manifest of `path`: `None` for a project, a companion, a file that is
+/// not a Sheaf archive and a file that cannot be read.
+pub(crate) fn window_marker(path: &Path) -> Option<String> {
+    sheaf_manifest(path)?.window
+}
+
+/// The `template` marker of the manifest of `path`: `None` for a project, a window file, a file that
+/// is not a Sheaf archive and a file that cannot be read.
+pub(crate) fn template_marker(path: &Path) -> Option<String> {
+    sheaf_manifest(path)?.template
 }
 
 /// True when `path` is a project file that Sheaf wrote as a companion of an `.opj`. False for any
@@ -69,11 +130,11 @@ pub fn is_companion(path: &Path) -> bool {
     serde_json::from_slice::<Manifest>(&bytes).is_ok_and(|m| m.format == FORMAT_NAME && m.companion)
 }
 
-fn save_marked(project: &Project, path: &Path, companion: bool) -> Result<(), IoError> {
+fn save_marked(project: &Project, path: &Path, marker: Marker<'_>) -> Result<(), IoError> {
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "project".to_string());
     let tmp: PathBuf = parent.join(format!(".{name}.{}.tmp", std::process::id()));
-    let result = write_archive(project, path, &tmp, companion)
+    let result = write_archive(project, path, &tmp, marker)
         .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| IoError::io(path, e)));
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -81,7 +142,7 @@ fn save_marked(project: &Project, path: &Path, companion: bool) -> Result<(), Io
     result
 }
 
-fn write_archive(project: &Project, path: &Path, tmp: &Path, companion: bool) -> Result<(), IoError> {
+fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>) -> Result<(), IoError> {
     let zip_err = |source: ZipError| IoError::Zip { path: path.to_path_buf(), source };
     let io_err = |source: std::io::Error| IoError::io(path, source);
     let json_err = |member: &str, source: serde_json::Error| IoError::Json {
@@ -92,11 +153,19 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, companion: bool) ->
 
     // Refuse before writing anything: two columns with one id would overwrite each other's data.
     let mut seen = HashSet::new();
+    let mut seen_matrix = HashSet::new();
     for w in &project.windows {
         if let Window::Workbook(b) = w {
             for c in b.sheets.iter().flat_map(|s| &s.columns) {
                 if !seen.insert(c.id.0) {
                     return Err(IoError::DuplicateColumnId { path: path.to_path_buf(), id: c.id.0 });
+                }
+            }
+        }
+        if let Window::Matrix(m) = w {
+            for s in &m.sheets {
+                if !seen_matrix.insert(s.data_id) {
+                    return Err(IoError::DuplicateColumnId { path: path.to_path_buf(), id: s.data_id });
                 }
             }
         }
@@ -115,38 +184,69 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, companion: bool) ->
         format: FORMAT_NAME.to_string(),
         version: FORMAT_VERSION,
         app: env!("CARGO_PKG_VERSION").to_string(),
-        companion,
+        companion: matches!(marker, Marker::Companion),
+        window: match marker {
+            Marker::Window(w) => Some(w.to_string()),
+            _ => None,
+        },
+        template: match marker {
+            Marker::Template(t) => Some(t.to_string()),
+            _ => None,
+        },
     };
     put(&mut zip, MANIFEST, &serde_json::to_vec_pretty(&manifest).map_err(|e| json_err(MANIFEST, e))?)?;
     put(&mut zip, PROJECT, &serde_json::to_vec_pretty(project).map_err(|e| json_err(PROJECT, e))?)?;
 
+    // The data members, in the order of the windows and their columns. Deflating them is most of
+    // the time of a save (T426), so large projects compress them on several threads, each into an
+    // archive in memory, and copy the compressed members into the file in the same order: the
+    // file is the same as one written member by member.
+    let mut jobs: Vec<DataMember<'_>> = Vec::new();
     for w in &project.windows {
-        let Window::Workbook(book) = w else { continue };
-        for col in book.sheets.iter().flat_map(|s| &s.columns) {
-            match &col.data {
-                ColumnData::Numeric(values) => {
-                    let mut bytes = Vec::with_capacity(values.len() * 8);
-                    for v in values.iter() {
-                        bytes.extend_from_slice(&v.to_le_bytes());
-                    }
-                    put(&mut zip, &numeric_member(col.id.0), &bytes)?;
-                }
-                ColumnData::Mixed { numbers, texts } => {
-                    let mut bytes = Vec::with_capacity(numbers.len() * 8);
-                    for v in numbers.iter() {
-                        bytes.extend_from_slice(&v.to_le_bytes());
-                    }
-                    put(&mut zip, &numeric_member(col.id.0), &bytes)?;
-                    let member = mixed_member(col.id.0);
-                    let json = serde_json::to_vec(texts.as_ref()).map_err(|e| json_err(&member, e))?;
-                    put(&mut zip, &member, &json)?;
-                }
-                ColumnData::Text(values) => {
-                    let member = text_member(col.id.0);
-                    let bytes = serde_json::to_vec(values.as_ref()).map_err(|e| json_err(&member, e))?;
-                    put(&mut zip, &member, &bytes)?;
-                }
-            }
+        if let Window::Matrix(book) = w {
+            jobs.extend(book.sheets.iter().map(DataMember::Matrix));
+        }
+        if let Window::Workbook(book) = w {
+            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(DataMember::Column));
+        }
+    }
+    let total: usize = jobs.iter().map(DataMember::size).sum();
+    let threads = if total < PARALLEL_FROM {
+        1
+    } else {
+        std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8).min(jobs.len().max(1))
+    };
+    if threads <= 1 {
+        for job in &jobs {
+            job.write(&mut |name, bytes| put(&mut zip, name, bytes), &json_err)?;
+        }
+    } else {
+        let groups = split_by_size(&jobs, threads);
+        let parts: Vec<Result<Vec<u8>, IoError>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = groups
+                .iter()
+                .map(|group| {
+                    scope.spawn(|| -> Result<Vec<u8>, IoError> {
+                        let mut part = ZipWriter::new(Cursor::new(Vec::new()));
+                        for job in *group {
+                            job.write(
+                                &mut |name, bytes| {
+                                    let opts = options.large_file(bytes.len() as u64 >= u64::from(u32::MAX));
+                                    part.start_file(name, opts).map_err(zip_err)?;
+                                    part.write_all(bytes).map_err(io_err)
+                                },
+                                &json_err,
+                            )?;
+                        }
+                        Ok(part.finish().map_err(zip_err)?.into_inner())
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().expect("a save thread panicked")).collect()
+        });
+        for part in parts {
+            let archive = ZipArchive::new(Cursor::new(part?)).map_err(zip_err)?;
+            zip.merge_archive(archive).map_err(zip_err)?;
         }
     }
     let mut out = zip.finish().map_err(zip_err)?;
@@ -155,9 +255,106 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, companion: bool) ->
     file.sync_all().map_err(io_err)
 }
 
+/// Below this many bytes of data a project is compressed on one thread (threads cost more than they
+/// save on small files).
+const PARALLEL_FROM: usize = 4 << 20;
+
+/// One window's data that goes to the archive as one or two members.
+enum DataMember<'a> {
+    Matrix(&'a sheaf_core::matrix::MatrixSheet),
+    Column(&'a sheaf_core::Column),
+}
+
+impl DataMember<'_> {
+    /// About how many bytes the member's data has (for sharing the work between threads).
+    fn size(&self) -> usize {
+        match self {
+            DataMember::Matrix(s) => s.values().len() * 8,
+            DataMember::Column(c) => match &c.data {
+                ColumnData::Numeric(v) => v.len() * 8,
+                ColumnData::Mixed { numbers, texts } => numbers.len() * 8 + texts.len() * 16,
+                ColumnData::Text(v) => v.iter().map(|t| t.len() + 3).sum(),
+            },
+        }
+    }
+
+    /// Writes the member(s) with `put(name, bytes)`.
+    fn write(
+        &self,
+        put: &mut dyn FnMut(&str, &[u8]) -> Result<(), IoError>,
+        json_err: &dyn Fn(&str, serde_json::Error) -> IoError,
+    ) -> Result<(), IoError> {
+        let doubles = |values: &[f64]| {
+            let mut bytes = Vec::with_capacity(values.len() * 8);
+            for v in values {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+            bytes
+        };
+        match self {
+            DataMember::Matrix(sheet) => put(&matrix_member(sheet.data_id), &doubles(sheet.values())),
+            DataMember::Column(col) => match &col.data {
+                ColumnData::Numeric(values) => put(&numeric_member(col.id.0), &doubles(values)),
+                ColumnData::Mixed { numbers, texts } => {
+                    put(&numeric_member(col.id.0), &doubles(numbers))?;
+                    let member = mixed_member(col.id.0);
+                    let json = serde_json::to_vec(texts.as_ref()).map_err(|e| json_err(&member, e))?;
+                    put(&member, &json)
+                }
+                ColumnData::Text(values) => {
+                    let member = text_member(col.id.0);
+                    let bytes = serde_json::to_vec(values.as_ref()).map_err(|e| json_err(&member, e))?;
+                    put(&member, &bytes)
+                }
+            },
+        }
+    }
+}
+
+/// Cuts `jobs` into at most `n` runs in order, of about the same total size.
+fn split_by_size<'a, 'b>(jobs: &'a [DataMember<'b>], n: usize) -> Vec<&'a [DataMember<'b>]> {
+    let total: usize = jobs.iter().map(DataMember::size).sum::<usize>().max(1);
+    let mut out = Vec::new();
+    let (mut start, mut acc) = (0, 0usize);
+    for (i, job) in jobs.iter().enumerate() {
+        acc += job.size();
+        // Close the run when it has reached its share of the total.
+        if acc * n >= total * (out.len() + 1) && out.len() + 1 < n {
+            out.push(&jobs[start..=i]);
+            start = i + 1;
+        }
+    }
+    if start < jobs.len() {
+        out.push(&jobs[start..]);
+    }
+    out
+}
+
 /// Loads a project and makes sure its identifier counter is ahead of every
-/// identifier in the file.
+/// identifier in the file. A window file (File > Save Window As) and a user template file (File >
+/// Save Template As) are refused: they are never opened as a project, so they cannot replace one
+/// (see [`crate::window_file`] and [`crate::user_templates`]).
 pub fn load(path: &Path) -> Result<Project, IoError> {
+    load_any(path, Want::Project).map(|(project, _)| project)
+}
+
+/// Loads a window file: the project it holds and the kind in its manifest. A project, or a file
+/// without the marker, is refused.
+pub(crate) fn load_window_file(path: &Path) -> Result<(Project, String), IoError> {
+    let (project, kind) = load_any(path, Want::Window)?;
+    Ok((project, kind.unwrap_or_default()))
+}
+
+/// Loads a user template file: the project it holds and the kind in its manifest. Anything without
+/// the template marker is refused.
+pub(crate) fn load_template_file(path: &Path) -> Result<(Project, String), IoError> {
+    let (project, kind) = load_any(path, Want::Template)?;
+    Ok((project, kind.unwrap_or_default()))
+}
+
+/// Reads the archive. The manifest is checked before any data is read: a window or template file is
+/// refused when a project is wanted, a file without the wanted marker otherwise. Returns the marker.
+fn load_any(path: &Path, want: Want) -> Result<(Project, Option<String>), IoError> {
     let file = File::open(path).map_err(|e| IoError::io(path, e))?;
     let mut archive =
         ZipArchive::new(BufReader::new(file)).map_err(|source| IoError::Zip { path: path.to_path_buf(), source })?;
@@ -171,6 +368,14 @@ pub fn load(path: &Path) -> Result<Project, IoError> {
     })?;
     if manifest.format != FORMAT_NAME {
         return Err(IoError::NotAProject { path: path.to_path_buf() });
+    }
+    let here = path.to_path_buf();
+    match want {
+        Want::Project if manifest.window.is_some() => return Err(IoError::IsAWindowFile { path: here }),
+        Want::Project if manifest.template.is_some() => return Err(IoError::IsATemplateFile { path: here }),
+        Want::Window if manifest.window.is_none() => return Err(IoError::NotAWindowFile { path: here }),
+        Want::Template if manifest.template.is_none() => return Err(IoError::NotATemplateFile { path: here }),
+        _ => {}
     }
     if manifest.version > FORMAT_VERSION {
         return Err(IoError::UnsupportedVersion {
@@ -192,6 +397,38 @@ pub fn load(path: &Path) -> Result<Project, IoError> {
     })?;
 
     for w in &mut project.windows {
+        if let Window::Matrix(book) = w {
+            if book.sheets.is_empty() {
+                book.sheets.push(sheaf_core::MatrixSheet::new("MSheet1", 0, 1, 1));
+                book.active_sheet = 0;
+            }
+            for sheet in &mut book.sheets {
+                let member = matrix_member(sheet.data_id);
+                let Some(bytes) = read_member(&mut archive, path, &member)? else {
+                    return Err(IoError::MissingColumnData {
+                        path: path.to_path_buf(),
+                        column: format!("matrix sheet '{}' (id {})", sheet.name, sheet.data_id),
+                    });
+                };
+                let expected = sheet.rows.saturating_mul(sheet.cols);
+                if bytes.len() % 8 != 0 || bytes.len() / 8 != expected {
+                    return Err(IoError::Corrupt {
+                        path: path.to_path_buf(),
+                        member,
+                        detail: format!(
+                            "has {} bytes, but a matrix of {} x {} needs {}",
+                            bytes.len(),
+                            sheet.rows,
+                            sheet.cols,
+                            expected * 8
+                        ),
+                    });
+                }
+                let values = bytes.as_chunks::<8>().0.iter().map(|c| f64::from_le_bytes(*c)).collect();
+                sheet.data = ColumnData::numeric(values);
+            }
+            continue;
+        }
         let Window::Workbook(book) = w else { continue };
         // A damaged or hand-edited file may list no sheets; the rest of the program assumes at
         // least one, so an empty first sheet is added.
@@ -245,7 +482,7 @@ pub fn load(path: &Path) -> Result<Project, IoError> {
         }
     }
     project.repair_ids();
-    Ok(project)
+    Ok((project, if want == Want::Template { manifest.template } else { manifest.window }))
 }
 
 /// Reads one archive member; `None` when the archive has no such member.
@@ -338,6 +575,149 @@ mod tests {
         assert_eq!(names.len(), 1, "{names:?}");
         // Saving again over an existing file works.
         save(&p, &path).unwrap();
+    }
+
+    /// T426: a project big enough for the parallel save (several threads, merged in order) reads back
+    /// equal, with every member in the order of a one-thread save.
+    #[test]
+    fn a_large_project_saved_on_several_threads_reads_back_the_same() {
+        let dir = TempDir::new("parallel");
+        let path = dir.file("big.sheaf");
+        let mut p = sample();
+        let book = p.add_workbook("big");
+        for c in 0..6 {
+            let v: Vec<f64> = (0..120_000).map(|i| (i as f64 * 0.01 + c as f64).sin()).collect();
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        }
+        let texts: Vec<String> = (0..20_000).map(|i| format!("t{i}")).collect();
+        p.add_column(book, 0, Designation::Label, ColumnData::text(texts)).unwrap();
+        let m = p.add_matrix_book("field");
+        p.matrix_book_mut(m).unwrap().sheets[0].set_dimensions(200, 300, None).unwrap();
+        p.matrix_book_mut(m).unwrap().sheets[0].set_values("i*j").unwrap();
+        let jobs: usize = p
+            .windows
+            .iter()
+            .map(|w| match w {
+                Window::Workbook(b) => {
+                    b.sheets.iter().flat_map(|s| &s.columns).map(|c| DataMember::Column(c).size()).sum()
+                }
+                Window::Matrix(b) => b.sheets.iter().map(|s| DataMember::Matrix(s).size()).sum(),
+                _ => 0,
+            })
+            .sum();
+        assert!(jobs > PARALLEL_FROM, "the test project takes the parallel path ({jobs} bytes)");
+        save(&p, &path).unwrap();
+        let back = load(&path).unwrap();
+        same_data(&p, &back);
+        // The members are in window and column order, as one thread writes them.
+        let names: Vec<String> = {
+            let mut a = ZipArchive::new(BufReader::new(File::open(&path).unwrap())).unwrap();
+            (0..a.len()).map(|i| a.by_index(i).unwrap().name().unwrap().to_string()).collect()
+        };
+        let mut expected = vec![MANIFEST.to_string(), PROJECT.to_string()];
+        for w in &p.windows {
+            if let Window::Matrix(b) = w {
+                expected.extend(b.sheets.iter().map(|s| matrix_member(s.data_id)));
+            }
+            if let Window::Workbook(b) = w {
+                for c in b.sheets.iter().flat_map(|s| &s.columns) {
+                    match &c.data {
+                        ColumnData::Numeric(_) => expected.push(numeric_member(c.id.0)),
+                        ColumnData::Mixed { .. } => expected.extend([numeric_member(c.id.0), mixed_member(c.id.0)]),
+                        ColumnData::Text(_) => expected.push(text_member(c.id.0)),
+                    }
+                }
+            }
+        }
+        assert_eq!(names, expected);
+    }
+
+    /// The work is cut into runs in order that cover every member once.
+    #[test]
+    fn the_members_are_split_in_order_without_gaps() {
+        let p = sample();
+        let cols: Vec<&Column> = p.workbooks().flat_map(|b| b.sheets.iter().flat_map(|s| &s.columns)).collect();
+        let jobs: Vec<DataMember<'_>> = cols.iter().map(|c| DataMember::Column(c)).collect();
+        for n in 1..=5 {
+            let runs = split_by_size(&jobs, n);
+            assert!(runs.len() <= n.max(1));
+            assert_eq!(runs.iter().map(|r| r.len()).sum::<usize>(), jobs.len(), "n = {n}");
+        }
+    }
+
+    #[test]
+    fn round_trip_keeps_matrix_books_and_their_labels() {
+        let dir = TempDir::new("matrix");
+        let path = dir.file("m.sheaf");
+        let mut p = sample();
+        let m = p.add_matrix_book("field");
+        {
+            let s = &mut p.matrix_book_mut(m).unwrap().sheets[0];
+            s.set_dimensions(3, 4, Some((10.0, 40.0, 1.0, 3.0))).unwrap();
+            s.set_values("i*10+j").unwrap();
+            s.set_value(1, 1, f64::NAN).unwrap();
+            s.x.long_name = "Potential".into();
+            s.x.units = "V".into();
+            s.z.comments = "current density".into();
+        }
+        let second = {
+            let mut sh = sheaf_core::MatrixSheet::new("MSheet2", 0, 2, 2);
+            sh.set_values("x+y").unwrap();
+            sh
+        };
+        let m2 = p.adopt_matrix_book("second", vec![second]);
+        save(&p, &path).unwrap();
+        let back = load(&path).unwrap();
+        same_data(&p, &back);
+        let s = &back.matrix_book(m).unwrap().sheets[0];
+        assert_eq!((s.rows, s.cols), (3, 4));
+        assert!(s.value(1, 1).is_nan());
+        assert_eq!(s.value(2, 3), 34.0);
+        assert_eq!(s.x.units, "V");
+        assert_eq!(back.matrix_book(m2).unwrap().sheets[0].value(1, 1), 20.0);
+    }
+
+    #[test]
+    fn round_trip_keeps_heat_map_and_contour_graphs() {
+        use sheaf_core::template::FieldTemplate;
+        let dir = TempDir::new("field-graphs");
+        let path = dir.file("f.sheaf");
+        let mut p = sample();
+        let m = p.add_matrix_book("field");
+        p.matrix_book_mut(m).unwrap().sheets[0].set_values("i+j").unwrap();
+        let hm = p.plot_matrix(FieldTemplate::HeatMap, m, 0).unwrap();
+        let book = p.workbooks().next().unwrap().id;
+        let cols: Vec<_> = p.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        let _ = book;
+        let xyz = p.plot_xyz(FieldTemplate::ContourFill, cols[0], cols[1], cols[1]).unwrap();
+        p.graph_mut(xyz).unwrap().layers[0].field.as_mut().unwrap().levels.min = Some(-2.5);
+        save(&p, &path).unwrap();
+        let back = load(&path).unwrap();
+        same_data(&p, &back);
+        assert!(back.graph(hm).unwrap().layers[0].field.is_some());
+        assert_eq!(back.graph(xyz).unwrap().layers[0].field.as_ref().unwrap().levels.min, Some(-2.5));
+        // The XYZ graph's columns count as read by the graph.
+        assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 3);
+    }
+
+    #[test]
+    fn a_project_file_without_matrices_still_loads() {
+        // Files written before matrix windows existed have no matrix members and no matrix windows.
+        let dir = TempDir::new("nomatrix");
+        let path = dir.file("old.sheaf");
+        save(&sample(), &path).unwrap();
+        assert!(load(&path).unwrap().matrix_books().next().is_none());
+    }
+
+    #[test]
+    fn a_matrix_member_of_the_wrong_size_is_refused() {
+        let dir = TempDir::new("badmatrix");
+        let path = dir.file("bad.sheaf");
+        let mut p = Project::new();
+        let m = p.add_matrix_book("");
+        p.matrix_book_mut(m).unwrap().sheets[0].rows = 40; // data (32 x 32) no longer fits
+        save(&p, &path).unwrap();
+        assert!(matches!(load(&path), Err(IoError::Corrupt { .. })));
     }
 
     #[test]

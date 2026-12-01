@@ -221,6 +221,13 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         &["histogram", "--y", "C", "--bins", "8", "--no-graph"],
     );
     parity(&dir, "normality", &["B", "C"], json!({}), &["normality", "--y", "B,C"]);
+    parity(
+        &dir,
+        "stemleaf",
+        &["C"],
+        json!({"leaf_unit": 0.5, "split": true}),
+        &["stemleaf", "--y", "C", "--leaf-unit", "0.5", "--split"],
+    );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);
     parity(&dir, "mannwhitney", &["C", "D"], json!({}), &["mannwhitney", "--y", "C,D"]);
@@ -231,7 +238,37 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"type": "low-pass", "cutoff": 10.0}),
         &["fft-filter", "--y", "A", "--type", "low-pass", "--cutoff", "10"],
     );
+    parity(
+        &dir,
+        "iir_filter",
+        &["B"],
+        json!({"type": "band-pass", "method": "chebyshev1", "order": 3, "cutoff": 2.0, "cutoff2": 20.0, "forward_backward": true}),
+        &[
+            "iir-filter",
+            "--y",
+            "B",
+            "--type",
+            "band-pass",
+            "--method",
+            "chebyshev1",
+            "--order",
+            "3",
+            "--cutoff",
+            "2",
+            "--cutoff2",
+            "20",
+            "--forward-backward",
+        ],
+    );
+    parity(
+        &dir,
+        "fir_filter",
+        &["B"],
+        json!({"order": 30, "cutoff": 10.0, "window": "blackman"}),
+        &["fir-filter", "--y", "B", "--order", "30", "--cutoff", "10", "--window", "blackman"],
+    );
     parity(&dir, "polygon_area", &["A"], json!({}), &["polygon-area", "--y", "A"]);
+    parity(&dir, "xyz_area", &["A", "B", "C"], json!({}), &["xyz-area", "--y", "A,B,C"]);
     parity(&dir, "hilbert", &["A"], json!({}), &["hilbert", "--y", "A"]);
 }
 
@@ -306,7 +343,7 @@ fn power_puts_its_workbook_into_the_session_project() {
 #[test]
 fn mcp_defaults_equal_the_command_line_defaults() {
     // (subcommand, extra arguments, MCP tool, MCP options)
-    let cases: [(&str, &[&str], &str, serde_json::Value); 16] = [
+    let cases: [(&str, &[&str], &str, serde_json::Value); 19] = [
         ("integrate", &[], "integrate", serde_json::json!({})),
         ("smooth", &[], "smooth", serde_json::json!({})),
         ("differentiate", &[], "differentiate", serde_json::json!({})),
@@ -319,6 +356,14 @@ fn mcp_defaults_equal_the_command_line_defaults() {
         ("median-filter", &[], "median_filter", serde_json::json!({})),
         ("decimate", &[], "decimate", serde_json::json!({})),
         ("decimate", &["--filter", "fir"], "decimate", serde_json::json!({"filter": "fir"})),
+        ("wavelet-decompose", &[], "wavelet_decompose", serde_json::json!({})),
+        (
+            "wavelet-denoise",
+            &["--wavelet", "db4", "--ext", "pad0", "--level", "2"],
+            "wavelet_denoise",
+            serde_json::json!({"wavelet": "db4", "ext": "pad0", "level": 2}),
+        ),
+        ("wavelet-smooth", &["--cutoff", "30"], "wavelet_smooth", serde_json::json!({"cutoff": 30.0})),
         ("translate", &["--by", "5"], "translate", serde_json::json!({"by": 5.0})),
         ("peaks", &[], "find_peaks", serde_json::json!({})),
         ("stats", &[], "statistics", serde_json::json!({})),

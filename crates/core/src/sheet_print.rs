@@ -5,11 +5,18 @@
 //! operations as EMF, PDF or a preview picture, so Print Preview shows what the printer gets.
 //! See `docs/spec/graphing.md`, section "Printing", for what Origin does and what is Sheaf's rule.
 
+use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
 use crate::color::Color;
 use crate::column::{Column, DEFAULT_WIDTH, Designation};
+use crate::condformat::CellStyles;
+use crate::ids::ColumnId;
 use crate::page_setup::PageSetup;
 use crate::worksheet::Worksheet;
+use std::collections::{BTreeSet, HashSet};
 use std::ops::Range;
+
+mod row_heights;
+pub use row_heights::RowHeights;
 
 /// The measures of a printed table, in points.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -53,6 +60,16 @@ enum LabelRow {
 }
 
 impl LabelRow {
+    fn kind(&self) -> LabelKind {
+        match self {
+            LabelRow::LongName => LabelKind::LongName,
+            LabelRow::Units => LabelKind::Units,
+            LabelRow::Comments => LabelKind::Comments,
+            LabelRow::Formula => LabelKind::Formula,
+            LabelRow::Param(n) => LabelKind::Param(n.clone()),
+        }
+    }
+
     fn title(&self) -> String {
         match self {
             LabelRow::LongName => "Long Name".into(),
@@ -91,6 +108,12 @@ pub fn head_name(sheet: &Worksheet, position: usize) -> String {
     }
 }
 
+/// Selected data cells for a worksheet picture, in original worksheet coordinates.
+pub struct SheetImageSelection {
+    pub columns: HashSet<ColumnId>,
+    pub rows: Range<usize>,
+}
+
 /// What a worksheet prints: its visible columns and the rows its filter lets show, with the label
 /// rows that have any text. Borrowed from the sheet; cell texts are made as pages are drawn.
 #[derive(Clone, Debug)]
@@ -102,17 +125,175 @@ pub struct SheetTable<'a> {
     rows: Vec<usize>,
     labels: Vec<LabelRow>,
     style: PrintStyle,
+    /// Manual cell formats and the conditional-format colours, so the print shows the sheet as
+    /// the grid does.
+    formats: FormatIndex,
+    cond: Option<CellStyles>,
+    row_heights: RowHeights,
+    label_heights: Vec<f64>,
+    column_header_height: f64,
+    column_header: ResolvedStyle<'a>,
+    row_header: ResolvedStyle<'a>,
 }
 
 impl<'a> SheetTable<'a> {
     pub fn new(sheet: &'a Worksheet, style: PrintStyle) -> Self {
-        let cols: Vec<usize> = (0..sheet.columns.len()).filter(|&i| !sheet.columns[i].hidden).collect();
+        Self::with_metrics(sheet, style, &|_, size| size * 1.2 + 2.0)
+    }
+
+    /// Supply installed font line metrics without coupling the model to a font database.
+    pub fn with_metrics(
+        sheet: &'a Worksheet,
+        style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+    ) -> Self {
+        Self::build(sheet, style, line_height, true, None)
+    }
+
+    /// Measure the data and label cells for a worksheet image, which omits the headings.
+    pub fn with_image_metrics(
+        sheet: &'a Worksheet,
+        style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+    ) -> Self {
+        Self::build(sheet, style, line_height, false, None)
+    }
+
+    /// Measure only visible data cells in the supplied selection, using their original styles.
+    pub fn with_selected_image_metrics(
+        sheet: &'a Worksheet,
+        style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+        selection: &SheetImageSelection,
+    ) -> Self {
+        Self::build(sheet, style, line_height, false, Some(selection))
+    }
+
+    fn build(
+        sheet: &'a Worksheet,
+        mut style: PrintStyle,
+        line_height: &dyn Fn(ResolvedStyle<'_>, f64) -> f64,
+        heading_formats: bool,
+        selection: Option<&SheetImageSelection>,
+    ) -> Self {
+        let measurements = sheet.view.cell_measurements;
+        let uniform_height = sheet
+            .view
+            .fitted_cells
+            .row_height()
+            .map(|pixels| f64::from(pixels) * 0.75)
+            .or_else(|| measurements.row_height.map(|p| (style.row_h * f64::from(p) / 100.0).max(0.75)));
+        let scale = f64::from(sheet.font_defaults.size_scale());
+        style.row_h *= scale;
+        style.rownum_w *= scale;
+        style.default_col_w *= scale;
+        let cols: Vec<usize> = sheet
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, column)| !column.hidden && selection.is_none_or(|area| area.columns.contains(&column.id)))
+            .map(|(i, _)| i)
+            .collect();
         let n = sheet.row_count();
-        let rows = sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect());
-        let mut labels = vec![LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula];
-        labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
-        labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
-        SheetTable { sheet, cols, rows, labels, style }
+        let rows = match selection {
+            Some(area) => (area.rows.start..area.rows.end.min(n)).filter(|&row| sheet.row_shown(row)).collect(),
+            None => sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect()),
+        };
+        let mut labels = Vec::new();
+        if selection.is_none() {
+            labels.extend([LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula]);
+            labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
+            labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        }
+        let formats = sheet.format_index();
+        let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
+        let height = |st: ResolvedStyle<'_>| {
+            if st.size_pt.is_none() && st.font.is_none() {
+                return style.row_h;
+            }
+            let size = st.size_pt.map_or(style.font_pt, |p| {
+                f64::from(crate::cellformat::clamp_cell_pt(p)) * style.font_pt / GRID_BODY_PT
+            });
+            line_height(st, size).max(style.row_h)
+        };
+        let (column_header, row_header) = if heading_formats {
+            (sheet.column_header_style(), sheet.row_header_style())
+        } else {
+            (ResolvedStyle::default(), ResolvedStyle::default())
+        };
+        let column_header = ResolvedStyle { bold: true, ..column_header };
+        let column_header_height = height(column_header);
+        let row_header_height = height(row_header);
+        let row_heights = uniform_height
+            .map_or_else(|| RowHeights::new(sheet, &formats, row_header_height, height), RowHeights::constant);
+        let row_heights = if sheet.view.fit_sheet_to_window && sheet.view.fitted_cells.row_height().is_some() {
+            row_heights
+        } else {
+            row_heights.with_sizes(&sheet.row_sizes, 0.75)
+        }
+        .shown(&rows);
+        let label_heights = labels
+            .iter()
+            .map(|l| {
+                cols.iter()
+                    .map(|&c| height(formats.resolve_label(sheet, sheet.columns[c].id, &l.kind())))
+                    .fold(row_header_height, f64::max)
+            })
+            .collect();
+        SheetTable {
+            sheet,
+            cols,
+            rows,
+            labels,
+            style,
+            formats,
+            cond,
+            row_heights,
+            label_heights,
+            column_header_height,
+            column_header,
+            row_header,
+        }
+    }
+
+    /// The manual format of a data cell with the conditional colours over it.
+    fn cell_style(&self, column: &Column, row: usize) -> ResolvedStyle<'a> {
+        let manual = self.formats.resolve(self.sheet, column.id, row);
+        manual.with_conditional(self.cond.as_ref().and_then(|c| c.get(column.id, row)))
+    }
+
+    /// The text of a cell in the column at `cx` of width `cw`, placed by its alignment (or the
+    /// default of its kind) and drawn in its manual font, size, colour and style.
+    fn cell_text(&self, cx: f64, cw: f64, y: f64, text: String, default: Align, st: &ResolvedStyle<'_>) -> PrintOp {
+        let s = &self.style;
+        let align = match st.h_align {
+            Some(HAlign::Left) => Align::Left,
+            Some(HAlign::Center) => Align::Center,
+            Some(HAlign::Right) => Align::Right,
+            Some(HAlign::Auto) | None => default,
+        };
+        let x = match align {
+            Align::Left => cx + s.pad,
+            Align::Center => cx + cw / 2.0,
+            Align::Right => cx + cw - s.pad,
+        };
+        PrintOp::Text {
+            x,
+            y,
+            max_w: cw - 2.0 * s.pad,
+            text,
+            align,
+            bold: st.bold,
+            size: st
+                .size_pt
+                .map_or(s.font_pt, |p| f64::from(crate::cellformat::clamp_cell_pt(p)) * s.font_pt / GRID_BODY_PT),
+            fmt: TextFmt {
+                italic: st.italic,
+                underline: st.underline,
+                family: st.font.map(str::to_string),
+                color: st.text_color,
+            },
+        }
     }
 
     pub fn column_count(&self) -> usize {
@@ -125,24 +306,39 @@ impl<'a> SheetTable<'a> {
 
     /// Height of the head: the grey name row and the label rows.
     pub fn head_height(&self) -> f64 {
-        self.style.row_h * (1 + self.labels.len()) as f64
+        self.column_header_height + self.label_heights.iter().sum::<f64>()
+    }
+
+    /// Width of the row headings and height of the column headings, in points.
+    pub fn heading_extent(&self) -> (f64, f64) {
+        (self.style.rownum_w, self.column_header_height)
     }
 
     /// Width in points of each printed column.
     pub fn column_widths(&self) -> Vec<f64> {
-        let k = self.style.default_col_w / f64::from(DEFAULT_WIDTH);
+        let standard = self.style.default_col_w;
+        let k = standard / f64::from(DEFAULT_WIDTH);
+        let default_width =
+            self.sheet.view.cell_measurements.column_width.map_or(standard, |p| {
+                standard / f64::from(self.sheet.font_defaults.size_scale()) * f64::from(p) / 100.0
+            });
+        let fitted = self.sheet.view.fitted_cells.column_width().map(|pixels| f64::from(pixels) * 0.75);
         self.cols
             .iter()
-            .map(|&c| (f64::from(self.sheet.columns[c].shown_width()) * k).max(self.style.narrowest_col_w))
+            .map(|&c| match self.sheet.columns[c].width {
+                Some(width) => (f64::from(width) * k).max(self.style.narrowest_col_w),
+                None => fitted.unwrap_or_else(|| default_width.max(self.style.narrowest_col_w)),
+            })
             .collect()
     }
 
     /// The pages of a printed area `area_w` x `area_h` points, in printing order.
     pub fn pages(&self, area_w: f64, area_h: f64) -> Vec<PageSlot> {
         let footer = self.style.footer_h;
-        paginate(
+        let mut pages = Vec::new();
+        for col in paginate(
             &self.column_widths(),
-            self.row_count(),
+            0,
             &PageBox {
                 area_w,
                 area_h: area_h - footer,
@@ -150,7 +346,55 @@ impl<'a> SheetTable<'a> {
                 row_h: self.style.row_h,
                 rownum_w: self.style.rownum_w,
             },
-        )
+        ) {
+            let mut start = 0;
+            loop {
+                let top = self.row_heights.offset(start);
+                let room = (area_h - footer - self.head_height()).max(0.0);
+                let mut end = self.row_heights.row_at(top + room + 1e-9).min(self.row_count());
+                // row_at returns the row at an exact boundary; a partial row belongs on the next page.
+                if self.row_heights.offset(end) > top + room + 1e-8 {
+                    end = end.saturating_sub(1);
+                }
+                end = end.max(start.saturating_add(1)).min(self.row_count());
+                pages.push(PageSlot { number: pages.len() + 1, rows: start..end, cols: col.cols.clone() });
+                if end >= self.row_count() {
+                    break;
+                }
+                start = end;
+            }
+        }
+        pages
+    }
+
+    /// The worksheet cells covered by the print area and the breaks between pages (T185).
+    /// `area_w` and `area_h` are the available paper dimensions in points.
+    pub fn page_breaks(&self, area_w: f64, area_h: f64) -> PageBreaks {
+        let (Some(&first_row), Some(&last_row), Some(&first_col), Some(&last_col)) =
+            (self.rows.first(), self.rows.last(), self.cols.first(), self.cols.last())
+        else {
+            return PageBreaks::default();
+        };
+        let bounds = PrintBounds {
+            first_row,
+            last_row,
+            first_column: self.sheet.columns[first_col].id,
+            last_column: self.sheet.columns[last_col].id,
+        };
+        let mut breaks = PageBreaks { bounds: Some(bounds), ..PageBreaks::default() };
+        for page in self.pages(area_w, area_h) {
+            if page.rows.end < self.rows.len()
+                && let Some(&row) = page.rows.end.checked_sub(1).and_then(|i| self.rows.get(i))
+            {
+                breaks.rows.insert(row);
+            }
+            if page.cols.end < self.cols.len()
+                && let Some(&col) = page.cols.end.checked_sub(1).and_then(|i| self.cols.get(i))
+            {
+                breaks.columns.insert(self.sheet.columns[col].id);
+            }
+        }
+        breaks
     }
 
     /// The pages of the sheet on the paper of `setup`: the area inside the margins.
@@ -171,16 +415,59 @@ impl<'a> SheetTable<'a> {
         let cols: Vec<usize> = slot.cols.clone().collect();
         let rows: Vec<usize> = slot.rows.clone().collect();
         let width: f64 = s.rownum_w + cols.iter().map(|&c| widths[c]).sum::<f64>();
-        let height = head_h + rows.len() as f64 * s.row_h;
+        let body_top = self.row_heights.offset(slot.rows.start);
+        let row_top = |r| head_h + self.row_heights.offset(r) - body_top;
+        let column_header_height = self.column_header_height;
+        let label_top = |i: usize| column_header_height + self.label_heights[..i].iter().sum::<f64>();
+        let height = row_top(slot.rows.end);
         // Fills first so the grid is drawn over them.
-        ops.push(PrintOp::Fill { x: 0.0, y: 0.0, w: width, h: s.row_h, color: head_fill });
-        ops.push(PrintOp::Fill { x: 0.0, y: s.row_h, w: width, h: head_h - s.row_h, color: label_fill });
-        ops.push(PrintOp::Fill { x: 0.0, y: head_h, w: s.rownum_w, h: height - head_h, color: head_fill });
+        ops.push(PrintOp::Fill {
+            x: 0.0,
+            y: 0.0,
+            w: width,
+            h: column_header_height,
+            color: self.column_header.fill.unwrap_or(head_fill),
+        });
+        ops.push(PrintOp::Fill {
+            x: 0.0,
+            y: column_header_height,
+            w: width,
+            h: head_h - column_header_height,
+            color: label_fill,
+        });
+        let row_header_top = if self.row_header.fill.is_some() { column_header_height } else { head_h };
+        ops.push(PrintOp::Fill {
+            x: 0.0,
+            y: row_header_top,
+            w: s.rownum_w,
+            h: height - row_header_top,
+            color: self.row_header.fill.unwrap_or(head_fill),
+        });
+        // Manual and conditional fills of cells and label cells.
+        if !self.formats.is_empty() || self.cond.is_some() {
+            let mut x = s.rownum_w;
+            for &c in &cols {
+                let cw = widths[c];
+                let column = &self.sheet.columns[self.cols[c]];
+                for (i, l) in self.labels.iter().enumerate() {
+                    if let Some(color) = self.formats.resolve_label(self.sheet, column.id, &l.kind()).fill {
+                        ops.push(PrintOp::Fill { x, y: label_top(i), w: cw, h: self.label_heights[i], color });
+                    }
+                }
+                for &r in &rows {
+                    if let Some(color) = self.cell_style(column, self.rows[r]).fill {
+                        ops.push(PrintOp::Fill { x, y: row_top(r), w: cw, h: self.row_heights.height(r), color });
+                    }
+                }
+                x += cw;
+            }
+        }
         // The grid.
-        let mut y = 0.0;
-        for _ in 0..=(1 + self.labels.len() + rows.len()) {
+        for y in std::iter::once(0.0)
+            .chain((0..=self.labels.len()).map(label_top))
+            .chain(rows.iter().map(|r| row_top(r + 1)))
+        {
             ops.push(PrintOp::Line { x1: 0.0, y1: y, x2: width, y2: y, width: s.grid_pt, color: line });
-            y += s.row_h;
         }
         let mut x = 0.0;
         ops.push(PrintOp::Line { x1: x, y1: 0.0, x2: x, y2: height, width: s.grid_pt, color: line });
@@ -192,78 +479,82 @@ impl<'a> SheetTable<'a> {
             x += widths[c];
             ops.push(PrintOp::Line { x1: x, y1: 0.0, x2: x, y2: height, width: s.grid_pt, color: line });
         }
-        let base = |row_top: f64| row_top + (s.row_h + s.font_pt * 0.7) / 2.0 - 0.5;
+        let base = |top: f64, height: f64, size: f64| top + (height + size * 0.7) / 2.0 - 0.5;
+        let cell_size = |st: &ResolvedStyle<'_>| {
+            st.size_pt.map_or(s.font_pt, |p| f64::from(crate::cellformat::clamp_cell_pt(p)) * s.font_pt / GRID_BODY_PT)
+        };
+        let row_header_size = cell_size(&self.row_header);
         // Head: names, then the label rows.
         for (k, &c) in cols.iter().enumerate() {
             let (cx, cw) = (xs[k], widths[c]);
             let pos = self.cols[c];
-            ops.push(PrintOp::Text {
-                x: cx + cw / 2.0,
-                y: base(0.0),
-                max_w: cw - 2.0 * s.pad,
-                text: head_name(self.sheet, pos),
-                align: Align::Center,
-                bold: true,
-                size: s.font_pt,
-            });
+            ops.push(self.cell_text(
+                cx,
+                cw,
+                base(0.0, column_header_height, cell_size(&self.column_header)),
+                head_name(self.sheet, pos),
+                Align::Center,
+                &self.column_header,
+            ));
             for (i, l) in self.labels.iter().enumerate() {
                 let text = l.text(&self.sheet.columns[pos]);
                 if text.is_empty() {
                     continue;
                 }
-                ops.push(PrintOp::Text {
-                    x: cx + s.pad,
-                    y: base(s.row_h * (1 + i) as f64),
-                    max_w: cw - 2.0 * s.pad,
+                let st = self.formats.resolve_label(self.sheet, self.sheet.columns[pos].id, &l.kind());
+                ops.push(self.cell_text(
+                    cx,
+                    cw,
+                    base(label_top(i), self.label_heights[i], cell_size(&st)),
                     text,
-                    align: Align::Left,
-                    bold: false,
-                    size: s.font_pt,
-                });
+                    Align::Left,
+                    &st,
+                ));
             }
         }
         for (i, l) in self.labels.iter().enumerate() {
-            ops.push(PrintOp::Text {
-                x: s.rownum_w - s.pad,
-                y: base(s.row_h * (1 + i) as f64),
-                max_w: s.rownum_w - 2.0 * s.pad,
-                text: l.title(),
-                align: Align::Right,
-                bold: false,
-                size: s.font_pt,
-            });
+            ops.push(self.cell_text(
+                0.0,
+                s.rownum_w,
+                base(label_top(i), self.label_heights[i], row_header_size),
+                l.title(),
+                Align::Right,
+                &self.row_header,
+            ));
         }
         // Body: row numbers and the cells as the sheet shows them.
-        for (j, &r) in rows.iter().enumerate() {
-            let top = head_h + s.row_h * j as f64;
-            ops.push(PrintOp::Text {
-                x: s.rownum_w - s.pad,
-                y: base(top),
-                max_w: s.rownum_w - 2.0 * s.pad,
-                text: (self.rows[r] + 1).to_string(),
-                align: Align::Right,
-                bold: false,
-                size: s.font_pt,
-            });
+        let fixed_height = self.sheet.view.cell_measurements.row_height.is_some()
+            || self.sheet.view.fitted_cells.row_height().is_some();
+        for &r in &rows {
+            let top = row_top(r);
+            let height = self.row_heights.height(r);
+            let fixed = fixed_height || self.sheet.row_sizes.height(self.rows[r]).is_some();
+            let fits = |size: f64| !fixed || height >= size;
+            if fits(row_header_size) {
+                ops.push(self.cell_text(
+                    0.0,
+                    s.rownum_w,
+                    base(top, height, row_header_size),
+                    (self.rows[r] + 1).to_string(),
+                    Align::Right,
+                    &self.row_header,
+                ));
+            }
             for (k, &c) in cols.iter().enumerate() {
                 let column = &self.sheet.columns[self.cols[c]];
-                let text = column.shown_text(self.rows[r]);
+                let text = self.sheet.view.data_text(column, self.rows[r], false);
                 if text.is_empty() {
                     continue;
                 }
                 let numeric = !matches!(column.data, crate::column::ColumnData::Text(_))
                     && column.data.text_cell(self.rows[r]).is_none();
                 let (cx, cw) = (xs[k], widths[c]);
-                let (tx, align) = if numeric { (cx + cw - s.pad, Align::Right) } else { (cx + s.pad, Align::Left) };
-                ops.push(PrintOp::Text {
-                    x: tx,
-                    y: base(top),
-                    max_w: cw - 2.0 * s.pad,
-                    text,
-                    align,
-                    bold: false,
-                    size: s.font_pt,
-                });
+                let default = if numeric { Align::Right } else { Align::Left };
+                let st = self.cell_style(column, self.rows[r]);
+                let size = cell_size(&st);
+                if fits(size) {
+                    ops.push(self.cell_text(cx, cw, base(top, height, size), text, default, &st));
+                }
             }
         }
         if s.footer_h > 0.0 {
@@ -275,6 +566,7 @@ impl<'a> SheetTable<'a> {
                 align: Align::Left,
                 bold: false,
                 size: s.font_pt,
+                fmt: TextFmt::default(),
             });
         }
         ops
@@ -323,7 +615,43 @@ pub enum PrintOp {
         align: Align,
         bold: bool,
         size: f64,
+        /// Manual cell format beyond bold and size (Format Cells); default for all other text.
+        fmt: TextFmt,
     },
+}
+
+/// The parts of a text's look that only formatted cells use.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TextFmt {
+    pub italic: bool,
+    pub underline: bool,
+    /// A font family name; `None` is the printout's own font.
+    pub family: Option<String>,
+    /// `None` is black.
+    pub color: Option<Color>,
+}
+
+/// The font size of the grid's body text in points; a formatted size is scaled by the ratio of
+/// the printed font to this, so that a cell looks as big next to the others as it does on screen.
+const GRID_BODY_PT: f64 = 9.0;
+
+/// Worksheet coordinates of the first and last printed body cells, in display order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrintBounds {
+    pub first_row: usize,
+    pub last_row: usize,
+    pub first_column: ColumnId,
+    pub last_column: ColumnId,
+}
+
+/// The worksheet print area and the breaks within it (see [`SheetTable::page_breaks`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PageBreaks {
+    pub bounds: Option<PrintBounds>,
+    /// 0-based sheet rows after which a new page starts.
+    pub rows: BTreeSet<usize>,
+    /// Columns after which a new band of pages starts.
+    pub columns: BTreeSet<ColumnId>,
 }
 
 /// One printed page: which of the table's shown rows and visible columns it holds.
@@ -401,6 +729,87 @@ mod tests {
     }
 
     #[test]
+    fn saved_cell_measurements_resize_the_body_and_change_page_breaks() {
+        use crate::sheet_view::CellMeasurements;
+
+        let mut sheet = Worksheet::new("Sheet1");
+        let mut column = Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![2.5; 4]));
+        column.long_name = "Height".into();
+        sheet.columns.push(column);
+        let style = PrintStyle::default();
+        let before = serde_json::to_string(&sheet).unwrap();
+        assert!(!before.contains("cell_measurements"));
+        let table = SheetTable::new(&sheet, style);
+        let head = table.head_height();
+        let area = (160.0, head + 64.0);
+        assert_eq!(table.pages(area.0, area.1).len(), 1);
+
+        sheet.view.cell_measurements = CellMeasurements { row_height: Some(200), column_width: Some(150) };
+        sheet.view = serde_json::from_str(&serde_json::to_string(&sheet.view).unwrap()).unwrap();
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.head_height(), head);
+        assert_eq!(table.column_widths(), [75.0]);
+        assert_eq!(table.row_heights.height(0), 24.0);
+        assert_eq!(table.pages(area.0, area.1).len(), 2);
+
+        sheet.columns[0].width = Some(DEFAULT_WIDTH);
+        sheet.view.cell_measurements.row_height = Some(10);
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.column_widths(), [50.0]);
+        let slot = &table.pages(area.0, area.1)[0];
+        let ops = table.draw_page(slot, 1);
+        assert!(ops.iter().any(|op| matches!(op, PrintOp::Text { text, .. } if text == "Height")));
+        assert!(!ops.iter().any(|op| matches!(op, PrintOp::Text { text, .. } if text == "2.5")));
+    }
+
+    #[test]
+    fn saved_fitted_measurements_contract_image_and_pdf_geometry() {
+        use crate::sheet_view::FittedCells;
+
+        let mut sheet = Worksheet::new("Sheet1");
+        for i in 1..=8 {
+            sheet.columns.push(Column::new(ColumnId(i), "Data", Designation::Y, ColumnData::numeric(vec![2.5; 80])));
+        }
+        let style = PrintStyle::default();
+        assert!(SheetTable::new(&sheet, style).pages(300.0, 450.0).len() > 1);
+
+        // Turning off Fit leaves its last measurements in place.
+        sheet.view.fitted_cells = FittedCells::new(Some(2.75), Some(22.5));
+        let fitted = sheet.view.fitted_cells;
+        sheet.view = serde_json::from_str(&serde_json::to_string(&sheet.view).unwrap()).unwrap();
+        assert_eq!(sheet.view.fitted_cells, fitted);
+        assert_eq!(sheet.row_count(), 80);
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.column_widths(), [16.875; 8]);
+        assert_eq!(table.row_heights.height(0), 2.0625);
+        assert_eq!(table.pages(300.0, 450.0).len(), 1);
+        let image = SheetTable::with_image_metrics(&sheet, style, &|_, size| size);
+        assert_eq!(image.column_widths(), table.column_widths());
+        assert_eq!(image.row_heights.height(0), table.row_heights.height(0));
+    }
+
+    #[test]
+    fn content_row_sizes_follow_the_rows_into_a_selected_image() {
+        use crate::sheet_view::FittedCells;
+        use crate::worksheet_row_sizes::RowHeight;
+        use std::num::NonZeroU16;
+
+        let mut sheet = sheet();
+        sheet.view.fitted_cells = FittedCells::new(Some(20.0), None);
+        sheet.row_sizes.replace(2..3, vec![RowHeight { rows: 2..3, pixels: NonZeroU16::new(40).unwrap() }]);
+        let style = PrintStyle::default();
+        let table = SheetTable::new(&sheet, style);
+        assert_eq!(table.row_heights.height(1), 15.0);
+        assert_eq!(table.row_heights.height(2), 30.0);
+        assert_eq!(table.row_heights.height(3), 15.0);
+        let selection = SheetImageSelection { columns: HashSet::from([sheet.columns[0].id]), rows: 1..4 };
+        let image = SheetTable::with_selected_image_metrics(&sheet, style, &|_, size| size, &selection);
+        assert_eq!(image.row_heights.offset(1), 15.0);
+        assert_eq!(image.row_heights.offset(2), 45.0);
+        assert_eq!(image.row_heights.offset(3), 60.0);
+    }
+
+    #[test]
     fn rows_go_down_first_then_the_next_columns() {
         // 8 rows fit under the head; 25 rows are 4 bands (8, 8, 8, 1). 100 + 100 + 100 wide
         // columns with a 20 wide row-number column: two fit (20 + 180), the third is a new band.
@@ -445,7 +854,7 @@ mod tests {
         let mut a =
             Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric((1..=40).map(f64::from).collect()))
                 .with_labels("Index", "n", "");
-        a.width = Some(8);
+        a.width = Some(DEFAULT_WIDTH);
         let b = Column::new(
             ColumnId(2),
             "B",
@@ -514,6 +923,207 @@ mod tests {
     }
 
     #[test]
+    fn missing_display_preserves_literal_dashes_and_legacy_output() {
+        let mut ws = sheet();
+        ws.columns[1].data = ColumnData::numeric(vec![0.0, f64::NAN, 1.0]);
+        ws.columns[2].data = ColumnData::text(vec!["--".into()]);
+        let drawn_markers = |sheet: &Worksheet| {
+            let table = SheetTable::new(sheet, PrintStyle::default());
+            let (pages, _) = table.pages_for(&setup());
+            table
+                .draw_page(&pages[0], 1)
+                .iter()
+                .filter(|op| matches!(op, PrintOp::Text { text, .. } if text == "--"))
+                .count()
+        };
+        let legacy = serde_json::to_string(&ws.view).unwrap();
+        assert!(!legacy.contains("show_missing_as_blank"));
+        assert_eq!(drawn_markers(&ws), 2);
+
+        ws.view.show_missing_as_blank = Some(true);
+        let saved = serde_json::to_string(&ws.view).unwrap();
+        ws.view = serde_json::from_str(&saved).unwrap();
+        assert_eq!(ws.view.show_missing_as_blank, Some(true));
+        assert_eq!(drawn_markers(&ws), 1);
+        assert_eq!(ws.view.data_text(&ws.columns[1], 0, false), "0");
+        assert_eq!(ws.view.data_text(&ws.columns[1], 2, false), "1");
+        assert_eq!(ws.view.data_text(&ws.columns[1], 3, false), "");
+
+        ws.view.show_missing_as_blank = Some(false);
+        assert_eq!(drawn_markers(&ws), 2);
+        ws.view = serde_json::from_str(&legacy).unwrap();
+        assert_eq!(ws.view.show_missing_as_blank, None);
+    }
+
+    fn styled() -> crate::cellformat::CellFormat {
+        crate::cellformat::CellFormat {
+            bold: Some(true),
+            italic: Some(true),
+            underline: Some(true),
+            font: Some("Courier New".into()),
+            size_pt: Some(24.0),
+            text_color: Some(Color::rgb(200, 0, 0)),
+            fill: Some(Color::rgb(0, 200, 0)),
+            h_align: Some(HAlign::Center),
+            rich_text: None,
+            float: None,
+        }
+    }
+
+    fn text_op<'a>(ops: &'a [PrintOp], t: &str) -> &'a PrintOp {
+        ops.iter().find(|o| matches!(o, PrintOp::Text { text, .. } if text == t)).expect(t)
+    }
+
+    #[test]
+    fn sizes_are_clamped_like_the_grid() {
+        use crate::cellformat::{CellFormat, FormatTarget, MAX_CELL_PT, MIN_CELL_PT};
+        let mut ws = sheet();
+        let size = |pt: f32| CellFormat { size_pt: Some(pt), ..Default::default() };
+        ws.apply_cell_format(FormatTarget::cells(vec![ColumnId(3)], 0, Some(0)), size(0.25));
+        ws.apply_cell_format(FormatTarget::cells(vec![ColumnId(3)], 1, Some(1)), size(500.0));
+        let t = SheetTable::new(&ws, PrintStyle::default());
+        let (pages, _) = t.pages_for(&setup());
+        let ops = t.draw_page(&pages[0], 1);
+        let PrintOp::Text { size: small, .. } = text_op(&ops, "t1") else { unreachable!() };
+        let PrintOp::Text { size: big, .. } = text_op(&ops, "t2") else { unreachable!() };
+        assert_eq!(*small, f64::from(MIN_CELL_PT) * 8.0 / 9.0);
+        assert_eq!(*big, f64::from(MAX_CELL_PT) * 8.0 / 9.0);
+    }
+
+    #[test]
+    fn formatted_cells_print_styled_and_unformatted_ones_do_not() {
+        use crate::cellformat::FormatTarget;
+        let mut ws = sheet();
+        ws.apply_cell_format(FormatTarget::cells(vec![ColumnId(3)], 1, Some(1)), styled());
+        let t = SheetTable::new(&ws, PrintStyle::default());
+        let (pages, _) = t.pages_for(&setup());
+        let ops = t.draw_page(&pages[0], 1);
+        let PrintOp::Text { bold, size, fmt, align, x, .. } = text_op(&ops, "t2") else { unreachable!() };
+        assert!(*bold && fmt.italic && fmt.underline);
+        assert_eq!(fmt.family.as_deref(), Some("Courier New"));
+        assert_eq!(fmt.color, Some(Color::rgb(200, 0, 0)));
+        assert_eq!(*align, Align::Center);
+        assert_eq!(*size, 24.0 * 8.0 / 9.0, "scaled like the printed font");
+        // The cell's centre: the row number column (30) plus two 50 pt columns plus half of the third.
+        assert_eq!(*x, 30.0 + 100.0 + 25.0);
+        let PrintOp::Text { bold, fmt, align, .. } = text_op(&ops, "t1") else { unreachable!() };
+        assert!(!*bold && *fmt == TextFmt::default() && *align == Align::Left);
+        let fills: Vec<_> = ops
+            .iter()
+            .filter(|o| matches!(o, PrintOp::Fill { color, .. } if *color == Color::rgb(0, 200, 0)))
+            .collect();
+        assert_eq!(fills.len(), 1, "one filled cell");
+        let PrintOp::Fill { x, w, h, y, .. } = fills[0] else { unreachable!() };
+        assert_eq!((*x, *w), (130.0, 50.0));
+        assert!(*h > 24.0, "the large font grows its printed row");
+        assert_eq!(*y, t.head_height() + 12.0, "the second data row");
+    }
+
+    #[test]
+    fn printed_label_cells_take_their_format_and_conditional_colours_win() {
+        use crate::cellformat::{CellFormat, FormatTarget, LabelKind};
+        use crate::condformat::{CondFormat, CondRange, Rule};
+        let mut ws = sheet();
+        ws.apply_cell_format(
+            FormatTarget::label_rows(vec![ColumnId(1)], vec![LabelKind::LongName]),
+            CellFormat { bold: Some(true), fill: Some(Color::rgb(1, 2, 3)), ..Default::default() },
+        );
+        // B: manual fill and text colour on every row; a conditional rule colours the maximum.
+        ws.apply_cell_format(
+            FormatTarget::whole_columns(vec![ColumnId(2)]),
+            CellFormat {
+                fill: Some(Color::rgb(9, 9, 9)),
+                text_color: Some(Color::rgb(9, 9, 8)),
+                bold: Some(true),
+                ..Default::default()
+            },
+        );
+        let colours = |fill, font| crate::condformat::Colours { fill: Some(fill), font: Some(font) };
+        let rule = CondFormat::new(
+            &ws,
+            CondRange::whole_columns(vec![ColumnId(2)]),
+            Rule::MinMax {
+                dir: crate::condformat::Direction::ColumnWise,
+                max: colours(crate::condformat::MAX_FILL, crate::condformat::MAX_FONT),
+                min: colours(crate::condformat::MIN_FILL, crate::condformat::MIN_FONT),
+            },
+        );
+        ws.cond_formats.push(rule);
+        let t = SheetTable::new(&ws, PrintStyle::default());
+        let (pages, _) = t.pages_for(&setup());
+        let ops = t.draw_page(&pages[0], 1);
+        assert!(matches!(text_op(&ops, "Index"), PrintOp::Text { bold: true, .. }));
+        assert!(ops.iter().any(|o| matches!(o, PrintOp::Fill { color, .. } if *color == Color::rgb(1, 2, 3))));
+        // Of 40 rows of B, the smallest and the largest get the conditional fill instead.
+        let manual = |o: &&PrintOp| matches!(o, PrintOp::Fill { color, .. } if *color == Color::rgb(9, 9, 9));
+        assert_eq!(ops.iter().filter(manual).count(), 38);
+        assert!(ops.iter().any(|o| matches!(o, PrintOp::Fill { color, .. } if *color == crate::condformat::MIN_FILL)));
+        let PrintOp::Text { fmt, bold, .. } = text_op(&ops, "0.5") else { unreachable!() };
+        assert_eq!(fmt.color, Some(crate::condformat::MIN_FONT));
+        assert!(*bold, "manual bold stays under a conditional colour");
+        let PrintOp::Text { fmt, .. } = text_op(&ops, "1.5") else { unreachable!() };
+        assert_eq!(fmt.color, Some(Color::rgb(9, 9, 8)), "unmarked cells keep the manual colour");
+    }
+
+    #[test]
+    fn worksheet_standard_colors_print_data_fill_and_data_and_label_text() {
+        use crate::cellformat::CategoryColors;
+
+        let mut ws = sheet();
+        let yellow = Color::rgb(255, 255, 0);
+        ws.standard_colors = CategoryColors { text_color: Some(Color::RED), fill: Some(yellow) };
+        let table = SheetTable::new(&ws, PrintStyle::default());
+        let (pages, _) = table.pages_for(&setup());
+        let ops = table.draw_page(&pages[0], 1);
+        let data_top = table.head_height();
+        let fills = ops.iter().filter_map(|op| match op {
+            PrintOp::Fill { y, color, .. } if *color == yellow => Some(*y),
+            _ => None,
+        });
+        let first_fill = fills.reduce(f64::min);
+        assert_eq!(first_fill, Some(data_top));
+        let heading = head_name(&ws, 0);
+        for (text, expected) in [("Index", Some(Color::RED)), ("t1", Some(Color::RED)), (heading.as_str(), None)] {
+            let PrintOp::Text { fmt, .. } = text_op(&ops, text) else { unreachable!() };
+            assert_eq!(fmt.color, expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn worksheet_heading_colors_reach_the_printed_heads_and_captions() {
+        use crate::cellformat::CategoryColors;
+
+        let mut ws = sheet();
+        let col_fill = Color::rgb(22, 33, 44);
+        let row_fill = Color::rgb(55, 66, 77);
+        ws.label_colors.column_header = CategoryColors { text_color: Some(Color::RED), fill: Some(col_fill) };
+        ws.label_colors.row_header = CategoryColors { text_color: Some(Color::BLUE), fill: Some(row_fill) };
+        let back: Worksheet = serde_json::from_value(serde_json::to_value(&ws).unwrap()).unwrap();
+        assert_eq!(back.label_colors, ws.label_colors);
+        let table = SheetTable::new(&ws, PrintStyle::default());
+        let (row_header_width, column_header_height) = table.heading_extent();
+        let (pages, _) = table.pages_for(&setup());
+        let ops = table.draw_page(&pages[0], 1);
+
+        assert!(matches!(ops[0], PrintOp::Fill { y, h, color, .. }
+            if y == 0.0 && h == column_header_height && color == col_fill));
+        assert!(ops.iter().any(|op| matches!(op, PrintOp::Fill { x, y, w, color, .. }
+            if *x == 0.0 && *y == column_header_height && *w == row_header_width && *color == row_fill)));
+        let heading = head_name(&ws, 0);
+        for (text, expected) in [
+            (heading.as_str(), Some(Color::RED)),
+            ("Long Name", Some(Color::BLUE)),
+            ("2", Some(Color::BLUE)),
+            ("Index", None),
+            ("t1", None),
+        ] {
+            let PrintOp::Text { fmt, .. } = text_op(&ops, text) else { unreachable!() };
+            assert_eq!(fmt.color, expected, "{text}");
+        }
+        assert!(back.format_index().is_empty(), "heading colors are separate from cell formatting");
+    }
+
+    #[test]
     fn a_long_sheet_runs_over_pages_and_numbers_them() {
         let mut ws = sheet();
         for c in &mut ws.columns {
@@ -550,5 +1160,56 @@ mod tests {
         let ops = t.draw_page(&pages[0], 1);
         let has = |s: &str| ops.iter().any(|o| matches!(o, PrintOp::Text { text, .. } if text == s));
         assert!(has("39") && has("40") && !has("t1") && !has("t38"));
+    }
+
+    #[test]
+    fn page_breaks_mark_the_last_row_and_column_of_each_band_but_the_last() {
+        let mut sheet = Worksheet::new("S");
+        for k in 0..6 {
+            let mut c = Column::new(
+                ColumnId(k + 1),
+                crate::column::default_short_name(k as usize),
+                crate::column::Designation::Y,
+                ColumnData::numeric((0..200).map(f64::from).collect()),
+            );
+            c.width = Some(30);
+            sheet.columns.push(c);
+        }
+        let table = SheetTable::new(&sheet, PrintStyle::default());
+        let (w, h) = (300.0, 400.0);
+        let pages = table.pages(w, h);
+        let breaks = table.page_breaks(w, h);
+        let row_ends: BTreeSet<usize> = pages.iter().filter(|p| p.rows.end < 200).map(|p| p.rows.end - 1).collect();
+        assert!(!row_ends.is_empty(), "200 rows take more than one page");
+        assert_eq!(breaks.rows, row_ends);
+        assert!(!breaks.rows.contains(&199), "nothing follows the last row");
+        let bands = pages.iter().map(|p| (p.cols.start, p.cols.end)).collect::<BTreeSet<_>>().len();
+        assert_eq!(breaks.columns.len(), bands - 1);
+        let single_page = table.page_breaks(10_000.0, 100_000.0);
+        assert!(single_page.rows.is_empty() && single_page.columns.is_empty());
+        assert_eq!(
+            single_page.bounds,
+            Some(PrintBounds { first_row: 0, last_row: 199, first_column: ColumnId(1), last_column: ColumnId(6) }),
+        );
+        assert_eq!(breaks.bounds, single_page.bounds);
+    }
+
+    #[test]
+    fn print_bounds_follow_visible_cells_in_sheet_order() {
+        let mut sheet = sheet();
+        sheet.columns[0].hidden = true;
+        sheet.columns.swap(1, 2);
+        sheet.filter = Some(crate::rowfilter::RowFilter {
+            condition: "A > 2 && A < 40".into(),
+            enabled: true,
+            keep: (1..=40).map(|i| i > 2 && i < 40).collect(),
+        });
+        let (w, h) = print_area(&setup());
+        assert_eq!(
+            SheetTable::new(&sheet, PrintStyle::default()).page_breaks(w, h).bounds,
+            Some(PrintBounds { first_row: 2, last_row: 38, first_column: ColumnId(3), last_column: ColumnId(2) }),
+        );
+        sheet.filter.as_mut().unwrap().keep.fill(false);
+        assert_eq!(SheetTable::new(&sheet, PrintStyle::default()).page_breaks(w, h), PageBreaks::default());
     }
 }

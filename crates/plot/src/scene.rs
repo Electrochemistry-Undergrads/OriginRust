@@ -78,6 +78,11 @@ pub enum Item {
         stroke: Option<Stroke>,
     },
     Text(TextItem),
+    /// A PNG picture stretched over `rect` (a picture object of the graph page, T216).
+    Image {
+        rect: Rect,
+        png: std::sync::Arc<Vec<u8>>,
+    },
 }
 
 /// Everything drawn for one layer, in drawing order within each list.
@@ -92,6 +97,9 @@ pub struct LayerScene {
     /// Prefix of `overlay` drawn before the clipped plots (Data on Top of Axes).
     /// The remaining overlay, including legends and annotations, is always drawn last.
     pub underlay_len: usize,
+    /// The layer draws its data over its axes (Data on Top of Axes): the underlay holds the axes then.
+    /// A legend pushed to the back of the data (T152) is in the underlay too, without this.
+    pub data_on_top: bool,
     /// What the items stand for, so that a click can be traced back to an object of the model
     /// (see [`crate::hit`]). Not written to any file.
     pub objects: Vec<SceneObject>,
@@ -121,6 +129,12 @@ pub enum ObjectKind {
     Label(usize),
     /// A drawn line, arrow, rectangle or ellipse: its index in `Layer::shapes`.
     Shape(usize),
+    /// A slope annotation: its index in `Layer::slopes`.
+    Slope(usize),
+    /// A straight line at an axis value with its label: its index in `Layer::straight_lines`.
+    StraightLine(usize),
+    /// A colour scale or bubble scale: its index in `Layer::scales`.
+    Scale(usize),
     /// A plot: its index in `Layer::plots`.
     Plot(usize),
 }

@@ -4,7 +4,8 @@
 
 use super::*;
 use sheaf_core::graph::{
-    BorderStyle, FillPattern, Gradient, GradientDirection, LabelForm, LabelPosition, LineStyle, PlotKind,
+    BorderStyle, FillPattern, Gradient, GradientDirection, LabelForm, LabelPosition, LayerDrawingOrder, LineStyle,
+    PlotKind,
 };
 use sheaf_core::template::Template;
 use sheaf_core::{Color, ColumnData, Designation};
@@ -290,6 +291,40 @@ fn the_layer_background_gradient_and_border_are_drawn() {
 }
 
 #[test]
+fn composite_draws_all_visible_backgrounds_below_earlier_data() {
+    let (mut p, g) = project(Template::Line);
+    let graph = p.graph_mut(g).unwrap();
+    let base = &mut graph.layers[0];
+    base.legend.visible = false;
+    base.plots[0].line = LineStyle::solid(Color::RED, 3.0);
+    let mut cover = base.clone();
+    cover.plots.clear();
+    cover.display.show_x_axes = false;
+    cover.display.show_y_axes = false;
+    cover.background = Some(Color::rgb(18, 163, 188));
+    graph.layers.push(cover);
+    let red_pixels = |p: &Project| {
+        let raster = crate::render_scene_raster(&scene(p, g), 1.0).unwrap();
+        raster.rgba.as_chunks::<4>().0.iter().filter(|&&pixel| pixel == [255, 0, 0, 255]).count()
+    };
+    assert_eq!(red_pixels(&p), 0);
+
+    p.graph_mut(g).unwrap().page.style.layer_drawing_order = LayerDrawingOrder::Composite;
+    let exposed = red_pixels(&p);
+    assert!(exposed > 100);
+    let svg = crate::svg::write_svg(&scene(&p, g));
+    assert!(svg.find("#12A3BC").unwrap() < svg.find("#FF0000").unwrap());
+
+    p.graph_mut(g).unwrap().layers[1].display.hidden = true;
+    assert!(!crate::svg::write_svg(&scene(&p, g)).contains("#12A3BC"));
+    let graph = p.graph_mut(g).unwrap();
+    graph.layers[1].display.hidden = false;
+    graph.layers[1].background = None;
+    graph.page.style.layer_drawing_order = LayerDrawingOrder::LayerByLayer;
+    assert_eq!(red_pixels(&p), exposed);
+}
+
+#[test]
 fn the_x_and_y_axes_switches_hide_one_axis_each() {
     let (mut p, g) = project(Template::LineSymbol);
     let count = |p: &Project| texts(&scene(p, g).layers[0].overlay).len();
@@ -409,4 +444,75 @@ fn the_settings_reach_every_export_format() {
     assert!(render_eps(&p, g).unwrap().len() > 100);
     assert!(render_emf(&p, g).unwrap().len() > 100);
     assert!(render_tiff(&p, g, 100.0).unwrap().len() > 100);
+}
+
+#[test]
+fn a_legend_goes_behind_the_data_or_over_the_labels() {
+    // T152: the legend's Push to back of data and Bring to the front.
+    let (mut p, g) = project(Template::LineSymbol);
+    let font = layer_mut(&mut p, g).new_label_font();
+    layer_mut(&mut p, g).labels.push(sheaf_core::graph::TextLabel::new("note", 0.5, 0.5, font));
+    let legend_of = |s: &scene::Scene| {
+        s.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Legend).cloned().expect("a legend")
+    };
+    let label_of = |s: &scene::Scene| {
+        s.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Label(0)).cloned().expect("the label")
+    };
+    let before = scene(&p, g);
+    let (legend, label) = (legend_of(&before), label_of(&before));
+    assert_eq!(before.layers[0].underlay_len, 0);
+    assert!(legend.items.end <= label.items.start, "under the labels by default");
+    let drawn = before.layers[0].overlay[legend.items.clone()].to_vec();
+
+    layer_mut(&mut p, g).legend.behind_data = true;
+    let s = scene(&p, g);
+    let (l2, lab2) = (legend_of(&s), label_of(&s));
+    assert_eq!(s.layers[0].underlay_len, legend.items.len(), "only the legend is drawn before the data");
+    assert!(!s.layers[0].data_on_top);
+    assert_eq!(l2.items, 0..legend.items.len());
+    assert_eq!(s.layers[0].overlay[l2.items.clone()], drawn[..], "the same items, moved");
+    assert_eq!(
+        s.layers[0].overlay[lab2.items.clone()],
+        before.layers[0].overlay[label.items.clone()],
+        "ranges stay right"
+    );
+    assert_eq!(s.layers[0].overlay.len(), before.layers[0].overlay.len());
+
+    layer_mut(&mut p, g).legend.behind_data = false;
+    layer_mut(&mut p, g).legend.on_top = true;
+    let s = scene(&p, g);
+    let (l3, lab3) = (legend_of(&s), label_of(&s));
+    assert!(lab3.items.end <= l3.items.start, "over the labels after Bring to the front");
+    assert_eq!(s.layers[0].overlay[l3.items.clone()], drawn[..]);
+}
+
+#[test]
+fn an_axis_title_brought_to_the_front_is_drawn_last() {
+    // T153: an axis title's Bring to the front.
+    let (mut p, g) = project(Template::LineSymbol);
+    let font = layer_mut(&mut p, g).new_label_font();
+    layer_mut(&mut p, g).labels.push(sheaf_core::graph::TextLabel::new("note", 0.5, 0.5, font));
+    let of = |s: &scene::Scene, k: scene::ObjectKind| {
+        s.layers[0].objects.iter().find(|o| o.kind == k).cloned().expect("the object")
+    };
+    let before = scene(&p, g);
+    let title = of(&before, scene::ObjectKind::YTitle);
+    let label = of(&before, scene::ObjectKind::Label(0));
+    assert!(title.items.end <= label.items.start, "under the labels by default");
+    let drawn = before.layers[0].overlay[title.items.clone()].to_vec();
+    layer_mut(&mut p, g).y_axis.title_on_top = true;
+    let s = scene(&p, g);
+    let (t2, l2) = (of(&s, scene::ObjectKind::YTitle), of(&s, scene::ObjectKind::Label(0)));
+    assert_eq!(t2.items.end, s.layers[0].overlay.len(), "drawn last");
+    assert_eq!(s.layers[0].overlay[t2.items.clone()], drawn[..]);
+    assert_eq!(
+        s.layers[0].overlay[l2.items.clone()],
+        before.layers[0].overlay[label.items.clone()],
+        "ranges stay right"
+    );
+    let x = of(&s, scene::ObjectKind::XTitle);
+    assert_eq!(
+        s.layers[0].overlay[x.items.clone()],
+        before.layers[0].overlay[of(&before, scene::ObjectKind::XTitle).items][..]
+    );
 }

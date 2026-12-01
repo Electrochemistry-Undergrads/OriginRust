@@ -64,7 +64,9 @@ The ids 507, 510, 511, 532 are assigned by guess from their contents (INFER).
 - Open... [Ctrl+O]; Open Excel... [Ctrl+E]; Open Sample OPJ; Append... (merge another project in);
   Close.
 - Save Project [Ctrl+S]; Save Project As...
-- Save Window As...; Save Template As...: write the active window alone or as a template.
+- New > Graph, Save Project without Data... and Duplicate Project without Data (work, T77).
+- Save Window As... (works, T54: a workbook or a graph with its books to a `.sheafbook` or `.sheafgraph`);
+  Save Template As...: writes the active window as a template (still greyed).
 - Save Workbook As Analysis Template...; Add Word Bookmarks to Analysis Template...;
   Batch Processing... (run a saved analysis template over many files).
 - Save Project without Data...; Duplicate Project without Data.
@@ -74,8 +76,9 @@ The ids 507, 510, 511, 532 are assigned by guess from their contents (INFER).
   Database Import: New / saved queries.
 - **Export** (dyn): see section B4. Recent Exports submenu.
 - Recent Books, Recent Graphs, Recent Projects; Exit. Recent Projects and Recent Imports work (T38,
-  `docs/spec/recent-files.md`; 10 entries per list, the numbering and the path display are Sheaf's
-  choices, not measured in Origin). Recent Books, Recent Graphs and Recent Exports stay greyed.
+  `docs/spec/recent-files.md`; 15 entries per list (Origin measured, T38), the numbering and the path display are Sheaf's
+  choices, not measured in Origin). Recent Books and Recent Graphs work too (T54, `docs/spec/window-files.md`):
+  they list the window files saved with Save Window As or opened. Recent Exports lists the files exports wrote (T78, recent-lists.md).
 - Graph windows additionally have Export Page... in the Layout version and the graph File menu
   carries Batch Processing but no "Re-Import".
 
@@ -138,14 +141,14 @@ exist; deliberately not studied.)
 | | Vertical Drop Line | line from each point to the axis |
 | | Bubble, Color Mapped, Bubble + Color Mapped | third column controls size and/or colour |
 | Line + Symbol | Line + Symbol, Line Series, 2 Point Segment, 3 Point Segment | symbols with connecting lines; segment types join point pairs/triples |
-| Column/Bar/Pie | Column, Column + Label, Grouped Columns (indexed data), Bar, Stacked Column, Stacked Bar, 100% Stacked Column/Bar, Floating Column/Bar, 3D Color Pie, 2D B&W Pie | vertical/horizontal bars and pies |
+| Column/Bar/Pie | Column, Column + Label, Grouped Columns (indexed data; Sheaf plots from the selection, no dialog), Bar, Stacked Column, Stacked Bar, 100% Stacked Column/Bar, Floating Column/Bar, 3D Color Pie, 2D B&W Pie | vertical/horizontal bars and pies |
 | Multi-Y | Double-Y, 3Ys Y-YY, 3Ys Y-Y-Y, 4Ys Y-YYY, 4Ys YY-YY, Multiple Y Axes... | several Y axes in one layer |
 | Y-offset/Waterfall | Stacked Lines by Y Offsets, Waterfall, Waterfall Y:Color Mapping, Waterfall Z:Color Mapping, 3D Waterfall and its two colour-mapped variants | curves shifted against each other |
 | Multi-Panel | Vertical 2 Panel, Horizontal 2 Panel, 4 Panel, 9 Panel, Stack..., Multiple Panels by Label... | several layers on one page |
 | 3D XYY | XYY 3D Bars, 3D Ribbons, 3D Walls, 3D Waterfall (+2 colour variants) | |
 | 3D Surface | Color Fill Surface, X Constant with Base, Y Constant with Base, Color Map Surface, Colormap Surface with Projection, Wire Frame, Wire Surface, 3D Ternary Colormap Surface | |
 | 3D Symbol/Bar/Vector | 3D Bars, 3D Scatter, 3D Trajectory, 3D Scatter + Error Bar, 3D Vector XYZ XYZ, 3D Vector XYZ dXdYdZ | |
-| Statistics | Box Chart, Grouped Box Charts (indexed or raw), Interval Plot, Violin Plot and its variants (Violin with Box, Point, Quartile, Stick, Split Violin, Half Violin; Sheaf has all but Split Violin), Ridgeline Chart, Histogram, Histogram + Probabilities, Stacked Histograms, Marginal Histograms, Marginal Box Charts, 2D Kernel Density, QC (X bar R) Chart, Pareto (binned or raw), Scatter Matrix, Probability Plot, Q-Q Plot | |
+| Statistics | Box Chart, Grouped Box Charts (indexed or raw; Sheaf has indexed only, no dialog), Interval Plot (T83, no dialog), Violin Plot and its variants (Violin with Box, Point, Quartile, Stick, Split Violin, Half Violin; Sheaf has all but Split Violin), Ridgeline Chart, Histogram, Histogram + Probabilities, Stacked Histograms, Marginal Histograms, Marginal Box Charts, 2D Kernel Density, QC (X bar R) Chart, Pareto (binned or raw; Sheaf has raw only, no dialog, T83), Scatter Matrix, Probability Plot, Q-Q Plot | |
 | Area | Area, Stacked Area, Fill Area | |
 | Contour/Heat Map | Color Fill, B/W Lines + Labels, Gray Scale Map, Heat Map, Polar Contour theta(X)r(Y), Polar Contour r(X)theta(Y), Ternary Contour | |
 | Profile | Contour Profiles, Image Profiles | |
@@ -192,7 +195,9 @@ Origin help names a "Violin with Box" button on the 2D Graphs toolbar, but its i
 - Layer Contents... [F12]: choose which datasets are plotted in the active layer (C-list "Layer
   Plot Contents": available data, layer contents, add/remove arrows, Edit Range, Plot Setup).
 - Plot Setup...: choose X/Y/error columns and the plot type per dataset.
-- Add Plot to Layer: Line..., Scatter..., Line + Symbol..., Column..., Area...
+- Add Plot to Layer: Line..., Scatter..., Line + Symbol..., Column..., Area... (each opens Layer Contents
+  for the active layer with that type chosen on the plot type button, measured in Origin 2016 on
+  2026-11-15; Sheaf does the same, T63 J)
 - Add Error Bars...; Add Function Graph....
 - Rescale to Show All [Ctrl+R].
 - Legend: Add Legend Title, Box Chart Components, Categorical Values, Point by Point, Data
@@ -257,7 +262,7 @@ Labels by folder (paraphrased lists of the English labels, P-tags in brackets):
   unmeasured); the others of this folder not named in their own task stay grey.
 - **Signal Processing**: Smooth [P0], FFT Filters, FFT (submenu FFT: FFT, IFFT, 2D FFT, 2D IFFT),
   Convolution, Deconvolution, Correlation, 2D Correlation, Coherence, Decimation, Envelope,
-  Hilbert Transform, IIR Filter, STFT, Wavelet submenu (Decompose, Reconstruction, Denoise,
+  Hilbert Transform, IIR Filter (live, T55; Sheaf adds FIR Filter after it, the FIR app's own menu place unknown), STFT, Wavelet submenu (Decompose, Reconstruction, Denoise,
   Smooth, Continuous Wavelet, Multi-Scale DWT, 2D Decompose/Reconstruction, Wavelet
   Functions). [Smooth P0, rest P1/P2]
 - **Fitting**: Linear Fit, Polynomial Fit, Multiple Linear Regression, Exponential Fit,
@@ -467,6 +472,18 @@ fonts, heading height and row heading width, column name/label rows to show, bac
 grid lines, "Multiple X" columns. Right-click header menu on a column offers Plot, Set As,
 Set Column Values, Fill with..., Filter, Mask, Sort, Normalize, Frequency Count, Statistics
 on Column, Properties. (OBSERVED context menu resource 570.)
+Sheaf (T220, 2026-11-20, not measured): Window > Properties also lists a workbook's **Dependents** (the
+graphs that plot its columns, the other workbooks whose formulas name it `[Book1]...`, and the other
+workbooks that hold its analysis results or cells linked to it) and, for a graph, the workbooks it
+**plots data of**; "none" when there are none. Read-only (`Project::dependents`, `Project::plotted_books`).
+Sheaf (T249, not measured): the same window has **Comments**, a few lines of text for any window
+kind, kept in the project (`Project::window_comments`, set with the long and short names in the
+"Rename window" undo step); the Project Explorer shows them as the window row's tooltip. A window
+deleted takes its comments along. An `.opj` keeps the comments of workbooks and graphs in the window
+label after the long name, as Origin 2016 does (T283, measured; opj-format.md section 4), and the
+reader brings them back; only the comments of notes, layout and matrix windows, which the `.opj`
+writer does not write, need the `.opj.sheaf` companion (the save names them). Origin's own layout of the comments box (and its Window Title options) is
+not copied.
 
 ### D6. Import (see B2) (P0)
 ### D7. Nonlinear Curve Fit (NLFit) (P0)
@@ -589,7 +606,7 @@ Extract Worksheet Data, Select Data Set, Delete Confirmation.
 | Ctrl+Shift+T | Region of Interest tools (matrix) |
 | Ctrl+Alt+B | Button edit mode |
 | Ctrl+B, I, U, G, +, =, -, <, > | Text object formatting: bold, italic, underline, Greek, superscript, subscript, super-subscript, font up/down (in-place text edit) |
-| Ctrl+A | Select all windows (Project Explorer) |
+| Ctrl+A | Select all windows (Project Explorer); Ctrl+click adds or removes one and Shift+click selects the run from the last click (T286) |
 | Del, Shift+Del | Delete / delete without prompt (project explorer) |
 
 ---

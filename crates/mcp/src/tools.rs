@@ -1,5 +1,7 @@
 //! The tools: each reads its arguments, calls `sheaf-ops` and turns the result into JSON.
 
+mod merge_graphs;
+
 use crate::exec::Ctx;
 use crate::schemas::{self, Def};
 use crate::{analysis_tools, b64, bridge};
@@ -177,6 +179,7 @@ pub fn call(server: &mut Ctx, name: &str, a: &Value) -> Res {
         "read_columns" => read_columns(server, a),
         "set_column_values" => set_column_values(server, a),
         "plot" => plot(server, a),
+        "merge_graphs" => merge_graphs::run(server, a),
         "export_graph" => export_graph(server, a),
         "export_data" => export_data(server, a),
         "list_analysis_tools" => {
@@ -190,6 +193,8 @@ pub fn call(server: &mut Ctx, name: &str, a: &Value) -> Res {
         "fit" => fit(server, a),
         "list_simulate_functions" => list_simulate_functions(a),
         "simulate_curve" => simulate_curve(server, a),
+        "simulate_surface" => simulate_surface(server, a),
+        "batch_process" => batch_process(server, a),
         other => Err(ToolError::new(format!("unknown tool: {other}"))),
     }
 }
@@ -923,8 +928,9 @@ fn style_from(raw: Option<Map<String, Value>>, size: Option<&SizeArgs>) -> Resul
     let mut map = raw.unwrap_or_default();
     let text_labels = map.remove("text_labels");
     let draw = map.remove("draw");
+    let slope = map.remove("slope");
     let allowed: Vec<String> = match serde_json::to_value(Style::default()) {
-        Ok(Value::Object(o)) => o.keys().filter(|k| *k != "label" && *k != "draw").cloned().collect(),
+        Ok(Value::Object(o)) => o.keys().filter(|k| *k != "label" && *k != "draw" && *k != "slope").cloned().collect(),
         _ => Vec::new(),
     };
     if let Some(bad) = map.keys().find(|k| !allowed.contains(k)) {
@@ -955,6 +961,26 @@ fn style_from(raw: Option<Map<String, Value>>, size: Option<&SizeArgs>) -> Resul
             }
         }
         Some(_) => return Err(ToolError::new("draw must be a list of shapes")),
+        None => {}
+    }
+    match slope {
+        Some(Value::Array(items)) => {
+            for item in items {
+                style.slope.push(match item {
+                    Value::String(t) => t,
+                    Value::Object(o) => {
+                        let n = |k: &str| {
+                            o.get(k).and_then(Value::as_u64).ok_or_else(|| {
+                                ToolError::new(format!("a slope needs the whole number \"{k}\" (a row from 1)"))
+                            })
+                        };
+                        format!("{},{}", n("row_a")?, n("row_b")?)
+                    }
+                    _ => return Err(ToolError::new("a slope is \"A,B\" or an object with row_a and row_b")),
+                });
+            }
+        }
+        Some(_) => return Err(ToolError::new("slope must be a list of row pairs")),
         None => {}
     }
     if let Some(sz) = size {
@@ -1166,10 +1192,20 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
         overlay: !a.overlay_files.is_empty(),
         overlay_books: Vec::new(),
         group: a.group.clone(),
+        effect: None,
+        matrix: false,
+        upset_sort: Default::default(),
+        upset_limit: 0,
+        directed: false,
+        upset_by_degree: false,
+        upset_by_set: false,
         style: style_from(a.style, a.size.as_ref())?,
+        templates_dir: None,
     };
     if let Some(mut parsed) = bridged {
         parsed.book = book_name(s.project, parsed.book.as_deref())?;
+        // User graph templates live in the settings folder, outside the allowed roots: never read here.
+        parsed.templates_dir = None;
         parsed.overlay = !a.overlay_files.is_empty();
         spec = parsed;
     }
@@ -1594,6 +1630,13 @@ fn analyze_bridged(
         }
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
+    // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.
+    if let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. } = parsed.tool {
+        let spec = sheaf_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
+        let report = s.project.acceptance_sampling(&spec).map_err(|e| ToolError::new(e.to_string()))?;
+        return Ok(ToolOut::json(report_json(s.project, &report)));
+    }
+    let plot = sheaf_ops::cli_analyze::comparison_plot_request(&parsed.tool)?;
     let (target_args, job) = job_from(parsed.tool)?;
     let target = Target {
         y: target_args.y,
@@ -1619,6 +1662,11 @@ fn analyze_bridged(
     };
     if !run.load_warnings.is_empty() {
         out["warnings"] = json!(run.load_warnings);
+    }
+    if let Some(request) = &plot {
+        let graph = sheaf_ops::analyze::write_comparison_plot(s.project, &run, request)?;
+        let name = s.project.graph(graph).map_or_else(String::new, |g| g.name.clone());
+        out["comparison_plot"] = json!({"graph": name, "file": request.path.display().to_string()});
     }
     Ok(ToolOut::json(out))
 }
@@ -1715,6 +1763,8 @@ struct FitArgs {
     max_iterations: Option<usize>,
     tolerance: Option<f64>,
     scale_errors: Option<bool>,
+    covariance_matrix: Option<bool>,
+    correlation_matrix: Option<bool>,
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
@@ -1762,6 +1812,8 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     spec.compare = a.compare_with.clone();
     spec.rank = a.rank.clone();
     spec.no_scale_errors = a.scale_errors == Some(false);
+    spec.covariance_matrix = a.covariance_matrix == Some(true);
+    spec.correlation_matrix = a.correlation_matrix == Some(true);
     if let Some(g) = &a.global {
         spec.global = true;
         spec.share = g.share.clone();
@@ -1891,6 +1943,13 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
         FitRun::Comparison(o) => json!({
             "compare": {"message": o.message, "warnings": o.comparison.warnings, "table": sheet_table(project, o.book, o.sheet)}
         }),
+        FitRun::BestSubsets(o) => json!({
+            "best_subsets": {
+                "message": o.message,
+                "rows": o.result.n,
+                "table": sheet_table(project, o.book, o.sheet),
+            }
+        }),
         FitRun::Ranking(o) => json!({
             "rank": {
                 "message": o.message,
@@ -1989,6 +2048,150 @@ fn simulate_curve(s: &mut Ctx, a_raw: &Value) -> Res {
     if a.values.unwrap_or(points <= SIMULATE_VALUES) {
         out["x"] = json!(x.numeric().unwrap_or(&[]));
         out["y"] = json!(y.numeric().unwrap_or(&[]));
+    }
+    Ok(ToolOut::json(out))
+}
+
+// ----- simulate surface --------------------------------------------------------------
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+struct SimulateSurfaceArgs {
+    function: Option<String>,
+    params: BTreeMap<String, f64>,
+    x_min: Option<f64>,
+    x_max: Option<f64>,
+    x_points: Option<usize>,
+    y_min: Option<f64>,
+    y_max: Option<f64>,
+    y_points: Option<usize>,
+    noise: Option<f64>,
+    seed: Option<u64>,
+    book: Option<String>,
+    values: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BatchArgs {
+    files: Vec<String>,
+    template: String,
+    summary: Option<String>,
+    identifier: Option<String>,
+    #[serde(default)]
+    delete_books: bool,
+}
+
+/// The shared batch run of the window and `sheaf batch` (`Project::batch_process`, T238).
+fn batch_process(s: &mut Ctx, a: &Value) -> Res {
+    let a: BatchArgs = args(a)?;
+    if a.files.is_empty() {
+        return Err(ToolError::new("give at least one file in \"files\""));
+    }
+    if a.delete_books && a.summary.is_none() {
+        return Err(ToolError::new(
+            "delete_books needs summary: the books are deleted once the summary holds their rows",
+        ));
+    }
+    let template_path = s.policy.roots.check_open(&a.template)?;
+    let template = sheaf_io::user_templates::load_book_file(&template_path)
+        .map_err(|e| ToolError::new(format!("could not read the workbook template '{}': {e}", a.template)))?;
+    if let Some(sheet) = &a.summary
+        && !template.book.sheets.iter().any(|w| w.name.eq_ignore_ascii_case(sheet))
+    {
+        let names: Vec<&str> = template.book.sheets.iter().map(|w| w.name.as_str()).collect();
+        return Err(ToolError::new(format!(
+            "the template {} has no sheet '{sheet}' (its sheets: {})",
+            template.name,
+            names.join(", ")
+        )));
+    }
+    let files = expand_checked(s, &a.files)?;
+    let mut data = Vec::new();
+    let mut errors = Vec::new();
+    for path in &files {
+        match sheaf_ops::read::read_data_file(path, &Default::default()) {
+            Ok(imported) => {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                data.push((name, imported.workbook));
+            }
+            Err(e) => errors.push(format!("{}: {e:#}", path.display())),
+        }
+    }
+    if data.is_empty() {
+        return Err(ToolError::new(format!(
+            "none of the {} file(s) could be read: {}",
+            files.len(),
+            errors.join("; ")
+        )));
+    }
+    let identifier = a.identifier.as_deref().map(str::trim).filter(|t| !t.is_empty()).unwrap_or("Dataset");
+    let request = a.summary.as_ref().map(|sheet| sheaf_core::BatchSummaryRequest {
+        sheet: sheet.clone(),
+        identifier: identifier.to_string(),
+        delete_books: a.delete_books,
+    });
+    let run = s.project.batch_process(&template, &data, request.as_ref());
+    let project = &*s.project;
+    let books: Vec<Value> = run
+        .books
+        .iter()
+        .zip(&data)
+        .map(|(b, (file, _))| {
+            json!({
+                "file": file,
+                "book": if run.deleted { Value::Null } else { json!(book_title(project, b.book)) },
+                "filled": b.filled, "ignored": b.ignored, "problems": b.problems,
+            })
+        })
+        .collect();
+    let summary = run
+        .summary
+        .and_then(|id| project.workbook(id))
+        .map(|w| json!({"book": w.name, "sheet": w.sheets[0].name, "rows": w.sheets[0].row_count()}));
+    Ok(ToolOut::json(json!({
+        "template": template.name, "books": books, "summary": summary, "deleted": run.deleted, "errors": errors,
+    })))
+}
+
+/// The shared simulation of `sheaf simulate-surface` (`sheaf_ops::simulate_surface::run`).
+fn simulate_surface(s: &mut Ctx, a_raw: &Value) -> Res {
+    let a: SimulateSurfaceArgs = args(a_raw)?;
+    check_names(s.project, a.book.as_deref(), None, &[])?;
+    let spec = sheaf_ops::simulate_surface::SimulateSurfaceOps {
+        function: a.function.clone().unwrap_or_default(),
+        params: a.params.iter().map(|(k, v)| format!("{k}={v}")).collect(),
+        x_min: a.x_min,
+        x_max: a.x_max,
+        x_points: a.x_points,
+        y_min: a.y_min,
+        y_max: a.y_max,
+        y_points: a.y_points,
+        noise: a.noise,
+        seed: a.seed,
+        book: book_name(s.project, a.book.as_deref())?,
+    };
+    let run = sheaf_ops::simulate_surface::run(s.project, &spec)?;
+    let project = &*s.project;
+    let ws = &project.workbook(run.book).expect("the run found it").sheets[run.result_sheet];
+    let (x, y, z) = (&ws.columns[0], &ws.columns[1], &ws.columns[2]);
+    let points = ws.row_count();
+    let mut out = json!({
+        "book": book_title(project, run.book),
+        "sheet": ws.name,
+        "x_column": qualified(project, x.id),
+        "y_column": qualified(project, y.id),
+        "z_column": qualified(project, z.id),
+        // The Z column's comment is the function's name (Origin's naming, fitting.md 16.2).
+        "function": z.comments,
+        "points": points,
+        "notes": run.report.notes,
+        "message": run.summary(project),
+    });
+    if a.values.unwrap_or(points <= SIMULATE_VALUES) {
+        out["x"] = json!(x.numeric().unwrap_or(&[]));
+        out["y"] = json!(y.numeric().unwrap_or(&[]));
+        out["z"] = json!(z.numeric().unwrap_or(&[]));
     }
     Ok(ToolOut::json(out))
 }
@@ -2161,6 +2364,39 @@ mod tests {
         // Without create, a missing column is an error naming the columns.
         let e = set_column_values(&mut s.ctx(), &json!({"column": "Z", "formula": "1"})).err().unwrap();
         assert!(e.message.contains("was not found"), "{}", e.message);
+    }
+
+    #[test]
+    fn anova_draws_the_multiple_comparisons_plot_through_the_bridge() {
+        let mut s = sheet_with(8, &["A", "B", "C"]);
+        let wb = s.project.workbooks().next().unwrap();
+        let ids: Vec<_> = wb.sheets[0].columns.iter().map(|c| c.id).collect();
+        for (k, id) in ids.iter().enumerate() {
+            *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() =
+                (0..8).map(|i| 10.0 * k as f64 + f64::from(i % 3)).collect();
+        }
+        let dir = std::env::temp_dir().join(format!("sheaf-mcp-comparison-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
+        s.policy = crate::exec::Policy::headless(crate::roots::Roots::new(std::slice::from_ref(&dir)).unwrap());
+        let path = dir.join("plot.svg");
+        let out = analyze(
+            &mut s.ctx(),
+            &json!({"tool": "anova", "columns": ["B", "C"], "options": {
+                "comparison_plot": path.display().to_string(), "all_pairs": true, "labels": "p-values"}}),
+        );
+        let out = match out {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        // Windows' canonical form carries a `\\?\` prefix that the reported path may not; compare without it.
+        let plain = |p: &str| p.trim_start_matches(r"\\?\").to_string();
+        assert_eq!(
+            plain(out["comparison_plot"]["file"].as_str().unwrap_or_default()),
+            plain(&path.display().to_string())
+        );
+        assert!(std::fs::read_to_string(&path).unwrap().contains("p &lt; 0.0001"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

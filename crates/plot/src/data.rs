@@ -4,7 +4,7 @@ use crate::{Rect, stack};
 use sheaf_core::datetime::DatePattern;
 use sheaf_core::format::NumberFormat;
 use sheaf_core::graph::{
-    Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, TickFormat,
+    Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot, TickFormat,
     TickLabelSource,
 };
 use sheaf_core::{Column, Project};
@@ -42,7 +42,7 @@ pub(crate) struct PlotData<'a> {
     pub mask_color: sheaf_core::Color,
     /// Active filters on the source worksheets. Indices remain original worksheet rows.
     pub filters: Vec<&'a sheaf_core::rowfilter::RowFilter>,
-    pub err: Option<&'a [f64]>,
+    pub err: Option<Cow<'a, [f64]>>,
     /// X error values, drawn as horizontal error bars.
     pub xerr: Option<&'a [f64]>,
     /// The lower ends of the bars of a floating column plot.
@@ -64,6 +64,16 @@ pub(crate) struct PlotData<'a> {
     pub bar: Option<BarSlot>,
     /// The statistics a box chart plot draws; `None` for other kinds.
     pub boxed: Option<BoxStats>,
+    /// For a column scatter plot, `(position, column name)`: the plot stands at 1, 2, 3, ... in plot order
+    /// and its X values are the position plus a jitter; `None` for other kinds.
+    pub column_at: Option<(f64, String)>,
+    /// The boxes of a grouped box chart plot of indexed data (T76), one per level of the main group present in
+    /// its subset, at dodged positions; empty for other plots.
+    pub gboxes: Vec<BoxStats>,
+    /// The names of the categories at 1, 2, ... of a plot of indexed data (the levels of its main group).
+    pub categories: Option<Vec<String>>,
+    /// The name of the one position of an interval plot point (T83): its column's name.
+    pub slot_label: Option<String>,
     /// The density silhouette a violin plot draws (its box statistics are in `boxed`); `None`
     /// for other kinds.
     pub violin: Option<crate::violin::ViolinData>,
@@ -87,12 +97,57 @@ pub(crate) struct PlotData<'a> {
     pub hist_raw: Option<Vec<f64>>,
     /// The points a hexbin plot bins and their first binning; `None` for other kinds.
     pub hex: Option<crate::hexbin::HexData>,
+    /// The arrows of a vector plot (T107); `None` for other kinds.
+    pub vector: Option<crate::vector_plot::VectorData>,
+    /// The prices of a stock plot (T108); `None` for other kinds.
+    pub stock: Option<crate::stock_plot::StockData>,
+    /// The bins or box of a marginal plot (T110); `None` for other kinds.
+    pub marginal: Option<crate::marginal_plot::MarginalData>,
+    /// The sectors of a wind rose band (T113); `None` for other kinds.
+    pub wind_rose: Option<crate::wind_rose::WindRoseData>,
+    /// The density grid of a 2D kernel density plot (T116); `None` for other kinds.
+    pub kde2d: Option<crate::kde2d::Kde2dData>,
+    /// The samples of a Piper diagram (T117); `None` for other kinds.
+    pub piper: Option<crate::piper_plot::PiperData>,
+    /// The layer's Data > Analysis Markers settings (T135).
+    pub marker_display: sheaf_core::data_markers::MarkerDisplay,
     /// The lines and axes of a layer's parallel plots, held by the first of them; `None` for other plots.
     pub parallel: Option<Box<crate::parallel::ParallelData>>,
     /// What a treemap plot draws; `None` for other kinds.
     pub treemap: Option<Box<crate::treemap::TreemapData>>,
     /// What a sunburst plot draws; `None` for other kinds.
     pub sunburst: Option<Box<crate::sunburst::SunburstData>>,
+    /// What a Sankey diagram draws (T379); `None` for other kinds.
+    pub sankey: Option<Box<crate::sankey::SankeyData>>,
+    /// What a network plot draws (T383); `None` for other kinds.
+    pub network: Option<Box<crate::network::NetworkData>>,
+    /// What a chord diagram draws (T402); `None` for other kinds.
+    pub chord: Option<Box<crate::chord::ChordData>>,
+    /// What an UpSet plot draws (T403); `None` for other kinds.
+    pub upset: Option<Box<crate::upset::UpSetData>>,
+    /// The colour mapping of a waterfall curve; `None` when the layer has none.
+    pub wf: Option<WaterfallColors>,
+    /// The rows of a 3D ribbon (T161); `None` for other plots.
+    pub ribbon: Option<Vec<crate::space3d::RibbonRow>>,
+    /// The triangles of a 3D surface (T166); `None` for other plots.
+    pub surface: Option<crate::space3d::SurfaceData>,
+}
+
+/// How one curve of a colour mapped waterfall is coloured: `lo` and `hi` are the ends of the colour scale (over
+/// the whole layer) and `z` the curve's own value for Z mapping.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub(crate) struct WaterfallColors {
+    pub mode: sheaf_core::graph::WaterfallColor,
+    pub lo: f64,
+    pub hi: f64,
+    pub z: f64,
+}
+
+impl WaterfallColors {
+    /// Where `v` is on the scale, 0..1 (0.5 when the scale has no width).
+    pub fn fraction(&self, v: f64) -> f64 {
+        if self.hi > self.lo { ((v - self.lo) / (self.hi - self.lo)).clamp(0.0, 1.0) } else { 0.5 }
+    }
 }
 
 /// The numbers of one box of a box chart (Origin's defaults: the box runs from the 25th to the
@@ -111,6 +166,8 @@ pub(crate) struct BoxStats {
     pub whisker_low: f64,
     pub whisker_high: f64,
     pub outliers: Vec<f64>,
+    /// The width of the box in X axis units ([`BOX_WIDTH`], less in a grouped box chart).
+    pub width: f64,
 }
 
 /// The slices of a pie chart plot.
@@ -144,7 +201,181 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
     let (whisker_low, whisker_high) = inside.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
     let outliers = v.iter().copied().filter(|x| *x < lo_fence || *x > hi_fence).collect();
     let mean = v.iter().sum::<f64>() / v.len() as f64;
-    Some(BoxStats { pos, label, q1, median, q3, mean, whisker_low, whisker_high, outliers })
+    Some(BoxStats { pos, label, q1, median, q3, mean, whisker_low, whisker_high, outliers, width: BOX_WIDTH })
+}
+
+/// Reads the rows of an indexed plot (T76) as its bars or boxes: the Y values of the rows are split by the levels
+/// of the main group column (the categories 1, 2, ... of the X axis, in sorted order, over every row with a data
+/// value so that all subgroup plots share the positions) and, when the plot has a subset, by a level of the second
+/// group column. A column plot gets the mean of each category (a category without rows in its subset has no bar)
+/// and error values; a box plot gets the boxes of the categories of its subset, dodged next to those of the other
+/// subgroup plots (`slot` of `slots`). Returns false when nothing can be drawn.
+fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize) -> bool {
+    use sheaf_core::indexed::{level_text, sort_levels};
+    let Some(ix) = pd.plot.indexed.as_ref() else { return false };
+    let Some(group) = project.column(ix.group) else { return false };
+    let subset = ix.subset.as_ref().and_then(|(c, l)| project.column(*c).map(|c| (c, l.as_str())));
+    if ix.subset.is_some() && subset.is_none() {
+        return false;
+    }
+    // Every shown row with a data value and a level, with its level and whether it is in the subset.
+    let rows: Vec<(String, f64, bool)> = pd
+        .rows()
+        .filter_map(|r| {
+            let v = pd.y.get(r).copied().filter(|v| v.is_finite())?;
+            let level = level_text(group, r)?;
+            let inside = subset.is_none_or(|(c, l)| level_text(c, r).as_deref() == Some(l));
+            Some((level, v, inside))
+        })
+        .collect();
+    let mut names: Vec<String> = Vec::new();
+    for (l, _, _) in &rows {
+        if !names.contains(l) {
+            names.push(l.clone());
+        }
+    }
+    sort_levels(&mut names);
+    if names.is_empty() {
+        return false;
+    }
+    let values_of = |k: usize| -> Vec<f64> {
+        rows.iter().filter(|(l, _, inside)| *inside && *l == names[k]).map(|(_, v, _)| *v).collect()
+    };
+    pd.mask = None;
+    pd.filters.clear();
+    pd.xerr = None;
+    pd.base = None;
+    pd.start = 0;
+    pd.x_format = None;
+    if pd.plot.kind == PlotKind::Box {
+        let band = BOX_WIDTH / slots as f64;
+        let mut boxes = Vec::new();
+        for (k, name) in names.iter().enumerate() {
+            let centre = (k + 1) as f64 - BOX_WIDTH / 2.0 + (slot as f64 + 0.5) * band;
+            if let Some(mut b) = box_stats(&values_of(k), centre, name.clone()) {
+                b.width = band;
+                boxes.push(b);
+            }
+        }
+        if boxes.is_empty() {
+            return false;
+        }
+        pd.x = Some(Cow::Owned(boxes.iter().map(|b| b.pos).collect()));
+        pd.y = Cow::Owned(boxes.iter().map(|b| b.median).collect());
+        pd.end = boxes.len();
+        pd.err = None;
+        pd.gboxes = boxes;
+    } else {
+        let mut means = Vec::new();
+        let mut errs = Vec::new();
+        for k in 0..names.len() {
+            let v = values_of(k);
+            let n = v.len() as f64;
+            let mean = v.iter().sum::<f64>() / n;
+            let sd = if v.len() > 1 {
+                (v.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / (n - 1.0)).sqrt()
+            } else {
+                f64::NAN
+            };
+            means.push(if v.is_empty() { f64::NAN } else { mean });
+            errs.push(match ix_error(pd.plot) {
+                sheaf_core::graph::IndexedError::None => f64::NAN,
+                sheaf_core::graph::IndexedError::Sd => sd,
+                sheaf_core::graph::IndexedError::Se => sd / n.sqrt(),
+            });
+        }
+        pd.x = Some(Cow::Owned((1..=names.len()).map(|k| k as f64).collect()));
+        pd.end = means.len();
+        pd.y = Cow::Owned(means);
+        pd.err = (ix_error(pd.plot) != sheaf_core::graph::IndexedError::None).then_some(Cow::Owned(errs));
+    }
+    pd.categories = Some(names);
+    true
+}
+
+/// The points of an interval plot or Pareto chart (T83). An interval plot point is the mean of the plot's visible
+/// numbers at position `slot` (1, 2, ... in plot order) with the half width of its error bar as `err` (NaN for
+/// fewer than two numbers). A Pareto plot is read from the cells of its column: its categories are the distinct
+/// values, most frequent first, at 1, 2, ...; the bars are the counts, the curve the running percent.
+fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
+    use sheaf_core::graph::{IntervalError, StatPlot};
+    let Some(stat) = pd.plot.stat.clone() else { return false };
+    match stat {
+        StatPlot::Interval { error, level } => {
+            let values: Vec<f64> = pd.visible_values().iter().copied().filter(|v| v.is_finite()).collect();
+            if values.is_empty() {
+                return false;
+            }
+            let st = sheaf_calc::stats::stats(&values);
+            let half = match error {
+                IntervalError::Sd => st.sd,
+                IntervalError::Se => st.sem,
+                IntervalError::Ci => sheaf_calc::stats::mean_confidence_limits(&st, level / 100.0).1 - st.mean,
+            };
+            pd.x = Some(Cow::Owned(vec![slot as f64]));
+            pd.y = Cow::Owned(vec![st.mean]);
+            pd.err = Some(Cow::Owned(vec![half]));
+            pd.slot_label = Some(project.plot_label(pd.plot));
+            pd.end = 1;
+        }
+        StatPlot::HistogramCumulative => {
+            // One cumulative percentage at each bin centre, as in Origin's probability layer.
+            let values = pd.visible_values();
+            let Some(f) = histogram_freq(&values, &pd.plot.hist) else { return false };
+            let rows = f.rows.iter().filter(|r| r.end.is_finite());
+            let total: usize = rows.clone().map(|r| r.count).sum();
+            if total == 0 {
+                return false;
+            }
+            let xs: Vec<f64> = rows.clone().map(|r| r.center).collect();
+            let ys = rows
+                .scan(0usize, |sum, r| {
+                    *sum += r.count;
+                    Some(100.0 * *sum as f64 / total as f64)
+                })
+                .collect();
+            pd.end = xs.len();
+            pd.x = Some(Cow::Owned(xs));
+            pd.y = Cow::Owned(ys);
+            pd.err = None;
+        }
+        StatPlot::Pareto | StatPlot::ParetoCumulative => {
+            let Some(col) = project.column(pd.plot.y) else { return false };
+            let counts = sheaf_core::indexed::counts_descending(col);
+            let total: usize = counts.iter().map(|(_, n)| *n).sum();
+            if total == 0 {
+                return false;
+            }
+            let values: Vec<f64> = if stat == StatPlot::Pareto {
+                counts.iter().map(|(_, n)| *n as f64).collect()
+            } else {
+                let mut sum = 0usize;
+                counts
+                    .iter()
+                    .map(|(_, n)| {
+                        sum += n;
+                        100.0 * sum as f64 / total as f64
+                    })
+                    .collect()
+            };
+            pd.x = Some(Cow::Owned((1..=values.len()).map(|k| k as f64).collect()));
+            pd.end = values.len();
+            pd.y = Cow::Owned(values);
+            pd.err = None;
+            pd.categories = Some(counts.into_iter().map(|(l, _)| l).collect());
+        }
+    }
+    pd.mask = None;
+    pd.filters.clear();
+    pd.xerr = None;
+    pd.base = None;
+    pd.start = 0;
+    pd.x_format = None;
+    true
+}
+
+fn ix_error(plot: &Plot) -> sheaf_core::graph::IndexedError {
+    plot.indexed.as_ref().map_or(sheaf_core::graph::IndexedError::None, |i| i.error)
 }
 
 /// The bins of a histogram plot as the points of a column plot: bin centres and counts. `None`
@@ -236,6 +467,11 @@ impl PlotData<'_> {
         if self.transposed() { self.cat_at(i) } else { self.val_at(i) }
     }
 
+    /// The original Y value of row `i`, before display scaling and offsets (NaN past the end).
+    pub fn source_y_at(&self, i: usize) -> f64 {
+        self.y.get(i).copied().unwrap_or(f64::NAN)
+    }
+
     /// The original X value (or row number), before display scaling and offsets.
     pub fn source_x_at(&self, i: usize) -> f64 {
         match &self.x {
@@ -296,7 +532,7 @@ impl PlotData<'_> {
     }
 
     pub fn err_at(&self, i: usize) -> f64 {
-        self.err.and_then(|e| e.get(i)).copied().unwrap_or(f64::NAN)
+        self.err.as_deref().and_then(|e| e.get(i)).copied().unwrap_or(f64::NAN)
     }
 }
 
@@ -306,6 +542,11 @@ pub(crate) struct LayerData<'a> {
     pub plots: Vec<PlotData<'a>>,
     /// The number of members of the layer's stack, hidden plots included.
     pub members: usize,
+    /// The least level step of the layer's significance brackets in the transformed space of its Y axis that
+    /// the label height asks for at the scale last laid out (0 at first; the layout raises it until it settles).
+    pub bracket_step: std::cell::Cell<f64>,
+    /// The heat map or contour plot of the layer, with its numbers (T192).
+    pub field: Option<crate::field::FieldGrid>,
 }
 
 pub(crate) use sheaf_core::stack::row_range;
@@ -313,6 +554,18 @@ pub(crate) use sheaf_core::stack::row_range;
 /// [`collect`] for every layer of a graph, with the hexbin plots binned for the nominal frame of their layer.
 pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a sheaf_core::graph::Graph) -> Vec<LayerData<'a>> {
     let mut all: Vec<LayerData> = g.layers.iter().map(|layer| collect(project, layer)).collect();
+    // Graph Slicer (T406): the plots from the slicer's sheet show only its rows.
+    if g.slicer.is_some() {
+        for (li, d) in all.iter_mut().enumerate() {
+            for pd in &mut d.plots {
+                // The plot's index in its layer (hidden plots count), for a plot scope (T467).
+                let index = g.layers[li].plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(usize::MAX);
+                if let Some(f) = g.slicer_filter_in(project, li, index, pd.plot.y) {
+                    pd.filters.push(f);
+                }
+            }
+        }
+    }
     for (layer, d) in g.layers.iter().zip(&mut all) {
         let aspect = crate::hexbin::nominal_aspect(layer, g.page.width_pt, g.page.height_pt);
         for pd in &mut d.plots {
@@ -325,22 +578,89 @@ pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a sheaf_core::graph::
     all
 }
 
+/// Gives the curves of a colour mapped waterfall layer (graphing spec 13.17) the ends of the colour scale and their
+/// Z value. The Y scale runs over the shown, finite Y values of every curve in the layer; the Z scale over the Z
+/// values of the curves.
+fn attach_waterfall_colors(project: &Project, layer: &Layer, plots: &mut [PlotData]) {
+    use sheaf_core::graph::{Stack, WaterfallColor};
+    let mode = layer.waterfall_color;
+    if mode == WaterfallColor::None || !matches!(layer.stack, Stack::Waterfall { .. }) {
+        return;
+    }
+    let zs: Vec<f64> =
+        plots.iter().map(|pd| sheaf_core::stack::waterfall_z(project, pd.plot, pd.member.unwrap_or(0))).collect();
+    let values: Vec<f64> = match mode {
+        WaterfallColor::Z => zs.clone(),
+        _ => plots
+            .iter()
+            .filter(|pd| pd.plot.kind.has_line())
+            .flat_map(|pd| pd.rows().map(|r| pd.y[r]).collect::<Vec<_>>())
+            .filter(|v| v.is_finite())
+            .collect(),
+    };
+    let (lo, hi) = values.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+    if !(lo.is_finite() && hi.is_finite()) {
+        return;
+    }
+    for (pd, z) in plots.iter_mut().zip(zs) {
+        pd.wf = Some(WaterfallColors { mode, lo, hi, z });
+    }
+}
+
+/// The X value of the `k`-th row of the column scatter plot at position `g + 1` (0-based `g`): the position
+/// plus a fixed pseudo-random shift of up to 0.15 either way (the golden-ratio sequence, so the picture is the
+/// same every time). Origin's points stayed within about +-0.15 of their column (measured); its jitter rule
+/// itself was not measured, so the sequence is Sheaf's choice.
+fn column_jitter(g: usize, k: usize) -> f64 {
+    let u = ((k as f64 + 1.0) * 0.618_033_988_749_894_9).fract();
+    (g + 1) as f64 + (u - 0.5) * 0.30
+}
+
 /// The drawable plots of a layer, in plot order, with their stack offsets. A plot that is hidden
 /// or whose Y column is missing or not numeric is skipped (a hidden plot still keeps its place in
 /// the stack).
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
+    let mut cumulative = sheaf_core::stack::cumulative_add(project, layer);
     let mut plots = Vec::new();
     let mut boxes = 0usize;
+    let mut scatter_columns = 0usize;
     let mut ridges = 0usize;
-    for (plot, place) in layer.plots.iter().zip(places).filter(|(p, _)| p.visible) {
-        let Some(y) = project.numeric(plot.y) else { continue };
-        let x = plot.x.and_then(|id| project.numeric(id));
-        let x_format = plot.x.and_then(|id| project.column(id)).map(|c| c.format);
+    let mut intervals = 0usize;
+    // The visible grouped box plots of indexed data share the width of a box; each has its slot.
+    let indexed_boxes: Vec<usize> = layer
+        .plots
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.visible && p.kind == PlotKind::Box && p.indexed.is_some())
+        .map(|(i, _)| i)
+        .collect();
+    for (index, (plot, place)) in layer.plots.iter().zip(places).enumerate().filter(|(_, (p, _))| p.visible) {
+        // A Pareto chart counts the cells of any column, text included.
+        // So does an alluvial diagram without a weight column (T381): its Y column is a stage of text.
+        let counted = matches!(plot.stat, Some(StatPlot::Pareto | StatPlot::ParetoCumulative))
+            || (plot.kind == PlotKind::Sankey && !plot.sankey.stages.is_empty())
+            || matches!(plot.kind, PlotKind::Network | PlotKind::Chord | PlotKind::UpSet)
+            || (matches!(plot.kind, PlotKind::Treemap | PlotKind::Sunburst) && project.numeric(plot.y).is_none());
+        let Some(y) = project.numeric(plot.y).or_else(|| counted.then_some(&[][..])) else { continue };
+        // A Y column with a sampling interval stands at its own X (T84), even beside an X column:
+        // Origin writes such a column as belonging to no X column (T303, T304).
+        let sampled = project.column(plot.y).and_then(|c| c.sampling.as_ref());
+        let x: Option<Cow<'_, [f64]>> = match (sampled, plot.x) {
+            (Some(s), _) => Some(Cow::Owned(s.values(y.len()))),
+            (None, Some(id)) => project.numeric(id).map(Cow::Borrowed),
+            (None, None) => None,
+        };
+        let x_format = plot.x.filter(|_| sampled.is_none()).and_then(|id| project.column(id)).map(|c| c.format);
         let err = plot.y_error.and_then(|id| project.numeric(id));
         let xerr = plot.x_error.and_then(|id| project.numeric(id));
         let base = plot.y_base.and_then(|id| project.numeric(id));
         let (start, end) = row_range(plot, y.len());
+        // Set As Begin / Set As End: the rows outside the column's data range are left out (T87).
+        let (start, end) = match project.column(plot.y).and_then(|c| c.data_range) {
+            Some(r) => r.clip(start, end),
+            None => (start, end),
+        };
         let active_mask = project.column(plot.y).and_then(|c| c.active_mask());
         // Hide Masked Points: masked rows become gaps, like missing values, and nothing is drawn red.
         let (y_plot, mask): (Cow<'_, [f64]>, _) = match active_mask {
@@ -353,15 +673,20 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             }
             _ => (Cow::Borrowed(y), active_mask),
         };
+        // Cumulative stacking: each row is drawn at its Y plus the Y of the plots before it.
+        let y_plot = match cumulative[index].take() {
+            Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
+            None => y_plot,
+        };
         let mut pd = PlotData {
             plot,
-            x: x.map(Cow::Borrowed),
+            x,
             x_format,
             y: y_plot,
             mask,
             mask_color: project.mask_color_rgb(),
             filters: project.plot_row_filters(plot),
-            err,
+            err: err.map(Cow::Borrowed),
             xerr,
             base,
             stack: None,
@@ -374,6 +699,10 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             member: place.member,
             bar: None,
             boxed: None,
+            column_at: None,
+            gboxes: Vec::new(),
+            categories: None,
+            slot_label: None,
             violin: None,
             ridge: None,
             pie: None,
@@ -383,15 +712,43 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             closing: None,
             hist_raw: None,
             hex: None,
+            vector: None,
+            stock: None,
+            marginal: None,
+            wind_rose: None,
+            kde2d: None,
+            piper: None,
+            marker_display: Default::default(),
             parallel: None,
             treemap: None,
             sunburst: None,
+            sankey: None,
+            network: None,
+            chord: None,
+            upset: None,
+            wf: None,
+            ribbon: None,
+            surface: None,
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
                 _ => None,
             },
         };
         match plot.kind {
+            _ if plot.stat.is_some() => {
+                if !stat_data(project, &mut pd, intervals + 1) {
+                    continue;
+                }
+                if matches!(plot.stat, Some(StatPlot::Interval { .. })) {
+                    intervals += 1;
+                }
+            }
+            PlotKind::Column | PlotKind::Box if plot.indexed.is_some() => {
+                let slot = indexed_boxes.iter().position(|&i| i == index).unwrap_or(0);
+                if !indexed_data(project, &mut pd, slot, indexed_boxes.len().max(1)) {
+                    continue;
+                }
+            }
             PlotKind::Histogram => {
                 // The plot shows the counts of the bins of its Y values: one point per bin.
                 let values = pd.visible_values();
@@ -432,6 +789,42 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             PlotKind::Treemap => {
                 pd.treemap = crate::treemap::TreemapData::new(project, layer, &pd).map(Box::new);
                 // A treemap has no points on any axis.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::UpSet => {
+                pd.upset = crate::upset::UpSetData::new(project, layer, &pd).map(Box::new);
+                // An UpSet plot has no points on any axis.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::Chord => {
+                pd.chord = crate::chord::ChordData::new(project, layer, &pd).map(Box::new);
+                // A chord diagram has no points on any axis.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::Network => {
+                pd.network = crate::network::NetworkData::new(project, layer, &pd).map(Box::new);
+                // A network plot has no points on any axis.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::Sankey => {
+                pd.sankey = crate::sankey::SankeyData::new(project, layer, &pd).map(Box::new);
+                // A Sankey diagram has no points on any axis.
                 pd.end = pd.start;
                 pd.mask = None;
                 pd.err = None;
@@ -481,6 +874,14 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 pd.base = None;
                 pd.boxed = Some(stats);
             }
+            PlotKind::ColumnScatter => {
+                scatter_columns += 1;
+                // Every row stands at the plot's position, spread by Sheaf's own deterministic jitter
+                // (Origin's rule was not measured; its points stayed within about +-0.15).
+                let pos = scatter_columns as f64;
+                pd.x = Some(Cow::Owned((0..pd.y.len()).map(|k| column_jitter(scatter_columns - 1, k)).collect()));
+                pd.column_at = Some((pos, project.plot_label(plot)));
+            }
             PlotKind::Ridgeline => {
                 // Masked rows are left out, as in a violin; filtered rows too.
                 let values: Vec<f64> =
@@ -506,6 +907,54 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 pd.base = None;
                 pd.ridge = Some(ridge);
             }
+            PlotKind::Piper => {
+                pd.piper = plot.decor.piper.map(|s| crate::piper_plot::PiperData::new(project, &pd, s));
+                // The diagram's axes are fixed; the samples are not points of the axes.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::Kde2d => {
+                pd.kde2d = crate::kde2d::Kde2dData::new(&pd);
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::WindRose => {
+                pd.wind_rose = plot.decor.wind_rose.map(|s| crate::wind_rose::WindRoseData::new(project, &pd, s));
+                // The wedges are not points; their extent counts through `wind_rose`.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::MarginalHistogram | PlotKind::MarginalBox => {
+                let values = pd.visible_values().into_owned();
+                let side = plot.decor.marginal.unwrap_or(sheaf_core::marginal::MarginalSide::Top);
+                let bins = plot.kind == PlotKind::MarginalHistogram;
+                let slot = f64::from(plot.decor.marginal_slot.unwrap_or(1));
+                pd.marginal = crate::marginal_plot::MarginalData::new(&values, side, &plot.hist, bins, slot);
+                // The bars or box are not points on the axes; their extent counts through `marginal`.
+                pd.end = pd.start;
+                pd.mask = None;
+                pd.err = None;
+                pd.xerr = None;
+                pd.base = None;
+            }
+            PlotKind::HighLowClose | PlotKind::Candlestick | PlotKind::OhlcBar => {
+                let stock = plot.decor.stock.map(|s| crate::stock_plot::StockData::new(project, &pd, s, pd.y.len()));
+                pd.stock = stock;
+            }
+            PlotKind::VectorXyam | PlotKind::VectorXyxy => {
+                pd.vector = plot.decor.vector.map(|s| {
+                    crate::vector_plot::VectorData::new(project, s, plot.kind == PlotKind::VectorXyam, pd.y.len())
+                });
+            }
             PlotKind::Hexbin => {
                 // The nominal frame is not known here (`collect_graph` refits it); a square one for now.
                 pd.hex =
@@ -516,9 +965,18 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
         if let Some(polar) = layer.coords.polar() {
             polar_columns(&mut pd, polar.radius);
         }
+        if let Some(s) = layer.coords.smith() {
+            crate::smith::columns(&mut pd, s.z0);
+        }
         if layer.coords.ternary().is_some() {
             crate::ternary::columns(&mut pd, plot.size_from.and_then(|id| project.numeric(id)));
         }
+        if let Some(c) = layer.coords.space3d()
+            && let Some(b) = crate::space3d::data_box(project, layer)
+        {
+            crate::space3d::columns(&mut pd, project, layer, c, &b);
+        }
+        pd.marker_display = layer.markers;
         plots.push(pd);
     }
     if layer.coords.polar().is_some_and(|p| p.radar) {
@@ -526,9 +984,18 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     }
     crate::parallel::attach(project, layer, &mut plots);
     crate::ridgeline::set_scales(&mut plots);
+    crate::wind_rose::pile(&mut plots);
     stack_bars(&mut plots);
     place_bars(&mut plots, &layer.bars);
-    LayerData { plots, members }
+    attach_waterfall_colors(project, layer, &mut plots);
+    let mut field = layer.field.as_ref().and_then(|f| crate::field::resolve(project, f));
+    // A polar contour closes round the circle, as Origin 2016's does (T399).
+    if let (Some(grid), Some(polar)) = (field.as_mut(), layer.coords.polar())
+        && !polar.radar
+    {
+        grid.wrap_full_circle(polar.radius == sheaf_core::graph::RadiusColumn::Y);
+    }
+    LayerData { plots, members, bracket_step: std::cell::Cell::new(0.0), field }
 }
 
 /// Reads the two columns of a plot of a polar layer as `(angle, radius)`: `x` becomes the angle
@@ -690,7 +1157,8 @@ fn pile(plots: &mut [PlotData], idx: &[usize]) {
 /// empty row between two groups of bars does not count, a row with only its X missing does); 1 when
 /// that is not a number above 0.
 fn bar_spacing(pd: &PlotData) -> f64 {
-    if pd.x.is_none() {
+    // Indexed plots stand at the categories 1, 2, ..., whichever of them this subgroup lacks.
+    if pd.x.is_none() || pd.plot.indexed.is_some() {
         return 1.0;
     }
     let rows = pd.rows().filter(|&i| pd.val_at(i).is_finite()).count();
@@ -764,6 +1232,40 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
         }
     };
     for pd in pds {
+        if let Some(k) = &pd.kde2d {
+            let (a, b) = k.extent(dim == Dim::X);
+            add(a);
+            add(b);
+            continue;
+        }
+        if let Some(w) = &pd.wind_rose {
+            let (a, b) = w.extent(dim == Dim::X);
+            add(a);
+            add(b);
+            continue;
+        }
+        if let Some(m) = &pd.marginal {
+            let (a, b) = m.extent(dim == Dim::X);
+            add(a);
+            add(b);
+            continue;
+        }
+        // Stock plots: every row's high and low (and open and close) count for the Y axis.
+        if let Some(s) = &pd.stock
+            && dim == Dim::Y
+        {
+            s.values(pd.start, pd.end).for_each(&mut add);
+        }
+        // Vector XYXY: the arrows' end points count for the axes too.
+        if let Some(v) = &pd.vector {
+            for &(ex, ey) in &v.ends()[pd.start.min(v.ends().len())..pd.end.min(v.ends().len())] {
+                if dim == Dim::X {
+                    add(pd.display_x(ex));
+                } else {
+                    add(pd.display_y(ey));
+                }
+            }
+        }
         if let Some(hex) = &pd.hex {
             if let Some((x0, x1, y0, y1)) = hex.extent() {
                 if dim == Dim::X {
@@ -812,6 +1314,21 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
             }
             continue;
         }
+        for b in &pd.gboxes {
+            if dim == Dim::X {
+                add(pd.display_x(b.pos - b.width / 2.0));
+                add(pd.display_x(b.pos + b.width / 2.0));
+            } else {
+                add(pd.display_y(b.whisker_low));
+                add(pd.display_y(b.whisker_high));
+                b.outliers.iter().for_each(|v| add(pd.display_y(*v)));
+                add(pd.display_y(b.q1));
+                add(pd.display_y(b.q3));
+            }
+        }
+        if !pd.gboxes.is_empty() {
+            continue;
+        }
         if let Some(b) = &pd.boxed {
             if dim == Dim::X {
                 add(pd.display_x(b.pos - BOX_WIDTH / 2.0));
@@ -834,6 +1351,13 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
                 continue;
             }
             add(if dim == Dim::X { x } else { y });
+            if let Some(ends) = pd.vector.as_ref().and_then(|v| v.world_endpoints(pd, i))
+                && ends.iter().all(|(x, y)| x.is_finite() && y.is_finite())
+            {
+                for (x, y) in ends {
+                    add(if dim == Dim::X { x } else { y });
+                }
+            }
             if dim == value_dim {
                 let v = if transposed { x } else { y };
                 if let Some((below, above)) = pd.reach(pd.err_at(i), dir) {

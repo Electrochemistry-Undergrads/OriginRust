@@ -59,6 +59,25 @@ pub enum Job {
         other: String,
         options: analysis::CoherenceOptions,
     },
+    /// Wavelet reconstruction; the detail column is looked up once the project is loaded.
+    WaveletReconstruct {
+        detail: String,
+        wavelet: sheaf_core::analysis::Wavelet,
+        extension: sheaf_core::analysis::WaveletExtension,
+    },
+    /// Continuous wavelet; the scale column is looked up once the project is loaded.
+    ContinuousWavelet {
+        scales: String,
+        wavelet: sheaf_core::analysis::CwtWavelet,
+        param: f64,
+    },
+    /// Normalize with a reference column (T260); the column is looked up once the project is
+    /// loaded. `stat` is the statistic matched (Origin's ref), `None` the cell at `row` (0-based).
+    NormalizeRef {
+        reference: String,
+        stat: Option<analysis::RefStat>,
+        row: usize,
+    },
     /// Curve math; the reference column is looked up once the project is loaded.
     Math {
         op: analysis::CurveOp,
@@ -74,6 +93,13 @@ pub enum Job {
         normalize: bool,
         interval: Option<f64>,
     },
+    /// Deconvolution; the response column is looked up once the project is loaded.
+    Deconvolution {
+        response: String,
+        normalize: bool,
+        circular: bool,
+        interval: Option<f64>,
+    },
     /// Inverse FFT; the imaginary column is looked up once the project is loaded.
     Ifft {
         imaginary: Option<String>,
@@ -85,6 +111,11 @@ pub enum Job {
         groups: Vec<String>,
         level: f64,
         arrangement: analysis::GraphArrangement,
+    },
+    /// Partial correlation; the controlling columns are looked up once the project is loaded.
+    PartialCorr {
+        controls: Vec<String>,
+        spec: analysis::PartialCorrSpec,
     },
     Sort {
         by: String,
@@ -124,6 +155,23 @@ pub enum Outcome {
         before: usize,
         sheet_name: String,
     },
+}
+
+/// A multiple comparisons plot to draw after a one-way ANOVA or two-sample t-test (`--comparison-plot`).
+#[derive(Clone, Debug)]
+pub struct ComparisonPlotRequest {
+    pub path: PathBuf,
+    pub options: sheaf_core::compplot::ComparisonPlotOptions,
+}
+
+/// Makes the multiple comparisons plot of the report `run` wrote and writes it to the request's file (the
+/// format follows the extension). The graph stays in the project; its window id is returned.
+pub fn write_comparison_plot(project: &mut Project, run: &Run, request: &ComparisonPlotRequest) -> Result<WindowId> {
+    let Outcome::Report(report) = &run.outcome else { bail!("the tool gave no report to draw") };
+    let sheet = report.new_sheet.ok_or_else(|| anyhow!("the report has no sheet to draw"))?;
+    let graph = project.comparison_plot(run.book, sheet, &request.options).map_err(|e| anyhow!("{e}"))?;
+    crate::render::write_graph(project, graph, &request.path, &crate::render::ExportSettings::default())?;
+    Ok(graph)
 }
 
 /// The result of [`run_job`].
@@ -228,9 +276,24 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
         Job::Math { op, operand, column } => {
             math_tool(project, book, sheet, op, &operand, column, &target.read, &mut run)?
         }
+        Job::NormalizeRef { reference, stat, row } => {
+            let column = named_columns(project, book, sheet, std::slice::from_ref(&reference))?[0];
+            Tool::NormalizeRef(match stat {
+                Some(stat) => analysis::NormalizeRef::Column { column, stat },
+                None => analysis::NormalizeRef::Cell { column, row },
+            })
+        }
         Job::Coherence { other, options } => {
             let other = named_columns(project, book, sheet, std::slice::from_ref(&other))?[0];
             Tool::Coherence(analysis::CoherenceSpec { other, options })
+        }
+        Job::WaveletReconstruct { detail, wavelet, extension } => {
+            let detail = named_columns(project, book, sheet, std::slice::from_ref(&detail))?[0];
+            Tool::WaveletReconstruct(analysis::WaveletReconstructSpec { detail, wavelet, extension })
+        }
+        Job::ContinuousWavelet { scales, wavelet, param } => {
+            let scales = named_columns(project, book, sheet, std::slice::from_ref(&scales))?[0];
+            Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param })
         }
         Job::Ifft { imaginary, options, auto_interval } => {
             let imaginary = match imaginary {
@@ -248,9 +311,17 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
                 Tool::SignalCorrelation(analysis::SignalCorrelationSpec { other, circular, normalize, interval })
             }
         }
+        Job::Deconvolution { response, normalize, circular, interval } => {
+            let response = named_columns(project, book, sheet, std::slice::from_ref(&response))?[0];
+            Tool::Deconvolution(analysis::DeconvolutionSpec { response, normalize, circular, interval })
+        }
         Job::GraphSummary { groups, level, arrangement } => {
             let groups = if groups.is_empty() { Vec::new() } else { named_columns(project, book, sheet, &groups)? };
             Tool::GraphSummary(analysis::GraphSummarySpec { groups, level, arrangement })
+        }
+        Job::PartialCorr { controls, mut spec } => {
+            spec.controls = named_columns(project, book, sheet, &controls)?;
+            Tool::PartialCorrelation(spec)
         }
         Job::Sort { by, descending } => {
             let key = named_columns(project, book, sheet, std::slice::from_ref(&by))?[0];
@@ -267,7 +338,13 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             return Ok(run);
         }
     };
-    let columns = if target.y.is_empty() {
+    let columns = if target.y.is_empty() && matches!(tool, Tool::XyzArea) {
+        // XYZ Surface Area works on the Z column with its Y and X, not on the plotted Y columns.
+        let found = project.workbook(book).and_then(|b| b.sheets.get(sheet)).and_then(analysis::xyz_default_columns);
+        found
+            .map(|c| c.to_vec())
+            .ok_or_else(|| anyhow!("the sheet has no X, Y and Z columns; name them with --y X,Y,Z"))?
+    } else if target.y.is_empty() {
         project.default_plot_columns(book, sheet, Template::Line)
     } else {
         named_columns(project, book, sheet, &target.y)?

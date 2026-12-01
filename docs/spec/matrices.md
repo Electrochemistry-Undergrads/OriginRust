@@ -1,0 +1,548 @@
+# Matrices, heat maps and contour plots
+
+**Summary.** A matrix window holds one or more matrix sheets; a matrix sheet is a grid of numbers
+(`rows` x `cols`) whose first and last column are mapped onto an X range and whose first and last row
+are mapped onto a Y range. This document says how Sheaf models matrices, which operations it offers and
+what Origin 2016 does for each of them (measured with `tools/origin-ref/matrix-gen-*.py`, results in
+`crates/core/tests/data/origin_matrix.json`), and how heat maps and contour plots are built and drawn
+(measured on pictures Origin 2016 exported of the same matrices). Everything here is our own wording of
+black-box observations; no Origin code, template or help text was used. Stage 1 covers the model, the
+operations, the plots and the command line; the desktop window, menus and dialogs (stage 2) and the `.opj`
+format (stage 3) are not done.
+
+Origin names, for reference: windows are "matrix books" (`MBook1`) of "matrix sheets" (`MSheet1`); the
+X-Functions used are `mdim`, `msetvalue`, `mtranspose`, `mflip`, `mrotate90`, `mexpand`, `mshrink`, `mstats`,
+`w2m`, `m2w` and `xyz_regular`; the plots are made with `worksheet -p 226 <template>` (templates `contour`,
+`contline`, `HeatMap`).
+
+## 1. Model (`crates/core/src/matrix.rs`)
+
+- `Window::Matrix(MatrixBook)`: `id`, `name` (short name, `MBook<n>`, unique among all windows), `long_name`,
+  `sheets`, `active_sheet`.
+- `MatrixSheet`: `name`, `data_id`, `rows`, `cols`, `x_from`, `x_to`, `y_from`, `y_to`, and three labels
+  `x`, `y`, `z` with `long_name`, `units` and `comments` each (the Z label describes the cell values), and the
+  numbers row by row (`NaN` is a missing value).
+- Coordinates: column `j` (0-based) has X = `x_from + j * (x_to - x_from) / (cols - 1)`, row `i` has
+  Y = `y_from + i * (y_to - y_from) / (rows - 1)`; with a single column or row the coordinate is the first
+  value. Row 0 is the row of `y_from`, whichever of `y_from` and `y_to` is larger. Ranges may be reversed.
+  (Measured: a 4 x 3 matrix with X 10 to 40 and Y 1 to 3 has column X values 10, 20, 30, 40 and row Y values
+  1, 2, 3; a reversed range 5 to -5 gives 5, 0, -5.)
+- A new matrix sheet is 32 x 32, all missing, with X and Y both 1 to 10 whatever the number of columns and rows
+  (measured: the 32 X values run 1, 1.29, ... 10). Changing the size (`mdim`) keeps the ranges, so the spacing
+  changes; cells that exist before and after keep their values, new ones are missing (not measured; Origin's
+  `mdim` on data was not run). The ranges can be set with the size.
+- `data_id` is an identifier shared with window and column ids, never reused; it names the sheet's member in
+  the project file.
+- Operations are `MatrixOp` values applied with `Project::apply_matrix_op`, so a `Document::edit` makes each one
+  one labelled undo step ("Set Matrix Values", "Transpose Matrix", ...) exactly as for workbooks. A failing
+  operation changes nothing.
+
+## 2. Project file
+
+See `project-file-format.md`: matrix windows appear in `project.json` as `{"type": "matrix", ...}` and the
+numbers of each sheet are the member `data/m<data_id>.f64` (rows * cols little-endian doubles, row by row).
+Files without matrices are unchanged and read as before. A heat map or contour plot is a `field` object of a
+graph layer (section 6) and refers to its matrix by window id and sheet number, or to three column ids.
+
+## 3. Set Matrix Values
+
+`MatrixSheet::set_values(formula)` evaluates one expression (the language of `expression-language.md`) for
+every cell with the variables `i` (row, from 1), `j` (column, from 1), `x` and `y` (the coordinates of the
+cell). A result that is not a finite number is stored as missing. Checked against Origin for `i*100+j`,
+`x*1000+y`, `sin(x/10)*cos(y)+ln(i+j)`, `i^2 - j^0.5 + mod(i*j,3)`, a conditional with `&&` and `?:`, and a
+formula that gives `0/0` (a missing value, as in Origin). Differences to Origin's formula language, which is
+LabTalk: `if(c,a,b)` and `iff` do not exist in Origin's matrix formulas (the conditional is `c ? a : b`; Sheaf
+also has `ifelse` and `if`); Origin's `mat(1)[i,j]`, `Cell(i,j)`, `wks.ncols` and the like are not available (a
+formula cannot read other cells in stage 1); the variable `z` is not the cell's old value in Origin either (it
+was measured as 0).
+
+## 4. Structure operations (checked cell by cell and coordinate by coordinate against Origin)
+
+For a matrix with `rows` x `cols`:
+
+| Operation | Result |
+|---|---|
+| Transpose | `cols` rows x `rows` columns, `new[c][r] = old[r][c]`; the new X range is the old Y range and the new Y range is the old X range (labels swap too) |
+| Flip horizontal / vertical | the data are mirrored; the coordinates stay, so every value moves to another coordinate. With "flip coordinates" the X (horizontal) or Y (vertical) range is reversed too, so every value keeps its coordinate |
+| Rotate 90 clockwise | `new[r][c] = old[rows-1-c][r]`, size `cols` x `rows`; new X range = old Y range reversed (`y_to` to `y_from`), new Y range = old X range |
+| Rotate 90 counter-clockwise | `new[r][c] = old[c][cols-1-r]`; new X range = old Y range, new Y range = old X range reversed |
+| Rotate 180 | both axes mirrored; both ranges reversed (the coordinates travel with the values) |
+| Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by bilinear interpolation at fractional position `k * (n - 1) / (N - 1)` |
+| Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. Missing cells are left out of the mean: not measured in Origin |
+| Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
+
+## 5. Worksheet and matrix conversions (`matrix_convert.rs`)
+
+### Worksheet to matrix (Origin's `w2m`, Convert to Matrix > Direct)
+
+Origin's defaults: no coordinates (`xy` = none), trim missing rows and columns (`trim` = 1), tolerance 5 for
+even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
+
+- No coordinates: sheet column `c` becomes matrix column `c`, sheet row `r` becomes matrix row `r`; X is
+  1..cols and Y is 1..rows. A short column is padded with missing cells. With `trim`, rows and columns that
+  hold no number at all are left out; the range still runs from the coordinate of the first to the coordinate of
+  the last row (column) that is kept (a matrix of 4 rows whose third row is empty has 3 rows and Y values 1,
+  2.5, 4).
+- X across columns (`xy` = xcol): each data column has an X value, read from the first data row (`xlabel` =
+  row1; that row is then not data) or from a label row of the column (`param`: long name, units, comments or a
+  user parameter). With "first column holds Y" (`ycol`) the first column holds the Y values (its first cell, in
+  the X row, is ignored); without it Y is 1..rows. The matrix X range runs from the first to the last X value
+  (reversed ranges are allowed: descending X values give a reversed range).
+- Y across columns (`xy` = ycol): the same with the roles swapped; sheet column `k` becomes matrix row `k`, and
+  the first column (`xcol`) holds the X values.
+- Even spacing: the coordinates of a matrix are always evenly spaced, so uneven coordinates are refused when they
+  deviate by more than the tolerance. Measured: X values 10, 20, 50 are refused with the default 5 and accepted
+  with 50 (range 10 to 50); 10, 20, 30.5 are accepted with 5 (range 10 to 30.5); the linear-fit option does not
+  turn uneven values into acceptable ones. Our measure of the deviation is the largest difference between a step
+  and the mean step, divided by the mean step, in percent; it agrees with all four observations, but Origin's
+  exact definition was not found. With the linear-fit option the first and last coordinate are placed on the
+  least-squares line through all coordinates (Origin's meaning of `lr` was not checked on accepted data).
+- The Z label of the matrix is taken from the first data column (long name, units).
+
+### XYZ columns on a regular grid (Origin's `xyz_regular`)
+
+The distinct X values and the distinct Y values are sorted; the grid step is the smallest gap between
+neighbouring values, so a grid with gaps keeps them (measured: X 0, 1, 3 gives columns at 0, 1, 2, 3, with the
+column at 2 missing). The result is independent of the order of the points (x-major, y-major, shuffled and
+descending were measured to give the same matrix); rows run from the smallest Y up and columns from the smallest
+X. A point missing from the grid leaves a missing cell; two points in one cell are averaged (measured: 110 and -5
+give 52.5). Sheaf refuses points that do not fall on the grid with an error that says the points are scattered
+(Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
+measured for one set and is not copied).
+
+Other gridding methods of Origin (random: Renka-Cline, Shepard, thin plate spline; sparse) are not implemented.
+For scattered points Sheaf has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
+20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
+most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
+columns and is not meant to reproduce any Origin method.
+
+### Matrix to worksheet (Origin's `m2w`)
+
+- Direct, no coordinates (default): sheet column `c` is matrix column `c`, same row order.
+- Direct with X across columns: the first data row holds the X values and the first column holds the Y values
+  (the corner cell is missing); the data follow. With Y across columns the sheet is transposed: the first row
+  holds the Y values, the first column the X values (corner missing), and each following row is one X position,
+  so sheet column `k` is matrix row `k` (measured).
+- XYZ columns: three columns X, Y, Z, one row per cell. Default order "X const first" (X stays while Y runs
+  through the rows of that column), or "Y const first". Cells without a number are written as missing rows
+  unless "trim" is set (measured).
+- Origin can also store the coordinates in the system or user-defined parameter rows of the columns; Sheaf can
+  write them into the long name, units, comments or a parameter row, which was not checked in Origin.
+
+## 6. Graphs: heat maps and contour plots
+
+A layer may hold a `field` (`FieldPlot` in `core/graph.rs`); such a layer draws the field instead of curves. The
+field has a source (`Matrix {window, sheet}` or `Xyz {x, y, z}`), a kind (contour or cells), flags for fill, lines
+and labels, a palette, the levels and a colour scale. The templates (`core/template.rs`, `FieldTemplate`) make
+the graph of each kind and set Origin's defaults; the numbers below were measured on pictures of Origin 2016
+(page 800 x 600 pixels = 6.4 x 4.8 inches at 125 dpi; the page and frame fractions below are fractions of the
+page).
+
+### Templates
+
+| Template | Kind | Fill | Lines | Labels | Palette | Major steps x bands | Colour scale |
+|---|---|---|---|---|---|---|---|
+| `contour` (Origin: Contour - Color Fill) | contour | yes | at the 7 inner major levels, 0.5 pt black, no labels | no | Rainbow | 8 x 5 = 48 bands | yes |
+| `contour-lines` (Contour - Lines) | contour | no | at the 9 inner levels (10 steps), with labels | yes | - | 10 x 1 | no |
+| `heatmap` (Heat Map) | cells | yes | no | no | Blue-white-red | 5 x 6 = 30 bands | yes |
+| `grayscale` (Gray Scale Map, Origin's CONTGRAY; T297) | cells | yes | no | no | Gray (32 levels) | 8 x 6 = 48 bands | yes |
+
+Frame of the first two with a colour scale: left 0.14, top 0.113, width 0.5725, height 0.733 of the page; without
+a scale (contour lines): left 0.179, width 0.6835. Axes end exactly at the first and last column and row
+(contour), or half a cell beyond them (heat map: each cell is a block centred on its coordinates). Tick labels
+of a heat map's X axis are written rotated by 90 degrees. Ticks: the step nearest to a seventh of the range, in
+1, 2, 5 times a power of ten (Origin: -3..3 steps 1; 0..4 and 0..3 steps 0.5; Sheaf's usual rule would give 2 for
+-3..3). Tick and title fonts are 10 and 12 pt, smaller than the line graph template.
+
+### Levels
+
+- Range of the scale: let `s` be the span of the data and `q` the largest of 1, 2, 5 times a power of ten that is
+  at most `s / 200`. The lowest level is the data minimum rounded down to a multiple of `q`; the highest level is
+  the data maximum rounded up to a multiple of `q`, or the maximum itself when it already is one (within 1e-9).
+  Measured on more than twenty data ranges (for example -4.9615..9.9410 gives -5..9.95, 0.1235..0.8765 gives 0.122..0.878,
+  13.37..98.76 gives 13.2..98.8, -73.1..12.9 gives -73.2..13, -99123..200456 gives -100000..201000, 0..7.3 stays,
+  0.1235..43.12 gives 0..43.2). The user can set both ends instead.
+- The range is divided into `major * minor` equal bands; the value of band edge `k` is
+  `lo + k * (hi - lo) / n`, and of major level `j` it is `lo + j * (hi - lo) / major`. Float noise is part of
+  what Origin shows (a scale from -3.3 to 3.3 has the middle label `-4.441E-16`); the same formulas reproduce it
+  (tested).
+- A value belongs to band `floor((v - lo) / (hi - lo) * n)`, the highest value to the last band. Values outside
+  the scale (only possible with levels set by hand) are painted white above and black below for the rainbow
+  palette (white both ways for blue-white-red).
+- Labels (colour scale): four significant digits, trailing zeros kept; scientific `d.dddE+nn` when the exponent is
+  below -3 or at least 4 (`8.750E-04`, `2.010E+05`, `0.001220`, `9880`, `12.15`, `-4.441E-16`); an exact zero is
+  `0.000`. Contour line labels: two significant digits by the same rule (`-3.5`, `4.0`, `-0.51`, `0.98`).
+
+### Colours
+
+The colour of band `k` of `n` is the palette read at `k / (n - 1)`: Rainbow runs linearly through blue (0,0,255),
+cyan, green, yellow and red (255,0,0) (measured 48 bands; Origin's channel values are quantised and differ from
+the linear ones by at most 6 of 255); blue-white-red runs from (0,0,255) through white (255,255,255) to
+(255,0,0) (measured 30 bands, linear to within 2). Gray is a palette of 32 grays, black to white: band `k` of `n`
+takes gray `i = min(floor(32 k / (n - 1)), 31)`, whose level is `(i << 3) | (i >> 2)` (the 5-bit value widened to
+8 bits; measured exactly on Origin's Gray Scale Map, 48 bands, where the grays cover 2 and 1 bands in turn, and
+the two middle grays 1 band each). Values outside a gray scale are blue (0,0,255) above and red (255,0,0) below,
+as the boxes at the ends of Origin's colour scale show.
+
+### Contour fill and lines
+
+For every cell of the matrix and every band its polygon is cut along the level lines: the corners that lie in the
+band plus the points where each of the four edges reaches the lower or the upper level of the band (linear along
+edges), taken in order around the cell. Cells with a missing corner are left out. Each band is one path, painted
+from the lowest band up, and each band reaches 5 % of a band into the next one so that no hairline of the
+background shows between them. Level lines are traced with marching squares (a saddle is decided by the mean of
+the four corners) and joined into polylines; all lines of the plot are one path. A line label sits on the longest
+line of its level, at a place that differs from level to level (a fraction `0.2 + 0.6 * frac(j * 0.618)` of the
+way along the line), on a white box; labels are left out where the line is shorter than 1.5 times the label.
+Origin places its labels by a rule we did not find (they stand at various places on the loops); the exact
+places differ.
+
+### Heat map
+
+One block per cell, centred on its coordinates, coloured by its band; blocks of equal colour in a row are merged
+and every block extends 0.8 pt to the right and down under its neighbours (they are painted from the top left) so
+that no hairline shows. Cells without a value are not drawn.
+
+### Colour scale
+
+A bar to the right of the frame, as tall as the frame: it starts `0.0875 * page width` right of the frame and
+is `0.04625 * page width` wide. The top and bottom 2 % of its height are the cells for values above and below
+the scale; between them the `n` bands. A tick (3 pt) and a label (8 pt) stand at each major level, the first at
+the bottom edge of the bands and the last at the top; the whole bar has a 0.75 pt black outline. The title
+(12 pt) is centred over the bar, 0.45 of its size above the frame's top; the default is the Z label of the
+matrix. (Origin writes the placeholder "Color Scale Title" when there is no label; Sheaf writes nothing.) Axis
+titles default to the X and Y labels of the matrix (long name and units in parentheses).
+
+### From XYZ columns
+
+XYZ columns on a regular grid are first made into a matrix (section 5) and drawn as above, as a contour plot or a
+heat map. Scattered points are triangulated and read off a grid (section 5) and drawn as a contour plot only; a
+heat map of scattered points is refused. Origin draws such data with its own "triangular contour" template
+(`TRICONTOUR`), which paints the triangles themselves; Sheaf's grid gives jagged edges at the border of the hull
+where the grid cells with a missing corner are left out. Not compared with an Origin picture (the Origin run
+that was meant to make one did not finish).
+
+## 7. Command line (`sheaf matrix`)
+
+| Command | What it does |
+|---|---|
+| `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
+| `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
+| `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
+| `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
+| `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
+| `matrix stats P` | n, missing, mean, sd, min, max, sum |
+| `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
+
+`--matrix` and `--sheet` choose a matrix window and sheet. Results are saved back to the project (or to `-o`);
+saving as `.opj` stores the matrix books in the Origin project too (T472: sheets, size, numbers, X/Y range; the
+Z labels, T473; the X and Y labels are left out with a warning); a companion `.opj.sheaf` is written beside it only
+when something is left out, such as those labels.
+
+## 7a. The matrix window in the app (T192 slice 2, 2026-11-19, not measured)
+
+- File > New > Matrix... and the Standard toolbar's New Matrix add a matrix book with one sheet of
+  Origin's default size (32 x 32 missing values), named MBook1, MBook2, ..., as one undo step
+  ("New matrix"). Sheaf asks for no size first; Set Dimensions is the later Matrix menu.
+- The window shows the active sheet's cells in a grid, with the column numbers across the top and the
+  row numbers down the left. Missing values show as `--`, and numbers use the General format. A book
+  with more than one sheet shows its sheet tabs below the grid. A tab click changes the active sheet as
+  view state, with no undo step.
+- A double click on a cell edits its number. Enter or a click elsewhere writes it as one undo step
+  ("Edit matrix cell"). Esc cancels. Empty text or `--` clears the cell. Text that is not a number
+  changes nothing and says so on the status bar.
+- Not yet in the app: the Matrix menu (Set Values, Set Dimensions, Transpose, ...), X/Y coordinate
+  headers, selection and copy, Plot > Contour/Heat Map from a matrix window, and Convert to Matrix in
+  the Worksheet menu. The command line already has all of these (section 7).
+
+## 7b. The Matrix menu and Plot > Contour/Heat Map in the app (T192 slice 3, 2026-11-19, not measured)
+
+- A matrix window has its own menu bar: File, View, Plot, Matrix, Tools, Window, Help. Each item
+  works on the active sheet and is one undo step named after the operation (section 4).
+  - **Set Matrix Values...:** a formula in i, j, x and y.
+  - **Set Dimensions/Labels...:** columns, rows and the X and Y ranges, filled from the sheet.
+  - **Transpose.**
+  - **Rotate90:** 90 CCW, 90 CW, 180.
+  - **Flip:** Horizontal, Vertical. The coordinates are not mirrored.
+  - **Expand...** and **Shrink...:** column and row factors, 2 by default.
+  - **Convert to Worksheet:** Direct, with no coordinates, into a new workbook.
+
+  The labels follow Origin's documented Matrix menu but are not measured. A window shows the refusal
+  of its operation (for example a bad formula) and stays open.
+- Plot > Contour/Heat Map > Color Fill, B/W Lines + Labels and Heat Map make a graph from the
+  sheet's templates (section 6). In a matrix window they plot the active sheet. In a workbook they plot
+  three selected columns, in selection order, as X, Y and Z: a contour from scattered or gridded
+  points, and a heat map only from points on a regular grid. Gray Scale Map, the polar and ternary
+  contours and the profiles stay grey.
+
+## 7c. Worksheet > Convert to Matrix in the app (T192 slice 4, 2026-11-19, not measured)
+
+- **Direct** converts the selected columns, or every column of the active sheet when none is
+  selected, to a new matrix book. It uses `w2m` with Origin's defaults (section 5): no coordinates,
+  5 % tolerance, empty rows and columns trimmed. Sheaf opens no options window; the command line
+  has the options (`sheaf matrix convert`).
+- **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
+  (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
+  random/sparse gridding methods are not built.
+- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey.
+
+## 7d. Analysis > Mathematics > Inverse (T193, 2026-11-20; measured by T290, 2026-11-21)
+
+Measured against Origin 2016's `minverse` (inputs `im`, `om` = new; probes in `re-workspace/scratch/t290`).
+
+- **Where:** the matrix window's Analysis > Mathematics > Inverse..., and the same item in the workbook
+  and graph Analysis menus. The item is disabled unless a matrix window is active. One undo step
+  ("Matrix Inverse"). Sheaf opens no options window: `minverse` has only its input and output.
+- **Output (measured):** a new matrix book with the next free MBookN name and no long name. It holds one
+  sheet named "Inversed1" on the default ranges: X from 1 to the number of columns, Y from 1 to the number
+  of rows. The input's ranges are not kept.
+- **Full rank, square:** the inverse (Sheaf: Gauss-Jordan with partial pivoting; Origin's values agree to
+  1e-14). Badly scaled matrices of full rank are inverted as they are: `diag(1e-17, 1)` gives `diag(1e17, 1)`.
+- **Otherwise (singular, or not square, measured):** Origin computes the Moore-Penrose pseudoinverse,
+  `cols x rows`, and warns that the matrix is not full rank in a message box. Every non-square matrix gets
+  the warning, even one of full column rank. Singular values at or below `max(rows, cols) * eps * s_max`
+  count as zero. Sheaf warns on the status bar.
+- **Full-rank test:** not documented. Sheaf's rule reproduces all 25 measured cases. Rows, then columns,
+  are scaled to a largest entry of 1, and a row or column whose largest entry squares to 0 (below about
+  1.5e-162) fails. Then LU with partial pivoting fails at a pivot no larger than `n * eps`.
+  `[[1, 2], [2, 4 + 1e-15]]`, `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]` and `diag(1e-200, 1)` fail;
+  `[[1, 1], [1, 1 + 1e-10]]` and `diag(1e-160, 1)` pass.
+- **Missing cells (measured):** they are not refused. A missing cell takes part as Origin's internal
+  missing number, -1.23456789e-300, so in effect as 0: `[[1, --], [3, 4]]` gives `[[1, ~0], [-0.75, 0.25]]`.
+  Origin's ~0 cell is 3.086e-301 (the number's trace); Sheaf's elimination order gives 0.
+- **Sheaf internals:** `sheaf_calc::minverse::minverse`, `MatrixSheet::inverse`, `Project::matrix_inverse`.
+
+## 7e. Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196, 2026-11-20; measured in T287)
+
+- **Where:** the matrix window's Analysis > Signal Processing > FFT and the workbook and graph
+  Analysis menus. The items work on the active matrix window and are disabled otherwise. Each run
+  makes a new matrix book ("2D FFT of MBookN" / "2D IFFT of MBookN") as one undo step.
+- **2D FFT:** transforms the active sheet's values into five sheets: Real, Imaginary, Amplitude
+  (|F|), Phase (atan2, in radians) and Power (|F|^2).
+- **2D IFFT:** uses the book's sheets named Real and Imaginary when it has both, of one size, so a
+  2D FFT book transforms back. Otherwise it uses the active sheet as real values. It writes Real and
+  Imaginary.
+- **Conventions:** numpy's `fft2`/`ifft2`. The forward transform is not normalized, and the inverse
+  divides by rows x cols, so IFFT(FFT(a)) = a. The output is not shifted: the zero frequency is the
+  first cell. Missing values are refused.
+- **Measured in Origin 2016 (T287, 2026-11-21).** `fft2` with its defaults on a 4 x 4 matrix wrote a
+  book `FFT2result1` with sheets `FFT2_Complex1` (complex cells), `FFT2_Amplitude1`, `FFT2_Phase1`
+  (radians) and `FFT2_Power1` (|F|^2); every value equals numpy's `fft2` (not normalized, not
+  shifted: the sum 125 in the first cell, the same phase signs). `ifft2` on the complex sheet gave
+  the input back exactly (divided by rows x cols) in `IFFT2Result1` / `IFFT2_Complex1`. Sheaf's
+  numbers therefore match; it splits the complex sheet into Real and Imaginary (its cells are real
+  numbers) and now writes Power too. Origin's other `fft2` options (shift, normalization, windows)
+  were not probed.
+
+## 7f. File > Import > Binary 2D Array (T199, 2026-11-20; measured by T294, 2026-11-21)
+
+Measured against Origin 2016's `impBin2D` (its window and LabTalk runs; probes in `re-workspace/scratch/t294`).
+
+- File > Import > Binary 2D Array... asks for a file. Origin's file window offers *.img, *.b2d and all
+  files; Sheaf's lists all files. Then the options window opens with Origin's fields and defaults:
+  - **Number of Columns:** 128.
+  - **Byte Length:** 1, 2, 4, 8 or 16; 2 by default.
+  - **Signed/Unsigned:** Unsigned (default), Signed or Floating Point.
+  - **Big-Endian:** off.
+  - **Header Bytes:** 0.
+  - **Transpose after import:** off.
+  - **Output:** the active matrix sheet.
+  Sheaf also shows the number of rows the options give.
+- **Rows (measured):** the file's numbers after the header, rounded up to whole rows; there is no Rows
+  option. When the file ends inside a row, Origin adds that row as all zeros, leaves out the numbers that
+  are there, and reports the import as failed. Sheaf does the same and warns on the status bar. Bytes past
+  the last whole row do not add one.
+- **Types (measured):** integers are 1, 2 or 4 bytes long, signed or unsigned. Floating point numbers are
+  4 or 8 bytes long, or 16, of which Origin reads the first 8 bytes as a double. Origin refuses 8- and
+  16-byte integers, 1- and 2-byte floats, 0 columns and a header that is not inside the file, and leaves
+  the matrix as it was. A NaN float is a missing value; infinite floats stay infinite.
+- **Transpose:** the rows become columns after the import.
+- **Output (measured):** into the active matrix sheet, whose X and Y ranges, sheet name and book long name
+  stay. Sheaf does the same when a matrix window is active. With a workbook active Origin writes the
+  numbers into its worksheet; Sheaf instead makes a new matrix book whose long name is the file's name.
+  The import is one undo step ("Import Binary 2D Array").
+- Not built: Origin's import filters and templates for binary files, Results Log Output, and several
+  frames from one file.
+
+## 7g. Plot > Contour/Heat Map > Gray Scale Map (T201, 2026-11-20; measured by T297, 2026-11-21)
+
+Measured on Origin 2016's picture of its CONTGRAY template (`worksheet -p 226 contgray` on a 41 x 41 matrix,
+`re-workspace/scratch/matrix/o_contgray.png`).
+
+- **Drawing:** a block per matrix cell, as the heat map draws it, in the contour templates' frame. The axes
+  reach half a cell beyond the first and last column and row. X tick labels are upright, unlike the heat
+  map's. No level lines.
+- **Levels:** the usual range rule (section 6), split into 8 major steps of 6 bands (48 bands). The test
+  matrix gave -5 to 9.95 with labels -5.000, -3.131, ..., 8.081, 9.950.
+- **Colours:** Origin's 32 grays from black (lowest) to white (highest), each covering 2 or 1 of the 48 bands
+  (section 6, Colours). The colour scale has a blue box above it and a red one below it, the colours of
+  values outside the scale.
+- Template `grayscale` (`FieldTemplate::GrayScale`), also `sheaf matrix plot --template grayscale`.
+- **Not measured:** Origin's colour scale title ("Color Scale Title" in the picture; Sheaf draws none, as
+  for the other templates) and the gray for 32 bands or fewer.
+
+## 7h. File > Import > Image (T204, 2026-11-20; measured by T301, 2026-11-21)
+
+Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 3 x 2 pixels (probes in
+`re-workspace/scratch/t301`).
+
+- File > Import > Image... reads a PNG, JPEG, GIF or BMP picture into a **new** matrix book, as one undo
+  step ("Import Image"). Origin makes a new book whatever window is active, a matrix too (measured); so
+  does Sheaf.
+- **Names (measured):** the book's short name is the file's stem, cleaned by the window-name rule and
+  numbered when taken (`gray`, then `gray1`, `gray2`). Its long name is the file's name with the extension
+  (`gray.png`). The sheet of a gray picture is named after the stem too.
+- **Ranges (measured):** X from 0 to cols - 1 and Y from 0 to rows - 1, not the default 1 to 10. The first
+  matrix row is the picture's top row.
+- **Values:** a gray picture gives its levels, 0 (black) to 255 (white), as Origin's image converted to
+  data (`img2m type:=byte`) does (measured). Origin keeps a colour picture as one RGB image; converted to
+  data its values are round((2R + 5G + B) / 8), the Color to Gray weights (measured: red 64, green 159,
+  blue 32). Sheaf keeps the channels instead (T218): three sheets, Red, Green and Blue, each 0 to 255, so
+  every matrix tool works on each of them; Image > Conversion > Color to Gray gives Origin's gray values.
+- TIFF and other formats are left.
+
+## 7i. The Image menu on a matrix (T207, 2026-11-20; partly measured against Origin 2016 in T278)
+
+- **Where:** the matrix window's Image menu and the workbook's Image menu. The items work on the
+  active matrix sheet, in place, as one undo step each ("Image Brightness", ...). They are disabled
+  unless a matrix window is active. Missing cells stay missing.
+- **Adjustments:**
+  - Brightness adds a percentage of the sheet's range (-100 to 100, 10 by default) and keeps the
+    results inside the range (T278).
+  - Contrast stretches the values about their mean by a factor (1.5 by default).
+  - Gamma maps each value's place t between the sheet's lowest and highest value to t^(1/gamma)
+    (1.5 by default).
+- **Arithmetic Transform > Math:** +, -, * or / by an operand. Division by zero is refused.
+- **Conversion > To Binary:** 1 where the value is between Low and High (both included), else 0
+  (T278). Low starts at the sheet's mean, High at its largest value.
+- **Geometric Transform:** Rotate by 90 CCW, 90 CW or 180 (90 swaps the size), and Flip, horizontal
+  or vertical.
+- **Spatial Filters:** these run with no window, on 3 x 3 neighbourhoods. Edge cells repeat
+  outward.
+  - Smooth: the mean.
+  - Sharpen: 5v minus the four neighbours.
+  - Edge Detection (T285, measured): opens a window with Edge Filter (Sobel or Prewitt, Horizontal,
+    Vertical or both; Sobel Horizontal/Vertical by default) and Threshold (0 by default). A cell is 1
+    where the filter's response, in levels of 0..255 over the sheet's range, is above the threshold,
+    else 0 (Origin writes 255 and 0). The response is the weighted difference across the cell divided
+    by the kernel's weight (4 for Sobel, 3 for Prewitt), so a step of k levels gives k: Origin 2016's
+    `imgEdge` marked steps of 10, 20, 40 and 80 levels while `t:=` was below the step (5, 10, 30, 60)
+    and not at it, with Sobel and Prewitt alike. Horizontal finds horizontal edges (change from row to
+    row), Vertical vertical ones; both take the larger. Origin's default filter, Laplace horizontal, and
+    its other Laplace and compass gradient filters are not built (the Laplace scale could not be pinned
+    down: between 1/4 and 1/8 of the step).
+  - **Median (T284, measured):** opens a window with the window size (2 by default, as Origin 2016's
+    `imgMedian`). The median of a d x d window with the edge cells repeated outward; an even window
+    reaches one cell further forward (right, down) than back, and the lower of the two middle values is
+    taken. Matches every cell of `imgMedian d:=2`, `d:=3` and `d:=5` on a 5 x 5 image (through
+    `m2img`/`img2m`). Missing cells stay missing and are left out of their neighbours' windows.
+- **T210 additions:**
+  - **Levels:** input low/high, which start at the sheet's range, to output low/high (0..255). Values
+    outside the input range take the nearest end.
+  - **Subtract:** the active sheet of another matrix book of the same size, cell by cell.
+  - **Crop:** 1-based first and last row and column, with the cells' X and Y coordinates kept.
+  - **Resize:** a new size with the ranges kept. Interpolation Nearest (the default, as Origin
+    2016's `imgResize interpolate:=normal`, T282: new cell k takes old cell floor(k old / new), so
+    3 to 5 repeats 0 0 1 1 2 and 3 to 6 doubles every cell) or Bilinear (end to end; a missing
+    neighbour makes a missing cell). Origin's `resample` and `bicubic` are LEADTOOLS filters whose
+    numbers fit no plain bilinear or bicubic formula (3 to 5 resample gave levels 0 32 48 64 64 for
+    0 32 64), so Sheaf does not copy them.
+  - **Crop** (T282): Origin's `imgCrop x:=1 y:=0 w:=2 h:=2` kept columns 2 and 3 of rows 1 and 2
+    (x and y count from 0 at the top left); Sheaf's 1-based first and last row and column select the
+    same cells.
+- **Conversion (T218):** these need a book with Red, Green and Blue sheets of one size; any other
+  book is refused with a note.
+  - **Color to Gray:** a new book "Gray of MBookN" with `(2 R + 5 G + B) / 8`, the weights of Origin
+    2016's `imgC2gray` (T280, measured on a 2 x 2 PNG: red 64, green 159, blue 32, (200, 100, 50)
+    119 of 255; Origin rounds to whole levels, Sheaf keeps the fraction). The image importer's own
+    gray picture (File > Import > Image as gray) still uses Rec. 709 weights (not measured).
+  - **RGB Split:** three new one-channel books, "Red of MBookN" and so on.
+  - Each is one undo step.
+
+- **Measured in Origin 2016 (T278, 2026-11-21;** `re-workspace/scratch/image-measure/`**).** Origin's
+  image tools (`imgBrightness`, `imgContrast`, `imgGamma`, `imgBinary`, `imgSharpen`, `imgFlip`,
+  `imgRotate`, ...) refuse a numeric matrix: it is first converted with `m2img`, which scales the
+  data's range to 8-bit levels 0..255 in a new book, and `img2m` brings the result back as 16-bit
+  numbers (level x 257) in another new book. On a 5 x 5 ramp 0..240:
+  - `imgBrightness a:=10` added 26 levels (10 % of 255) and saturated at 255; `a:=-20` took 50
+    away, stopping at 0. Sheaf now adds the percentage of the range and clamps (one level apart from
+    Origin's rounding).
+  - `imgGamma a:=2` gave `255 (L/255)^(1/2)` (11 to 53, 21 to 73): the formula Sheaf already uses on
+    the range. Origin's default gamma is 1 (Sheaf's window starts at 1.5).
+  - `imgBinary t1:=60 t2:=180`: levels from 60 to 180 white, the rest black. Sheaf's To Binary is now
+    that band.
+  - `imgFlip` (default) mirrors left to right, `imgRotate angle:=90` turns clockwise (the first row
+    becomes the first column read bottom up): Sheaf's Flip Horizontal and Rotate 90 CW already match.
+  - `imgContrast a:=50` scaled the levels by about 1.42 about a level near 53, not the mean, and
+    `imgSharpen s:=100` moved a ramp by a few levels; neither follows a formula Sheaf could confirm
+    (both are LEADTOOLS routines), so Sheaf's Contrast factor and 3 x 3 Sharpen stay its own.
+  - Sheaf keeps the numbers in place (no 8-bit conversion, no new books).
+
+## 7j. Analysis > Fitting > Nonlinear Surface Fit on a matrix (T221, 2026-11-20, not measured)
+
+- The matrix window's Analysis > Fitting > Nonlinear Surface Fit... first writes the active sheet to
+  a new workbook of X, Y and Z columns (`m2w` XYZ, X constant first, missing cells skipped), as one
+  undo step ("Matrix to XYZ for surface fit"). It then opens the usual surface-fit window (Find Z,
+  the 22 surface functions) on that workbook's Z column.
+- **Sheaf choice:** Origin fits a matrix directly; Sheaf goes through XYZ columns, so the fit
+  results, residuals and report are those of an ordinary XYZ surface fit.
+
+## 7k. Plot > Contour/Heat Map > Polar Contour (T225, 2026-11-20; measured by T399, 2026-11-23)
+
+**Origin 2016 (measured through its menu on a 12 x 5 grid of angles 0..330 and radii 1..5 with z = r cos(angle);
+`re-workspace/scratch/t399`):** it needs the three columns designated X, Y and Z (else "To make this plot, you need
+to select columns designated as 'XYZ'"). It draws a colour-fill contour with **no level lines** in a polar layer:
+0 degrees at the top, the angles clockwise, labelled every 30. The radius axis runs from the smallest radius (1, at
+the centre) to the largest (5), step 0.5. The levels are 8 major steps of 5 bands (-5 to 5). The rainbow is
+**reversed** (blue at the highest value, red at the lowest), with a light gray box above and a black box below on
+the colour scale, titled with the Z column's name. The fill **closes round the circle**: the wedge from 330 back
+to 0 is filled.
+
+- Polar Contour theta(X) r(Y) and r(X) theta(Y) take three selected worksheet columns. The first
+  item reads them as angle (degrees), radius and Z; the second as radius, angle and Z.
+- They make a colour-fill contour (the Contour - Color Fill template's levels, palette and colour
+  scale, section 6) in Origin's polar page and layer (graphing 14.18). The points are triangulated in
+  the angle-radius plane, and every vertex is drawn through the polar layer's mapping, so the bands
+  follow the circle. It is one undo step ("New graph").
+- **Sheaf choices:**
+  - Edges between vertices are straight on the page, so a coarse grid shows facets.
+  - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
+    gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
+    step short of 360 closed round the circle (`FieldGrid::wrap_full_circle`).
+- **Ternary Contour, Origin 2016 (measured by T401, 2026-11-23, `re-workspace/scratch/t401`):** with columns X, Y,
+  Z, Z (A, B, C in percent and the value) it draws the Contour - Color Fill look: the rainbow (blue lowest), thin
+  black lines at the inner major levels, 8 x 5 levels (0 to 100 for values 0 to 100), the colour scale titled with
+  the value column's name, a **light gray** box above it and a black one below (the plain colour-fill contour has
+  white above). Each side is labelled 0 to 100 every 25 in the data's units and titled A, B, C. Sheaf copies the
+  gray box (`FieldPlot::above_color`); its sides read 0 to 1 every 0.25 and have no titles.
+- **Ternary Contour (T226):** takes four selected columns, the compositions A, B and C (any common
+  total; each point is normalized to fractions) and a value Z. It makes the same colour-fill contour
+  in Origin's ternary layer (graphing 14.20), whose frame is narrowed to the field templates' frame
+  so that the colour scale fits. The points are gridded over the fractions of A and B, and each
+  vertex is drawn through the ternary mapping (`FieldSource::Ternary`). Sheaf choice: grid cells
+  along the side opposite B show steps; Origin's layout and levels are not measured.
+
+## 7l. Plot > Profile (T234, 2026-11-20, not measured)
+
+- **Image Profiles:** with a matrix window active, in the workbook and matrix Plot menus.
+- **Contour Profiles:** with a matrix window, or a graph whose contour or heat map shows a matrix
+  sheet, active. Graphs of XYZ columns are refused.
+- Both open a window: a horizontal cut at a row or a vertical cut at a column (1-based). OK writes a
+  new workbook, "Profile of MBookN at row k", with the cut's coordinates (the X of each column or
+  the Y of each row, named after the matrix's X or Y label) and its Z values. It also makes a line
+  graph of them. All of this is one undo step ("Profile"). A row or column past the edge is refused.
+- **Sheaf choice:** Origin's profiles are interactive (lines dragged on the graph, with live
+  profile panels); Sheaf makes a static cut.
+
+## 8. What was not verified, and what is left
+
+- Not run in Origin: `mdim` on a matrix that holds data; shrink with missing values; `w2m` options `lr` on accepted
+  data and the exact tolerance formula; `m2w` with system or user parameter rows; XYZ gridding of scattered data
+  by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
+  colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
+- Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
+  windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
+  New > Matrix, explorer type "Matrix", copy and paste of cells.
+- Stage 3 (`.opj`): done for name, long name, sheets, size, numbers and X/Y range, read (T471) and written (T472), measured in
+  Origin 2016 (`opj-format.md` 13.16), and the Z labels (T473); the X and Y labels and the palettes are neither read nor
+  written.

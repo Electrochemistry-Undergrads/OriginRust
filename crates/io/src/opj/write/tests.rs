@@ -265,8 +265,8 @@ fn a_column_after_a_gap_remembers_where_its_values_start() {
 #[test]
 fn the_roles_of_columns_map_to_the_codes_origin_uses() {
     let codes: Vec<u8> = Designation::ALL.iter().map(|&d| designation_code(d)).collect();
-    // Group and Subject have no code in the written file: they are stored as unused (1).
-    assert_eq!(codes, [3, 0, 5, 2, 6, 4, 1, 1, 1]);
+    // Group 7 and Subject 8, as Origin 2016 stores LabTalk types 8 and 9 (T330).
+    assert_eq!(codes, [3, 0, 5, 2, 6, 4, 7, 8, 1]);
 }
 
 #[test]
@@ -369,8 +369,13 @@ fn the_file_ends_with_the_project_tree_and_the_attribute_records() {
 #[test]
 fn the_size_in_front_of_the_tree_matches_what_follows() {
     for n in [0usize, 1, 2, 5] {
-        let root = tail::FolderOut { name: "p".into(), windows: (0..n as u32).collect(), folders: Vec::new() };
-        let tail = tail::tail(&tail::TailSpec { root: &root, dependencies: &[], time: TIME });
+        let root = tail::FolderOut {
+            name: "p".into(),
+            windows: (0..n as u32).collect(),
+            notes: Vec::new(),
+            folders: Vec::new(),
+        };
+        let tail = tail::tail(&tail::TailSpec { root: &root, dependencies: &[], time: TIME, notes: &[] });
         // skip "\0\n", the empty block, the note (three blocks) and the empty block that closes the notes
         let mut i = 2 + 5;
         for _ in 0..3 {
@@ -487,4 +492,30 @@ fn analysis_links_are_named_in_the_warnings() {
     .unwrap();
     let out = write(&p).unwrap();
     assert!(out.warnings.iter().any(|w| w.contains("1 analysis result")), "{:?}", out.warnings);
+}
+
+/// The IIR and FIR filters (T55) recalculate like Smooth, so a file written with one names it too.
+#[test]
+fn filter_links_are_named_in_the_warnings() {
+    use sheaf_core::Designation;
+    use sheaf_core::analysis::{FirSpec, IirSpec, OutputTarget, Request, RowRange, Tool};
+    use sheaf_core::column::RecalcMode;
+    let mut p = Project::new();
+    let book = p.add_workbook("Book1");
+    p.add_column(book, 0, Designation::X, ColumnData::numeric((0..20).map(f64::from).collect())).unwrap();
+    let y = p
+        .add_column(book, 0, Designation::Y, ColumnData::numeric((0..20).map(|i| f64::from(i % 4)).collect()))
+        .unwrap();
+    let iir = IirSpec { order: Some(2), cutoff: Some(0.2), ..IirSpec::default() };
+    let fir = FirSpec { order: Some(4), cutoff: Some(0.2), ..FirSpec::default() };
+    for tool in [Tool::IirFilter(iir), Tool::FirFilter(fir)] {
+        p.analyze_linked(
+            &Request { columns: vec![y], rows: RowRange::All, tool },
+            &OutputTarget::NextToInput,
+            RecalcMode::Manual,
+        )
+        .unwrap();
+    }
+    let out = write(&p).unwrap();
+    assert!(out.warnings.iter().any(|w| w.contains("2 analysis result")), "{:?}", out.warnings);
 }

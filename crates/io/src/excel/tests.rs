@@ -38,14 +38,7 @@ fn labelled(mut c: Column, long: &str, units: &str, comments: &str) -> Column {
 }
 
 fn sheet(name: &str, columns: Vec<Column>) -> Worksheet {
-    Worksheet {
-        name: name.into(),
-        columns,
-        filter: None,
-        frozen: Default::default(),
-        cond_formats: Vec::new(),
-        notes: Vec::new(),
-    }
+    Worksheet { columns, ..Worksheet::new(name) }
 }
 
 fn warned(r: &ExcelImport, needle: &str) -> bool {
@@ -99,6 +92,49 @@ fn a_formula_cell_gives_its_stored_value_and_one_without_gives_a_warning() {
     assert!(numbers(&uncached.columns[1]).iter().all(|x| x.is_nan()));
     assert!(warned(&r, "sheet 'Uncached': 4 formula cells have no stored value"));
     assert!(warned(&r, "first is B2"));
+}
+
+#[test]
+fn a_same_row_formula_column_keeps_its_formula() {
+    // T417: B2 =A2*2 ... B5 =A5*2 is the column formula col(A)*2, recalculated automatically; its values as stored.
+    let r = read("basic.xlsx");
+    let cached = &r.workbook.sheets[1].columns[1];
+    assert_eq!(cached.formula.as_deref(), Some("col(A)*2"));
+    assert_eq!(cached.recalc, sheaf_core::column::RecalcMode::Auto);
+    assert_eq!(numbers(cached), [2.0, 4.0, 6.0, 8.0]);
+    // Without stored values the formula is kept too (its cells stay missing until it runs).
+    assert_eq!(r.workbook.sheets[2].columns[1].formula.as_deref(), Some("col(A)*3"));
+    assert!(r.workbook.sheets[1].columns[0].formula.is_none());
+}
+
+#[test]
+fn formulas_that_are_not_one_same_row_formula_become_cell_formulas() {
+    let r = read("formulas.xlsx");
+    let sheet = &r.workbook.sheets[0];
+    let cols = &sheet.columns;
+    assert_eq!(cols[1].formula.as_deref(), Some("col(A)^2+sqrt(col(A))"));
+    // T464: a running sum (a range), a formula that differs by row and formulas among a typed value become cell
+    // formulas of their cells (data rows from 1); none is a column formula.
+    let cell = |c: usize, row: usize| {
+        sheet.cell_formulas.iter().find(|f| f.column == cols[c].id && f.row == row).map(|f| f.formula.as_str())
+    };
+    for c in &cols[2..=5] {
+        assert!(c.formula.is_none(), "{}", c.long_name);
+    }
+    assert_eq!(cell(2, 0), Some("sum($A$1:A1)"));
+    assert_eq!(cell(2, 3), Some("sum($A$1:A4)"));
+    assert_eq!(cell(4, 1), Some("A2*3"));
+    assert_eq!((cell(5, 0), cell(5, 1), cell(5, 2)), (Some("A1+1"), None, Some("A3+1")), "the typed 7 stays a value");
+    // A fixed cell in the name row ($G$1) has no data row: those cells keep their values, with a warning.
+    assert_eq!(cell(3, 0), None);
+    assert!(warned(&r, "column D: some of its Excel formulas (the first is D2: =A2*$G$1)"), "{:?}", r.warnings);
+    // In a project the cell formulas give Excel's values (the running sum 1, 3, 6, 10).
+    let mut p = sheaf_core::Project::new();
+    let book = p.adopt_workbook(r.workbook.clone());
+    p.refresh_cell_formulas();
+    let run = p.workbook(book).unwrap().sheets[0].columns[2].id;
+    assert_eq!(p.numeric(run).unwrap(), [1.0, 3.0, 6.0, 10.0]);
+    assert!(p.cell_formula(run, 3).is_some(), "the formulas follow the adopted column ids");
 }
 
 #[test]
@@ -598,6 +634,16 @@ fn a_written_workbook_reads_back_with_the_same_values_labels_and_types() {
     let out = write_workbook_xlsx(&book, &dir.join("rt.xlsx"), &ExcelExportOptions::default()).unwrap();
     assert_eq!(out.sheet_names, ["Run 1", "Run 2"]);
     assert!(out.warnings.is_empty());
+
+    // Cell formats now reach Excel without the old omission warning; independent output
+    // inspection lives in tests/xlsx_formats.rs.
+    let mut formatted = a.clone();
+    formatted.apply_cell_format(
+        sheaf_core::cellformat::FormatTarget::whole_columns(vec![formatted.columns[0].id]),
+        sheaf_core::cellformat::CellFormat { bold: Some(true), ..Default::default() },
+    );
+    let said = write_xlsx(&[&formatted], &dir.join("fmt.xlsx"), &ExcelExportOptions::default()).unwrap();
+    assert!(!said.warnings.iter().any(|w| w.contains("cell formatting")), "{:?}", said.warnings);
 
     let r = read_workbook(&out.path, &ExcelOptions::default()).unwrap();
     assert_eq!(r.workbook.sheets.len(), 2);

@@ -10,6 +10,8 @@ use sheaf_core::{Document, WindowId};
 use sheaf_plot::{ColorDepth, ExportLayout, ExportSize, Margin, RasterOptions, SizeUnit, TiffCompression};
 use std::path::{Path, PathBuf};
 
+mod themes;
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ExportFormat {
     Png,
@@ -153,11 +155,37 @@ fn margin_label(m: Margin) -> &'static str {
     }
 }
 
+/// The tabs of the preview pane (Origin's Image and Graph, T251).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+pub enum PreviewTab {
+    /// The picture the export writes.
+    #[default]
+    Image,
+    /// The whole graph page, with the area the export takes outlined.
+    Graph,
+}
+
+/// Where the exported area lies on the page, as fractions of the page's width and height (left,
+/// top, right, bottom); `None` when either is empty (T251).
+pub fn area_on_page(page: sheaf_plot::Rect, area: sheaf_plot::Rect) -> Option<[f32; 4]> {
+    if !(page.w > 0.0 && page.h > 0.0 && area.w > 0.0 && area.h > 0.0) {
+        return None;
+    }
+    let fx = |x: f64| ((x - page.x) / page.w) as f32;
+    let fy = |y: f64| ((y - page.y) / page.h) as f32;
+    Some([fx(area.x), fy(area.y), fx(area.x + area.w), fy(area.y + area.h)])
+}
+
 /// Which graphs are exported.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Which {
     ActivePage,
     AllGraphs,
+    /// The graphs of the Explorer folder open when the window opened (T250), as Merge Graph Windows
+    /// takes them (graphing 15.11, measured for merge_graph).
+    ActiveFolder,
+    /// The same with its subfolders, depth first, subfolders by name.
+    ActiveFolderRecursive,
 }
 
 /// What to do when the file exists.
@@ -174,6 +202,8 @@ fn which_label(w: Which) -> &'static str {
     match w {
         Which::ActivePage => "Active Page",
         Which::AllGraphs => "All Graphs in Project",
+        Which::ActiveFolder => "All in Active Folder",
+        Which::ActiveFolderRecursive => "All in Active Folder (Recursive)",
     }
 }
 
@@ -202,6 +232,7 @@ pub fn substitute(template: &str, short: &str, long: &str, index: usize, enabled
 }
 
 pub struct ExportDialog {
+    themes: themes::Themes,
     pub graph: WindowId,
     format: ExportFormat,
     which: Which,
@@ -229,8 +260,16 @@ pub struct ExportDialog {
     auto_preview: bool,
     show_preview: bool,
     preview: Option<(egui::TextureHandle, String)>,
+    /// The preview pane's tab (T251).
+    pub preview_tab: PreviewTab,
+    /// On the Graph tab: the exported area on the page, as fractions (see [`area_on_page`]).
+    outline: Option<[f32; 4]>,
     /// Set when existing files need a yes: the files, and whether the window closes after writing.
     pending: Option<bool>,
+    /// The files the last successful export wrote, with the graph of each, until taken (Recent Exports).
+    written: Vec<(WindowId, PathBuf)>,
+    /// The Explorer folder when the window opened, for the folder choices (T250).
+    scope: Option<crate::dialogs::merge_graphs::folders::FolderScope>,
 }
 
 /// What happened in one frame of the dialog.
@@ -250,6 +289,7 @@ impl ExportDialog {
     pub fn new(graph: WindowId, folder: Option<PathBuf>) -> Self {
         let folder = folder.or_else(|| std::env::current_dir().ok()).unwrap_or_default();
         ExportDialog {
+            themes: themes::Themes::default(),
             graph,
             format: ExportFormat::Png,
             which: Which::ActivePage,
@@ -269,8 +309,43 @@ impl ExportDialog {
             auto_preview: true,
             show_preview: true,
             preview: None,
+            preview_tab: PreviewTab::Image,
+            outline: None,
             pending: None,
+            written: Vec::new(),
+            scope: None,
         }
+    }
+
+    /// The Explorer folder (its path) the folder choices of Select Graph(s) take their graphs from
+    /// (T250).
+    pub fn with_explorer_folder(mut self, project: &sheaf_core::Project, path: &[usize]) -> Self {
+        self.scope = Some(crate::dialogs::merge_graphs::folders::FolderScope::new(project, path));
+        self
+    }
+
+    /// File > Export from a workbook or with no window open (T182): the window starts on every graph of
+    /// the project, in `format`; `multipage` ticks the multi-page PDF box.
+    pub fn for_all_graphs(mut self, format: ExportFormat, multipage: bool) -> Self {
+        self.which = Which::AllGraphs;
+        self.format = format;
+        self.multipage = multipage;
+        self
+    }
+
+    #[cfg(test)]
+    pub fn starts_on_all_graphs(&self) -> bool {
+        self.which == Which::AllGraphs
+    }
+
+    #[cfg(test)]
+    pub fn format_and_multipage(&self) -> (ExportFormat, bool) {
+        (self.format, self.multipage)
+    }
+
+    /// The files written since the last call, each with the graph it shows (for Recent Exports).
+    pub fn take_written(&mut self) -> Vec<(WindowId, PathBuf)> {
+        std::mem::take(&mut self.written)
     }
 
     fn layout(&self) -> ExportLayout {
@@ -325,6 +400,12 @@ impl ExportDialog {
         match self.which {
             Which::ActivePage => vec![self.graph],
             Which::AllGraphs => doc.project().graphs().map(|g| g.id).collect(),
+            // A changed folder tree gives no graphs: nothing is written (as Merge Graph Windows refuses).
+            Which::ActiveFolder | Which::ActiveFolderRecursive => self
+                .scope
+                .as_ref()
+                .map(|s| s.graphs(doc.project(), self.which == Which::ActiveFolderRecursive))
+                .unwrap_or_default(),
         }
     }
 
@@ -386,11 +467,13 @@ impl ExportDialog {
             {
                 return ExportOutcome::Failed(e.to_string());
             }
-            return if close {
+            self.written = vec![(jobs[0].0, file.clone())];
+            let outcome = if close {
                 ExportOutcome::Saved(file.clone())
             } else {
                 ExportOutcome::Applied(format!("Wrote {} graphs to {}", ids.len(), file.display()))
             };
+            return self.remember_export(outcome);
         }
         for (id, file) in &jobs {
             let r = sheaf_plot::export_file_opts(
@@ -406,28 +489,48 @@ impl ExportDialog {
                 return ExportOutcome::Failed(e.to_string());
             }
         }
-        if close {
+        self.written = jobs.clone();
+        let outcome = if close {
             ExportOutcome::Saved(jobs[jobs.len() - 1].1.clone())
         } else if jobs.len() == 1 {
             ExportOutcome::Applied(format!("Wrote {}", jobs[0].1.display()))
         } else {
             ExportOutcome::Applied(format!("Wrote {} files to {}", jobs.len(), self.path.trim()))
-        }
+        };
+        self.remember_export(outcome)
     }
 
     fn settings_key(&self) -> String {
         format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
-            self.margin, self.border_px, self.width, self.width_unit, self.dpi, self.format, self.graph
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.margin,
+            self.border_px,
+            self.width,
+            self.width_unit,
+            self.dpi,
+            self.format,
+            self.graph,
+            self.preview_tab
         )
     }
 
     fn make_preview(&mut self, ctx: &egui::Context, doc: &Document) {
-        let layout = self.layout();
-        let Ok(area) = sheaf_plot::export_area(doc.project(), self.graph, layout, None) else {
+        self.outline = None;
+        let mut layout = self.layout();
+        let Ok(mut area) = sheaf_plot::export_area(doc.project(), self.graph, layout, None) else {
             self.preview = None;
             return;
         };
+        if self.preview_tab == PreviewTab::Graph {
+            // The whole page, and where the exported area lies on it.
+            let page_layout = ExportLayout { margin: Margin::Page, border_px: None };
+            let Ok(page) = sheaf_plot::export_area(doc.project(), self.graph, page_layout, None) else {
+                self.preview = None;
+                return;
+            };
+            self.outline = area_on_page(page, area);
+            (layout, area) = (page_layout, page);
+        }
         let dpi = 72.0 * 320.0 / area.w.max(area.h).max(1.0);
         match sheaf_plot::export_raster(doc.project(), self.graph, dpi, ExportSize::default(), layout) {
             Ok(r) => {
@@ -461,7 +564,12 @@ impl ExportDialog {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .enabled(!self.themes.modal_open())
             .show(ctx, |ui| {
+                let modified = self.theme_modified();
+                if let Some(command) = self.themes.ui(ui, modified) {
+                    self.theme_command(command);
+                }
                 let raster_dpi = self.format.is_raster().then_some(self.dpi);
                 let area = sheaf_plot::export_area(doc.project(), self.graph, self.layout(), raster_dpi).ok();
                 let (page_w, page_h) = (graph.page.width_pt / 72.0, graph.page.height_pt / 72.0);
@@ -487,6 +595,11 @@ impl ExportDialog {
                                 .show_ui(ui, |ui| {
                                     for w in [Which::ActivePage, Which::AllGraphs] {
                                         ui.selectable_value(&mut self.which, w, which_label(w));
+                                    }
+                                    if self.scope.is_some() {
+                                        for w in [Which::ActiveFolder, Which::ActiveFolderRecursive] {
+                                            ui.selectable_value(&mut self.which, w, which_label(w));
+                                        }
                                     }
                                 });
                             ui.end_row();
@@ -726,7 +839,12 @@ impl ExportDialog {
                         ui.add_space(8.0);
                         ui.vertical(|ui| {
                             ui.set_width(330.0);
-                            ui.label("Image");
+                            // T251: Origin's Image and Graph tabs.
+                            ui.horizontal(|ui| {
+                                ui.selectable_value(&mut self.preview_tab, PreviewTab::Image, "Image");
+                                ui.selectable_value(&mut self.preview_tab, PreviewTab::Graph, "Graph")
+                                    .on_hover_text("The whole page; the outline is the area the export takes");
+                            });
                             let (rect, _) = ui.allocate_exact_size(egui::vec2(330.0, 330.0), egui::Sense::hover());
                             ui.painter().rect_filled(rect, 0.0, ui.visuals().extreme_bg_color);
                             match &self.preview {
@@ -740,6 +858,15 @@ impl ExportDialog {
                                         egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                                         egui::Color32::WHITE,
                                     );
+                                    if let (PreviewTab::Graph, Some([l, t, rr, b])) = (self.preview_tab, self.outline) {
+                                        let at = |fx: f32, fy: f32| r.min + egui::vec2(fx * r.width(), fy * r.height());
+                                        ui.painter().rect_stroke(
+                                            egui::Rect::from_min_max(at(l, t), at(rr, b)),
+                                            0.0,
+                                            egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(220, 30, 30)),
+                                            egui::StrokeKind::Middle,
+                                        );
+                                    }
                                 }
                                 None => {
                                     ui.painter().text(
@@ -793,6 +920,9 @@ impl ExportDialog {
                     });
                 });
             });
+        if let Some(command) = self.themes.prompt_ui(ctx) {
+            self.theme_command(command);
+        }
         if self.show_preview {
             let stale = self.preview.as_ref().is_none_or(|(_, k)| *k != self.settings_key());
             if want_preview || (self.auto_preview && stale) {
@@ -838,6 +968,60 @@ mod tests {
         d.which = Which::AllGraphs;
         d.multipage = true;
         (Document::new(project), d, dir)
+    }
+
+    #[test]
+    fn the_graph_tab_outlines_the_exported_area_on_the_page() {
+        // T251: fractions of the page.
+        let page = sheaf_plot::Rect { x: 0.0, y: 0.0, w: 400.0, h: 200.0 };
+        let area = sheaf_plot::Rect { x: 40.0, y: 20.0, w: 200.0, h: 100.0 };
+        assert_eq!(area_on_page(page, area), Some([0.1, 0.1, 0.6, 0.6]));
+        assert_eq!(area_on_page(page, sheaf_plot::Rect { w: 0.0, ..area }), None);
+        // A Tight area can reach past the page.
+        let wide = sheaf_plot::Rect { x: -40.0, y: 0.0, w: 480.0, h: 200.0 };
+        assert_eq!(area_on_page(page, wide), Some([-0.1, 0.0, 1.1, 1.0]));
+        // The tab is part of what makes a preview stale.
+        let mut d = ExportDialog::new(WindowId(1), None);
+        let image = d.settings_key();
+        d.preview_tab = PreviewTab::Graph;
+        assert_ne!(d.settings_key(), image);
+    }
+
+    #[test]
+    fn the_folder_choices_export_the_graphs_of_the_explorer_folder() {
+        // T250: All in Active Folder and its Recursive form, in Merge Graph Windows' measured order.
+        use sheaf_core::project::Folder;
+        let mut project = sheaf_core::Project::new();
+        let line = || sheaf_core::template::Template::Line;
+        let (root_g, runs_b, runs_a, deep) = (
+            project.add_graph(line()),
+            project.add_graph(line()),
+            project.add_graph(line()),
+            project.add_graph(line()),
+        );
+        let zulu = Folder { name: "Zulu".into(), windows: vec![deep], ..Folder::default() };
+        let alpha = Folder { name: "alpha".into(), ..Folder::default() };
+        project.root.folders.push(Folder {
+            name: "Runs".into(),
+            windows: vec![runs_b, runs_a],
+            folders: vec![zulu, alpha],
+            ..Folder::default()
+        });
+        let doc = Document::new(project);
+        let mut d = ExportDialog::new(runs_a, None).with_explorer_folder(doc.project(), &[0]);
+        d.which = Which::ActiveFolder;
+        assert_eq!(d.graph_ids(&doc), vec![runs_b, runs_a], "the folder's own graphs, in project order");
+        d.which = Which::ActiveFolderRecursive;
+        assert_eq!(d.graph_ids(&doc), vec![runs_b, runs_a, deep]);
+        assert!(!d.graph_ids(&doc).contains(&root_g));
+        // The root folder: only the graphs no folder lists.
+        let mut r = ExportDialog::new(root_g, None).with_explorer_folder(doc.project(), &[]);
+        r.which = Which::ActiveFolder;
+        assert_eq!(r.graph_ids(&doc), vec![root_g]);
+        // A folder tree changed after opening gives no graphs (nothing is written).
+        let mut changed = doc.project().clone();
+        changed.root.folders.clear();
+        assert!(d.graph_ids(&Document::new(changed)).is_empty());
     }
 
     #[test]

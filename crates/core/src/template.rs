@@ -14,8 +14,80 @@ pub enum Template {
     /// General line plot: axes on the bottom and left, ticks pointing out.
     #[default]
     Line,
+    /// Plot > Line > Horizontal Step, Vertical Step and Spline Connected (T63 group B): the Line
+    /// template with each segment drawn as a step (horizontal or vertical first) or a spline.
+    StepHorizontal,
+    StepVertical,
+    SplineConnected,
+    /// Plot > 3D Symbol/Bar/Vector > 3D Scatter and 3D Trajectory (T155): an XYZ layer
+    /// ([`Coords::Space3d`]) of symbols, or of a line with symbols.
+    Scatter3d,
+    Trajectory3d,
+    /// 3D Scatter + Error Bar and 3D Bars (T156): the Z error column after the Z column draws vertical
+    /// error bars; the bars stand from the floor of the box to Z.
+    Scatter3dError,
+    Bars3d,
+    /// 3D Vector XYZ XYZ and 3D Vector XYZ dXdYdZ (T157): an arrow per row from (X, Y, Z).
+    Vector3dXyz,
+    Vector3dDelta,
+    /// Plot > 3D XYY > XYY 3D Bars, 3D Walls and 3D Waterfall (T158): each Y column at its own depth.
+    Xyy3dBars,
+    Walls3d,
+    Waterfall3d,
+    /// Plot > 3D XYY > 3D Ribbons (T161): each Y column a ribbon at its own depth.
+    Ribbons3d,
+    /// Plot > 3D Surface > Color Map Surface, Color Fill Surface, Wire Frame and Wire Surface (T166):
+    /// XYZ points joined into triangles over X and Y.
+    ColorMapSurface3d,
+    ColorFillSurface3d,
+    WireFrame3d,
+    WireSurface3d,
+    /// Plot > 3D Surface > Colormap Surface with Projection (T168).
+    ColorMapProjection3d,
+    /// Plot > 3D Surface > X Constant with Base and Y Constant with Base (T170).
+    XConstant3d,
+    YConstant3d,
+    /// Plot > 3D Surface > 3D Ternary Colormap Surface (T173).
+    TernarySurface3d,
     /// Scatter plot with the same axes as [`Template::Line`].
     Scatter,
+    /// Scatter plot whose axes cross in the middle of the layer (Origin's "Scatter Central", 2016): both
+    /// axes at -50 %, the frame drawn as a closed box.
+    ScatterCentral,
+    /// Origin's Plot > Symbol > Column Scatter (2016): every Y column as filled diamonds (size 8) standing at
+    /// 1, 2, 3, ... with a small jitter, the X axis named by the columns, the Y title "Range" (measured, T79).
+    ColumnScatter,
+    /// Plot > Specialized > Vector XYAM and Vector XYXY (T107).
+    VectorXyam,
+    VectorXyxy,
+    /// Plot > Stock > High-Low-Close, Japanese Candlestick and OHLC Bar Chart (T108).
+    HighLowClose,
+    Candlestick,
+    OhlcBar,
+    /// Plot > Stock > OHLC-Volume (T109): candlesticks over a linked layer of volume columns.
+    OhlcVolume,
+    /// Plot > Stock > Line (T109): the line template with the theme colour list.
+    StockLine,
+    /// Plot > Statistics > Marginal Histograms and Marginal Box Charts (T110).
+    MarginalHistograms,
+    MarginalBoxCharts,
+    /// Plot > Statistics > QC (X bar R) Chart (T111): the range chart and, linked above it, the mean chart.
+    QcXbarR,
+    /// Plot > Statistics > Scatter Matrix (T114): every pair of the selected columns in an n x n grid of layers.
+    ScatterMatrix,
+    /// Plot > Specialized > Zoom (T112): the whole curve with a region rectangle, and the region enlarged below.
+    Zoom,
+    /// Plot > Specialized > Time Series Explorer (T416): a Zoom graph whose region steps through equal X intervals.
+    TimeSeriesExplorer,
+    /// Plot > Specialized > Wind Rose - Binned Data and Wind Rose - Raw Data (T113).
+    WindRoseBinned,
+    WindRoseRaw,
+    /// Plot > Specialized > Smith Chart (T115).
+    SmithChart,
+    /// Plot > Statistics > 2D Kernel Density (T116): the density colour map with the points on top.
+    Kde2d,
+    /// Plot > Specialized > Piper (T117).
+    Piper,
     /// Line plot with a symbol on every point.
     LineSymbol,
     /// Cyclic voltammetry overlay: smooth lines without markers, no grid,
@@ -26,6 +98,14 @@ pub enum Template {
     /// on the right (Origin's "Double-Y"). Selected columns alternate between the left and the
     /// right axis, and each Y axis is drawn in the color of its first curve.
     DoubleY,
+    /// Origin's "3Ys Y-YY": three layers, a left axis and two right ones (graphing spec 21.5).
+    Multi3YYy,
+    /// Origin's "3Ys Y-Y-Y": a left axis, a left axis in the middle of the plot and a right axis.
+    Multi3YYY,
+    /// Origin's "4Ys Y-YYY": a left axis and three right ones.
+    Multi4YYyy,
+    /// Origin's "4Ys YY-YY": two left axes and two right ones.
+    Multi4YyYy,
     /// Curves stacked above each other with a gap (Origin's "Stacked Lines by Y Offsets"): the
     /// line template with automatic offsets and a 10 % gap, no Y tick labels and no Y ticks, and
     /// a closed box, as in the owner's XRD figures.
@@ -60,6 +140,17 @@ pub enum Template {
     FillArea,
     /// Histogram (Origin's "Histogram"): the bin counts of each Y column as touching bars.
     Histogram,
+    /// Plot > Statistics > Histogram + Probabilities (T85, measured in Origin 2016): the histogram in
+    /// layer 1 and the cumulative percent of its bins as a step line in a linked right-Y layer of 0 - 100.
+    HistogramProbabilities,
+    /// Stacked Histograms (Origin's Plot > Statistics > Stacked Histograms): one histogram panel per Y column,
+    /// stacked vertically from the top in selection order, all on one X scale and one set of bins (graphing 13.16).
+    /// An empty graph of this template is one histogram layer; [`crate::Project::plot_columns`] builds the panels.
+    StackedHistograms,
+    /// Waterfall Y:Color Mapping: a waterfall whose curves are coloured along their points by Y, with a colour scale.
+    WaterfallY,
+    /// Waterfall Z:Color Mapping: a waterfall whose curves are coloured one by one by a Z value, with a colour scale.
+    WaterfallZ,
     /// Box chart (Origin's "Box Chart"): one box per Y column.
     BoxChart,
     /// Bubble plot (Origin's "Bubble"): open circles whose size follows the Z column.
@@ -86,6 +177,18 @@ pub enum Template {
     /// exchanged and vertical drop lines that go from each plot to the next data plot. Needs two
     /// or more Y columns ([`Project::plot_columns`] refuses fewer).
     Lollipop,
+    /// Origin's Plot > Symbol > Vertical Drop Line (template `DROPLINE`): the scatter template with a
+    /// vertical drop line from every point down to the bottom axis, in the plot's colour, 0.5 pt (measured,
+    /// graphing 18.12).
+    VerticalDropLine,
+    /// Origin's Plot > Line + Symbol > 2 Point Segment: line and symbols, points joined in pairs
+    /// ([`crate::graph::Connect::Segment2`]; measured 2026-11-15).
+    Segment2,
+    /// Origin's Plot > Line + Symbol > 3 Point Segment: points joined in threes.
+    Segment3,
+    /// Origin's Plot > Column/Bar/Pie > Column + Label (template `ColumnLabel`): the column template with
+    /// each column's value written above it in Arial 22 (measured, graphing 18.12).
+    ColumnLabel,
     /// Scatter plot with a rug on the bottom and left axes (Origin's "Scatter + Rug", 2019b): one short
     /// line per point beside each axis, all plots overlapping in one strip (graphing spec 18.10).
     ScatterRug,
@@ -120,11 +223,57 @@ pub enum Template {
     /// Sunburst plot (Origin's "Sunburst Plot", 2022): the hierarchy of the category columns as concentric rings,
     /// the angles proportional to a value column. No axes and no legend; a colour scale beside the layer.
     Sunburst,
+    /// Sankey diagram (Origin 2020, T379): flows of a value column between the nodes of a source and a target column.
+    Sankey,
+    /// Alluvial diagram (Origin 2020, T381): category columns as stages, rows flowing through their cells.
+    Alluvial,
+    /// Network plot (Origin 2021b, T383): nodes and edges of a source and a target column.
+    Network,
+    /// Chord diagram (Origin 2021, T402): arcs and ribbons of a source and a target column.
+    Chord,
+    /// UpSet plot (Origin 2027, T403): set sizes and intersections of membership columns.
+    UpSet,
+    /// Cause-and-effect (fishbone) diagram (Origin 2026, T375): the chosen columns are the categories, their
+    /// cells the causes; drawn as line and text objects in one layer without axes.
+    Fishbone,
+    /// Origin's Plot > Column/Bar/Pie > Grouped Columns (indexed data) (X-Function plot_gindexed, T76): the
+    /// column template; one data column whose rows are split by the values of one or two group columns.
+    GroupedColumns,
+    /// Origin's Plot > Statistics > Grouped Box Charts (X-Function plot_gboxindexed, T76): the box chart
+    /// template; the rows of one data column are split by one or two group columns.
+    GroupedBox,
+    /// Origin's Plot > Statistics > Interval Plot (BoxInterval template, T83): one point per Y column at its
+    /// mean, with an error bar (SD, SE or a confidence interval).
+    IntervalPlot,
+    /// Origin's Plot > Statistics > Pareto (plot_paretoraw, ParetoRaw template, T83): the counts of the distinct
+    /// values of a column as columns in descending order, with the cumulative percent on a right axis of 0 to 100.
+    Pareto,
 }
 
 impl Template {
-    pub const ALL: [Template; 45] = [
+    pub const ALL: [Template; 108] = [
         Template::Line,
+        Template::Scatter3d,
+        Template::Trajectory3d,
+        Template::Scatter3dError,
+        Template::Bars3d,
+        Template::Vector3dXyz,
+        Template::Vector3dDelta,
+        Template::Xyy3dBars,
+        Template::Walls3d,
+        Template::Waterfall3d,
+        Template::Ribbons3d,
+        Template::ColorMapSurface3d,
+        Template::ColorFillSurface3d,
+        Template::WireFrame3d,
+        Template::WireSurface3d,
+        Template::ColorMapProjection3d,
+        Template::XConstant3d,
+        Template::YConstant3d,
+        Template::TernarySurface3d,
+        Template::StepHorizontal,
+        Template::StepVertical,
+        Template::SplineConnected,
         Template::Scatter,
         Template::LineSymbol,
         Template::Column,
@@ -140,7 +289,14 @@ impl Template {
         Template::Stacked100Area,
         Template::FillArea,
         Template::Histogram,
+        Template::HistogramProbabilities,
+        Template::StackedHistograms,
+        Template::WaterfallY,
+        Template::WaterfallZ,
         Template::BoxChart,
+        Template::GroupedBox,
+        Template::IntervalPlot,
+        Template::Pareto,
         Template::Violin,
         Template::ViolinBox,
         Template::ViolinPoint,
@@ -153,6 +309,12 @@ impl Template {
         Template::ParallelIndex,
         Template::Treemap,
         Template::Sunburst,
+        Template::Sankey,
+        Template::Alluvial,
+        Template::Network,
+        Template::Chord,
+        Template::UpSet,
+        Template::Fishbone,
         Template::Bubble,
         Template::ColorMapped,
         Template::BubbleColorMapped,
@@ -165,20 +327,94 @@ impl Template {
         Template::Ternary,
         Template::CyclicVoltammetry,
         Template::DoubleY,
+        Template::Multi3YYy,
+        Template::Multi3YYY,
+        Template::Multi4YYyy,
+        Template::Multi4YyYy,
         Template::StackedLines,
         Template::Waterfall,
         Template::Lollipop,
+        Template::VerticalDropLine,
+        Template::ColumnLabel,
+        Template::GroupedColumns,
+        Template::Segment2,
+        Template::Segment3,
         Template::ScatterRug,
+        Template::ScatterCentral,
+        Template::ColumnScatter,
+        Template::VectorXyam,
+        Template::VectorXyxy,
+        Template::HighLowClose,
+        Template::Candlestick,
+        Template::OhlcBar,
+        Template::OhlcVolume,
+        Template::StockLine,
+        Template::MarginalHistograms,
+        Template::MarginalBoxCharts,
+        Template::QcXbarR,
+        Template::ScatterMatrix,
+        Template::Zoom,
+        Template::TimeSeriesExplorer,
+        Template::WindRoseBinned,
+        Template::WindRoseRaw,
+        Template::SmithChart,
+        Template::Kde2d,
+        Template::Piper,
     ];
 
     /// The name used on the command line and in menus.
     pub fn name(&self) -> &'static str {
         match self {
             Template::Line => "line",
+            Template::Scatter3d => "3d-scatter",
+            Template::Trajectory3d => "3d-trajectory",
+            Template::Scatter3dError => "3d-scatter-error",
+            Template::Bars3d => "3d-bars",
+            Template::Vector3dXyz => "3d-vector-xyz-xyz",
+            Template::Vector3dDelta => "3d-vector-xyz-dxdydz",
+            Template::Xyy3dBars => "xyy-3d-bars",
+            Template::Walls3d => "3d-walls",
+            Template::Waterfall3d => "3d-waterfall",
+            Template::Ribbons3d => "3d-ribbons",
+            Template::ColorMapSurface3d => "3d-colormap-surface",
+            Template::ColorFillSurface3d => "3d-color-fill-surface",
+            Template::WireFrame3d => "3d-wire-frame",
+            Template::WireSurface3d => "3d-wire-surface",
+            Template::ColorMapProjection3d => "3d-colormap-surface-projection",
+            Template::XConstant3d => "3d-x-constant-base",
+            Template::YConstant3d => "3d-y-constant-base",
+            Template::TernarySurface3d => "3d-ternary-colormap-surface",
+            Template::StepHorizontal => "step-horizontal",
+            Template::StepVertical => "step-vertical",
+            Template::SplineConnected => "spline-connected",
             Template::Scatter => "scatter",
+            Template::ScatterCentral => "scatter-central",
+            Template::ColumnScatter => "column-scatter",
+            Template::VectorXyam => "vector-xyam",
+            Template::VectorXyxy => "vector-xyxy",
+            Template::HighLowClose => "high-low-close",
+            Template::Candlestick => "candlestick",
+            Template::OhlcBar => "ohlc-bar",
+            Template::OhlcVolume => "ohlc-volume",
+            Template::StockLine => "stock-line",
+            Template::MarginalHistograms => "marginal-histograms",
+            Template::MarginalBoxCharts => "marginal-box-charts",
+            Template::QcXbarR => "qc-xbar-r",
+            Template::ScatterMatrix => "scatter-matrix",
+            Template::Zoom => "zoom",
+            Template::TimeSeriesExplorer => "time-series-explorer",
+            Template::WindRoseBinned => "wind-rose-binned",
+            Template::WindRoseRaw => "wind-rose-raw",
+            Template::SmithChart => "smith-chart",
+            Template::Kde2d => "kde-2d",
+            Template::Piper => "piper",
             Template::LineSymbol => "line-symbol",
             Template::CyclicVoltammetry => "cv",
             Template::DoubleY => "double-y",
+            Template::Multi3YYy => "3ys-y-yy",
+            Template::Multi3YYY => "3ys-y-y-y",
+            Template::Multi4YYyy => "4ys-y-yyy",
+            Template::Multi4YyYy => "4ys-yy-yy",
             Template::StackedLines => "stacked",
             Template::Waterfall => "waterfall",
             Template::Column => "column",
@@ -194,6 +430,10 @@ impl Template {
             Template::Stacked100Area => "stacked-area-100",
             Template::FillArea => "fill-area",
             Template::Histogram => "histogram",
+            Template::HistogramProbabilities => "histogram-probabilities",
+            Template::StackedHistograms => "stacked-histograms",
+            Template::WaterfallY => "waterfall-y",
+            Template::WaterfallZ => "waterfall-z",
             Template::BoxChart => "box",
             Template::Bubble => "bubble",
             Template::ColorMapped => "color-mapped",
@@ -206,6 +446,14 @@ impl Template {
             Template::Radar => "radar",
             Template::Ternary => "ternary",
             Template::Lollipop => "lollipop",
+            Template::VerticalDropLine => "vertical-drop-line",
+            Template::ColumnLabel => "column-label",
+            Template::GroupedColumns => "grouped-columns",
+            Template::GroupedBox => "grouped-box",
+            Template::IntervalPlot => "interval-plot",
+            Template::Pareto => "pareto",
+            Template::Segment2 => "segment2",
+            Template::Segment3 => "segment3",
             Template::ScatterRug => "scatter-rug",
             Template::Violin => "violin",
             Template::ViolinBox => "violin-box",
@@ -219,16 +467,67 @@ impl Template {
             Template::ParallelIndex => "parallel-index",
             Template::Treemap => "treemap",
             Template::Sunburst => "sunburst",
+            Template::Sankey => "sankey",
+            Template::Alluvial => "alluvial",
+            Template::Network => "network",
+            Template::Chord => "chord",
+            Template::UpSet => "upset",
+            Template::Fishbone => "fishbone",
         }
     }
 
     pub fn label(&self) -> &'static str {
         match self {
             Template::Line => "Line",
+            Template::Scatter3d => "3D Scatter",
+            Template::Trajectory3d => "3D Trajectory",
+            Template::Scatter3dError => "3D Scatter + Error Bar",
+            Template::Bars3d => "3D Bars",
+            Template::Vector3dXyz => "3D Vector XYZ XYZ",
+            Template::Vector3dDelta => "3D Vector XYZ dXdYdZ",
+            Template::Xyy3dBars => "XYY 3D Bars",
+            Template::Walls3d => "3D Walls",
+            Template::Waterfall3d => "3D Waterfall",
+            Template::Ribbons3d => "3D Ribbons",
+            Template::ColorMapSurface3d => "Color Map Surface",
+            Template::ColorFillSurface3d => "Color Fill Surface",
+            Template::WireFrame3d => "Wire Frame",
+            Template::WireSurface3d => "Wire Surface",
+            Template::ColorMapProjection3d => "Colormap Surface with Projection",
+            Template::XConstant3d => "X Constant with Base",
+            Template::YConstant3d => "Y Constant with Base",
+            Template::TernarySurface3d => "3D Ternary Colormap Surface",
+            Template::StepHorizontal => "Horizontal Step",
+            Template::StepVertical => "Vertical Step",
+            Template::SplineConnected => "Spline Connected",
             Template::Scatter => "Scatter",
+            Template::ScatterCentral => "Scatter Central",
+            Template::ColumnScatter => "Column Scatter",
+            Template::VectorXyam => "Vector XYAM",
+            Template::VectorXyxy => "Vector XYXY",
+            Template::HighLowClose => "High-Low-Close",
+            Template::Candlestick => "Japanese Candlestick",
+            Template::OhlcBar => "OHLC Bar Chart",
+            Template::OhlcVolume => "OHLC-Volume",
+            Template::StockLine => "Stock Line",
+            Template::MarginalHistograms => "Marginal Histograms",
+            Template::MarginalBoxCharts => "Marginal Box Charts",
+            Template::QcXbarR => "QC (X bar R) Chart",
+            Template::ScatterMatrix => "Scatter Matrix",
+            Template::Zoom => "Zoom",
+            Template::TimeSeriesExplorer => "Time Series Explorer",
+            Template::WindRoseBinned => "Wind Rose - Binned Data",
+            Template::WindRoseRaw => "Wind Rose - Raw Data",
+            Template::SmithChart => "Smith Chart",
+            Template::Kde2d => "2D Kernel Density",
+            Template::Piper => "Piper",
             Template::LineSymbol => "Line + Symbol",
             Template::CyclicVoltammetry => "Cyclic voltammetry overlay",
             Template::DoubleY => "Double Y",
+            Template::Multi3YYy => "3Ys Y-YY",
+            Template::Multi3YYY => "3Ys Y-Y-Y",
+            Template::Multi4YYyy => "4Ys Y-YYY",
+            Template::Multi4YyYy => "4Ys YY-YY",
             Template::StackedLines => "Stacked lines (Y offsets)",
             Template::Waterfall => "Waterfall",
             Template::Column => "Column",
@@ -244,6 +543,10 @@ impl Template {
             Template::Stacked100Area => "100% Stacked Area",
             Template::FillArea => "Fill Area",
             Template::Histogram => "Histogram",
+            Template::HistogramProbabilities => "Histogram + Probabilities",
+            Template::StackedHistograms => "Stacked Histograms",
+            Template::WaterfallY => "Waterfall Y:Color Mapping",
+            Template::WaterfallZ => "Waterfall Z:Color Mapping",
             Template::BoxChart => "Box Chart",
             Template::Bubble => "Bubble",
             Template::ColorMapped => "Color Mapped",
@@ -256,6 +559,14 @@ impl Template {
             Template::Radar => "Radar",
             Template::Ternary => "Ternary",
             Template::Lollipop => "Lollipop Plot",
+            Template::VerticalDropLine => "Vertical Drop Line",
+            Template::ColumnLabel => "Column + Label",
+            Template::GroupedColumns => "Grouped Columns (indexed data)",
+            Template::GroupedBox => "Grouped Box Charts",
+            Template::IntervalPlot => "Interval Plot",
+            Template::Pareto => "Pareto",
+            Template::Segment2 => "2 Point Segment",
+            Template::Segment3 => "3 Point Segment",
             Template::ScatterRug => "Scatter + Rug",
             Template::Violin => "Violin Plot",
             Template::ViolinBox => "Violin with Box",
@@ -269,6 +580,24 @@ impl Template {
             Template::ParallelIndex => "Parallel Index",
             Template::Treemap => "Treemap",
             Template::Sunburst => "Sunburst Plot",
+            Template::Sankey => "Sankey Diagram",
+            Template::Alluvial => "Alluvial Diagram",
+            Template::Network => "Network Plot",
+            Template::Chord => "Chord Diagram",
+            Template::UpSet => "UpSet Plot",
+            Template::Fishbone => "Cause-and-Effect Diagram",
+        }
+    }
+
+    /// The template of Plot > Multi-Y with more than two Y axes, if this is one.
+    pub fn multi_y(&self) -> Option<crate::multi_y::MultiYKind> {
+        use crate::multi_y::MultiYKind;
+        match self {
+            Template::Multi3YYy => Some(MultiYKind::ThreeYYy),
+            Template::Multi3YYY => Some(MultiYKind::ThreeYYY),
+            Template::Multi4YYyy => Some(MultiYKind::FourYYyy),
+            Template::Multi4YyYy => Some(MultiYKind::FourYyYy),
+            _ => None,
         }
     }
 
@@ -290,6 +619,21 @@ impl Template {
         )
     }
 
+    /// True for the 3D Surface templates (T166), which read X, Y and Z columns.
+    pub fn is_surface3d(&self) -> bool {
+        matches!(
+            self,
+            Template::ColorMapSurface3d
+                | Template::ColorFillSurface3d
+                | Template::WireFrame3d
+                | Template::WireSurface3d
+                | Template::ColorMapProjection3d
+                | Template::XConstant3d
+                | Template::YConstant3d
+                | Template::TernarySurface3d
+        )
+    }
+
     pub fn from_name(name: &str) -> Option<Template> {
         Template::ALL.into_iter().find(|t| t.name().eq_ignore_ascii_case(name))
     }
@@ -299,12 +643,91 @@ impl Template {
     pub fn new_graph(&self, id: WindowId, name: &str) -> Graph {
         let mut graph = match self {
             Template::Line => general(id, name, PlotKind::Line),
+            Template::Scatter3d => space3d(id, name, PlotKind::Scatter),
+            Template::Trajectory3d => space3d(id, name, PlotKind::LineSymbol),
+            Template::Scatter3dError => space3d(id, name, PlotKind::Scatter),
+            Template::Vector3dXyz | Template::Vector3dDelta => space3d(id, name, PlotKind::VectorXyxy),
+            Template::Xyy3dBars => xyy(bars3d(id, name)),
+            Template::Walls3d => walls3d(id, name),
+            Template::Waterfall3d => xyy(space3d(id, name, PlotKind::Line)),
+            Template::ColorMapSurface3d => surface3d(id, name, Surface3d::ColorMap),
+            Template::ColorFillSurface3d => surface3d(id, name, Surface3d::ColorFill),
+            Template::WireFrame3d => surface3d(id, name, Surface3d::WireFrame),
+            Template::WireSurface3d => surface3d(id, name, Surface3d::WireSurface),
+            Template::ColorMapProjection3d => surface3d(id, name, Surface3d::ColorMapProjection),
+            Template::XConstant3d => surface3d(id, name, Surface3d::XConstant),
+            Template::YConstant3d => surface3d(id, name, Surface3d::YConstant),
+            Template::TernarySurface3d => {
+                let mut g = surface3d(id, name, Surface3d::ColorMap);
+                if let Coords::Space3d(c) = &mut g.layers[0].coords {
+                    c.ternary = true;
+                }
+                g
+            }
+            Template::Ribbons3d => {
+                let mut g = walls3d(id, name);
+                if let Coords::Space3d(c) = &mut g.layers[0].coords {
+                    c.ribbons = true;
+                }
+                g
+            }
+            Template::Bars3d => bars3d(id, name),
+            Template::StepHorizontal => connected(id, name, Connect::StepHorizontal),
+            Template::StepVertical => connected(id, name, Connect::StepVertical),
+            Template::SplineConnected => connected(id, name, Connect::Spline),
             Template::Scatter => general(id, name, PlotKind::Scatter),
+            Template::ScatterCentral => scatter_central(id, name),
+            Template::ColumnScatter => {
+                let mut g = general(id, name, PlotKind::ColumnScatter);
+                let s = &mut g.layers[0].default_symbol;
+                s.shape = SymbolShape::Diamond;
+                s.size_pt = 8.0;
+                g
+            }
             Template::LineSymbol => general(id, name, PlotKind::LineSymbol),
+            Template::VectorXyam => general(id, name, PlotKind::VectorXyam),
+            Template::VectorXyxy => general(id, name, PlotKind::VectorXyxy),
+            Template::HighLowClose => general(id, name, PlotKind::HighLowClose),
+            Template::Candlestick => general(id, name, PlotKind::Candlestick),
+            Template::OhlcBar => general(id, name, PlotKind::OhlcBar),
+            Template::OhlcVolume => ohlc_volume(id, name),
+            Template::StockLine => themed(general(id, name, PlotKind::Line)),
+            Template::MarginalHistograms => marginal(id, name, PlotKind::MarginalHistogram),
+            Template::MarginalBoxCharts => marginal(id, name, PlotKind::MarginalBox),
+            Template::QcXbarR => qc_xbar_r(id, name),
+            Template::ScatterMatrix => {
+                let mut g = general(id, name, PlotKind::Scatter);
+                crate::scatter_matrix::template_layer(&mut g);
+                g
+            }
+            Template::Zoom | Template::TimeSeriesExplorer => zoom(id, name),
+            Template::WindRoseBinned | Template::WindRoseRaw => wind_rose(id, name),
+            Template::SmithChart => smith(id, name),
+            Template::Piper => piper(id, name),
+            Template::Kde2d => {
+                let mut g = general(id, name, PlotKind::Kde2d);
+                g.layers[0].legend.visible = false;
+                g
+            }
             Template::CyclicVoltammetry => cyclic_voltammetry(id, name),
             Template::DoubleY => double_y(id, name),
+            Template::Multi3YYy | Template::Multi3YYY | Template::Multi4YYyy | Template::Multi4YyYy => {
+                let mut g = self.multi_y().expect("multi-Y template").plan().graph(Template::Line, id, name);
+                self.multi_y().expect("multi-Y template").apply_legend_defaults(&mut g);
+                g
+            }
             Template::StackedLines => stacked_lines(id, name),
             Template::Waterfall => waterfall(id, name),
+            Template::WaterfallY | Template::WaterfallZ => {
+                // The colour scale beside the layer names the colours: no legend.
+                let mut g = waterfall(id, name);
+                for l in &mut g.layers {
+                    l.waterfall_color =
+                        if *self == Template::WaterfallY { WaterfallColor::Y } else { WaterfallColor::Z };
+                    l.legend.visible = false;
+                }
+                g
+            }
             Template::Column => from_red(column(id, name, PlotKind::Column)),
             Template::StackedColumn => themed(column(id, name, PlotKind::StackedColumn)),
             Template::Stacked100Column => themed(column(id, name, PlotKind::Stacked100Column)),
@@ -317,8 +740,10 @@ impl Template {
             Template::StackedArea => themed(general(id, name, PlotKind::StackedArea)),
             Template::Stacked100Area => themed(general(id, name, PlotKind::Stacked100Area)),
             Template::FillArea => themed(general(id, name, PlotKind::Area)),
-            Template::Histogram => from_red(general(id, name, PlotKind::Histogram)),
-            Template::BoxChart => from_red(general(id, name, PlotKind::Box)),
+            Template::Histogram | Template::StackedHistograms | Template::HistogramProbabilities => {
+                from_red(general(id, name, PlotKind::Histogram))
+            }
+            Template::BoxChart | Template::GroupedBox => from_red(general(id, name, PlotKind::Box)),
             Template::Bubble => bubble(id, name, false, true),
             Template::ColorMapped => bubble(id, name, true, false),
             Template::BubbleColorMapped => bubble(id, name, true, true),
@@ -330,6 +755,31 @@ impl Template {
             Template::Radar => radar(id, name),
             Template::Ternary => ternary(id, name),
             Template::Lollipop => general(id, name, PlotKind::Scatter),
+            Template::VerticalDropLine => general(id, name, PlotKind::Scatter),
+            Template::IntervalPlot => {
+                // The mean is a solid circle (documented: the box chart template with the box hidden).
+                let mut g = from_red(general(id, name, PlotKind::Scatter));
+                for l in &mut g.layers {
+                    l.default_symbol.shape = SymbolShape::Circle;
+                    l.default_symbol.filled = true;
+                }
+                g
+            }
+            Template::ColumnLabel | Template::GroupedColumns | Template::Pareto => {
+                from_red(column(id, name, PlotKind::Column))
+            }
+            Template::Segment2 | Template::Segment3 => {
+                let mut g = general(id, name, PlotKind::LineSymbol);
+                let connect = if *self == Template::Segment2 {
+                    crate::graph::Connect::Segment2
+                } else {
+                    crate::graph::Connect::Segment3
+                };
+                for l in &mut g.layers {
+                    l.default_line.connect = connect;
+                }
+                g
+            }
             Template::ScatterRug => scatter_rug(id, name),
             Template::Violin => from_red(general(id, name, PlotKind::Violin)),
             Template::ViolinBox => from_red(general(id, name, PlotKind::ViolinBox)),
@@ -362,6 +812,48 @@ impl Template {
                 }
                 g
             }
+            Template::Fishbone => {
+                // Only drawn objects and labels: no axes, no legend, the frame over most of the page.
+                let mut g = general(id, name, PlotKind::Line);
+                for l in &mut g.layers {
+                    l.x_axis.side = AxisSide::Hidden;
+                    l.y_axis.side = AxisSide::Hidden;
+                    l.x_axis.show_opposite = false;
+                    l.y_axis.show_opposite = false;
+                    l.legend.visible = false;
+                    l.frame = Frame { left: 0.04, top: 0.06, width: 0.9, height: 0.88 };
+                }
+                g
+            }
+            Template::Network | Template::Chord | Template::UpSet => {
+                // Nodes and edges fill the layer's frame: no axes, no legend (the names are beside the nodes).
+                let kind = match self {
+                    Template::Chord => PlotKind::Chord,
+                    Template::UpSet => PlotKind::UpSet,
+                    _ => PlotKind::Network,
+                };
+                let mut g = general(id, name, kind);
+                for l in &mut g.layers {
+                    l.x_axis.side = AxisSide::Hidden;
+                    l.y_axis.side = AxisSide::Hidden;
+                    l.x_axis.show_opposite = false;
+                    l.y_axis.show_opposite = false;
+                    l.legend.visible = false;
+                }
+                g
+            }
+            Template::Sankey | Template::Alluvial => {
+                // The nodes and bands fill the layer's frame: no axes, no legend (the names are beside the nodes).
+                let mut g = general(id, name, PlotKind::Sankey);
+                for l in &mut g.layers {
+                    l.x_axis.side = AxisSide::Hidden;
+                    l.y_axis.side = AxisSide::Hidden;
+                    l.x_axis.show_opposite = false;
+                    l.y_axis.show_opposite = false;
+                    l.legend.visible = false;
+                }
+                g
+            }
             Template::Sunburst => {
                 // The rings fill the layer's frame: no axes, no legend (the names are in the rings).
                 let mut g = general(id, name, PlotKind::Sunburst);
@@ -383,7 +875,10 @@ impl Template {
         };
         // These four stock templates share the measured anchor. Other templates keep their
         // own placement (including CV, polar/radar and the separately measured Double-Y).
-        if matches!(self, Template::Line | Template::Scatter | Template::LineSymbol | Template::Column) {
+        if matches!(
+            self,
+            Template::Line | Template::Scatter | Template::ScatterCentral | Template::LineSymbol | Template::Column
+        ) {
             graph.layers[0].legend.position = LegendPosition::Automatic;
             // The stock white legend hides the frame/curves under it (Origin exports, spec 2.4).
             graph.layers[0].legend.background = Some(Color::WHITE);
@@ -426,6 +921,230 @@ pub const ORIGIN_COLOR_LIST: [(u8, u8, u8); 24] = [
     (255, 128, 255),
     (64, 64, 64),
 ];
+
+/// Origin 2016's named colour lists (`Themes\Color\*.oth` of the installation, decoded as in graphing 1.5: an
+/// entry is a base-palette index or red, green, blue), by file name: the colours a Line Color increment hands
+/// out when the list is chosen in the Group tab's Details (T332).
+pub const ORIGIN_COLOR_LISTS: [(&str, &[(u8, u8, u8)]); 18] = [
+    (
+        "D01 Pumpkin Patch",
+        &[
+            (97, 58, 0),
+            (188, 94, 0),
+            (255, 146, 18),
+            (255, 218, 91),
+            (216, 231, 108),
+            (144, 186, 72),
+            (72, 141, 36),
+            (0, 96, 0),
+        ],
+    ),
+    (
+        "D02 Maple",
+        &[
+            (21, 87, 44),
+            (106, 137, 43),
+            (183, 184, 42),
+            (234, 196, 41),
+            (239, 174, 40),
+            (244, 120, 39),
+            (250, 86, 73),
+            (255, 0, 37),
+        ],
+    ),
+    (
+        "D03 Sea and Land",
+        &[
+            (0, 64, 128),
+            (0, 0, 255),
+            (0, 128, 192),
+            (128, 255, 255),
+            (255, 192, 130),
+            (192, 97, 10),
+            (151, 107, 53),
+            (88, 62, 33),
+        ],
+    ),
+    (
+        "D04 Watermelon",
+        &[
+            (0, 129, 0),
+            (60, 189, 45),
+            (120, 249, 90),
+            (180, 255, 135),
+            (255, 220, 193),
+            (255, 130, 97),
+            (255, 70, 52),
+            (255, 0, 0),
+        ],
+    ),
+    ("D05 Blue-Greens", &[(16, 0, 129), (0, 0, 255), (1, 225, 255), (16, 255, 1), (0, 128, 0), (0, 128, 128)]),
+    ("Q01 Black and RGB", &[(0, 0, 0), (255, 0, 0), (0, 255, 0), (0, 0, 255)]),
+    (
+        "Q02 Basic",
+        &[
+            (0, 0, 0),
+            (255, 0, 0),
+            (0, 0, 255),
+            (255, 0, 255),
+            (0, 128, 0),
+            (0, 0, 128),
+            (128, 0, 255),
+            (128, 0, 128),
+            (128, 0, 0),
+            (128, 128, 0),
+            (43, 99, 162),
+            (30, 150, 150),
+            (155, 100, 26),
+            (16, 199, 62),
+            (185, 36, 122),
+            (45, 197, 204),
+            (63, 65, 152),
+            (147, 172, 43),
+            (128, 128, 128),
+            (150, 100, 100),
+            (100, 150, 100),
+            (43, 163, 202),
+            (50, 100, 150),
+        ],
+    ),
+    (
+        "Q03 Rainbow7",
+        &[(255, 0, 0), (255, 102, 0), (255, 238, 0), (0, 255, 0), (0, 125, 255), (68, 0, 255), (153, 0, 255)],
+    ),
+    (
+        "Q04 Paired Color",
+        &[
+            (151, 215, 242),
+            (7, 174, 227),
+            (234, 165, 194),
+            (220, 73, 89),
+            (179, 212, 157),
+            (53, 178, 87),
+            (237, 193, 148),
+            (240, 145, 55),
+            (189, 190, 220),
+            (98, 111, 179),
+            (246, 237, 170),
+            (249, 231, 83),
+        ],
+    ),
+    (
+        "Q05 Season Spring",
+        &[
+            (119, 182, 97),
+            (59, 131, 197),
+            (243, 109, 33),
+            (255, 213, 4),
+            (139, 141, 197),
+            (229, 102, 100),
+            (158, 206, 180),
+            (172, 203, 233),
+            (248, 153, 83),
+            (254, 232, 118),
+            (186, 182, 218),
+            (245, 145, 145),
+        ],
+    ),
+    (
+        "Q06 Season Summer",
+        &[
+            (21, 178, 209),
+            (254, 74, 85),
+            (117, 184, 85),
+            (249, 214, 46),
+            (119, 221, 233),
+            (253, 254, 6),
+            (200, 230, 158),
+            (244, 151, 159),
+            (34, 110, 148),
+            (247, 172, 22),
+            (21, 114, 65),
+            (199, 20, 0),
+        ],
+    ),
+    (
+        "Q07 Season Fall",
+        &[
+            (233, 84, 0),
+            (238, 179, 0),
+            (154, 150, 40),
+            (242, 159, 97),
+            (255, 219, 130),
+            (213, 218, 112),
+            (149, 43, 0),
+            (129, 86, 0),
+            (67, 63, 27),
+            (251, 154, 9),
+            (253, 210, 10),
+            (216, 235, 44),
+        ],
+    ),
+    (
+        "Q08 Season Winter",
+        &[
+            (93, 130, 179),
+            (204, 172, 156),
+            (148, 149, 130),
+            (158, 207, 231),
+            (38, 68, 123),
+            (209, 210, 209),
+            (237, 224, 182),
+            (99, 99, 100),
+            (178, 134, 106),
+            (138, 158, 192),
+            (170, 171, 171),
+            (226, 208, 194),
+        ],
+    ),
+    ("S01 Gray Scale", &[(0, 0, 0), (64, 64, 64), (128, 128, 128), (192, 192, 192), (255, 255, 255)]),
+    (
+        "S02 Cyan",
+        &[(0, 80, 87), (0, 126, 143), (0, 167, 201), (2, 204, 255), (62, 205, 255), (117, 213, 255), (176, 227, 255)],
+    ),
+    (
+        "S03 Green",
+        &[(21, 87, 0), (42, 143, 0), (63, 187, 0), (90, 227, 0), (146, 255, 62), (184, 255, 117), (217, 255, 176)],
+    ),
+    (
+        "S04 Red",
+        &[(87, 13, 0), (143, 15, 0), (201, 11, 0), (255, 2, 2), (255, 64, 70), (255, 117, 129), (255, 176, 186)],
+    ),
+    (
+        "System Color List",
+        &[
+            (240, 0, 130),
+            (250, 60, 60),
+            (240, 130, 40),
+            (230, 175, 45),
+            (230, 220, 50),
+            (160, 230, 50),
+            (0, 220, 0),
+            (0, 210, 140),
+            (0, 200, 200),
+            (0, 160, 255),
+            (30, 60, 255),
+            (110, 0, 220),
+            (160, 0, 200),
+        ],
+    ),
+];
+
+/// The colours of a named list: one of [`ORIGIN_COLOR_LISTS`] by its full name or its code (`Q03`, `s01`),
+/// without regard to case, or `Default` for [`ORIGIN_COLOR_LIST`]. Returns the list's name as well.
+pub fn color_list(name: &str) -> Option<(&'static str, Vec<Color>)> {
+    let name = name.trim();
+    let rgb = |l: &[(u8, u8, u8)]| l.iter().map(|&(r, g, b)| Color::rgb(r, g, b)).collect();
+    if name.eq_ignore_ascii_case("default") {
+        return Some(("Default", rgb(&ORIGIN_COLOR_LIST)));
+    }
+    ORIGIN_COLOR_LISTS
+        .iter()
+        .find(|(n, _)| {
+            n.eq_ignore_ascii_case(name) || n.split(' ').next().is_some_and(|c| c.eq_ignore_ascii_case(name))
+        })
+        .map(|(n, l)| (*n, rgb(l)))
+}
 
 /// The colour list of the owner's graph theme, which Origin's area, stacked area and stacked column
 /// templates use (black, red, blue, magenta, green, navy, violet, purple, wine, dark yellow, then
@@ -496,6 +1215,7 @@ pub const ORIGIN_PAGE_IN: (f64, f64) = (10.72, 8.205);
 fn base_axis(title_pt: f64, tick_pt: f64) -> Axis {
     Axis {
         scale: ScaleKind::Linear,
+        custom_scale: None,
         min: None,
         max: None,
         auto_range: AutoRange::Nice,
@@ -517,11 +1237,15 @@ fn base_axis(title_pt: f64, tick_pt: f64) -> Axis {
         color: Color::BLACK,
         show_opposite: false,
         opposite_ticks: false,
+        opposite_offset_pct: None,
+        opposite_style: OppositeAxisStyle::default(),
         major_grid: None,
         minor_grid: None,
         side: AxisSide::Normal,
+        offset_pct: 0.0,
         color_follows_plot: false,
         title_color_follows_plot: false,
+        title_on_top: false,
         tick_label_source: TickLabelSource::Auto,
         tick_label_angle_deg: 0.0,
         hide_end_label: false,
@@ -529,7 +1253,13 @@ fn base_axis(title_pt: f64, tick_pt: f64) -> Axis {
         first_tick: None,
         axis_breaks: Vec::new(),
         additional_line: None,
+        at_position: None,
+        arrow_begin: false,
+        arrow_end: false,
+        title_rotation_deg: None,
+        title_offset_pt: (0.0, 0.0),
         special_ticks: Vec::new(),
+        special_ticks_only: false,
         tick_label_formula: String::new(),
         minor_tick_labels: false,
         tick_color: None,
@@ -551,16 +1281,28 @@ fn scatter_rug(id: WindowId, name: &str) -> Graph {
     g
 }
 
+/// The Line template with another connection between the points.
+fn connected(id: WindowId, name: &str, connect: Connect) -> Graph {
+    let mut g = general(id, name, PlotKind::Line);
+    g.layers[0].default_line.connect = connect;
+    g
+}
+
 fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
     let axis = base_axis(22.0, 18.0);
     let palette = Palette {
         colors: ORIGIN_COLOR_LIST.iter().map(|&(r, g, b)| Color::rgb(r, g, b)).collect(),
         mode: PaletteMode::Cycle,
+        list: None,
     };
     Graph {
         id,
         name: name.to_string(),
         long_name: String::new(),
+        slicer: None,
+        explorer: None,
+        sticky: None,
+        browser: None,
         page: Page::inches(ORIGIN_PAGE_IN.0, ORIGIN_PAGE_IN.1),
         layers: vec![Layer {
             frame: Frame { left: 0.1791, top: 0.1158, width: 0.6816, height: 0.7183 },
@@ -568,17 +1310,26 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
             y_axis: axis,
             plots: Vec::new(),
             legend: Legend {
+                behind_data: false,
+                on_top: false,
                 visible: true,
                 position: LegendPosition::TopRight,
                 font: Font::new(DEFAULT_FONT, 22.0),
+                text_color_follows_plot: false,
                 frame: true,
                 background: None,
                 scope: LegendScope::Layer,
                 columns: 1,
+                stock_multi_y: false,
                 text: None,
             },
             labels: Vec::new(),
             shapes: Vec::new(),
+            slopes: Vec::new(),
+            straight_lines: Vec::new(),
+            scales: Vec::new(),
+            brackets: Vec::new(),
+            comparison: None,
             palette,
             default_line: LineStyle::solid(Color::BLACK, 0.5),
             default_symbol: SymbolStyle {
@@ -586,20 +1337,28 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
                 size_pt: 9.0,
                 color: Color::BLACK,
                 filled: true,
+                interior: None,
+                fill_color: None,
                 edge_width_pt: 0.5,
                 every: 1,
             },
             default_kind: kind,
             link: None,
+            zoom: None,
+            markers: Default::default(),
             stack: Stack::None,
+            waterfall_color: WaterfallColor::None,
             plot_offsets: Vec::new(),
             bars: BarSpacing::default(),
             coords: Coords::Cartesian,
             background: None,
             background_style: BackgroundStyle::default(),
+            border: Default::default(),
+            element_scale: LayerElementScale::default(),
             group_style: GroupStyle::default(),
             display: LayerDisplay::default(),
             xy_ratio: None,
+            field: None,
         }],
     }
 }
@@ -725,6 +1484,8 @@ fn cyclic_voltammetry(id: WindowId, name: &str) -> Graph {
         size_pt: 5.0,
         color: Color::BLACK,
         filled: true,
+        interior: None,
+        fill_color: None,
         edge_width_pt: 0.75,
         every: 1,
     };
@@ -734,19 +1495,274 @@ fn cyclic_voltammetry(id: WindowId, name: &str) -> Graph {
     layer.palette = Palette {
         colors: vec![Color::rgb(0x46, 0xB1, 0xE1), Color::rgb(0x4E, 0x95, 0xD9), Color::rgb(0x10, 0x48, 0x62)],
         mode: PaletteMode::Spread,
+        list: None,
     };
     layer.default_line =
         LineStyle { color: Color::BLACK, width_pt: 1.75, dash: Dash::Solid, connect: Connect::Spline, sort_x: false };
     layer.legend = Legend {
+        behind_data: false,
+        on_top: false,
         visible: true,
         position: LegendPosition::BottomRight,
         font: Font::new(DEFAULT_FONT, 10.0),
+        text_color_follows_plot: false,
         frame: false,
         background: None,
         scope: LegendScope::Layer,
         columns: 1,
+        stock_multi_y: false,
         text: None,
     };
+    g
+}
+
+/// Origin's OHLC-Volume (T109, measured): a price layer at 8.66 %, 4.69 %, 88.23 % x 65.92 % of the page
+/// with its X tick labels on top, and below it a layer linked to it (left 0, top 100 %, width 100 %,
+/// height 34.98 % of the price layer) for the volume columns. No legends.
+fn ohlc_volume(id: WindowId, name: &str) -> Graph {
+    let mut g = general(id, name, PlotKind::Candlestick);
+    let price = &mut g.layers[0];
+    price.frame = Frame { left: 0.0866, top: 0.04692, width: 0.8823, height: 0.6592 };
+    price.legend.visible = false;
+    price.x_axis.side = AxisSide::Opposite;
+    price.x_axis.show_opposite = true;
+    price.x_axis.opposite_ticks = true;
+    let mut volume = right_y_layer(price, 0);
+    volume.frame = Frame { left: 0.0, top: 1.0, width: 1.0, height: 0.3498 };
+    volume.x_axis.side = AxisSide::Normal;
+    volume.y_axis.side = AxisSide::Normal;
+    volume.default_kind = PlotKind::Column;
+    g.layers.push(volume);
+    g
+}
+
+/// Origin's Marginal Histograms and Marginal Box Charts (T110, measured): the scatter at 15 %, 25.01 %,
+/// 60 % x 60 % of the page and two layers linked to it, a third of its size, above it (sharing X) and right
+/// of it (sharing Y). The margins draw no tick labels or titles; no legends.
+fn marginal(id: WindowId, name: &str, kind: PlotKind) -> Graph {
+    let hist = kind == PlotKind::MarginalHistogram;
+    let mut g = general(id, name, PlotKind::Scatter);
+    let scatter = &mut g.layers[0];
+    scatter.frame = Frame { left: 0.15, top: 0.2501, width: 0.6, height: 0.6 };
+    scatter.legend.visible = false;
+    // Small dots, not the scatter template's squares (measured: about 4 pt circles).
+    scatter.default_symbol.shape = SymbolShape::Circle;
+    scatter.default_symbol.size_pt = 4.0;
+    // The histogram graph's scatter has its bottom and left axes only (the margins' base lines close the
+    // box); the box chart graph's scatter is a closed box.
+    for axis in [&mut scatter.x_axis, &mut scatter.y_axis] {
+        axis.show_opposite = !hist;
+        axis.opposite_ticks = false;
+    }
+    let base = right_y_layer(scatter, 0);
+    let margin = |mut l: Layer, frame: Frame, x_shared: bool| {
+        l.frame = frame;
+        l.default_kind = kind;
+        l.link = Some(LayerLink {
+            parent: 0,
+            x: if x_shared { ScaleLink::Straight } else { ScaleLink::None },
+            y: if x_shared { ScaleLink::None } else { ScaleLink::Straight },
+        });
+        for axis in [&mut l.x_axis, &mut l.y_axis] {
+            axis.side = AxisSide::Hidden;
+            axis.show_opposite = false;
+            axis.show_title = false;
+            axis.show_tick_labels = false;
+            axis.major_tick = TickDirection::None;
+            axis.minor_tick = TickDirection::None;
+            axis.minor_ticks = 0;
+        }
+        if hist {
+            // The base line of the bars: the X axis line under the top bars, the Y axis line left of the right ones.
+            let shared = if x_shared { &mut l.x_axis } else { &mut l.y_axis };
+            shared.side = AxisSide::Normal;
+        }
+        // The counts start at 0 (measured); a box stands at 1 in a 0.5 to 1.5 span (measured).
+        let own = if x_shared { &mut l.y_axis } else { &mut l.x_axis };
+        if hist {
+            own.min = Some(0.0);
+        } else {
+            own.min = Some(0.5);
+            own.max = Some(1.5);
+        }
+        l
+    };
+    let top = margin(base.clone(), Frame { left: 0.0, top: -0.3301, width: 1.0, height: 0.3301 }, true);
+    let right = margin(base, Frame { left: 1.0, top: 0.0, width: 0.3301, height: 1.0 }, false);
+    g.layers.push(top);
+    g.layers.push(right);
+    g
+}
+
+/// Origin's X bar R chart (T111, measured): the range chart at 13.99 %, 47.95 %, 65.01 % x 37 % of the
+/// page, and the mean chart linked above it (top -107 %, the same size) sharing its X scale. No legends.
+fn qc_xbar_r(id: WindowId, name: &str) -> Graph {
+    let mut g = general(id, name, PlotKind::QcRanges);
+    let range = &mut g.layers[0];
+    range.frame = Frame { left: 0.1399, top: 0.4795, width: 0.6501, height: 0.37 };
+    range.legend.visible = false;
+    range.x_axis.title = Some("Subgroup Number".into());
+    range.y_axis.title = Some("Range".into());
+    for axis in [&mut range.x_axis, &mut range.y_axis] {
+        axis.show_opposite = true;
+        axis.opposite_ticks = false;
+    }
+    let mut mean = right_y_layer(range, 0);
+    mean.frame = Frame { left: 0.0, top: -1.07, width: 1.0, height: 1.0 };
+    mean.default_kind = PlotKind::QcMeans;
+    mean.x_axis.side = AxisSide::Normal;
+    mean.x_axis.show_tick_labels = false;
+    mean.x_axis.show_title = false;
+    mean.x_axis.show_opposite = true;
+    mean.y_axis.side = AxisSide::Normal;
+    mean.y_axis.show_opposite = true;
+    mean.y_axis.title = Some("Subgroup Mean (XBAR)".into());
+    g.layers.push(mean);
+    g
+}
+
+/// The fill of a Zoom graph's region rectangle and of its zoomed layer (measured cyan; the rectangle's edge blue).
+pub const ZOOM_FILL: Color = Color::rgb(0, 255, 255);
+
+/// Origin's Zoom graph (T112, measured): the whole curve at 16 %, 8 %, 75 % x 30 % of the page in a closed
+/// box with grey major grid lines, and below it a layer linked to it (left -5.979 %, top 127.1 %, width
+/// 106 %, height 152 % of the first) with a cyan background whose ranges are the region rectangle's
+/// (`Layer::zoom`). No axis titles, no legends. The rectangle is placed when the data are plotted
+/// (`Project::plot_zoom`).
+fn zoom(id: WindowId, name: &str) -> Graph {
+    let mut g = general(id, name, PlotKind::Line);
+    let whole = &mut g.layers[0];
+    whole.frame = Frame { left: 0.16, top: 0.08, width: 0.75, height: 0.30 };
+    whole.legend.visible = false;
+    for axis in [&mut whole.x_axis, &mut whole.y_axis] {
+        axis.show_opposite = true;
+        axis.opposite_ticks = false;
+        axis.show_title = false;
+        axis.major_grid = Some(LineStyle::solid(Color::rgb(128, 128, 128), 0.5));
+    }
+    let mut zoomed = right_y_layer(whole, 0);
+    zoomed.link = Some(LayerLink { parent: 0, x: ScaleLink::None, y: ScaleLink::None });
+    zoomed.frame = Frame { left: -0.05979, top: 1.271, width: 1.06, height: 1.52 };
+    zoomed.background = Some(ZOOM_FILL);
+    zoomed.zoom = Some(0);
+    zoomed.palette = whole.palette.clone();
+    for axis in [&mut zoomed.x_axis, &mut zoomed.y_axis] {
+        axis.side = AxisSide::Normal;
+        axis.show_opposite = false;
+        axis.show_title = false;
+        axis.major_grid = None;
+        axis.show_tick_labels = true;
+    }
+    g.layers.push(zoomed);
+    g
+}
+
+/// A wind rose (T113, from Origin's documentation, not measured): the polar page with north up and the
+/// angles running clockwise in degrees, ticks every 45 degrees, the legend listing the speed bands.
+fn wind_rose(id: WindowId, name: &str) -> Graph {
+    let mut g = polar_of(id, name, RadiusColumn::Y, PlotKind::WindRose);
+    let l = &mut g.layers[0];
+    l.coords = Coords::Polar(PolarCoords { zero_deg: 90.0, clockwise: true, ..PolarCoords::default() });
+    l.x_axis.min = Some(0.0);
+    l.x_axis.max = Some(360.0);
+    l.x_axis.major_step = Some(45.0);
+    g
+}
+
+/// A 3D XYZ graph (T155, Sheaf's own look; Origin's 3D graphs are OpenGL and not measured): a square
+/// layer whose X and Y axes run over the view's extent and are not drawn; the layer draws the XYZ box.
+fn space3d(id: WindowId, name: &str, kind: PlotKind) -> Graph {
+    let mut g = general(id, name, kind);
+    let (pw, ph) = (g.page.width_pt, g.page.height_pt);
+    let l = &mut g.layers[0];
+    l.coords = Coords::Space3d(Space3dCoords::default());
+    // A square frame, so that the cube is not stretched.
+    let side = 0.78 * ph;
+    l.frame = Frame { left: (pw - side) / 2.0 / pw, top: 0.1, width: side / pw, height: side / ph };
+    for a in [&mut l.x_axis, &mut l.y_axis] {
+        a.min = Some(-SPACE3D_EXTENT);
+        a.max = Some(SPACE3D_EXTENT);
+        a.side = AxisSide::Hidden;
+        a.show_opposite = false;
+        a.major_grid = None;
+        a.minor_grid = None;
+    }
+    g
+}
+
+/// 3D bars (T156): filled bars with a black edge, so that nearer bars stand out from farther ones.
+fn bars3d(id: WindowId, name: &str) -> Graph {
+    let mut g = from_red(space3d(id, name, PlotKind::Column));
+    g.layers[0].default_line = LineStyle::solid(Color::BLACK, 0.5);
+    g.layers[0].default_symbol.filled = true;
+    g
+}
+
+/// 3D Walls (T158): XYY Area plots with a black edge, each filled down to the floor; 3D Ribbons
+/// (T161) start from them.
+fn walls3d(id: WindowId, name: &str) -> Graph {
+    let mut g = xyy(space3d(id, name, PlotKind::Area));
+    g.layers[0].default_line = LineStyle::solid(Color::BLACK, 0.5);
+    g
+}
+
+/// A 3D surface layer (T166): red surfaces (Color Fill) with black mesh lines, 0.5 pt.
+fn surface3d(id: WindowId, name: &str, kind: Surface3d) -> Graph {
+    let mut g = from_red(space3d(id, name, PlotKind::Line));
+    g.layers[0].default_line = LineStyle::solid(Color::BLACK, 0.5);
+    if let Coords::Space3d(c) = &mut g.layers[0].coords {
+        c.surface = Some(kind);
+    }
+    g
+}
+
+/// A 3D layer read as XYY (T158): each plot at its own depth.
+fn xyy(mut g: Graph) -> Graph {
+    if let Coords::Space3d(c) = &mut g.layers[0].coords {
+        c.xyy = true;
+    }
+    g
+}
+
+/// Half the width of the hidden axes of a 3D layer: room for the turned cube (at most sqrt(3)).
+pub const SPACE3D_EXTENT: f64 = 1.8;
+
+/// A Smith chart (T115, from Origin's documentation, not measured): line + symbol plots in a square layer
+/// of the polar page whose axes run from -1 to 1 and are not drawn; the layer draws the Smith grid.
+fn smith(id: WindowId, name: &str) -> Graph {
+    // Origin 2016 draws the data as a line plot (measured, T385).
+    let mut g = polar_of(id, name, RadiusColumn::Y, PlotKind::Line);
+    let l = &mut g.layers[0];
+    l.coords = Coords::Smith(SmithCoords::default());
+    for a in [&mut l.x_axis, &mut l.y_axis] {
+        a.min = Some(-1.0);
+        a.max = Some(1.0);
+        a.side = AxisSide::Hidden;
+        a.show_opposite = false;
+        a.major_grid = None;
+        a.minor_grid = None;
+    }
+    g
+}
+
+/// A Piper diagram (T117, from the standard construction, not measured): one layer with hidden axes over the
+/// diagram's extent, one X unit as long as one Y unit, the corner labels, no legend.
+fn piper(id: WindowId, name: &str) -> Graph {
+    use crate::piper::{X_RANGE, Y_RANGE};
+    let mut g = general(id, name, PlotKind::Piper);
+    let page = (g.page.width_pt, g.page.height_pt);
+    let l = &mut g.layers[0];
+    l.legend.visible = false;
+    for (a, (lo, hi)) in [(&mut l.x_axis, X_RANGE), (&mut l.y_axis, Y_RANGE)] {
+        a.min = Some(lo);
+        a.max = Some(hi);
+        a.side = AxisSide::Hidden;
+        a.show_opposite = false;
+        a.major_grid = None;
+        a.minor_grid = None;
+    }
+    l.fit_xy_ratio(1.0, page, X_RANGE.1 - X_RANGE.0, Y_RANGE.1 - Y_RANGE.0);
+    // Origin 2016 titles the sides with the column names (drawn with the plot, T389); no corner labels.
     g
 }
 
@@ -785,6 +1801,19 @@ fn stacked_lines(id: WindowId, name: &str) -> Graph {
     y.major_tick = TickDirection::None;
     y.minor_tick = TickDirection::None;
     for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+        axis.show_opposite = true;
+        axis.opposite_ticks = false;
+    }
+    g
+}
+
+/// The scatter template with both axes through the middle of the layer (measured in Origin 2016: axis
+/// position -50 % on X and Y) and the frame drawn as a box round the layer.
+fn scatter_central(id: WindowId, name: &str) -> Graph {
+    let mut g = general(id, name, PlotKind::Scatter);
+    let layer = &mut g.layers[0];
+    for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+        axis.offset_pct = -50.0;
         axis.show_opposite = true;
         axis.opposite_ticks = false;
     }
@@ -839,9 +1868,15 @@ fn column(id: WindowId, name: &str, kind: PlotKind) -> Graph {
 /// first right curve differs from the first left one.
 pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
     let mut l = parent.clone();
+    l.display.hidden = false;
     l.plots.clear();
     l.labels.clear();
     l.shapes.clear();
+    l.slopes.clear();
+    l.straight_lines.clear();
+    l.scales.clear();
+    l.brackets.clear();
+    l.comparison = None;
     l.plot_offsets.clear();
     // The right axis has curves of its own: they are not stacked, and its values are shown even
     // when the stacked parent hides its own (offset) Y values.
@@ -850,11 +1885,14 @@ pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
         l.y_axis.show_tick_labels = true;
     }
     l.link = Some(LayerLink { parent: parent_index, x: ScaleLink::Straight, y: ScaleLink::None });
-    // The parent's background covers the frame already; a second one would hide its plots.
+    // The parent's background and border already cover the frame; copying them would hide its plots.
     l.background = None;
     l.background_style = BackgroundStyle::default();
+    l.border = Default::default();
     l.frame = Frame { left: 0.0, top: 0.0, width: 1.0, height: 1.0 };
     l.x_axis.side = AxisSide::Hidden;
+    l.x_axis.opposite_offset_pct = None;
+    l.x_axis.opposite_style = OppositeAxisStyle::default();
     l.x_axis.major_grid = None;
     l.x_axis.minor_grid = None;
     let y = &mut l.y_axis;
@@ -866,10 +1904,13 @@ pub fn right_y_layer(parent: &Layer, parent_index: usize) -> Layer {
     y.tick_label_divisor = 1.0;
     y.show_opposite = false;
     y.opposite_ticks = false;
+    y.opposite_offset_pct = None;
+    y.opposite_style = OppositeAxisStyle::default();
     y.major_grid = None;
     y.minor_grid = None;
     l.legend.visible = false;
     l.legend.scope = LegendScope::Layer;
+    l.legend.stock_multi_y = false;
     let colors = &mut l.palette.colors;
     match l.palette.mode {
         PaletteMode::Cycle => {
@@ -889,6 +1930,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn step_and_spline_templates_are_line_plots_with_their_connection() {
+        for (t, connect) in [
+            (Template::StepHorizontal, Connect::StepHorizontal),
+            (Template::StepVertical, Connect::StepVertical),
+            (Template::SplineConnected, Connect::Spline),
+        ] {
+            let g = t.new_graph(WindowId(1), "Graph1");
+            let l = &g.layers[0];
+            assert_eq!((l.default_kind, l.default_line.connect), (PlotKind::Line, connect), "{t:?}");
+            assert_eq!(Template::from_name(t.name()), Some(t));
+        }
+        let line = Template::Line.new_graph(WindowId(1), "Graph1");
+        assert_eq!(line.layers[0].default_line.connect, Connect::Straight);
+    }
+
+    #[test]
     fn cv_template_matches_the_requested_style() {
         let g = Template::CyclicVoltammetry.new_graph(WindowId(1), "Graph1");
         let l = &g.layers[0];
@@ -900,6 +1957,24 @@ mod tests {
         assert!(l.x_axis.show_opposite && l.y_axis.show_opposite, "closed box");
         assert_eq!(l.x_axis.color, Color::BLACK);
         assert_eq!(l.y_axis.auto_range, AutoRange::SymmetricZero);
+    }
+
+    /// Origin 2016's Column Scatter template (T79).
+    #[test]
+    fn column_scatter_template_makes_filled_diamonds_without_a_line() {
+        use crate::{ColumnData, Designation, Project};
+        let mut p = Project::new();
+        let book = p.add_workbook("T");
+        let y1 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![3.0, 5.0, 2.0])).unwrap();
+        let y2 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 4.0])).unwrap();
+        let g = p.plot_columns(Template::ColumnScatter, &[y1, y2]).unwrap();
+        let layer = &p.graph(g).unwrap().layers[0];
+        assert!(layer.plots.iter().all(|q| q.kind == PlotKind::ColumnScatter));
+        assert!(!PlotKind::ColumnScatter.has_line() && PlotKind::ColumnScatter.has_symbols());
+        let s = &layer.plots[0].symbol;
+        assert_eq!((s.shape, s.size_pt, s.filled, s.color), (SymbolShape::Diamond, 8.0, true, Color::BLACK));
+        assert_ne!(layer.plots[0].symbol.color, layer.plots[1].symbol.color, "the palette steps");
+        assert_eq!(Template::ColumnScatter.label(), "Column Scatter");
     }
 
     #[test]
@@ -919,7 +1994,30 @@ mod tests {
         assert_eq!(Template::from_name("floating-column"), Some(Template::FloatingColumn));
         assert_eq!(Template::from_name("pie-3d"), Some(Template::Pie3D));
         assert_eq!(Template::from_name("pie-bw"), Some(Template::PieBw));
-        assert_eq!(Template::ALL.len(), 45);
+        assert_eq!(Template::ALL.len(), 108);
+        assert_eq!(Template::from_name("time-series-explorer"), Some(Template::TimeSeriesExplorer));
+        assert_eq!(Template::from_name("UpSet"), Some(Template::UpSet));
+        assert_eq!(Template::from_name("chord"), Some(Template::Chord));
+        assert_eq!(Template::from_name("network"), Some(Template::Network));
+        assert_eq!(Template::from_name("alluvial"), Some(Template::Alluvial));
+        assert_eq!(Template::from_name("sankey"), Some(Template::Sankey));
+        assert_eq!(Template::from_name("fishbone"), Some(Template::Fishbone));
+        assert_eq!(Template::from_name("piper"), Some(Template::Piper));
+        assert_eq!(Template::from_name("kde-2d"), Some(Template::Kde2d));
+        assert_eq!(Template::from_name("smith-chart"), Some(Template::SmithChart));
+        assert_eq!(Template::from_name("wind-rose-raw"), Some(Template::WindRoseRaw));
+        assert_eq!(Template::from_name("zoom"), Some(Template::Zoom));
+        assert_eq!(Template::from_name("qc-xbar-r"), Some(Template::QcXbarR));
+        assert_eq!(Template::from_name("scatter-matrix"), Some(Template::ScatterMatrix));
+        assert_eq!(Template::from_name("marginal-histograms"), Some(Template::MarginalHistograms));
+        assert_eq!(Template::from_name("marginal-box-charts"), Some(Template::MarginalBoxCharts));
+        assert_eq!(Template::from_name("ohlc-volume"), Some(Template::OhlcVolume));
+        assert_eq!(Template::from_name("stock-line"), Some(Template::StockLine));
+        assert_eq!(Template::from_name("candlestick"), Some(Template::Candlestick));
+        assert_eq!(Template::from_name("vector-xyam"), Some(Template::VectorXyam));
+        assert_eq!(Template::from_name("vector-xyxy"), Some(Template::VectorXyxy));
+        assert_eq!(Template::from_name("column-scatter"), Some(Template::ColumnScatter));
+        assert_eq!(Template::from_name("scatter-central"), Some(Template::ScatterCentral));
         assert_eq!(Template::from_name("lollipop"), Some(Template::Lollipop));
         assert_eq!(Template::from_name("violin"), Some(Template::Violin));
         assert_eq!(Template::from_name("violin-box"), Some(Template::ViolinBox));
@@ -1029,6 +2127,13 @@ mod tests {
     }
 
     #[test]
+    fn right_y_layer_has_no_slope_annotations() {
+        let mut g = Template::Scatter.new_graph(WindowId(1), "g");
+        g.layers[0].slopes.push(crate::graph::SlopeAnnotation::new(crate::ColumnId(1), 0, 1));
+        assert!(right_y_layer(&g.layers[0], 0).slopes.is_empty());
+    }
+
+    #[test]
     fn right_y_layer_copies_the_parent_style_but_not_its_limits() {
         let mut g = Template::CyclicVoltammetry.new_graph(WindowId(1), "Graph1");
         let parent = &mut g.layers[0];
@@ -1040,6 +2145,8 @@ mod tests {
             y: 0.1,
             font: Font::new(DEFAULT_FONT, 9.0),
             rotation_deg: 0.0,
+            table: false,
+            group: None,
         });
         g.layers[0].plot_offset_mut(crate::ids::ColumnId(4)).y = 3.0;
         let r = right_y_layer(&g.layers[0], 0);
@@ -1056,7 +2163,7 @@ mod tests {
         assert_eq!(r.palette.colors, reversed);
         // Short color lists start at their last color.
         let mut two = g.layers[0].clone();
-        two.palette = Palette { colors: vec![Color::BLACK, Color::RED], mode: PaletteMode::Cycle };
+        two.palette = Palette { colors: vec![Color::BLACK, Color::RED], mode: PaletteMode::Cycle, list: None };
         assert_eq!(right_y_layer(&two, 0).palette.colors, vec![Color::RED, Color::BLACK]);
         two.palette.colors.clear();
         assert!(right_y_layer(&two, 0).palette.colors.is_empty());
@@ -1138,6 +2245,36 @@ mod tests {
         }
         assert_eq!(p.plot_label(&l.plots[0]), p.column(y1).unwrap().display_name());
         assert_eq!(Template::Lollipop.label(), "Lollipop Plot");
+    }
+
+    /// Origin 2016's DROPLINE and ColumnLabel templates (graphing 18.12).
+    #[test]
+    fn vertical_drop_line_and_column_label_templates() {
+        use crate::{ColumnData, Designation, Project};
+        let mut p = Project::new();
+        let book = p.add_workbook("T");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let y1 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![3.0, 5.0, 2.0])).unwrap();
+        let y2 = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 4.0])).unwrap();
+        let g = p.plot_columns(Template::VerticalDropLine, &[y1, y2]).unwrap();
+        let layer = &p.graph(g).unwrap().layers[0];
+        assert!(layer.plots.iter().all(|q| q.kind == PlotKind::Scatter && q.decor.drop.vertical.on));
+        let drop = &layer.plots[0].decor.drop.vertical;
+        assert_eq!(
+            (drop.width_pt, drop.color, drop.target),
+            (0.5, None, DropTarget::Axis),
+            "0.5 pt in the plot's colour"
+        );
+        assert!(!layer.plots[0].decor.drop.horizontal.on);
+        assert_ne!(layer.plots[0].symbol.shape, layer.plots[1].symbol.shape, "square, then circle");
+        let g = p.plot_columns(Template::ColumnLabel, &[y1, y2]).unwrap();
+        let layer = &p.graph(g).unwrap().layers[0];
+        assert!(layer.plots.iter().all(|q| q.kind == PlotKind::Column && q.decor.labels.enable));
+        assert_eq!(layer.plots[0].decor.labels.position, LabelPosition::Above);
+        assert_eq!(layer.plots[0].decor.labels.font.size_pt, 22.0);
+        assert_eq!(Template::from_name("vertical-drop-line"), Some(Template::VerticalDropLine));
+        assert_eq!(Template::from_name("column-label"), Some(Template::ColumnLabel));
+        assert_eq!(Template::ColumnLabel.label(), "Column + Label");
     }
 
     #[test]
@@ -1357,15 +2494,18 @@ mod tests {
             p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["x".into(), "y".into(), "z".into()])).unwrap();
         let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
         let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![4.0, 5.0, 6.0])).unwrap();
-        let err = p.plot_columns(Template::Treemap, &[region, name]).unwrap_err();
-        assert!(err.to_string().contains("numeric value column"), "{err}");
+        // Text columns only: nested frequencies, every row counts 1 (T392).
+        let g = p.plot_columns(Template::Treemap, &[region, name]).unwrap();
+        let plot = &p.graph(g).unwrap().layers[0].plots[0];
+        assert_eq!((plot.y, plot.treemap.categories.clone()), (region, vec![region, name]));
+        let counted_graphs = p.graphs().count();
         let err = p.plot_treemap(&[], v).unwrap_err();
         assert!(err.to_string().contains("category column"), "{err}");
         let err = p.plot_treemap(&[v], region).unwrap_err();
         assert!(err.to_string().contains("numeric value column"), "{err}");
         let err = p.plot_columns_double_y(Template::Treemap, &[v], &[w]).unwrap_err();
         assert!(err.to_string().contains("right Y axis"), "{err}");
-        assert_eq!(p.graphs().count(), 0, "a refused plot leaves no graph behind");
+        assert_eq!(p.graphs().count(), counted_graphs, "a refused plot leaves no graph behind");
         // Text columns among the selection are the categories in selection order; the last numeric is the value.
         let g = p.plot_columns(Template::Treemap, &[name, region, v, w]).unwrap();
         let l = p.graph(g).unwrap().layers[0].clone();
@@ -1376,6 +2516,130 @@ mod tests {
         let g2 = p.plot_columns(Template::Treemap, &[v]).unwrap();
         assert_eq!(p.graph(g2).unwrap().layers[0].plots[0].treemap.categories, vec![region, name]);
         assert_eq!(l.inherited_treemap().categories, vec![name, region]);
+    }
+
+    #[test]
+    fn indexed_templates_split_one_data_column_by_group_columns() {
+        use crate::graph::{Indexed, IndexedError};
+        use crate::{ColumnData, Designation, Project};
+        assert_eq!(Template::from_name("grouped-columns"), Some(Template::GroupedColumns));
+        assert_eq!(Template::from_name("grouped-box"), Some(Template::GroupedBox));
+        assert_eq!(Template::GroupedColumns.label(), "Grouped Columns (indexed data)");
+        assert_eq!(Template::GroupedBox.label(), "Grouped Box Charts");
+        assert_eq!(Template::GroupedColumns.new_graph(WindowId(1), "G").layers[0].default_kind, PlotKind::Column);
+        assert_eq!(Template::GroupedBox.new_graph(WindowId(1), "G").layers[0].default_kind, PlotKind::Box);
+
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let mut p = Project::new();
+        let b = p.add_workbook("d");
+        let a = p.add_column(b, 0, Designation::X, text(&["a", "a", "b", "b"])).unwrap();
+        let s = p.add_column(b, 0, Designation::X, text(&["u", "v", "u", "v"])).unwrap();
+        let t = p.add_column(b, 0, Designation::X, text(&["1", "2", "3", "4"])).unwrap();
+        let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![4.0, 5.0, 6.0, 7.0])).unwrap();
+
+        // Errors: no data, no group, too many groups, two data columns, a text data column, a right axis.
+        let err = p.plot_columns(Template::GroupedColumns, &[a, s]).unwrap_err();
+        assert!(err.to_string().contains("one numeric data column"), "{err}");
+        let err = p.plot_columns(Template::GroupedBox, &[v, w]).unwrap_err();
+        assert!(err.to_string().contains("one numeric data column"), "two data columns: {err}");
+        let err = p.plot_columns(Template::GroupedColumns, &[v]).unwrap_err();
+        assert!(err.to_string().contains("group columns"), "{err}");
+        let err = p.plot_indexed(Template::GroupedColumns, &[a, s, t], v).unwrap_err();
+        assert!(err.to_string().contains("at most two"), "{err}");
+        let err = p.plot_indexed(Template::GroupedColumns, &[a], s).unwrap_err();
+        assert!(err.to_string().contains("numeric data column"), "{err}");
+        let blank = p.add_column(b, 0, Designation::X, text(&["", " ", "", ""])).unwrap();
+        let before = p.graphs().count();
+        assert!(p.plot_indexed(Template::GroupedColumns, &[a, blank], v).is_err(), "no levels in the subgroup column");
+        assert!(p.plot_indexed(Template::GroupedColumns, &[blank], v).is_err(), "no levels in the group column");
+        assert_eq!(p.graphs().count(), before, "a refused plot leaves no graph behind");
+        let err = p.plot_columns_double_y(Template::GroupedBox, &[v], &[w]).unwrap_err();
+        assert!(err.to_string().contains("right Y axis"), "{err}");
+        assert_eq!(p.graphs().count(), 0, "a refused plot leaves no graph behind");
+
+        // One group column: one plot.
+        let g = p.plot_columns(Template::GroupedColumns, &[a, v]).unwrap();
+        let l = p.graph(g).unwrap().layers[0].clone();
+        assert_eq!(l.plots.len(), 1);
+        let pl = &l.plots[0];
+        assert_eq!((pl.y, pl.x, pl.kind, pl.label.clone()), (v, None, PlotKind::Column, None));
+        assert_eq!(pl.indexed, Some(Indexed { group: a, subset: None, error: IndexedError::None }));
+
+        // Two group columns: one plot per level of the second, named after the level, with its colour.
+        let g = p.plot_columns(Template::GroupedBox, &[a, s, v]).unwrap();
+        let l = p.graph(g).unwrap().layers[0].clone();
+        assert_eq!(l.plots.len(), 2);
+        let labels: Vec<_> = l.plots.iter().map(|q| q.label.clone().unwrap()).collect();
+        assert_eq!(labels, ["u", "v"]);
+        assert!(l.plots.iter().all(|q| q.kind == PlotKind::Box && q.y == v));
+        assert_eq!(l.plots[1].indexed.as_ref().unwrap().subset, Some((s, "v".to_string())));
+        assert_ne!(l.plots[0].symbol.color, l.plots[1].symbol.color);
+
+        // The .sheaf form keeps the grouping; a plot without it writes no key.
+        let json = serde_json::to_string(&p).unwrap();
+        let back: Project = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.graph(g).unwrap().layers[0].plots[1].indexed, l.plots[1].indexed);
+        let plain = p.plot_columns(Template::Column, &[v]).unwrap();
+        assert!(!serde_json::to_string(p.graph(plain).unwrap()).unwrap().contains("indexed"));
+
+        // A grouped plot is not a template look.
+        let err = crate::user_template::UserTemplate::from_graph("t", p.graph(g).unwrap()).unwrap_err();
+        assert!(err.to_string().contains("indexed"), "{err}");
+    }
+
+    #[test]
+    fn interval_and_pareto_templates_build_their_plots_and_refuse_a_wrong_selection() {
+        use crate::graph::{IntervalError, StatPlot};
+        use crate::{ColumnData, Designation, Project};
+        assert_eq!(Template::from_name("interval-plot"), Some(Template::IntervalPlot));
+        assert_eq!(Template::from_name("pareto"), Some(Template::Pareto));
+        assert_eq!((Template::IntervalPlot.label(), Template::Pareto.label()), ("Interval Plot", "Pareto"));
+        assert_eq!(Template::IntervalPlot.new_graph(WindowId(1), "G").layers[0].default_kind, PlotKind::Scatter);
+        let sym = Template::IntervalPlot.new_graph(WindowId(1), "G").layers[0].default_symbol.clone();
+        assert!((sym.shape, sym.filled) == (SymbolShape::Circle, true));
+        assert_eq!(Template::Pareto.new_graph(WindowId(1), "G").layers[0].default_kind, PlotKind::Column);
+
+        let mut p = Project::new();
+        let b = p.add_workbook("d");
+        let t = p
+            .add_column(b, 0, Designation::X, ColumnData::text(["a", "b", "a", "", "a"].map(String::from).to_vec()))
+            .unwrap();
+        let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+        let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0, 6.0, 8.0, 10.0])).unwrap();
+
+        assert!(p.plot_columns(Template::IntervalPlot, &[t]).unwrap_err().to_string().contains("numeric data column"));
+        assert!(p.plot_columns(Template::IntervalPlot, &[]).is_err());
+        assert!(p.plot_columns(Template::Pareto, &[v, w]).unwrap_err().to_string().contains("exactly one column"));
+        assert!(
+            p.plot_columns_double_y(Template::IntervalPlot, &[v], &[w]).unwrap_err().to_string().contains("right Y")
+        );
+        assert!(p.plot_columns_double_y(Template::Pareto, &[v], &[w]).unwrap_err().to_string().contains("right Y"));
+        assert_eq!(p.graphs().count(), 0, "a refused plot leaves no graph behind");
+
+        let g = p.plot_columns(Template::IntervalPlot, &[v, w]).unwrap();
+        let l = &p.graph(g).unwrap().layers[0];
+        assert_eq!(l.plots.len(), 2);
+        assert!(l.plots.iter().all(|q| q.kind == PlotKind::Scatter && q.x.is_none()));
+        assert_eq!(l.plots[1].stat, Some(StatPlot::Interval { error: IntervalError::Ci, level: 95.0 }));
+
+        // Pareto: left columns, right cumulative line of 0 - 100, on a text column.
+        let g = p.plot_columns(Template::Pareto, &[t]).unwrap();
+        let gr = p.graph(g).unwrap();
+        assert_eq!(gr.layers.len(), 2);
+        assert_eq!(gr.layers[0].plots[0].stat, Some(StatPlot::Pareto));
+        assert_eq!(gr.layers[1].plots[0].stat, Some(StatPlot::ParetoCumulative));
+        assert_eq!(gr.layers[1].plots[0].kind, PlotKind::LineSymbol);
+        assert_eq!((gr.layers[1].y_axis.min, gr.layers[1].y_axis.max), (Some(0.0), Some(110.0)));
+        let blank = p.add_column(b, 0, Designation::X, ColumnData::text(vec![String::new(); 5])).unwrap();
+        assert!(p.plot_pareto(blank).is_err());
+
+        // The .sheaf form round trips; a plain plot writes no "stat" key; no user template.
+        let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.graph(g).unwrap().layers[1].plots[0].stat, Some(StatPlot::ParetoCumulative));
+        let plain = p.plot_columns(Template::Column, &[v]).unwrap();
+        assert!(!serde_json::to_string(p.graph(plain).unwrap()).unwrap().contains("\"stat\""));
+        assert!(crate::user_template::UserTemplate::from_graph("t", p.graph(g).unwrap()).is_err());
     }
 
     #[test]
@@ -1411,15 +2675,18 @@ mod tests {
             p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["x".into(), "y".into(), "z".into()])).unwrap();
         let v = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
         let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![4.0, 5.0, 6.0])).unwrap();
-        let err = p.plot_columns(Template::Sunburst, &[region, name]).unwrap_err();
-        assert!(err.to_string().contains("numeric value column"), "{err}");
+        // Text columns only: nested frequencies, every row counts 1 (T392).
+        let g = p.plot_columns(Template::Sunburst, &[region, name]).unwrap();
+        let plot = &p.graph(g).unwrap().layers[0].plots[0];
+        assert_eq!((plot.y, plot.sunburst.categories.clone()), (region, vec![region, name]));
+        let counted_graphs = p.graphs().count();
         let err = p.plot_sunburst(&[], v).unwrap_err();
         assert!(err.to_string().contains("category column"), "{err}");
         let err = p.plot_sunburst(&[v], region).unwrap_err();
         assert!(err.to_string().contains("numeric value column"), "{err}");
         let err = p.plot_columns_double_y(Template::Sunburst, &[v], &[w]).unwrap_err();
         assert!(err.to_string().contains("right Y axis"), "{err}");
-        assert_eq!(p.graphs().count(), 0, "a refused plot leaves no graph behind");
+        assert_eq!(p.graphs().count(), counted_graphs, "a refused plot leaves no graph behind");
         let g = p.plot_columns(Template::Sunburst, &[name, region, v, w]).unwrap();
         let l = p.graph(g).unwrap().layers[0].clone();
         assert_eq!(l.plots.len(), 1);
@@ -1451,5 +2718,182 @@ mod tests {
         // A partly written rug keeps the defaults for the rest.
         let r: Rug = serde_json::from_str(r#"{"show":true,"plot":2}"#).unwrap();
         assert!(r.show && r.plot == Some(crate::ids::ColumnId(2)) && r.overlap && r.size_pct == 5.0);
+    }
+}
+
+/// The templates of graphs made from a matrix or from XYZ columns. They are kept apart from
+/// [`Template`], whose members make graphs of curves from columns.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldTemplate {
+    /// Contour plot with colour fill: 8 major steps of 5 bands each, level lines at the major
+    /// levels (Origin's "Contour - Color Fill").
+    ContourFill,
+    /// Contour lines only: 10 major steps, a line and a label at every level in between (Origin's
+    /// "Contour - Lines").
+    ContourLines,
+    /// Heat map: a block per matrix cell, blue to white to red, 5 major steps of 6 bands (Origin's
+    /// "Heat Map").
+    HeatMap,
+    /// Gray Scale Map (T201, measured by T297 on Origin 2016's CONTGRAY template): a block per matrix
+    /// cell in 32 grays from black (lowest) to white (highest), 8 major steps of 6 bands, with a colour
+    /// scale; X tick labels upright.
+    GrayScale,
+}
+
+impl FieldTemplate {
+    pub const ALL: [FieldTemplate; 4] =
+        [FieldTemplate::ContourFill, FieldTemplate::ContourLines, FieldTemplate::HeatMap, FieldTemplate::GrayScale];
+
+    /// The name used on the command line.
+    pub fn name(&self) -> &'static str {
+        match self {
+            FieldTemplate::ContourFill => "contour",
+            FieldTemplate::ContourLines => "contour-lines",
+            FieldTemplate::HeatMap => "heatmap",
+            FieldTemplate::GrayScale => "grayscale",
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            FieldTemplate::ContourFill => "Contour - Color Fill",
+            FieldTemplate::ContourLines => "Contour - Lines",
+            FieldTemplate::HeatMap => "Heat Map",
+            FieldTemplate::GrayScale => "Gray Scale Map",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<FieldTemplate> {
+        FieldTemplate::ALL.into_iter().find(|t| t.name().eq_ignore_ascii_case(name))
+    }
+
+    /// Polar Contour (T225): Origin's polar page and layer with this template's contour of `source`,
+    /// whose X is the angle and Y the radius. The colour scale stands to the right of the circle.
+    pub fn new_polar_graph(&self, id: WindowId, name: &str, source: FieldSource) -> Graph {
+        let mut g = polar(id, name, RadiusColumn::Y);
+        let field = self.new_graph(id, name, source).layers.swap_remove(0).field;
+        let layer = &mut g.layers[0];
+        layer.legend.visible = false;
+        layer.field = field;
+        g
+    }
+
+    /// Ternary Contour (T226): Origin's ternary layer with this template's contour of `source`.
+    pub fn new_ternary_graph(&self, id: WindowId, name: &str, source: FieldSource) -> Graph {
+        let mut g = ternary(id, name);
+        let field = self.new_graph(id, name, source).layers.swap_remove(0).field;
+        let layer = &mut g.layers[0];
+        layer.legend.visible = false;
+        layer.field = field;
+        // The field templates' frame, so that the colour scale and its labels fit on the page.
+        layer.frame = Frame { left: 0.14, top: 0.113, width: 0.5725, height: 0.733 };
+        g
+    }
+
+    /// An empty graph in this template's style: one layer whose field is `source`.
+    pub fn new_graph(&self, id: WindowId, name: &str, source: FieldSource) -> Graph {
+        let mut g = general(id, name, PlotKind::Line);
+        let layer = &mut g.layers[0];
+        // The frame leaves the right part of the page to the colour scale (Origin's proportions).
+        layer.frame = Frame { left: 0.14, top: 0.113, width: 0.5725, height: 0.733 };
+        if *self == FieldTemplate::ContourLines {
+            // No colour scale: the frame takes the width of the page (Origin: 0.179 to 0.8625).
+            layer.frame = Frame { left: 0.179, top: 0.113, width: 0.6835, height: 0.733 };
+        }
+        layer.legend.visible = false;
+        for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+            axis.auto_range = AutoRange::Tight;
+            axis.show_opposite = true;
+            axis.opposite_ticks = false;
+            // Origin's matrix graphs have smaller text than its line graphs: more ticks fit.
+            axis.tick_font.size_pt = 10.0;
+            axis.title_font.size_pt = 12.0;
+        }
+        let kind = if matches!(self, FieldTemplate::HeatMap | FieldTemplate::GrayScale) {
+            FieldKind::Cells
+        } else {
+            FieldKind::Contour
+        };
+        let (fill, lines, labels, palette, major, minor) = match self {
+            FieldTemplate::ContourFill => (true, true, false, FieldPalette::Rainbow, 8, 5),
+            FieldTemplate::ContourLines => (false, true, true, FieldPalette::Rainbow, 10, 1),
+            FieldTemplate::HeatMap => (true, false, false, FieldPalette::BlueWhiteRed, 5, 6),
+            FieldTemplate::GrayScale => (true, false, false, FieldPalette::Gray, 8, 6),
+        };
+        if *self == FieldTemplate::HeatMap {
+            layer.x_axis.tick_label_angle_deg = 90.0;
+        }
+        layer.field = Some(FieldPlot {
+            source,
+            kind,
+            fill,
+            lines,
+            labels,
+            palette,
+            levels: FieldLevels { min: None, max: None, major, minor },
+            line: LineStyle::solid(Color::BLACK, 0.5),
+            label_font: Font::new(DEFAULT_FONT, 11.0),
+            scale: ColorScale {
+                visible: fill,
+                title: None,
+                font: Font::new(DEFAULT_FONT, 8.0),
+                title_font: Font::new(DEFAULT_FONT, 12.0),
+            },
+            above_color: None,
+        });
+        g
+    }
+}
+
+#[cfg(test)]
+mod color_list_tests {
+    use super::*;
+
+    #[test]
+    fn origins_named_colour_lists_are_found_by_name_or_code() {
+        assert_eq!(ORIGIN_COLOR_LISTS.len(), 18);
+        assert!(ORIGIN_COLOR_LISTS.iter().all(|(_, l)| (4..=23).contains(&l.len())));
+        let (name, q03) = color_list("q03").unwrap();
+        assert_eq!(name, "Q03 Rainbow7");
+        assert_eq!(&q03[..3], [Color::rgb(255, 0, 0), Color::rgb(255, 102, 0), Color::rgb(255, 238, 0)]);
+        assert_eq!(color_list("S01 gray scale").unwrap().1.len(), 5);
+        assert_eq!(color_list("Default").unwrap().1.len(), ORIGIN_COLOR_LIST.len());
+        assert!(color_list("Q99").is_none() && color_list("").is_none());
+        // Q02 Basic is the theme list measured on Origin's area templates.
+        let q02 = color_list("Q02").unwrap().1;
+        let theme: Vec<Color> = THEME_COLOR_LIST.iter().map(|&(r, g, b)| Color::rgb(r, g, b)).collect();
+        assert_eq!(q02, theme);
+    }
+
+    #[test]
+    fn a_palette_names_its_list_only_when_one_was_chosen() {
+        let g = Template::Line.new_graph(WindowId(1), "G");
+        let mut palette = g.layers[0].palette.clone();
+        assert!(!serde_json::to_string(&palette).unwrap().contains("list"));
+        palette.list = Some("Q03 Rainbow7".into());
+        let back: Palette = serde_json::from_str(&serde_json::to_string(&palette).unwrap()).unwrap();
+        assert_eq!(back, palette);
+    }
+
+    #[test]
+    fn a_sankey_plot_takes_two_text_columns_and_the_flow() {
+        let mut p = crate::Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| crate::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let src = p.add_column(b, 0, crate::Designation::Y, text(&["Coal", "Gas", "Power"])).unwrap();
+        let tgt = p.add_column(b, 0, crate::Designation::Y, text(&["Power", "Power", "Homes"])).unwrap();
+        let v = p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![3.0, 2.0, 5.0])).unwrap();
+        let g = p.plot_columns(super::Template::Sankey, &[src, tgt, v]).unwrap();
+        let plot = &p.graph(g).unwrap().layers[0].plots[0];
+        assert_eq!(
+            (plot.kind, plot.y, plot.sankey.source, plot.sankey.target),
+            (crate::graph::PlotKind::Sankey, v, Some(src), Some(tgt))
+        );
+        // Only the value chosen: the sheet's text columns are the ends.
+        let g = p.plot_columns(super::Template::Sankey, &[v]).unwrap();
+        assert_eq!(p.graph(g).unwrap().layers[0].plots[0].sankey.source, Some(src));
+        assert!(p.plot_columns_double_y(super::Template::Sankey, &[v], &[v]).is_err());
+        assert_eq!(serde_json::to_string(&crate::graph::PlotKind::Sankey).unwrap(), "\"sankey\"");
     }
 }

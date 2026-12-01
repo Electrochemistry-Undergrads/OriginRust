@@ -7,7 +7,7 @@ use crate::scene::{Item, Stroke, line_to, move_to};
 use crate::ticks::ResolvedAxis;
 use crate::{LayerGeometry, Rect};
 use sheaf_core::Color;
-use sheaf_core::graph::{Axis, AxisSide, Layer, PlotKind, Rug};
+use sheaf_core::graph::{Axis, AxisSide, Layer, Plot, PlotKind, Rug};
 
 /// Size of the panel across the axis, in points: a percentage of the average of the frame's width and height.
 pub(crate) fn extent(rug: &Rug, f: Rect) -> f64 {
@@ -30,12 +30,12 @@ pub(crate) fn opposite_reach(axis: &Axis, f: Rect, ticks_across: bool) -> f64 {
 }
 
 /// The colour of a plot: its line colour for line and area kinds, else its symbol colour.
-pub(crate) fn plot_color(pd: &PlotData) -> Color {
-    match pd.plot.kind {
+pub(crate) fn plot_color(plot: &Plot) -> Color {
+    match plot.kind {
         PlotKind::Line | PlotKind::LineSymbol | PlotKind::Area | PlotKind::StackedArea | PlotKind::Stacked100Area => {
-            pd.plot.line.color
+            plot.line.color
         }
-        _ => pd.plot.symbol.color,
+        _ => plot.symbol.color,
     }
 }
 
@@ -45,7 +45,13 @@ fn selected<'a, 'b>(layer: &Layer, rug: &Rug, pds: &'a [PlotData<'b>]) -> Vec<&'
     let chosen = rug.plot.and_then(|id| layer.plots.iter().find(|p| p.y == id));
     pds.iter()
         .filter(|pd| {
-            pd.pie.is_none() && pd.boxed.is_none() && pd.violin.is_none() && pd.ridge.is_none() && pd.hex.is_none()
+            pd.pie.is_none()
+                && pd.boxed.is_none()
+                && pd.gboxes.is_empty()
+                && pd.violin.is_none()
+                && pd.ridge.is_none()
+                && pd.hex.is_none()
+                && pd.column_at.is_none()
         })
         .filter(|pd| chosen.is_none_or(|c| std::ptr::eq(c, pd.plot)))
         .collect()
@@ -125,7 +131,7 @@ fn draw_edge(
         let near = reach + k as f64 * (if stacked { sub + gap } else { 0.0 });
         let far = near + sub;
         let page = |dist: f64| edge + outward * dist;
-        let mut color = rug.color.unwrap_or_else(|| plot_color(pd));
+        let mut color = rug.color.unwrap_or_else(|| plot_color(pd.plot));
         color.a = (f64::from(color.a) * alpha).round() as u8;
         let mut d = String::new();
         for u in unit_positions(pd, axis, horizontal) {
@@ -190,14 +196,18 @@ pub(crate) fn draw(
         let reach = outward_extent(axis);
         let normal = axis.side == AxisSide::Normal;
         // (page position of the main edge, outward direction) for the axis' own edge and the one across.
-        let (main, other) = match (horizontal, normal) {
-            (true, true) => ((f.y + f.h, 1.0), (f.y, -1.0)),
-            (true, false) => ((f.y, -1.0), (f.y + f.h, 1.0)),
-            (false, true) => ((f.x, -1.0), (f.x + f.w, 1.0)),
-            (false, false) => ((f.x + f.w, 1.0), (f.x, -1.0)),
+        let paired = axis.opposite_offset_pct.is_some();
+        let main = match (horizontal, normal, paired) {
+            (true, _, true) => crate::axis_offset::x_line_y(axis, f),
+            (false, _, true) => crate::axis_offset::y_line_x(axis, f),
+            (true, true, false) => f.y + f.h,
+            (true, false, false) => f.y,
+            (false, true, false) => f.x,
+            (false, false, false) => f.x + f.w,
         };
-        draw_edge(out, layer, &axis.rug, pds, resolved, f, horizontal, (main.0, main.1, reach), color);
+        let (other, inward) = crate::axis_offset::opposite_line(axis, f, horizontal);
+        draw_edge(out, layer, &axis.rug, pds, resolved, f, horizontal, (main, inward, reach), color);
         let across = if axis.opposite_ticks { reach } else { 0.0 };
-        draw_edge(out, layer, &axis.rug_opposite, pds, resolved, f, horizontal, (other.0, other.1, across), color);
+        draw_edge(out, layer, &axis.rug_opposite, pds, resolved, f, horizontal, (other, -inward, across), color);
     }
 }

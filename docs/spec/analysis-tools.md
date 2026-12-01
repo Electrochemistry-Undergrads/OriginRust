@@ -171,8 +171,37 @@ Methods (all observed; statistics over valid points; missing stays missing): `sp
 value; `range` `(y-min)/(max-min)`; `range100` the same times 100; `snd` `(y-mean)/sd` with the sample
 sd; `max`, `min`, `mean`, `median`, `sd` (sample), `norm` (Euclidean norm), `mode`, `sum`: divide by
 that statistic. `mode` is all missing when no value occurs twice (observed); with ties we take the
-smallest value (unknown). Division by a negative `min` flips the sign (observed). Not implemented:
-`ref` (reference column) and `cell`.
+smallest value (unknown). Division by a negative `min` flips the sign (observed).
+
+`ref` and `cell` (T260 from OriginLab's X-Function page; measured in Origin 2016 on 2026-11-20, T269,
+`re-workspace/scratch/t269/norm.out.txt`). `ref` (method 11, variables `refcol` and `type`) "normalize[s] the input data by
+matching the statistic specified by the type variable to that of a reference column"; `type` offers
+min, max, mean, median and sum (`type` 0 to 4, default 0 = min, measured). The page prints no
+formula; Origin scales each column, `y * stat(ref) / stat(y)` (measured: A = 1, 2, 3, 4, 6 against
+B = 2, 4, ..., 10 gives A times 2 for min and median, 10/6 for max, 1.875 for mean and sum), so its
+statistic equals the reference's (a statistic of 0, or none, in the
+reference or in a column is refused), and the new column takes the reference's units. `cell` (method
+12, variable `cell`) divides by one reference cell (measured: A / B[2] = A / 4); an empty, masked or zero cell is refused. The
+reference is read as analysis reads data (masked cells and filter-hidden rows left out). Both are
+in the Normalize window (Method: "Match a statistic of a reference column", "Divide by a reference
+cell", with the reference column, Statistic or Row) and `sheaf analyze normalize --method ref|cell
+--ref COLUMN [--stat min|max|mean|median|sum] [--row N]` (same sheet); the statistic starts on min, as
+Origin's `type`. They do not take part in
+Recalculate Auto/Manual.
+
+**Where the results go (T300, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t299`).**
+Origin's Normalize Columns (`rnormalize`) normalizes each column of the range (not each row): with
+A = 1 2 3 4 (X), B = 2 4 6 0, C = 5 1 9 2 the default method ([0, 1], method 1) gives 0 1/3 2/3 1,
+1/3 2/3 1 0 and 0.5 0 1 0.125. It appends the results at the end of the sheet, named Normalized1,
+Normalized2, ... (a second run goes on after the highest number: Normalized3), each with the
+designation of its source (the column from A is an X column) and the comment "<method> of <short
+name>": method 0 "Divided by 1" (the value), 1 "Normalize to [0, 1]", 2 "Transfer to N(0, 1)", 3 to 10
+"Divided by Max", "Min", "Mean", "Median", "SD", "Norm", "Mode", "Sum"; methods 11 and 12 failed in the
+script. A constant column under [0, 1] gives an empty column; a column without a mode gives an empty
+one. Origin's single-curve `normalize` also appends its column at the end, named "Normalized Y1". Sheaf's
+Normalize Columns (and the graph's Normalize) writes as `rnormalize` does (`normalize_method_text`,
+`next_normalized_index` in `crates/core/src/analysis.rs`); the reference and cell methods still write
+beside their source.
 
 ## 5. Interpolate / extrapolate (`interp1`, `interp1xy`)
 
@@ -181,6 +210,15 @@ smallest value (unknown). Division by a negative `min` flips the sign (observed)
 X-Function default is not-a-knot). `interp1xy` interpolates onto `npts` (100) equally spaced points
 between `xmin` and `xmax` (the data range): the grid is `xmin + (xmax-xmin) i/(npts-1)`; outside the
 data it continues the end segment.
+
+**Where the results go (T302, measured in Origin 2016 on 2026-11-21, `re-workspace/scratch/t302`).**
+`interp1xy` writes one Y column per input at the end of the input's sheet, long name "Interpolated Y1"
+(then Y2, ... after the highest number already there), comment "Linear interp of B" (methods 0 to 3:
+"Linear", "Spline", "B-Spline", "Akima spline"), and no X column: the even grid is the column's
+sampling interval (`wks.col3.xinit` 0, `xinc` 0.5 for 9 points over 0..4). `interp1` (onto the
+values of a column) writes the same Y column at the end, with no sampling interval. Sheaf writes the
+same since T302 (`interp_method_text`, `next_label_index` in `crates/core/src/analysis.rs`); before,
+it wrote X and Y to a new sheet.
 
 Observed: linear extrapolation is the straight line of the end segment; `miss` gives missing outside
 `[x_first, x_last]`; `repeat` gives the first or last Y. Cubic spline (natural and not-a-knot) matches
@@ -344,6 +382,14 @@ checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Sheaf always
 had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
 
+**Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
+box (numbers from 0 to 100 separated by spaces, commas or semicolons), `sheaf analyze stats --percentiles
+5,97.5` and the MCP `statistics` option `percentiles` add one column per value, headed `P5`, `P97.5`, ... in
+the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
+quartile rule above applied to p = value / 100 (`sheaf_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
+Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
+names, were not compared. A value outside 0 to 100 is refused.
+
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 
 Origin has two menu items for this: Analysis > Mathematics > Subtract Reference Data (`subtract_ref`)
@@ -456,6 +502,12 @@ baselines per peak, and splitting a curve into peaks automatically (Origin's Pea
 Command line: `sheaf analyze integrate FILE --ranges 0.2:0.5,0.6:0.9 [--row-ranges 1:200,201:400]
 [--baseline]`; `--absolute` and `--no-cumulative` do not apply and are refused with a message.
 Window: Analysis > Integrate Ranges... (a list of X intervals with Add range and Remove).
+On a graph (T353) the menu item does not open the window: the Data Reader goes on and an "Integrate
+Ranges" window lists the ranges; a double-click on a data point of the active plot (outside the window)
+or Enter picks a limit, every two limits make one range (the rows between them, either order), Remove
+Last takes the last limit back, a tick subtracts the line through each range's ends, and Integrate runs
+Integrate Ranges over those rows (one undo step, "Integrate ranges"; the `Integrate<n>` sheet as from the
+window).
 
 ## 11. Peak chain (Sheaf's Peak Analyzer)
 
@@ -635,6 +687,224 @@ column's comment says the same. `--fit-shapes` needs `--fit`.
 Not done: constraints between peaks, and Origin's own Peak Analyzer Fit Peaks (Pro) page, which was
 not opened (11.1).
 
+### 11.3 Multiple Peak Fit (T128, 2026-11-17, not measured)
+
+Origin facts (docs.originlab.com/origin-help/fit-multipeakfit-tool and x-function/ref/nlfitpeaks;
+Origin COM was unavailable, so nothing was measured): Analysis: Peak and Baseline: Multiple Peak Fit
+opens the `nlfitpeaks` dialog (input: the active data plot; the peak function); OK activates the
+graph (from a worksheet a graph is made first) and opens Get Points: the cursor moves with the mouse
+or arrow keys, a double-click or Enter picks a peak centre, the dialog shows X, Y and the number
+picked. **Fit** fits with the picked centres as starting points and adds a results table to the
+graph; **Open NLFit** opens the NLFit dialog initialised from them. No baseline treatment; Use Peak
+Marker fits existing peak markers.
+
+Sheaf (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres), choices
+**unmeasured**:
+
+- From a graph the active data plot is the input; from a worksheet with one Y column selected, a
+  line graph of it is made first (its own undo step "Plot"). Peak Function: Gauss (default, as
+  Origin's tutorial picks), Lorentz or Voigt.
+- Get Points uses the graph's Data Reader (turned on while picking): a click pins a point; a
+  double-click outside the Get Points window, or Enter, picks the pinned point of the input plot.
+  The window lists the centres (X, Y); Remove Last undoes a pick; a point already picked is not
+  picked again. Cancel or closing turns the Data Reader off and changes nothing.
+- Fit runs the Peak Analyzer chain with no baseline and the picked X as the peaks
+  (`analyze_peaks_at`: each centre snaps to the nearest data point, two centres on one point give one
+  peak, heights and FWHM are measured above the lowest point of the data), then the multi-peak fit
+  of 11 with a constant `y0` (start: the lowest Y) and per-peak starts from those heights and widths.
+  Results go where the Peak Analyzer's go (the result sheet, one row per peak in X order, the fit
+  curve column beside the data, then a column "Peak k of ..." per peak: that peak on the fitted
+  baseline `y0`), and the curves are drawn on the graph as lines: each peak in blue, green, orange
+  (repeating), then the fitted sum on top in the fit tools' red (220, 30, 30), width at least 1.5.
+  One undo step ("Multiple peak fit"). The Peak Analyzer does not add the per-peak columns
+  (`PeakFitSpec.peak_curves`, off there).
+- **Left out:** Open NLFit and Use Peak Marker (shown disabled), the results table on the graph,
+  arrow-key stepping specific to Get Points (the Data Reader's Left/Right
+  keys step the pinned point).
+
+### 11.4 Peak Analyzer themes and batch peak analysis (T169, 2026-11-19, not measured)
+
+Origin keeps Peak Analyzer settings as dialog themes and its Peaks and Baseline menu has Batch Peak
+Analysis Using Theme... (11.1). Neither window was measured; Sheaf's are its own (**unmeasured**):
+
+- **Save as Theme** (the Peak Analyzer window, below Prev/Next): a Theme name and Save as Theme store
+  the window's current settings (the `PeakChainSpec` that OK would run: goal, baseline, peak search,
+  integration and fit) as a named theme in `peak-themes.json` in the settings folder
+  (`sheaf_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
+  (letter case ignored) is replaced in its place. A theme this version cannot read is kept in the file
+  and hides no other. Loading a theme back into the window is not offered yet.
+- **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes
+  and the curves it runs on: the selected numeric columns of the active workbook, else the columns a plot
+  of the active sheet would show; on a graph the active layer's curves. OK runs Peak Analyzer with the
+  theme on all of them at once, the results in one new sheet as an ordinary Peak Analyzer run on several
+  columns, one undo step ("Batch peak analysis"). Not done: Origin's per-dataset summary options, running
+  on several books or files (use File > Batch Processing, workbook-model 13p).
+
+### 11.5 Create Baseline and Subtract Baseline goals, User Defined anchors (measured 2026-11-14)
+
+Measured by clicking Origin's Peak Analyzer through the goals with `tools/origin-ref/origin-dialog.ps1`
+(`re-workspace/scratch/t04base`: `run-base.sh` runs a curve through Create Baseline with Origin's defaults and
+reads the anchors back as the rows where the written baseline changes slope; `fit_rule.py`, `fit2.py`, `fit3.py`
+try candidate rules):
+
+- Pages: Goal, Baseline Mode, Create Baseline (`pa_basecreate`) or Subtract Baseline (`pa_basesubtr`), Finish.
+  For these goals Baseline Mode lists User Defined (default), XPS, End Points Weighted and Asymmetric Least
+  Squares Smoothing. User Defined: Snap to Spectrum (off); Anchor Points Finding Method 2nd Derivative (default),
+  1st Derivative and 2nd Derivative, Use Script to Search, Use Existing Dataset; Smoothing Window Size 3 and
+  Threshold 0.05, both Auto (the same shown values for 201, 401 and 801 points); Enable Auto Find (on); Number of
+  Points to Find; Find, Add, Modify/Del, Clear All, Save..., Load..., Anchor Points Info....
+- Create Baseline page: Connect by Interpolation, Snap to Spectrum (off), anchor Add and Modify/Del, Number of
+  Baseline Points (the input's, "Same as" ticked), Interpolation Method Line (default), Spline or BSpline, the
+  Baseline output and a Subtract button. Subtract Baseline page: Subtract, Subtracted Data and Baseline (ticked)
+  outputs.
+- Output, in the input sheet after its columns: Create Baseline writes `Baseline_Data X1` and
+  `Baseline_Data Y1` (comment "Baseline of B"); Subtract Baseline writes `Subtracted_Data X1`,
+  `Subtracted_Data Y1` ("Subtracted from B"), `Baseline_Data X1`, `Baseline_Data Y1` ("Baseline to Subtract
+  for B"). The anchors are data points; the baseline is the straight line through them at every X of the data.
+- Anchors, X = 0..20 step 0.05 (401 rows), two Gaussian peaks at 5 and 12 on 0.2 + 0.01 x: rows 0, 32, 64,
+  165, 197, 304, 336, 400; the same on the curved baseline 0.5 + 0.003 (x - 7)^2; one peak at 10 on that curve:
+  0, 41, 82, 123, 164, 276, 317, 400; the curve without a peak: only the two ends. Steps 0.1 and 0.025 (201 and
+  801 rows) with the two peaks: 0, 15, 30, 82, 97, 155, 170, 200 and 0, 65, 130, 328, 393, 603, 668, 800.
+- The rule these fit: the candidates are the rows where the second derivative is small compared with its
+  largest size, leaving out single rows (a peak's inflection point is not a candidate); with C candidates
+  and the step C / 8 (rounded down, 8 = Number of Points to Find), the candidates number 0, step, ..., 6 step
+  are anchors, and the last row is always one. A curve whose curvature is the same everywhere has no
+  candidate. The threshold is about 2.5 % of the largest |second derivative| at 401 points but about 1.3 % at
+  201 and 3.3 % at 801 points, although the page shows the same Auto values, so the exact test is not known.
+
+Sheaf (`sheaf_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`): the
+candidates are the rows where |second derivative| (central differences) is at most 2.6 % of its largest value,
+runs of one row left out. This gives Origin's anchors for the straight-baseline and the one-peak cases above and
+for the curve without a peak; on the curved baseline three anchors are 1 to 4 rows away, and at 201 and 801
+points a few rows away. Those anchors lie on flat baseline, so the baseline hardly changes. The Peak Analyzer's
+Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
+Find 8, or Sheaf's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
+Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
+to Spectrum, anchor editing, XPS and End Points Weighted are greyed (Asymmetric Least Squares and Use
+Existing Dataset: 11.6). User Defined in
+the peak goals uses the same anchors with straight lines. Command line: `sheaf analyze peaks FILE --baseline-goal
+create|subtract [--baseline second-derivative] [--baseline-points N]`.
+
+### 11.5a Piecewise peak fitting (T352, Sheaf's own)
+
+Origin's Piecewise Peak Fitting is a 2025b Pro app (not run). Sheaf: `PeakChainSpec::regions`, X
+intervals; the Peak Analyzer's Baseline Mode page has "Regions (X from:to, ...)" for the peak goals, the
+command line `analyze peaks ... --regions 2:8,10:15`. Each region is the first unbroken run of rows whose
+X lies inside it (as the X-range row choice), and runs the whole chain on its own: baseline (each region's
+own, so a step in the background is followed), search, integration (Area % of the region's corrected
+curve) and fit. The result table has one row per peak labelled "Peak k of B, region r", with the sheet's
+row numbers; each region writes its own baseline (and fit) column, "Baseline of B (region r)". A region
+with no rows or fewer than 3 is refused with its number; the note says how many regions ran.
+
+### 11.6 Use Existing Dataset and Asymmetric Least Squares Smoothing (T318)
+
+Origin 2016 (`re-workspace/scratch/baseline-als/`, the dialog driven as in 11.5): the Baseline Mode list
+of the peak goals has ten entries in the Integrate goal (Constant, User Defined, Use Existing Dataset,
+Local Baseline, XPS, None, Min&Max, End Points Weighted, Straight Line, Asymmetric Least Squares Smoothing
+(Pro)); ALS is marked Pro, and on this (non-Pro) installation picking it does not open its page, so its
+results were **not measured**. OriginLab's help (ALS Baseline and Algorithms pages) names its settings
+Asymmetric Factor [0-1], Threshold, Smoothing Factor and Number of Iterations, gives typical values
+(0.001 for positive peaks, smoothing 2 to 9, 10 iterations) but no defaults, and gives the method of Eilers
+and Boelens (2005).
+
+Sheaf (`sheaf_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
+`sum w_i (y_i - z_i)^2 + 10^s sum (z_i+1 - 2 z_i + z_i-1)^2` (a banded Cholesky solve). The first pass
+weighs every point 1; after each pass the points on the peak side (above the baseline when the factor is
+below 0.5, below it otherwise) whose distance is more than Threshold times the largest such distance get
+the small weight (the factor, or 1 - factor for negative peaks) and the others the large one; Number of
+Iterations passes in all, no other stopping rule. Points that are not numbers get weight 0; the X spacing
+is not used. Defaults (Sheaf's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
+Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.017 high with
+smoothing 5 and 0.008 with 6.
+
+Use Existing Dataset (Origin's help: "use an existing dataset as the XY coordinates of baseline anchor
+points"): a Y column of the project, against its X column, gives the anchors; the baseline goals join them
+with the Create Baseline page's Line, Spline or BSpline, the peak goals with straight lines (the line
+continues beyond the first and last point). In the window it is a mode of the peak goals and an anchor
+finding method of User Defined in the baseline goals, as in Origin. Command line: `--baseline als
+[--als-asymmetric F --als-threshold T --als-smoothing S --als-iterations N]`; a dataset is given there as
+`--anchors X1:Y1,...`.
+
+### 11.6a Anchor points picked on the graph (T351, Sheaf's own)
+
+Origin's User Defined baseline lets the user modify and add anchor points on the graph after they are found
+(Origin's help; not measured, it needs the GUI). Sheaf adds a fourth anchor-finding method on the Baseline Mode
+page, "Pick on the graph (Sheaf's own)": Pick on Graph turns on the Data Reader of a graph that plots the
+input (the first input column); a double-click on one of its data points (outside the window) or Enter adds that
+point as an anchor (a second point at the same X is left out); Remove Last, Clear and Stop Picking work on the
+list, and the reader goes off when the picking stops or the window closes. The anchors, sorted by X, are joined as
+the other anchors are (straight lines for the peak goals, the Create Baseline page's method for the baseline
+goals: `ChainBaseline::Anchors`). At least two anchors are needed.
+
+### 11.7 End Points Weighted, measured but not built (T328)
+
+Measured in Origin 2016 (2026-11-21, `re-workspace/scratch/baseline-als/run-epw.sh NAME STEP FORMULA
+PCT`: Create Baseline goal, Baseline Mode End Points Weighted, the End Points(%) box set, Finish; the
+baseline read back from `Baseline_Data X1/Y1`):
+
+- Pages: the mode has no settings of its own on the Baseline Mode page; the next page (`pa_epbase`)
+  has End Points(%) (default **12**), Number of Baseline Points (Same as Input Data, ticked) and the
+  Baseline output. OriginLab's help: End Points(%) is a fraction of the points; "the adjacent average
+  smoothing method is used to reduce the noise. The default window for smoothing is 6 percent of the
+  total selected points"; "a simple linear interpolation is used to generate the baseline".
+- Result shape: the baseline is the straight-line interpolation through a set of **data points**
+  (anchors) taken from the two end stretches, with the chord between the last left and first right
+  anchor across the middle, and the line through the two outermost anchors continued to the first and
+  last row. The written values are the data's own at the anchors (no smoothed values appear).
+- On a smooth curve (x = 0..20, y = 0.2 + 0.01 x + 0.002 x^2 with or without a Gaussian at 10) every row
+  of a stretch is an anchor. The anchor rows did not depend on the curve:
+
+  | rows | End Points(%) | left anchors | right anchors |
+  |---|---|---|---|
+  | 401 | 5 | 2 .. 20 | 381 .. 396 |
+  | 401 | 12 | 5 .. 44 | 355 .. 393 |
+  | 401 | 20 | 9 .. 74 | 325 .. 389 |
+  | 401 | 30 | 14 .. 112 | 287 .. 384 |
+  | 201 | 12 | 2 .. 24 | 177 .. 196 |
+
+  (rows from 0; the right stretch always stops two rows further from its end than the left one starts.)
+- With a fast wiggle added (+ 0.01 sin(37 x), 401 rows, 12 %) only some rows are anchors, in adjacent
+  pairs: 7-8, 24-25, 29-30, 41-42 and 367-368, 384-385, 389-390; the baseline between them is straight
+  and lies mostly above the data on the left. The rule choosing them (presumably from the 6 % adjacent
+  average) was not found: the pairs are not where the data crosses the smoothed curve, and not the rows
+  nearest to it.
+
+Sheaf does not offer End Points Weighted (greyed in the Peak Analyzer) until the anchor rule is known;
+Straight Line, User Defined and Asymmetric Least Squares cover the use.
+
+### 11.8 Integrate Peaks output and limits, measured (T333)
+
+Measured in Origin 2016 (2026-11-21, `re-workspace/scratch/baseline-als/`: `setup-int*.labtalk.txt`,
+`steps-int.txt`, `after-int*.txt`): x = 0..20, y = 0.2 + 0.01 x + exp(-(x-6)^2/0.5) + 0.6 exp(-(x-14)^2/0.8),
+Peak Analyzer goal Integrate Peaks with every default (Baseline Mode Constant at the minimum, auto find),
+Next to Find Peaks, Finish.
+
+- Output, all in the source book after its sheet: **Integration_Result1** (one row per peak; columns
+  Index, Area, AreaIntgP(%), Row Index (1-based row of the centre), Beginning X, Ending X, FWHM, a column
+  with an empty long name holding the centre X, Height; every comment "Integral Result of B"),
+  **Integrated_Curve_Data1** (an X and a Y column per peak, comments "Peak1 of B", "Peak2 of B": the rows
+  of each peak's integrated stretch) and **Plot_Data1** (X/Y pairs "Baseline of B" (two points, the
+  constant line), "Peak Centers of B" and "Base Markers of B" (the limits)).
+- Figures at 401 rows: peak 1 area 1.55686, AreaIntgP 37.03 %, row 121, limits 0.3 .. 7.8, FWHM 1.22938,
+  centre 6, height 1.06; peak 2 area 1.95099, 46.40 %, row 281, 7.8 .. 16.15, FWHM 1.75301, centre 14,
+  height 0.74. The AreaIntgP of the two add to 83.4 %: the share of the whole corrected curve, as Sheaf
+  already computes (`origin_peakchain` test).
+- Limits: the valley between the peaks (7.8, 7.8 and 7.825 at 201, 401 and 801 rows) and the right limit
+  of the last peak (16.2, 16.15, 16.15) are where the data have a local minimum walking out from the
+  peak; with a sloping background the corrected curve never returns to the baseline there. On the rising
+  ramp left of the first peak Origin stops at x = 1.1, 0.3 and 0.075 (rows 11, 6 and 3 at 201, 401 and
+  801 rows), where the corrected curve is about 1.1 h^2 (h the X step); that rule is not understood.
+- On the rippled data of the `origin_peakchain` test (0.05 + 0.01 x, peaks at 4, 9 and 10.2, ripple
+  0.004 sin(37 x) + 0.003 cos(91 x); `setup-rip.labtalk.txt`, T336) Origin finds four peaks (centres 4,
+  9.05, 9.75 (a ripple top on the valley's shoulder, area 0.0697) and 10.05) with limits 0.65 .. 5.55,
+  5.55 .. 9.7, 9.7 .. 9.8, 9.8 .. 11.85 (constant baseline 0.046037). So the left limit of the first peak
+  runs through the flat rippled stretch to 0.65 while the right limit of the last stops at a ripple
+  minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
+- Sheaf's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
+  centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Sheaf walks until the corrected
+  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951; one sheet PeakAnalysis1 with
+  Row, Center, Height, Area, Area %, FWHM, Left limit, Right limit and the baseline column beside the data.
+
 ## 12. Data manipulation tools and Median Filter (Sheaf's own rules, not measured, except 12.1 to 12.3)
 
 Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X and Curve
@@ -668,6 +938,12 @@ link mechanism):
   own value at that X (straight lines between data points) unless a Y is given. Equal X values, an X
   outside the data without a given Y, and a curve with fewer than two valid points are refused with
   nothing changed. The result is a new Y column behind each input named "<name> minus line".
+  On a graph (T348) the menu item does not open the window: as Origin's `subtract_line` is an
+  interactive tool on the graph, the Data Reader goes on and a "Subtract Straight Line" window
+  lists the picked points; a double-click on a data point of the active plot (outside the window)
+  or Enter picks it (as Multiple Peak Fit's Get Points), Remove Last takes one back, and with two
+  points Subtract writes the curve minus the line through the two picked data points (their X and
+  Y) and draws it on the graph as a line, one undo step. Cancel changes nothing.
 - Reduce to Evenly Spaced X: Origin's `reduce_ex`, measured (12.2).
 - Curve Translate X: adds a constant to X, or moves the point at X = `at` to X = `to` (shift
   `to - at`); the result is a new sheet with the shifted X and the unchanged Y. Curve Translate Y
@@ -722,8 +998,8 @@ Analysis > Data Manipulation > Reduce Duplicate X Data is Origin's X-Function `r
   `DupX1` (the X of each group of two or more points) and `DupXCount1` (its count), no comments.
 
 Sheaf (`Tool::ReduceDup`, undo step "Reduce duplicate X data", `calc::reduce_duplicates`) copies
-all of this, except that the columns go to a new sheet named "ReduceDup" (the analysis framework
-adds X and Y pairs only as a result sheet). The window offers the method, the tolerance and "Output
+all of this; since T321 the columns go to the end of the input sheet as in Origin, numbered on after the
+`ReduceDupX<n>` columns already there (before, they went to a new sheet named "ReduceDup"). The window offers the method, the tolerance and "Output
 the duplicate X values and their counts". Recalculate works as for the other tools of this section.
 
 ### 12.2 Reduce to Evenly Spaced X (measured in Origin)
@@ -1154,15 +1430,534 @@ Origin's printed numbers):
   cleaning (a constant Y column becomes one point), and for the B-spline with fewer than four
   points. Cubic Spline with two points is the line, with three it is the natural spline. A
   non-integer `npts` (5.7) is cut to 5.
-- Not measured: a constant-X (vertical) curve, which Sheaf merges to one point and refuses;
-  whether the tolerance compares with the previous point or the first of a run; and an X range
-  given with a row range.
+- A constant-X (vertical) curve fails in Origin too (measured 2026-11-21, T326); Sheaf merges it to one
+  point and refuses it. Not measured: whether the tolerance compares with the previous point or the
+  first of a run; and an X range given with a row range.
+- Output (measured 2026-11-21, T326, `re-workspace/scratch/t326`): `InterpolatedX1` (X) and
+  `InterpolatedY1` (Y, comment "Linear trace interp of B"; "Spline" and "B-Spline" for the other
+  methods) at the end of the input sheet; each run goes on with 2, 3, ...
 
-Sheaf: `sheaf_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: the X and Y of each input
-in a new sheet (`TraceInterp`), the Y labelled "linear trace interpolation of B". Command line:
+Sheaf: `sheaf_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: since T326 the X and Y of each
+input go to the end of the input sheet as in Origin (names and comments as above); "New sheet" in the
+window's Output still writes them to a sheet of their own. Command line:
 `sheaf analyze trace-interp FILE --y B [--method linear|spline|bspline] [--points N]`.
 
+## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
+
+Nothing in this section was measured in Origin: no Origin was available, and neither tool has a
+reference script in `tools/origin-ref/` yet. The facts below are from Origin's help pages and the File
+Exchange page of the FIR app, quoted as paraphrase [W:x-function/ref/dfilterpro,
+W:x-function/ref/dfilterapply, W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm,
+W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Sheaf's choice, labelled
+"Sheaf's choice, unmeasured". The numbers of the designs and the outputs are checked against
+`scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1), not
+against Origin.
+
+### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
+
+Origin facts (docs, not measured):
+
+- The X-Function is `dfilter` (Pro), brief "Create and apply an IIR filter"; the command line example
+  is `dfilter method:=cheby1 order:=5 sample:=1000 wn:=50 filtfilt:=1 coef:=[<input>]<new>;`. (The
+  name `iirfilter` of the T55 brief is not an Origin X-Function.) `dfilterapply` applies a designed
+  filter given as an SOS matrix or as numerator and denominator coefficients.
+- Variables and defaults: `iy` input signal; `type` response type `low`, `high`, `bandpass`, `bandstop`
+  (default low); `method` `butter`, `cheby1`, `cheby2`, `elliptic` (default Butterworth); `order`
+  10; `unit` `hz` or `normalize` (default Hz); `sample` Fs, `<auto>`; `wn` cutoff (low and high pass),
+  `wn1` and `wn2` (band pass and band stop), all `<auto>`; for the minimum order `wp`, `ws` (or `wp1`,
+  `wp2`, `ws1`, `ws2`); `rp` passband ripple 1 dB; `rs` stopband attenuation 80 dB; `filtfilt`
+  forward-backward filtering, off; outputs `sos`, `zpk`, `abcd` (state space), `coef` (numerator and
+  denominator) and the filtered signal `oy`. Normalized frequency is `f / (Fs / 2)`, so 1 is the Nyquist
+  frequency. Fs is "auto-detected from the associated X column if one exists".
+- The dialog: Response Type, Method (Butterworth, Chebyshev Type I, Chebyshev Type II, Elliptic; Bessel is
+  not offered), Filter Order with a Minimum checkbox (unchecked, an integer; the tutorial unchecks it to
+  set 4, which suggests Minimum is on by default), Frequency Specification (Unit, Sample Frequency,
+  Pass, Stop and Cutoff frequencies depending on response, method and unit), Magnitude Specification
+  (dB), Forward-Backward Filtering, Output Results (SOS matrix, zeros/poles/gain, state space,
+  transfer function coefficients, output signal), and preview panels (filter specification, magnitude
+  and phase response, impulse response, the filter applied to the data with cutoffs that can be dragged).
+  The tutorial's output is a new filtered column and an "SOS Matrix" worksheet.
+- The algorithm: a normalized analog low pass prototype (Butterworth, Chebyshev I or II, elliptic),
+  the frequency transform to the response type (low pass `s/w0`, high pass `w0/s`, band pass and band stop
+  with `w0 = sqrt(w1 w2)` and `B = w2 - w1`), then the bilinear transform. SOS is a gain times `L`
+  biquads (`L x 6`, three numerator and three denominator coefficients). Forward-backward filtering
+  "results in zero phase distortion".
+- Not documented: pre-warping, the order estimation formulas, how `rp` and `rs` enter each prototype,
+  initial conditions, padding and edge handling (one way or forward-backward), whether one-way
+  filtering is a direct form or an SOS cascade, how Fs is computed from the X column, unevenly spaced
+  X, missing values.
+
+Sheaf (`sheaf_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt`):
+
+- Methods, responses and options as above with Origin's defaults (Butterworth, low pass, order 10, ripple
+  1 dB, attenuation 80 dB, Hz, no forward-backward filtering). Bessel is not built, as Origin lists no
+  Bessel filter. The order is limited to 200.
+- Sheaf's choice, unmeasured: the frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
+  prototype, `lp2lp`/`lp2hp`/`lp2bp`/`lp2bs`, bilinear transform; zeros, poles and gain, numerator and
+  denominator, agree with scipy to 1e-11 for all four methods and responses).
+- Sheaf's choice, unmeasured: what the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
+  Butterworth: the frequency where the gain is down by 3 dB. Chebyshev I and elliptic: the passband edge,
+  where the gain is down by the passband ripple `rp` (the gain at the edge is `10^(-rp/20)`). Chebyshev II:
+  the stopband edge, where the gain is down by the stopband attenuation `rs` (so with `rs` 80 dB the gain at
+  Fc is already -80 dB, and the passband is narrower than a Butterworth filter with the same Fc). The dialog
+  says so under the frequencies; the column comment prints "Fc" whatever the method. Origin does not say.
+- Sheaf's choice, unmeasured: the passband gain follows scipy. Butterworth, Chebyshev II, and odd order
+  Chebyshev I and elliptic low pass filters have gain 1 at DC; an even order Chebyshev I or elliptic low
+  pass filter has gain `10^(-rp/20)` at DC (0.891 for `rp` = 1 dB), not 1. The passband gain of Chebyshev I and
+  elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain. Origin's
+  convention is not documented and not measured.
+- Sheaf's choice, unmeasured: designs of any order up to 200 keep a finite, non-zero gain: the gain is the
+  real part of a ratio of products of the zeros and poles, taken with a scaled running product so that it
+  does not overflow where the products pass 1e308 (order 100 band pass at 0.3 to 0.6 of Nyquist; checked
+  against scipy up to orders 190). A design whose gain would be 0, infinite or NaN is an error ("the filter
+  design gave values that are not finite"; a low pass at 0.95 of Nyquist of order 181 or more
+  is one, where scipy raises an OverflowError). The checks are in `high_order_iir_designs_match_scipy`.
+- Sheaf's choice, unmeasured: the minimum order and the natural frequencies follow scipy's `buttord`,
+  `cheb1ord`, `cheb2ord` and `ellipord` (order equal to scipy's on the test cases; the cutoffs of a band
+  stop filter agree to 1e-4 only, because scipy moves the pass edges with `fminbound` and Sheaf with a
+  golden section search). The passband ripple and stopband attenuation are the specification of the
+  minimum order; for a fixed order only Chebyshev I (`rp`), Chebyshev II (`rs`) and elliptic (both) use
+  them. Sheaf's default Minimum is off (the X-Function default is the fixed order 10).
+- Sheaf's choice, unmeasured: automatic frequencies are a quarter of the Nyquist frequency (low and
+  high pass cutoff, band pass and band stop Fc1) and three quarters (Fc2); for the minimum order low
+  pass `0.2`/`0.3`, high pass `0.3`/`0.2`, band pass `0.3`, `0.5` against `0.2`, `0.6` and band stop
+  `0.2`, `0.6` against `0.3`, `0.5` (pass/stop, fractions of the Nyquist frequency).
+- Sheaf's choice, unmeasured: Fs is `1 / (mean X step)` (the same step as the FFT filters, 1 without
+  an X column); unevenly spaced X is not checked. Frequencies at or above Nyquist, band edges out of
+  order, a stopband attenuation not above the ripple, and an order outside 1 to 200 are errors.
+- Sheaf's choice, unmeasured: one-way filtering is `sosfilt` with zero initial state (a signal that
+  starts away from zero shows the start-up transient of the filter); forward-backward filtering is
+  `sosfiltfilt` (odd extension of `3 * ntaps` points at both ends, the step response as initial
+  state), which needs more than `3 * ntaps` points (`ntaps = 2 * sections + 1`, an error otherwise).
+  The two agree with scipy's `sosfilt` and `sosfiltfilt` on the cases of the test (1e-9 of the range).
+- Sheaf's choice, unmeasured: the second-order sections are paired by the pole closest to the unit
+  circle last, each with the nearest zeros, the gain in the first section. This is not scipy's `zpk2sos`
+  pairing, so the sections are compared through their response and their output.
+- Not built: the state space output, the SOS / ZPK / coefficient worksheets, `dfilterapply`, `dfilterfcf`,
+  the preview panels. Calc has the zeros, poles, gain, coefficients and sections (`IirFilter`).
+- Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
+  an error.
+
+Sheaf: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
+columns, the Output node) named "<name> IIR filtered", the unit of the input, the comment "Butterworth
+low pass IIR filter of B (order 4, Fc 50 Hz, forward-backward)". The tool can follow its input
+(Recalculate Auto and Manual, `LinkTool::IirFilter`) and a project saved as `.opj` names such a result in
+the save warnings, as for Smooth. Window: Analysis > Signal Processing > IIR Filter... (X-Function name
+`dfilter`). Command line: `sheaf analyze iir-filter FILE --y B [--type low-pass|high-pass|band-pass|band-stop]
+[--method butterworth|chebyshev1|chebyshev2|elliptic] [--order N | --minimum] [--unit hz|normalized] [--fs HZ]
+[--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F --stop2 F] [--ripple DB] [--attenuation DB]
+[--forward-backward]` (alias `iir`; MCP `iir_filter`).
+
+### 17.2 FIR Filter (the FIR Filter app of Origin 2027, Analysis > Signal Processing)
+
+Origin facts (File Exchange page of "FIR_Filter.opx" v1.00, OriginPro, Origin 2027; docs, not measured; no
+page on docs.originlab.com was found):
+
+- "Create and apply an FIR (Finite Impulse Response) digital filter." Response Type: lowpass, highpass,
+  bandpass, bandstop. Method: Least Squares (linear phase) or Window (window-based; no Parks-McClellan).
+  Filter Order: an integer; for the Window method a Minimum checkbox computes it "using the Kaiser
+  window". Window (Window method): Bartlett, Bartlett-Hanning, Blackman, Blackman-Harris, Bohman,
+  Chebyshev, Flat Top, Gaussian, Hamming, Hanning, Kaiser, Nuttall, Parzen, Rectangle, Taylor,
+  Triangular, Tukey, or a window given as data. Scale Passband: normalizes the coefficients so that the
+  passband centre has magnitude 1 (0 dB). Frequency Specification: Hz or normalized (0, 1) with
+  `f / (Fs / 2)`, Fs detected from the X column (Auto) or given; pass, stop and cutoff frequencies by
+  response, method and unit. Magnitude Specification: passband and stopband weights (Least Squares);
+  dB or linear, passband ripple and stopband attenuation (Window with the minimum order).
+  Forward-Backward Filtering: filtering "in both forward and backward directions". Outputs: the
+  coefficients (transfer function) and the output signal; previews as for the IIR dialog.
+- Not documented: defaults (order, window, response, Fs, ripple, attenuation), the Kaiser beta and width
+  parameters, the Least Squares algorithm in detail (band edges, transition band), alignment or
+  delay compensation of the one-way output, edge handling, whether Hamming or Hanning is the default.
+  The option names mirror MATLAB's `firls`, `fir1` and `kaiserord`; nothing documents the formulas.
+
+Sheaf (`sheaf_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`, `window`):
+
+- Sheaf's choice, unmeasured: the filter has `order + 1` coefficients (as `fir1`); high pass and band stop
+  need an even order (an error otherwise); the order is limited to 1000.
+- Sheaf's choice, unmeasured: the Window method is `scipy.signal.firwin` (ideal response times the
+  symmetric window); the Least Squares method is `scipy.signal.firls` with a constant desired gain in
+  each band (1 in the passbands, 0 in the stopbands), the pass weight in the passbands and the stop weight
+  in the stopbands, the transition bands left out, generalized to an even number of coefficients
+  (which scipy does not offer; the checks against the weighted least squares optimum, solved in numpy by
+  quadrature, are `even_tap_least_squares_matches_the_weighted_optimum`). Window values, `firwin` and `firls`
+  agree with scipy to 1e-10 (`firls` 1e-8), also for non-default window parameters and for the band and
+  weight mapping of every response type (`least_squares_designs_of_every_response_match_scipy_firls`) and
+  the minimum-order assembly with Kaiser (`minimum_order_window_designs_match_scipy`, dB and linear).
+- A window whose parameter overflows (Kaiser beta of a few hundred, Chebyshev attenuation of thousands of dB,
+  a Tukey fraction that is not a number) is an error ("the filter design gave values that are not finite")
+  with Scale Passband on or off; before, the unscaled design wrote an empty column.
+- Sheaf's choice, unmeasured: the minimum order is `kaiserord` with the ripple `A = -20 log10(min(dp, ds))`
+  of the smaller of the passband deviation `dp = (10^(rp/20) - 1) / (10^(rp/20) + 1)` and the stopband
+  deviation `ds = 10^(-rs/20)` (the linear unit takes both as deviations), the transition width the
+  smaller gap between a pass and a stop frequency, the cutoffs half way between them; below 8 dB the
+  formula is refused. The window of that design is the selected one, with Kaiser's beta from the
+  attenuation when Kaiser is selected.
+- Sheaf's choice, unmeasured: window parameters default as MATLAB's (Chebyshev 100 dB, Gaussian alpha 2.5,
+  Tukey 0.5, Taylor 30 dB with 4 bands), Kaiser beta 5; the default method is Window with Hamming and order
+  20, Scale Passband on (low pass and band stop at 0 Hz, high pass at Nyquist, band pass at the centre),
+  ripple 1 dB, attenuation 60 dB, Fs from the X column as for the IIR filter, automatic cutoffs a quarter
+  (three quarters) of the Nyquist frequency, automatic pass and stop frequencies as for the IIR minimum order.
+- Sheaf's choice, unmeasured: one-way output is aligned with the input (the delay of `order / 2` points,
+  rounded down, removed; the ends extended by an odd reflection of `order` points; an error if the signal
+  has `order` points or fewer); forward-backward output is `scipy.signal.filtfilt` of the coefficients (odd
+  extension of `3 * (order + 1)` points, so more points than that). Both agree with numpy and scipy to 1e-10.
+- Not built: a window given as data, the coefficient output, the previews. Missing values as for the IIR filter.
+
+Sheaf: `Tool::FirFilter(FirSpec)`, a new column beside each input named "<name> FIR filtered" with the
+comment "Hamming window low pass FIR filter of B (order 100, Fc 50 Hz)" (Least Squares: "least squares ...
+(order 80, pass 50 Hz, stop 100 Hz)"); Recalculate and `.opj` warnings as the IIR filter. Window:
+Analysis > Signal Processing > FIR Filter..., placed under IIR Filter (Sheaf's choice: Origin ships the
+filter as an app, so its menu place is not known). Command line: `sheaf analyze fir-filter FILE --y B
+[--type ...] [--method least-squares|window] [--order N | --minimum] [--window NAME] [--window-param P]
+[--no-scale] [--unit hz|normalized] [--fs HZ] [--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F
+--stop2 F] [--pass-weight W] [--stop-weight W] [--magnitude-unit db|linear] [--ripple R] [--attenuation A]
+[--forward-backward]` (alias `fir`; MCP `fir_filter`).
+
+## 18. XYZ Surface Area (`xyzarea`; T91)
+
+Analysis > Mathematics > XYZ Surface Area... gives the area of the surface through scattered (X, Y, Z) points. Measured in Origin 2016 on 2026-11-16 (`tools/origin-ref/t91/xyzarea.lines.txt`, cases in `xyzarea-cases.json`, raw output in `re-workspace/scratch/t91/xyzarea.out.txt`); `xyzarea` runs from a script.
+
+- The X-Function: `xyzarea iz:=(1,2,3) area:=aa` (input XYZ range of three columns; output `area`, a number). It writes **no sheet and no report**: only the number, returned in the variable (the Messages Log was not read). The window was not opened.
+- **Method (checked with scipy, not Origin's code): the Delaunay triangulation of the points projected on the XY plane, the surface area is the sum of the areas of the 3D triangles** `0.5 |(p2 - p1) x (p3 - p1)|`. Origin equals `scipy.spatial.Delaunay` + that sum to 1e-15 relative in every case that has a unique triangulation:
+
+  | Case (z) | Points | Origin | Delaunay sum |
+  |---|---|---|---|
+  | plane `2x + 3y`, 5 by 5 grid on 0 to 1 | 25 | 3.7416573867739404 (exact sqrt(14)) | same |
+  | paraboloid `x^2 + y^2`, 6 by 6 grid | 36 | 1.8561937972253828 | 1.8561937972253826 |
+  | the same, 11 by 11 grid | 121 | 1.8602226321628541 | 1.8602226321628539 |
+  | one triangle (0,0,0), (1,0,0), (0,1,2) | 3 | 1.1180339887498949 | sqrt(5)/2 |
+  | flat unit square | 4 | 1 | 1 |
+  | `sin(3x) y + x` on 25 random points of the unit square (seed 7) | 25 | 1.1947142916930125 | 1.1947142916930125 |
+
+  (The grid cases are cocircular: both diagonals of every cell give the same area for these symmetric surfaces, so they do not show which diagonal Origin takes.)
+- **Duplicate (x, y) points are merged by averaging their Z**: the points (0,0,0), (1,0,1), (0,1,2), (1,1,3) and (1,1,5) gave 3.09557356477856, which is the area of the square surface with z(1,1) = 4 (1.2247449 + 1.8708287); a triangulation that kept z = 3 gives 2.4494897 (what scipy returns) and z = 5 gives 3.774 or 3.992.
+- Too few or degenerate points (two points; four collinear points in XY): no result, the output variable is left unset (the `area` argument keeps its previous value) and the call returns false; the message was not read.
+- Not measured: the window (title, controls: the input range selector, the Output field), whether the result also goes to the Results Log or a sheet when run from the menu, the number of decimals shown, the diagonal choice on cocircular points, tolerance for nearly duplicate points, missing values in the input, the maximum point count, and a Z column not designated Z.
+
+**Built (T91).** `sheaf_calc::xyzarea` (Delaunay by Bowyer-Watson, checked against the convex hull area; `tests/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `sheaf analyze xyz-area`.
+
+**Sheaf's choice** until the window is measured: Analysis > Mathematics > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`sheaf-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `sheaf analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
+
+## 19. Wavelets (`dwt`, `idwt`, `wtdenoise`, `wtsmooth`, `cwt`; T96)
+
+Analysis > Signal Processing > Wavelet holds five items, each one an X-Function of OriginPro 2016 (names from the
+X-Function files in `Program Files/OriginLab/Origin2016/X-Functions/Signal Processing/Wavelet`, the labels from
+their descriptions): **Decompose...** = `dwt` (one level of the 1D discrete wavelet transform), **Reconstruction...** =
+`idwt`, **Denoise...** = `wtdenoise`, **Smooth...** = `wtsmooth`, **Continuous Wavelet...** = `cwt`. The folder also has
+`mdwt` (Multi-Scale DWT, several levels into a report sheet), `dwt2`, `idwt2` (2D) and `cw_evaluate`; none of these is
+in the menu list of the inventory, so T96 does not build them. All five scripted fine (`run-labtalk-safe.ps1`, each
+called with named arguments); the windows were opened with `origin-dialog.ps1 -Command "<name> -d;"`. Measured on
+2026-11-16 in Origin 2016; generators and a fixture file (`t96-origin.json`, inputs and Origin outputs) are in
+`tools/origin-ref/t96/`, raw output in `re-workspace/scratch/t96/` (local only). PyWavelets 1.8 was used only to
+identify filters ("pywt-checked"), never as the source of a number.
+
+### 19.1 Wavelets and extension modes (all five items)
+
+- **21 wavelets, in this order** (the combo box and the integer `type` 0 to 20): Haar, DB2 to DB10, Bior1.1, Bior1.3,
+  Bior1.5, Bior2.2, Bior2.4, Bior2.6, Bior2.8, Bior3.1, Bior3.3, Bior3.5, Bior3.7. No Symlets, Coiflets or other
+  families. Default Haar. In the other four items the option strings are `haar, db2..db10, b11, b13, b15, b22, b24,
+  b26, b28, b31, b33, b35, b37` (`type:=db2` and `type:=b13` work as well as the number).
+- **The filters are the usual ones**, with PyWavelets' names `haar`, `db2`..`db10`, `bior1.1`..`bior3.7` (Origin's DBn has
+  2n taps, so DB2 has 4; filter lengths L: Haar 2, DBn 2n, Bior1.1 2, 1.3 6, 1.5 10, 2.2 6, 2.4 10, 2.6 14, 2.8 18, 3.1 4,
+  3.3 8, 3.5 12, 3.7 16). All 21 decompositions below equal `dec_lo`/`dec_hi` of the wavelet to 1e-15.
+- **Extension mode** ("Extension Mode", in Reconstruction "Boundary"): `Periodic` (default) or `Zero-padded`.
+
+### 19.2 Decompose (`dwt`)
+
+`dwt ix:=<Y column> type:=<0..20> ext:=<0 periodic, 1 zero-padded> ca:=<new> cd:=<new>`. The X column of the book is
+ignored. One level only. Two new columns are appended at the right end of the sheet: the approximation (long name `DWT_CA1`,
+comment `Approx Coeff of DB2 dwt on B`) and the detail (`DWT_CD1`, `Detail Coeff of DB2 dwt on B`); a second call counts up
+(`DWT_CA2`, ...). The comment names the wavelet in the combo's spelling and the input column's short name.
+
+- With `x[m]` the signal and `lo`, `hi` the decomposition filters (pywt `dec_lo`, `dec_hi`, taps `0..L-1`):
+  **`ca[k] = sum_j lo[j] x[2k+1-j]`, `cd[k] = sum_j hi[j] x[2k+1-j]`.**
+- **Periodic**: indices modulo `n`, `k = 0..n/2-1`, so `n/2` coefficients each. An odd `n` is refused (the call returns
+  false, nothing is written; `n = 21` refused, `n = 16` works).
+- **Zero-padded**: `x = 0` outside `0..n-1`, `k = 0..floor((n+L-1)/2)-1`, so `floor((n+L-1)/2)` coefficients each (n = 16:
+  Haar 8, DB2 9, DB3 10, DB4 11, ..., DB10 17; n = 21 works: Bior1.3 gives 13). This is `pywt.dwt(x, w, mode='zero')`
+  exactly (all 21 wavelets, 1e-15).
+- Periodic is **not** pywt's `periodization` (that is a circular shift of it); the formula above matches all 21 wavelets to
+  1e-15 (`tools/origin-ref/t96/a3.py`).
+
+### 19.3 Reconstruction (`idwt`)
+
+`idwt ca:=<column> cd:=<column> type:=<n> ext:=<n> ox:=<new>`. Output: one new column (long name `IDWT_Result1`, comment
+`DB2 idwt of C, D`). With `rl`, `rh` the reconstruction filters (pywt `rec_lo`, `rec_hi`), `N = len(ca)` and
+`m = 2k + j - (L-2)`: **`y[m] += ca[k] rl[j] + cd[k] rh[j]`** for `k = 0..N-1`, `j = 0..L-1`.
+
+- **Periodic**: `m` wraps modulo `2N`; output length `2N`. **Zero-padded**: terms with `m` outside `0..2N-L+1` are dropped; output
+  length `2N - L + 2` (`N = 9`, DB2: 16 values, the length `dwt` took in). Checked against Origin for DB2 on unit coefficients
+  (`ca` or `cd` one at a time, every position, both modes, 1e-16, `idwt1.out`); other wavelets are not checked on their own,
+  only through decompose-then-reconstruct in the model.
+- Unequal lengths (DB2): the output length follows `ca`; a shorter `cd` counts as zeros (periodic, 5 and 3 values give 10), a
+  longer `cd` is cut to `ca` (zero-padded, 5 and 6 values give 8, the same as 5 and 5).
+- Coefficients not made by `dwt` are accepted (random `ca` and `cd` of 5 values worked).
+
+### 19.4 Denoise (`wtdenoise`)
+
+`wtdenoise iy:=(Xcol,Ycol) type:=<name> ext:=periodic|pad0 thrt:=custom|sqtwolog level:=<1..7> thrd:=<percent>`. Defaults Haar,
+periodic, custom, level 1, 50. Output: two new columns, `Denoised X1` (a copy of the input X) and `Denoised Y1` (comment
+`1 level(s) 50% threshold DB2 denoise of B`), counting up on the next call. The result has the input's length.
+
+- **Levels allowed** (a larger value returns false and writes nothing): periodic `floor(log2 n) - 1` (n = 16: 3, 17: 3, 32: 4,
+  64: 5, 100: 5, 128: 6), zero-padded `floor(log2 n)` (16: 4, 17: 4, 32: 5, 64: 6, 100: 6, 128: 7), the same for Haar, DB2 and
+  DB4. **Haar with zero-padded is refused at every level when `n` is a power of two** (16, 32, 64, 128) and works for n = 17
+  and 100; not explained.
+- **`custom` is hard thresholding of the detail coefficients of levels 1 to `level` with one common threshold
+  `T = thrd/100 * max |d|`, the maximum taken over all those levels; coefficients with `|d| >= T` stay unchanged, the others
+  become 0; the approximation is never touched.** Equal to 1e-15 to the model (decompose `level` times as in 19.2, threshold, rebuild as in 19.3) in the cases of the fixture
+(128 noisy points, levels 1 to 4, `thrd` 0, 25, 50, 100, five wavelets, periodic); `thrd = 0` returns the input. At exactly 100%
+only the maximum coefficient stays (`>=`): three of the four levels kept it, level 3 did not (rounding of `100/100 * max`); Sheaf
+keeps `>=` and accepts that difference.
+- **`sqtwolog` ignores `thrd`.** It is the same hard rule on levels 1 to `level` with one common threshold `T` that does **not**
+  scale with the data (the same signal times 0.1, 1 and 10 gives the same `T`) and depends only on `n`. Measured by
+  dropped-below and kept-above brackets on designed signals (db2, periodic, level 1; `sqtwolog_threshold_brackets` in the
+  fixture): n = 128: 1.861 to 1.908; 256: 2.0526 to 2.0600; 512: 2.1847 to 2.1959; 1024: 2.3269 to 2.3302; 2048: 2.4377 to
+  2.4593; the brackets for n = 24, 32, 48, 64, 96 are wider (1.6 to 2.2) and all contain 1.88. For n >= 256, `T = 0.6592 sqrt(2 ln(n/2))` fits all four brackets (the factor must lie in 0.6590 to 0.6594); for n <= 128
+  `T` is about 1.88 and flat. **The rule behind `T` is not found** (it is not the universal threshold `sigma sqrt(2 ln n)`: no
+  `sigma` from the data enters). Sheaf's choice until it is found: the brackets as a table for the lengths measured, the fit
+  above beyond 2048, and a note in the dialog's description line.
+- **Zero-padded denoise** (db4, level 2, `custom` 50, 128 points) equals the model built on the zero-padded `dwt` of 19.2 with each level's reconstruction cut back to the length it came from (67 samples at level 1: the 68 that `idwt` gives lose the last one), to 4e-16.
+- **Boundary samples.** The first and last `L - 2` samples of the output differ from the model in some cases: six designed
+  signals (db2, periodic, level 1, `thrd` 50: one coefficient `d[0] = 10` kept; `d[0] = 3` dropped next to a kept 10; with
+  approximation `a[0] = 5`) differ at samples 0, 1, 14, 15 of 16 by up to 0.9 (`denoise_boundary` in the fixture), while the same
+  signals with `thrd` 1 (everything kept) come back exactly. The 24 noisy-signal cases do not show it. Not resolved; the model is
+  right for samples `L-2 .. n-L+1`, the fixture decides the rest.
+
+### 19.5 Smooth (`wtsmooth`)
+
+`wtsmooth iy:=(Xcol,Ycol) type:=<name> ext:=periodic|pad0 cutoff:=<percent>`; defaults Haar, periodic, 20. Output: `WT Smoothed X1`
+(the input X) and `WT Smooth Y1`, comment `20% cutoff DB2 smooth of B`. There is no level input: **the signal is decomposed to the
+deepest allowed level** (19.4; n = 128 periodic: 6 levels, 126 detail coefficients). The detail coefficients are laid out as
+`[cD_J, ..., cD_2, cD_1]` (coarsest first) and **the last `K` of them are set to 0, `K = floor(cutoff/100 * N)`**, `N` the number
+of detail coefficients: the finest level goes first and, inside a level, the last coefficients go first (n = 128, cutoff 20:
+`K = 25`, the last 25 of level 1; cutoff 50: `K = 63`, all of level 1 but its first; cutoff 70: all of level 1 and the last 24 of
+level 2; cutoff 90: levels 1 to 3 and the last of level 4). The approximation stays; the signal is rebuilt (19.3). Cutoff 100 leaves
+the approximation only. It is a position rule, not a size rule: large coefficients at the end go and small ones at the start stay
+(db2, periodic, n = 128, noisy signal, cutoff 0, 5, 10, 20, 30, 50, 70, 90, 100, equal to 1e-15, except as listed next).
+
+- n = 128 with cutoff 0 and 1 gave `K = 2`, not 0 or 1 (Haar, DB2, DB4, Bior1.3); n = 64 and n = 100 with cutoff 0 return the input.
+- Zero-padded DB2, n = 128, cutoff 0: `K = 3` (found from the fixture by trying `K`; the periodic corner is 2). Sheaf reproduces both for n = 128 and cutoff 0 and 1.
+- Zero-padded: depth `floor(log2 n)`, `N` the sum of the coefficient counts (n = 128, DB2: depth 7, N = 140; cutoff 50 gave
+  `K = 70`, cutoff 100 gave 140), but n = 100 zero-padded at 50 zeroed exactly the 51 finest coefficients, not
+  `floor(0.5 * 112)`, and periodic n = 100 (odd length 25 at level 2) has no exact fit yet. Open.
+
+### 19.6 Continuous Wavelet (`cwt`)
+
+`cwt ix1:=<signal column> ix2:=<scale column> type:=<0 Morlet, 1 DGauss, 2 MexHat> param:=<wave number> upf:=<0|1> pf:=<new>
+rcoef:=<range> mcoef:=<matrix> plot:=<0|1>`. Defaults: Morlet, wave number 5 (the combo offers 5, 6, 7, 8, 9, 10, 15, 20 and is
+editable; 3 was refused, 5 and 8 work), `upf` 0, `plot` 1. Output `rcoef` defaults to a **new sheet `CWTResults1` in the input's
+book: one row per signal sample, one column per scale in the order of the scale column, real numbers, no X column**; the first column
+is named `Coefficient`, the next ones `A`, `B`, ... (long names empty), the comment of every column is `cwt of A, B` (the signal's
+and the scale column's names). A script call made no graph and no matrix (`plot:=1` and `mcoef:=<new>` did nothing), and
+`pf:=<new>` with `upf:=1` wrote no column; with `upf:=1` the coefficients are the same.
+
+**What the numbers are** (formula found and verified against 43 Origin runs (fixture keys `cwt` and `cwt_more` of `t96-origin.json`, test
+`crates/calc/tests/origin_cwt.rs`, agreement 1e-14). The runs: unit impulses at several rows and amplitudes, a generic signal of 65 and 64
+samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DGauss orders 1 to 8, MexHat, scales 1 to 12.3.
+
+- Origin's coefficients are computed the way the classic discrete CWT on a sampled, integrated wavelet is: the mother wavelet `psi`
+  is sampled at `N = 1024` points `x_i = -R + i step`, `step = 2R / (N - 1)`, with `R = 8` for Morlet and MexHat and `R = 5` for DGauss,
+  and `ip[i] = step * sum_{k <= i} psi(x_k)` (running sum times the step).
+- A scale `a` is **cut to its integer part** (scale 1.5 gives exactly the column of scale 1, with `sqrt(1)`; 2.9 gives 2, 12.3 gives 12).
+  Any scale below 1 refuses the whole run (0.5, 0.9 and 0.99999 each did; the output sheet is not made).
+- The filter has `floor(2R a) + 1` taps `f[i] = ip[floor(i / (a step))]`, `i = 0 .. 2R a`, applied reversed. The coefficients are
+  `-sqrt(a)` times the first difference of `conv(signal, f)`, keeping the middle `n` values (the first `floor((taps - 2) / 2)` of the
+  difference skipped). The first difference of an integrated wavelet is why every impulse response is centred half a sample after the
+  impulse (the earlier measurement). Shift invariance, linearity, zero padding at the ends and signals shorter than the filter all follow.
+- Morlet: `psi = exp(-x^2/2) cos(w x)` with `w` the wave number cut to an integer. Origin allows 5 to 20 (1 to 4 and 21, 25, 50, 100 refused;
+  non-integer values such as 5.5, 6.5, 19.9 are accepted and give the column of 5, 6, 19).
+- MexHat: `psi = 2 / (sqrt(3) pi^(1/4)) (1 - x^2) exp(-x^2/2)`; the parameter is not used.
+- DGauss of order `m` (the `param`, cut to an integer, 1 to 8; 0 and 9 to 12 refused, 8.5 gives 8, 1.5 gives 1):
+  `psi = sigma_m H_m(x) exp(-x^2) / sqrt(sqrt(pi/2) (2m-1)!!)`, `H_m` the physicists' Hermite polynomial, `sigma_m = -1` for `m` = 1, 2 (mod 4)
+  and `+1` for `m` = 3, 0 (mod 4), i.e. the `m`-th derivative of `exp(-x^2)` scaled to unit L2 norm with a sign that follows that pattern
+  (all eight orders checked).
+- `upf:=1` gives exactly the same coefficients (CM against CMP, difference 0); it only adds the pseudo-frequency output, which a script
+  call does not write, so it is not measured. The earlier note that the coefficients differ was wrong.
+- Columns come in the order of the scale column; the sheet has `n` rows and one column per scale, no X column.
+
+Sheaf: `sheaf_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `sheaf analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
+Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
+plot and the pseudo-frequency are not made, and the scale column must be a Y column of the project.
+
+### 19.7 The windows
+
+Titles `Decompose: dwt`, `Reconstruction: idwt`, `Denoise: wtdenoise`, `Smooth: wtsmooth`, `Continuous Wavelet: cwt`: plain
+X-Function windows (a Dialog Theme row on Denoise and Smooth, a one-line Description, the fields, OK and Cancel, a status line
+under the fields: `Please select a data range for input.` on Decompose and Reconstruction, `Please select an XYRange of input
+data` on Denoise and Smooth, `You must have numeric data to run this analysis` on Continuous Wavelet). Fields, in order:
+
+| Window | Fields (default) |
+|---|---|
+| Decompose | Recalculate (Manual); Input (range); Wavelet Type && Order (Haar, 21 entries); Extension Mode (Periodic, Zero-padded); Approx Coefficient (`<new>`); Detail Coefficient (`<new>`) |
+| Reconstruction | Recalculate; Approximation Coefficients; Detail Coefficients; Wavelet Type (Haar); Boundary (Periodic, Zero-padded); Output (`<new>`) |
+| Denoise | Recalculate; Input; Wavelet Type (Haar); Extension Mode (Periodic); Output (`(<new>,<new>)`); Threshold Type (custom, sqtwolog); Thresholding Level (1 to 7, 1); Threshold of every Level (%) (50, slider 0 to 100); a preview pane on the right with Auto Preview and Preview buttons |
+| Smooth | Recalculate; Input; Wavelet Type; Extension Mode; Output (`(<new>,<new>)`); Cutoff (%) (20, slider 0 to 100); the same preview pane |
+| Continuous Wavelet | Recalculate; Discrete Signal; Scale; Wavelet Type (Morlet, DGauss, MexHat); Wave Number (5, editable list); Use Pseudo-Frequency (unchecked); Coefficient (checked, `[<input>]<new>!1`); Coefficient Matrix (unchecked) |
+
+The Decompose label reads `Wavelet Type && Order` (two ampersands, as in the file). The menu itself was not opened; the item order
+is the inventory's (greyed-items.md).
+
+### 19.8 Not measured
+
+The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
+lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
+image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
+OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
+rules of 19.4 (boundary samples, `sqtwolog` threshold) and 19.5 (non-power-of-two lengths, `K` at cutoff 0 and 1).
+
+## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
+
+Origin 2016 has Analysis > Signal Processing > Deconvolution... and STFT.... Neither could be run
+(Origin's COM class was unregistered), so this follows Origin's documented definitions. The numbers
+below are Sheaf's choices, checked against numpy, not against Origin.
+
+### 20.1 Deconvolution
+
+- **Inputs:** the signal columns and one Response column (any numeric Y column of the project, the
+  signal itself included), as Convolution (section 13). Trailing missing values are dropped; a missing
+  value inside is refused.
+- **Method** (`sheaf_calc::deconvolve`; measured in T292, 2026-11-21): the signal's spectrum divided by
+  the response's.
+  - **Linear** (the default, Origin's `circular:=linear`): signal and response padded with zeros to
+    `2N - 1` points; the first `N - m + 1` values are kept. Deconvolving a linear convolution
+    `[1, 3, 5, 3, 0, 0]` by `[1, 1]` gives `[1, 2, 3, 0, 0]`; a signal that is no exact convolution gives
+    Origin's numbers too (`[2, 5, ..., 17]` by `[1, 1]`: `6.5, -1.5, 9.5, 1.5, 12.5`).
+  - **Circular** (`--circular`, the window's Type): the FFT over the signal's `N` points, `N` values; it
+    undoes a circular convolution exactly (Origin's numbers to 1e-12).
+- **Options:**
+  - Normalize (on by default in the window, as Origin's `norm:=1`; `--normalize` in the CLI) divides the
+    response by its Euclidean norm first, as Convolution's `norm`: the result is scaled by that norm.
+  - Sampling interval: Auto is the X step of the input, as Convolution.
+- **Refused:** a response longer than the signal, and a response whose spectrum has a zero (a value
+  at most 1e-12 of its largest), because nothing can be divided by it. A constant response as long
+  as the signal has zeros at every frequency but 0, so it is refused. (Origin writes missing values
+  there instead.)
+- **Output:** a new sheet "Deconvolution" with X (0, interval, 2 interval, ...) and Y for each input. As
+  Origin 2016, the Y column has no Long Name and the Comments "deconvolution of B, C".
+- **Command line:** `sheaf analyze deconvolution <file> --y <col> --response <col> [--normalize]
+  [--circular] [--interval d]`. MCP reaches it through the analyze bridge.
+
+### 20.2 STFT
+
+- **Method:** segments of Window Length points start every Window Length - Overlap points while
+  they fit in the signal; a remainder at the end is left out (`sheaf_calc::stft`).
+  - Each segment is multiplied by the window. The windows are FFT's (section 15), symmetric over the
+    segment's points.
+  - The segment is padded with zeros to FFT Length and transformed.
+- **Output values:**
+  - Amplitude (the default) is one-sided, `2|X| / sum(w)`, and `|X| / sum(w)` at 0 and at the
+    Nyquist frequency. A sine of amplitude A filling a segment shows a peak of about A.
+  - dB is `20 log10(amplitude)`, missing where the amplitude is 0.
+- **Defaults (Origin 2016's, T292):** Hanning window, Window Length 256, FFT Length 256, Overlap 128,
+  dB, and the sampling interval from the input's X (Auto).
+- **Measured in Origin 2016 (T292).** `stft` on 1024 samples of a unit sine of period 16 gave a 129 x 7
+  matrix (frequencies 0..0.5 by segment centres 127.5..895.5) whose amplitudes are exactly Sheaf's
+  (peak 0.99999653, the DC bin 3.0042e-6 and the Nyquist bin 1.1841e-7 not doubled: the symmetric
+  Hanning with `sum(w)` = 127.5), and dB = 20 log10 of them. `correct:=none` gives `2|X| / N` instead
+  (not offered). Origin pads a short window with zeros on both sides (the amplitudes are the same).
+- **Refused:** a window under 2 points, an overlap not less than the window, an FFT length under the
+  window, a signal shorter than the window, and more than 2000 segments.
+- **Output:** Origin writes a matrix (rows the frequencies, columns the segments) and an image plot;
+  Sheaf still writes a new sheet "STFT" (a frequency column and a column per segment), with the same
+  numbers.
+  - The X column is "Frequency", 0 to the Nyquist frequency in `fft_len / 2 + 1` rows.
+  - Then there is one Y column per segment. Its long name is "<input> at <X name> = t", where t is
+    the segment's centre: its first X value plus `(start + (window_len - 1) / 2)` samples, times the
+    interval. Its comment is "STFT amplitude of <short>" (or "STFT dB of ...").
+- **Command line:** `sheaf analyze stft <file> --y <col> [--window hanning] [--window-len 64]
+  [--fft-len 64] [--overlap 32] [--output amplitude|db] [--interval d]`.
+
+### 20.3 Not measured
+
+Not checked: Origin's dialog controls and defaults for both tools, its deconvolution length and
+wrap-around rules, its STFT window list, scaling, time axis and matrix layout, and missing values.
+Measure with `tools/origin-ref/` once Origin's COM class is registered again.
+
+## 21. CV Charge (T296, Sheaf's own; the owner's cyclic voltammetry work)
+
+Origin 2016 has no cyclic voltammetry tool: the charge of a CV peak is an `integ1` over chosen rows,
+divided by the scan rate by hand. Sheaf's Analysis > Mathematics > CV Charge... (CLI `sheaf analyze
+cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`sheaf_calc::cv_charge`,
+`Tool::CvCharge`):
+
+- **Input:** X the potential, Y the current, over the chosen rows (choose the rows of a peak for a peak
+  charge). Missing points are skipped.
+- **Sweeps:** the curve is cut at every turn of the potential: a run where the potential rises is an
+  anodic sweep, a falling one cathodic. The turning point belongs to both sweeps; steps where the
+  potential does not change stay in the sweep.
+- **Charge:** `Q = integral of I dt = sum of (I_k + I_k+1) / 2 |E_k+1 - E_k| / v` per sweep, with `v` the
+  scan rate (Scan rate, potential units per second; 0.1 by default). An anodic (oxidation) current
+  gives a positive charge in either sweep, a cathodic one a negative charge. The unit is the current's
+  times seconds (A gives C, mA mC, uA uC).
+- **Baseline:** "Subtract the line through each sweep's ends" removes the straight line through the
+  sweep's first and last point (current against potential) before summing: with the rows of a peak
+  chosen, the peak's charge above a sloping background.
+- **Output:** a results sheet `CVCharge<n>`: one row per sweep (label "<input>, sweep k (anodic)" or
+  "(cathodic)") with First row, Last row, E start, E end and Charge, then the total of all anodic and of
+  all cathodic sweeps; a note gives the scan rate. One undo step ("CV charge").
+- **Feet picked on the graph (T349):** with a graph active the menu item does not open the window: the Data
+  Reader goes on and a "CV Charge" window lists the picked feet; a double-click on a data point of the active
+  plot (outside the window) or Enter picks a foot (as Multiple Peak Fit's Get Points), Remove Last takes one
+  back, the scan rate is set there, and Calculate runs CV Charge over the rows from one foot to the other with
+  the end-point baseline, so the straight line through the two feet is the peak's sloped baseline (feet on
+  either side of a turn give each sweep its own line through its ends). The results sheet is the same; one
+  undo step ("CV charge"). From a workbook the typed window stays.
+
+## 22. Fourier Self-Deconvolution (T341, Sheaf's own)
+
+Origin added FSD for peak detection in 2018b; Origin 2016 has none and OriginLab's pages do not
+describe Origin's settings, so this follows the method of Kauppinen, Moffatt, Mantsch and Cameron
+(Appl. Spectrosc. 35, 271, 1981). Analysis > Peaks and Baseline > Fourier Self-Deconvolution... (CLI
+`sheaf analyze fsd FILE --fwhm W [--k K] [--apodization boxcar|triangle|triangle-squared]`;
+`sheaf_calc::fourier_self_deconvolution`, `Tool::Fsd(FsdOptions)`):
+
+- **Input:** evenly spaced X (otherwise refused: use Reduce to Evenly Spaced X or Interpolate first),
+  at least 8 points, no missing values.
+- **Method:** the straight line through the first and last point is removed; the rest is zero-padded to
+  a power of two at least twice its length and Fourier transformed; each point at interferogram time
+  `t` is multiplied by `exp(2 pi g |t|)` (undoing a Lorentzian band of half width `g` = FWHM/2) and by
+  the apodization `A(|t|/L)`; the inverse transform plus the removed line is the result. `L = c K /
+  FWHM`, with `c` the apodization's own line width times its length (found numerically: about 1.21
+  boxcar, 1.77 triangle, 2.2 triangle squared), so a Lorentzian band of the given FWHM comes out about
+  `FWHM / K` wide with its area kept (the zero-frequency point is unchanged).
+- **Settings:** Band width (FWHM, X units; 1 by default), Enhancement factor K (2; above 1, at most 20),
+  Apodization (Triangle squared by default, the usual FSD choice; Triangle; Boxcar, the narrowest lines
+  with the largest side lobes).
+- **Output:** a column "FSD of <input>" beside each input (comment with the settings); with Recalculate
+  it follows the input. Noise grows with K (the method's nature): smooth first or lower K.
+- **In the peak search (T344, Origin 2018b's "FSD peak detection"):** the Peak Analyzer's Find Peaks page
+  has "Search on the Fourier self-deconvolved curve (hidden peaks)" with the same three settings
+  (`FindOptions::fsd`; CLI `analyze peaks --fsd-fwhm W [--fsd-k K]`). The chosen method searches the
+  narrowed corrected curve (after any smoothing), so bands hidden as shoulders become maxima; the height
+  filter applies to the narrowed curve; centres, heights, widths, limits and areas are measured on the
+  corrected data as before. Two Lorentzians of FWHM 2, 1.0 apart, are one peak without it and two with
+  FWHM 2, K 3. Uneven X is refused with the column named.
+
+## 23. Operation tree (T443, 2026-11-25; Origin 2027's operations in Object Manager, Sheaf's own, not measured)
+
+Origin 2027 groups a workbook's analysis operations with their result sheets in Object Manager. Origin 2016 has no
+operation tree. In Sheaf the operations are the analyses that follow their input (Recalculate Auto or Manual, the
+analysis links of the tools listed at the top of `analysis_link.rs`).
+
+- **Where:** View > Object Manager with a workbook active (with a graph active it is the layers and plots, as
+  before). The book's name, then each sheet that holds results, then its operations in the order they were made: an
+  operation belongs to the sheet of its first result column. Without operations the panel says how to make one.
+- **A row:** `Smooth (Manual)`, `Smooth (Auto, waiting)` when a result waits for Recalculate; hovering shows the
+  tool's settings. Below it `Input: [Book1]Sheet1!B` for each input column and `Output: ...` for each result
+  column; clicking one opens its book and sheet with the column selected.
+- **Right-click menu:** Recalculate; Auto and Manual (the current one marked); Stop Following the Input (the link
+  is dropped and the results stay as plain data); Go to Results. Switching a waiting operation to Auto runs it at
+  once. Each change is one undo step ("Recalculate Mode", "Stop Following").
+- **Parameters... (T469):** the right-click menu's Parameters... opens a window with every setting of the
+  operation's tool as a field (the fields of its saved form: numbers, switches, and choices by their option name).
+  OK runs the operation again with them, its results replaced in place (one undo step, "Operation Parameters"); a
+  choice that is not one of the tool's options, or a run that fails, keeps the window open with the reason.
+- **Not built:** operations that ran once, fit and statistics reports, and moving operations between books.
+
 ## Files
+
+`tools/iir-fir-ref.py` makes the scipy numbers of section 17 (not Origin).
 
 Reference scripts (all in `tools/origin-ref/`): `curvemath-suite1..3` (run with
 `run-labtalk-lines.ps1`, they print the result sheet), `integ-suite1..6`, `diff-suite1`, `smooth-suite1`,

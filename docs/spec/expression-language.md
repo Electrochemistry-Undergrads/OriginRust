@@ -60,14 +60,46 @@ Statistics take one argument that must be a column or a row range: `mean(col(A))
 | Group | Functions |
 |---|---|
 | Whole column in, column out | `cumsum(col(A))` running sum; `diff(col(A))` forward difference (row i holds A[i+1]-A[i], the last row is missing); `shift(col(A), n)` row i holds A[i-n], rows that fall off the ends are missing; `rank(col(A))` ascending rank, ties share the average rank, missing stays missing |
-| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number |
+| Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below) |
 | Random | `rnd()` uniform in [0,1), `grnd()` standard normal; a new draw in every row; `Expr::eval_rows_seeded` / `compile_seeded` fix the seed for tests |
 | Lookup | `lookup(x, xcol, ycol)` first exact match of `x` in `xcol`, the value of `ycol` in the same row, else missing; `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
 | Other | `distance(x1,y1,x2,y2)` Euclidean; `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
 
 `cell(r, c)` is tracked as a dependency by the worksheet (`Expr::cell_reads`): a column given as a number is a source of the formula column, and a computed column number makes every other column of the sheet a source, so Auto recalculation and the circular-chain check see it. `cumsum`, `diff`, `shift`, `rank` take a column or a row range such as `cumsum(col(A)[2:4])` (the result starts at row 1). Each result is computed once per evaluation, not once per row. `now()` and `today()` read `Host::now()`, whose default is the system clock in UTC; the worksheet host (`SheetHost` in `crates/core/src/formula.rs`) overrides it with local time, as Origin does (`crates/core/src/localtime.rs` reads the offset from the system, daylight saving included).
 
+`hour`, `minute` and `second` (T239; measured in Origin 2016 on 2026-11-22 on a worksheet column, probe
+`re-workspace/scratch/t239/hms.lines.txt`, local only): the time of day rounded to the nearest
+millisecond, so `date(2020,1,1)+0.75` is 18:00 and not 17:59:59.999. `hour` is 0 to 23, `minute` 0 to
+59, and `second` keeps its fraction: Origin gave 12:34:56.789 for `date(2020,1,1)+time(12,34,56.789)`,
+23:59:59.991 for `+0.9999999`, 0:00:59.6 for `+59.6/86400`, 13:30:15 for `time(13,30,15)` and 18:00 for
+-0.25; 1.5 and a missing cell give -1 (the rules for numbers without a date are T262's, below). A
+probe of the bounds on 2026-11-22 (`re-workspace/scratch/t367`, local only) agreed with T262: the
+time parts of a negative time are -1 from -703784 on (today 2461366 minus 703784 is 1757582, the
+day before the first date), the date window is 1757583 to 5373483, and before 1899-12-30 the time
+of day is read backwards (2415017.25 is 18:00).
+
 Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `lookup` needs an exact match; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Sheaf's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Sheaf versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Sheaf requires a column or a column range inside `sum`.
+
+**Masked cells (T264, measured in Origin 2016 on 2026-11-20).** A formula reads a masked cell as a
+missing value: with A = 1, 4, ..., 36 (row 3 masked) and B = 10, ..., 60 (row 5 masked later),
+`col(A)+col(B)` is missing in row 3 (and in row 5 once B's row 5 is masked) and `col(A)*col(B)` too.
+Sheaf does the same for every read of a cell, row by row and in whole-column functions such as
+`mean(col(A))` (the latter not measured). Test: `a_formula_reads_a_masked_cell_as_missing_as_origin`
+(`crates/core/src/formula.rs`).
+
+**Date and time parts without a date (T262, measured in Origin 2016 on 2026-11-20, probes
+`re-workspace/scratch/t262/range*.lines.txt` on a worksheet column).** Dates run from 1757583
+(0099-12-31) to 5373483 (9999-12-31 at midnight); outside that (1757582, 5373483.25, -0.25, 0.999,
+1, 1721426, 4e7 were probed) `year`, `month`, `day` and `weekday` return -1, and so do all seven
+functions for an empty cell. `hour`, `minute` and `second` also work on a time alone (a number below
+1, negative too: -0.25 is 18:00, -2.75 is 06:00, -100 is 00:00), but give -1 from 1 up to the first
+date and after the last. Two Windows-date habits show through: a day before 1899-12-30 (date number
+2415018, day 0 of Windows' date numbers) reads its fraction backwards (2299159.25 is 18:00,
+2415016.9 is 02:24, 1757583.99 is 00:14:24), and a time alone is taken as that time today, so for a
+large negative time the same rules apply after adding today's date number (in November 2026 the
+fraction turns below about -46346 and -1 comes below about -703781; both move with the date).
+Sheaf copies all of this, using the system date (UTC) for "today". Test:
+`date_and_time_parts_follow_origins_range_and_give_minus_one_without_a_date` (`crates/expr`).
 
 `gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing).
 
@@ -92,8 +124,11 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `replace(s,pos,n,new)` | `replace("Hello",2,2,"ZZ")` is `HZZlo`; a `pos` past the end changes nothing | same |
 | `compare(s,t[,case])` | **1 when equal**, else 0 (not an ordering); case matters unless `case` is 0 | same |
 | `exact(s,t)` | 1 when equal with case | same |
+| `NumExtract(s[,count[,decimal]])` | Origin 2026 SR1 (T265, from OriginLab's reference page; not in Origin 2016, unmeasured): the `count`-th run of number characters as text (1 the first, the default; 0 the last; empty text when there is none). Digits, and the decimal separator between two digits: the period, or the comma when `decimal` is 1. A `-` is not a sign: `NumExtract("Jan-12")` is `12`, `NumExtract("1-413-586-2013",2)` is `413`, `NumExtract("abcd12,343",1,1)` is `12,343` | wrap in `value()` for the number |
+| `token(s, n)` | Sheaf's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
+| `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Sheaf gives 0 | same |
 | `value(s)` | the number in a text, missing for `Hello` | same (missing when there is no number) |
-| `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these four forms; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
+| `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these forms at default settings; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
 
 How general-format `text(x)` writes numbers (General source column, literal/arithmetic default, or explicit `*`): up to five decimals with trailing zeros dropped (`3.14159`, `1234.5678`, `0.00123`), `E` form from the exponent -4 downward and for seven or more integer digits that do not round-trip (`1.23456E-4`, `1.23457E6`, `1E15`; 1000000 stays `1000000`). `*3`: `3.14`, `1.23E+03`, `-42.0`, `1.00E+10`, `0.00`. `.2`: `1234.57`, `1.23E-04`, `-42.00`. `E*3`: `1.23k`, `12.3k`, `1.23m`, `-500m`, `10.0G`. Halves round away from zero. Where the exponent thresholds between the measured points are unknown they were chosen to reproduce every measured value (`crates/expr/src/text.rs`, test `text_of_numbers_matches_origin_formats`).
 
@@ -103,7 +138,7 @@ How a bare column read decides between number and text: the result of the whole 
 
 Sheaf uses literal, case-sensitive, non-overlapping matches, preserving Unicode text. An absent occurrence leaves the text unchanged. An empty search or an invalid occurrence (negative, fractional, missing or nonfinite) also leaves it unchanged; these are Sheaf's guard choices for cases the reference does not specify. The first three arguments accept text columns or numbers written as text; the occurrence is numeric, so formulas can read it from another column. Text-returning function calls accept an optional `$` suffix (`upper(substitute(col(A)$,"clean","raw")$)$`); numeric functions do not. Unsuffixed calls remain accepted. Set Column Values lists `substitute` under Function > Text, and Auto recalculation tracks every source column.
 
-Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a column formula set from a script); Sheaf accepts text branches. String-expression `%()` substitution is described below; Origin global/`@SD` format settings remain open. For a number cell `col(A)$` is Origin's displayed text (a `-1e3` typed into a cell reads back as typed); Sheaf has no per-cell typed text, so it writes the number as `text(x)` does.
+Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a column formula set from a script); Sheaf accepts text branches. String-expression `%()` substitution is described below; user-configured global/`@SD` format settings remain unsupported (fresh defaults below). For a number cell `col(A)$` is Origin's displayed text (a `-1e3` typed into a cell reads back as typed); Sheaf has no per-cell typed text, so it writes the number as `text(x)` does.
 
 ### Percent string-expression substitution
 
@@ -134,9 +169,57 @@ the existing expression depth limits.
 Cell/metadata text is copied as data and never reparsed. In Origin the substituted string
 `2+3` can become executable expression text and produce 5; Sheaf's standalone conversion
 returns missing for that text. Dynamic reference-name construction, session string variables,
-range-variable names, `%([Book]Sheet,column,row[,format])`, graph/legend `@` forms, script macros
+range-variable names, graph/legend `@` forms, script macros
 and general LabTalk statement substitution remain unsupported. Regressions in the expression,
 core and I/O `string_substitution` tests cover the supported subset and this data boundary.
+
+### Worksheet cell substitution
+
+T08 (2026-11-15, `codex/formula-worksheet-substitution`) adds the static
+`%([Book]Sheet,column,row[,format])` cell form, based on the same
+[Origin reference](https://docs.originlab.com/labtalk/guide/string-substitution/) and fresh
+Origin 2016 scalar probes in `scratch/formula-worksheet-substitution/` (`probe`, `control`,
+`ties-names` and `row-boundaries`). For example,
+`"full:%([Src]Sheet1,A,i); shown:%([Src]Sheet1,A,i,W)"` reads a remote cell in each formula row.
+Outside quotes, the substituted text goes through the existing numeric-only conversion.
+
+Book, sheet and column selectors are fixed in the formula. They use the qualified-column
+lookup rules below: book short name or unambiguous long name, sheet name or one-based index,
+column short name (then long-name fallback), quoted long name, or one-based index. Quoted
+names follow ordinary expression quoting. Origin's short/long collision control returns
+10 for bare `A` and 99 for `"A"` when another column's long name is A. The numeric row can be
+an expression, including `i` or another column; it remains a data read even when a user
+parameter has the same name. Rows below 1 give `###` before rounding; valid fractional rows
+round half up (`1.499999` selects row 1, `1.5` selects row 2, `2.5` selects row 3).
+
+Measured numeric output (A1 = pi, column set to two decimal places):
+
+| Format | Substituted text |
+|---|---|
+| omitted or quoted empty | `3.14159265358979` |
+| `W` | `3.14` |
+| `.2` or `".2"` | `3.14` |
+| `*4` | `3.142` |
+| `E*3` | `3.14` |
+
+Omitted/empty cell formats use 15 significant digits, independently of Text/Format's empty
+format (`@SD=14`). Fractional trailing zeros are dropped. Further measured controls give
+`12.3456789012346`, `1.23456789012346E-10`, `1000000000000000` for 1e15, and `1E-3` for
+0.0009999999999999999. `W` uses the numeric column display format; other explicit codes
+use the existing formatter. Text cells are copied unchanged, including Unicode and `2+3`,
+even with `W` or `.2`. A stored numeric missing value gives `--`; a cell past the data gives
+empty text. Infinite/out-of-range row expressions also give `###` in Sheaf.
+
+Unknown columns/books/sheets retain Sheaf's normal diagnostic instead of Origin's `###` or
+unresolved literal. Names containing commas use Sheaf's ordinary quoted-name parser; Origin's
+corresponding script controls either failed execution or returned `###`, so that is an
+expression-language extension. No double-leading-quote syntax is added. Book-only active-sheet
+notation, dataset/range substitution, `@WL`, generated selectors/expressions, session variables
+and dynamic format expressions remain unsupported. Cell text is never executed: Origin can
+turn `2+3` into 5, whereas standalone Sheaf substitution returns missing. Formula evaluation,
+row-by-row filling, dependency/cycle rules, Auto/Manual/None, Undo/Redo and native/companion
+save behavior use Sheaf's existing machinery; scalar probes do not establish Origin parity
+for that machinery. The `worksheet_substitution` expression/core/I/O tests cover these rules.
 
 ### Format compatibility name
 
@@ -144,7 +227,29 @@ core and I/O `string_substitution` tests cover the supported subset and this dat
 
 With no explicit format, `text(col(A))$` (or an indexed cell such as `text(col(A)[2])$`) uses the numeric source column's format. Decimal places, scientific/engineering, date/time, Month and Day of Week formats are available through `Host::formatted_numeric_cell`; General retains the existing expression formatter. Format-only edits invalidate Auto/Manual dependents in the same undo step as the edit. Text cells remain numeric missing values (`--`), and an explicit format still overrides the column.
 
-Compatibility limit: omitted `format` formats, omitted `text` formats on literals/arithmetic, and explicit empty formats use Sheaf's general formatter. Origin uses global Numeric Format for omitted Format format, and `@SD` for an empty format; those settings remain unsupported. Format is accepted when typed into Set Column Values; the picker keeps the recommended Text name rather than adding a duplicate alias.
+An explicit empty format in either function uses Origin's default `@SD=14`: up to 14 significant
+digits, with fractional trailing zeros dropped. This differs from omitted formats on
+`format` or literal/arithmetic `text`, and explicit `"*"`, which use the existing general
+formatter (matching the measured fresh Numeric Format settings). Thus
+`text(12.345678901234567,"")$` is `12.345678901235`, whereas omitting the format gives
+`12.34568`; empty formatting of `0.00012345678901234567` gives `1.2345678901235E-4`.
+An empty format also overrides a source column's display settings. Missing remains `--`.
+
+The [Text/Format reference](https://docs.originlab.com/labtalk/ref/text-format-func/) distinguishes
+these cases; the [numeric conversion guide](https://docs.originlab.com/labtalk/guide/numeric-string-conversion/)
+documents the default precision. Origin 2016 scalar probes confirmed fresh `@SD=14` and 16
+numeric cases through Text/Format with omitted, empty and `"*"` formats (80 strings); a temporary
+`@SD=6` control changed the empty-format result to `12.3457`. The probe restored its original
+value; no Numeric Format preference was changed or saved. Eight independent boundary inputs
+also match: `1e14` stays decimal, `1.2345678901234567e14` uses `E14`, and a value just below
+`0.001` retains scientific notation after rounding (`1E-3`). Local evidence:
+`scratch/formula-format-defaults/{probe,holdout}.lines.txt` and `.out.txt`.
+Regressions in the new expression/core `format_defaults` fixtures cover precision,
+row-dependent formats, column-format override, recalculation and Undo.
+
+Compatibility limit: Sheaf uses fixed fresh-session defaults, with no mutable `@SD` or global
+Numeric Format setting. Format is accepted when typed into Set Column Values; the picker keeps
+the recommended Text name rather than adding a duplicate alias.
 
 ### Character codes
 
@@ -259,6 +364,36 @@ Expression, model and native/companion round-trip regressions are in the `cross_
 `cross_sheet_formulas` test files. The sheet-only host used for filters and analysis conditions
 has no project scope and continues to reject qualified references.
 
+### Named cells (T396, T400, Origin 2022 feature, not measured)
+
+A data cell's right-click Define Name... names the cell (`Project::define_name`, kept in `Workbook::names` and saved
+in `.sheaf`). A formula of any column of that workbook reads the name as the cell's value: `col(B) * Rate`. Names
+are matched without regard to letter case; a name starts with a letter, holds letters, digits and underscores, is
+at most 32 characters, and `i`, `j` and `pi` are refused (formulas already use them). Defining a name that exists
+moves it to the new cell. A text, empty or out-of-range cell reads as missing; a name whose column was deleted no
+longer resolves. A formula that reads a name depends on the named cell's column, so Auto and Manual columns are
+updated when that column changes. One undo step ("Define Name Rate"). The window prefills the cell's current name.
+
+Named ranges (T400, Origin 2022 feature, one column only, not measured): with several cells of one column selected,
+right-click inside the selection, Define Name... names those rows (`Project::define_range`; the same `Workbook::names`
+entry with a last row). A formula uses the name where a column with a row range goes: `mean(Upper)` is
+`mean(col(B)[2:4])`, and so are `total`, `count`, `sd`, `max(Upper)`, `cumsum(Upper)` and the other statistics
+and column functions. The range's column may be on another sheet of the workbook. On its own (`Upper * 2`) the name
+is refused: it is not one value. Rows past the column's end are not read. A selection over several columns names
+only the right-clicked cell (T400; since T432 it names the block, below). Defining a one-row range names a single
+cell again.
+
+Named blocks (T432, not measured): with cells of several adjacent columns selected, Define Name... names the block
+(`Project::define_block`; the name keeps its first and last column, `NamedCell::last_column`). Statistics take every
+cell of the block, column after column: `total(Corner)`, `mean`, `count`, `sd`, `max(Corner)`, `min(Corner)` and the
+others; column functions such as `cumsum(Corner)` and the name on its own are refused. A formula that uses a block
+depends on all of its columns. One column again names a range or a cell.
+Worksheet > Name Manager... (T434) lists the active workbook's names in the order they were defined with what each
+stands for (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`: short names and 1-based rows; "(its column is gone)" when
+deleted), and Delete removes one, one undo step ("Delete Name Rate"); formulas that used it then fail as with any
+unknown name.
+Not done: project-wide names, renaming in the manager, the `.opj` and Excel round trip.
+
 ## 4. Calling it from the program
 
 `Expr::parse(text)`, then `eval(&host)` for one value, `eval_rows(&host, n)` for rows `0..n`, or `compile(&host)` to get an object that can be run row by row. Variables and column slices are resolved once at compile time and constant sub-expressions are folded, so a million-row column evaluates without parsing and without per-row allocation. `variables()` and `columns()` list what the formula depends on, in order of first use, so the worksheet can decide when to recalculate.
@@ -274,8 +409,16 @@ has no project scope and continues to reject qualified references.
 
 ## 6. Differences from Origin's LabTalk
 
-- Only a single expression; no `before formula` scripts, assignments, session string variables, legacy multi-argument `%()` substitution, generated expression text or user-defined functions. The supported string-expression substitution subset is described above.
+- Only a single expression, with Before Formula Scripts limited to `name = expression` statements (T307, below); no other assignments, session string variables, graph/dataset `%()` substitution, generated expression text or user-defined functions. The supported string-expression and static worksheet-cell substitution subsets are described above.
 - No spreadsheet cell notation (`A1`, bare cross-sheet `Sheet!A`), range-variable declarations, or `x`/`y` as built-in column shorthands (a host may supply `x` as a variable). Explicit cross-sheet `col()` references are described above. The `[a:b]` range is accepted only inside statistics. Parameter-row ordering and the supported parameter-name syntax are described above.
+- Bare column names, measured in Origin 2016 (T338, 2026-11-21, `re-workspace/scratch/formula-shorthand/`:
+  `csetvalue col:=col(C) formula:="..."` with A = 1..4, B = 10..40, A's long name `Long`): `A*2`,
+  `A+B`, `B-A`, `a*2`, `Long*2`, `A1`, `A[2]`, `A$` and `i*A` all fill the column with missing values
+  (an unknown name is an undefined LabTalk variable, not a column), `x*2` and `y*2` give 0 (`x` and `y`
+  are LabTalk system variables, 0 unless set), and only `col(A)*2` reads the column. So Origin 2016 has
+  no bare-name, `A1` or `x`/`y` column shorthand either. Sheaf refuses such a formula instead of writing
+  missing values; when the unknown name is a column's short name (any case) the message says
+  "to read column A, write col(A)" (`Host::names_column`).
 - A single `=` is not a comparison here; use `==`.
 - `e` is the constant 2.718...; a parameter literally named `e` in a fit function cannot be used (rename it).
 - `i` is read-only and always the 1-based row number of the output row.
@@ -283,16 +426,29 @@ has no project scope and continues to reject qualified references.
 - Names of variables are case-sensitive; function names are not.
 - Unknown names are errors at evaluation time, not silently zero.
 
+### 6.1 Before Formula Scripts (T307, Sheaf's subset of Origin's LabTalk box)
+
+Set Column Values' Before Formula Scripts box takes statements `name = expression`, one per line or
+separated by `;`; a leading `double`, `int`, `const` or `range` is ignored and a line starting with `//` is
+a comment. Every use of a name in the formula, and in later statements, stands for its expression, as if
+it had been typed in place (`Expr::parse_with_script`): `double m = mean(col(B));` with the formula
+`col(A) - m` gives `col(A) - (mean(col(B)))`, so the column's sources, Auto/Manual recalculation and the
+cycle check see the columns the script reads. A name defined twice takes its last definition. Anything
+else (LabTalk commands, loops, string variables, `if`) is refused with a message naming the line. The
+script is kept with the formula (`Column::before_formula`, saved in `.sheaf`) and runs whenever the
+formula runs; setting the formula without a script drops it. The `.opj` written here does not hold the
+script; the save names such columns. Origin's own script language is far wider; this is not measured.
+
 ## 7. Set Multiple Columns Values (T53)
 
-Origin's Set Multiple Columns Values (Column menu, Ctrl+Shift+Q) opens the Set Values window for the selected columns at once: one formula, `i` the row and `j` the column. Nothing here is measured yet (no Origin on the macOS machine); everything marked **[choice]** is Sheaf's guess from Origin's public documentation and must be checked on Windows.
+Origin's Set Multiple Columns Values (Column menu, Ctrl+Shift+Q) opens the Set Values window for the selected columns at once: one formula, `i` the row and `j` the column. Measured on Windows on 2026-11-15 (7.1); what is still marked **[choice]** is Sheaf's and not Origin's, or not measured. Originally everything marked **[choice]** was Sheaf's guess from Origin's public documentation and must be checked on Windows.
 
 Core API (`sheaf-core`, `crates/core/src/formula.rs`):
 
 - `Project::set_columns_values_with(&[ColumnId], formula, rows, mode)` sets the same formula on each column as `set_column_values_with` would, from left to right in sheet order whatever the order of the slice; `Document::set_columns_values(...)` does it as one undo step ("Set multiple columns values"). The columns must be on one sheet. Any failure (unknown column, cycle, text outside the rows) undoes the whole call and names the column when the error comes from the formula.
-- Each column keeps the formula text exactly as typed, `j` included, and recalculates with its own `j`. **[choice: the stored text is literal; Origin may store the text with `j` replaced]**
+- Each column keeps the formula text exactly as typed, `j` included, and recalculates with its own `j`. **[choice]** Origin keeps the literal text too, but only on the first column of the range (7.1).
 - Recalculate (None, Manual, Auto) and the row range apply to every column. For Auto and Manual the dependencies are resolved per column, so `wcol(j-1)` over B to E is a chain B reads A, C reads B, and so on, calculated in dependency order, and a change in A reaches all of them. A loop (`wcol(j+1)+wcol(j-1)` over B and C) is refused with the chain named; a column that reads itself runs once. A reorder or insertion of columns changes `j`, so recalculating columns re-resolve their reads (the same trigger as a renamed column).
-- `j` is the position in the sheet, so selecting only column D gives `j = 4`. **[choice]**
+- `j` is the position in the sheet, so selecting only column D gives `j = 4`, as in Origin (7.1).
 
 To measure on Windows with `tools/origin-ref`:
 
@@ -303,3 +459,33 @@ To measure on Windows with `tools/origin-ref`:
 5. Whether a selection that includes a locked, text or non-numeric column is refused or silently skipped.
 6. `col(j)`, `wcol(j)` and `col(J)` on a sheet with a column named J and on one without, and whether `wcol(j+k)` outside the sheet is an error or missing values.
 7. Whether one undo step reverts every column (Sheaf: yes).
+
+### 7.1 Measured in Origin 2016 (2026-11-15)
+
+Run with `tools/origin-ref` (`re-workspace/scratch/t53`, local only): `csetvalue` from LabTalk for one
+column at a time, and the window itself opened with Ctrl+Shift+Q after dragging across the column heads
+(the watcher's `G:` drag), a formula typed and OK pressed. A selection made from a script
+(`wks.colSel`, `worksheet -s`) is not taken by the window: Origin answers "The current selection will be
+ignored. The column will be added to the end of the worksheet."
+
+- **Window**: titled "Set Values - Multiple Columns"; menus Formula, wcol(1), Col(A), Function,
+  Variables, Options; `Row ( i ): From <auto> To <auto>`; a second row `Col ( j ): From 3 To 5` (the
+  selected columns C to E as **sheet positions**, editable); the formula label `wcol(j) = `; the four
+  column buttons shown but greyed; Recalculate Manual by default; OK, Cancel, Apply (greyed) and the
+  Before Formula Scripts box. Sheaf copies the title, the `Col (j)` row (editing it sets the columns at
+  those positions; left as opened it sets exactly the selected columns), the label and the greyed
+  buttons.
+- **`j` is the sheet position**, also for a single column: `csetvalue` of `j` on column E gives 5, of
+  `j*100+i` on D gives 402 in row 2. As Sheaf.
+- **Order**: `wcol(j-1)*2+j` over C to E (B = 10 to 50) gives C = 23, D = 50, E = 105 in row 1: the
+  columns are computed left to right, each reading the new values of the one before. As Sheaf.
+- **Stored formula**: Origin keeps the formula **once, on the first column** of the range (C reads back
+  `wcol(j-1)*2+j`, D and E read back empty), and the F(x)= cell is drawn across C to E; C gets the
+  recalculation lock of the formula and D and E another one. **Not copied** [choice]: Sheaf keeps the
+  literal text on every column, so each column shows and recalculates its own copy (same values; a
+  column moved out of the range keeps its formula).
+- **Outside the sheet**: `wcol(j+1)+1` over E and F (no column G) writes no values in either column and
+  puts two messages in the Messages Log; the formula is kept on E. Sheaf refuses the call and changes
+  nothing.
+- Not measured: a selection that is not side by side (only a drag selection could be made), locked or
+  text columns in the range, a column named J, undo.

@@ -13,6 +13,9 @@ Double-clicking the placeholder enters the note editor.
 [OriginLab feature note](https://originlab.jira.com/wiki/spaces/main/pages/21692761/Add%2BGraph%2Band%2BNotes%2Bas%2BSheet),
 [Origin Help](https://docs.originlab.com/origin-help/add-graph-matrix-as-wks/#notes-as-sheet)
 
-The native tab name, insertion position, formatting defaults and `.opj` representation still need live
-verification. The test harness opened a private Origin 2016 workbook. The probe stopped at the sheet
+Origin 2022b creates Notes sheets with Origin Rich Text as the default syntax.
+[OriginLab 2022b release notes](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2022b2ORG-24518%2CORG-24684)
+
+The native tab name, insertion position, Origin 2016 formatting defaults and `.opj` representation still
+need live verification. The test harness opened a private Origin 2016 workbook. The probe stopped at the sheet
 tab because the automated click failed to open its context menu.

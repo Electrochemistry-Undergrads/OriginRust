@@ -33,10 +33,13 @@ documented behaviour.
 
   Origin creates a sheet that fits one cell containing a new embedded Notes window. Double-clicking
   the placeholder opens the note for editing. The OriginLab references describe the insertion and
-  editing workflow. The native tab name, position, formatting defaults and `.opj` representation need
-  a live reference.
+  editing workflow. The native tab name, position and `.opj` representation need a live reference.
   [OriginLab feature note](https://originlab.jira.com/wiki/spaces/main/pages/21692761/Add%2BGraph%2Band%2BNotes%2Bas%2BSheet),
   [Origin Help](https://docs.originlab.com/origin-help/add-graph-matrix-as-wks/#notes-as-sheet)
+
+  Origin 2022b sets new Notes sheets to Origin Rich Text by default. The formatting defaults in the
+  installed Origin 2016 still need live verification.
+  [OriginLab 2022b release notes](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2022b2ORG-24518%2CORG-24684)
 - **Not done:** Origin's Notes formatting and its HTML mode.
 
 ## Sticky Notes (T421, 2026-11-24; Origin 2027's Sticky Notes, Sheaf's own, not measured)

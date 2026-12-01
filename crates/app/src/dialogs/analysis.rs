@@ -4254,7 +4254,7 @@ impl AnalysisDialog {
                 "One row per group (dCt, ddCt, expression ratio with its interval, Welch probability) in a new sheet, and a graph"
             }
             AnalysisKind::Western => {
-                "One row per group (normalized ratio, fold change with its SEM and interval, Welch probability) and \
+                "One row per group (normalized ratio, fold change with its SEM and interval, Welch and Dunnett probabilities) and \
                  the lanes in a new sheet, and a bar graph"
             }
             AnalysisKind::QpcrCurve => {

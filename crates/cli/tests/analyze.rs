@@ -1602,7 +1602,9 @@ fn western_blot_runs_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10"]);
     assert!(ok, "{err}");
     assert!(
-        out.contains("6 lanes in 2 groups against the control ctrl") && out.contains("drug: fold change 2 ("),
+        out.contains("6 lanes in 2 groups against the control ctrl")
+            && out.contains("drug: fold change 2 (")
+            && out.contains("One-way ANOVA of the fold changes: F(1, 4)"),
         "{out}"
     );
     let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);

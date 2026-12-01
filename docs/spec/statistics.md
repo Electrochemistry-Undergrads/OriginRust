@@ -2761,13 +2761,17 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
 - Per group: N, mean and sample SD of the ratio, mean, SD and SEM (`SD / sqrt(N)`) of the fold change, its t interval
   with `N - 1` degrees of freedom and Welch's two-sided t test of the group's fold changes against the control's
   (empty for the control).
+- **Across the groups** (T593): the one-way ANOVA of the lanes' fold changes (F on `k - 1` and `N - k` degrees of
+  freedom, in a note) and Dunnett's many-to-one test of each group against the control with the pooled variance
+  (`t = (mean - mean_c) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the `k - 1` comparisons; Prob (Dunnett),
+  empty for the control). scipy's `f_oneway` and `dunnett` agree (Dunnett to its quasi-Monte Carlo accuracy).
 - The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
-normalization and one-way ANOVA with post hoc tests across the groups are not built.
+normalization and post hoc tests other than Dunnett's (Tukey) are not built.
 
 ## 5 Where results go (ADR 0005)
 

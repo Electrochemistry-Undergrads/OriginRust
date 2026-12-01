@@ -10,7 +10,7 @@ use sheaf_core::analysis::{
     LifeDistSpec, LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy,
     PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec,
     RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
-    TimePivotSpec, Tool, TurnbullSpec,
+    TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
 };
 
 /// Comma-separated numbers typed in a box (T386); empty text is no number.
@@ -80,6 +80,7 @@ pub struct MultiOptions {
     interactions: String,
     qpcr: QpcrSpec,
     qpcr_curve: QpcrCurveSpec,
+    western: WesternSpec,
     /// The value of the Manual penalty while another penalty is chosen.
     manual_penalty: Option<f64>,
     /// The quantiles as typed (comma separated), read when the tool runs.
@@ -138,6 +139,7 @@ impl MultiOptions {
             AnalysisKind::Turnbull => Ok(Tool::Turnbull(self.turnbull)),
             AnalysisKind::Qpcr => Ok(Tool::Qpcr(self.qpcr.clone())),
             AnalysisKind::QpcrCurve => Ok(Tool::QpcrCurve(self.qpcr_curve)),
+            AnalysisKind::Western => Ok(Tool::Western(self.western.clone())),
             AnalysisKind::Cox => {
                 if self.cox.censor.trim().is_empty() {
                     return Err("give the censoring value".to_string());
@@ -422,7 +424,10 @@ impl MultiOptions {
                 );
             }
             AnalysisKind::Qpcr => {
-                ui.label("The chosen columns are the sample group, the target Ct and the reference Ct.");
+                ui.label(
+                    "The chosen columns are the sample group, the target Ct and one or more reference Ct (several \
+                     reference genes: their geometric mean).",
+                );
                 let s = &mut self.qpcr;
                 ui.horizontal(|ui| {
                     ui.label("Control group (empty: the first)");
@@ -446,6 +451,26 @@ impl MultiOptions {
             AnalysisKind::QpcrCurve => {
                 ui.label("The chosen columns are the quantity (copies, dilution) and the Ct.");
                 ui.checkbox(&mut self.qpcr_curve.graph, "Standard curve graph");
+            }
+            AnalysisKind::Western => {
+                ui.label("The chosen columns are the lane's group, the target band and the loading-control band.");
+                let s = &mut self.western;
+                ui.horizontal(|ui| {
+                    ui.label("Control group (empty: the first)");
+                    ui.add(egui::TextEdit::singleline(&mut s.control).desired_width(100.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Background (subtracted from both bands)");
+                    ui.add(egui::DragValue::new(&mut s.background).speed(1.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Confidence level");
+                    let mut pct = s.confidence * 100.0;
+                    if ui.add(egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %")).changed() {
+                        s.confidence = pct / 100.0;
+                    }
+                });
+                ui.checkbox(&mut s.graph, "Fold change graph");
             }
             AnalysisKind::Cox => {
                 ui.label("The chosen columns are the covariates, then the time and the censor column.");

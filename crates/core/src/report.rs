@@ -9,6 +9,10 @@
 //!
 //! In the HTML a line starting `# `, `## ` or `### ` is a heading, blank lines separate paragraphs and the text is
 //! escaped; the Markdown is the resolved text as typed.
+//!
+//! **Batch reuse** (T583): a report written against one book can be re-pointed at another: every `[Book]` reference
+//! of that book (letter case ignored) is written with the other book's name, so File > Batch Processing writes the
+//! report once for each book it makes.
 
 use crate::ids::WindowId;
 use crate::project::Project;
@@ -28,6 +32,47 @@ fn figure(line: &str) -> Option<(String, String)> {
     let (caption, rest) = rest.split_once("](")?;
     let name = rest.strip_suffix(')')?;
     (!name.is_empty() && !name.contains(['(', ')'])).then(|| (caption.to_string(), name.trim().to_string()))
+}
+
+/// The first book a report's links name (`[Book1]` in `%([Book1]Sheet1,B,3)` or `$(mean([Book1]Sheet1!col(B)))`),
+/// the one batch reuse re-points by default (T583).
+pub fn first_book(text: &str) -> Option<String> {
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let close = after.find(']')?;
+        let name = &after[..close];
+        let before = &rest[..open];
+        // Only inside a link: the nearest link opener before it is not yet closed.
+        let in_link = before.rfind("%(").into_iter().chain(before.rfind("$(")).max().is_some_and(|k| {
+            let between = &before[k..];
+            between.matches('(').count() > between.matches(')').count()
+        });
+        if in_link && !name.is_empty() && !name.contains(['[', '(', ')']) {
+            return Some(name.to_string());
+        }
+        rest = &after[close + 1..];
+    }
+    None
+}
+
+/// `text` with every `[from]` book reference (letter case ignored) written `[to]` (T583).
+pub fn rebind_book(text: &str, from: &str, to: &str) -> String {
+    let pattern = format!("[{from}]").to_lowercase();
+    let lower = text.to_lowercase();
+    if from.is_empty() || lower.len() != text.len() {
+        // A name whose lower case changes the byte length: replace exactly as typed.
+        return text.replace(&format!("[{from}]"), &format!("[{to}]"));
+    }
+    let mut out = String::new();
+    let mut i = 0;
+    while let Some(k) = lower[i..].find(&pattern) {
+        out.push_str(&text[i..i + k]);
+        out.push_str(&format!("[{to}]"));
+        i += k + pattern.len();
+    }
+    out.push_str(&text[i..]);
+    out
 }
 
 /// The end (exclusive, after the `)`) of a link whose `(` is at `open`; parentheses inside quotes do not count.
@@ -161,6 +206,28 @@ pub fn to_html(title: &str, parts: &[ReportPart], picture: &dyn Fn(&str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_report_is_re_pointed_at_another_book() {
+        // T583: the first linked book, and every reference to it rewritten (letter case ignored).
+        let text = "Mean $(mean([Assay]Data!col(B)))\nFirst %([assay]Data,B,1) of [Assay] and %([Other]Data,B,1)";
+        assert_eq!(first_book(text).as_deref(), Some("Assay"));
+        assert_eq!(first_book("[not a link] %([Book2]Sheet1,A,1)").as_deref(), Some("Book2"));
+        assert_eq!(first_book("no links"), None);
+        let moved = rebind_book(text, "Assay", "Book7");
+        assert!(moved.contains("[Book7]Data!col(B)") && moved.contains("%([Book7]Data,B,1)"), "{moved}");
+        assert!(moved.contains("%([Other]Data,B,1)"), "other books stay: {moved}");
+        // The values follow the book each report is pointed at.
+        let mut p = Project::new();
+        let a = p.add_workbook("");
+        let b = p.add_workbook("");
+        p.add_column(a, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![1.0, 3.0])).unwrap();
+        p.add_column(b, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![10.0, 30.0])).unwrap();
+        let (na, nb) = (p.workbook(a).unwrap().name.clone(), p.workbook(b).unwrap().name.clone());
+        let report = format!("m=$(mean([{na}]Sheet1!col(A)))");
+        assert_eq!(p.resolve_links(&report), "m=2");
+        assert_eq!(p.resolve_links(&rebind_book(&report, &na, &nb)), "m=20");
+    }
     use crate::column::{ColumnData, Designation};
     use crate::template::Template;
 

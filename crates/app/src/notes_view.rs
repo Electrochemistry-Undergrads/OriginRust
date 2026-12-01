@@ -50,9 +50,19 @@ fn figure_texture(
 /// Writes the report of Notes window `id` to `path`: Markdown for a `.md` or `.markdown` name, else HTML. Each
 /// figure's graph goes beside it as `<name>_<graph>.png` (150 dpi). Returns how many pictures were written.
 pub fn export_report(project: &sheaf_core::Project, id: WindowId, path: &std::path::Path) -> Result<usize, String> {
-    use sheaf_core::report::{ReportPart, to_html, to_markdown};
     let notes = project.notes_window(id).ok_or("the Notes window is gone")?;
-    let parts = project.report_parts(&notes.text);
+    export_report_text(project, &notes.title(), &notes.text, path)
+}
+
+/// [`export_report`] of a report `text` titled `title` (T583: Batch Processing writes a re-pointed report this way).
+pub fn export_report_text(
+    project: &sheaf_core::Project,
+    title: &str,
+    text: &str,
+    path: &std::path::Path,
+) -> Result<usize, String> {
+    use sheaf_core::report::{ReportPart, to_html, to_markdown};
+    let parts = project.report_parts(text);
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("report").to_string();
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
     let picture = |name: &str| format!("{stem}_{name}.png");
@@ -68,7 +78,7 @@ pub fn export_report(project: &sheaf_core::Project, id: WindowId, path: &std::pa
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"));
-    let text = if markdown { to_markdown(&parts, &picture) } else { to_html(&notes.title(), &parts, &picture) };
+    let text = if markdown { to_markdown(&parts, &picture) } else { to_html(title, &parts, &picture) };
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(written)
 }

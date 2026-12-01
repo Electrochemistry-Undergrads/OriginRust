@@ -1574,6 +1574,14 @@ fn qpcr_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
     assert!(ok && out.contains("Pfaffl ratio with amplification factors 1.9"), "{err} {out}");
+    // T585: two reference genes.
+    let two = dir.join("two.csv");
+    std::fs::write(&two, "well,sample,gene,actin,gapdh\n1,ctrl,25.0,18.0,20.0\n2,ctrl,25.2,18.1,19.9\n3,ctrl,24.8,17.9,20.1\n4,treated,23.0,18.0,21.0\n5,treated,23.1,18.0,21.0\n6,treated,22.9,18.0,21.0\n").unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "qpcr", two.to_str().unwrap(), "--y", "sample,gene,actin,gapdh"]);
+    assert!(
+        ok && out.contains("geometric mean of 2 genes (actin, gapdh)") && out.contains("treated: ratio 5.657 ("),
+        "{err} {out}"
+    );
     let curve = dir.join("curve.csv");
     let mut text = String::from("well,copies,ct\n");
     for (i, q) in [10.0f64, 100.0, 1000.0, 10000.0].iter().enumerate() {
@@ -1582,6 +1590,23 @@ fn qpcr_runs_from_the_command_line() {
     std::fs::write(&curve, text).unwrap();
     let (ok, out, err) = sheaf(&["analyze", "qpcr-curve", curve.to_str().unwrap(), "--y", "copies,ct"]);
     assert!(ok && out.contains("amplification factor 2 (efficiency 100 %)"), "{err} {out}");
+}
+
+/// Western blot quantification (spec `statistics.md` section 54, T584).
+#[test]
+fn western_blot_runs_from_the_command_line() {
+    let dir = scratch("western");
+    let path = dir.join("w.csv");
+    std::fs::write(&path, "lane,group,target,actin\n1,ctrl,110,210\n2,ctrl,120,210\n3,ctrl,130,210\n4,drug,210,210\n5,drug,230,210\n6,drug,250,210\n").unwrap();
+    let file = path.to_str().unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10"]);
+    assert!(ok, "{err}");
+    assert!(
+        out.contains("6 lanes in 2 groups against the control ctrl") && out.contains("drug: fold change 2 ("),
+        "{out}"
+    );
+    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);
+    assert!(!ok && (err.contains("control") || out.contains("control")), "{err} {out}");
 }
 
 /// Frequency columns of the life-data tools (spec `statistics.md` sections 37, 47 and 48, T394).

@@ -18,7 +18,18 @@ pub enum BatchOutcome {
         template: String,
         files: Vec<PathBuf>,
         summary: Option<BatchSummary>,
+        report: Option<BatchReport>,
     },
+}
+
+/// A linked report written for each file (T583): the Notes window's report, its links to `book` re-pointed at each
+/// book made, written into `folder` as `<file name>.html` (or `.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchReport {
+    pub notes: sheaf_core::WindowId,
+    pub book: String,
+    pub folder: PathBuf,
+    pub markdown: bool,
 }
 
 /// The summary of a batch run (T233): one sheet of every book made, stacked in a new book.
@@ -44,6 +55,13 @@ pub struct BatchDialog {
     files: Vec<PathBuf>,
     selected: Option<usize>,
     error: Option<String>,
+    /// T583: the project's Notes windows (id, title, the first book their links name), the one chosen, the book
+    /// its links are re-pointed from, the folder and the format of the reports.
+    reports: Vec<(sheaf_core::WindowId, String, String)>,
+    report: Option<sheaf_core::WindowId>,
+    report_book: String,
+    report_folder: String,
+    report_markdown: bool,
 }
 
 impl BatchDialog {
@@ -57,7 +75,38 @@ impl BatchDialog {
             files: Vec::new(),
             selected: None,
             error: None,
+            reports: Vec::new(),
+            report: None,
+            report_book: String::new(),
+            report_folder: String::new(),
+            report_markdown: false,
         }
+    }
+
+    /// The Notes windows a report can come from (T583): id, title and the first book their links name.
+    pub fn set_reports(&mut self, reports: Vec<(sheaf_core::WindowId, String, String)>) {
+        self.reports = reports;
+    }
+
+    /// Chooses the report written for each file (T583); tests pick it this way.
+    #[cfg(test)]
+    pub fn set_report(&mut self, notes: Option<sheaf_core::WindowId>, folder: &str, markdown: bool) {
+        self.report = notes;
+        self.report_book = self.reports.iter().find(|r| Some(r.0) == notes).map(|r| r.2.clone()).unwrap_or_default();
+        self.report_folder = folder.to_string();
+        self.report_markdown = markdown;
+    }
+
+    /// The report the window asks for (T583).
+    fn report(&self) -> Option<BatchReport> {
+        let notes = self.report?;
+        let folder = self.report_folder.trim();
+        (!folder.is_empty() && !self.report_book.trim().is_empty()).then(|| BatchReport {
+            notes,
+            book: self.report_book.trim().to_string(),
+            folder: PathBuf::from(folder),
+            markdown: self.report_markdown,
+        })
     }
 
     /// Chooses the summary sheet (T233); `None` for no summary. Tests pick it this way.
@@ -141,8 +190,50 @@ impl BatchDialog {
                             ui.add(egui::TextEdit::singleline(&mut self.identifier).desired_width(120.0))
                                 .on_hover_text("The name of the summary's first column, which holds each row's file name");
                         });
-                        ui.checkbox(&mut self.delete_books, "Delete Intermediate Books");
+                        // T583: a report needs the books it reads, so they are kept with one.
+                        ui.add_enabled(
+                            self.report.is_none(),
+                            egui::Checkbox::new(&mut self.delete_books, "Delete Intermediate Books"),
+                        );
                     });
+                    // T583: a linked Notes report written for each file.
+                    if !self.reports.is_empty() {
+                        ui.horizontal(|ui| {
+                            ui.label("Report for Each File");
+                            let shown = self
+                                .reports
+                                .iter()
+                                .find(|r| Some(r.0) == self.report)
+                                .map_or_else(|| "(none)".to_string(), |r| r.1.clone());
+                            let before = self.report;
+                            egui::ComboBox::from_id_salt("batch_report").selected_text(shown).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.report, None, "(none)");
+                                for (id, title, _) in &self.reports {
+                                    ui.selectable_value(&mut self.report, Some(*id), title);
+                                }
+                            });
+                            if self.report != before {
+                                self.report_book = self
+                                    .reports
+                                    .iter()
+                                    .find(|r| Some(r.0) == self.report)
+                                    .map(|r| r.2.clone())
+                                    .unwrap_or_default();
+                            }
+                        });
+                        if self.report.is_some() {
+                            self.delete_books = false;
+                            ui.horizontal(|ui| {
+                                ui.label("Its links to book");
+                                ui.add(egui::TextEdit::singleline(&mut self.report_book).desired_width(80.0))
+                                    .on_hover_text("These links are re-pointed at each book made");
+                                ui.label("Folder");
+                                ui.add(egui::TextEdit::singleline(&mut self.report_folder).desired_width(200.0));
+                                ui.radio_value(&mut self.report_markdown, false, "HTML");
+                                ui.radio_value(&mut self.report_markdown, true, "Markdown");
+                            });
+                        }
+                    }
                 }
                 ui.label("Data files");
                 egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
@@ -183,6 +274,7 @@ impl BatchDialog {
                             template: self.templates[self.template].0.clone(),
                             files: self.files.clone(),
                             summary: self.summary(),
+                            report: self.report(),
                         };
                     }
                     if ui.button("Cancel").clicked() {

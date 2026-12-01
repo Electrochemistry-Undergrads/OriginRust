@@ -1016,17 +1016,24 @@ another formula ends it. One undo step ("Mirror columns").
 
 Mirror Sheet (T586) on the sheet tab's menu, after Duplicate: a new last sheet, active, named after the source
 with `_Mirror` (`Sheet1_Mirror`, then `Sheet1_Mirror2`...), whose columns mirror every column of the sheet as
-above (`Project::mirror_sheet`; the long name, when the source has one, gets " (mirror)"). Columns added to the
-source later are not mirrored. One undo step ("Mirror sheet"); refused for a sheet without columns.
+above (`Project::mirror_sheet`; the long name, when the source has one, gets " (mirror)"). One undo step ("Mirror
+sheet"); refused for a sheet without columns. The sheet is marked as a mirror sheet (`Worksheet::mirror_sheet`,
+saved): a column added to the source later gets its mirror in the same undo step, and the mirror sheet keeps its
+mirrors in the source's column order, its own other columns after them (T615). A column deleted from the source
+leaves its mirror with a broken formula (the red lock); it is not removed.
+
+Mirrors follow renames (T615): after every edit (`Project::sync_mirrors`, before the recalculation) a mirror whose
+source book, sheet or column was renamed gets the new reference, so it keeps following.
 
 The relationship is shown (T586): the lock in a mirror's formula row says "Mirror: follows its source column",
 and Column Properties has a Mirror box while the column has a source or mirrors: "Mirror of [Book1]Sheet1!B"
-with Stop Mirroring, and "Mirrored by [Book1]Sheet1_Mirror!B, ..." (`Project::column_place`). Stop Mirroring
+with Stop Mirroring, and "Mirrored by" with one line per mirror (`Project::column_place`). Go To Source and each mirror's Go To show
+that column (as Project Browser's Go To does) and leave the window open (T615). Stop Mirroring
 (`Project::stop_mirroring`) keeps the values as plain data: Recalculate None, the formula kept as history, the
 source forgotten; one undo step ("Stop mirroring").
 
 Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
-in the file; a whole-sheet mirror does not take columns added to its source later.
+in the file. Mirrors made by Copy Columns to do not take new source columns (only Mirror Sheet's sheets do).
 
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 

@@ -1631,6 +1631,11 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   formula is a number formula (`col(A) + col(B)`, `(col(A) + col(B)) / 2`, `1.8 * col(A) + 32`, `col(A) - 1.5`), the
   values are written without binary noise (12 significant digits: `98.6`, not `98.60000000000001`), and a row whose
   source is not a number stays empty.
+- **Dates in arithmetic** (T594): the arithmetic reads a date or time cell (of a source or of the examples) by its
+  stored value in days, not as shown, so the days between two date columns are their difference (`10` and `28` typed
+  for 2026-01-01/2026-01-11 and 2026-02-01/2026-03-01 is `col(B) - col(A)`), and a date column whose examples are a
+  date column plus a fixed number of days is `col(A) + 7` (two examples fix it; one does not). A date column's
+  results are shown and written as dates; a time of day is a fraction of a day.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other
@@ -1764,13 +1769,38 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   start with). A column without a long name takes the data set's name. One undo step, "Group Data Set".
 - **Summarize Replicates:** a new sheet `Summary` (`Summary2` ... when taken) after the others, shown: the sheet's X
   column (copied with its long name and units), then for each data set with replicate columns, in sheet order, its
-  Mean (Y), SD (Y error, n - 1) and N (Disregard) per row, each with the data set as long name, the statistic as
+  Mean (Y), SD (Y error, n - 1), SEM (SD / sqrt(N), Disregard, T588) and N (Disregard) per row, each with the data set as long name, the statistic as
   comment and `Group`/`Role` parameters. Missing and masked cells are left out of a row; one value gives a missing SD,
   none a missing mean and SD and N 0. One undo step, "Summarize Replicates".
 - **Summarize and Plot Mean +/- SD:** the same, then a Line + Symbol graph of the means, each with its SD column as
   error bars, in the same undo step.
-- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM bars, and
-  table-specific analyses (ANOVA, Kaplan-Meier) started from the roles.
+- **Compare Data Sets (One-Way ANOVA) (T588):** a new sheet `Data Set Values` (`Data Set Values2` ... when taken)
+  with one column per data set holding all its replicate values, row by row (missing and masked cells left out; long
+  name and `Group` = the data set, `Role` = `Values`), then the one-way ANOVA report of those columns (Tukey means
+  comparison, alpha 0.05, as Statistics > ANOVA's defaults) on a sheet of its own, shown. Two or more data sets are
+  needed. One undo step, "Compare Data Sets".
+- **Survival data sets (T589):** `Role` `Survival` marks a survival data set, as GraphPad Prism's survival tables:
+  each cell is 1 for an event (death) or 0 for a censored case at the time in the sheet's X column, and an empty cell
+  is a subject not in that set. Group Selected Columns... has a "Survival data (1 = event, 0 = censored)" box, and
+  `.pzfx` survival tables import with this role. Survival data sets are not replicates (Summarize and Compare leave
+  them out).
+- **Kaplan-Meier of Survival Data Sets (T589):** a new sheet `Survival Data` (`Survival Data2` ...) with one row per
+  subject: its time (the X column's long name, else "Time"), Censored (1 = censored, 0 = event, the Kaplan-Meier tool's
+  default censoring value) and Data set (text); empty and masked cells and rows without a time are left out, a cell
+  other than 0 or 1 is refused with the data set and row. Then the Kaplan-Meier report of those columns (Statistics >
+  Survival Analysis defaults: quartiles, mean, survival curves graph; log-rank test and the group column when there
+  are two or more data sets) on a sheet of its own, shown, with its graph in front. One undo step, "Kaplan-Meier of
+  Survival Data Sets".
+- **Summarize and Plot Mean +/- SEM (T590):** the same as Mean +/- SD, but the SEM column is the Y error column (the
+  SD column Disregard), so the graph's error bars are the SEMs.
+- **Two-Way ANOVA of Data Sets (Data Set x Row) (T591, as Prism's grouped tables):** a new sheet `Grouped Values`
+  (`Grouped Values2` ...) in Origin's indexed layout, one row per replicate value: Data set (factor A), Row (factor
+  B: the row's text in the sheet's Label column, else its X value, else "Row k") and Value; missing and masked cells
+  are left out. Then the two-way ANOVA report of those columns (Statistics > ANOVA defaults: Tukey, alpha 0.05), with
+  the interaction when some cell of the design holds two or more values, on a sheet of its own, shown. Two or more
+  data sets and rows are needed. One undo step, "Two-Way ANOVA of Data Sets".
+- **Not built:** time roles beyond survival; separate Column and Grouped table kinds with menus of their own (the
+  analyses above work on any sheet's data sets).
 
 ## 14. Suggested Rust data model (P0)
 

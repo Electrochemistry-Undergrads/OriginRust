@@ -355,6 +355,10 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T586](T586-mirror-sheets.md) | Mirror Sheet on the sheet tab; a column's mirror source and mirrors in Column Properties, Stop Mirroring | S | done 2026-11-30 (partly) |
 | [T615](T615-mirror-sheet-sync.md) | Mirror sheets take new source columns; mirrors follow renames; Go To in Column Properties' Mirror box | S | done 2026-12-01 |
 | [T533](T533-data-sets.md) | Worksheet > Data Sets: replicate data sets, Summarize Replicates (Mean/SD/N), Mean +/- SD graph (Origin 2026b Life Science tables, slice 1) | S | done 2026-11-30 (workbook-model 13v) |
+| [T588](T588-compare-data-sets.md) | Worksheet > Data Sets > Compare Data Sets (one-way ANOVA of the pooled replicates) and SEM in Summarize Replicates (Life Science tables, slice 2) | S | done 2026-11-30 (workbook-model 13v) |
+| [T589](T589-survival-data-sets.md) | Survival data sets (Role Survival, Prism survival tables) and Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets (Life Science tables, slice 3) | S | done 2026-11-30 (workbook-model 13v) |
+| T590 | Worksheet > Data Sets > Summarize and Plot Mean +/- SEM (SEM error bars; Life Science tables, slice 4) | XS | done 2026-11-30 (workbook-model 13v; no brief file) |
+| T591 | Worksheet > Data Sets > Two-Way ANOVA of Data Sets (data set x row, as Prism grouped tables; Life Science tables, slice 5) | S | done 2026-11-30 (workbook-model 13v; no brief file) |
 | [T531](T531-km-loglog.md) | Log-log limits of the Kaplan-Meier curve | S | done 2026-11-30 (statistics 20) |
 | [T529](T529-smoothing-mult-init.md) | Estimated initial states for multiplicative Holt-Winters | S | done 2026-11-30 (statistics 42) |
 | [T528](T528-smoothing-initial.md) | Exponential smoothing with estimated initial states | S | done 2026-11-29 (statistics 42) |
@@ -571,6 +575,8 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports") |
 | [T584](T584-western-blot.md) | Western blot quantification: bands over a loading control, fold change against a control group | S | done 2026-11-30 (statistics 54) |
 | [T585](T585-qpcr-reference-genes.md) | qPCR with several reference genes (geometric mean) | S | done 2026-11-30 (statistics 50) |
+| T592 | Import PDF Tables: several tables per page (split at wide line gaps, a sheet each, titles kept with their table) | XS | done 2026-11-30 (import-pdf.md; no brief file) |
+| T594 | Flash Fill arithmetic on dates: days between two date columns, a date plus a fixed number of days (stored day values) | XS | done 2026-11-30 (workbook-model Flash Fill; no brief file) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |
 | [T45](T45-hexbin-plot.md) | Hexbin plot: hexagonal bins coloured by count | M | done 2026-11-15 (`hexbin`, macOS) |
@@ -580,7 +586,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T49](T49-parallel-plot.md) | Parallel Plot and Parallel Index (parallel coordinates) | M | done 2026-11-15 (graphing 14.25, `parallel-plot`, macOS); left: Parallel Sets, curvature, colour map, axis reordering, Origin defaults unmeasured |
 | [T50](T50-treemap.md) | Treemap: nested rectangles sized by value (six Origin layouts) | M | done 2026-11-15 (graphing 14.26, `treemap`, macOS); left: Origin defaults/colours/labels unmeasured, hover and drill-down, colour by value |
 | [T51](T51-sunburst.md) | Sunburst plot: hierarchy as concentric rings coloured by value | M | done 2026-11-15 (graphing 14.27, `sunburst`, macOS); left: Origin defaults unmeasured, hover and Collapse/Expand drilling |
-| [T52](T52-slope-annotation.md) | Slope annotation between two data points (per decade on log axes) | M | done 2026-11-15 (graphing 17.6, Tools > Slope, `--slope`, macOS); left: Origin's look and label unmeasured, label dragging, decimals |
+| [T52](T52-slope-annotation.md) | Slope annotation between two data points (per decade on log axes) | M | done 2026-11-15 (graphing 17.6, Tools > Slope, `--slope`, macOS); Decimal places in Properties, new labels default to two decimals and old projects retain four significant digits; left: native look/interaction measurements, label dragging |
 | [T53](T53-set-multiple-columns.md) | Set Multiple Columns Values (Ctrl+Shift+Q): one formula over the selected columns with `j` | M | done, merged 2026-11-15 (expression-language 7); Origin's window and `j` measured 2026-11-15 (7.1); left: non-adjacent, locked and text columns in Origin |
 | [T54](T54-save-window-as.md) | Save Window As (`.sheafbook`/`.sheafgraph` window files opened by appending) and Recent Books / Recent Graphs | M | done, merged 2026-11-15 (window-files.md); left: Origin measurements, Save Template As |
 | [T55](T55-iir-fir-filters.md) | IIR Filter (Butterworth, Chebyshev I/II, elliptic) and FIR Filter (window, least squares) design and application | L | done, merged 2026-11-15 (analysis-tools 17, `iir-filter`/`fir-filter`, macOS); left: Origin measurements, SOS/ZPK/state-space/coefficient output sheets, preview panels, custom FIR window, `dfilterapply`; Bessel is not an Origin method |

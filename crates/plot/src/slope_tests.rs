@@ -23,6 +23,8 @@ fn graph(xs: &[f64], ys: &[f64], units: (&str, &str)) -> (Project, WindowId, Col
 fn annotate(p: &mut Project, g: WindowId, y: ColumnId, a: usize, b: usize) {
     let mut s = SlopeAnnotation::new(y, a, b);
     s.color = Some(INK);
+    // Keep the numerical/geometry fixtures in the format of projects saved before decimal places.
+    s.decimal_places = None;
     p.graph_mut(g).unwrap().layers[0].slopes.push(s);
 }
 
@@ -70,6 +72,32 @@ fn the_value_has_four_significant_digits() {
     let (mut p, g, y) = graph(&[0.0, 3.0], &[0.0, 1.0], ("", ""));
     annotate(&mut p, g, y, 0, 1);
     assert_eq!(text(&p, g), "slope = 0.3333");
+}
+
+#[test]
+fn new_slopes_use_two_decimal_places_and_fixed_precision_keeps_the_units() {
+    let (mut p, g, y) = graph(&[1.0, 10.0], &[0.0, 1.0 / 3.0], ("A", "mV"));
+    scales(&mut p, g, ScaleKind::Log10, ScaleKind::Linear);
+    let mut s = SlopeAnnotation::new(y, 0, 1);
+    s.color = Some(INK);
+    p.graph_mut(g).unwrap().layers[0].slopes.push(s);
+    assert_eq!(text(&p, g), "slope = 0.33 mV/dec");
+    for (places, expected) in [(Some(0), "0"), (Some(3), "0.333"), (Some(6), "0.333333"), (None, "0.3333")] {
+        p.graph_mut(g).unwrap().layers[0].slopes[0].decimal_places = places;
+        assert_eq!(text(&p, g), format!("slope = {expected} mV/dec"));
+    }
+    p.graph_mut(g).unwrap().layers[0].slopes[0].decimal_places = Some(u8::MAX);
+    assert_eq!(text(&p, g), "slope = 0.333333333333333 mV/dec");
+}
+
+#[test]
+fn fixed_decimal_places_round_negative_values_and_keep_trailing_zeroes() {
+    let (mut p, g, y) = graph(&[0.0, 1.0], &[0.0, -1.236], ("", ""));
+    annotate(&mut p, g, y, 0, 1);
+    p.graph_mut(g).unwrap().layers[0].slopes[0].decimal_places = Some(2);
+    assert_eq!(text(&p, g), "slope = -1.24");
+    p.column_mut(y).unwrap().data = ColumnData::numeric(vec![0.0, 2.0]);
+    assert_eq!(text(&p, g), "slope = 2.00");
 }
 
 #[test]
@@ -277,7 +305,7 @@ fn plots_sharing_a_y_column_are_told_apart_by_their_x_column() {
     let g = p.add_graph(Template::Scatter);
     p.add_plot_xy(g, 0, Some(x1), y, None).unwrap();
     p.add_plot_xy(g, 0, Some(x2), y, None).unwrap();
-    for (plot, want) in [(0, "slope = 4"), (1, "slope = 2")] {
+    for (plot, want) in [(0, "slope = 4.00"), (1, "slope = 2.00")] {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
         l.slopes.clear();
         let mut s = SlopeAnnotation::for_plot(&l.plots[plot], 0, 1);
@@ -288,7 +316,7 @@ fn plots_sharing_a_y_column_are_told_apart_by_their_x_column() {
     // Without a stored X the first plot of that Y is used.
     let l = &mut p.graph_mut(g).unwrap().layers[0];
     l.slopes[0].x = None;
-    assert_eq!(text(&p, g), "slope = 4");
+    assert_eq!(text(&p, g), "slope = 4.00");
 }
 
 #[test]

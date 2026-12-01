@@ -1,5 +1,5 @@
 //! The properties window of a slope annotation (double click, right-click Properties): Show Legs,
-//! colour (Auto is the plot's) and width. OK and Apply are one undo step each.
+//! colour (Auto is the plot's), width and decimal places. OK and Apply are one undo step each.
 
 use super::graph_props::color_button;
 use eframe::egui::{self, DragValue};
@@ -18,6 +18,8 @@ pub struct SlopeDialog {
     auto_color: bool,
     color: Color,
     width: f64,
+    fixed_decimals: bool,
+    decimal_places: u8,
 }
 
 impl SlopeDialog {
@@ -34,6 +36,8 @@ impl SlopeDialog {
             auto_color: s.color.is_none(),
             color: s.color.unwrap_or(Color::BLACK),
             width: s.width_pt,
+            fixed_decimals: s.decimal_places.is_some(),
+            decimal_places: s.decimal_places.unwrap_or(2).min(15),
         })
     }
 
@@ -73,6 +77,18 @@ impl SlopeDialog {
                     ui.label("Width");
                     ui.add(DragValue::new(&mut self.width).range(0.0..=40.0).speed(0.1).suffix(" pt"));
                     ui.end_row();
+                    ui.label("Label format");
+                    ui.checkbox(&mut self.fixed_decimals, "Fixed decimal places");
+                    ui.end_row();
+                    let label = ui.label("Decimal places");
+                    ui.add_enabled(self.fixed_decimals, DragValue::new(&mut self.decimal_places).range(0..=15))
+                        .labelled_by(label.id);
+                    ui.end_row();
+                    if !self.fixed_decimals {
+                        ui.label("");
+                        ui.weak("Automatic: 4 significant digits");
+                        ui.end_row();
+                    }
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
@@ -99,6 +115,7 @@ impl SlopeDialog {
                 s.show_legs = self.show_legs;
                 s.color = (!self.auto_color).then_some(self.color);
                 s.width_pt = self.width;
+                s.decimal_places = self.fixed_decimals.then_some(self.decimal_places.min(15));
             }
         });
     }

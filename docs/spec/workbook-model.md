@@ -1608,6 +1608,11 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   formula is a number formula (`col(A) + col(B)`, `(col(A) + col(B)) / 2`, `1.8 * col(A) + 32`, `col(A) - 1.5`), the
   values are written without binary noise (12 significant digits: `98.6`, not `98.60000000000001`), and a row whose
   source is not a number stays empty.
+- **Dates in arithmetic** (T594): the arithmetic reads a date or time cell (of a source or of the examples) by its
+  stored value in days, not as shown, so the days between two date columns are their difference (`10` and `28` typed
+  for 2026-01-01/2026-01-11 and 2026-02-01/2026-03-01 is `col(B) - col(A)`), and a date column whose examples are a
+  date column plus a fixed number of days is `col(A) + 7` (two examples fix it; one does not). A date column's
+  results are shown and written as dates; a time of day is a fraction of a day.
 - **The window "Flash Fill":** the rule as a formula ("cannot be written as a formula" when its fixed text holds a
   `"`), and a preview of the first 8 rows (sources | result, the examples marked). Fill Values writes the results,
   the examples as typed; a row with no source text stays empty. A number or date column stays one when every other

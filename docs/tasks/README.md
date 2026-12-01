@@ -571,6 +571,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T584](T584-western-blot.md) | Western blot quantification: bands over a loading control, fold change against a control group | S | done 2026-11-30 (statistics 54) |
 | [T585](T585-qpcr-reference-genes.md) | qPCR with several reference genes (geometric mean) | S | done 2026-11-30 (statistics 50) |
 | T592 | Import PDF Tables: several tables per page (split at wide line gaps, a sheet each, titles kept with their table) | XS | done 2026-11-30 (import-pdf.md; no brief file) |
+| T594 | Flash Fill arithmetic on dates: days between two date columns, a date plus a fixed number of days (stored day values) | XS | done 2026-11-30 (workbook-model Flash Fill; no brief file) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |
 | [T45](T45-hexbin-plot.md) | Hexbin plot: hexagonal bins coloured by count | M | done 2026-11-15 (`hexbin`, macOS) |

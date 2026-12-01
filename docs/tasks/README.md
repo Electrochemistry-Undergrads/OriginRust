@@ -443,7 +443,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | done 2026-11-21 (Sheaf's own) |
 | [T68](T68-drop-line-and-column-label.md) | 4 (B4 slice 1), P1 | S | Done 2026-11-15 (graphing 18.12): Vertical Drop Line and Column + Label as Origin's DROPLINE and ColumnLabel; left: the rest of B4 |
 | [T69](T69-zoom-all-scale-tools.md) | 4 (B1), P1 | S | Done 2026-11-15: View > Zoom All (zoom to all objects, not a presentation), Tools-bar Scale In / Scale Out (measured in graphing 23); left: Ctrl+drag "Enlarged" graph, double-click restore, combo percentage, drawing objects outside the page |
-| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats and private clipboard restart persistence. The spec records measured behavior, Sheaf field mappings and the remaining choices. |
+| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats, private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Sheaf field mappings and the remaining choices. |
 
 ## Index
 
@@ -472,7 +472,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T18](T18-backlog.md) | Large items not yet briefed (scripting, 3D, Options, importers, templates) | - | backlog |
 | [T19](T19-import-and-column-dialogs.md) | ASCII import options, Import Wizard pages, Column Properties formats | M | items 1 and 3 done; delimiter sets, consecutive-run combining and row/column range-pattern selection with except-first batch scope added; seven Import Wizard pages measured and added (remaining controls in brief) |
 | [T20](T20-automatic-axis-range.md) | Automatic axis range as Origin (8 % margin, step rule, log padding), Rescale Margin | M | done (`522c625`) |
-| [T21](T21-graph-defaults.md) | Graph defaults as Origin: colour order, fonts, line widths, ticks, symbols, dashes | M | done; four stock legend anchors, major tick lengths in .opj and measured thin-width dash interpolation copied; round dash caps/backend rounding, other template legend placements and chosen minor tick lengths remain |
+| [T21](T21-graph-defaults.md) | Graph defaults as Origin: colour order, fonts, line widths, ticks, symbols, dashes | M | done; four stock legend anchors, major tick lengths in .opj and measured thin-width dash interpolation and round dash caps copied; backend width rounding, other template legend placements and chosen minor tick lengths remain |
 | [T22](T22-curve-mathematics.md) | Mathematics: Average Multiple Curves, Intersect, Polygon Area | M | done, merged (`734a1ff`); Origin details unmeasured (spec `analysis-curve-math.md`) |
 | [T23](T23-data-manipulation-tools.md) | Subtract Straight Line, Reduce to Evenly Spaced X, Curve Translate X/Y, Median Filter | M | done, merged (`f66dbea`); Origin details unmeasured (spec section 12) |
 | [T24](T24-drawn-graph-objects.md) | Drawn objects on graphs: line, arrow, rectangle, ellipse | M | done, merged (`542fef7`); within-layer shape front/back ordering and endpoint/corner resizing added (resizing merged 2026-11-19 from the idle `origin/shape-resize`); other object kinds/layers remain |

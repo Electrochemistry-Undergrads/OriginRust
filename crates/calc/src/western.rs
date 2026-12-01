@@ -8,9 +8,14 @@
 //! standard error of the mean fold change (`SD / sqrt(n)`), its t interval with `n - 1` degrees of freedom and
 //! Welch's two-sided t test of the group's fold changes against the control's.
 //!
+//! **Across the groups** (T593): the one-way ANOVA of the lanes' fold changes (`F = MS between / MS within` on
+//! `k - 1` and `N - k` degrees of freedom) and Dunnett's many-to-one test of each group against the control with the
+//! pooled variance `MS within`: `t = (mean - mean_control) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the
+//! `k - 1` comparisons (`crate::dunnett`).
+//!
 //! Checked against numpy and scipy (`tools/western-ref.py`) in the tests below.
 
-use statrs::distribution::{ContinuousCDF, StudentsT};
+use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
 
 /// One group's result.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,6 +29,17 @@ pub struct GroupResult {
     pub fold_low: f64,
     pub fold_high: f64,
     /// Welch's two-sided test against the control (NaN for the control itself).
+    pub p: f64,
+    /// Dunnett's adjusted two-sided test against the control with the pooled variance (T593; NaN for the control).
+    pub p_dunnett: f64,
+}
+
+/// The one-way ANOVA of the lanes' fold changes across the groups (T593).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Anova {
+    pub f: f64,
+    pub df_between: f64,
+    pub df_within: f64,
     pub p: f64,
 }
 
@@ -40,6 +56,7 @@ pub struct Lane {
 pub struct Western {
     pub lanes: Vec<Lane>,
     pub groups: Vec<(String, GroupResult)>,
+    pub anova: Anova,
 }
 
 /// Why the quantification failed.
@@ -166,14 +183,48 @@ pub fn quantify(
                     fold_low: low,
                     fold_high: high,
                     p,
+                    p_dunnett: f64::NAN,
                 },
             )
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let mut groups = groups;
+    let anova = across_groups(&mut groups, control);
     Ok(Western {
         lanes: lanes.into_iter().map(|(group, ratio)| Lane { group, ratio, fold: ratio / mc }).collect(),
         groups,
+        anova,
     })
+}
+
+/// The one-way ANOVA of the fold changes and Dunnett's tests against the control, written into `groups` (T593).
+fn across_groups(groups: &mut [(String, GroupResult)], control: &str) -> Anova {
+    let k = groups.len() as f64;
+    let total: f64 = groups.iter().map(|(_, g)| g.n as f64).sum();
+    let grand = groups.iter().map(|(_, g)| g.n as f64 * g.mean_fold).sum::<f64>() / total;
+    let ss_between: f64 = groups.iter().map(|(_, g)| g.n as f64 * (g.mean_fold - grand).powi(2)).sum();
+    let ss_within: f64 = groups.iter().map(|(_, g)| (g.n as f64 - 1.0) * g.sd_fold * g.sd_fold).sum();
+    let (df1, df2) = (k - 1.0, total - k);
+    let msw = ss_within / df2;
+    let f = (ss_between / df1) / msw;
+    let p = match FisherSnedecor::new(df1, df2) {
+        Ok(d) if f.is_finite() => d.sf(f),
+        _ => f64::NAN,
+    };
+    let Some(c) = groups.iter().position(|(n, _)| n == control) else {
+        return Anova { f, df_between: df1, df_within: df2, p };
+    };
+    let (cm, cn) = (groups[c].1.mean_fold, groups[c].1.n);
+    let sizes: Vec<usize> = groups.iter().enumerate().filter(|(i, _)| *i != c).map(|(_, (_, g))| g.n).collect();
+    let loadings = crate::dunnett::dunnett_loadings(&sizes, cn);
+    for (i, (_, g)) in groups.iter_mut().enumerate() {
+        if i == c || msw.is_nan() || msw <= 0.0 {
+            continue;
+        }
+        let t = (g.mean_fold - cm) / (msw * (1.0 / g.n as f64 + 1.0 / cn as f64)).sqrt();
+        g.p_dunnett = crate::dunnett::dunnett_p(t, &loadings, df2);
+    }
+    Anova { f, df_between: df1, df_within: df2, p }
 }
 
 #[cfg(test)]
@@ -212,6 +263,14 @@ mod tests {
         assert!(close(e.mean_fold, 0.639797840665761) && close(e.fold_low, 0.385769778047637));
         assert!((e.p - 0.00995796821593658).abs() < 1e-10, "{}", e.p);
         assert!(close(w.lanes[3].fold, 2.19827311917848) && close(w.lanes[9].fold, 0.543902627425604));
+        // T593: scipy.stats.f_oneway and scipy.stats.dunnett (quasi-Monte Carlo, so Dunnett to about 1e-5).
+        assert!((w.anova.f - 109.624157001117).abs() < 1e-9 && (w.anova.p - 5.20948041538117e-06).abs() < 1e-15);
+        assert_eq!((w.anova.df_between, w.anova.df_within), (2.0, 7.0));
+        assert!(c.p_dunnett.is_nan());
+        // scipy's quasi-Monte Carlo value (2.943e-5) is only good to about 1e-5 this far in the tail; the
+        // quadrature of crate::dunnett gives 2.429e-5 (not checked against a second exact method).
+        assert!((d.p_dunnett - 2.94315211090135e-05).abs() < 1e-5, "{}", d.p_dunnett);
+        assert!((e.p_dunnett - 0.0425192099967807).abs() < 1e-5, "{}", e.p_dunnett);
         assert_eq!(w.lanes.len(), 10);
     }
 

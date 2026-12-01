@@ -26,3 +26,10 @@ for name in ["ctrl", "drug", "dose2"]:
     print(f"{name}: n={n} mean_ratio={r.mean():.15g} sd_ratio={r.std(ddof=1):.15g} mean_fold={f.mean():.15g} "
           f"sd_fold={sd:.15g} sem={sem:.15g} low={f.mean() - t * sem:.15g} high={f.mean() + t * sem:.15g} p={p:.15g}")
 print("fold", ", ".join(f"{v:.15g}" for v in fold))
+
+# T593: one-way ANOVA of the fold changes and Dunnett's many-to-one test against the control.
+ctrl, drug, dose2 = (fold[g == n] for n in ["ctrl", "drug", "dose2"])
+a = stats.f_oneway(ctrl, drug, dose2)
+print(f"anova F={a.statistic:.15g} p={a.pvalue:.15g}")
+d = stats.dunnett(drug, dose2, control=ctrl)
+print("dunnett t", ", ".join(f"{v:.15g}" for v in d.statistic), "p", ", ".join(f"{v:.15g}" for v in d.pvalue))

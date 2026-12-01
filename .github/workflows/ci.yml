@@ -36,3 +36,25 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --exclude sheaf-app --all-targets -- -D warnings
       - run: cargo test --workspace --exclude sheaf-app
+
+  app-linux:
+    # T526-linux: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T526-linux-desktop-app.md).
+    # X11, Wayland, EGL/GLX and xkbcommon are loaded when the app starts, so building should need no display
+    # packages (worked out from the dependencies; this job has not run yet). The UI tests (egui_kittest) draw
+    # without a window, but they have not yet been run on Linux, so that step does not fail the job until it has
+    # been seen to pass.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: debug0-v1-rust-app
+      - run: cargo clippy -p sheaf-app --all-targets -- -D warnings
+      - run: cargo build -p sheaf-app
+      - name: UI tests (not yet seen to pass on Linux)
+        continue-on-error: true
+        run: cargo test -p sheaf-app

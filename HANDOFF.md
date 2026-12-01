@@ -57,6 +57,9 @@ or stacked bars/areas.
 - [Known issues and UI walkthrough](docs/tasks/known-issues.md): preserved findings and acceptance
   cases. Specs remain the source of measured behaviour and numeric fixtures.
 - [Roadmap](docs/ROADMAP.md) and [parity](docs/spec/feature-parity.md): broad progress, not task claims.
+- [Installer and launcher](installer/README.md) ([ADR 0015](docs/adr/0015-installer-and-launcher.md)):
+  installed copies rebuild themselves from every push to `main`. When a push adds, renames or removes a
+  binary or package, update the lists at the top of `installer/install.sh` and `installer/install.ps1`.
 - [Archived handoff](docs/archive/HANDOFF-2026-11-15.md): the complete previous file at `dec7374`,
   unchanged, including merge history, detailed findings, owner questions and local resource notes.
 

@@ -950,6 +950,10 @@ pub struct SankeyStyle {
     /// A chord diagram (T598): no ticks and values round the ring; the ring then keeps their room.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chord_no_ticks: bool,
+    /// A chord diagram (T599): the names are written along the radius (reading outward on the right half, inward
+    /// on the left) instead of level.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_radial_names: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).

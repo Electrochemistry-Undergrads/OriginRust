@@ -49,7 +49,7 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
-    /// A chord diagram's Ticks tab (T598, Sheaf's own: graphing spec 14.34).
+    /// A chord diagram's Ring tab: ticks (T598) and names (T599), Sheaf's own (graphing spec 14.34).
     ChordTicks,
     Vector,
     Display,
@@ -121,7 +121,7 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
                 tabs.push((DetailTab::SunburstGeometry, "Pie Geometry", true));
             }
             if plot.kind == PlotKind::Chord {
-                tabs.push((DetailTab::ChordTicks, "Ticks", true));
+                tabs.push((DetailTab::ChordTicks, "Ring", true));
             }
             let curve = plot.kind.has_line() || plot.kind.has_symbols();
             if curve && !plot.kind.is_bar() && !plot.kind.is_area() {
@@ -2229,12 +2229,14 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
     ui.weak("Squarified layouts sort the rectangles by size and ignore the Order.");
 }
 
-/// A chord diagram's Ticks tab (T598): the ticks and values round the ring (T595), on or off.
+/// A chord diagram's Ring tab: the ticks and values round the ring (T595, T598) on or off, and the names along
+/// the radius (T599).
 fn chord_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
     let mut on = !s.chord_no_ticks;
     if ui.checkbox(&mut on, "Ticks and values round the ring").changed() {
         s.chord_no_ticks = !on;
     }
+    ui.checkbox(&mut s.chord_radial_names, "Names along the radius");
     ui.weak(
         "A tick at every step of flow along each arc, labelled with its value; off, the ring grows into their room.",
     );

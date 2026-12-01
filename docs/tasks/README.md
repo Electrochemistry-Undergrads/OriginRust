@@ -585,6 +585,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T595](T595-chord-ticks.md) | Chord Diagram ticks and values round the ring | S | done 2026-11-30 (graphing 14.34), not measured |
 | [T597](T597-launcher-xdg-root.md) | Launcher: an XDG_DATA_HOME starting at the root counts as absolute, also on Windows | S | done 2026-12-01 |
 | [T598](T598-chord-no-ticks.md) | Chord Diagram ticks off (`--chord-no-ticks`, Plot Details Ticks tab) | S | done 2026-12-01 (graphing 14.34), not measured |
+| [T599](T599-chord-radial-names.md) | Chord Diagram names along the radius (`--chord-radial-names`, Plot Details Ring tab) | S | done 2026-12-01 (graphing 14.34), not measured |
 | [T64](T64-significance-plot.md) | Multiple comparisons plot with significance brackets | M | done 2026-11-15 (statistics 23, `significance-plot`, macOS); left: two-way ANOVA, paired and one-sample, Origin measurements, editable brackets |
 | [T77](T77-new-graph-and-project-without-data.md) | File > New > Graph and Standard New Graph (empty graph from the default template), Save Project without Data... and Duplicate Project without Data (B12 slice) | M | done 2026-11-16 (`new-graph-nodata`, graphing.md 25, project-file-format.md); Origin behaviour of the two project items unmeasured |
 | [T125](T125-drawn-shape-clipboard.md) | Drawn-shape Cut/Copy/Paste (B2 slice) | M | done 2026-11-19 (graphing 17.8): right-click Cut/Copy and page Paste at the clicked point, not measured; left: Edit menu/keyboard routes, several objects |

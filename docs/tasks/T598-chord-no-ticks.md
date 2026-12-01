@@ -3,7 +3,7 @@
 **Status:** done 2026-12-01 (Claude Windows "claude:1", graphing 14.34), not measured. A chord diagram can leave out
 the ticks and values round its ring (T595): `SankeyStyle::chord_no_ticks`, saved with the plot, set by
 `sheaf plot -t chord --chord-no-ticks` (also with `--matrix`). Without them the names sit 4 pt outside the ring,
-which grows into the room the values took. Plot Details has a Ticks tab for a chord plot with "Ticks and values
+which grows into the room the values took. Plot Details has a Ticks tab (named Ring since T599) for a chord plot with "Ticks and values
 round the ring".
 **Size:** S. **Source:** T595 "Left".
 

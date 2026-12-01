@@ -3548,10 +3548,14 @@ are every numeric column. `--matrix` with another template is refused.
   values and the widest name stay inside the frame.
 - Ticks off (T598): `sheaf plot -t chord --chord-no-ticks` (also with `--matrix`) leaves out the ticks and their
   values (`SankeyStyle::chord_no_ticks`, saved with the plot); the names then sit 4 pt outside the ring, which grows
-  into the room the values took. In the app, Plot Details has a Ticks tab for a chord plot (Sheaf's own) with "Ticks
+  into the room the values took. In the app, Plot Details has a Ring tab for a chord plot (Sheaf's own) with "Ticks
   and values round the ring", on by default; OK applies it with Undo.
-- Not done: directed arrow heads, label rotation, a tick style, Origin's own Plot Details tabs (a matrix as the
-  input: T506).
+- Names along the radius (T599): `--chord-radial-names`, or "Names along the radius" on the Ring tab
+  (`SankeyStyle::chord_radial_names`, saved with the plot), writes each name along the radius through its arc's
+  middle, the middle of the text on the radius, at the same distance outside the ring: on the right half reading
+  outward (rotated 90 degrees less the angle from the top), on the left half reading inward and ending there, so no
+  name is upside down. The room left in the frame is the same as for level names (the widest name).
+- Not done: directed arrow heads, a tick style, Origin's own Plot Details tabs (a matrix as the input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 

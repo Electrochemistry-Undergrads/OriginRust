@@ -1151,6 +1151,9 @@ pub struct PlotArgs {
     /// Chord diagram (T598): leave out the ticks and values round the ring.
     #[arg(long)]
     pub chord_no_ticks: bool,
+    /// Chord diagram (T599): write the names along the radius.
+    #[arg(long)]
+    pub chord_radial_names: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]

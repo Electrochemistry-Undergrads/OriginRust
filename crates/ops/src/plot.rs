@@ -179,6 +179,8 @@ pub struct PlotSpec {
     pub upset_by_set: bool,
     /// A chord diagram without ticks and values round the ring (T598).
     pub chord_no_ticks: bool,
+    /// A chord diagram's names along the radius (T599).
+    pub chord_radial_names: bool,
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
@@ -434,7 +436,7 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
                 named_columns(project, book, sheet, &a.y)?
             };
             let g = project.plot_chord_matrix(labels, &flows)?;
-            set_chord_no_ticks(project, g, a.chord_no_ticks);
+            set_chord_options(project, g, a);
             g
         } else {
             let ends: Vec<ColumnId> = match a.group.as_deref() {
@@ -458,7 +460,7 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
             };
             if template == Template::Chord {
                 let g = project.plot_chord(source, target, weight)?;
-                set_chord_no_ticks(project, g, a.chord_no_ticks);
+                set_chord_options(project, g, a);
                 g
             } else {
                 let g = project.plot_network(source, target, weight)?;
@@ -576,10 +578,11 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 
 /// A Parallel Plot or Parallel Index of the numeric columns among `ys`; `group` names the group column of a parallel
 /// index or the colour column of a parallel plot (`none`: the plot colour), see [`PlotSpec::group`].
-/// Leaves out a chord diagram's ticks and values round the ring (T598).
-fn set_chord_no_ticks(project: &mut Project, graph: WindowId, on: bool) {
+/// A chord diagram's options: no ticks and values round the ring (T598), names along the radius (T599).
+fn set_chord_options(project: &mut Project, graph: WindowId, a: &PlotSpec) {
     if let Some(pl) = project.graph_mut(graph).and_then(|g| g.layers.first_mut()).and_then(|l| l.plots.first_mut()) {
-        pl.sankey.chord_no_ticks = on;
+        pl.sankey.chord_no_ticks = a.chord_no_ticks;
+        pl.sankey.chord_radial_names = a.chord_radial_names;
     }
 }
 

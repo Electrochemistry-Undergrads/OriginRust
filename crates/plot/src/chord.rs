@@ -15,7 +15,9 @@
 //!   the X axis tick font at 0.6 of its size, except a tick within 12 pt of its arc's end. `chord_no_ticks` (T598)
 //!   leaves them out, and the ring grows into their room.
 //! - A node's name is written outside its arc at its middle, beyond the tick values, in the X axis tick font at 0.8
-//!   of its size: on the right half starting there, on the left half ending there.
+//!   of its size: on the right half starting there, on the left half ending there. With `chord_radial_names` (T599)
+//!   it is written along the radius instead, its middle on the radius: reading outward on the right half, and on the
+//!   left half reading inward so that it is never upside down, ending there.
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -47,6 +49,8 @@ pub(crate) struct ChordData {
     pub font: Font,
     /// Ticks and values round the ring (T595), unless the plot turns them off (T598).
     pub ticks: bool,
+    /// Names along the radius (T599).
+    pub radial: bool,
 }
 
 impl ChordData {
@@ -71,7 +75,8 @@ impl ChordData {
         let colors = (0..k).map(|i| layer.palette.color(i, k)).collect();
         let mut font = layer.x_axis.tick_font.clone();
         font.size_pt *= LABEL_SCALE;
-        Some(ChordData { chord, colors, font, ticks: !pd.plot.sankey.chord_no_ticks })
+        let style = &pd.plot.sankey;
+        Some(ChordData { chord, colors, font, ticks: !style.chord_no_ticks, radial: style.chord_radial_names })
     }
 }
 
@@ -217,6 +222,21 @@ pub(crate) fn draw_chord(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
         let (x, y) = at(c, r1 + values_room + LABEL_GAP_PT, mid);
         let name = &chord.names[i];
         let width = m.width(name, &cd.font, size);
+        if cd.radial {
+            // T599: along the radius; on the left half turned half round to read inward, so it starts further out.
+            let right = mid.sin() >= -1e-9;
+            let outward = 90.0 - mid.to_degrees();
+            let (rotate, (x, y)) = if right {
+                (outward, (x, y))
+            } else {
+                (outward + 180.0, at(c, r1 + values_room + LABEL_GAP_PT + width, mid))
+            };
+            // The text's middle on the radius: its baseline half its cap height below, across the text.
+            let (sin, cos) = rotate.to_radians().sin_cos();
+            let shift = (ASCENT - DESCENT) / 2.0 * size;
+            text::place_label(out, m, name, &cd.font, (x + sin * shift, y + cos * shift), rotate, &|_| None);
+            continue;
+        }
         // Right half: the name starts at the point; left half: it ends there. Names near the top and the
         // bottom are moved off the ring by half their height.
         let x = if mid.sin() >= -1e-9 { x } else { x - width };
@@ -293,5 +313,23 @@ mod tests {
         assert!(with.contains(&tick) && !without.contains(&tick), "no tick strokes");
         assert!(without.contains(">A<") && without.contains(">B<"));
         assert!(without.len() < with.len());
+    }
+
+    #[test]
+    fn radial_names_are_rotated_along_the_radius() {
+        // T599: each name is rotated; level names are not.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        let s = p.add_column(b, 0, Designation::Y, text(&["East", "West", "North"])).unwrap();
+        let t = p.add_column(b, 0, Designation::Y, text(&["West", "North", "East"])).unwrap();
+        let w = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![10.0, 10.0, 10.0])).unwrap();
+        let g = p.plot_chord(s, t, Some(w)).unwrap();
+        let level = crate::render_svg(&p, g).unwrap();
+        p.graph_mut(g).unwrap().layers[0].plots[0].sankey.chord_radial_names = true;
+        let radial = crate::render_svg(&p, g).unwrap();
+        let rotations = |svg: &str| svg.matches("rotate(").count();
+        assert!(rotations(&radial) >= rotations(&level) + 3, "every name rotated");
+        assert!(radial.contains(">East<") && radial.contains(">West<") && radial.contains(">North<"));
     }
 }

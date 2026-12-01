@@ -134,6 +134,12 @@ fn a_chord_diagram_takes_its_ends_and_an_optional_weight() {
     assert!(ok, "{e}");
     let project = sheaf_io::project_file::load(&saved).unwrap();
     assert!(project.graphs().next().unwrap().layers[0].plots[0].sankey.chord_no_ticks);
+    // T599: names along the radius, saved with the plot.
+    let (ok, e) = sheaf(&["plot", c, "-t", "chord", "-y", "Trade", "--chord-radial-names", "-o", p, "--save", s]);
+    assert!(ok, "{e}");
+    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let plot = &project.graphs().next().unwrap().layers[0].plots[0];
+    assert!(plot.sankey.chord_radial_names && !plot.sankey.chord_no_ticks);
     let (ok, e) = sheaf(&["plot", c, "-t", "chord", "--group", "From", "-o", p]);
     assert!(!ok && e.contains("a chord diagram needs a source and a target"), "{e}");
     // T506: a flow matrix, sources down the text column and one column per target.

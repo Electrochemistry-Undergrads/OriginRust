@@ -8647,6 +8647,10 @@ impl SheafApp {
         {
             self.column_props = None;
         }
+        // Go To in the Mirror box (T615): the window stays open on the column it shows.
+        if let Some(target) = self.column_props.as_mut().and_then(|d| d.go_to.take()) {
+            self.apply(Action::GoToColumn(target), ctx);
+        }
         if let Some(d) = &mut self.text_dialog
             && !d.show(ctx, &mut self.doc)
         {

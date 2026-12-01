@@ -1,7 +1,7 @@
 # T397: qPCR relative quantification and standard curves
 
 **Status:** done 2026-11-23 (Claude Windows "claude:gmail", statistics 50). HANDOFF C (Origin 2027 Pro assay apps,
-"analyze qPCR experiments"): Statistics > Quantitative PCR > Relative Quantification... / `sheaf analyze qpcr` give dCt,
+"analyze qPCR experiments"): Statistics > Quantitative Assays > qPCR Relative Quantification... / `sheaf analyze qpcr` give dCt,
 ddCt and the Livak or Pfaffl expression ratio per group against a control, with a Welch interval and test and a graph;
 Standard Curve... / `sheaf analyze qpcr-curve` give the amplification efficiency of a dilution series. Not measured in
 Origin.

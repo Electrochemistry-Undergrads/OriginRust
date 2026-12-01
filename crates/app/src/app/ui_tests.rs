@@ -5892,7 +5892,7 @@ fn the_statistics_menu_makes_a_manhattan_plot() {
     assert_eq!(h.state().doc.undo_label(), Some("Manhattan plot"));
 }
 
-/// Statistics > Quantitative PCR > Relative Quantification... (T397): text groups and two Ct columns give the ratios;
+/// Statistics > Quantitative Assays > qPCR Relative Quantification... (T397): text groups and two Ct columns give the ratios;
 /// one undo step.
 #[test]
 fn the_statistics_menu_quantifies_qpcr() {
@@ -5903,7 +5903,7 @@ fn the_statistics_menu_quantifies_qpcr() {
     );
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - q.csv");
-    menu_path(&mut h, &["Statistics", "Quantitative PCR", "Relative Quantification..."]);
+    menu_path(&mut h, &["Statistics", "Quantitative Assays", "qPCR Relative Quantification..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Control group (empty: the first)"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
@@ -5913,7 +5913,7 @@ fn the_statistics_menu_quantifies_qpcr() {
     assert_eq!(h.state().doc.undo_label(), Some("qPCR relative quantification"));
 }
 
-/// Statistics > Western Blot Quantification... (T584): text groups and two band columns give the fold changes; one
+/// Statistics > Quantitative Assays > Western Blot Quantification... (T584): text groups and two band columns give the fold changes; one
 /// undo step.
 #[test]
 fn the_statistics_menu_quantifies_a_western_blot() {
@@ -5924,7 +5924,7 @@ fn the_statistics_menu_quantifies_a_western_blot() {
     );
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - w.csv");
-    menu_path(&mut h, &["Statistics", "Western Blot Quantification..."]);
+    menu_path(&mut h, &["Statistics", "Quantitative Assays", "Western Blot Quantification..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Background (subtracted from both bands)"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));

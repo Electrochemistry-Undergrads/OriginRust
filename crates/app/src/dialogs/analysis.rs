@@ -209,11 +209,11 @@ pub enum AnalysisKind {
     LifeRegression,
     /// Statistics > Survival Analysis > Cox Proportional Hazards (T408; options in `multivariate_options.rs`).
     Cox,
-    /// Statistics > Quantitative PCR > Relative Quantification (T397; options in `multivariate_options.rs`).
+    /// Statistics > Quantitative Assays > qPCR Relative Quantification (T397; options in `multivariate_options.rs`).
     Qpcr,
-    /// Statistics > Quantitative PCR > Standard Curve (T397; options in `multivariate_options.rs`).
+    /// Statistics > Quantitative Assays > qPCR Standard Curve (T397; options in `multivariate_options.rs`).
     QpcrCurve,
-    /// Statistics > Western Blot Quantification (T584; options in `multivariate_options.rs`).
+    /// Statistics > Quantitative Assays > Western Blot Quantification (T584; options in `multivariate_options.rs`).
     Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,

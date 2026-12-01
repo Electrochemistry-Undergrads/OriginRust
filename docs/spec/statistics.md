@@ -2588,7 +2588,8 @@ the optional group column, `analyze kaplan-meier --frequency`) and Cox regressio
 ## 50 qPCR relative quantification and standard curves (T397, Origin 2027 Pro assay apps; not measured)
 
 Origin 2027's assay apps analyze qPCR experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
-Quantitative PCR:
+Quantitative Assays (named Quantitative PCR before T584 added Western blots to it), qPCR Relative Quantification... and
+qPCR Standard Curve...:
 
 - **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..] [--control NAME]
   [--e-target 2] [--e-reference 2] [--confidence 95] [--no-graph]`): wells with a missing Ct are left out; groups keep
@@ -2749,7 +2750,7 @@ to 1e-5).
 ## 54 Western blot quantification (T584, Origin 2027 Pro assay apps; not measured)
 
 Origin 2027's assay apps analyze Western blot experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
-Western Blot Quantification... (`Tool::Western`, `sheaf_calc::western`, `sheaf analyze western --y
+Quantitative Assays > Western Blot Quantification... (`Tool::Western`, `sheaf_calc::western`, `sheaf analyze western --y
 GROUP,TARGET_BAND,LOADING_BAND [--control NAME] [--background B] [--confidence 95] [--no-graph]`) reads band
 intensities (densitometry volumes measured elsewhere), one lane per row:
 

@@ -1607,12 +1607,26 @@ fn qpcr_runs_from_the_command_line() {
     let (ok, out, err) =
         sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
     assert!(ok && out.contains("Pfaffl ratio with amplification factors 1.9"), "{err} {out}");
-    // T585: two reference genes.
+    // T585: two reference genes (T616: then with one amplification factor each).
     let two = dir.join("two.csv");
     std::fs::write(&two, "well,sample,gene,actin,gapdh\n1,ctrl,25.0,18.0,20.0\n2,ctrl,25.2,18.1,19.9\n3,ctrl,24.8,17.9,20.1\n4,treated,23.0,18.0,21.0\n5,treated,23.1,18.0,21.0\n6,treated,22.9,18.0,21.0\n").unwrap();
     let (ok, out, err) = sheaf(&["analyze", "qpcr", two.to_str().unwrap(), "--y", "sample,gene,actin,gapdh"]);
     assert!(
         ok && out.contains("geometric mean of 2 genes (actin, gapdh)") && out.contains("treated: ratio 5.657 ("),
+        "{err} {out}"
+    );
+    let (ok, out, err) = sheaf(&[
+        "analyze",
+        "qpcr",
+        two.to_str().unwrap(),
+        "--y",
+        "sample,gene,actin,gapdh",
+        "--e-references",
+        "1.9,2.1",
+    ]);
+    // 2^2 over the geometric mean of 1.9^0 and 2.1^-1: 4 sqrt(2.1) = 5.797.
+    assert!(
+        ok && out.contains("amplification factors 1.9, 2.1") && out.contains("treated: ratio 5.797 ("),
         "{err} {out}"
     );
     let curve = dir.join("curve.csv");

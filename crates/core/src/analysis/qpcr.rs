@@ -5,6 +5,11 @@
 //! **Several reference genes** (T585): with two or more reference Ct columns, a well's reference Ct is their mean, so
 //! its reference quantity is the geometric mean of the genes' quantities (Vandesompele et al. 2002; one amplification
 //! factor for all of them).
+//!
+//! **One amplification factor per reference gene** (T616): with factors `E_j`, the reference quantity is the
+//! geometric mean of `E_j^(dCt_j)` (Pfaffl's ratio with several references, Hellemans et al. 2007). That is one
+//! reference with the geometric-mean factor `exp(mean ln E_j)` and the well's Ct weighted by `ln E_j`
+//! (`sum ln E_j Ct_j / sum ln E_j`), which is what goes to `sheaf_calc::qpcr`; equal factors give the plain mean.
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
@@ -21,13 +26,22 @@ pub struct QpcrSpec {
     /// Amplification factors (2 = 100 % efficiency).
     pub e_target: f64,
     pub e_reference: f64,
+    /// One amplification factor per reference gene, in column order (T616); empty: `e_reference` for each.
+    pub e_references: Vec<f64>,
     pub confidence: f64,
     pub graph: bool,
 }
 
 impl Default for QpcrSpec {
     fn default() -> Self {
-        QpcrSpec { control: String::new(), e_target: 2.0, e_reference: 2.0, confidence: 0.95, graph: true }
+        QpcrSpec {
+            control: String::new(),
+            e_target: 2.0,
+            e_reference: 2.0,
+            e_references: Vec::new(),
+            confidence: 0.95,
+            graph: true,
+        }
     }
 }
 
@@ -88,11 +102,39 @@ pub(super) fn run(
         .filter_map(|id| sheet.column(*id))
         .map(|c| if c.long_name.trim().is_empty() { c.short_name.clone() } else { c.long_name.clone() })
         .collect();
+    // T616: one amplification factor per gene; the Ct is weighted by ln E_j and the factor is their geometric mean.
+    let factors: Vec<f64> = if spec.e_references.is_empty() {
+        vec![spec.e_reference; refs.len()]
+    } else if spec.e_references.len() == refs.len() {
+        spec.e_references.clone()
+    } else {
+        return Err(AnalysisError::BadOption(format!(
+            "give one reference amplification factor per reference gene ({} genes, {} factors)",
+            refs.len(),
+            spec.e_references.len()
+        )));
+    };
+    if let Some(e) = factors.iter().find(|e| !(1.0..=3.0).contains(*e)) {
+        return Err(AnalysisError::BadOption(format!(
+            "an amplification factor must lie between 1 and 3 (got {})",
+            num(*e)
+        )));
+    }
+    let weights: Vec<f64> = factors.iter().map(|e| e.ln()).collect();
+    let total: f64 = weights.iter().sum();
+    let e_reference = (total / weights.len() as f64).exp();
     let rows_of = refs.iter().map(Vec::len).max().unwrap_or(0);
     let rs: Vec<f64> = (0..rows_of)
         .map(|row| {
             let v: Vec<f64> = refs.iter().map(|r| r.get(row).copied().unwrap_or(f64::NAN)).collect();
-            if v.iter().all(|x| x.is_finite()) { v.iter().sum::<f64>() / v.len() as f64 } else { f64::NAN }
+            if !v.iter().all(|x| x.is_finite()) {
+                f64::NAN
+            } else if total > 0.0 {
+                v.iter().zip(&weights).map(|(c, w)| c * w).sum::<f64>() / total
+            } else {
+                // Every factor is 1 (no amplification): the weights vanish, so take the plain mean.
+                v.iter().sum::<f64>() / v.len() as f64
+            }
         })
         .collect();
     let n = gc.data.len().max(ts.len()).max(rs.len());
@@ -112,7 +154,7 @@ pub(super) fn run(
     } else {
         spec.control.trim().to_string()
     };
-    let res = relative_quantification(&groups, &t, &r, &control, spec.e_target, spec.e_reference, spec.confidence)
+    let res = relative_quantification(&groups, &t, &r, &control, spec.e_target, e_reference, spec.confidence)
         .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let pct = num(100.0 * spec.confidence);
     let low = format!("Ratio lower {pct}%");
@@ -149,13 +191,23 @@ pub(super) fn run(
             vec![String::new(); 11],
         );
     }
-    let livak = spec.e_target == 2.0 && spec.e_reference == 2.0;
+    let livak = spec.e_target == 2.0 && factors.iter().all(|e| *e == 2.0);
     let mut notes = Vec::new();
-    if ref_names.len() > 1 {
+    let same = factors.iter().all(|e| *e == factors[0]);
+    if ref_names.len() > 1 && same {
         notes.push(format!(
             "Reference: the geometric mean of {} genes ({}), as the mean of their Ct in each well.",
             ref_names.len(),
             ref_names.join(", ")
+        ));
+    } else if ref_names.len() > 1 {
+        notes.push(format!(
+            "Reference: the geometric mean of {} genes ({}) with amplification factors {} (their Ct weighted by ln E \
+             at the geometric-mean factor {}).",
+            ref_names.len(),
+            ref_names.join(", "),
+            factors.iter().map(|e| num(*e)).collect::<Vec<_>>().join(", "),
+            num(e_reference)
         ));
     }
     notes.push(format!(
@@ -345,5 +397,20 @@ mod tests {
         assert!(out.notes.iter().any(|n| n.contains("geometric mean of 2 genes")), "{:?}", out.notes);
         let short = Request { columns: vec![g, t], rows: RowRange::All, tool: Tool::Qpcr(Default::default()) };
         assert!(p.analyze(&short).is_err());
+        // T616: one factor per gene (1.9 and 2.1). Pfaffl with two references: 2^(25 - 23) over the geometric mean
+        // of 1.9^(18 - 18) and 2.1^(20 - 21), that is 4 sqrt(2.1).
+        let spec = QpcrSpec { e_references: vec![1.9, 2.1], ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: vec![g, t, r, r2], rows: RowRange::All, tool: Tool::Qpcr(spec) }).unwrap();
+        let ratio = out.table.as_ref().unwrap().rows[1].1[7];
+        assert!((ratio - 4.0 * 2.1f64.sqrt()).abs() < 1e-12, "{ratio}");
+        assert!(out.notes.iter().any(|n| n.contains("amplification factors 1.9, 2.1")), "{:?}", out.notes);
+        for bad in [vec![2.0], vec![2.0, 3.5]] {
+            let spec = QpcrSpec { e_references: bad, ..Default::default() };
+            assert!(
+                p.analyze(&Request { columns: vec![g, t, r, r2], rows: RowRange::All, tool: Tool::Qpcr(spec) })
+                    .is_err()
+            );
+        }
     }
 }

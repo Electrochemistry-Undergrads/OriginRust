@@ -8,7 +8,7 @@ each well's reference Ct is their mean, which makes its reference quantity the g
 
 ## Left
 
-- A separate amplification factor per reference gene, reference-gene stability (geNorm M, NormFinder).
+- Reference-gene stability (geNorm M, NormFinder). (A separate amplification factor per reference gene: T616.)
 
 ## Tests
 

@@ -3889,6 +3889,10 @@ pub enum AnalyzeTool {
         /// Amplification factor of the reference.
         #[arg(long, default_value_t = 2.0)]
         e_reference: f64,
+        /// One amplification factor per reference gene, in column order (T616), such as `1.95,2.02`; replaces
+        /// --e-reference.
+        #[arg(long, value_delimiter = ',')]
+        e_references: Vec<f64>,
         /// Confidence level of the ratio interval, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,

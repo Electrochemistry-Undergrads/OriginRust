@@ -2824,14 +2824,17 @@ qPCR Standard Curve...:
   SD dCt, ddCt, SE ddCt, Expression ratio, lower and upper bound, Prob (Welch)); a new graph draws the ratios as columns
   with the bounds. **Several reference genes** (T585): with two or more reference Ct columns a well's reference Ct is
   their mean (missing if any is), so its reference quantity is the geometric mean of the genes' quantities at the one
-  reference amplification factor (Vandesompele et al. 2002); a note names the genes.
+  reference amplification factor (Vandesompele et al. 2002); a note names the genes. **One factor per gene**
+  (T616: `Per reference gene` in the window, `--e-references 1.95,2.02`): the reference quantity is the geometric
+  mean of `E_j^(dCt_j)` (Pfaffl with several references, Hellemans et al. 2007), computed as one reference with the
+  geometric-mean factor `exp(mean ln E_j)` and each well's Ct weighted by `ln E_j`; the note lists the factors. The
+  count must match the reference columns and each factor lies between 1 and 3.
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.
 
 Checked against numpy and scipy (`tools/qpcr-ref.py`, `crates/calc/tests/qpcr_reference.rs`: Livak and Pfaffl on three
-groups, a ten-point standard curve) to 1e-10. Plate layouts, melt curves, a separate amplification factor per
-reference gene and outlier wells are not built; Western blot quantification is section 54.
+groups, a ten-point standard curve) to 1e-10. Plate layouts, melt curves and outlier wells are not built; Western blot quantification is section 54.
 
 ## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Sheaf's own, not measured)
 

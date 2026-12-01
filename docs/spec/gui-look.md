@@ -744,9 +744,14 @@ Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing s
 existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit
 point sizes convert by 4/3 for the grid. Row heights derive from font metrics, with a 16 px
 minimum, including label rows, filtered views and frozen panes. Geometry stores formatting
-intervals and draws only visible rows. **Difference:** Sheaf recomputes and can shrink heights
-when the font shrinks; it has no saved row-height field, so Origin's sticky enlarged heights
-are left for later work. Printed sheets and worksheet images use the same resolved styles,
+intervals and draws only visible rows. Manual data-font edits through the toolbar or Format
+Cells retain the greatest measured height before or after the edit, following the existing
+Origin 2016 growth/shrink observations above. The minimums are saved in compact row intervals;
+whole-column targets include their open-ended tails as Sheaf policy. They follow whole-row
+insert/delete, and survive project saves and OPJ companions. Bare legacy OPJ saves report their
+omission. Explicit row heights and fitted sheet dimensions override these minimums. Label rows
+retain derived heights, and category-default edits do not create new minimums.
+Printed sheets and worksheet images use the same resolved styles,
 font metrics and enlarged rows; their existing 8 pt default scales explicit sizes by 8/9.
 Printing retains its existing omission of label rows with no text, including empty styled labels;
 native printed-layout and range rules remain T27 work.
@@ -777,8 +782,9 @@ control lists and PID/start-time cleanup proofs stay in ignored scratch
 
 Changing this worksheet category does **not** auto-fit Origin's existing fixed-height rows;
 large text clips. A later manual cell-font edit can grow its row based on neighboring text.
-Sheaf retains its existing derived-height policy: effective Data fonts grow/shrink rows in the
-grid, print and image paths. Persistent event-driven/sticky heights remain separate work.
+Sheaf's category-default policy still derives row heights from effective Data fonts in the
+grid, print and image paths, subject to saved manual-font minimums and explicit sizes. Category
+edits do not create retained minimums; this is separate from Origin's fixed-height category behavior.
 
 **Label category sizes (Origin 2016, 2026-11-16).** Five isolated synthetic cases use
 `wproperties execute:=get iotrgui:=tr`, set `tr.TextControl.ApplyTo$` to Long Name, Units,

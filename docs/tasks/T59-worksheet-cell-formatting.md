@@ -196,6 +196,22 @@ worksheet filter controls which rows appear in the grid. Each source
 sheet supplies its own setting, and Apply or OK saves the setting with
 Undo (GUI 3 and workbook model 13b).
 
+Manual data-font height follow-up. Toolbar and Format Cells edits retain
+the greatest row height reached before or after changing a data font. Smaller
+text therefore keeps the enlarged row, with formatting and height changes in
+the same Undo step. Whole-column targets use compact intervals, including
+their open-ended tails; whole-row insert/delete shifts the saved intervals.
+This follows the existing Origin 2016 font-growth and shrink observations in
+GUI 3, without a new native measurement. Range and future-row scope follows
+Sheaf's existing formatting targets.
+
+The saved minimums use `Worksheet.font_row_sizes`, omitted when empty and
+defaulted for older projects. Grid, print and worksheet images apply them
+before explicit sizes. Explicit row heights and fitted sheet dimensions still
+take precedence. Label rows retain their derived heights; category-default edits
+do not create minimums. Sheaf projects and OPJ companions retain the minimums; the bare
+legacy OPJ writer reports their omission.
+
 **Size:** L. **Branch:** `cell-format` (model/dialog), `codex/t59-format-toolbar` (toolbar/font geometry), `codex/t59-worksheet-controls` (underline/fill/keys), `codex/t59-worksheet-dialog` (dialog measurements/More entry), `codex/t59-custom-colors` (one-off RGB chooser), `codex/t59-classic-colors` (24 Classic worksheet presets), `codex/t59-xlsx-formats` (Excel cell styles). **Priority:** P0, wave 1.
 **Spec:** [workbook model](../spec/workbook-model.md), new Cell formats section;
 [GUI](../spec/gui-look.md) 3. **Inventory:** the worksheet-wide `T59` menu location now opens the bounded Data-font dialog; the three unsupported text-control choices are B5.

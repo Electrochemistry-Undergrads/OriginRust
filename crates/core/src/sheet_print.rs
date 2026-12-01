@@ -224,8 +224,10 @@ impl<'a> SheetTable<'a> {
         let column_header = ResolvedStyle { bold: true, ..column_header };
         let column_header_height = height(column_header);
         let row_header_height = height(row_header);
-        let row_heights = uniform_height
-            .map_or_else(|| RowHeights::new(sheet, &formats, row_header_height, height), RowHeights::constant);
+        let row_heights = uniform_height.map_or_else(
+            || RowHeights::new(sheet, &formats, row_header_height, height).with_minimums(&sheet.font_row_sizes, 0.75),
+            RowHeights::constant,
+        );
         let row_heights = if sheet.view.fit_sheet_to_window && sheet.view.fitted_cells.row_height().is_some() {
             row_heights
         } else {

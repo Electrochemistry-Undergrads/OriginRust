@@ -99,4 +99,41 @@ mod tests {
         assert_eq!(heights.height(1), 15.0);
         assert_eq!(heights.offset(2), 27.0);
     }
+
+    #[test]
+    fn font_minimums_round_trip_and_follow_whole_row_edits() {
+        use crate::{Column, ColumnId, Designation, Worksheet, column::ColumnData};
+
+        let mut sheet = Worksheet::new("Sheet1");
+        for (id, name) in [(1, "A"), (2, "B")] {
+            sheet.columns.push(Column::new(
+                ColumnId(id),
+                name,
+                Designation::Y,
+                ColumnData::numeric(vec![1.0, 2.0, 3.0]),
+            ));
+        }
+        let large = NonZeroU16::new(40).unwrap();
+        sheet.font_row_sizes.replace(1..3, vec![RowHeight { rows: 1..3, pixels: large }]);
+        let saved = serde_json::to_value(&sheet).unwrap();
+        let restored: Worksheet = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(restored.font_row_sizes, sheet.font_row_sizes);
+        assert_eq!(serde_json::to_value(&restored).unwrap(), saved);
+        let mut old = saved;
+        old.as_object_mut().unwrap().remove("font_row_sizes");
+        let old: Worksheet = serde_json::from_value(old).unwrap();
+        assert!(old.font_row_sizes.is_empty());
+        assert!(serde_json::to_value(old).unwrap().get("font_row_sizes").is_none());
+
+        sheet.insert_rows(&[0, 1], 1, 1);
+        assert_eq!(sheet.font_row_sizes.height(1), None, "inserted rows start without a retained height");
+        assert_eq!(sheet.font_row_sizes.height(2), Some(large));
+        assert_eq!(sheet.font_row_sizes.height(3), Some(large));
+        sheet.delete_rows(&[0, 1], 2..3);
+        assert_eq!(sheet.font_row_sizes.height(2), Some(large));
+        assert_eq!(sheet.font_row_sizes.height(3), None);
+        let before = sheet.font_row_sizes.clone();
+        sheet.insert_rows(&[0], 1, 1);
+        assert_eq!(sheet.font_row_sizes, before, "partial-column edits keep sheet row positions");
+    }
 }

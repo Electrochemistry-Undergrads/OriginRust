@@ -88,6 +88,8 @@ style/label controls, editing an earlier trendline, grouped entry and native int
 remain open. Scoped Plot/App formatting and strict all-target Clippy passed. All 863 selected
 tests passed (all Plot tests and 36 App interaction/selection tests), including the three new
 curve-hit regressions and moved-label curve editing. Inventory and whitespace checks passed.
+The combined T43/T80 integration (`c319b928`) also passed App/Plot formatting and strict
+all-target Clippy, all 14 scale-title/trendline App tests, and inventory checks.
 Full workspace validation and local merge remain pending.
 
 ## Where

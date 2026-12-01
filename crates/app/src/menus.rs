@@ -3039,10 +3039,14 @@ fn axis_paste_groups(make: impl Fn(AxisPart) -> Cmd) -> Vec<Entry> {
 }
 
 /// The menu of an axis title.
-pub fn graph_title_menu(layer: usize, y: bool) -> Vec<Entry> {
+pub fn graph_title_menu(layer: usize, y: bool, follows_plot: bool) -> Vec<Entry> {
     let tab = if y { PropsTab::YAxis } else { PropsTab::XAxis };
     vec![
         item("Edit Text...", Cmd::EditTitle { layer: Some(layer), vertical: y }),
+        item(
+            "Text Color Follows Plot",
+            Cmd::GraphEdit(GraphOp::TitleTextColorFollowsPlot { layer, y, enabled: !follows_plot }),
+        ),
         keyed("Cut", ctrl(Key::X), Cmd::CopyTitle { layer, y, cut: true }),
         keyed("Copy", ctrl(Key::C), Cmd::CopyTitle { layer, y, cut: false }),
         keyed("Delete", plain_key(Key::Delete), Cmd::GraphEdit(GraphOp::HideTitle { layer, y })),
@@ -4538,7 +4542,13 @@ fn show_entries(
                 if matches!(it.cmd, Some(Cmd::ToggleAiLink)) && c.ai_link {
                     tick(ui, &response);
                 }
-                if matches!(it.cmd, Some(Cmd::GraphEdit(GraphOp::LegendTextColorFollowsPlot { enabled: false, .. }))) {
+                if matches!(
+                    it.cmd,
+                    Some(Cmd::GraphEdit(
+                        GraphOp::LegendTextColorFollowsPlot { enabled: false, .. }
+                            | GraphOp::TitleTextColorFollowsPlot { enabled: false, .. }
+                    ))
+                ) {
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerIcons)) && c.layer_icons {

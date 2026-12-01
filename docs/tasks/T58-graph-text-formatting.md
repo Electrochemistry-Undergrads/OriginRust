@@ -400,6 +400,15 @@ Fresh Origin 2016 fixed-title property reads and EMF colours confirm red X and b
 Y titles with an unchanged black legend caption; the failed Follow Plot probe step
 is excluded from parity evidence (graphing 7.4).
 
+Axis-title context follow-up (2026-12-01): **Text Color Follows Plot** toggles the
+existing X/Y title flag with a check and one Undo step, retaining its fixed RGB
+backup. A fixed toolbar colour clears the option. Graphing 7.4 records the current
+OriginLab context-menu contract and existing first-drawable-plot rendering limit;
+the failed native `axis -tt` controls remain excluded. Fmt, strict App all-target
+Clippy, all 10 focused UI tests, inventory and frozen-source checks pass.
+Full workspace verification and local main merge remain pending. No Core, Plot,
+worksheet geometry or file-format fields change.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

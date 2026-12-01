@@ -262,6 +262,97 @@ fn fixed_title_font_colors_survive_project_and_companion_reopen() {
 }
 
 #[test]
+fn title_context_follow_color_toggles_each_axis_and_fixed_font_color_restores_its_rgb() {
+    let mut h = followed_titles("title-context-follow");
+    let id = graph(&h).id;
+    let ctx = h.ctx.clone();
+    for (object, y) in [(ObjectKind::XTitle, false), (ObjectKind::YTitle, true)] {
+        select(&mut h, object);
+        let before = project(&h).clone();
+        let at = on(&h, 0, object);
+        right_click_at(&mut h, at);
+        click(&mut h, "Text Color Follows Plot");
+        let mut fixed = before.clone();
+        let layer = &mut fixed.graph_mut(id).unwrap().layers[0];
+        let axis = if y { &mut layer.y_axis } else { &mut layer.x_axis };
+        axis.title_color_follows_plot = false;
+        assert_eq!(project(&h), &fixed);
+        assert_eq!(h.state().doc.undo_label(), Some("Text Color Follows Plot"));
+        let colors = rendered_title_colors(&h, object);
+        assert!(!colors.is_empty() && colors.iter().all(|color| *color == sheaf_core::Color::RED));
+
+        let revision = h.state().doc.revision();
+        h.state_mut().apply(
+            Action::GraphEdit { graph: id, op: GraphOp::TitleTextColorFollowsPlot { layer: 0, y, enabled: false } },
+            &ctx,
+        );
+        assert_eq!(h.state().doc.revision(), revision);
+        menu(&mut h, "Edit", "Undo");
+        assert_eq!(project(&h), &before);
+        menu(&mut h, "Edit", "Redo");
+        assert_eq!(project(&h), &fixed);
+
+        let at = on(&h, 0, object);
+        right_click_at(&mut h, at);
+        click(&mut h, "Text Color Follows Plot");
+        assert_eq!(project(&h), &before);
+        let colors = rendered_title_colors(&h, object);
+        assert!(!colors.is_empty() && colors.iter().all(|color| *color == sheaf_core::Color::rgb(17, 131, 67)));
+        click(&mut h, "Format toolbar: Font Color");
+        click(&mut h, "Font Color: Red");
+        assert_eq!(project(&h), &fixed, "fixed toolbar colour turns off the context option");
+    }
+}
+
+#[test]
+fn title_context_follow_color_rejects_missing_targets_and_same_state_without_history() {
+    let mut h = followed_titles("title-context-stale");
+    let id = graph(&h).id;
+    let ctx = h.ctx.clone();
+    let before = project(&h).clone();
+    let revision = h.state().doc.revision();
+    let history = h.state().doc.undo_label().map(str::to_owned);
+    for (graph, layer) in [(WindowId(id.0 + 1_000_000), 0), (id, usize::MAX), (id, 0)] {
+        for y in [false, true] {
+            h.state_mut().apply(
+                Action::GraphEdit { graph, op: GraphOp::TitleTextColorFollowsPlot { layer, y, enabled: true } },
+                &ctx,
+            );
+            assert_eq!(project(&h), &before);
+            assert_eq!(h.state().doc.revision(), revision);
+            assert_eq!(h.state().doc.undo_label(), history.as_deref());
+        }
+    }
+}
+
+#[test]
+fn title_context_follow_color_reopens_with_its_fixed_rgb_backup_and_rendered_colour() {
+    let mut h = followed_titles("title-context-reopen");
+    for object in [ObjectKind::XTitle, ObjectKind::YTitle] {
+        select(&mut h, object);
+        for _ in 0..2 {
+            let at = on(&h, 0, object);
+            right_click_at(&mut h, at);
+            click(&mut h, "Text Color Follows Plot");
+        }
+    }
+    let expected = graph(&h).clone();
+    let layer = &expected.layers[0];
+    assert!(layer.x_axis.title_color_follows_plot && layer.y_axis.title_color_follows_plot);
+    assert_eq!(layer.x_axis.title_font.color, sheaf_core::Color::RED);
+    assert_eq!(layer.y_axis.title_font.color, sheaf_core::Color::RED);
+    let svg = sheaf_plot::render_svg(project(&h), expected.id).unwrap();
+    let dir = save_dir("title-context-reopen");
+    for extension in ["sheaf", "opj"] {
+        let file = dir.join(format!("followed-titles.{extension}"));
+        h.state_mut().save_to(file.clone());
+        let back = start(vec![file]);
+        assert_eq!(graph(&back), &expected, "{extension}");
+        assert_eq!(sheaf_plot::render_svg(project(&back), expected.id).unwrap(), svg, "{extension}");
+    }
+}
+
+#[test]
 fn labels_and_both_titles_use_only_the_selected_objects_font() {
     let mut h = start_graph("format-toolbar-targets");
     let id = graph(&h).id;

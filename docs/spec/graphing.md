@@ -913,6 +913,16 @@ The later `page -s xb; axis -tt;` step returned failure and supplies no Follow P
 or toolbar-switch evidence. A separate visible-instance check completed `page -s xb`
 but returned failure for `axis -tt` alone. Both fresh processes and their callers are terminal.
 
+An X or Y title's context menu offers **Text Color Follows Plot**, with a check
+for its current state. Toggling it preserves the stored fixed RGB and changes only
+that title's existing Follow Plot flag, as one Undo step. A fixed toolbar colour
+then turns Follow Plot off again. Missing graph/layer targets and already-applied
+states add no history. Project and OPJ companion saves retain the flag and fixed
+RGB backup. This route follows the current
+[Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
+placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
+Rendering keeps the first-drawable-plot policy described above.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] describes the first

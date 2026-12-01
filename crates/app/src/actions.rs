@@ -156,6 +156,8 @@ pub enum GraphOp {
     LegendBehindData { layer: usize, behind: bool },
     /// Text Color Follows Plot in the legend's context menu.
     LegendTextColorFollowsPlot { layer: usize, enabled: bool },
+    /// Text Color Follows Plot in an X or Y axis title's context menu.
+    TitleTextColorFollowsPlot { layer: usize, y: bool, enabled: bool },
     /// Reconstruct Legend: the legend text is made again from the plots (the automatic text).
     ReconstructLegend { layer: usize },
     /// Update Legend: custom legend text is kept; lines of plots that are gone are dropped and

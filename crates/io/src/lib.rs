@@ -247,6 +247,12 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
             "chi" => serde_json::from_str(options).map(|saved| chi = saved),
             "ascii" => serde_json::from_str(options).map(|saved| ascii = saved),
             "excel" => serde_json::from_str(options).map(|saved| excel = saved),
+            // The pages chosen (T601).
+            "pdf" => {
+                let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
+                    .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
+                return import_pdf(path, &saved);
+            }
             _ => Ok(()),
         }
         .map_err(|e| {
@@ -254,6 +260,37 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
         })?;
     }
     import_file_with_excel(path, kind, &chi, &ascii, &excel)
+}
+
+/// File > Import > PDF Tables with a choice of pages (T601): the tables of the pages `options` names. The
+/// pages are kept with the book's source, so Re-Import reads the same ones.
+pub fn import_pdf(path: &Path, options: &pdf_tables::PdfOptions) -> Result<Imported, IoError> {
+    let bytes = std::fs::read(path).map_err(|e| IoError::io(path, e))?;
+    pdf_from_bytes(path, &bytes, options)
+}
+
+fn pdf_from_bytes(path: &Path, bytes: &[u8], options: &pdf_tables::PdfOptions) -> Result<Imported, IoError> {
+    let shown = path.display().to_string();
+    let file_name = path.file_name().map_or_else(|| shown.clone(), |s| s.to_string_lossy().into_owned());
+    let r = pdf_tables::read_pdf_with(bytes, &file_name, options).map_err(|e| name_file(e, &shown))?;
+    let mut workbook = r.workbook;
+    workbook.source = Some(if options.pages.trim().is_empty() {
+        ImportSource::new(shown, "pdf")
+    } else {
+        source_with_options(shown, "pdf", options)?
+    });
+    let mut meta = vec![("Pages".to_string(), format!("{} read, {} with text", r.pages.0, r.pages.1))];
+    if !options.pages.trim().is_empty() {
+        meta.push(("Pages chosen".to_string(), options.pages.trim().to_string()));
+    }
+    Ok(Imported {
+        path: path.to_path_buf(),
+        workbook,
+        format: "pdf",
+        suggested_template: Template::Line,
+        meta,
+        warnings: r.warnings,
+    })
 }
 
 fn source_with_options<T: serde::Serialize>(
@@ -299,18 +336,7 @@ pub fn import_file_with_excel(
     }
     // A PDF: the tables of its pages (T463).
     if kind == ImportKind::Auto && pdf_tables::looks_like_pdf(&bytes) {
-        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
-        let r = pdf_tables::read_pdf(&bytes, &file_name).map_err(|e| name_file(e, &shown))?;
-        let mut workbook = r.workbook;
-        workbook.source = Some(ImportSource::new(shown, "pdf"));
-        return Ok(Imported {
-            path: path.to_path_buf(),
-            workbook,
-            format: "pdf",
-            suggested_template: Template::Line,
-            meta: vec![("Pages".to_string(), format!("{} read, {} with text", r.pages.0, r.pages.1))],
-            warnings: r.warnings,
-        });
+        return pdf_from_bytes(path, &bytes, &pdf_tables::PdfOptions::default());
     }
     // An MTS RPC III time-history file (T517), recognised by its first record.
     if kind == ImportKind::Auto && rpc3::looks_like_rpc3(&bytes) {

@@ -146,6 +146,7 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
         sheets: r.sheets.clone(),
         hidden_sheets: r.hidden_sheets,
         skip_hidden_sheets: r.skip_hidden_sheets,
+        pages: r.pages.clone().unwrap_or_default(),
         ..ReadSettings::default()
     }
 }

@@ -209,10 +209,12 @@ pub enum AnalysisKind {
     LifeRegression,
     /// Statistics > Survival Analysis > Cox Proportional Hazards (T408; options in `multivariate_options.rs`).
     Cox,
-    /// Statistics > Quantitative PCR > Relative Quantification (T397; options in `multivariate_options.rs`).
+    /// Statistics > Quantitative Assays > qPCR Relative Quantification (T397; options in `multivariate_options.rs`).
     Qpcr,
-    /// Statistics > Quantitative PCR > Standard Curve (T397; options in `multivariate_options.rs`).
+    /// Statistics > Quantitative Assays > qPCR Standard Curve (T397; options in `multivariate_options.rs`).
     QpcrCurve,
+    /// Statistics > Quantitative Assays > Western Blot Quantification (T584; options in `multivariate_options.rs`).
+    Western,
     /// Statistics > Survival Analysis > Kaplan-Meier Estimator (options in `multivariate_options.rs`).
     KaplanMeier,
     /// Statistics > Multivariate Analysis > K-Means Cluster Analysis (options in `multivariate_options.rs`).
@@ -375,6 +377,7 @@ impl AnalysisKind {
             AnalysisKind::Cox => "Cox Proportional Hazards...",
             AnalysisKind::Qpcr => "Relative Quantification...",
             AnalysisKind::QpcrCurve => "Standard Curve...",
+            AnalysisKind::Western => "Western Blot Quantification...",
             AnalysisKind::KaplanMeier => "Kaplan-Meier Estimator...",
             AnalysisKind::Kmeans => "K-Means Cluster Analysis...",
             AnalysisKind::Crosstab => "Cross Tabulation...",
@@ -496,6 +499,7 @@ impl AnalysisKind {
             "cox" => AnalysisKind::Cox,
             "qpcr" => AnalysisKind::Qpcr,
             "qpcrcurve" => AnalysisKind::QpcrCurve,
+            "western" | "westernblot" => AnalysisKind::Western,
             "kaplanmeier" => AnalysisKind::KaplanMeier,
             "kmeans" => AnalysisKind::Kmeans,
             "crosstab" => AnalysisKind::Crosstab,
@@ -2398,6 +2402,7 @@ impl AnalysisDialog {
             | AnalysisKind::Cox
             | AnalysisKind::Qpcr
             | AnalysisKind::QpcrCurve
+            | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
             | AnalysisKind::Kmeans => self.multi.tool(self.kind)?,
             AnalysisKind::AverageCurves => self.curves.average_tool(),
@@ -3738,6 +3743,7 @@ impl AnalysisDialog {
             | AnalysisKind::Cox
             | AnalysisKind::Qpcr
             | AnalysisKind::QpcrCurve
+            | AnalysisKind::Western
             | AnalysisKind::KaplanMeier
             | AnalysisKind::Kmeans => self.multi.options(ui, self.kind),
             AnalysisKind::DiscreteFreq => {
@@ -3955,6 +3961,7 @@ impl AnalysisDialog {
             | AnalysisKind::Cox
             | AnalysisKind::Qpcr
             | AnalysisKind::QpcrCurve
+            | AnalysisKind::Western
             | AnalysisKind::SubtractLine
             | AnalysisKind::ReduceX
             | AnalysisKind::TranslateX
@@ -4076,6 +4083,9 @@ impl AnalysisDialog {
             }
             AnalysisKind::Qpcr => "Compare gene expression between sample groups from Ct values (ddCt, Pfaffl)",
             AnalysisKind::QpcrCurve => "Find the amplification efficiency from a dilution series",
+            AnalysisKind::Western => {
+                "Compare protein levels between sample groups from band intensities, normalized to a loading control"
+            }
             AnalysisKind::LifeRegression => "See how covariates stretch or shorten lifetimes, with censored times",
             AnalysisKind::Cox => "See how covariates raise or lower the hazard, without assuming a life distribution",
             AnalysisKind::LifeDist => {
@@ -4242,6 +4252,10 @@ impl AnalysisDialog {
             }
             AnalysisKind::Qpcr => {
                 "One row per group (dCt, ddCt, expression ratio with its interval, Welch probability) in a new sheet, and a graph"
+            }
+            AnalysisKind::Western => {
+                "One row per group (normalized ratio, fold change with its SEM and interval, Welch probability) and \
+                 the lanes in a new sheet, and a bar graph"
             }
             AnalysisKind::QpcrCurve => {
                 "Slope, R^2, amplification factor and efficiency in a new sheet, and the standard curve graph"

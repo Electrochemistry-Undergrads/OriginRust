@@ -3869,8 +3869,9 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
-    /// qPCR relative quantification: --y GROUP,TARGET_CT,REFERENCE_CT; dCt, ddCt against the control group and the
-    /// Livak (2^-ddCt) or Pfaffl expression ratio with a Welch interval and test, and a graph.
+    /// qPCR relative quantification: --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..]; dCt, ddCt against the
+    /// control group and the Livak (2^-ddCt) or Pfaffl expression ratio with a Welch interval and test, and a graph.
+    /// Several reference genes are combined as their geometric mean (the mean of their Ct).
     Qpcr {
         #[command(flatten)]
         target: TargetArgs,
@@ -3894,6 +3895,25 @@ pub enum AnalyzeTool {
     QpcrCurve {
         #[command(flatten)]
         target: TargetArgs,
+        /// Do not make the graph.
+        #[arg(long)]
+        no_graph: bool,
+    },
+    /// Western blot quantification: --y GROUP,TARGET_BAND,LOADING_BAND; per lane target / loading control (after
+    /// the background), fold change against the control group's mean, per group mean, SD, SEM, interval and a Welch
+    /// test against the control, and a bar graph.
+    Western {
+        #[command(flatten)]
+        target: TargetArgs,
+        /// The control group (default: the first group).
+        #[arg(long, default_value = "")]
+        control: String,
+        /// Background subtracted from both bands.
+        #[arg(long, default_value_t = 0.0)]
+        background: f64,
+        /// Confidence level of the fold-change interval, in percent.
+        #[arg(long, default_value_t = 95.0)]
+        confidence: f64,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,

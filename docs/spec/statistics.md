@@ -2787,9 +2787,10 @@ the optional group column, `analyze kaplan-meier --frequency`) and Cox regressio
 ## 50 qPCR relative quantification and standard curves (T397, Origin 2027 Pro assay apps; not measured)
 
 Origin 2027's assay apps analyze qPCR experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
-Quantitative PCR:
+Quantitative Assays (named Quantitative PCR before T584 added Western blots to it), qPCR Relative Quantification... and
+qPCR Standard Curve...:
 
-- **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT [--control NAME]
+- **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..] [--control NAME]
   [--e-target 2] [--e-reference 2] [--confidence 95] [--no-graph]`): wells with a missing Ct are left out; groups keep
   their first order and the control is the named group (default the first); every group needs two wells. Per group,
   `dCt = Ct_target - Ct_reference` (mean, sample SD) and `ddCt = mean dCt - mean dCt(control)`. The expression ratio is
@@ -2798,14 +2799,16 @@ Quantitative PCR:
   gives the two-sided t test of dCt and the interval `ddCt -+ t SE`, mapped to the ratio with the mean log factor
   (exact for equal factors). The result sheet `qPCRN` has one row per group (N, mean target and reference Ct, mean and
   SD dCt, ddCt, SE ddCt, Expression ratio, lower and upper bound, Prob (Welch)); a new graph draws the ratios as columns
-  with the bounds.
+  with the bounds. **Several reference genes** (T585): with two or more reference Ct columns a well's reference Ct is
+  their mean (missing if any is), so its reference quantity is the geometric mean of the genes' quantities at the one
+  reference amplification factor (Vandesompele et al. 2002); a note names the genes.
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.
 
 Checked against numpy and scipy (`tools/qpcr-ref.py`, `crates/calc/tests/qpcr_reference.rs`: Livak and Pfaffl on three
-groups, a ten-point standard curve) to 1e-10. Multiple reference genes (geometric mean), plate layouts, melt curves,
-outlier wells and Western blot densitometry are not built.
+groups, a ten-point standard curve) to 1e-10. Plate layouts, melt curves, a separate amplification factor per
+reference gene and outlier wells are not built; Western blot quantification is section 54.
 
 ## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Sheaf's own, not measured)
 
@@ -2942,6 +2945,28 @@ differences of the log-likelihood; standard errors to 1e-5.
 `v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`: always inside (0, 1) where the survival is; a survival
 of 0 or 1, or a standard error of 0, is its own limit. The note names the kind. Checked against numpy (the same cases,
 to 1e-5).
+
+## 54 Western blot quantification (T584, Origin 2027 Pro assay apps; not measured)
+
+Origin 2027's assay apps analyze Western blot experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
+Quantitative Assays > Western Blot Quantification... (`Tool::Western`, `sheaf_calc::western`, `sheaf analyze western --y
+GROUP,TARGET_BAND,LOADING_BAND [--control NAME] [--background B] [--confidence 95] [--no-graph]`) reads band
+intensities (densitometry volumes measured elsewhere), one lane per row:
+
+- Lanes with a missing band are left out; a loading-control band at or below the background is refused. Groups keep
+  their first order and the control is the named group (default the first); every group needs two lanes.
+- Per lane, the **normalized ratio** is `(target - B) / (loading - B)` and the **fold change** is the ratio over the
+  control group's mean ratio (so the control's mean fold change is 1).
+- Per group: N, mean and sample SD of the ratio, mean, SD and SEM (`SD / sqrt(N)`) of the fold change, its t interval
+  with `N - 1` degrees of freedom and Welch's two-sided t test of the group's fold changes against the control's
+  (empty for the control).
+- The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
+  Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
+  with SEM error bars and each lane's fold change as a point over its group.
+
+Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
+lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
+normalization and one-way ANOVA with post hoc tests across the groups are not built.
 
 ## 5 Where results go (ADR 0005)
 

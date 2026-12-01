@@ -94,6 +94,7 @@ pub mod stack;
 pub mod sticky;
 pub mod stock;
 pub mod straight_line;
+pub mod structured;
 pub mod template;
 pub mod user_template;
 pub mod vector;

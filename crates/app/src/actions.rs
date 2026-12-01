@@ -498,6 +498,13 @@ pub enum Action {
     },
     /// Worksheet > Name Manager... of this workbook (T434).
     NameManager(WindowId),
+    /// Worksheet > Data Sets > Group Selected Columns...: ask for the data set's name (T533).
+    GroupDataSet(Vec<ColumnId>),
+    /// Worksheet > Data Sets > Summarize Replicates of the workbook's shown sheet, plotting the means when `plot`.
+    SummarizeReplicates {
+        book: WindowId,
+        plot: bool,
+    },
     /// Deletes a name of a workbook, one undo step (T434).
     DeleteName {
         book: WindowId,

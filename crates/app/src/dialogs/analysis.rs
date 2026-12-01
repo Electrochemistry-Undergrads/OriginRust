@@ -835,7 +835,7 @@ impl Default for StatsOptions {
     }
 }
 
-/// The means comparisons of the one-way ANOVA (Dunnett's is checked against scipy, not Origin), then "None".
+/// The means comparisons of the one-way ANOVA (Dunnett is a Sheaf extension: Origin has it only in the repeated-measures ANOVA), then "None".
 const COMPARISONS_ONE_WAY: [Option<MeansComparison>; 9] = [
     Some(MeansComparison::Tukey),
     Some(MeansComparison::Bonferroni),
@@ -4325,7 +4325,7 @@ impl AnalysisDialog {
                 "Eigenvalues, percent of variance, loadings and scores in a new sheet, and a scree plot"
             }
             AnalysisKind::Crosstab => {
-                "Counts, percentages, expected counts and the chi-square and Fisher tests in a new sheet"
+                "Counts, percentages, expected counts, residuals and the chi-square, Fisher, odds ratio and agreement tests in a new sheet"
             }
             AnalysisKind::GraphSummary => {
                 "Description Statistics, Confidence Intervals and Normality Test tables in a new sheet, and a graph for each variable and group"

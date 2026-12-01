@@ -2,10 +2,12 @@
 //! percentages, the chi-square tests of independence (Pearson and likelihood ratio) and, for a table of two
 //! rows and two columns, Fisher's exact test.
 //!
-//! The formulas are the textbook ones; the reference numbers are scipy's (`chi2_contingency`, with
-//! `lambda_="log-likelihood"` for the G-test, and `fisher_exact`), see `tools/scipy_stats_compare.py`.
+//! The formulas are the textbook ones. Origin 2016 was measured on the numbers (Yates, Pearson, likelihood
+//! ratio, linear association, odds ratio and relative risks with their limits, kappa, Bowker; see
+//! `docs/spec/statistics.md` section 15 and `crates/calc/tests/origin_crosstab.rs`); the scipy references
+//! (`chi2_contingency`, `fisher_exact`) are in `tools/scipy_stats_compare.py`.
 
-use statrs::distribution::{ChiSquared, ContinuousCDF};
+use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 use statrs::function::gamma::ln_gamma;
 
 /// A table of counts with the quantities derived from it. `counts[i][j]` is the count of row level `i` and
@@ -22,7 +24,7 @@ pub struct Crosstab {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrosstabError {
-    /// Fewer than two rows or two columns.
+    /// No row or no column (Origin accepts a table with one level: chi-square 0, df 0, p 1).
     TooSmall,
     /// The rows of the table do not all have the same length.
     Ragged,
@@ -33,7 +35,7 @@ pub enum CrosstabError {
 impl std::fmt::Display for CrosstabError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CrosstabError::TooSmall => write!(f, "a cross tabulation needs at least two levels in each variable"),
+            CrosstabError::TooSmall => write!(f, "a cross tabulation needs at least one level in each variable"),
             CrosstabError::Ragged => write!(f, "the rows of the table have different lengths"),
             CrosstabError::EmptyMargin => write!(f, "a row or a column of the table has no counts"),
         }
@@ -52,7 +54,8 @@ pub struct ChiSquareTest {
 /// second).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fisher {
-    /// Sample odds ratio `a d / (b c)`; infinite where `b c = 0`.
+    /// Sample odds ratio `a d / (b c)`; infinite where `b c = 0` (scipy's convention; the report of the cross
+    /// tabulation uses [`Crosstab::odds_ratio`], which follows Origin and is undefined for a zero cell).
     pub odds_ratio: f64,
     /// Two-sided: the probability of all tables (with the same margins) that are no more likely than this one.
     pub p_two_sided: f64,
@@ -63,13 +66,48 @@ pub struct Fisher {
 }
 
 fn chi_square_sf(x: f64, df: f64) -> f64 {
+    if df == 0.0 {
+        // A table with one level (Origin: chi-square 0, df 0, p 1).
+        return 1.0;
+    }
     ChiSquared::new(df).map_or(f64::NAN, |d| d.sf(x.max(0.0)))
+}
+
+/// A ratio with its confidence limits (odds ratio, relative risk). All three are NaN where it is undefined.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RatioCi {
+    pub value: f64,
+    pub lcl: f64,
+    pub ucl: f64,
+}
+
+impl RatioCi {
+    const UNDEFINED: RatioCi = RatioCi { value: f64::NAN, lcl: f64::NAN, ucl: f64::NAN };
+}
+
+/// Cohen's kappa of a square table with its standard error, limits and test against zero.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Kappa {
+    pub value: f64,
+    /// The standard error shown with the value (Fleiss, Cohen and Everitt 1969, not assuming kappa is 0).
+    pub se: f64,
+    pub lcl: f64,
+    pub ucl: f64,
+    /// `value / SE0` with the standard error under the null hypothesis (not the one shown).
+    pub z: f64,
+    pub p_one_sided: f64,
+    pub p_two_sided: f64,
+}
+
+/// Two-sided standard normal quantile for a confidence level `1 - alpha`.
+fn z_two_sided(alpha: f64) -> f64 {
+    Normal::new(0.0, 1.0).map_or(f64::NAN, |n| n.inverse_cdf(1.0 - alpha / 2.0))
 }
 
 impl Crosstab {
     pub fn new(counts: Vec<Vec<usize>>) -> Result<Crosstab, CrosstabError> {
         let (nr, nc) = (counts.len(), counts.first().map_or(0, Vec::len));
-        if nr < 2 || nc < 2 {
+        if nr < 1 || nc < 1 {
             return Err(CrosstabError::TooSmall);
         }
         if counts.iter().any(|r| r.len() != nc) {
@@ -160,6 +198,165 @@ impl Crosstab {
         Some(ChiSquareTest { statistic: x, df: 1.0, p: chi_square_sf(x, 1.0) })
     }
 
+    /// Residual `observed - expected` of a cell.
+    pub fn residual(&self, i: usize, j: usize) -> f64 {
+        self.counts[i][j] as f64 - self.expected[i][j]
+    }
+
+    /// Standardised residual `(O - E) / sqrt(E)`.
+    pub fn std_residual(&self, i: usize, j: usize) -> f64 {
+        self.residual(i, j) / self.expected[i][j].sqrt()
+    }
+
+    /// Adjusted residual `(O - E) / sqrt(E (1 - row total / N) (1 - column total / N))`; NaN where a margin
+    /// holds every row (one level), which Origin shows as `--`.
+    pub fn adj_residual(&self, i: usize, j: usize) -> f64 {
+        let n = self.total as f64;
+        let v = self.expected[i][j] * (1.0 - self.row_totals[i] as f64 / n) * (1.0 - self.col_totals[j] as f64 / n);
+        if v > 0.0 { self.residual(i, j) / v.sqrt() } else { f64::NAN }
+    }
+
+    /// Linear association `(N - 1) r^2` (df 1) with `r` the Pearson correlation of the numeric level values
+    /// (`row_scores[i]`, `col_scores[j]`) over the counted rows. `None` with a constant variable (fewer than
+    /// two levels) or fewer than two rows.
+    pub fn linear_association(&self, row_scores: &[f64], col_scores: &[f64]) -> Option<ChiSquareTest> {
+        if row_scores.len() != self.rows() || col_scores.len() != self.cols() || self.total < 2 {
+            return None;
+        }
+        let n = self.total as f64;
+        let mx: f64 = self.row_totals.iter().zip(row_scores).map(|(&c, x)| c as f64 * x).sum::<f64>() / n;
+        let my: f64 = self.col_totals.iter().zip(col_scores).map(|(&c, y)| c as f64 * y).sum::<f64>() / n;
+        let sxx: f64 = self.row_totals.iter().zip(row_scores).map(|(&c, x)| c as f64 * (x - mx).powi(2)).sum();
+        let syy: f64 = self.col_totals.iter().zip(col_scores).map(|(&c, y)| c as f64 * (y - my).powi(2)).sum();
+        let mut sxy = 0.0;
+        for (i, row) in self.counts.iter().enumerate() {
+            for (j, &c) in row.iter().enumerate() {
+                sxy += c as f64 * (row_scores[i] - mx) * (col_scores[j] - my);
+            }
+        }
+        if sxx <= 0.0 || syy <= 0.0 {
+            return None;
+        }
+        let x = (n - 1.0) * sxy * sxy / (sxx * syy);
+        Some(ChiSquareTest { statistic: x, df: 1.0, p: chi_square_sf(x, 1.0) })
+    }
+
+    /// Odds ratio `a d / (b c)` of a 2 x 2 table with the Woolf limits `exp(ln OR +- z sqrt(1/a + 1/b + 1/c +
+    /// 1/d))` at confidence `1 - alpha`. Undefined (all NaN) when a cell is empty: Origin showed `--` only for an empty `b` (denominator), the
+    /// other positions are unmeasured and treated alike. `None` for
+    /// other sizes.
+    pub fn odds_ratio(&self, alpha: f64) -> Option<RatioCi> {
+        if self.rows() != 2 || self.cols() != 2 {
+            return None;
+        }
+        let c = |i: usize, j: usize| self.counts[i][j] as f64;
+        let (a, b, cc, d) = (c(0, 0), c(0, 1), c(1, 0), c(1, 1));
+        if a == 0.0 || b == 0.0 || cc == 0.0 || d == 0.0 {
+            return Some(RatioCi::UNDEFINED);
+        }
+        let or = a * d / (b * cc);
+        let half = z_two_sided(alpha) * (1.0 / a + 1.0 / b + 1.0 / cc + 1.0 / d).sqrt();
+        Some(RatioCi { value: or, lcl: (or.ln() - half).exp(), ucl: (or.ln() + half).exp() })
+    }
+
+    /// The four relative risks of a 2 x 2 table in Origin's order: `P(c1|r1)/P(c1|r2)`, `P(c1|r2)/P(c1|r1)`,
+    /// `P(c2|r1)/P(c2|r2)`, `P(c2|r2)/P(c2|r1)`, each with limits `exp(ln RR +- z sqrt(1/x1 - 1/n1 + 1/x2 -
+    /// 1/n2))`. A zero numerator gives 0 with limits 0 and 0; a zero denominator is undefined (NaN).
+    pub fn relative_risks(&self, alpha: f64) -> Option<[RatioCi; 4]> {
+        if self.rows() != 2 || self.cols() != 2 {
+            return None;
+        }
+        let z = z_two_sided(alpha);
+        let c = |i: usize, j: usize| self.counts[i][j] as f64;
+        let (n1, n2) = (self.row_totals[0] as f64, self.row_totals[1] as f64);
+        let rr = |x1: f64, m1: f64, x2: f64, m2: f64| {
+            if x2 == 0.0 {
+                RatioCi::UNDEFINED
+            } else if x1 == 0.0 {
+                RatioCi { value: 0.0, lcl: 0.0, ucl: 0.0 }
+            } else {
+                let value = (x1 / m1) / (x2 / m2);
+                let half = z * (1.0 / x1 - 1.0 / m1 + 1.0 / x2 - 1.0 / m2).sqrt();
+                RatioCi { value, lcl: (value.ln() - half).exp(), ucl: (value.ln() + half).exp() }
+            }
+        };
+        Some([
+            rr(c(0, 0), n1, c(1, 0), n2),
+            rr(c(1, 0), n2, c(0, 0), n1),
+            rr(c(0, 1), n1, c(1, 1), n2),
+            rr(c(1, 1), n2, c(0, 1), n1),
+        ])
+    }
+
+    /// Cohen's kappa for a square table whose row and column levels are the same set in the same order
+    /// (the caller checks the levels). `None` when the table is not square, has one level or `1 - pe` is 0.
+    pub fn kappa(&self, alpha: f64) -> Option<Kappa> {
+        let k = self.rows();
+        if k != self.cols() || k < 2 {
+            return None;
+        }
+        let n = self.total as f64;
+        let p = |i: usize, j: usize| self.counts[i][j] as f64 / n;
+        let ri = |i: usize| self.row_totals[i] as f64 / n;
+        let ci = |i: usize| self.col_totals[i] as f64 / n;
+        let po: f64 = (0..k).map(|i| p(i, i)).sum();
+        let pe: f64 = (0..k).map(|i| ri(i) * ci(i)).sum();
+        if (1.0 - pe) <= 0.0 {
+            return None;
+        }
+        let kappa = (po - pe) / (1.0 - pe);
+        // Fleiss, Cohen and Everitt (1969): the standard error that does not assume kappa = 0.
+        let mut a = 0.0;
+        let mut b = 0.0;
+        for i in 0..k {
+            a += p(i, i) * ((1.0 - pe) - (ri(i) + ci(i)) * (1.0 - po)).powi(2);
+            for j in 0..k {
+                if i != j {
+                    b += p(i, j) * (ci(i) + ri(j)).powi(2);
+                }
+            }
+        }
+        let c = (po * pe - 2.0 * pe + po).powi(2);
+        let se = ((a + (1.0 - po).powi(2) * b - c) / (n * (1.0 - pe).powi(4))).max(0.0).sqrt();
+        let sum: f64 = (0..k).map(|i| ri(i) * ci(i) * (ri(i) + ci(i))).sum();
+        let se0 = (pe + pe * pe - sum).max(0.0).sqrt() / ((1.0 - pe) * n.sqrt());
+        let z = kappa / se0;
+        let half = z_two_sided(alpha) * se;
+        let normal = Normal::new(0.0, 1.0);
+        let p_one = normal.as_ref().map_or(f64::NAN, |d| d.sf(z));
+        // Twice the tail beyond |z| (measured only for positive Z; a negative kappa must not give p above 1).
+        let p_two = 2.0 * normal.as_ref().map_or(f64::NAN, |d| d.sf(z.abs()));
+        Some(Kappa {
+            value: kappa,
+            se,
+            lcl: kappa - half,
+            ucl: kappa + half,
+            z,
+            p_one_sided: p_one,
+            p_two_sided: p_two,
+        })
+    }
+
+    /// Bowker's test of symmetry `sum_{i<j} (n_ij - n_ji)^2 / (n_ij + n_ji)` (McNemar's test for 2 x 2); df =
+    /// the pairs with `n_ij + n_ji > 0`; no continuity correction. `None` unless the table is square.
+    pub fn bowker(&self) -> Option<ChiSquareTest> {
+        let k = self.rows();
+        if k != self.cols() {
+            return None;
+        }
+        let (mut x, mut df) = (0.0, 0usize);
+        for i in 0..k {
+            for j in i + 1..k {
+                let (u, v) = (self.counts[i][j] as f64, self.counts[j][i] as f64);
+                if u + v > 0.0 {
+                    x += (u - v).powi(2) / (u + v);
+                    df += 1;
+                }
+            }
+        }
+        Some(ChiSquareTest { statistic: x, df: df as f64, p: chi_square_sf(x, df as f64) })
+    }
+
     /// Fisher's exact test; `None` unless the table is 2 x 2.
     pub fn fisher(&self) -> Option<Fisher> {
         if self.rows() != 2 || self.cols() != 2 {
@@ -210,7 +407,11 @@ mod tests {
         // G = 2 * 10 ln 2.
         assert!((t.likelihood_ratio().statistic - 20.0 * std::f64::consts::LN_2).abs() < 1e-12);
         assert!(t.fisher().unwrap().odds_ratio.is_infinite());
-        assert_eq!(Crosstab::new(vec![vec![1, 2]]), Err(CrosstabError::TooSmall));
+        assert_eq!(Crosstab::new(vec![]), Err(CrosstabError::TooSmall));
+        // A table with one level is accepted (Origin): chi-square 0, df 0, p 1.
+        let one = Crosstab::new(vec![vec![1, 2]]).unwrap();
+        assert_eq!((one.pearson().statistic, one.pearson().df, one.pearson().p), (0.0, 0.0, 1.0));
+        assert!(one.adj_residual(0, 0).is_nan() && one.std_residual(0, 0) == 0.0);
         assert_eq!(Crosstab::new(vec![vec![1, 2], vec![3]]), Err(CrosstabError::Ragged));
         assert_eq!(Crosstab::new(vec![vec![1, 0], vec![3, 0]]), Err(CrosstabError::EmptyMargin));
         assert!(Crosstab::new(vec![vec![1, 2, 3], vec![3, 2, 1]]).unwrap().fisher().is_none());

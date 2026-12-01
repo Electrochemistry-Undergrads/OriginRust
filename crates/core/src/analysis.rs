@@ -654,11 +654,21 @@ pub struct CrosstabSpec {
     /// Level for the sentence about the tests; the confidence limits of the odds ratio and the relative risks
     /// are at `1 - alpha` (kappa's use the same; not measured in Origin).
     pub alpha: f64,
+    /// The last chosen column is a layer variable: a Cochran-Mantel-Haenszel analysis over its levels is added
+    /// for a 2 x 2 table (Origin's `lay`; textbook, not measured in Origin).
+    pub layer: bool,
 }
 
 impl Default for CrosstabSpec {
     fn default() -> Self {
-        CrosstabSpec { row_percent: true, column_percent: true, total_percent: true, expected: true, alpha: 0.05 }
+        CrosstabSpec {
+            row_percent: true,
+            column_percent: true,
+            total_percent: true,
+            expected: true,
+            alpha: 0.05,
+            layer: false,
+        }
     }
 }
 

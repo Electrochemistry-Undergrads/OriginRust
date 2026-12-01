@@ -1297,6 +1297,21 @@ fn crosstab_counts_percents_and_tests() {
     let (ok, out, err) = sheaf(&["analyze", "crosstab", weighted.to_str().unwrap(), "--y", "A,B,C"]);
     assert!(ok, "{err}");
     assert!(out.contains("29 rows") && out.contains("weight"), "{out}");
+    // --layer: the last --y column is the layer of a Cochran-Mantel-Haenszel analysis (R's Rabbits: 3.9286).
+    let rabbits = dir.join("rabbits.csv");
+    let rows = [[[0, 6], [0, 5]], [[3, 3], [0, 6]], [[6, 0], [2, 4]], [[5, 1], [6, 0]], [[2, 0], [5, 0]]];
+    let mut text = String::new();
+    for (k, t) in rows.iter().enumerate() {
+        for (i, d) in ["none", "later"].iter().enumerate() {
+            for (j, r) in ["cured", "died"].iter().enumerate() {
+                text.push_str(&format!("{d},{r},{},p{}\n", t[i][j], k + 1));
+            }
+        }
+    }
+    std::fs::write(&rabbits, text).unwrap();
+    let (ok, out, err) = sheaf(&["analyze", "crosstab", rabbits.to_str().unwrap(), "--y", "A,B,C,D", "--layer"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Cochran-Mantel-Haenszel over the 5 levels") && out.contains("3.929"), "{out}");
     // There is no X column to limit: refused before anything runs.
     let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit") && err.contains("--rows"), "{err}");

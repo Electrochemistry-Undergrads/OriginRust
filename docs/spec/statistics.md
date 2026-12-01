@@ -699,6 +699,16 @@ warning is not a cell, so labels and warnings come from (a) only.
   measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
   Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
   less is refused like an empty margin.
+- Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
+  the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
+  Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
+  column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
+  left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
+  with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers with full
+  margins (df = those layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
+  table larger than 2 x 2 gets a note instead. Checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
+  0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
+  Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
 **The result sheet** keeps Sheaf's structure (counts block, one row per cell, Statistic/Value pairs) and takes
 Origin's names. Per cell: Count, Expected (`row total * column total / N`), Row %, Column %, Total % (the
@@ -773,7 +783,9 @@ Cross tabulation:
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
 - The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
-- Not built: the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable
+- Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Sheaf's is the
+  textbook 2 x 2 x K analysis above).
+- Not built: the mosaic plot, Origin's report-tree layout (the three notes about unavailable
   tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
 

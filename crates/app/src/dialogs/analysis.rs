@@ -728,6 +728,8 @@ struct StatsOptions {
     pair_columns: [usize; 2],
     /// Cross tabulation: the optional frequency column (Origin's `freq`), an index into the sheet's columns.
     freq_column: Option<usize>,
+    /// Cross tabulation: the optional layer variable of the Cochran-Mantel-Haenszel analysis.
+    layer_column: Option<usize>,
     cross: CrosstabSpec,
     /// Graphical Summary: level and arrangement, and the group columns (indexes into the sheet's columns).
     summary: GraphSummarySpec,
@@ -806,6 +808,7 @@ impl Default for StatsOptions {
             control: 0,
             pair_columns: [0, 1],
             freq_column: None,
+            layer_column: None,
             cross: CrosstabSpec::default(),
             summary: GraphSummarySpec::default(),
             summary_groups: Vec::new(),
@@ -2587,7 +2590,11 @@ impl AnalysisDialog {
                 comparison: self.stats.comparison,
                 control: self.stats.control,
             }),
-            AnalysisKind::Crosstab => Tool::Crosstab(CrosstabSpec { alpha: self.stats.alpha, ..self.stats.cross }),
+            AnalysisKind::Crosstab => Tool::Crosstab(CrosstabSpec {
+                alpha: self.stats.alpha,
+                layer: self.stats.layer_column.is_some(),
+                ..self.stats.cross
+            }),
             AnalysisKind::GraphSummary => {
                 let groups = self
                     .stats
@@ -2699,13 +2706,21 @@ impl AnalysisDialog {
         } else if self.kind == AnalysisKind::Crosstab {
             let pick = |i: usize| self.sheet_columns.get(i).map(|(id, _)| *id);
             match (pick(self.stats.pair_columns[0]), pick(self.stats.pair_columns[1])) {
-                (Some(a), Some(b)) if a != b => match self.stats.freq_column.and_then(pick) {
-                    Some(f) if f == a || f == b => {
-                        return Err("the frequency column must differ from the two variables".to_string());
+                (Some(a), Some(b)) if a != b => {
+                    let mut columns = vec![a, b];
+                    for (extra, what) in [
+                        (self.stats.freq_column.and_then(pick), "frequency column"),
+                        (self.stats.layer_column.and_then(pick), "layer variable"),
+                    ] {
+                        if let Some(c) = extra {
+                            if columns.contains(&c) {
+                                return Err(format!("the {what} must differ from the other columns"));
+                            }
+                            columns.push(c);
+                        }
                     }
-                    Some(f) => vec![a, b, f],
-                    None => vec![a, b],
-                },
+                    columns
+                }
                 (Some(_), Some(_)) => return Err("choose two different columns".to_string()),
                 _ => return Err("the sheet needs two columns: the row variable and the column variable".to_string()),
             }
@@ -3581,6 +3596,24 @@ impl AnalysisDialog {
                         },
                     );
                 });
+                ui.horizontal(|ui| {
+                    ui.label("Layer");
+                    let current =
+                        st.layer_column.and_then(|i| self.sheet_columns.get(i)).map_or("(none)", |c| c.1.as_str());
+                    egui::ComboBox::from_id_salt("crosstab_layer").selected_text(current).width(220.0).show_ui(
+                        ui,
+                        |ui| {
+                            ui.selectable_value(&mut st.layer_column, None, "(none)");
+                            for (j, (_, text)) in self.sheet_columns.iter().enumerate() {
+                                ui.selectable_value(&mut st.layer_column, Some(j), text);
+                            }
+                        },
+                    );
+                })
+                .response
+                .on_hover_text(
+                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (textbook formulas, not measured in Origin).",
+                );
                 ui.weak(
                     "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",
                 );

@@ -571,3 +571,33 @@ fn replicates_are_grouped_summarized_and_plotted_as_mean_and_sd() {
     let g = project(&h).graphs().last().unwrap();
     assert!(g.layers[0].plots[0].y_error.is_some(), "the SDs are the error bars");
 }
+
+#[test]
+fn compare_data_sets_runs_one_anova_over_the_pooled_replicates_in_one_undo_step() {
+    // T588: two data sets of two replicates each; Compare Data Sets pools each set and shows the ANOVA report.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        let mut cols = Vec::new();
+        for v in [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0], [7.0, 8.0, 9.0], [8.0, 9.0, 10.0]] {
+            cols.push(
+                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+            );
+        }
+        p.group_data_set(&cols[..2], "Control").unwrap();
+        p.group_data_set(&cols[2..], "Drug").unwrap();
+    });
+    let sheets = project(&h).workbook(book).unwrap().sheets.len();
+    h.state_mut().apply(Action::CompareDataSets(book), &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Compare Data Sets"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets.len(), sheets + 2, "the pooled values and the report");
+    assert_eq!(b.sheets[sheets].name, "Data Set Values");
+    assert_eq!(b.active_sheet, sheets + 1, "the report is shown");
+    assert_eq!(project(&h).numeric(b.sheets[sheets].columns[1].id).unwrap(), [7.0, 8.0, 8.0, 9.0, 9.0, 10.0]);
+    h.state_mut().doc.undo();
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
+}

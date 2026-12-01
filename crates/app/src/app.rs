@@ -2366,9 +2366,27 @@ impl SheafApp {
                         if let Some(g) = graph {
                             self.focus(g);
                         }
-                        self.say("Summarized the replicates: mean, SD and N of each data set".to_string());
+                        self.say("Summarized the replicates: mean, SD, SEM and N of each data set".to_string());
                     }
                     Err(e) => self.warn(e.to_string()),
+                }
+            }
+            Action::CompareDataSets(book) => {
+                // The pooled values of each data set on a sheet of their own, then the ANOVA report of them.
+                use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+                let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
+                let done = self.doc.edit("Compare Data Sets", |p| {
+                    let (values, columns) = p.pool_data_sets(book, sheet).map_err(|e| e.to_string())?;
+                    let request = Request { columns, rows: RowRange::All, tool: Tool::Anova(AnovaSpec::default()) };
+                    let report = p.analyze_to(&request, &OutputTarget::NewSheet).map_err(|e| e.to_string())?;
+                    Ok::<_, String>(report.new_sheet.unwrap_or(values))
+                });
+                match done {
+                    Ok(at) => {
+                        self.apply(Action::SelectSheet { book, sheet: at }, ctx);
+                        self.say("Compared the data sets: one-way ANOVA with each data set as a group".to_string());
+                    }
+                    Err(e) => self.warn(e),
                 }
             }
             Action::DeleteName { book, name } => {

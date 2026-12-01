@@ -503,6 +503,8 @@ pub enum Action {
         book: WindowId,
         plot: bool,
     },
+    /// Worksheet > Data Sets > Compare Data Sets: one-way ANOVA with each data set of the shown sheet as a group.
+    CompareDataSets(WindowId),
     /// Deletes a name of a workbook, one undo step (T434).
     DeleteName {
         book: WindowId,

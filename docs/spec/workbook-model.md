@@ -1733,13 +1733,18 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   start with). A column without a long name takes the data set's name. One undo step, "Group Data Set".
 - **Summarize Replicates:** a new sheet `Summary` (`Summary2` ... when taken) after the others, shown: the sheet's X
   column (copied with its long name and units), then for each data set with replicate columns, in sheet order, its
-  Mean (Y), SD (Y error, n - 1) and N (Disregard) per row, each with the data set as long name, the statistic as
+  Mean (Y), SD (Y error, n - 1), SEM (SD / sqrt(N), Disregard, T588) and N (Disregard) per row, each with the data set as long name, the statistic as
   comment and `Group`/`Role` parameters. Missing and masked cells are left out of a row; one value gives a missing SD,
   none a missing mean and SD and N 0. One undo step, "Summarize Replicates".
 - **Summarize and Plot Mean +/- SD:** the same, then a Line + Symbol graph of the means, each with its SD column as
   error bars, in the same undo step.
-- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM bars, and
-  table-specific analyses (ANOVA, Kaplan-Meier) started from the roles.
+- **Compare Data Sets (One-Way ANOVA) (T588):** a new sheet `Data Set Values` (`Data Set Values2` ... when taken)
+  with one column per data set holding all its replicate values, row by row (missing and masked cells left out; long
+  name and `Group` = the data set, `Role` = `Values`), then the one-way ANOVA report of those columns (Tukey means
+  comparison, alpha 0.05, as Statistics > ANOVA's defaults) on a sheet of its own, shown. Two or more data sets are
+  needed. One undo step, "Compare Data Sets".
+- **Not built:** time and survival roles, Column and Grouped table kinds with their own analysis menus, SEM as the
+  plotted error bars, and Kaplan-Meier started from the roles.
 
 ## 14. Suggested Rust data model (P0)
 

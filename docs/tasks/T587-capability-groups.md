@@ -8,7 +8,7 @@ freedom for the intervals. Not measured in Origin.
 
 ## Left
 
-- Subgroups larger than 10 for the range method (the d2 and d3 table stops at 10); an S chart based within sigma.
+- Subgroups larger than 10 for the range method (the d2 and d3 table stops at 10); the S bar estimate is T596.
 
 ## Tests
 

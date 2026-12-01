@@ -4036,8 +4036,9 @@ pub enum AnalyzeTool {
         /// Subgroup size for the within deviation (1: moving ranges of individual values).
         #[arg(long, default_value_t = 1)]
         subgroup: usize,
-        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1) or pooled (the pooled
-        /// standard deviation of the subgroups over c4; --subgroup 2 or more).
+        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1), pooled (the pooled
+        /// standard deviation of the subgroups over c4) or sbar (the mean subgroup standard deviation over c4); the
+        /// last two need --subgroup 2 or more or --subgroup-column.
         #[arg(long, default_value = "ranges")]
         within: String,
         /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).

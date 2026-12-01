@@ -2083,6 +2083,12 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
+- **S bar** (T596; Minitab's option, Sheaf's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
+  the mean subgroup standard deviation over c4 (complete subgroups of the size, or the ID column's subgroups), as
+  `sum h_i s_i / c4(n_i) / sum h_i` with `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of each
+  unbiased `s_i / c4(n_i)` (equal sizes give S bar / c4), with `sum h_i / 2` degrees of freedom for the intervals;
+  subgroups of one value are left out. Checked against numpy (the T587 reference, its unbiasedness and degrees of
+  freedom by simulating 100 000 samples) to 1e-9.
 - **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Sheaf's estimates, unmeasured): with "Last
   column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
   rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an

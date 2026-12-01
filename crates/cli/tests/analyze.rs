@@ -1906,6 +1906,11 @@ fn process_capability_runs_from_the_command_line() {
         "--subgroup-column",
     ]);
     assert!(ok && out.contains("subgroups of the ID column"), "{err} {out}");
+    // S bar / c4 (T596).
+    let (ok, out, err) = sheaf(
+        &[&pooled[..3], &["--y", "v", "--lsl", "5", "--usl", "20", "--within", "sbar", "--subgroup", "2"]].concat(),
+    );
+    assert!(ok && out.contains("S bar / c4 of subgroups of 2"), "{err} {out}");
     // One-sided lower bounds (T525).
     let (ok, out, err) =
         sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);

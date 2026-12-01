@@ -184,6 +184,9 @@ pub enum WithinSigma {
     Ranges,
     /// The pooled standard deviation of the subgroups over c4 (subgroups of 2 or more).
     Pooled,
+    /// S bar: the mean subgroup standard deviation over c4 (T596; subgroups of 2 or more; weighted for unequal sizes,
+    /// see [`sbar_of_groups`]).
+    Sbar,
 }
 
 /// Choices beyond the model (T419).
@@ -322,7 +325,7 @@ impl std::fmt::Display for CapabilityError {
                 f.write_str("no Johnson transformation fits these values (at least 8 distinct values are needed)")
             }
             CapabilityError::PooledNeedsSubgroups => {
-                f.write_str("the pooled within deviation needs subgroups of 2 or more values")
+                f.write_str("the pooled and S bar within deviations need subgroups of 2 or more values")
             }
             CapabilityError::GroupsMismatch => f.write_str("the subgroup sizes do not match the values"),
         }
@@ -484,6 +487,31 @@ pub fn ranges_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), Capabi
     Ok((num / den, den / 2.0))
 }
 
+/// The S bar within sigma of subgroups of the given sizes (T596): `sum h_i s_i / c4(n_i) / sum h_i` with
+/// `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of the unbiased `s_i / c4(n_i)` (equal sizes give
+/// S bar / c4), and `sum h_i / 2` degrees of freedom (the chi-square with that relative variance). Subgroups of one value
+/// are left out.
+pub fn sbar_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), CapabilityError> {
+    let (mut num, mut den, mut at) = (0.0, 0.0, 0);
+    for &m in sizes {
+        let g = &x[at..at + m];
+        at += m;
+        if m < 2 {
+            continue;
+        }
+        let mean = g.iter().sum::<f64>() / m as f64;
+        let s = (g.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (m - 1) as f64).sqrt();
+        let c = c4(m as f64);
+        let h = c * c / (1.0 - c * c);
+        num += h * s / c;
+        den += h;
+    }
+    if den == 0.0 {
+        return Err(CapabilityError::PooledNeedsSubgroups);
+    }
+    Ok((num / den, den / 2.0))
+}
+
 /// The pooled within sigma of subgroups of the given sizes over c4 and its `sum (n_i - 1)` degrees of freedom (T587);
 /// `None` without a subgroup of two values or more.
 pub fn pooled_of_groups(x: &[f64], sizes: &[usize]) -> Option<(f64, f64)> {
@@ -581,6 +609,15 @@ fn normal_capability(
         (Some(s), WithinSigma::Pooled) => pooled_of_groups(x, s).ok_or(CapabilityError::TooFewValues)?,
         (None, WithinSigma::Ranges) => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
         (None, WithinSigma::Pooled) => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
+        (Some(s), WithinSigma::Sbar) => sbar_of_groups(x, s)?,
+        (None, WithinSigma::Sbar) => {
+            if subgroup < 2 {
+                return Err(CapabilityError::PooledNeedsSubgroups);
+            }
+            // Complete subgroups only, as for R bar.
+            let sizes = vec![subgroup; x.len() / subgroup];
+            sbar_of_groups(&x[..sizes.len() * subgroup], &sizes)?
+        }
     };
     if sd_within <= 0.0 {
         return Err(CapabilityError::NoSpread);
@@ -598,7 +635,7 @@ fn normal_capability(
     let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
     let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
     // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
-    let within_df = if within == WithinSigma::Pooled || sizes.is_some() { given_df } else { within_df(n, subgroup) };
+    let within_df = if within != WithinSigma::Ranges || sizes.is_some() { given_df } else { within_df(n, subgroup) };
     let cp_ci = chi_interval(cp, within_df, confidence);
     let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
         let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
@@ -850,6 +887,27 @@ fn capability_two_sided(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s_bar_is_the_mean_subgroup_deviation_over_c4() {
+        let x: Vec<f64> = (0..24).map(|i| 10.0 + (f64::from(i) * 1.37).sin() + 0.1 * f64::from(i % 5)).collect();
+        let o = CapOptions { within: WithinSigma::Sbar, ..Default::default() };
+        let c = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
+        let sbar: f64 = x
+            .chunks(4)
+            .map(|g| {
+                let m = g.iter().sum::<f64>() / 4.0;
+                (g.iter().map(|v| (v - m).powi(2)).sum::<f64>() / 3.0).sqrt()
+            })
+            .sum::<f64>()
+            / 6.0;
+        assert!((c.sd_within - sbar / c4(4.0)).abs() < 1e-12);
+        let h = c4(4.0).powi(2) / (1.0 - c4(4.0).powi(2));
+        assert!((c.within_df - 6.0 * h / 2.0).abs() < 1e-9);
+        let g = capability_grouped(&x, Some(7.0), Some(13.0), &[4; 6], CapModel::Normal, o).unwrap();
+        assert!((g.sd_within - c.sd_within).abs() < 1e-12);
+        assert!(capability_with(&x, Some(7.0), Some(13.0), 1, CapModel::Normal, o).is_err());
+    }
 
     #[test]
     fn equal_groups_are_the_subgroup_size_and_unequal_ones_are_weighted() {

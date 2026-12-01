@@ -739,6 +739,7 @@ impl MultiOptions {
                         ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Ranges, "R bar / d2");
                         ui.add_enabled_ui(s.subgroup >= 2 || s.subgroup_column, |ui| {
                             ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Pooled, "Pooled SD");
+                            ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Sbar, "S bar / c4");
                         });
                     });
                 }

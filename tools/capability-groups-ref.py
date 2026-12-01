@@ -3,7 +3,8 @@ sizes (T587) for `sheaf_calc::capability::capability_grouped`, from numpy and sc
 
 Ranges: sigma = sum f_i R_i / d2_i / sum f_i with f_i = d2_i^2 / d3_i^2 (Sheaf's six-decimal d2 and d3 table, which
 tools/capability-cp-ci-ref.py checks by integration), df = sum f_i / 2; pooled: sqrt(sum SS_i / d) / c4(d + 1) with
-d = sum (n_i - 1) (scipy.special.gammaln). Cp's interval is the chi-square one with those df, Cpk's Bissell's.
+d = sum (n_i - 1) (scipy.special.gammaln); S bar (T596): sum h_i s_i / c4_i / sum h_i with h_i = c4_i^2 / (1 - c4_i^2),
+df = sum h_i / 2, its unbiasedness and relative variance 1 / (2 df) confirmed by simulating 100 000 samples. Cp's interval is the chi-square one with those df, Cpk's Bissell's.
 
 Usage: python3 tools/capability-groups-ref.py > crates/calc/tests/fixtures/capability_groups_reference.rs
 None of these numbers come from Origin.
@@ -31,13 +32,28 @@ def c4(n):
     return math.sqrt(2 / (n - 1)) * math.exp(special.gammaln(n / 2) - special.gammaln((n - 1) / 2))
 
 
+def sbar(groups):
+    num = den = 0.0
+    for g in groups:
+        m = len(g)
+        if m < 2:
+            continue
+        c = c4(m)
+        h = c * c / (1 - c * c)
+        num += h * g.std(ddof=1) / c
+        den += h
+    return num / den, den / 2
+
+
 def case(x, sizes, lsl, usl, level, pooled):
     x = np.asarray(x)
     groups, at = [], 0
     for m in sizes:
         groups.append(x[at:at + m])
         at += m
-    if pooled:
+    if pooled == "sbar":
+        sw, nu = sbar(groups)
+    elif pooled:
         d = sum(len(g) - 1 for g in groups)
         sw = math.sqrt(sum(((g - g.mean()) ** 2).sum() for g in groups) / d) / c4(d + 1)
         nu = d
@@ -61,6 +77,20 @@ def case(x, sizes, lsl, usl, level, pooled):
     return [sw, nu, cp, lo, hi, cpk, cpk - half, cpk + half]
 
 
+rng = np.random.default_rng(596)
+sim_sizes = [3, 5, 4, 2, 6, 4, 1]
+est = []
+for row in rng.normal(0, 1, (100_000, sum(sim_sizes))):
+    gs, at = [], 0
+    for m in sim_sizes:
+        gs.append(row[at:at + m])
+        at += m
+    est.append(sbar(gs)[0])
+est = np.array(est)
+nu = sbar([np.zeros(m) + np.arange(m) for m in sim_sizes])[1]
+assert abs(est.mean() - 1) < 0.005, est.mean()
+assert abs(1 / (2 * est.var()) / nu - 1) < 0.05, (1 / (2 * est.var()), nu)
+
 x = [10 + 0.4 * stats.norm.ppf(u) for u in uniforms(50, 7)]
 sizes = [3, 5, 4, 2, 6, 4, 5, 3, 4, 5, 4, 1, 4]
 assert sum(sizes) == 50
@@ -74,8 +104,10 @@ print("// Made by tools/capability-groups-ref.py (numpy, scipy). Do not edit.")
 print("pub const X: &[f64] = " + vec(x) + ";")
 print("pub const SIZES: &[usize] = &[" + ", ".join(str(s) for s in sizes) + "];")
 print("/// (pooled, level, [within sd, df, Cp, Cp lower, Cp upper, Cpk, Cpk lower, Cpk upper]) with limits 9 and 11.2")
-print("pub const CASES: &[(bool, f64, [f64; 8])] = &[")
-for pooled, level in [(False, 0.95), (True, 0.90)]:
-    r = case(x, sizes, 9.0, 11.2, level, pooled)
-    print(f"    ({'true' if pooled else 'false'}, {level!r}, [{', '.join(repr(float(v)) for v in r)}]),")
+print("/// (method: 0 ranges, 1 pooled, 2 S bar, ...)")
+print("pub const CASES: &[(u8, f64, [f64; 8])] = &[")
+for method, level in [(False, 0.95), (True, 0.90), ("sbar", 0.95)]:
+    r = case(x, sizes, 9.0, 11.2, level, method)
+    code = 2 if method == "sbar" else int(bool(method))
+    print(f"    ({code}, {level!r}, [{', '.join(repr(float(v)) for v in r)}]),")
 print("];")

@@ -201,8 +201,14 @@ pub(super) fn run(
                 if spec.subgroup_column {
                     format!(
                         "{} of the subgroups of the ID column",
-                        if spec.within == WithinSigma::Pooled { "pooled deviation" } else { "weighted R / d2" }
+                        match spec.within {
+                            WithinSigma::Pooled => "pooled deviation",
+                            WithinSigma::Sbar => "weighted S / c4",
+                            WithinSigma::Ranges => "weighted R / d2",
+                        }
                     )
+                } else if spec.within == WithinSigma::Sbar {
+                    format!("S bar / c4 of subgroups of {}", spec.subgroup)
                 } else if spec.within == WithinSigma::Pooled {
                     format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
                 } else if spec.subgroup == 1 {
@@ -226,8 +232,14 @@ pub(super) fn run(
                 if spec.subgroup_column {
                     format!(
                         "{} of the subgroups of the ID column",
-                        if spec.within == WithinSigma::Pooled { "pooled deviation" } else { "weighted R / d2" }
+                        match spec.within {
+                            WithinSigma::Pooled => "pooled deviation",
+                            WithinSigma::Sbar => "weighted S / c4",
+                            WithinSigma::Ranges => "weighted R / d2",
+                        }
                     )
+                } else if spec.within == WithinSigma::Sbar {
+                    format!("S bar / c4 of subgroups of {}", spec.subgroup)
                 } else if spec.within == WithinSigma::Pooled {
                     format!("pooled deviation of subgroups of {} over c4", spec.subgroup)
                 } else if spec.subgroup == 1 {
@@ -363,6 +375,8 @@ pub(super) fn run(
             if spec.one_sided { "lower bounds (one-sided; the upper columns are empty)" } else { "intervals" },
             if spec.within == WithinSigma::Pooled {
                 "pooled: sum (n_i - 1)"
+            } else if spec.within == WithinSigma::Sbar {
+                "S bar: sum c4^2 / (2 (1 - c4^2))"
             } else if spec.subgroup_column {
                 "subgroups of the ID column: sum d2^2 / (2 d3^2)"
             } else if spec.subgroup == 1 {

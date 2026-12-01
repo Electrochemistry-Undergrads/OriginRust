@@ -8,8 +8,8 @@ use sheaf_calc::capability::{CapModel, CapOptions, WithinSigma, capability_group
 
 #[test]
 fn unequal_subgroups_match_numpy() {
-    for (pooled, level, r) in fixtures::CASES {
-        let within = if *pooled { WithinSigma::Pooled } else { WithinSigma::Ranges };
+    for (method, level, r) in fixtures::CASES {
+        let within = [WithinSigma::Ranges, WithinSigma::Pooled, WithinSigma::Sbar][*method as usize];
         let opts = CapOptions { confidence: *level, within, ..Default::default() };
         let c =
             capability_grouped(fixtures::X, Some(9.0), Some(11.2), fixtures::SIZES, CapModel::Normal, opts).unwrap();
@@ -23,7 +23,7 @@ fn unequal_subgroups_match_numpy() {
             (c.cpk_ci.0, r[6], "Cpk lower"),
             (c.cpk_ci.1, r[7], "Cpk upper"),
         ] {
-            assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "pooled {pooled} {what}: {got} vs {want}");
+            assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "method {method} {what}: {got} vs {want}");
         }
     }
 }

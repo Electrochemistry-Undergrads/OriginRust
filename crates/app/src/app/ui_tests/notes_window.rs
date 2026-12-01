@@ -46,7 +46,13 @@ fn add_notes_as_sheet_makes_a_text_sheet_edited_in_place_of_the_grid() {
     let b = project(&h).workbook(book).unwrap();
     assert_eq!(b.sheets.len(), 2);
     assert_eq!((b.active_sheet, b.sheets[1].name.as_str()), (1, "Notes"));
-    assert!(b.sheets[1].is_notes());
+    assert_eq!(b.sheets[1].notes_text.as_deref(), Some(""));
+    assert!(
+        h.output()
+            .shapes
+            .iter()
+            .any(|clipped| matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.text() == "Type a note"))
+    );
     assert_eq!(h.state().doc.undo_label(), Some("Add Notes as Sheet"));
     h.query_all_by_role(egui::accesskit::Role::MultilineTextInput).last().expect("the text box").focus();
     settle(&mut h);
@@ -363,9 +369,13 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     let book = project(&h).workbooks().next().expect("the imported book").id;
     h.state_mut().apply(Action::AutoRefresh { book }, &ctx);
     settle(&mut h);
+    // T534: keep the data out of the project file.
+    h.get_by_label("Keep the data out of the project file").click();
+    settle(&mut h);
     h.get_by_label("OK").click();
     settle(&mut h);
     assert!(project(&h).workbook(book).unwrap().refresh.is_some());
+    assert!(project(&h).workbook(book).unwrap().skip_saving_data);
     let rows = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().sheets[0].row_count();
     assert_eq!(rows(&h), 4);
     // The clock started with the frames shown so far; nothing is due for about a minute.

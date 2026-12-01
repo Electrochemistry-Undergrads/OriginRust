@@ -88,6 +88,7 @@ use crate::dialogs::range_pick::{RangePickDialog, RangePickOutcome};
 use crate::dialogs::recovery::{RecoveryChoice, RecoveryOffer};
 use crate::dialogs::reshape::{ReshapeDialog, ReshapeOutcome};
 use crate::dialogs::row_filter::RowFilterDialog;
+use crate::dialogs::scale_title::ScaleTitleDialog;
 use crate::dialogs::set_values::SetValuesDialog;
 use crate::dialogs::shape_object::ShapeDialog;
 use crate::dialogs::simsurface::{Outcome as SimulateSurfaceOutcome, SimulateSurfaceDialog};
@@ -276,6 +277,7 @@ pub struct SheafApp {
     slope_dialog: Option<SlopeDialog>,
     apply_formats: Option<crate::format_clip_ui::ApplyFormats>,
     straight_line_dialog: Option<StraightLineDialog>,
+    scale_title_dialog: Option<ScaleTitleDialog>,
     comparison_plot: Option<ComparisonPlotDialog>,
     multi_y: Option<MultiYDialog>,
     set_values: Option<SetValuesDialog>,
@@ -520,6 +522,7 @@ impl SheafApp {
             slope_dialog: None,
             apply_formats: None,
             straight_line_dialog: None,
+            scale_title_dialog: None,
             comparison_plot: None,
             multi_y: None,
             set_values: None,
@@ -3735,6 +3738,9 @@ impl SheafApp {
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
             }
+            Action::EditScaleTitle { graph, layer, scale } => {
+                self.scale_title_dialog = ScaleTitleDialog::edit(&self.doc, graph, layer, scale);
+            }
             Action::MoveStraightLine { graph, layer, line, revision, value } => {
                 if self.doc.revision() == revision && value.is_finite() {
                     self.doc.apply("Move straight line", |p| {
@@ -4856,6 +4862,20 @@ impl SheafApp {
                     state.clear_selection();
                 }
             }
+            SheetOp::Mirror => {
+                let source = b.sheets[active].name.clone();
+                match self.doc.edit("Mirror sheet", |p| p.mirror_sheet(book, active)) {
+                    Ok(at) => {
+                        if let Some(state) = self.books.get_mut(&book) {
+                            state.clear_selection();
+                        }
+                        let name =
+                            self.doc.project().workbook(book).and_then(|b| b.sheets.get(at)).map(|s| s.name.clone());
+                        self.say(format!("{} follows {source}", name.unwrap_or_default()));
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             SheetOp::DuplicateWithoutData => {
                 match self.doc.edit("Duplicate sheet without data", |p| p.duplicate_sheet_without_data(book, active)) {
                     Ok(_) => {
@@ -5511,11 +5531,17 @@ impl SheafApp {
         match d.show(ctx) {
             RefreshOutcome::Open => {}
             RefreshOutcome::Closed => self.auto_refresh = None,
-            RefreshOutcome::Set { book, refresh } => {
+            RefreshOutcome::Set { book, refresh, skip_data } => {
                 self.auto_refresh = None;
                 // A new setting starts its timer afresh.
                 self.refresh_clock.remove(&book);
-                match self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, refresh)) {
+                match self.doc.edit("Auto Refresh", |p| {
+                    p.set_auto_refresh(book, refresh)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.skip_saving_data = skip_data;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
                     Ok(()) => self.say(match refresh {
                         Some(r) if r.paused => "Auto refresh is paused".to_string(),
                         Some(r) => format!("The workbook re-imports its file every {} s", r.every_seconds),
@@ -8085,6 +8111,7 @@ impl SheafApp {
             || self.slope_dialog.is_some()
             || self.apply_formats.is_some()
             || self.straight_line_dialog.is_some()
+            || self.scale_title_dialog.is_some()
             || self.comparison_plot.is_some()
             || self.multi_y.is_some()
             || self.set_values.is_some()
@@ -8612,6 +8639,11 @@ impl SheafApp {
             && !d.show(ctx, &mut self.doc)
         {
             self.straight_line_dialog = None;
+        }
+        if let Some(d) = &mut self.scale_title_dialog
+            && !d.show(ctx, &mut self.doc)
+        {
+            self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
         if let Some(d) = &mut self.set_values

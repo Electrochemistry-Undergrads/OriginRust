@@ -140,9 +140,8 @@ pub fn smooth_options(ui: &mut egui::Ui, spec: &mut WaveletSmoothSpec) {
     extension_combo(ui, "wt_smooth_ext", "Extension Mode", &mut spec.extension);
     percent_row(ui, "Cutoff (%)", &mut spec.cutoff);
     ui.weak(
-        "Decomposes to the deepest level and zeroes the last cutoff % of the detail coefficients (finest level \
-         first). Exact against Origin for periodic power-of-two lengths; other lengths and the zero-padded mode \
-         can differ.",
+        "Zeros the last cutoff % of the detail coefficients, finest level first. Periodic smoothing pads to a \
+         multiple of 128 points and returns the original length. The Zero-padded mode can differ from Origin.",
     );
 }
 

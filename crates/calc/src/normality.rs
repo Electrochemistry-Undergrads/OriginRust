@@ -239,6 +239,11 @@ pub fn kolmogorov_smirnov(data: &[f64]) -> Option<TestResult> {
 pub fn lilliefors(data: &[f64]) -> Option<TestResult> {
     let d = ks_distance(data)?;
     let n = data.iter().filter(|x| !x.is_nan()).count();
+    Some(TestResult { statistic: d, p: lilliefors_p(d, n)? })
+}
+
+/// The Dallal-Wilkinson p-value of a Lilliefors distance `d` for `n` numbers (None below five numbers).
+pub(crate) fn lilliefors_p(d: f64, n: usize) -> Option<f64> {
     if n < 5 {
         return None;
     }
@@ -262,7 +267,7 @@ pub fn lilliefors(data: &[f64]) -> Option<TestResult> {
             0.0
         };
     }
-    Some(TestResult { statistic: d, p: p.clamp(0.0, 1.0) })
+    Some(p.clamp(0.0, 1.0))
 }
 
 // ----- Anderson-Darling ----------------------------------------------------------------------------

@@ -81,6 +81,8 @@ pub struct FitSpec {
     pub tolerance: f64,
     /// Auto Parameter Initialization off (T331).
     pub no_auto_init: bool,
+    /// ROUT at this Q in percent (T535).
+    pub rout: Option<f64>,
     pub y: Vec<String>,
     pub book: Option<String>,
     pub sheet: Option<String>,
@@ -120,6 +122,7 @@ impl Default for FitSpec {
             max_iterations: 400,
             tolerance: 1e-9,
             no_auto_init: false,
+            rout: None,
             y: Vec::new(),
             book: None,
             sheet: None,
@@ -367,6 +370,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.max_iterations = a.max_iterations;
         request.tolerance = a.tolerance;
         request.auto_init = !a.no_auto_init;
+        request.rout = a.rout.map(|q| q / 100.0);
         request.scale_errors = !a.no_scale_errors;
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;

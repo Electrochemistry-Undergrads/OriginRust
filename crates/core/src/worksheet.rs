@@ -441,6 +441,10 @@ pub struct Workbook {
     /// File > Import > Auto Refresh (T442): re-import the source on a timer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh: Option<crate::auto_refresh::AutoRefresh>,
+    /// A data connector option (T534): the data of this imported book is not written into the project file;
+    /// opening the project reads its source again. Only meaningful with a `source`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_saving_data: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -516,6 +520,7 @@ impl Workbook {
             names: Vec::new(),
             sticky: None,
             refresh: None,
+            skip_saving_data: false,
         }
     }
 

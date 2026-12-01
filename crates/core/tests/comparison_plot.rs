@@ -326,7 +326,7 @@ fn a_holm_pair_the_report_calls_not_significant_gets_no_star_and_no_bracket() {
         // The three raw p-values of the example, sorted as the report lists them; none is significant by the
         // step-down (0.04 > 0.05 / 3).
         set_column(&mut p, b, sheet, "Prob", vec![0.04, 0.2, 0.3]);
-        set_column(&mut p, b, sheet, "Significant", vec![0.0, 0.0, 0.0]);
+        set_column(&mut p, b, sheet, "Sig", vec![0.0, 0.0, 0.0]);
         let report = p.workbook(b).unwrap().sheets[sheet].clone();
         let pairs = read_pairs(&report).unwrap();
         let adj: Vec<f64> = pairs.iter().map(|q| q.p).collect();
@@ -382,7 +382,7 @@ fn the_brackets_agree_with_the_significant_column_for_every_method() {
             for method in methods {
                 let spec = AnovaSpec { comparison: Some(method), alpha, ..Default::default() };
                 let (mut p, b, sheet) = named(&names, groups, spec);
-                let sig = column(&p, b, sheet, "Significant");
+                let sig = column(&p, b, sheet, "Sig");
                 let raw = column(&p, b, sheet, "Prob");
                 holm_differs_from_raw |= method.is_holm() && raw.iter().zip(&sig).any(|(p, s)| *p < alpha && *s == 0.0);
                 let opts = |only: bool, labels| ComparisonPlotOptions {
@@ -445,10 +445,10 @@ fn a_report_without_stored_pairs_is_read_by_name_and_refused_when_the_names_are_
     let stripped = strip(&mut p, b, sheet);
     let err = read_pairs(&stripped).unwrap_err();
     assert!(err.contains("more than one pair"), "{err}");
-    // "a - b" minus "c" and "a" minus "b - c" are both written "a - b - c".
+    // "a b" minus "c" and "a" minus "b c" are both written "a b c".
     let four: [&[f64]; 4] =
         [&[1.0, 2.0, 1.5, 1.2], &[2.1, 2.4, 2.9, 2.2], &[5.0, 5.5, 6.1, 5.2], &[8.0, 8.4, 9.1, 8.8]];
-    let (mut p, b, sheet) = named(&["c", "a - b", "b - c", "a"], &four, AnovaSpec::default());
+    let (mut p, b, sheet) = named(&["c", "a b", "b c", "a"], &four, AnovaSpec::default());
     let stripped = strip(&mut p, b, sheet);
     assert!(read_pairs(&stripped).is_err());
 }

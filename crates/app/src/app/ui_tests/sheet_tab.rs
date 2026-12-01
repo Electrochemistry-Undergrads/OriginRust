@@ -169,3 +169,41 @@ fn duplicate_without_data_and_the_long_name_on_the_tab() {
     settle(&mut h);
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), 1);
 }
+
+/// T586: the sheet tab's Mirror Sheet adds a sheet that follows the source; Column Properties
+/// shows the relationship both ways and Stop Mirroring ends it.
+#[test]
+fn mirror_sheet_follows_and_column_properties_shows_the_relationship() {
+    let mut h = start(vec![data_file("mirror-sheet")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let entries = crate::menus::sheet_tab_menu(&project(&h).workbook(book).unwrap().sheets[0]);
+    assert!(entries.iter().any(|e| matches!(e, crate::menus::Entry::Item(i)
+        if i.label == "Mirror Sheet" && i.cmd == Some(crate::menus::Cmd::Sheet(SheetOp::Mirror)))));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Sheet { book, op: SheetOp::Mirror }, &ctx);
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Mirror sheet"));
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!((b.sheets.len(), b.active_sheet), (2, 1));
+    let source = b.sheets[0].columns[1].id;
+    let mirror = b.sheets[1].columns[1].id;
+    let mirror_sheet = b.sheets[1].name.clone();
+    assert!(mirror_sheet.ends_with("_Mirror"));
+    assert_eq!(project(&h).mirror_source(mirror), Some(source));
+    let (src_line, mirrors) = crate::dialogs::column_props::mirror_lines(project(&h), mirror);
+    assert_eq!(src_line, project(&h).column_place(source));
+    assert!(mirrors.is_empty());
+    let (none, by) = crate::dialogs::column_props::mirror_lines(project(&h), source);
+    assert_eq!((none, by), (None, vec![project(&h).column_place(mirror).unwrap()]));
+    // Column Properties of the mirror shows its source; Stop Mirroring ends the relationship.
+    h.state_mut().apply(Action::ColumnProperties(mirror), &ctx);
+    settle(&mut h);
+    let place = project(&h).column_place(source).unwrap();
+    assert!(h.query_by_label(&format!("Mirror of {place}")).is_some(), "the window names the source");
+    click(&mut h, "Stop Mirroring");
+    settle(&mut h);
+    assert_eq!(project(&h).mirror_source(mirror), None);
+    assert_eq!(h.state().doc.undo_label(), Some("Stop mirroring"));
+    assert!(h.query_by_label(&format!("Mirror of {place}")).is_none());
+}

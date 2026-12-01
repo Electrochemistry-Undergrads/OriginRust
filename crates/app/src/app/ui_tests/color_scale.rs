@@ -104,3 +104,147 @@ fn the_legend_menu_enables_the_scales_that_apply() {
     assert_eq!(enabled(true, false), vec![("Add Color Scale".into(), true), ("Add Bubble Scale".into(), false)]);
     assert_eq!(enabled(false, true), vec![("Add Color Scale".into(), false), ("Add Bubble Scale".into(), true)]);
 }
+
+fn both_scales(h: &mut Harness<'static, SheafApp>) {
+    map_colour(h);
+    let id = graph(h).id;
+    h.state_mut().doc.apply("Test: both scales", |p| {
+        let layer = &mut p.graph_mut(id).unwrap().layers[0];
+        layer.plots[0].size_from = Some(layer.plots[0].y);
+        layer.scales = vec![LayerScale::new(LayerScaleKind::Color), LayerScale::new(LayerScaleKind::Bubble)];
+        layer.scales[1].position = Some((0.8, 0.3));
+    });
+    settle(h);
+}
+
+/// Opens the actual scale context menu, so command resolution and the modal guard are exercised too.
+fn edit_title(h: &mut Harness<'static, SheafApp>, scale: usize) {
+    let at = on(h, 0, ObjectKind::Scale(scale));
+    pause(h);
+    h.event(egui::Event::PointerMoved(at));
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.step();
+    }
+    settle(h);
+    menu_path(h, &["Edit Title..."]);
+    assert!(h.state().scale_title_dialog.is_some());
+}
+
+#[test]
+fn color_and_bubble_scale_titles_edit_restore_and_export_with_one_undo_step() {
+    let input = data_file("scale-title-edit");
+    let mut h = start(vec![input.clone()]);
+    both_scales(&mut h);
+    let original = scales(&h);
+    let plots = graph(&h).layers[0].plots.clone();
+    for scale in [0, 1] {
+        edit_title(&mut h, scale);
+        click(&mut h, "Use mapped column name");
+        let title = format!("ScaleTitle{scale}");
+        type_into_text_window(&mut h, &title, true);
+        click(&mut h, "OK");
+        assert!(h.state().scale_title_dialog.is_none());
+        let changed = scales(&h);
+        assert_eq!(changed[scale].title.as_deref(), Some(title.as_str()));
+        assert_eq!(changed[scale].position, original[scale].position);
+        assert_eq!(changed[1 - scale], original[1 - scale]);
+        assert_eq!(graph(&h).layers[0].plots, plots);
+        assert_eq!(h.state().doc.undo_label(), Some("Edit scale title"));
+        let saved = input.with_file_name(format!("scale-title-{scale}.sheaf"));
+        sheaf_io::project_file::save(project(&h), &saved).unwrap();
+        let loaded = sheaf_io::project_file::load(&saved).unwrap();
+        assert_eq!(loaded.graph(graph(&h).id).unwrap().layers[0].scales, changed);
+        let svg = sheaf_plot::render_svg(&loaded, graph(&h).id).unwrap();
+        let exported = saved.with_extension("svg");
+        std::fs::write(&exported, &svg).unwrap();
+        assert!(svg.contains(&title), "saved title {title:?} reaches export at {}", exported.display());
+        menu(&mut h, "Edit", "Undo Edit scale title");
+        assert_eq!(scales(&h), original);
+        menu(&mut h, "Edit", "Redo Edit scale title");
+        assert_eq!(scales(&h), changed);
+        edit_title(&mut h, scale);
+        click(&mut h, "Use mapped column name");
+        click(&mut h, "OK");
+        assert_eq!(scales(&h), original, "automatic title restored");
+        let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+        assert!(!svg.contains(&title));
+    }
+}
+
+#[test]
+fn empty_custom_scale_title_hides_the_title_and_is_distinct_from_automatic() {
+    let mut h = start(vec![data_file("scale-title-empty")]);
+    both_scales(&mut h);
+    edit_title(&mut h, 0);
+    click(&mut h, "Use mapped column name");
+    click(&mut h, "OK");
+    assert_eq!(scales(&h)[0].title.as_deref(), Some(""));
+    assert_eq!(h.state().doc.undo_label(), Some("Edit scale title"));
+    let revision = h.state().doc.revision();
+    edit_title(&mut h, 0);
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.revision(), revision, "unchanged custom title adds no history");
+    menu(&mut h, "Edit", "Undo Edit scale title");
+    assert_eq!(scales(&h)[0].title, None);
+}
+
+#[test]
+fn scale_title_cancel_escape_and_unchanged_ok_preserve_history() {
+    let mut h = start(vec![data_file("scale-title-cancel")]);
+    both_scales(&mut h);
+    let original = scales(&h);
+    let revision = h.state().doc.revision();
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    edit_title(&mut h, 0);
+    click(&mut h, "OK");
+    for escape in [false, true] {
+        edit_title(&mut h, 0);
+        click(&mut h, "Use mapped column name");
+        type_into_text_window(&mut h, "discard this title", true);
+        if escape {
+            h.key_press(egui::Key::Escape);
+            settle(&mut h);
+        } else {
+            click(&mut h, "Cancel");
+        }
+        assert!(h.state().scale_title_dialog.is_none());
+    }
+    assert_eq!(scales(&h), original);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
+}
+
+#[test]
+fn stale_scale_title_dialog_closes_after_deletion_undo_or_project_replacement() {
+    let mut h = start(vec![data_file("scale-title-stale")]);
+    both_scales(&mut h);
+    let id = graph(&h).id;
+    for change in 0..3 {
+        edit_title(&mut h, 0);
+        click(&mut h, "Use mapped column name");
+        type_into_text_window(&mut h, "stale title", true);
+        let doc = &mut h.state_mut().doc;
+        match change {
+            0 => {
+                doc.apply("Delete first scale", |p| {
+                    p.graph_mut(id).unwrap().layers[0].scales.remove(0);
+                });
+            }
+            1 => {
+                doc.undo();
+            }
+            _ => {
+                doc.replace(doc.project().clone());
+            }
+        }
+        settle(&mut h);
+        assert!(h.state().scale_title_dialog.is_none());
+        assert!(scales(&h).iter().all(|s| s.title.is_none()));
+    }
+}

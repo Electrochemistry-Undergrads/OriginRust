@@ -625,3 +625,32 @@ straight line. The marks are tested in `crates/core/src/fit_marks.rs`, `crates/c
 (`a_dose_response_fit_marks_its_ec50_on_the_figure`) and the Fit window UI test
 `the_fit_window_marks_the_ec50_of_a_dose_response_fit`. Marks for global or multiple fits, other levels (EC20, EC80)
 and a text label with the EC50 itself instead of its log are not built.
+
+## Robust fit and outlier removal (ROUT; T535, Origin 2027 assay tools; not measured)
+
+The gaps doc's "robust-regression outliers" of Origin 2027's assay analysis. Sheaf follows the ROUT method of Motulsky
+and Brown (BMC Bioinformatics 7:123, 2006; as in GraphPad Prism); nothing is measured in Origin. The NLFit window's
+"Robust fit, leave out outliers (ROUT)" with its Q (default 1 %), `sheaf fit ... --rout Q` (Q in percent) and the MCP
+`fit` tool's `rout` turn it on for a nonlinear, unweighted fit (`FitRequest::rout`; a straight-line or polynomial fit
+is refused with a message to use the Line function; weighted fits are refused).
+
+1. **Robust fit:** minimizes `sum ln(1 + (r / s)^2)` (a Cauchy merit function) with `s` the robust standard deviation
+   of the residuals of the current fit, by iteratively reweighted least squares from the ordinary fit: each round a
+   weighted least-squares fit with weights `1 / (1 + (r / s)^2)` of the last round's residuals, `s` recomputed, until
+   the parameters change by less than 1e-9 relative (at most 200 rounds).
+2. **RSDR:** the 68.27th percentile of the absolute residuals (linear interpolation between order statistics, as
+   numpy's default) times `N / (N - K)`, `K` the fitted parameters.
+3. **Outliers:** the two-sided P value of `|r| / RSDR` (t with `N - K` degrees of freedom) of each point; with the P
+   values sorted increasingly, the points up to the largest rank `j` with `P_(j) < Q j / N` are outliers (Benjamini
+   and Hochberg's false discovery rate; Motulsky and Brown's `alpha_i = Q (N - (i - 1)) / N` counted from the
+   smallest residual).
+4. **Final fit:** the ordinary least-squares fit of the other points, from the robust parameters; it is the reported
+   fit (parameters, statistics, curve, bands). The report's warnings say "ROUT (Q = 1 %): 2 outlier(s) left out of the
+   fit: point(s) 7, 18" (points counted from 1 in the chosen rows) or "no outliers". The outliers keep a fitted value
+   and residual from the final curve in the Fitted and Residual columns (their distance from it), though the fit and
+   its statistics (points, degrees of freedom, sums of squares) leave them out.
+
+Checked against numpy and scipy (`tools/rout-ref.py`, `crates/fit/tests/rout_reference.rs`: a dose-response curve
+with two planted outliers and a line with one, at Q 1 % and 10 %; the robust fit there alternates
+`scipy.optimize.least_squares(loss="cauchy", f_scale=RSDR)` with RSDR to a fixed point): robust parameters, RSDR and
+the final parameters to 1e-6, the same outliers.

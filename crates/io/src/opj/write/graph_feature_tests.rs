@@ -932,6 +932,23 @@ fn the_plot_details_settings_the_file_cannot_hold_are_named_in_the_save_warnings
 }
 
 #[test]
+fn the_legend_translation_save_warning_names_the_companion_setting() {
+    let mut p = one_layer(|_| {});
+    let id = p.graphs().next().unwrap().id;
+    p.graph_mut(id).unwrap().page.style.legend_translation =
+        LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
+    let (_, out) = round_trip(&p);
+    assert!(
+        out.warnings.iter().any(|warning| {
+            warning.contains("legend translation mode and custom format") && warning.contains(".opj.sheaf companion")
+        }),
+        "{:?}",
+        out.warnings,
+    );
+    assert!(!out.warnings.iter().any(|warning| warning.contains("the page's border")), "{:?}", out.warnings);
+}
+
+#[test]
 fn automatic_legend_opj_rectangle_keeps_the_measured_upper_left_anchor() {
     for count in [1, 4] {
         let p = lines_graph(&[1, 2, 3, 4][..count], |l| {

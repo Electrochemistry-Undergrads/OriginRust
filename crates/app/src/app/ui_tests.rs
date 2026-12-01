@@ -5452,7 +5452,7 @@ fn the_one_way_anova_window_offers_the_holm_methods_and_dunnett() {
     let ws = project(&h).workbooks().next().unwrap().sheets.last().unwrap().clone();
     let labels =
         ws.columns.iter().find(|c| c.long_name == "Dunnett comparison").expect("the Dunnett table").text().unwrap();
-    assert_eq!(labels, ["down - up"], "the first column is the control");
+    assert_eq!(labels, ["down up"], "the first column is the control");
     assert_eq!(h.state().doc.undo_label(), Some("One-way ANOVA"));
 }
 

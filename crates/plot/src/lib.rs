@@ -34,6 +34,7 @@ mod layout;
 mod legend;
 pub use legend::substitute_plot_names;
 mod legend_anchor;
+mod legend_translation;
 mod margin;
 pub mod markup;
 mod multipage;

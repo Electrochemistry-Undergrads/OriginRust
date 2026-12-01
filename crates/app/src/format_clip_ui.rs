@@ -198,6 +198,7 @@ fn group_label(g: Group) -> &'static str {
         Group::SymbolLineFill => "Symbol/Line/Fill",
         Group::Text => "Text",
         Group::PageBackground => "Page Background",
+        Group::LegendTranslation => "Legend Translation Mode",
     }
 }
 

@@ -62,8 +62,48 @@ Axis Dimensions follow-up uses the existing title offsets in Copy Format >
 Dimensions, Paste Format To > Title Dimensions and Apply Formats. The
 Origin 2016 format API measurement and clipboard behavior are in
 [graphing 26.17](../spec/graphing.md#2617-axis-dimensions-and-title-dimensions-t72-origin-2016-format-api).
-The two remaining menu entries are Legend Translation Mode and the
-first-level page Paste Format To > All.
+
+The first-level page Paste Format To > All remains open.
+
+### Legend Translation Mode
+
+Origin 2016's page format tree exposes `Legends.Type` and `Legends.CustomFormat`.
+The `legendupdate` page operation returned type 0 for Comments, 4 for Long Name,
+and 7 for Custom. The format tree retained `Curve @LL` for Custom. The legend
+annotation kept its original sample and plot-name tokens in each case.
+
+Applying just those two fields through Origin C's `GraphPage.ApplyFormat`
+made the receiving graph display “Curve Target volts” and “Curve Target current”
+from its own columns. The receiving legend kept its original text, blue
+11-point font, and position. The source and destination used separate books.
+The type values 0 through 7 were also checked with `legendupdate`.
+[Origin's legendupdate reference](https://docs.originlab.com/x-function/ref/legendupdate/)
+
+Sheaf uses a dedicated page format group for the mode and custom text.
+The receiving page resolves implicit plot names from its own data. Explicit
+plot-name options use the existing resolver. The stock parameter mode reads
+the named `Parameter 1` row. The user parameter mode reads the first other
+parameter row in the worksheet's display order. Custom formats can refer
+to those rows with `@LP` and `@LDn`. These row mappings follow Sheaf's
+column metadata model. In the native OPJ fixtures, the saved custom string
+appears under `LEGENDUPDATE/OriginStorage/custom` with X-Function argument
+attributes. The corresponding per-page OPJ field remains unverified.
+The OPJ save report names the translation settings kept in the `.opj.sheaf`
+companion.
+
+### Legend All and translation settings
+
+[Origin's Legends/Titles documentation](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
+specifies that copying all legend formatting also transfers the page's
+translation mode and custom format. Legend Copy Format > All now captures
+those settings, and legend Paste Format To > All applies them alongside the
+existing legend styles, dimensions and text. Styles and Dimensions leave the
+receiving page's translation settings alone. Older legend clipboard records
+that omit these settings also preserve the receiving page's values.
+
+This follow-up uses the documented contract; it has no fresh Origin 2016
+All-command measurement. The first-level page Paste Format To > All and
+the native OPJ field mapping remain open.
 
 ## Goal
 
@@ -97,7 +137,8 @@ Full detail and the "unmeasured" list are in graphing 26. In short:
   background, plot line and symbol colours (no sizes, no fonts, no scales). Fonts = tick-label sizes
   and text size (no colours). All Style Formats = colours + fonts + thickness (no scales, no
   dimensions, no text content). Background = layer background (axis thickness also read 4, unexplained).
-  Page Background and Legend Translation Mode showed no readable change (unmeasured).
+  Page Background and Legend Translation Mode showed no readable change in this first probe.
+  The later page format-tree measurement above resolves Legend Translation Mode.
 - **Axis, Copy Format All then Paste Format To > All** on the selected X axis: that axis took the
   colour, tick-label size and colour and the scale; the Y axis and the layer were untouched. Undo
   text again "Undo Apply Theme".
@@ -147,7 +188,7 @@ undo step named "Apply Theme", UI tests, inventory and counts updated, graphing 
 
 ## Unmeasured (measure before building, or choose and say so)
 
-Symbol, Line and Fill and Text choices; Page Background and Legend Translation Mode; Origin's legend
+Symbol, Line and Fill and Text choices; Page Background; Origin's legend
 Copy Format and Paste Format field mapping; second-level submenus of Paste Format To; the layer-area context menu's
 Copy Format; graph clipboard on an axis target and the reverse; which layer or plot gets what on
 mismatched layers and plots; the Apply Formats grid and scope list; the pencil button's menu.

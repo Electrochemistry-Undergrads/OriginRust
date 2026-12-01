@@ -115,7 +115,9 @@ cat >"$tmp/stub-app" <<EOF
 printf '%s\n' "\$*" >"$tmp/app-args"
 EOF
 chmod 755 "$tmp/stub-app"
-cp -f "$tmp/stub-app" "$bindir/sheaf-app"
+# Updates put the real app back, so the stand-in goes in again before each start.
+stub_app() { cp -f "$tmp/stub-app" "$bindir/sheaf-app"; }
+stub_app
 edit_launcher_comment 1
 commit_all "smoke: update"
 age_last_check
@@ -127,7 +129,7 @@ check "one update check ran" test "$(checks_started)" == "$((before + 1))"
 if ((app_installed)); then
   check "the update replaced the stand-in app" sh -c "! cmp -s '$tmp/stub-app' '$bindir/sheaf-app'"
 fi
-cp -f "$tmp/stub-app" "$bindir/sheaf-app"
+stub_app
 before="$(checks_started)"
 "$bindir/sheaf-launcher"
 sleep 3
@@ -150,6 +152,7 @@ commit_all "smoke: fixed"
 installer --update --background
 check "the next good commit is installed" test "$(installed)" == "$(head_of)"
 check "the failure is forgotten" test ! -e "$inst/state/failed-commit"
+stub_app
 
 section "The lock"
 mkdir "$inst/update.lock"

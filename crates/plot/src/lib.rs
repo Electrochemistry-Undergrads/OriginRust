@@ -654,6 +654,7 @@ pub fn fit_content_bounds(project: &Project, graph: WindowId) -> Result<Option<(
                 o.kind,
                 ObjectKind::Legend
                     | ObjectKind::Label(_)
+                    | ObjectKind::TrendlineLabel { .. }
                     | ObjectKind::Shape(_)
                     | ObjectKind::Slope(_)
                     | ObjectKind::StraightLine(_)

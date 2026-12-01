@@ -271,6 +271,8 @@ pub struct GraphUi {
     cancelled_shape_gesture: bool,
     /// A label being dragged.
     label_drag: Option<LabelDrag>,
+    /// A computed trendline equation/R-squared label being dragged.
+    trendline_label_drag: Option<TrendlineLabelDrag>,
     /// A legend being dragged.
     legend_drag: Option<LegendDrag>,
     /// An axis title being dragged (T335).
@@ -412,6 +414,18 @@ struct LabelDrag {
     delta: (f64, f64),
 }
 
+#[derive(Clone)]
+struct TrendlineLabelDrag {
+    layer: usize,
+    plot: usize,
+    trendline: usize,
+    revision: u64,
+    source: (Option<sheaf_core::ColumnId>, sheaf_core::ColumnId),
+    before: sheaf_core::graph::Trendline,
+    press: (f64, f64),
+    shift: (f64, f64),
+}
+
 impl GraphUi {
     /// Whether a Data menu tool has a drag in progress.
     #[cfg(test)]
@@ -483,6 +497,7 @@ impl GraphUi {
         self.menu_on = None;
         self.shape_drag = None;
         self.label_drag = None;
+        self.trendline_label_drag = None;
         self.legend_drag = None;
         self.title_drag = None;
         self.straight_line_drag = None;
@@ -912,11 +927,20 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     };
     let to_page = |p: Pos2| (f64::from((p.x - image_rect.left()) / fit), f64::from((p.y - image_rect.top()) / fit));
     // (a straight line that is not Selectable has no hit object, so clicks pass through it)
-    let pick = |p: Pos2| hit_test(&t.scene, to_page(p), f64::from(PICK_TOLERANCE / fit));
+    let pick_raw = |p: Pos2| hit_test(&t.scene, to_page(p), f64::from(PICK_TOLERANCE / fit));
+    // A computed label belongs to its plot for the existing selection and context-menu commands.
+    let pick = |p: Pos2| match pick_raw(p) {
+        Hit::Object { layer, kind: ObjectKind::TrendlineLabel { plot, .. } } => {
+            Hit::Object { layer, kind: ObjectKind::Plot(plot) }
+        }
+        hit => hit,
+    };
 
     // The selection, drawn over the picture.
     if let Some((layer, kind)) = state.selected {
         let moved = state.label_drag.filter(|d| kind == ObjectKind::Label(d.label) && layer == d.layer);
+        let moved_trendline =
+            state.trendline_label_drag.as_ref().filter(|d| kind == ObjectKind::Plot(d.plot) && layer == d.layer);
         let moved_legend = state.legend_drag.filter(|d| kind == ObjectKind::Legend && layer == d.layer);
         let moved_shape = state.shape_drag.filter(|d| kind == ObjectKind::Shape(d.shape) && layer == d.layer);
         let title_kind = |y: bool| if y { ObjectKind::YTitle } else { ObjectKind::XTitle };
@@ -931,6 +955,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             .or(moved_shape.map(|d| d.delta))
             .or(moved_line.map(|d| d.shift))
             .or(moved_scale.map(|d| d.shift))
+            .or(moved_trendline.map(|d| d.shift))
             .or(state.multi_drag)
             .unwrap_or((0.0, 0.0));
         if let ObjectKind::Shape(index) = kind {
@@ -954,6 +979,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 }
             }
         } else {
+            let kind = moved_trendline
+                .map(|d| ObjectKind::TrendlineLabel { plot: d.plot, trendline: d.trendline })
+                .unwrap_or(kind);
             draw_selection(&painter, &t.scene, layer, kind, &|(x, y)| to_screen((x + shift.0, y + shift.1)));
         }
     }
@@ -1472,6 +1500,60 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         && !state.cancelled_shape_gesture
         && !zoom_took_input
         && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    if move_overlay
+        && response.drag_started_by(egui::PointerButton::Primary)
+        && let Some(pos) = ui.input(|i| i.pointer.press_origin())
+        && let Hit::Object { layer, kind: ObjectKind::TrendlineLabel { plot, trendline } } = pick_raw(pos)
+        && let Some(p) = graph.layers.get(layer).and_then(|l| l.plots.get(plot))
+        && let Some(label) = p.decor.trendlines.get(trendline)
+    {
+        state.also.clear();
+        state.selected = Some((layer, ObjectKind::Plot(plot)));
+        state.trendline_label_drag = Some(TrendlineLabelDrag {
+            layer,
+            plot,
+            trendline,
+            revision: doc.revision(),
+            source: (p.x, p.y),
+            before: label.clone(),
+            press: to_page(pos),
+            shift: (0.0, 0.0),
+        });
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
+    if let Some(mut d) = state.trendline_label_drag.take()
+        && move_overlay
+        && d.revision == doc.revision()
+        && let Some(p) = graph.layers.get(d.layer).and_then(|l| l.plots.get(d.plot))
+        && (p.x, p.y) == d.source
+        && p.decor.trendlines.get(d.trendline) == Some(&d.before)
+    {
+        if let Some(pos) = response.interact_pointer_pos() {
+            let at = to_page(pos);
+            let shift = (at.0 - d.press.0, at.1 - d.press.1);
+            if shift.0.is_finite() && shift.1.is_finite() {
+                d.shift = shift;
+            }
+        }
+        if response.drag_stopped_by(egui::PointerButton::Primary) {
+            let offset = (d.before.label_offset_pt.0 + d.shift.0, d.before.label_offset_pt.1 + d.shift.1);
+            if d.shift != (0.0, 0.0) && offset.0.is_finite() && offset.1.is_finite() {
+                actions.push(Action::MoveObjects {
+                    graph: graph_id,
+                    changes: vec![crate::obj_align::Change::MoveTrendlineLabel {
+                        layer: d.layer,
+                        plot: d.plot,
+                        trendline: d.trendline,
+                        source: d.source,
+                        before: d.before,
+                        offset,
+                    }],
+                });
+            }
+        } else if ui.input(|i| i.pointer.primary_down()) {
+            state.trendline_label_drag = Some(d);
+        }
+    }
     if move_overlay
         && response.drag_started_by(egui::PointerButton::Primary)
         && let Some(pos) = ui.input(|i| i.pointer.press_origin())
@@ -2029,7 +2111,7 @@ pub fn properties_of(graph_id: WindowId, layer: usize, kind: ObjectKind) -> Acti
         ObjectKind::XAxis | ObjectKind::XTitle => open(PropsTab::XAxis, None),
         ObjectKind::YAxis | ObjectKind::YTitle => open(PropsTab::YAxis, None),
         ObjectKind::Legend => open(PropsTab::Legend, None),
-        ObjectKind::Plot(p) => open(PropsTab::Plots, Some(p)),
+        ObjectKind::Plot(p) | ObjectKind::TrendlineLabel { plot: p, .. } => open(PropsTab::Plots, Some(p)),
         ObjectKind::Label(label) => Action::EditText { graph: graph_id, layer, label },
         ObjectKind::Shape(shape) => Action::EditShape { graph: graph_id, layer, shape },
         ObjectKind::Slope(slope) => Action::EditSlope { graph: graph_id, layer, slope },
@@ -2074,7 +2156,7 @@ fn menu_for(
             entries
         }
         MenuTarget::Hit(Hit::Object { layer, kind }) => match kind {
-            ObjectKind::Plot(p) => {
+            ObjectKind::Plot(p) | ObjectKind::TrendlineLabel { plot: p, .. } => {
                 let Some(plot) = graph.layers.get(layer).and_then(|l| l.plots.get(p)) else {
                     return Vec::new();
                 };

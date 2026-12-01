@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Left: Mini Toolbar, mouse-dragged label, Origin's fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging follow-up ready 2026-12-01 (`codex/t43-trend-label-drag`), pending workspace gate/local merge. Left: Mini Toolbar, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -19,11 +19,30 @@ plot's context menu.
   value" (Pearson's R for linear); not for Moving Average; Label Position button; line colour,
   thickness (pt) and style; a hidden trendline cannot be brought back (re-add it).
   [W:origin-help/mini-toolbar; quick-help/add-trendlines]
-- Not documented (Sheaf's choices, unmeasured): default type (Linear), default order 2, window 2,
+- Current [Mini Toolbar documentation](https://docs.originlab.com/origin-help/mini-toolbar/) says
+  fitted-curve/trendline labels start at the end of the line; Label Position can place them relative
+  to Panel/Layer. Sheaf's top-left stacked default differs. This is documentation evidence, not a
+  native interaction measurement; installed Origin 2016 predates this feature.
+- Not measured (Sheaf's choices): default type (Linear), default order 2, window 2,
   fitting method for Power/Log/Exponential (linearized least squares on ln-transformed data, as
   spreadsheets do; points that cannot be transformed are skipped), R² definition per type, label
   default position (top left inside the layer), default style (plot colour, dash, 1.5 pt), whether
   it updates with data (Sheaf: yes, computed at draw time), no worksheet output.
+
+## Label dragging follow-up (2026-12-01)
+
+Pointer dragging an equation/R² label updates only that trendline's existing page-point offset on
+release, in one Undo/Redo step. Labels draw above data and remain visible outside the axes frame;
+their bounds participate in Fit Page to Layers. Escape, switching tools, deleting a layer or a document edit
+during the gesture cancels it. Ordinary label selection/context menus belong to the source plot.
+There is no model/schema or fitting change. Native default placement, Panel/Layer positioning
+controls, Mini Toolbar behavior and numeric parity remain open.
+
+Validation: scoped App/Plot formatting and strict all-target Clippy passed. Nextest passed all 839
+selected tests (all Plot tests plus App trendline/alignment tests), including zoomed dragging of
+one label among several, one-step Undo/Redo and SVG restoration, Escape and deletion cancellation,
+stale move rejection, precise hit indices, and unclipped label drawing without curve changes.
+Inventory check passed (64 locations). Full workspace validation/local merge remains pending.
 
 ## Where
 

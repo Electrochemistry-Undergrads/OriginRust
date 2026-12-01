@@ -5460,8 +5460,12 @@ Origin facts (documentation only, nothing measured; no Origin on the machine tha
   "Points of Window" 2 to 10; the fitted equation and/or the R-Square value (Pearson's R for linear) can be
   shown, not for Moving Average; a Label Position button; line colour, thickness (pt) and style. A hidden
   trendline cannot be brought back (it is added again). [W:origin-help/mini-toolbar; quick-help/add-trendlines]
-- Not documented: default type, order and window, how Power, Logarithmic and Exponential are fitted, how
-  R-square is defined for them, trailing or centred averaging, the label's default place and style.
+- Current [Mini Toolbar documentation](https://docs.originlab.com/origin-help/mini-toolbar/) places
+  fitted-curve/trendline labels at the line's end by default; Label Position offers placement relative
+  to Panel/Layer. Sheaf's top-left stacked default differs. This follow-up is documentation evidence;
+  installed Origin 2016 predates the feature, so no native label-drag measurement is claimed.
+- Not measured: default type, order and window, how Power, Logarithmic and Exponential are fitted, how
+  R-square is defined for them, trailing or centred averaging and default label style.
 
 Sheaf's choices (all unmeasured):
 
@@ -5512,6 +5516,12 @@ Sheaf's choices (all unmeasured):
   exponential `y = 2.12e^(0.3152x)`; logarithmic `y = 8.888ln(x) + 1.167`), then `, R2 = 0.9876` (superscript
   2). Show Equation and Show R-squared choose the parts; a line with neither is not written. A trendline
   whose fit cannot be made draws nothing.
+- Label dragging (2026-12-01): labels are separate pickable overlay objects above the data, unclipped
+  by the axes frame. Pointer dragging changes only the selected trendline's existing `label_offset_pt`
+  in page points, accounting for view zoom; release commits one "Move objects" Undo/Redo step.
+  Escape, switching tools, deleting a layer, or a document revision change cancels the gesture. The source plot
+  and full trendline snapshot are checked before applying the move. Label bounds count in Fit Page
+  to Layers. Ordinary clicks and context menus select the owning plot; no schema/fit change.
 - App: the plot's right-click menu has Add Trendline... (always), and Edit Trendline... and Remove Trendline
   (only when the plot has one). With several, Edit and Remove act on the last one. The dialog has Type, Order
   or Points of Window, Show Equation, Show R2, Color (Auto or fixed), Width, Dash, OK, Cancel; OK is one undo
@@ -5524,8 +5534,8 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: a Mini Toolbar, a label dragged with the mouse (the offset is in the model only), a trendline per
-  group of plots, a trendline hit test, Pearson's R for linear, confidence bands, fit parameters to a sheet.
+- Not done: a Mini Toolbar, native default label placement and Panel/Layer positioning controls, a trendline per
+  group of plots, curve hit testing, Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
 ## 20. Data menu tools: Mask, Remove Bad and Move Data Points (T48)
 

@@ -72,13 +72,22 @@ pub struct Member {
     pub extent: Option<(f64, f64)>,
 }
 
-/// One change to make, in fractions of the object's layer frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// One object edit. Shape/text moves use frame fractions; computed-label offsets use page points.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     /// Move by `(dx, dy)`.
     Move { layer: usize, target: Target, dx: f64, dy: f64 },
     /// Give a drawn object this width or height (fractions of its frame), keeping its left/top edge.
     Resize { layer: usize, shape: usize, width: Option<f64>, height: Option<f64> },
+    /// Move the equation/R-squared label only while its plot and trendline still match the snapshot.
+    MoveTrendlineLabel {
+        layer: usize,
+        plot: usize,
+        trendline: usize,
+        source: (Option<sheaf_core::ColumnId>, sheaf_core::ColumnId),
+        before: sheaf_core::graph::Trendline,
+        offset: (f64, f64),
+    },
 }
 
 /// The changes `op` makes to `others`, with `reference` the last-selected object (it stays put).
@@ -166,6 +175,20 @@ pub fn apply(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, changes: 
                 }
                 if let Some(h) = height {
                     set_height(s, h);
+                }
+            }
+            Change::MoveTrendlineLabel { layer, plot, trendline, source, ref before, offset } => {
+                if !(offset.0.is_finite() && offset.1.is_finite()) {
+                    continue;
+                }
+                let Some(plot) = g.layers.get_mut(layer).and_then(|l| l.plots.get_mut(plot)) else { continue };
+                if (plot.x, plot.y) != source {
+                    continue;
+                }
+                if let Some(t) = plot.decor.trendlines.get_mut(trendline)
+                    && *t == *before
+                {
+                    t.label_offset_pt = offset;
                 }
             }
         }
@@ -263,6 +286,39 @@ pub fn ungroup(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, selecti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trendline_move_rejects_a_stale_source_or_snapshot_and_nonfinite_offsets() {
+        use sheaf_core::graph::{TrendKind, Trendline};
+        use sheaf_core::{ColumnData, Designation, Project};
+        let mut p = Project::new();
+        let book = p.add_workbook("Data");
+        let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
+        let graph = p.add_graph(sheaf_core::template::Template::Scatter);
+        p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
+        let before = Trendline::new(TrendKind::Linear);
+        p.graph_mut(graph).unwrap().layers[0].plots[0].decor.trendlines.push(before.clone());
+        let change = |source, before, offset| Change::MoveTrendlineLabel {
+            layer: 0,
+            plot: 0,
+            trendline: 0,
+            source,
+            before,
+            offset,
+        };
+        let original = p.graph(graph).unwrap().clone();
+        apply(&mut p, graph, &[change((Some(x), y), before.clone(), (f64::NAN, 2.0))]);
+        apply(&mut p, graph, &[change((None, y), before.clone(), (1.0, 2.0))]);
+        let mut stale = before.clone();
+        stale.show_r2 = !stale.show_r2;
+        apply(&mut p, graph, &[change((Some(x), y), stale, (1.0, 2.0))]);
+        assert_eq!(p.graph(graph).unwrap(), &original);
+        apply(&mut p, graph, &[change((Some(x), y), before, (1.0, 2.0))]);
+        let mut expected = original;
+        expected.layers[0].plots[0].decor.trendlines[0].label_offset_pt = (1.0, 2.0);
+        assert_eq!(p.graph(graph).unwrap(), &expected);
+    }
 
     const FRAME: (f64, f64, f64, f64) = (100.0, 50.0, 400.0, 200.0);
 

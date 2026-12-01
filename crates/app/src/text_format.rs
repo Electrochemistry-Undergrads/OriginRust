@@ -163,7 +163,8 @@ pub fn apply(doc: &mut Document, request: Request, ctx: &eframe::egui::Context) 
         Change::Size(size) => after.size_pt = size,
         Change::Bold(value) => after.bold = value,
         Change::Italic(value) => after.italic = value,
-        Change::Underline(_) | Change::Fill(_) => return false,
+        Change::Underline(value) => after.underline = value,
+        Change::Fill(_) => return false,
         Change::Color(color) => {
             after.color = color;
             follows_plot = previous_follow.map(|_| false);

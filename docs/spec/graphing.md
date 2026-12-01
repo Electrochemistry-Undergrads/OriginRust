@@ -969,7 +969,19 @@ wrapper when present, as one Undo step. Partial inline groups and all other font
 fields remain unchanged. Without a whole-font underline, the existing markup
 toggle applies; the other markup buttons preserve that flag. The result survives
 project and OPJ companion saves. No new Origin 2016 measurement or model/file fields
-are introduced; automatic titles and legends retain their disabled markup controls.
+are introduced. Superscript, Subscript and Greek remain disabled for automatic
+titles and legends.
+
+Dynamic-text underline follow-up (2026-12-01; Sheaf policy): a selected legend or
+X/Y title without non-empty explicit text uses its existing whole-font underline
+flag. Underline shows the flag and toggles it in one Undo step, preserving automatic
+titles, raw legend references, inline styles and Follow Plot colour settings. An
+empty explicit title retains its empty text and receives the same font control.
+Renamed source metadata still updates the displayed automatic titles and legend
+names. Project and OPJ companion saves retain both the flag and raw text. Explicit
+non-empty labels/titles keep the markup toggle described above; worksheet controls
+keep their existing range behavior. No new Native2016 measurement or model/file
+fields are introduced.
 
 Classic object-colour follow-up (2026-11-16): a fresh private Origin 2016 graph contained a
 named rectangle and a named straight line. For each index 1 through 24, the rectangle's

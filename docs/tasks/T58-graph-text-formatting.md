@@ -421,6 +421,18 @@ with the fix, including both axes, rendering, history, partial-style preservatio
 and exact graph/SVG project/companion reopen. Full workspace checks and local main
 merge remain pending.
 
+Dynamic-text underline follow-up (2026-12-01): the Format toolbar toggles the
+existing font underline for legends and automatic or empty X/Y titles, preserving
+raw references, metadata-derived names, colour-follow flags and source data. The
+explicit non-empty label/title markup route and worksheet range behavior remain
+unchanged. Graphing 7.4 records this Sheaf policy without a new Native2016 parity
+claim or model field. Both new UI regressions fail on the unchanged baseline
+because Underline is disabled. Fmt, strict App all-target Clippy, all 38
+related graph/worksheet formatting tests, inventory and frozen-source checks pass.
+The tests cover dynamic metadata, raw legend references, whole-project scope,
+Undo/Redo, no-op/stale selection and exact graph/SVG project/companion reopen.
+Full workspace checks and local main merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

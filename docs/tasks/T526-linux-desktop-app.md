@@ -97,8 +97,8 @@ script embeds the icon only for Windows; `with_app_id("sheaf")` is set for Wayla
   without either, rfd returns no file and nothing happens (no message).
 - Clipboard copy/paste of cells and Copy Page (arboard on X11, smithay-clipboard on Wayland).
 - Printing through `lp`, image/PDF export, opening a CSV and an `.opj`.
-- The window icon: X11 takes it from the app; on Wayland it comes from a `.desktop` file named `sheaf.desktop`,
-  which is packaging (out of scope here).
+- The window icon: X11 takes it from the app; on Wayland it comes from a `.desktop` file named `sheaf.desktop`
+  (the app id is `sheaf`), which the owner's installer writes (`installer/install.sh`, `setup_linux_menu`).
 
 Run-time packages a Linux desktop will most likely need (unverified list): an OpenGL 2+ driver (Mesa) with EGL or
 GLX, libxkbcommon, libwayland-client or libX11/libXcursor/libXi/libXrandr, xdg-desktop-portal (or zenity) for file

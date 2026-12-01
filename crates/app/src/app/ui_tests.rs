@@ -5892,7 +5892,7 @@ fn the_statistics_menu_makes_a_manhattan_plot() {
     assert_eq!(h.state().doc.undo_label(), Some("Manhattan plot"));
 }
 
-/// Statistics > Quantitative PCR > Relative Quantification... (T397): text groups and two Ct columns give the ratios;
+/// Statistics > Quantitative Assays > qPCR Relative Quantification... (T397): text groups and two Ct columns give the ratios;
 /// one undo step.
 #[test]
 fn the_statistics_menu_quantifies_qpcr() {
@@ -5903,7 +5903,7 @@ fn the_statistics_menu_quantifies_qpcr() {
     );
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - q.csv");
-    menu_path(&mut h, &["Statistics", "Quantitative PCR", "Relative Quantification..."]);
+    menu_path(&mut h, &["Statistics", "Quantitative Assays", "qPCR Relative Quantification..."]);
     assert!(h.state().analysis.is_some() && has_label(&h, "Control group (empty: the first)"));
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
@@ -5911,6 +5911,27 @@ fn the_statistics_menu_quantifies_qpcr() {
     assert!(sheet.starts_with("qPCR"), "{sheet}");
     assert!((ratio[1] - 4.0).abs() < 1e-12, "{ratio:?}");
     assert_eq!(h.state().doc.undo_label(), Some("qPCR relative quantification"));
+}
+
+/// Statistics > Quantitative Assays > Western Blot Quantification... (T584): text groups and two band columns give the fold changes; one
+/// undo step.
+#[test]
+fn the_statistics_menu_quantifies_a_western_blot() {
+    let data = csv_file(
+        "western",
+        "w",
+        "lane,group,target,actin\n1,ctrl,100,200\n2,ctrl,110,200\n3,ctrl,120,200\n4,drug,200,200\n5,drug,220,200\n6,drug,240,200\n",
+    );
+    let mut h = start(vec![data]);
+    show_window(&mut h, "Book1 - w.csv");
+    menu_path(&mut h, &["Statistics", "Quantitative Assays", "Western Blot Quantification..."]);
+    assert!(h.state().analysis.is_some() && has_label(&h, "Background (subtracted from both bands)"));
+    click(&mut h, "OK");
+    assert!(h.state().analysis.is_none(), "{:?}", h.state().analysis.as_ref().and_then(|a| a.problem()));
+    let (sheet, fold) = result_column(&h, "Mean fold change");
+    assert!(sheet.starts_with("WesternBlot"), "{sheet}");
+    assert!((fold[0] - 1.0).abs() < 1e-12 && (fold[1] - 2.0).abs() < 1e-12, "{fold:?}");
+    assert_eq!(h.state().doc.undo_label(), Some("Western blot quantification"));
 }
 
 /// Statistics > Survival Analysis > Cox Proportional Hazards... (T408): a group covariate, time and censor columns give

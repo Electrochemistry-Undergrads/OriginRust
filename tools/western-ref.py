@@ -1,0 +1,28 @@
+"""Reference values for crates/calc/src/western.rs (T584): Western blot band quantification.
+
+Per lane: (target - background) / (loading - background); fold change against the control group's mean ratio; per
+group the mean, SD and SEM of the fold change, its t interval and Welch's test against the control (scipy).
+Run: python3 tools/western-ref.py (prints the numbers pasted into the calc test).
+"""
+import numpy as np
+from scipy import stats
+
+groups = ["ctrl"] * 3 + ["drug"] * 4 + ["dose2"] * 3
+target = np.array([1200.0, 1350.0, 1100.0, 2600.0, 2900.0, 2400.0, 2750.0, 800.0, 950.0, 700.0])
+loading = np.array([5000.0, 5200.0, 4800.0, 5100.0, 4900.0, 5000.0, 5300.0, 5000.0, 5100.0, 4950.0])
+bg = 100.0
+ratio = (target - bg) / (loading - bg)
+g = np.array(groups)
+mc = ratio[g == "ctrl"].mean()
+fold = ratio / mc
+for name in ["ctrl", "drug", "dose2"]:
+    f = fold[g == name]
+    r = ratio[g == name]
+    n = len(f)
+    sd = f.std(ddof=1)
+    sem = sd / np.sqrt(n)
+    t = stats.t.ppf(0.975, n - 1)
+    p = np.nan if name == "ctrl" else stats.ttest_ind(f, fold[g == "ctrl"], equal_var=False).pvalue
+    print(f"{name}: n={n} mean_ratio={r.mean():.15g} sd_ratio={r.std(ddof=1):.15g} mean_fold={f.mean():.15g} "
+          f"sd_fold={sd:.15g} sem={sem:.15g} low={f.mean() - t * sem:.15g} high={f.mean() + t * sem:.15g} p={p:.15g}")
+print("fold", ", ".join(f"{v:.15g}" for v in fold))

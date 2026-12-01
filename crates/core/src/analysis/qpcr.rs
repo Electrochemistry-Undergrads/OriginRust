@@ -1,6 +1,10 @@
 //! Statistics > qPCR > Relative Quantification and Standard Curve as tools of `Project::analyze` (T397; Origin
 //! 2027's assay apps, not in Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::qpcr`;
 //! `docs/spec/statistics.md` section 50 says what is computed and written.
+//!
+//! **Several reference genes** (T585): with two or more reference Ct columns, a well's reference Ct is their mean, so
+//! its reference quantity is the geometric mean of the genes' quantities (Vandesompele et al. 2002; one amplification
+//! factor for all of them).
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
@@ -9,7 +13,7 @@ use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 use calc::qpcr::{relative_quantification, standard_curve};
 
-/// What [`Tool::Qpcr`] does: the chosen columns are the group, the target Ct and the reference Ct.
+/// What [`Tool::Qpcr`] does: the chosen columns are the group, the target Ct and one or more reference Ct (T585).
 #[derive(Debug, Clone, PartialEq)]
 pub struct QpcrSpec {
     /// The control group (empty: the first group).
@@ -65,17 +69,32 @@ pub(super) fn run(
     columns: &[ColumnId],
     rows: RowRange,
 ) -> Result<Output, AnalysisError> {
-    let [g_id, t_id, r_id] = columns else {
-        return Err(AnalysisError::BadOption(
-            "qPCR quantification takes three columns: the group, the target Ct and the reference Ct".into(),
-        ));
+    let [g_id, t_id, r_ids @ ..] = columns else {
+        return Err(AnalysisError::BadOption(QPCR_COLUMNS.into()));
     };
+    if r_ids.is_empty() {
+        return Err(AnalysisError::BadOption(QPCR_COLUMNS.into()));
+    }
     let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
     let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
         sheet.values_of(c).map(|v| v.into_owned()).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
     };
-    let (gc, tc, rc) = (column(*g_id)?, column(*t_id)?, column(*r_id)?);
-    let (ts, rs) = (read(tc)?, read(rc)?);
+    let (gc, tc) = (column(*g_id)?, column(*t_id)?);
+    let ts = read(tc)?;
+    // T585: several reference genes, one Ct per well as their mean (missing if any is missing).
+    let refs: Vec<Vec<f64>> = r_ids.iter().map(|id| column(*id).and_then(read)).collect::<Result<_, _>>()?;
+    let ref_names: Vec<String> = r_ids
+        .iter()
+        .filter_map(|id| sheet.column(*id))
+        .map(|c| if c.long_name.trim().is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+        .collect();
+    let rows_of = refs.iter().map(Vec::len).max().unwrap_or(0);
+    let rs: Vec<f64> = (0..rows_of)
+        .map(|row| {
+            let v: Vec<f64> = refs.iter().map(|r| r.get(row).copied().unwrap_or(f64::NAN)).collect();
+            if v.iter().all(|x| x.is_finite()) { v.iter().sum::<f64>() / v.len() as f64 } else { f64::NAN }
+        })
+        .collect();
     let n = gc.data.len().max(ts.len()).max(rs.len());
     if n == 0 {
         return Err(AnalysisError::Empty(tc.short_name.clone()));
@@ -131,7 +150,15 @@ pub(super) fn run(
         );
     }
     let livak = spec.e_target == 2.0 && spec.e_reference == 2.0;
-    let mut notes = vec![format!(
+    let mut notes = Vec::new();
+    if ref_names.len() > 1 {
+        notes.push(format!(
+            "Reference: the geometric mean of {} genes ({}), as the mean of their Ct in each well.",
+            ref_names.len(),
+            ref_names.join(", ")
+        ));
+    }
+    notes.push(format!(
         "{} groups against the control {control}: {} (dCt = target Ct - reference Ct, ddCt against the control's mean dCt).",
         res.len(),
         if livak {
@@ -143,7 +170,7 @@ pub(super) fn run(
                 num(spec.e_reference)
             )
         }
-    )];
+    ));
     for (name, g) in res.iter().filter(|(n, _)| *n != control) {
         notes.push(format!(
             "{name}: ratio {} ({pct}% {} to {}), Prob {}.",
@@ -181,6 +208,8 @@ pub(super) fn run(
     sheet_cols.extend(on_sheet);
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
 }
+
+const QPCR_COLUMNS: &str = "qPCR quantification takes the group, the target Ct and one or more reference Ct columns";
 
 pub(super) fn run_curve(
     spec: &QpcrCurveSpec,
@@ -302,5 +331,19 @@ mod tests {
         assert!((out.table.as_ref().unwrap().rows[0].1[4] - 100.0).abs() < 1e-9);
         let bad = QpcrSpec { control: "x".into(), ..Default::default() };
         assert!(p.analyze(&Request { columns: vec![g, t, r], rows: RowRange::All, tool: Tool::Qpcr(bad) }).is_err());
+        // T585: a second reference gene; the well's reference Ct is the mean (18 and 20 -> 19). The treated group's
+        // second gene is one cycle later, so its reference is half a cycle later and its ratio 2^2.5.
+        let r2 = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![20.0, 19.9, 20.1, 21.0, 21.0, 21.0]))
+            .unwrap();
+        let out = p
+            .analyze(&Request { columns: vec![g, t, r, r2], rows: RowRange::All, tool: Tool::Qpcr(Default::default()) })
+            .unwrap();
+        let row = &out.table.as_ref().unwrap().rows[1].1;
+        assert!((row[2] - 19.5).abs() < 1e-12 && (row[5] + 2.5).abs() < 1e-12, "{row:?}");
+        assert!((row[7] - 2f64.powf(2.5)).abs() < 1e-12);
+        assert!(out.notes.iter().any(|n| n.contains("geometric mean of 2 genes")), "{:?}", out.notes);
+        let short = Request { columns: vec![g, t], rows: RowRange::All, tool: Tool::Qpcr(Default::default()) };
+        assert!(p.analyze(&short).is_err());
     }
 }

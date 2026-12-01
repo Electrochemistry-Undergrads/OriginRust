@@ -240,6 +240,15 @@ pub fn import_file(
 /// Reads a replacement file with the settings saved by the workbook's importer.
 /// Old sources without settings use the reader defaults.
 pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
+    let (chi, ascii, excel) = saved_options(source)?;
+    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+}
+
+/// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the
+/// others and for a source saved without settings.
+pub fn saved_options(
+    source: &ImportSource,
+) -> Result<(chi::ChiOptions, ascii::AsciiOptions, excel::ExcelOptions), IoError> {
     let (mut chi, mut ascii, mut excel) =
         (chi::ChiOptions::default(), ascii::AsciiOptions::default(), excel::ExcelOptions::default());
     if let Some(options) = source.options.as_deref() {
@@ -253,7 +262,7 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
             IoError::InvalidOption(format!("saved {} settings for '{}': {e}", source.importer, source.path))
         })?;
     }
-    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+    Ok((chi, ascii, excel))
 }
 
 fn source_with_options<T: serde::Serialize>(

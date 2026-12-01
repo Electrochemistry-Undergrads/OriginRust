@@ -1399,8 +1399,13 @@ use the reader defaults. Re-Import... starts its file picker at the recorded pat
 same settings to the chosen file. Origin documents reuse of saved options and an option-editing
 dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
 
-Both commands require an imported source. Editing the reader settings during Re-Import... and
-Selected Range Only for structure-only imports remain open.
+Both commands require an imported source. Re-Import... by changing options (T98, 2026-12-01, Origin's
+`dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
+(Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
+the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,
+"Re-import"), keeping the new settings for the next re-import and Auto Refresh. Only the first file of the window's
+list is used; its Import Mode and plot choices do not apply. Excel books keep their saved settings (the Excel
+window is not offered). Selected Range Only for structure-only imports remains open.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

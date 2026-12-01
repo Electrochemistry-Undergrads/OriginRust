@@ -925,8 +925,8 @@ Rendering keeps the first-drawable-plot policy described above.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
-[Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] describes the first
-four as acting on selected characters and does not document whole-object behaviour. Fill and
+[Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation
+and worksheet text buttons, without defining how whole-font flags interact with inline markup. Fill and
 line/border colour are described on Origin's
 [Style toolbar](https://docs.originlab.com/origin-help/style-toolbar) as setting the fill or line
 colour of the selected object; Sheaf shows them in the Format row (gui-look.md, Format and Style toolbar description). Sheaf whole-text choices,
@@ -939,6 +939,15 @@ Fill Color (palette: None plus the 24 Classic colours) sets a rectangle's or cir
 visible legend's background; Line Color sets a drawn object's or straight line's colour. Both are
 disabled with a hover reason elsewhere (the legend frame has no colour field). The selection
 survives; undo labels are "Format graph text" and "Format graph object". No model fields added.
+
+Whole-font underline follow-up (2026-12-01; Sheaf policy): Underline also shows
+pressed for the existing saved `Font.underline` flag on those explicit label/title
+targets. Turning it off clears that flag and removes one outer whole-text `\u(...)`
+wrapper when present, as one Undo step. Partial inline groups and all other font
+fields remain unchanged. Without a whole-font underline, the existing markup
+toggle applies; the other markup buttons preserve that flag. The result survives
+project and OPJ companion saves. No new Origin 2016 measurement or model/file fields
+are introduced; automatic titles and legends retain their disabled markup controls.
 
 Classic object-colour follow-up (2026-11-16): a fresh private Origin 2016 graph contained a
 named rectangle and a named straight line. For each index 1 through 24, the rectangle's

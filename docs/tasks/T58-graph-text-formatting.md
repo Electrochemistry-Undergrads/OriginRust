@@ -409,6 +409,18 @@ Clippy, all 10 focused UI tests, inventory and frozen-source checks pass.
 Full workspace verification and local main merge remain pending. No Core, Plot,
 worksheet geometry or file-format fields change.
 
+Whole-font underline follow-up (2026-12-01): the Format toolbar recognises the
+existing saved font underline on explicit labels and X/Y titles. Turning it off
+clears the flag and any single outer underline wrapper in one history step,
+preserving partial inline styles, other font fields and the selected object.
+Other markup buttons retain the flag; ordinary markup toggles are unchanged.
+Graphing 7.4 records this Sheaf policy without new native parity claims or model
+fields. Both new regressions fail on the unchanged baseline. Fmt, strict App
+all-target Clippy, all 38 related tests, inventory and frozen-source checks pass
+with the fix, including both axes, rendering, history, partial-style preservation
+and exact graph/SVG project/companion reopen. Full workspace checks and local main
+merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

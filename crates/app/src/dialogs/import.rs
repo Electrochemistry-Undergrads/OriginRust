@@ -52,6 +52,9 @@ pub struct ImportDialog {
     pub themes: ThemeRow,
     /// A failure to record `<last used>` at OK, for the application to log.
     theme_warning: Option<String>,
+    /// Re-Import... by changing options (T98): OK replaces the data of this book with the first file's instead of
+    /// importing.
+    pub reimport_into: Option<sheaf_core::WindowId>,
 }
 
 /// The nodes of the tree at the left: "Import Options" and its groups.
@@ -161,6 +164,7 @@ impl ImportDialog {
             page: ImportPage::Options,
             themes: ThemeRow::new("import_dialog"),
             theme_warning: None,
+            reimport_into: None,
         }
     }
 
@@ -222,6 +226,12 @@ impl ImportDialog {
     #[cfg(test)]
     pub fn theme_state(&self) -> (AsciiSettings, ChiSettings) {
         (self.ascii_settings(), self.chi_settings())
+    }
+
+    /// Starts the window from a book's saved reader settings (T98, Re-Import...) instead of `<last used>`.
+    pub fn start_from(&mut self, kind: ImportKind, ascii: AsciiOptions, chi: ChiOptions) {
+        (self.kind, self.ascii, self.chi) = (kind, ascii, chi);
+        self.preview = None;
     }
 
     /// Changes the options as the controls would (for tests).

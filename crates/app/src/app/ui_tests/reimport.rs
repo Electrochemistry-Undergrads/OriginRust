@@ -61,6 +61,59 @@ fn reimport_directly_reuses_ascii_options_after_project_reload() {
 }
 
 #[test]
+fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_new_ones() {
+    // T98: Re-Import... opens the import window with the book's own settings (semicolons, two header lines,
+    // the second row only); changing them re-reads the file into the same columns, one undo step.
+    let path = csv_file("reimport-change", "source", "Metadata\nx;y\n1;2\n2;7\n3;15\n");
+    let mut h = start(vec![]);
+    h.state_mut().start_import(Some(vec![path.clone()]), ImportPick::Single);
+    settle(&mut h);
+    h.state_mut().import.as_mut().unwrap().edit_options(|kind, opts, _| {
+        *kind = sheaf_io::ImportKind::Ascii;
+        opts.delimiter = sheaf_io::ascii::Delimiter::Semicolon;
+        opts.header_lines = Some(2);
+        opts.long_name_line = Some(2);
+        opts.rows.first = 2;
+        opts.rows.last = 2;
+    });
+    settle(&mut h);
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let (book, y) = (b.id, b.sheet().columns[1].id);
+    assert_eq!(project(&h).column(y).unwrap().numeric().unwrap(), [7.0]);
+    // The first import's notes (a header line not imported) are closed.
+    h.state_mut().message = None;
+
+    h.state_mut().reimport_with_options(book, path.clone());
+    settle(&mut h);
+    let d = h.state().import.as_ref().expect("the import window");
+    assert_eq!(d.reimport_into, Some(book));
+    assert_eq!(d.delimiter(), sheaf_io::ascii::Delimiter::Semicolon, "the saved settings, not <last used>");
+    // All rows this time.
+    h.state_mut().import.as_mut().unwrap().edit_options(|_, opts, _| {
+        opts.rows.first = 1;
+        opts.rows.last = 0;
+    });
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert!(h.state().import.is_none());
+    assert_eq!(project(&h).workbooks().count(), 1, "no new book");
+    assert_eq!(project(&h).column(y).unwrap().numeric().unwrap(), [2.0, 7.0, 15.0]);
+    assert_eq!(h.state().doc.undo_label(), Some("Re-import"));
+    assert!(h.state().status.starts_with("Re-imported"), "{}", h.state().status);
+    // The changed settings are kept: Re-Import Directly reads all rows again.
+    std::fs::write(&path, "Metadata\nx;y\n1;3\n2;8\n").unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).column(y).unwrap().numeric().unwrap(), [3.0, 8.0]);
+    h.state_mut().apply(Action::Undo, &ctx);
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).column(y).unwrap().numeric().unwrap(), [7.0]);
+}
+
+#[test]
 fn a_book_made_in_sheaf_has_no_reimport() {
     let mut h = start(vec![]);
     let ctx = h.ctx.clone();

@@ -994,7 +994,8 @@ pub struct SankeyStyle {
     pub upset_sort: sheaf_calc::upset::UpSetSort,
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub upset_limit: usize,
-    /// A network plot (T510): draw the edges as arrows from source to target.
+    /// A network plot (T510): draw the edges as arrows from source to target. A chord diagram (T600): end each
+    /// ribbon in an arrow tip at its target's arc.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub directed: bool,
     /// An UpSet plot (T511): colour each intersection by its degree (the number of sets) from the layer palette.
@@ -1003,6 +1004,13 @@ pub struct SankeyStyle {
     /// An UpSet plot (T512): colour each set (its size bar and its member dots) from the layer palette.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub upset_by_set: bool,
+    /// A chord diagram (T598): no ticks and values round the ring; the ring then keeps their room.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_no_ticks: bool,
+    /// A chord diagram (T599): the names are written along the radius (reading outward on the right half, inward
+    /// on the left) instead of level.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_radial_names: bool,
 }
 
 /// The order of an UpSet plot's intersections (T507).

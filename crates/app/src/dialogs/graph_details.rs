@@ -49,6 +49,8 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
+    /// A chord diagram's Ring tab: ticks (T598) and names (T599), Sheaf's own (graphing spec 14.34).
+    ChordTicks,
     Vector,
     Display,
     PageDisplay,
@@ -118,6 +120,9 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind == PlotKind::Sunburst {
                 tabs.push((DetailTab::SunburstGeometry, "Pie Geometry", true));
             }
+            if plot.kind == PlotKind::Chord {
+                tabs.push((DetailTab::ChordTicks, "Ring", true));
+            }
             let curve = plot.kind.has_line() || plot.kind.has_symbols();
             if curve && !plot.kind.is_bar() && !plot.kind.is_area() {
                 tabs.push((DetailTab::DropLines, "Drop Lines", true));
@@ -152,6 +157,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
         DetailTab::Parallel,
         DetailTab::TreemapLayout,
         DetailTab::SunburstGeometry,
+        DetailTab::ChordTicks,
         DetailTab::Vector,
         DetailTab::Line,
         DetailTab::Pattern,
@@ -862,6 +868,7 @@ fn plot_tab_body(
         }
         DetailTab::TreemapLayout => treemap_tab(ui, &mut graph.layers[l].plots[p].treemap, columns),
         DetailTab::SunburstGeometry => sunburst_tab(ui, &mut graph.layers[l].plots[p].sunburst),
+        DetailTab::ChordTicks => chord_tab(ui, &mut graph.layers[l].plots[p].sankey),
         DetailTab::Spacing => {
             let bars = &mut graph.layers[l].bars;
             grid(ui, "plot_spacing", |ui| {
@@ -2239,6 +2246,20 @@ fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, St
         });
     }
     ui.weak("Squarified layouts sort the rectangles by size and ignore the Order.");
+}
+
+/// A chord diagram's Ring tab: the ticks and values round the ring (T595, T598) on or off, the names along the
+/// radius (T599) and arrow tips at the targets (T600).
+fn chord_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
+    let mut on = !s.chord_no_ticks;
+    if ui.checkbox(&mut on, "Ticks and values round the ring").changed() {
+        s.chord_no_ticks = !on;
+    }
+    ui.checkbox(&mut s.chord_radial_names, "Names along the radius");
+    ui.checkbox(&mut s.directed, "Arrow tips at the targets");
+    ui.weak(
+        "A tick at every step of flow along each arc, labelled with its value; off, the ring grows into their room.",
+    );
 }
 
 /// Origin's Plot Details Pie Geometry and Labels tabs of a sunburst plot (Rotation, Doughnut hole, label contents;

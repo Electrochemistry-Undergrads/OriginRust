@@ -192,15 +192,20 @@ fn mirror_sheet_follows_and_column_properties_shows_the_relationship() {
     assert!(mirror_sheet.ends_with("_Mirror"));
     assert_eq!(project(&h).mirror_source(mirror), Some(source));
     let (src_line, mirrors) = crate::dialogs::column_props::mirror_lines(project(&h), mirror);
-    assert_eq!(src_line, project(&h).column_place(source));
+    assert_eq!(src_line, project(&h).column_place(source).map(|p| (source, p)));
     assert!(mirrors.is_empty());
     let (none, by) = crate::dialogs::column_props::mirror_lines(project(&h), source);
-    assert_eq!((none, by), (None, vec![project(&h).column_place(mirror).unwrap()]));
+    assert_eq!((none, by), (None, vec![(mirror, project(&h).column_place(mirror).unwrap())]));
     // Column Properties of the mirror shows its source; Stop Mirroring ends the relationship.
     h.state_mut().apply(Action::ColumnProperties(mirror), &ctx);
     settle(&mut h);
     let place = project(&h).column_place(source).unwrap();
     assert!(h.query_by_label(&format!("Mirror of {place}")).is_some(), "the window names the source");
+    // T615: Go To Source shows the source column's sheet; the window stays on the mirror.
+    click(&mut h, "Go To Source");
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book).unwrap().active_sheet, 0, "the source sheet is shown");
+    assert!(h.state().column_props.is_some());
     click(&mut h, "Stop Mirroring");
     settle(&mut h);
     assert_eq!(project(&h).mirror_source(mirror), None);

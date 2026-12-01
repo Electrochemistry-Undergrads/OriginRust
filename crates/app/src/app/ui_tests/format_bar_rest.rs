@@ -181,3 +181,87 @@ fn formatted_text_and_shape_colours_survive_both_file_formats() {
         assert_eq!(got.shapes[0].color, layer.shapes[0].color, "{extension}");
     }
 }
+
+#[test]
+fn base_font_underline_is_shown_and_cleared_on_labels_and_both_titles() {
+    let mut h = setup("fbr-base-underline");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Seed underlined fonts", |p| {
+        let l = &mut p.graph_mut(id).unwrap().layers[0];
+        l.labels[0].text = r"面积\+(2)".into();
+        l.labels[0].font.underline = true;
+        l.labels[0].font.bold = true;
+        l.x_axis.title = Some(r"\u(Time (s))".into());
+        l.x_axis.title_font.underline = true;
+        l.y_axis.title = Some(r"\i(Current)".into());
+        l.y_axis.title_font.underline = true;
+    });
+    for object in [ObjectKind::Label(0), ObjectKind::XTitle, ObjectKind::YTitle] {
+        sel(&mut h, object);
+        let before = project(&h).clone();
+        assert!(h.state().object_format().unwrap().wrapped(Markup::Underline));
+        let old_svg = sheaf_plot::render_svg(&before, id).unwrap();
+        click(&mut h, "Format toolbar: Underline");
+        let mut expected = before.clone();
+        let l = &mut expected.graph_mut(id).unwrap().layers[0];
+        match object {
+            ObjectKind::Label(0) => l.labels[0].font.underline = false,
+            ObjectKind::XTitle => {
+                l.x_axis.title_font.underline = false;
+                l.x_axis.title = Some("Time (s)".into());
+            }
+            ObjectKind::YTitle => l.y_axis.title_font.underline = false,
+            _ => unreachable!(),
+        }
+        assert_eq!(project(&h), &expected, "only the selected underline changes");
+        assert!(!h.state().object_format().unwrap().wrapped(Markup::Underline));
+        assert_eq!(graph_ui(&h).selected, Some((0, object)));
+        assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
+        assert_ne!(sheaf_plot::render_svg(project(&h), id).unwrap(), old_svg);
+        menu(&mut h, "Edit", "Undo");
+        assert_eq!(project(&h), &before);
+        menu(&mut h, "Edit", "Redo");
+        assert_eq!(project(&h), &expected);
+    }
+    let expected = graph(&h).clone();
+    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let dir = save_dir("fbr-base-underline");
+    for extension in ["sheaf", "opj"] {
+        let file = dir.join(format!("no-base-underline.{extension}"));
+        h.state_mut().save_to(file.clone());
+        let back = start(vec![file]);
+        assert_eq!(graph(&back), &expected, "{extension}");
+        assert_eq!(sheaf_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
+    }
+}
+
+#[test]
+fn base_font_underline_keeps_partial_styles_and_other_markup_does_not_clear_it() {
+    let mut h = setup("fbr-partial-underline");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Seed partial styles", |p| {
+        let label = &mut p.graph_mut(id).unwrap().layers[0].labels[0];
+        label.text = r"a \u(b) \i(c)".into();
+        label.font.underline = true;
+    });
+    sel(&mut h, ObjectKind::Label(0));
+    let before = project(&h).clone();
+    click(&mut h, "Format toolbar: Superscript");
+    assert!(graph(&h).layers[0].labels[0].font.underline);
+    assert_eq!(graph(&h).layers[0].labels[0].text, r"\+(a \u(b) \i(c))");
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+    click(&mut h, "Format toolbar: Underline");
+    let mut fixed = before.clone();
+    fixed.graph_mut(id).unwrap().layers[0].labels[0].font.underline = false;
+    assert_eq!(project(&h), &fixed);
+    assert!(!h.state().object_format().unwrap().wrapped(Markup::Underline));
+    click(&mut h, "Format toolbar: Underline");
+    assert_eq!(graph(&h).layers[0].labels[0].text, r"\u(a \u(b) \i(c))");
+    assert!(!graph(&h).layers[0].labels[0].font.underline);
+    assert!(h.state().object_format().unwrap().wrapped(Markup::Underline));
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &fixed);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+}

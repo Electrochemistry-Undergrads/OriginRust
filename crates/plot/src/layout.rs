@@ -1461,9 +1461,7 @@ impl AxisPaint {
 // ----- grid, axis lines, ticks ---------------------------------------------------------------
 
 fn grid_stroke(style: &LineStyle) -> Stroke {
-    let mut s = line_stroke(style);
-    s.cap = Cap::Butt;
-    s
+    crate::plots::butt_line_stroke(style)
 }
 
 fn draw_grid(out: &mut Vec<Item>, layer: &Layer, geom: &LayerGeometry) {

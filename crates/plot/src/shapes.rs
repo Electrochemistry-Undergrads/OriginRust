@@ -5,7 +5,7 @@
 use crate::Rect;
 use crate::fonts::TextMeasurer;
 use crate::hit;
-use crate::plots::line_stroke;
+use crate::plots::{butt_line_stroke, line_stroke};
 use crate::scene::{Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
 use sheaf_core::graph::{Layer, LineStyle};
 use sheaf_core::shape::{Shape, ShapeKind};
@@ -51,8 +51,7 @@ pub(crate) fn shape_items(shape: &Shape, f: Rect) -> Vec<Item> {
         connect: Default::default(),
         sort_x: false,
     };
-    let mut stroke = line_stroke(&style);
-    stroke.cap = crate::scene::Cap::Butt;
+    let stroke = butt_line_stroke(&style);
     let mut items = Vec::new();
     match shape.kind {
         ShapeKind::Line | ShapeKind::Arrow => {

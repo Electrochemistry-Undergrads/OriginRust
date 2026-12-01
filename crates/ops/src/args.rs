@@ -1148,7 +1148,8 @@ pub struct PlotArgs {
     /// UpSet plot (T507): show at most this many intersections, the largest (default: up to 40).
     #[arg(long, default_value_t = 0)]
     pub upset_limit: usize,
-    /// Network plot (T510): draw the edges as arrows from source to target.
+    /// Network plot (T510): draw the edges as arrows from source to target. Chord diagram (T600): end each ribbon in
+    /// an arrow tip at its target.
     #[arg(long)]
     pub directed: bool,
     /// UpSet plot (T511): colour each intersection by its degree (number of sets).
@@ -1157,6 +1158,12 @@ pub struct PlotArgs {
     /// UpSet plot (T512): colour each set's bar and member dots.
     #[arg(long)]
     pub upset_color_sets: bool,
+    /// Chord diagram (T598): leave out the ticks and values round the ring.
+    #[arg(long)]
+    pub chord_no_ticks: bool,
+    /// Chord diagram (T599): write the names along the radius.
+    #[arg(long)]
+    pub chord_radial_names: bool,
     /// -t fishbone (a cause-and-effect diagram): the effect's text at the head of the spine (default
     /// "Effect"). The -y columns (default: every column of the sheet) are the categories, their cells the causes.
     #[arg(long, value_name = "TEXT")]

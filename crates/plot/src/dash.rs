@@ -3,9 +3,24 @@
 //! Origin's thin-line patterns do not scale in proportion to the pen width. Use the
 //! measured 0.5/1 pt samples, then blend into the existing normal-width pattern at
 //! 1.5 pt. Interpolation and proportional scaling below 0.5 pt are Sheaf decisions;
-//! Origin's device-dependent pen rounding and round caps are not reproduced here.
+//! Device-dependent pen-width rounding remains separate from the round-cap compensation below.
 
 use sheaf_core::graph::Dash;
+
+/// Centreline distances for round-ended segments, preserving each measured on/off period.
+pub(crate) fn round_lengths(style: Dash, width: f64) -> Vec<f64> {
+    let mut dash = lengths(style, width);
+    if width.is_finite() && width > 0.0 {
+        for pair in dash.as_chunks_mut::<2>().0 {
+            // The two semicircles add one pen width to the visible on length. A shorter
+            // measured mark becomes a zero-length round dot, whose diameter is the pen width.
+            let shortening = pair[0].min(width);
+            pair[0] -= shortening;
+            pair[1] += shortening;
+        }
+    }
+    dash
+}
 
 pub(crate) fn lengths(style: Dash, width: f64) -> Vec<f64> {
     let normal = style.pattern();

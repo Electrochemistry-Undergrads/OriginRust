@@ -1,6 +1,6 @@
 # T72: Copy Format and Paste Format on graphs (B2, slice 1)
 
-**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Open: the remaining entries tagged T72, graph/axis crossing, live cross-instance sharing and the native field mapping for legend format modes.
+**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Open: the remaining entries tagged T72, graph/axis crossing and the native field mapping for legend format modes.
 **Size:** M. **Priority:** wave 4 (B2). **Spec:** graphing 26. **Inventory:** the Edit menu's Copy
 Format (nine choices) and Paste Format... [Graph]; Graph axis, legend and page > Copy Format.
 Not in this slice (stay `B2`): object cut/copy/paste, align, same size, group, order across kinds,
@@ -105,6 +105,25 @@ This follow-up uses the documented contract; it has no fresh Origin 2016
 All-command measurement. The first-level page Paste Format To > All and
 the native OPJ field mapping remain open.
 
+## Live profile refresh (2026-12-01)
+
+Running apps sharing a format-clipboard profile receive later successful copies through the
+existing clipboard accessors. Metadata checks are throttled to 250 ms, with a bounded content
+check after two seconds to handle identical size/timestamps. Apply Formats requests periodic
+repaints while using a profile. Its existing group synchronization follows the current clipboard.
+Refreshing never edits the document or rewrites the file. Damaged, missing, oversized or unknown
+records retain the last in-memory value; memory-only instances remain isolated. A failed local
+copy retains its memory fallback until a changed external record is observed.
+
+This is explicit Sheaf sharing policy, without a new Origin 2016 live-instance measurement.
+The version-1 file format, typed masks, native paste/history behavior and startup isolation stay
+the same. Tests cover independent running clipboards, identical metadata, invalid-file recovery,
+write failure, memory-only behavior and a running Apply Formats window with partial-axis paste,
+Undo and SVG restoration.
+
+Scoped validation: fmt, strict all-target `sheaf-app` Clippy, all 35 format-clipboard App tests,
+the greyed-item inventory and whitespace checks pass. Full workspace validation precedes merge.
+
 ## Goal
 
 A format clipboard for graphs. "Copy Format" copies a chosen group of properties of the page, an
@@ -159,8 +178,8 @@ Full detail and the "unmeasured" list are in graphing 26. In short:
   above), `FormatClip` (captured values) with `capture(graph, scope, part)` and
   `apply(&mut graph, clip, target, parts)`; pure and unit-tested. Properties from `Graph`, `Layer`,
   `Axis`, `Legend`, `TextLabel`, `Plot` in `crates/core/src/graph.rs`.
-- New `crates/app/src/format_clip_ui.rs`: the clipboard (also copied to the OS clipboard as text so a
-  second Sheaf window sees it: Origin's survives restarts), the Apply Formats window, one `GraphOp`.
+- `crates/app/src/format_clip_ui.rs`: the typed clipboard, private profile snapshot shared across
+  app restarts and live queries (not the OS clipboard), the Apply Formats window, one `GraphOp`.
 - `crates/app/src/menus.rs`: Edit menu (`Copy Format` near line 742, `Paste Format...` near 755), axis,
   legend and page context menus (`grey_sub("Copy Format", ...)` near lines 1874, 1971, 1999).
   Match the measured lists; undo text "Apply Theme".

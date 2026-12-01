@@ -1672,6 +1672,14 @@ Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
 - **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.sheaf` file; the timer runs while the
   project is open.
 
+
+Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window
+has "Keep the data out of the project file" (`Workbook::skip_saving_data`, saved with the book). The project file
+then holds the book's columns, labels and link but empty data members; opening the project reads the source again
+with the saved importer settings (`sheaf_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
+and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
+messages. The option works with or without the timer; Stop Refreshing keeps it.
+
 ## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
 
 Origin 2019 calculates individual cells alongside column formulas and Origin 2021 edits their expressions in a

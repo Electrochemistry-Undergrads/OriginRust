@@ -148,8 +148,10 @@ fn default_home(platform: Platform, get: &dyn Fn(&str) -> Option<OsString>) -> O
             Some(var("HOME")?.join("Library").join("Application Support").join("Sheaf").join("Installation"))
         }
         Platform::Other => {
+            // A Unix absolute path starts at the root; on a Windows host `/data` has a root but no drive, so
+            // `is_absolute` alone would refuse it (T597).
             let data = var("XDG_DATA_HOME")
-                .filter(|p| p.is_absolute())
+                .filter(|p| p.is_absolute() || p.has_root())
                 .or_else(|| var("HOME").map(|h| h.join(".local").join("share")))?;
             Some(data.join("sheaf").join("installation"))
         }

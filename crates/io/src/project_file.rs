@@ -207,7 +207,14 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
             jobs.extend(book.sheets.iter().map(DataMember::Matrix));
         }
         if let Window::Workbook(book) = w {
-            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(DataMember::Column));
+            // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
+            let skip = book.skip_saving_data && book.source.is_some();
+            jobs.extend(
+                book.sheets
+                    .iter()
+                    .flat_map(|s| &s.columns)
+                    .map(|c| if skip { DataMember::Skipped(c) } else { DataMember::Column(c) }),
+            );
         }
     }
     let total: usize = jobs.iter().map(DataMember::size).sum();
@@ -263,6 +270,8 @@ const PARALLEL_FROM: usize = 4 << 20;
 enum DataMember<'a> {
     Matrix(&'a sheaf_core::matrix::MatrixSheet),
     Column(&'a sheaf_core::Column),
+    /// A column of a book that keeps its data out of the file (T534): written empty, of the same kind.
+    Skipped(&'a sheaf_core::Column),
 }
 
 impl DataMember<'_> {
@@ -275,6 +284,7 @@ impl DataMember<'_> {
                 ColumnData::Mixed { numbers, texts } => numbers.len() * 8 + texts.len() * 16,
                 ColumnData::Text(v) => v.iter().map(|t| t.len() + 3).sum(),
             },
+            DataMember::Skipped(_) => 0,
         }
     }
 
@@ -306,6 +316,14 @@ impl DataMember<'_> {
                     let bytes = serde_json::to_vec(values.as_ref()).map_err(|e| json_err(&member, e))?;
                     put(&member, &bytes)
                 }
+            },
+            DataMember::Skipped(col) => match &col.data {
+                ColumnData::Numeric(_) => put(&numeric_member(col.id.0), &[]),
+                ColumnData::Mixed { .. } => {
+                    put(&numeric_member(col.id.0), &[])?;
+                    put(&mixed_member(col.id.0), b"{}")
+                }
+                ColumnData::Text(_) => put(&text_member(col.id.0), b"[]"),
             },
         }
     }
@@ -1084,5 +1102,42 @@ mod tests {
         let path = dir.file("dup.sheaf");
         assert!(matches!(save(&p, &path).unwrap_err(), IoError::DuplicateColumnId { id: 7, .. }));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_book_that_skips_its_data_is_saved_empty_and_read_again_on_open() {
+        // T534: the data members are empty in the file; opening the project imports the source again.
+        let dir = std::env::temp_dir().join(format!("sheaf-skip-data-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let csv = dir.join("live.csv");
+        std::fs::write(&csv, "t,v\n1,10\n2,20\n3,30\n").unwrap();
+        let imported =
+            crate::import_file(&csv, crate::ImportKind::Ascii, &Default::default(), &Default::default()).unwrap();
+        let mut p = Project::new();
+        let id = p.adopt_workbook(imported.workbook);
+        p.workbook_mut(id).unwrap().skip_saving_data = true;
+        let file = dir.join("p.sheaf");
+        save(&p, &file).unwrap();
+        let raw = load(&file).unwrap();
+        let b = raw.workbook(id).unwrap();
+        assert!(b.skip_saving_data);
+        assert!(b.sheets[0].columns.iter().all(|c| c.data.is_empty()), "no data in the file");
+        // The source changed since: opening reads the new data.
+        std::fs::write(&csv, "t,v\n1,11\n2,21\n3,31\n4,41\n").unwrap();
+        let opened = crate::open_project(&file).unwrap();
+        let b = opened.project.workbook(id).unwrap();
+        assert_eq!(b.sheets[0].columns[1].numeric().unwrap(), [11.0, 21.0, 31.0, 41.0]);
+        assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+        // A missing source leaves the book empty, with a warning.
+        std::fs::remove_file(&csv).unwrap();
+        let opened = crate::open_project(&file).unwrap();
+        assert!(opened.project.workbook(id).unwrap().sheets[0].columns[1].data.is_empty());
+        assert!(
+            opened.warnings.iter().any(|w| w.contains("keeps its data out of the project file")),
+            "{:?}",
+            opened.warnings
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

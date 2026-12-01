@@ -134,6 +134,8 @@ pub struct ReadSettings {
     pub hidden_sheets: bool,
     /// Excel: leave hidden sheets out when `sheets` is empty and `hidden_sheets` is off.
     pub skip_hidden_sheets: bool,
+    /// PDF: the pages to read, as a list such as "1-3, 5, 8-" (empty: every page) (T601).
+    pub pages: String,
     /// The text options without a flag (only a saved theme sets them).
     #[serde(skip)]
     pub text_no_flag: NoFlagOptions,
@@ -194,6 +196,7 @@ impl Default for ReadSettings {
             sheets: Vec::new(),
             hidden_sheets: false,
             skip_hidden_sheets: false,
+            pages: String::new(),
             text_no_flag: NoFlagOptions::default(),
             excel_no_flag: NoFlagOptions::default(),
             delimiter_exact: None,
@@ -383,6 +386,14 @@ impl ReadSettings {
 
 /// Reads one data file. The import warnings are in the result.
 pub fn read_data_file(path: &Path, r: &ReadSettings) -> Result<Imported> {
+    // A PDF with chosen pages (T601).
+    if !r.pages.trim().is_empty()
+        && r.format == DataFormat::Auto
+        && std::fs::read(path).is_ok_and(|b| sheaf_io::pdf_tables::looks_like_pdf(&b))
+    {
+        let options = sheaf_io::pdf_tables::PdfOptions { pages: r.pages.trim().to_string() };
+        return sheaf_io::import_pdf(path, &options).with_context(|| format!("could not import '{}'", path.display()));
+    }
     sheaf_io::import_file_with_excel(path, r.format.kind(), &r.chi_options(), &r.ascii_options()?, &r.excel_options())
         .with_context(|| format!("could not import '{}'", path.display()))
 }

@@ -36,6 +36,43 @@ obj", 0,
             .is_some()
 }
 
+/// What File > Import > PDF Tables reads (T601): the pages, as a list such as `1-3, 5, 8-` (an open range runs to
+/// the last page); empty reads every page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PdfOptions {
+    #[serde(default)]
+    pub pages: String,
+}
+
+/// The pages of a page list (1-based, inclusive ranges; `None` for an open end), or why it cannot be read.
+pub fn parse_pages(text: &str) -> Result<Vec<(usize, Option<usize>)>, String> {
+    let mut out = Vec::new();
+    for part in text.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
+        let num = |s: &str| -> Result<usize, String> {
+            match s.trim().parse::<usize>() {
+                Ok(n) if n >= 1 => Ok(n),
+                _ => Err(format!("\"{part}\" is not a page or a range of pages (for example 1-3, 5, 8-)")),
+            }
+        };
+        let range = match part.split_once('-') {
+            Some((a, b)) if b.trim().is_empty() => (num(a)?, None),
+            Some((a, b)) => {
+                let (a, b) = (num(a)?, num(b)?);
+                if b < a {
+                    return Err(format!("the range \"{part}\" runs backwards"));
+                }
+                (a, Some(b))
+            }
+            None => {
+                let n = num(part)?;
+                (n, Some(n))
+            }
+        };
+        out.push(range);
+    }
+    Ok(out)
+}
+
 /// What the PDF import read.
 pub struct PdfImport {
     pub workbook: Workbook,
@@ -1015,7 +1052,15 @@ fn column_data(cells: Vec<String>) -> ColumnData {
 
 /// Reads the tables of a PDF file's pages. `file_name` names the workbook.
 pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
+    read_pdf_with(bytes, file_name, &PdfOptions::default())
+}
+
+/// [`read_pdf`] of the pages `options` names (T601); the pages it does not name are not read.
+pub fn read_pdf_with(bytes: &[u8], file_name: &str, options: &PdfOptions) -> Result<PdfImport, IoError> {
     let fail = |detail: String| IoError::NoData { source_name: file_name.to_string(), detail };
+    let chosen = parse_pages(&options.pages).map_err(IoError::InvalidOption)?;
+    let wanted =
+        |page: usize| chosen.is_empty() || chosen.iter().any(|&(a, b)| page >= a && b.is_none_or(|b| page <= b));
     if find(bytes, b"/Encrypt", 0).is_some() {
         return Err(fail("the PDF is encrypted; Sheaf reads only unencrypted PDFs".into()));
     }
@@ -1025,7 +1070,12 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
     let mut sheets = Vec::new();
     let mut unreadable = 0;
     let mut with_text = 0;
+    let mut read = 0;
     for (k, (page, res)) in pages.iter().enumerate() {
+        if !wanted(k + 1) {
+            continue;
+        }
+        read += 1;
         // Fonts of the page.
         let mut fonts = HashMap::new();
         if let Obj::Dict(fd) = doc.key(res, "Font") {
@@ -1077,17 +1127,20 @@ pub fn read_pdf(bytes: &[u8], file_name: &str) -> Result<PdfImport, IoError> {
     if unreadable > 0 {
         warnings.push(format!("{unreadable} content stream(s) use a compression Sheaf does not read and were skipped"));
     }
+    if read == 0 {
+        return Err(fail(format!("it has {} page(s), none of them in \"{}\"", pages.len(), options.pages.trim())));
+    }
     if sheets.is_empty() {
         return Err(fail(format!(
-            "no text was found on its {} page(s) (a scanned PDF holds pictures of text, which Sheaf does not read)",
-            pages.len()
+            "no text was found on its {read} page(s) read (a scanned PDF holds pictures of text, which Sheaf does not \
+             read)"
         )));
     }
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.long_name = file_name.to_string();
     workbook.sheets = sheets;
     workbook.source = Some(ImportSource::new(file_name, "pdf"));
-    Ok(PdfImport { workbook, pages: (pages.len(), with_text), warnings })
+    Ok(PdfImport { workbook, pages: (read, with_text), warnings })
 }
 
 #[cfg(test)]
@@ -1180,6 +1233,21 @@ mod tests {
         assert_eq!(second.columns.len(), 3, "its own columns");
         assert_eq!(text(&second.columns[2], 3), ["p", "0.01", "0.2"]);
         assert_eq!(text(&second.columns[0], 4)[3], "Note: t-test", "the last lone line joins the table above");
+    }
+
+    #[test]
+    fn chosen_pages_are_read_and_others_left_out() {
+        assert_eq!(parse_pages(" 1-3, 5; 8- ").unwrap(), [(1, Some(3)), (5, Some(5)), (8, None)]);
+        assert!(parse_pages("").unwrap().is_empty());
+        assert!(parse_pages("0").is_err() && parse_pages("3-1").is_err() && parse_pages("a").is_err());
+        let rows: Vec<(f32, &[(f32, &str)])> = vec![(700.0, &[(72.0, "x"), (200.0, "1")])];
+        let bytes = make_pdf(&rows, false);
+        let only = |pages: &str| read_pdf_with(&bytes, "t.pdf", &PdfOptions { pages: pages.into() });
+        assert_eq!(only("1").unwrap().pages, (1, 1));
+        assert_eq!(only("1-").unwrap().workbook.sheets.len(), 1);
+        let none = only("2-4").err().unwrap().to_string();
+        assert!(none.contains("1 page(s), none of them in \"2-4\""), "{none}");
+        assert!(matches!(only("x"), Err(IoError::InvalidOption(_))));
     }
 
     #[test]

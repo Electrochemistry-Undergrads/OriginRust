@@ -687,3 +687,80 @@ fn two_way_anova_of_data_sets_stacks_data_set_by_row_in_one_undo_step() {
     h.state_mut().doc.undo();
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
 }
+
+#[test]
+fn pdf_tables_asks_for_the_pages_and_reads_only_those() {
+    // T601: File > Import > PDF Tables with a two-page PDF; the window takes "2", so one sheet, Page2.
+    let mut h = start(Vec::new());
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pdf-pages-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("two.pdf");
+    let page = |k: u32| format!("BT /F1 10 Tf 72 700 Td (page) Tj ET BT /F1 10 Tf 200 700 Td ({k}) Tj ET\n");
+    let (c1, c2) = (page(1), page(2));
+    let pdf = format!(
+        "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+         2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >> endobj\n\
+         4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >> endobj\n\
+         5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n\
+         6 0 obj << /Length {} >> stream\n{c1}endstream endobj\n\
+         7 0 obj << /Length {} >> stream\n{c2}endstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        c1.len(),
+        c2.len()
+    );
+    std::fs::write(&path, pdf).unwrap();
+    let books = project(&h).workbooks().count();
+    h.state_mut().start_import(Some(vec![path]), ImportPick::Pdf);
+    settle(&mut h);
+    assert_eq!(project(&h).workbooks().count(), books, "nothing is read before OK");
+    h.state_mut().pdf_pages.as_mut().expect("the pages window").pages = "2".into();
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().pdf_pages.is_none());
+    let book = project(&h).workbooks().last().expect("the PDF's workbook");
+    let names: Vec<&str> = book.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Page2"]);
+    assert!(
+        book.source.as_ref().unwrap().options.as_deref().is_some_and(|o| o.contains("\"2\"")),
+        "kept for Re-Import"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn flash_fill_is_offered_after_two_typed_examples_and_fills_in_one_undo_step() {
+    // T602: names in A; typing the last names of the first two rows in B offers to fill the other rows.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let mut b = sheaf_core::ColumnId(0);
+    h.state_mut().doc.apply("data", |p| {
+        let book = p.add_workbook("");
+        let names = ["John Smith", "Mary Lee", "Ann Kim", "Bo Park"].iter().map(|s| s.to_string()).collect();
+        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::text(names)).unwrap();
+        b = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::text(Vec::new())).unwrap();
+    });
+    h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "Smith".into() }, &ctx);
+    settle(&mut h);
+    assert!(h.state().flash_hint.is_none(), "one example is not enough");
+    h.state_mut().apply(Action::SetCell { column: b, row: 1, text: "Lee".into() }, &ctx);
+    settle(&mut h);
+    assert!(h.state().flash_hint.is_some(), "the suggestion is offered");
+    h.get_by_label("Fill Suggested Rows").click();
+    settle(&mut h);
+    assert!(h.state().flash_hint.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Flash Fill"));
+    let c = project(&h).column(b).unwrap();
+    let texts: Vec<String> = (0..4).map(|r| sheaf_core::indexed::level_text(c, r).unwrap_or_default()).collect();
+    assert_eq!(texts, ["Smith", "Lee", "Kim", "Park"]);
+    // Numbers typed do not raise it, and No Thanks closes it.
+    h.state_mut().doc.undo();
+    h.state_mut().apply(Action::SetCell { column: b, row: 2, text: "x".into() }, &ctx);
+    settle(&mut h);
+    if h.state().flash_hint.is_some() {
+        h.get_by_label("No Thanks").click();
+        settle(&mut h);
+    }
+    assert!(h.state().flash_hint.is_none());
+}

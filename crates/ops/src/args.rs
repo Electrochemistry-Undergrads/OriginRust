@@ -701,6 +701,10 @@ pub struct ReadOptions {
     /// Excel: leave hidden sheets out when --sheets is not given.
     #[arg(long)]
     pub skip_hidden_sheets: bool,
+    /// PDF (File > Import > PDF Tables): the pages to read, for example "1-3,5,8-" (8- runs to the
+    /// last page). Default: every page. Re-Import reads the same pages.
+    #[arg(long, value_name = "LIST")]
+    pub pages: Option<String>,
     /// Start from a saved import theme (the Dialog Theme row of the import windows): a saved name,
     /// `<default>` or `<last used>`. Options given on the command line win over the theme; a flag
     /// can only turn an option on, so to switch one off save a theme without it. A name that is in

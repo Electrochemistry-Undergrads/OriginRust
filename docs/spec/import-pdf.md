@@ -5,13 +5,18 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 
 ## Where
 
-- File > Import > PDF Tables... picks one or more `.pdf` files; each becomes a new workbook named after its file, with
-  no import options window and no graph. A PDF dropped on the window, opened with Import Wizard / Single ASCII, or
-  re-imported (File > Import > Re-Import Directly) goes the same way; the automatic importer recognises a PDF by its
-  `%PDF-` header.
+- File > Import > PDF Tables... picks one or more `.pdf` files, then a small window "PDF Tables" asks for the
+  **Pages** to read (T601): a list such as `1-3, 5, 8-` (commas or semicolons; `8-` runs to the last page; empty, the
+  default, reads every page). A list that cannot be read is shown in red and OK stays grey; Cancel imports nothing.
+  Each file becomes a new workbook named after it, with no graph. A list that names no page of a file (`7` for a
+  two-page file) refuses that file ("it has 2 page(s), none of them in "7""). The pages are kept with the book's
+  source, so File > Import > Re-Import Directly (and a book that keeps its data out of the project) reads the same
+  pages; `sheaf import FILE.pdf --pages 2-` does the same from the command line.
+- A PDF dropped on the window or opened with Import Wizard / Single ASCII reads every page, with no window; the
+  automatic importer recognises a PDF by its `%PDF-` header.
 - One worksheet per table of each page that has text, named `Page<n>` after the page's number, or `Page<n> Table<k>`
   when the page holds several tables (T592); pages without text are skipped. The import's summary says how many pages
-  were read and how many had text.
+  were read (the chosen ones) and how many had text, and the pages chosen.
 
 ## Reading the file
 
@@ -49,4 +54,4 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 ## Not done
 
 - Pictures of text (OCR), rotated text, cells that span several columns (they merge the columns they span), several
-  tables side by side on one page, choosing pages or a region, LZW / ASCII85 / image filters, and Type 3 fonts.
+  tables side by side on one page, choosing a region of a page, LZW / ASCII85 / image filters, and Type 3 fonts.

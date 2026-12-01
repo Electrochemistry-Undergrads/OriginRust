@@ -15,6 +15,7 @@ use sheaf_core::{Document, Project, WindowId};
 
 mod axes;
 mod display;
+mod link;
 use axes::AxesDraft;
 use display::DisplayDraft;
 
@@ -157,6 +158,7 @@ impl LayerManagementDialog {
                 self.history.push(before);
                 self.axes.invalidate();
                 self.display.invalidate();
+                self.link_shown_for = None;
                 self.problem = None;
             }
             Err(e) => {
@@ -173,6 +175,7 @@ impl LayerManagementDialog {
             self.selected.retain(|&index| index < self.work.layers.len());
             self.axes.invalidate();
             self.display.invalidate();
+            self.link_shown_for = None;
             self.problem = None;
         }
     }
@@ -193,6 +196,7 @@ impl LayerManagementDialog {
                 self.source_drawing_order = g.page.style.layer_drawing_order;
                 self.axes.invalidate();
                 self.display.invalidate();
+                self.link_shown_for = None;
                 self.selected.retain(|&i| i < self.work.layers.len());
             }
             Some(_) => {}
@@ -224,7 +228,7 @@ impl LayerManagementDialog {
                             Tab::Add => self.add_tab(ui, doc.project()),
                             Tab::Arrange => self.arrange_tab(ui, doc.project()),
                             Tab::SizePosition => self.size_tab(ui),
-                            Tab::Link => self.link_tab(ui),
+                            Tab::Link => self.link_tab(ui, doc.project()),
                             Tab::Axes => self.axes_tab(ui),
                             Tab::Display => self.display_tab(ui),
                         }
@@ -592,59 +596,6 @@ impl LayerManagementDialog {
         }
     }
 
-    fn link_tab(&mut self, ui: &mut egui::Ui) {
-        // Only layers before the first selected layer that are not linked themselves can be parents.
-        let first = self.selected.iter().next().copied().unwrap_or(0);
-        // Like Origin's tab, show the link the (first) selected layer has now.
-        let shown = self.selected.iter().next().copied();
-        if shown != self.link_shown_for {
-            self.link_shown_for = shown;
-            let link = shown.and_then(|i| self.work.layers.get(i)).and_then(|l| l.link.as_ref());
-            self.link_to = link.map(|k| k.parent);
-            self.link_x = link.map_or(ScaleLink::None, |k| k.x.clone());
-            self.link_y = link.map_or(ScaleLink::None, |k| k.y.clone());
-        }
-        let parents: Vec<usize> =
-            (0..first.min(self.work.layers.len())).filter(|&p| self.work.layers[p].link.is_none()).collect();
-        if self.link_to.is_some_and(|p| !parents.contains(&p)) {
-            self.link_to = None;
-        }
-        egui::Grid::new("lm_link").num_columns(2).show(ui, |ui| {
-            let label = ui.label("Link To");
-            egui::ComboBox::from_id_salt("lm_link_to")
-                .selected_text(self.link_to.map_or("None".to_string(), |p| (p + 1).to_string()))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.link_to, None, "None");
-                    for &p in &parents {
-                        ui.selectable_value(&mut self.link_to, Some(p), (p + 1).to_string());
-                    }
-                })
-                .response
-                .labelled_by(label.id);
-            ui.end_row();
-            scale_combo(ui, "X Axis Link", "lm_link_x", &mut self.link_x);
-            scale_combo(ui, "Y Axis Link", "lm_link_y", &mut self.link_y);
-            ui.add_enabled_ui(false, |ui| {
-                for name in ["X1", "X2", "Y1", "Y2"] {
-                    ui.label(name);
-                    ui.add(egui::DragValue::new(&mut 0.0_f64));
-                    ui.end_row();
-                }
-                ui.label("Units");
-                egui::ComboBox::from_id_salt("lm_link_unit").selected_text("% of Linked Layer").show_ui(ui, |_| {});
-                ui.end_row();
-            });
-        });
-        ui.add_enabled(
-            false,
-            egui::Checkbox::new(&mut false, "When dragged to reposition, also reposition parent layer"),
-        );
-        if ui.button("Apply").clicked() {
-            let (sel, parent, x, y) = (self.selection(), self.link_to, self.link_x.clone(), self.link_y.clone());
-            self.apply(|g| g.link_layers(&sel, parent, x, y));
-        }
-    }
-
     fn axes_tab(&mut self, ui: &mut egui::Ui) {
         let selection = self.selection();
         if let Some(changes) = self.axes.show(ui, &self.work, &selection) {
@@ -840,35 +791,4 @@ fn optional_layer_combo(ui: &mut egui::Ui, name: &str, id: &str, value: &mut Opt
         .response
         .labelled_by(label.id);
     ui.end_row();
-}
-
-/// Retain formula links authored in New Layer (Axes).
-fn scale_combo(ui: &mut egui::Ui, name: &str, id: &str, value: &mut ScaleLink) {
-    let label = ui.label(name);
-    egui::ComboBox::from_id_salt(id)
-        .selected_text(match value {
-            ScaleLink::None => "None",
-            ScaleLink::Straight => "Straight (1 to 1)",
-            ScaleLink::Custom { .. } => "Custom Formula",
-        })
-        .show_ui(ui, |ui| {
-            ui.selectable_value(value, ScaleLink::None, "None");
-            ui.selectable_value(value, ScaleLink::Straight, "Straight (1 to 1)");
-            ui.add_enabled(false, egui::Button::selectable(false, "Align"));
-            ui.add_enabled(
-                false,
-                egui::Button::selectable(matches!(value, ScaleLink::Custom { .. }), "Custom Formula"),
-            );
-        })
-        .response
-        .labelled_by(label.id);
-    ui.end_row();
-    if let ScaleLink::Custom { from, to } = value {
-        ui.label("From");
-        ui.label(from.as_str());
-        ui.end_row();
-        ui.label("To");
-        ui.label(to.as_str());
-        ui.end_row();
-    }
 }

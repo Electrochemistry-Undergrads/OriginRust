@@ -50,7 +50,10 @@ Constraints from the repository:
   meet SmartScreen and Gatekeeper warnings that local builds avoid. This remains possible later, for
   example as a `release` channel in `settings.conf` if the repository becomes public.
 - **Update checks inside `sheaf-app`.** The app crate is under heavy parallel development; keeping
-  updates out of it avoids conflicts, and a broken app build cannot break the updater.
+  updates out of it avoids conflicts, and a broken app build cannot break the updater. The one thing in
+  the app is Help > Check for Updates... (`crates/app/src/update_check.rs`): it runs
+  `sheaf-launcher --update-now` on a thread and shows the outcome, so the update logic stays in the
+  launcher and the installer.
 - **Scheduled tasks or launch agents for updates.** These would work even when Sheaf is started some
   other way. But there would be three platform schedulers to maintain, and builds would run when Sheaf is
   not being used.

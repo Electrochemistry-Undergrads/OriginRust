@@ -195,6 +195,7 @@ impl Project {
             scale_errors: request.scale_errors,
             algorithm: request.algorithm,
             auto_init: request.auto_init,
+            rout: None,
         };
         let ys = pick(&y_all);
         let source_label = format!("{}, {}, {}", column_label(x_col), column_label(y_col), column_label(z_col));

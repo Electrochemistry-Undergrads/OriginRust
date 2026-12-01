@@ -148,19 +148,23 @@ mod tests {
             .into_iter()
             .map(|clip| {
                 let path = path.clone();
-                std::thread::spawn(move || {
+                std::thread::spawn(move || -> io::Result<()> {
                     for _ in 0..12 {
-                        save(&path, &clip).unwrap();
+                        save(&path, &clip)?;
                     }
+                    Ok(())
                 })
             })
             .collect();
+        let deadline = Instant::now() + Duration::from_secs(120);
         while workers.iter().any(|w| !w.is_finished()) {
+            assert!(Instant::now() < deadline, "concurrent format writers did not finish within two minutes");
             let loaded = load(&path).expect("replacement never exposes a partial record");
             assert!(loaded == a || loaded == b);
+            std::thread::sleep(Duration::from_millis(1));
         }
         for worker in workers {
-            worker.join().unwrap();
+            worker.join().expect("format writer thread panicked").expect("atomic format replacement failed");
         }
         let loaded = load(&path).unwrap();
         assert!(loaded == a || loaded == b);

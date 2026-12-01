@@ -1726,21 +1726,33 @@ keeps `>=` and accepts that difference.
 
 ### 19.5 Smooth (`wtsmooth`)
 
-`wtsmooth iy:=(Xcol,Ycol) type:=<name> ext:=periodic|pad0 cutoff:=<percent>`; defaults Haar, periodic, 20. Output: `WT Smoothed X1`
-(the input X) and `WT Smooth Y1`, comment `20% cutoff DB2 smooth of B`. There is no level input: **the signal is decomposed to the
-deepest allowed level** (19.4; n = 128 periodic: 6 levels, 126 detail coefficients). The detail coefficients are laid out as
-`[cD_J, ..., cD_2, cD_1]` (coarsest first) and **the last `K` of them are set to 0, `K = floor(cutoff/100 * N)`**, `N` the number
-of detail coefficients: the finest level goes first and, inside a level, the last coefficients go first (n = 128, cutoff 20:
-`K = 25`, the last 25 of level 1; cutoff 50: `K = 63`, all of level 1 but its first; cutoff 70: all of level 1 and the last 24 of
-level 2; cutoff 90: levels 1 to 3 and the last of level 4). The approximation stays; the signal is rebuilt (19.3). Cutoff 100 leaves
-the approximation only. It is a position rule, not a size rule: large coefficients at the end go and small ones at the start stay
-(db2, periodic, n = 128, noisy signal, cutoff 0, 5, 10, 20, 30, 50, 70, 90, 100, equal to 1e-15, except as listed next).
+`wtsmooth iy:=(Xcol,Ycol) type:=<name> ext:=periodic|pad0 cutoff:=<percent>` defaults to Haar, periodic and 20.
+It writes `WT Smoothed X1` (the input X) and `WT Smooth Y1` with a comment such as `20% cutoff DB2 smooth of B`.
+The tool zeros the tail of the detail coefficients in coarsest-first order
+`[cD_J, ..., cD_2, cD_1]`. Within each level it zeros the last coefficients first.
+The approximation is retained for reconstruction. Cutoff 100 leaves only the approximation.
+[OriginLab wavelet smoothing algorithm](https://docs.originlab.com/origin-help/wtsmooth-algorithm/)
 
-- n = 128 with cutoff 0 and 1 gave `K = 2`, not 0 or 1 (Haar, DB2, DB4, Bior1.3); n = 64 and n = 100 with cutoff 0 return the input.
-- Zero-padded DB2, n = 128, cutoff 0: `K = 3` (found from the fixture by trying `K`; the periodic corner is 2). Sheaf reproduces both for n = 128 and cutoff 0 and 1.
-- Zero-padded: depth `floor(log2 n)`, `N` the sum of the coefficient counts (n = 128, DB2: depth 7, N = 140; cutoff 50 gave
-  `K = 70`, cutoff 100 gave 140), but n = 100 zero-padded at 50 zeroed exactly the 51 finest coefficients, not
-  `floor(0.5 * 112)`, and periodic n = 100 (odd length 25 at level 2) has no exact fit yet. Open.
+**Periodic mode, measured in Origin 2016 (2026-11-30).** Pad with zeros to the smallest
+multiple of 128 that fits the input and use periodic extension on that working signal. The depth is
+`min(6, floor(log2(n)) - 1)`, where `n` is the original sample count. Let `N` be the total count
+of detail coefficients across the padded levels and `A` the count of final approximation
+coefficients. The tool zeros `max(A, floor(cutoff / 100 * N))` details and trims the reconstruction
+back to the original length. Inputs of two or three points were refused. Four through seven
+points have one level and the cutoff floor drops that entire detail level, even at cutoff zero.
+
+The rule matches odd and even lengths from 4 to 1024 in the tested DB2 cases and also matches
+the tested Haar, DB4, Bior1.3 and Bior3.7 cases. A 100-point input uses 128 working points with
+five levels, and cutoff 50 zeroes 62 of 124 details. A 600-point input uses 640 working points
+and six levels. With 128 input points, cutoffs 0 and 1 both zero two details. With 256 points,
+cutoff 1 zeroes four. The archived 64- and 100-point cases now match to `1e-12`, along with the
+128-point cases. The acceptance test also checks fresh output at five sample positions for
+lengths 6, 255, 256, 600 and 1024.
+
+**Zero-padded mode.** The current depth is `floor(log2(n))` and the cutoff count is
+`floor(cutoff / 100 * N)`. The 128-point DB2 cases give depth 7 and `N = 140`.
+Origin zeros three coefficients at cutoff 0, 70 at cutoff 50 and 140 at cutoff 100.
+The 100-point DB2 case at cutoff 50 zeros 51 coefficients in Origin, compared with 56 in Sheaf.
 
 ### 19.6 Continuous Wavelet (`cwt`)
 
@@ -1804,7 +1816,7 @@ The comment spelling for Haar in Decompose, what `Recalculate` does for these fi
 lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
-rules of 19.4 (boundary samples, `sqtwolog` threshold) and 19.5 (non-power-of-two lengths, `K` at cutoff 0 and 1).
+rules of 19.4 (boundary samples and `sqtwolog`) and the zero-padded cutoff differences in 19.5.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

@@ -232,7 +232,7 @@ pub struct ComparisonPair {
     pub a: usize,
     pub b: usize,
     pub p: f64,
-    /// The report's own decision for this pair at the analysis' alpha (its "Significant" column); `None` when the
+    /// The report's own decision for this pair at the analysis' alpha (its "Sig" column); `None` when the
     /// pair was stored without it (then `p` below the threshold decides).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub significant: Option<bool>,
@@ -380,11 +380,11 @@ pub fn error_value(values: &[f64], kind: ComparisonErrorBar) -> f64 {
 }
 
 /// The compared pairs of a report sheet with their p-values, read from the sheet: for a one-way ANOVA the rows of the
-/// means comparison ("<method> comparison", its "Prob" and "Significant" columns), for a t-test its "Prob".
+/// means comparison ("<method> comparison", its "Prob" and "Sig" (two-way: "Significant") columns), for a t-test its "Prob".
 ///
 /// The groups of each row come from the pair indices stored with the report. A report without them (an older one) is
-/// read by the names in the labels `"{name_j} - {name_i}"`, which is refused when the names do not tell the groups
-/// apart (two groups of one name, or a name that contains " - ").
+/// read by the names in the labels `"{name_j} {name_i}"`, which is refused when the names do not tell the groups
+/// apart (two groups of one name, or names that run together when joined by a space).
 ///
 /// Holm: the report lists the plain pairwise p-values and judges them by the step-down; the p of each pair returned
 /// here is the adjusted p derived from the report's raw p ([`holm_adjust`]), matching its step-down decisions.
@@ -450,7 +450,7 @@ pub fn read_pairs_of(sheet: &Worksheet, factor: usize) -> Result<Vec<ComparisonP
                 .position(|c| c.long_name.ends_with(" comparison"))
                 .ok_or("The ANOVA has no means comparison")?;
             let raw = numeric_after("Prob", at + 1).ok_or("The means comparison has no Prob column")?;
-            let sig = numeric_after("Significant", at + 1);
+            let sig = numeric_after("Sig", at + 1).or_else(|| numeric_after("Significant", at + 1));
             let n = src.groups.len();
             let pairs: Vec<(usize, usize)> =
                 if src.pairs.len() == raw.len() && src.pairs.iter().all(|&(i, j)| i < n && j < n) {
@@ -473,18 +473,18 @@ pub fn read_pairs_of(sheet: &Worksheet, factor: usize) -> Result<Vec<ComparisonP
     }
 }
 
-/// The groups named by a label `"{name_j} - {name_i}"`; an error unless exactly one pair of groups fits.
+/// The groups named by a label `"{name_j} {name_i}"` (Origin's one-way report: the later group, then the earlier); an error unless exactly one pair of groups fits.
 fn pair_by_name(src: &ComparisonSource, label: &str) -> Result<(usize, usize), String> {
     let names: Vec<&str> = src.groups.iter().map(|g| g.name.as_str()).collect();
     let found: Vec<(usize, usize)> = (0..names.len())
         .flat_map(|i| (0..names.len()).map(move |j| (i, j)))
-        .filter(|&(i, j)| i != j && label == format!("{} - {}", names[j], names[i]))
+        .filter(|&(i, j)| i != j && label == format!("{} {}", names[j], names[i]))
         .collect();
     match found.as_slice() {
         [one] => Ok(*one),
         [] => Err(format!("The comparison {label:?} names no pair of groups")),
         _ => Err(format!(
-            "The comparison {label:?} fits more than one pair of groups (the group names are not distinct, or contain \" - \"); run the analysis again to make the plot"
+            "The comparison {label:?} fits more than one pair of groups (the group names are not distinct, or run into each other when joined by a space); run the analysis again to make the plot"
         )),
     }
 }

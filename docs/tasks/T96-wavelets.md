@@ -1,6 +1,6 @@
 # T96: Wavelets (B8 slice): Decompose, Reconstruction, Denoise, Smooth, Continuous Wavelet
 
-**Status:** done 2026-11-16 (all five items built; Claude Windows, branch `wavelets`, worktree `.claude/worktrees/wavelets`, not merged). Origin 2016 measured
+**Status:** all five tools merged on 2026-11-16 from branch `wavelets`. Origin 2016 measured
 the same day (`docs/spec/analysis-tools.md` section 19, fixtures `tools/origin-ref/t96/t96-origin.json`). Built: Decompose, Reconstruction, Denoise, Smooth
 (`crates/calc/src/wavelet.rs`, `crates/core/src/analysis/wavelet.rs`, `crates/app/src/dialogs/wavelet.rs`, `sheaf analyze wavelet-decompose | wavelet-reconstruct |
 wavelet-denoise | wavelet-smooth`, MCP `wavelet_decompose | wavelet_denoise | wavelet_smooth`; tests `crates/calc/tests/origin_wavelet.rs`) and Continuous Wavelet
@@ -8,7 +8,14 @@ wavelet-denoise | wavelet-smooth`, MCP `wavelet_decompose | wavelet_denoise | wa
 the window in `dialogs/wavelet.rs`; test `crates/calc/tests/origin_cwt.rs`: 43 Origin runs, all three wavelets, 1e-12; the formula is the integrated, sampled mother
 wavelet of 19.6). Not built, no script route in Origin and not measured: Continuous Wavelet's pseudo-frequency output, coefficient matrix and image plot, and the MCP
 tool for `cwt` and `wavelet_reconstruct` (they need a second column). Open corners kept visible in the windows: `sqtwolog` is a fit to Origin's brackets, Denoise's first and last `L - 2` samples can
-differ, Smooth is exact for periodic power-of-two lengths only, odd intermediate lengths of a periodic multi-level run are refused (Origin accepts n = 100).
+differ, and periodic Denoise can refuse odd intermediate lengths.
+
+**Periodic Smooth follow-up (2026-11-30).** Origin 2016 outputs for odd and even
+inputs fit padding in 128-point blocks, depth selected from the original length
+up to six levels, and a minimum cutoff count equal to the final approximation
+length. Sheaf applies that rule for Periodic Smooth and returns the original
+sample count. Analysis Tools 19.5 records the measurements and the remaining
+Zero-padded Smooth difference.
 **Size:** L. **Spec:** `docs/spec/analysis-tools.md` section 19 (19.1 wavelets, 19.2 `dwt`, 19.3 `idwt`, 19.4 `wtdenoise`,
 19.5 `wtsmooth`, 19.6 `cwt`, 19.7 windows, 19.8 not measured).
 **Inventory:** Analysis > Signal Processing > Wavelet: Decompose... · Reconstruction... · Denoise... · Smooth... · Continuous
@@ -38,9 +45,9 @@ when it matches the spec:
   found: table of brackets in the fixture, fit `0.6592 sqrt(2 ln(n/2))` for `n >= 256`, about 1.88 below). Level limit:
   periodic `floor(log2 n) - 1`, zero-padded `floor(log2 n)`; Haar with zero-padded refused for power-of-two lengths.
   A boundary effect of `L - 2` samples at each end in some cases is not explained (19.4).
-- **`wtsmooth`**: decomposition to the deepest level, detail coefficients laid out coarsest first, **the last
-  `floor(cutoff/100 * N)` set to 0** (position rule, finest level first), approximation kept. Corners: `K = 2` at cutoff 0 and 1
-  for `n = 128`; zero-padded and non-power-of-two lengths not exact (19.5).
+- **`wtsmooth`**: detail coefficients are laid out coarsest first. The last
+  coefficients are zeroed and the approximation is kept for reconstruction.
+  Periodic mode applies the block size, depth and cutoff floor measured in 19.5.
 - **`cwt`** (closed form, 19.6): output sheet `CWTResults1`, rows = samples, columns = scales in the given order (real numbers); the mother
   wavelet sampled at 1024 points on [-8, 8] (Morlet, MexHat) or [-5, 5] (DGauss), running integral, scale cut to its integer part
   (scales below 1 refused), filter `ip[floor(i / (a step))]`, `-sqrt(a)` times the first difference of the convolution, the middle `n` values;
@@ -72,9 +79,9 @@ when it matches the spec:
 1. `wavelet.rs`: tables, `dwt`/`idwt` for both extension modes; tests against the `dwt` and `idwt` blocks of the fixture (1e-12),
    the odd-length refusal, perfect reconstruction for all 21 wavelets. Tool, windows and menu items for Decompose and
    Reconstruction; output columns named as in 19.2 and 19.3.
-2. Smooth: deepest level, tail zeroing; tests against the `smooth` block (periodic power-of-two lengths exact; the corner `K = 2`
-   at cutoff 0 and 1 reproduced as measured and noted in the code). Zero-padded and other lengths: build the rule of 19.5, check it
-   against the fixture cases, and where it does not match say so in the window's tooltip and in 19.5, or measure more.
+2. Smooth: apply tail zeroing and the measured periodic rule in 19.5. Check the archived
+   periodic fixtures and the new 4–1024-sample measurements. Zero-padded cutoff differences
+   remain open.
 3. Denoise: custom threshold as in 19.4 (test: the `denoise` block, 1e-12, all samples except the boundary cases); `sqtwolog` from
    the bracket table (a test that the kept/dropped sets of the bracket signals are reproduced); the level limits and the Haar
    zero-padded refusal as measured. Try to find the boundary rule from `denoise_boundary` (the model is exact in the interior; the

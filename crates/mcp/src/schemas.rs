@@ -629,6 +629,10 @@ pub fn defs() -> Vec<Def> {
                     ("band_level", n("Band level in percent (default 95).")),
                     ("max_iterations", t("integer", "Iteration limit (default 400).")),
                     ("tolerance", n("Convergence tolerance (default 1e-9).")),
+                    (
+                        "rout",
+                        n("Robust fit with ROUT outlier removal at this false discovery rate Q in percent (e.g. 1)."),
+                    ),
                     ("scale_errors", b("Scale parameter errors with the reduced chi-square (default true).")),
                     (
                         "covariance_matrix",

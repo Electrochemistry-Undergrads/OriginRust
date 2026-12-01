@@ -292,6 +292,11 @@ pub struct FitArgs {
     /// else the function's own starting values (1 for most), not from a guess from the data.
     #[arg(long)]
     pub no_auto_init: bool,
+    /// Robust fit with outlier removal (ROUT) at this false discovery rate Q in percent, for example 1:
+    /// outliers are found from a Cauchy-weighted robust fit and left out of the least-squares fit
+    /// (nonlinear, unweighted fits).
+    #[arg(long, value_name = "Q")]
+    pub rout: Option<f64>,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]
@@ -3269,8 +3274,11 @@ pub enum AnalyzeTool {
         no_graph: bool,
     },
     /// Cross tabulation of two categorical columns (--y ROW_VARIABLE,COLUMN_VARIABLE; text or numbers):
-    /// counts with row, column and total percentages, expected counts, Pearson and likelihood ratio
-    /// chi-square and, for a 2 x 2 table, Fisher's exact test. The tables go to a new sheet.
+    /// counts with row, column and total percentages, expected counts, residuals, Pearson and likelihood
+    /// ratio chi-square, linear association (numbers) and, for a 2 x 2 table, Continuity Correction, Fisher's
+    /// exact test, odds ratio and relative risks; kappa and Bowker's test when rows and columns have the same
+    /// levels. Blank and masked cells are the level "--"; a row range is ignored (as in Origin). The tables
+    /// go to a new sheet.
     Crosstab {
         #[command(flatten)]
         target: TargetArgs,
@@ -3286,7 +3294,7 @@ pub enum AnalyzeTool {
         /// Leave out the expected counts.
         #[arg(long)]
         no_expected: bool,
-        /// Level for the sentence about the tests.
+        /// Level for the sentence about the tests; the confidence limits of the odds ratio and relative risks are at 1 - alpha.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
     },
@@ -3397,8 +3405,10 @@ pub enum AnalyzeTool {
         #[arg(long)]
         trim_outliers: bool,
     },
-    /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column by maximum
-    /// likelihood: parameters, log-likelihood, AIC, BIC, Kolmogorov-Smirnov and Anderson-Darling statistics.
+    /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column, as Origin's
+    /// Distribution Fit: parameters with 95 % limits, the K-S, K-S modified and Anderson-Darling tests with their
+    /// decision at 5 %, and Sheaf's own log-likelihood, AIC and BIC. Refuses the run when a family cannot take the
+    /// data (use --family to leave it out).
     Distfit {
         #[command(flatten)]
         target: TargetArgs,
@@ -4051,8 +4061,9 @@ pub enum AnalyzeTool {
         /// Subgroup size for the within deviation (1: moving ranges of individual values).
         #[arg(long, default_value_t = 1)]
         subgroup: usize,
-        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1) or pooled (the pooled
-        /// standard deviation of the subgroups over c4; --subgroup 2 or more).
+        /// The within deviation: ranges (R bar / d2, or moving ranges for --subgroup 1), pooled (the pooled
+        /// standard deviation of the subgroups over c4) or sbar (the mean subgroup standard deviation over c4); the
+        /// last two need --subgroup 2 or more or --subgroup-column.
         #[arg(long, default_value = "ranges")]
         within: String,
         /// normal, lognormal, weibull, boxcox or johnson (normal after a Box-Cox or Johnson transformation).
@@ -4070,6 +4081,9 @@ pub enum AnalyzeTool {
         /// One-sided lower confidence bounds instead of two-sided intervals (a level above 50).
         #[arg(long)]
         one_sided: bool,
+        /// The last --y column holds subgroup IDs: consecutive rows with the same ID form a subgroup.
+        #[arg(long)]
+        subgroup_column: bool,
         /// Do not make the graphs.
         #[arg(long)]
         no_graph: bool,

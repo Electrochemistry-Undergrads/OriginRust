@@ -85,7 +85,9 @@ plot-name options use the existing resolver. The stock parameter mode reads
 the named `Parameter 1` row. The user parameter mode reads the first other
 parameter row in the worksheet's display order. Custom formats can refer
 to those rows with `@LP` and `@LDn`. These row mappings follow Sheaf's
-column metadata model. The legacy OPJ field mapping is still open.
+column metadata model. In the native OPJ fixtures, the saved custom string
+appears under `LEGENDUPDATE/OriginStorage/custom` with X-Function argument
+attributes. The corresponding per-page OPJ field remains unverified.
 
 ## Goal
 

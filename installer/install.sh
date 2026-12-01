@@ -110,22 +110,23 @@ parse_args() {
   opt_repo=""
   opt_auto=""
   opt_home=""
+  other_options=0
   while (($#)); do
     case "$1" in
       --update) action=update ;;
       --background) background=1 ;;
       --status) action=status ;;
       --uninstall) action=uninstall ;;
-      --branch) opt_branch="${2:?--branch needs a name}"; shift ;;
-      --branch=*) opt_branch="${1#*=}" ;;
-      --repo) opt_repo="${2:?--repo needs a URL}"; shift ;;
-      --repo=*) opt_repo="${1#*=}" ;;
+      --branch) opt_branch="${2:?--branch needs a name}"; other_options=1; shift ;;
+      --branch=*) opt_branch="${1#*=}"; other_options=1 ;;
+      --repo) opt_repo="${2:?--repo needs a URL}"; other_options=1; shift ;;
+      --repo=*) opt_repo="${1#*=}"; other_options=1 ;;
       --auto-update) opt_auto="${2:?--auto-update needs on or off}"; shift ;;
       --auto-update=*) opt_auto="${1#*=}" ;;
-      --force) force=1 ;;
+      --force) force=1; other_options=1 ;;
       --yes | -y) assume_yes=1 ;;
-      --no-launch) launch=0 ;;
-      --no-path) link_path=0 ;;
+      --no-launch) launch=0; other_options=1 ;;
+      --no-path) link_path=0; other_options=1 ;;
       --home) opt_home="${2:?--home needs a folder}"; shift ;;
       --home=*) opt_home="${1#*=}" ;;
       --stage2) stage2=1 ;;
@@ -160,6 +161,12 @@ set_paths() {
     local data="${XDG_DATA_HOME:-}"
     [[ $data == /* ]] || data="$HOME/.local/share"
     default_home="$data/sheaf/installation"
+  fi
+  # The launcher runs HOME/install.sh with no --home, so a copy inside an install folder uses that folder.
+  local own_dir
+  own_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd)" || own_dir=""
+  if [[ -z $opt_home && -z ${SHEAF_HOME:-} && -n $own_dir && -d $own_dir/state && -d $own_dir/source ]]; then
+    opt_home="$own_dir"
   fi
   sheaf_home="${opt_home:-${SHEAF_HOME:-$default_home}}"
   [[ $sheaf_home == /* ]] || sheaf_home="$PWD/$sheaf_home"
@@ -253,7 +260,8 @@ acquire_lock() {
   local waited=0
   while ! mkdir "$lockdir" 2>/dev/null; do
     if lock_is_stale; then
-      rm -rf "$lockdir"
+      rm -rf "$lockdir" || die "Could not remove the stale lock $lockdir."
+      sleep 1
       continue
     fi
     if ((background)); then
@@ -303,7 +311,7 @@ version_at_least() {
 }
 
 rust_version() {
-  rustc --version 2>/dev/null | awk '{print $2}'
+  rustc --version 2>/dev/null | awk '{print $2}' || true
 }
 
 wait_for_command_line_tools() {
@@ -431,7 +439,7 @@ stage1() {
   if [[ -n $opt_auto ]]; then
     set_setting auto_update "$opt_auto"
     say "Update checks when Sheaf starts: $opt_auto."
-    if [[ $action == install && -f $state/installed.txt ]]; then
+    if [[ $action == install && -f $state/installed.txt ]] && ! ((other_options)); then
       return 0
     fi
   fi
@@ -490,19 +498,17 @@ build_programs() {
   for p in "${PACKAGES[@]}"; do
     args+=(-p "$p")
   done
-  if [[ $platform == mac ]]; then
-    args+=(-p sheaf-app)
-  fi
   ((background)) || say "The first build takes 5 to 20 minutes; later updates are faster."
-  (cd "$src" && cargo "${args[@]}") || return 1
+  # One cargo run for everything, so shared crates are built once with one set of features.
   app_built=1
-  if [[ $platform == linux ]]; then
-    # The desktop app is not supported on Linux yet (docs/tasks/T526-linux-desktop-app.md); it is a bonus.
-    if ! (cd "$src" && cargo build --release -p sheaf-app); then
-      app_built=0
-      warn "The desktop app does not build on this computer; the command-line programs are installed. See docs/tasks/T526-linux-desktop-app.md."
-    fi
+  if (cd "$src" && cargo "${args[@]}" -p sheaf-app); then
+    return 0
   fi
+  [[ $platform == linux ]] || return 1
+  # The desktop app is not supported on Linux yet (docs/tasks/T526-linux-desktop-app.md); it is a bonus.
+  app_built=0
+  warn "The desktop app did not build on this computer; building the command-line programs only. See docs/tasks/T526-linux-desktop-app.md."
+  (cd "$src" && cargo "${args[@]}") || return 1
 }
 
 # Copies a program in so that a running copy keeps working: rename() over the old file is atomic.
@@ -735,7 +741,13 @@ show_status() {
   say "Installed:       $(installed_value date)"
   say "Settings:        auto_update = $(setting auto_update on), check_hours = $(setting check_hours 1), branch = $(setting branch "$DEFAULT_BRANCH")"
   if [[ -f $state/last-check ]]; then
-    say "Last check:      $(date -r "$state/last-check" '+%Y-%m-%d %H:%M' 2>/dev/null || echo '?')"
+    local checked
+    if [[ $platform == mac ]]; then
+      checked="$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$state/last-check" 2>/dev/null || echo '?')"
+    else
+      checked="$(date -r "$state/last-check" '+%Y-%m-%d %H:%M' 2>/dev/null || echo '?')"
+    fi
+    say "Last check:      $checked"
   fi
   if [[ -d $lockdir ]] && ! lock_is_stale; then
     say "An update is running now."

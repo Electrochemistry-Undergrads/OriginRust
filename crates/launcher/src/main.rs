@@ -21,8 +21,6 @@ use std::time::{Duration, SystemTime};
 
 const APP: &str = if cfg!(windows) { "sheaf-app.exe" } else { "sheaf-app" };
 const INSTALLER: &str = if cfg!(windows) { "install.ps1" } else { "install.sh" };
-/// An `update.lock` older than this belongs to an update that died; the installer removes it.
-const LOCK_STALE_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
 
 fn main() {
     let args: Vec<OsString> = std::env::args_os().skip(1).filter(|a| !is_process_serial_number(a)).collect();
@@ -215,13 +213,10 @@ impl Settings {
     }
 }
 
-/// Whether to start an update check, given how long ago the last one started and how old a running
-/// update's lock is (`None` when there is none). A time in the future counts as long ago.
-fn is_due(settings: &Settings, since_last_check: Option<Duration>, lock_age: Option<Duration>) -> bool {
-    if !settings.auto_update || lock_age.is_some_and(|age| age < LOCK_STALE_AFTER) {
-        return false;
-    }
-    since_last_check.is_none_or(|age| age >= settings.check_interval)
+/// Whether to start an update check, given how long ago the last one started (`None`: never, or in the
+/// future because the clock went back).
+fn is_due(settings: &Settings, since_last_check: Option<Duration>) -> bool {
+    settings.auto_update && since_last_check.is_none_or(|age| age >= settings.check_interval)
 }
 
 /// The installer script to start in the background, when an update check is due for `home`.
@@ -231,15 +226,14 @@ fn installer_if_due(home: &Path, now: SystemTime) -> Option<PathBuf> {
         return None;
     }
     let settings = std::fs::read_to_string(home.join("settings.conf")).map(|t| Settings::parse(&t)).unwrap_or_default();
-    let age = |path: PathBuf| {
-        let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
-        now.duration_since(modified).ok()
-    };
-    let last_check = age(home.join("state").join("last-check"));
-    let lock = home.join("update.lock");
-    // A lock whose time cannot be read is treated as fresh; the installer sorts out stale ones.
-    let lock_age = if lock.exists() { Some(age(lock).unwrap_or_default()) } else { None };
-    is_due(&settings, last_check, lock_age).then_some(script)
+    // A running update touched last-check when it started, so it is normally not started again. Whether
+    // one is still running (`update.lock`) is left to the installer, which can also tell that its process
+    // died (after a crash or a restart) and must not be waited for.
+    let last_check = std::fs::metadata(home.join("state").join("last-check"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|modified| now.duration_since(modified).ok());
+    is_due(&settings, last_check).then_some(script)
 }
 
 fn fail(message: &str) -> ! {
@@ -317,17 +311,15 @@ mod tests {
     }
 
     #[test]
-    fn due_follows_interval_lock_and_switch() {
+    fn due_follows_interval_and_switch() {
         let s = Settings::default();
-        assert!(is_due(&s, None, None));
-        assert!(!is_due(&s, Some(HOUR / 2), None));
-        assert!(is_due(&s, Some(HOUR), None));
-        assert!(!is_due(&s, None, Some(Duration::ZERO)), "an update is running");
-        assert!(is_due(&s, None, Some(LOCK_STALE_AFTER)), "a stale lock does not block");
+        assert!(is_due(&s, None));
+        assert!(!is_due(&s, Some(HOUR / 2)));
+        assert!(is_due(&s, Some(HOUR)));
         let off = Settings { auto_update: false, ..Settings::default() };
-        assert!(!is_due(&off, None, None));
+        assert!(!is_due(&off, None));
         let always = Settings { check_interval: Duration::ZERO, ..Settings::default() };
-        assert!(is_due(&always, Some(Duration::ZERO), None));
+        assert!(is_due(&always, Some(Duration::ZERO)));
     }
 
     #[test]
@@ -390,10 +382,6 @@ mod tests {
         // A last check in the future (the clock went back) does not stop checks.
         fs::OpenOptions::new().write(true).open(&last).unwrap().set_modified(now + 24 * HOUR).unwrap();
         assert_eq!(installer_if_due(home, now), Some(script.clone()));
-
-        fs::create_dir(home.join("update.lock")).unwrap();
-        assert_eq!(installer_if_due(home, now), None, "an update is running");
-        fs::remove_dir(home.join("update.lock")).unwrap();
 
         fs::write(home.join("settings.conf"), "auto_update = off\n").unwrap();
         assert_eq!(installer_if_due(home, now), None, "updates turned off");

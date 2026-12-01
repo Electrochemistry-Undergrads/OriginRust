@@ -162,7 +162,7 @@ age_last_check
 before="$(checks_started)"
 "$bindir/sheaf-launcher"
 sleep 3
-check "the launcher starts no update while one runs" test "$(checks_started)" == "$before"
+check "an update that is running is not started twice" test "$(checks_started)" == "$before"
 kill "$holder" 2>/dev/null || true
 wait "$holder" 2>/dev/null || true
 installer --update --background

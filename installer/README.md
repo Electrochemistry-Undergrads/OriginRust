@@ -127,7 +127,9 @@ Rust, the Build Tools), which you can remove separately.
 | Programs | `HOME\bin` | `~/Applications/Sheaf.app/Contents/MacOS` | `HOME/bin` |
 
 The environment variable `SHEAF_HOME` (or `--home DIR`, `-InstallDir DIR`) chooses another install
-folder, and on macOS `SHEAF_APP_DIR` another folder for `Sheaf.app`; both are for testing. The install
+folder, and on macOS `SHEAF_APP_DIR` another folder for `Sheaf.app`; both are for testing. Without them,
+a script that sits in an install folder (next to `state/` and `source/`, as `HOME/install.*` does) uses
+that folder, so the launcher's background updates of such an installation stay in it. The install
 folder is not the app's own data folder (`%LOCALAPPDATA%\Sheaf`, `~/Library/Application Support/Sheaf`,
 `~/.local/share/sheaf`, which hold the recovery files), so uninstalling never touches the user's data.
 
@@ -153,8 +155,10 @@ Inside `HOME`:
 1. finds `HOME`: `SHEAF_HOME` if set; else the parent of its own folder if that holds `source/` (the
    Windows and Linux layout); else the platform default;
 2. starts a background update if all of these hold: `auto_update` is on in `settings.conf`;
-   `HOME/install.sh` (or `.ps1`) exists; `update.lock` is missing or stale; `state/last-check` is missing
-   or older than `check_hours`; and `SHEAF_NO_UPDATE_CHECK` is not set. The update runs as
+   `HOME/install.sh` (or `.ps1`) exists; `state/last-check` is missing or older than `check_hours`; and
+   `SHEAF_NO_UPDATE_CHECK` is not set. It does not look at `update.lock`: a running update touched
+   `last-check` when it started, and only the installer can tell that a lock's process has died (after a
+   crash or a restart), so it decides. The update runs as
    `install.ps1 -Update -Background` through `powershell.exe` with no window and below-normal priority on
    Windows, and as `nice -n 10 bash install.sh --update --background` in its own process group on macOS
    and Linux;
@@ -203,9 +207,9 @@ itself to `HOME`, and writes `state/installed.txt`.
 
 - the `--stage2` / `-Stage2` handover with the options in the table above (new options are fine; a new
   stage 2 must accept every option an old stage 1 may pass);
-- the launcher's call (`--update --background`, `-Update -Background`) and the files it reads
-  (`settings.conf` keys `auto_update` and `check_hours`, `state/last-check`, `update.lock/`,
-  `HOME/install.*`);
+- the launcher's call (`--update --background`, `-Update -Background`, with no install folder: the
+  script finds it from its own location) and the files it reads (`settings.conf` keys `auto_update` and
+  `check_hours`, `state/last-check`, `HOME/install.*`);
 - the folder layout and file names above.
 
 ### Build and install

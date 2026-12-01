@@ -114,12 +114,15 @@ function Read-Text {
 }
 
 function Read-KeyValueFile {
-    # key=value lines; blank lines and # comments ignored; split on the first '='.
-    param([string]$Path)
-    $result = @{}
+    # key=value lines; blank lines and # comments ignored; split on the first '='; keys ignore case.
+    # -StripComments also drops a '#' comment after the value (settings.conf, as the launcher reads it;
+    # not installed.txt, whose commit subject may contain '#').
+    param([string]$Path, [switch]$StripComments)
+    $result = New-Object System.Collections.Hashtable ([StringComparer]::OrdinalIgnoreCase)
     if (Test-Path -LiteralPath $Path) {
         foreach ($line in @(Get-Content -LiteralPath $Path)) {
             $t = ("$line").Trim()
+            if ($StripComments) { $t = ($t -split '#', 2)[0].Trim() }
             if ($t.Length -eq 0 -or $t.StartsWith('#')) { continue }
             $i = $t.IndexOf('=')
             if ($i -lt 1) { continue }
@@ -193,10 +196,16 @@ function Invoke-ToolCapture {
 # Folders, settings
 # ---------------------------------------------------------------------------------------------
 function Resolve-SheafHome {
+    # The launcher runs HOME\install.ps1 without -InstallDir, so a copy that sits in an install folder
+    # uses that folder.
+    $own = $PSScriptRoot
+    $ownIsHome = ($own -and (Test-Path -LiteralPath (Join-Path $own 'state')) -and (Test-Path -LiteralPath (Join-Path $own 'source')))
     if ($InstallDir) {
         $h = $InstallDir
     } elseif ($env:SHEAF_HOME) {
         $h = $env:SHEAF_HOME
+    } elseif ($ownIsHome) {
+        $h = $own
     } else {
         $h = Join-Path $env:LOCALAPPDATA 'Programs\Sheaf'
     }
@@ -276,7 +285,7 @@ function Set-SettingValue {
 function Resolve-Branch {
     # -Branch (saved), else settings.conf, else main.
     if ($script:Bound.ContainsKey('Branch') -and $Branch) { return $Branch }
-    $s = Read-KeyValueFile (Get-SettingsPath)
+    $s = Read-KeyValueFile (Get-SettingsPath) -StripComments
     return (Get-Value $s 'branch' $script:DefaultBranch)
 }
 
@@ -753,7 +762,16 @@ function Install-Programs {
             Move-Item -LiteralPath $dest -Destination $old -Force
         }
         try {
-            Move-Item -LiteralPath $new -Destination $dest -Force
+            # An antivirus scanner can hold the new file for a moment.
+            for ($try = 1; ; $try++) {
+                try {
+                    Move-Item -LiteralPath $new -Destination $dest -Force
+                    break
+                } catch {
+                    if ($try -ge 5) { throw }
+                    Start-Sleep -Seconds 1
+                }
+            }
         } catch {
             if ($old -and (-not (Test-Path -LiteralPath $dest))) {
                 Move-Item -LiteralPath $old -Destination $dest -Force -ErrorAction SilentlyContinue
@@ -878,6 +896,16 @@ function Get-HomeArgument {
     return (' -InstallDir "' + $script:SheafHome + '"')
 }
 
+function Get-AssociationState {
+    # The registry values of the .sheaf association, as one string to compare before and after.
+    $parts = @()
+    foreach ($k in @('HKCU:\Software\Classes\.sheaf', 'HKCU:\Software\Classes\Sheaf.Project\DefaultIcon', 'HKCU:\Software\Classes\Sheaf.Project\shell\open\command')) {
+        $item = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+        if ($item) { $parts += [string]$item.GetValue('') } else { $parts += '<none>' }
+    }
+    return ($parts -join '|')
+}
+
 function Install-Integration {
     param([string]$Commit)
     $h = $script:SheafHome
@@ -903,7 +931,9 @@ function Install-Integration {
     # PATH
     if (-not $NoPath) { Add-UserPath (Get-BinDir) }
 
-    # .sheaf file association (per user)
+    # .sheaf file association (per user). Explorer is told only when something changed, so a background
+    # update does not compile the native helper or refresh icons for nothing.
+    $assocBefore = Get-AssociationState
     $progId = 'HKCU:\Software\Classes\Sheaf.Project'
     New-RegKey $progId
     Set-Item -LiteralPath $progId -Value 'Sheaf project'
@@ -917,7 +947,7 @@ function Install-Integration {
     Set-RegValue ($ext + '\OpenWithProgids') 'Sheaf.Project' '' 'String'
     $cur = [string](Get-Item -LiteralPath $ext).GetValue('')
     if ($cur -eq '' -or $cur -eq 'Sheaf.Project') { Set-Item -LiteralPath $ext -Value 'Sheaf.Project' }
-    Send-AssociationChange
+    if ((Get-AssociationState) -ne $assocBefore) { Send-AssociationChange }
 
     # Entry in Settings > Apps
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sheaf'
@@ -1081,7 +1111,7 @@ function Invoke-StatusReport {
             Write-Host (('Installed {0,-8}' -f ($k + ':')) + (Get-Value $inst $k ''))
         }
     }
-    $set = Read-KeyValueFile (Get-SettingsPath)
+    $set = Read-KeyValueFile (Get-SettingsPath) -StripComments
     Write-Host ('Settings:        auto_update=' + (Get-Value $set 'auto_update' 'on') + ', check_hours=' + (Get-Value $set 'check_hours' '1') + ', branch=' + (Get-Value $set 'branch' $script:DefaultBranch))
     $lc = Get-StatePath 'last-check'
     if (Test-Path -LiteralPath $lc) {
@@ -1111,7 +1141,8 @@ function Invoke-StatusReport {
 function Get-SheafProcesses {
     $list = @()
     $prefix = $script:SheafHome + '\'
-    foreach ($p in @(Get-Process -Name 'sheaf-app', 'sheaf-launcher' -ErrorAction SilentlyContinue)) {
+    # sheaf-mcp can be running for an AI assistant long after Sheaf was closed; it holds its .exe too.
+    foreach ($p in @(Get-Process -Name 'sheaf-app', 'sheaf-launcher', 'sheaf', 'sheaf-mcp' -ErrorAction SilentlyContinue)) {
         $path = $null
         try { $path = $p.Path } catch { }
         if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $list += $p }
@@ -1130,13 +1161,15 @@ function Invoke-UninstallAll {
     if (-not $looksLikeSheaf) { throw ('Nothing to uninstall: ' + $h + ' does not look like a Sheaf installation.') }
 
     Write-Step 'Uninstalling Sheaf'
+    # A background update writes into the folder; let it finish first.
+    if (-not (Enter-Lock)) { throw 'An update of Sheaf is running. Try again when it has finished.' }
     $procs = @(Get-SheafProcesses)
     if ($procs.Count -gt 0) {
         if ($Background -or $Yes) {
             Write-Info 'Closing Sheaf.'
         } else {
-            Write-Info 'Sheaf is running and must be closed first.'
-            if (-not (Confirm-Yes 'Close Sheaf now?')) { throw 'Cancelled: close Sheaf and run the uninstaller again.' }
+            Write-Info 'Sheaf (or the sheaf-mcp server of an AI assistant) is running and must be closed first.'
+            if (-not (Confirm-Yes 'Close it now?')) { throw 'Cancelled: close Sheaf and run the uninstaller again.' }
         }
         foreach ($p in $procs) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
         Start-Sleep -Seconds 2
@@ -1181,6 +1214,10 @@ function Invoke-UninstallAll {
     $removed = $false
     for ($i = 1; $i -le 5; $i++) {
         Remove-Item -LiteralPath $h -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $h)) { $removed = $true; break }
+        # Windows PowerShell 5.1 cannot delete paths longer than 260 characters, which a build folder
+        # can have; rd can, with the \\?\ prefix.
+        [void](Invoke-ToolCapture 'cmd.exe' @('/d', '/c', 'rd', '/s', '/q', ('\\?\' + $h)))
         if (-not (Test-Path -LiteralPath $h)) { $removed = $true; break }
         Start-Sleep -Seconds 2
     }

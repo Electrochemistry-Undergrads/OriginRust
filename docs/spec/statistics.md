@@ -377,7 +377,7 @@ tables, 386 pairs.
   step-down rule: significant only if this pair and every pair before it in the list have `p < level`. (The four
   searched inputs have a second p-value below its level after a first that is not; Origin says "not significant"
   for both.)
-- No confidence limits (Sheaf shows the level column in their place); the degrees-of-freedom column is empty (0).
+- No confidence limits; the level column (Alpha) is shown for every method, before Sig (section 15.1); the degrees-of-freedom column is empty (0).
 - Constant data (error mean square 0): the statistic and p-value are blank and every pair is "significant"; Sheaf
   says p = 1 and not significant, as for the other methods.
 - Agreement: mean differences and standard errors to 1e-12 relative; the statistic to 1e-12; p-values to 9.1e-6
@@ -387,7 +387,7 @@ tables, 386 pairs.
   analyze anova --comparison holm-bonferroni | holm-sidak`) and refuses it in the two-way ANOVA.
 - **Dunnett** (method 6): the same call returns the differences and standard errors but no statistic, p-value or
   limits for any input, in the one-way and the two-way library functions, and the library has no way to name the
-  control group. The installed Origin gave nothing to copy; Sheaf's Dunnett is the textbook test checked against scipy (section 15).
+  control group. The library gave nothing to copy; Origin's own Dunnett (repeated-measures ANOVA only) was measured through the dialog, section 15.
 
 ## 12 Power and sample size
 
@@ -560,26 +560,78 @@ on columns we wrote (`tools/origin-ref/stats5/g1.py`, parsed by `parse1.py`; `ma
   Statistics > Descriptive Statistics > Discrete Frequency...; `sheaf analyze discfreq FILE --y COLS [--relative]
   [--cumulative] [--percent] [--no-count] [--case-sensitive] [--sort cdesc|casc|vasc|vdesc]`.
 
-## 15 Dunnett comparisons and cross tabulation (scipy-checked, not Origin)
+## 15 Dunnett comparisons and cross tabulation (measured against Origin 2016)
 
-Sources: textbook definitions and scipy 1.18.1 (`stats.dunnett`, `chi2_contingency`, `fisher_exact`). Nothing in
-this section was measured against Origin. The fixtures are named `scipy_stats_compare` and say scipy everywhere; the
-generator is `tools/scipy_stats_compare.py`, which prints `crates/calc/tests/fixtures/scipy_stats_compare.rs`; the
-tests are `crates/calc/tests/scipy_stats_compare.rs`. Every Origin detail below that is a guess is listed under "Not
-measured". (Holm comparisons, 2D frequency counts and discrete frequency are measured against Origin: sections 11,
-13 and 14.)
+Sources: Origin 2016 measurements for Dunnett and the layout of the one-way means-comparison tables (15.1; runs in
+`re-workspace/scratch/stats-origin/m2/dunnett/`, test `crates/calc/tests/origin_dunnett.rs`) and for the cross
+tabulation (15.2: numbers and data semantics; runs in `re-workspace/scratch/stats-origin/m2/crosstab/`, test
+`crates/calc/tests/origin_crosstab.rs`); textbook definitions with scipy 1.18.1 (`stats.dunnett`, `chi2_contingency`,
+`fisher_exact`) for the rest, kept as a second check. The scipy fixtures are named `scipy_stats_compare` and say scipy
+everywhere; the generator is `tools/scipy_stats_compare.py`, which prints
+`crates/calc/tests/fixtures/scipy_stats_compare.rs`; the tests are `crates/calc/tests/scipy_stats_compare.rs`. Every
+Origin detail below that is a guess is listed under "Not measured". (Holm comparisons, 2D frequency counts and
+discrete frequency are measured against Origin: sections 11, 13 and 14.)
 
 ### 15.1 Dunnett in One-Way ANOVA
 
 Dunnett is an option of "Means comparison" next to Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe and the two Holm
 methods of section 11 (menu: Statistics > ANOVA > One-Way ANOVA; `sheaf analyze anova --comparison dunnett
-[--control N]`). It is refused in the two-way ANOVA because it needs one control group. Origin's library has a
-method number for Dunnett (6) but the call gave only differences and standard errors, no statistic, p-value or interval (section 11), so what follows is the textbook
-definition checked against scipy.
+[--control N]`). It is refused in the two-way ANOVA because it needs one control group.
+
+**Sheaf extension.** Origin 2016's independent One-Way ANOVA dialog has no Dunnett (measured, run d3: Means Comparison
+tab = Tukey, Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe', Holm-Bonferroni, Holm-Sidak; the word Dunnett appears nowhere).
+Dunnett exists only in Origin's One-Way Repeated Measures ANOVA (run r1: Tukey ... Scheffe', Dunnett, Holm-Bonferroni,
+Holm-Sidak, with a "Control Level" combo). So Dunnett in the independent one-way ANOVA is a Sheaf extension, and its control
+choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Sheaf builds no
+repeated-measures ANOVA. The library call of section 11 gave no Dunnett statistic, so it is no help either.
+
+Measured in the repeated-measures Dunnett (8 subjects x 3 levels A, B, C; error MS 0.17136904761904606 on 14 df; runs
+r6, r9, r10 in `m2/dunnett`) and followed by Sheaf:
+
+- The control defaults to the first level; the "Control Level" combo lists the levels in data order (run r8). Sheaf: the
+  first chosen column, or `--control` / "Control group".
+- Rows are the levels in data order with the control skipped, labelled "level control" (a space between the names:
+  "A B", "C B" for control B), and `MeanDiff = mean(level) - mean(control)` (positive when the level is larger).
+- `SEM = sqrt(2 MSE / n)` (0.20698372376774343), statistic `|t| = |MeanDiff| / SEM` (the absolute value, positive also for
+  negative differences; control A: 13.104895160953332 and 2.8987786531141144; control B: 13.1049 and 10.2061; control C:
+  2.8988 and 10.2061), titled "|t|value" there.
+- P-values are the two-sided multivariate-t (Dunnett) p with common correlation 0.5: control A 5.850308792965109e-09 and
+  0.021491818079307112, control B/C for B vs C 1.412933109401493e-07 (identical for control B and C: balanced design).
+  Limits are simultaneous: `MeanDiff -/+ 2.45696220298678 SEM` (control A: 2.2039488140692 to 3.221051185930804 and
+  0.09144881406920113 to 1.1085511859308053). The Alpha column is the nominal 0.05; Sig is 1 where significant.
+- Sheaf agrees with all of these: statistic, difference and SEM to 1e-12 relative, p-values to 1.3e-6 relative, limits to
+  3.1e-8 absolute (`origin_dunnett.rs`, three controls; the tolerances in that file are the gaps found, rounded up).
+  The old scipy tests still pass unchanged, so the textbook definition below equals Origin's on these numbers.
+
+**Layout of the one-way means-comparison table** (measured, independent One-Way ANOVA run o1, repeated measures run r4;
+Sheaf follows it for every method as far as it was measured): columns MeanDiff, SEM, statistic, Prob, Alpha, Sig, then LCL
+and UCL (the Holm tables have no limits). The statistic is titled "q Value" for Tukey
+(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (measured with Holm-Bonferroni only, run o4; Holm-Sidak's title was never observed and Sheaf gives it the same; signed `t`, sorted by p; the other methods show the size);
+rows are labelled "later earlier" ("B A", "C A", "C B": later level minus earlier level; Holm sorted: "B A", "C B", "C A");
+Alpha is the nominal level for Tukey (0.05) and `alpha / (m - rank + 1)` for Holm (0.016666666666666666, 0.025, 0.05); Sig is
+1/0. Numbers (data of the run: A, B, C above, error MS 0.6929761904761907 on 21 df): Tukey MeanDiff 2.7125000000000004,
+0.6000000000000014, -2.112499999999999; SEM 0.4162259574066083; q 9.216278369178225, 2.0386237867306716, 7.177654582447554;
+Prob 5.369597519733205e-06, 0.3385770722314926, 0.00014296086610077197; limits 1.6634 to 3.7616, -0.4491 to 1.6491,
+-3.1616 to -1.0634. Sheaf: row labels, titles, column order, Alpha and Sig follow this (`anova_comparison_tables_follow_origins_layout`
+in `statistics.rs`); the pair standard error column is titled "SE", not "SEM", because the group table on the same sheet
+already has a "SEM" column. Sheaf's Tukey p-value and limits differ slightly from Origin's (p 5.3999e-6 against
+5.3696e-6, limits 8.6e-6). Sheaf agrees with scipy's studentized range here (scipy sf(9.216278369178225; 3, 21) =
+5.399866909283624e-6; row 3 1.43006e-4 against Origin 1.42961e-4; scipy's critical value 3.5646248 gives the upper limit
+1.663373185 against Origin 1.663381823), so the gap is Origin's far tail, not a Sheaf defect: Sheaf is kept. Mid range the
+two agree (row 2: scipy 0.338577150830649, Origin 0.3385770722314926, relative gap 2.3e-7); `origin_dunnett.rs` uses
+per-row tolerances 1e-2, 1e-6, 1e-3.
+Only Tukey and Holm-Bonferroni were measured. For Bonferroni, Dunn-Sidak, Fisher LSD and Scheffe the column order, the Alpha
+column (nominal alpha here; whether Origin shows alpha or the per-pair level alpha/m for Bonferroni and Sidak is unknown), Sig,
+the limits and the "later earlier" labels are extrapolated, and the statistic titles keep Sheaf's "Statistic (|t|)" /
+"Statistic (F)". Origin's sub-table titles are "Tukey Test" and "Bonholm Test" (repeated measures "Dunnett Test"); Sheaf
+keeps its label-column titles "Tukey comparison" etc. A one-way ANOVA saved with the old column layout and recalculated
+loses its old result columns (the column count changed from 8 to 9, so `analyze_into` replaces them rather than updating in
+place); no migration is built. The repeated-measures tables differ from the independent ones (Index and DF columns,
+"|t|value", "Prob>|t|", "Sig Flag", "95.00% LCL", Tukey rows earlier minus later) and are not built.
 
 - **Dunnett** (`MeansComparison::Dunnett`, `calc::dunnett`, `compare_to_control`): each group other than the control is compared with the
   control group (the first chosen column, or the one named by `--control` / "Control group"). Rows are listed in the
-  order of the groups, labelled "group - control"; `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
+  order of the groups, labelled "level control" (a space, as measured); `diff = mean(group) - mean(control)`, `SE = sqrt(MSE (1/n_g +
   1/n_c))`, `t = diff / SE` (shown as `|t|`). The p-value is two-sided and adjusted for the whole family:
   `P(max_j |T_j| >= |t|)` for the multivariate t with `df` error degrees of freedom whose correlations are
   `corr(T_i, T_j) = l_i l_j`, `l_j = sqrt(n_j / (n_j + n_c))` (this holds for unequal group sizes too). The simultaneous
@@ -600,97 +652,209 @@ definition checked against scipy.
   that to 1e-9 absolute. That second reference checks our implementation of the formula; the formula itself is
   validated by the agreement with scipy's independent Monte Carlo. Dunnett statistics agree with scipy to 1e-9.
 
-### 15.2 Cross tabulation
+### 15.2 Cross tabulation (measured against Origin 2016)
 
 Statistics > Descriptive Statistics > Cross Tabulation; `sheaf analyze crosstab --y ROW_COLUMN,COLUMN_COLUMN`. Two
-columns of any type (text or numbers); each distinct value is a level. Rows where one of the two cells is empty are
-left out (and counted in a note). Levels are listed sorted: numbers from small to large when all are numbers,
-otherwise text by character order ignoring case (A before a).
+columns of any type (text or numbers); each distinct value is a level. Origin's X-Function is `crosstab` (options
+`chi`, `fisher`, `kappa`, `bowker`, `cmh`, `risk`, `ratio`, `mosaic`, `sig`, `freq`).
 
-The result sheet has three blocks next to each other: the table of counts with a "Total" row and column; one row per
-cell with Count, Expected (`row total * column total / N`), Row %, Column % and Total % (each can be switched off);
-and Statistic/Value pairs of the tests:
+**Measurements.** Two runs on Origin 2016, both through the X-Function with the report sheet (layer 2) read cell by
+cell. (a) The earlier screenshot run (cases c01..c33 of `re-workspace/scratch/stats-origin/understand.json`, text read
+from the report tree by eye, so its numbers have 5 or 6 digits). (b) The full-precision run
+`re-workspace/scratch/stats-origin/m2/crosstab/` (`facts.md`, `fixtures.json`, raw `A.out.txt`, `B.out.txt`,
+`C.out.txt`): report cells read with `%.17g`. Case names below are those of the run. The text of a level label or
+warning is not a cell, so labels and warnings come from (a) only.
 
-| Test | Statistic | df | p |
-|---|---|---|---|
-| Pearson chi-square | `sum (O - E)^2 / E` | `(r - 1)(c - 1)` | upper tail of chi-square |
-| Likelihood ratio | `2 sum O ln(O / E)` (empty cells add 0) | same | same |
-| Yates (2 x 2 only) | Pearson with each count moved 0.5 (at most to E) towards E | 1 | same |
-| Fisher exact (2 x 2 only) | odds ratio `a d / (b c)` (infinite where `b c = 0`) | | two-sided, left (`P(X <= a)`), right (`P(X >= a)`) |
+**Levels.**
+- Blank (empty text or missing number) cells are NOT dropped: they form the level `--`, listed first (before letters
+  and numbers), counted in the table, the totals, N and the expected counts. Both cells blank in a row give a
+  `--` x `--` cell (C.out.txt: A=a,a,a,-,b,b,-,b; B=x,y,y,x,-,x,-,y gives rows `--`,a,b, columns `--`,x,y, counts
+  [[1,1,0],[0,1,2],[1,1,1]], N = 8; c09/c10 of (a): 3 x 3 table, chi-square 1.25 and 4.225).
+- Masked cells count like blank cells (c32 of (a): `--` row of 3 rows, N stays 15). Rows hidden by `wrowhide` are
+  dropped (B.out.txt `hide`: N = 11 of 15, rows 3..6 hidden). A real column filter condition was NOT run (no
+  LabTalk way found); Sheaf drops rows hidden by its sheet filter the same way, which is inferred.
+- The rows are the extent of the first (row) column; a shorter second column counts as blank below its end (N = 5
+  for a,a,b,b,c against x,-,x,-,-) and data below the end of the first column is ignored (B.out.txt `short`).
+- A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Sheaf ignores every row range
+  (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
+  column).
+- Text levels match ignoring case (c08: a,A,b,B gives two levels, count 6 and 4). The spelling shown for a merged
+  level is NOT measured (first occurrence and lower case coincided); Sheaf shows the first spelling met.
+- Order: numbers from small to large, and digit-like text too (B.out.txt `digit`: "10","2","1" order 1, 2, 10); a
+  column with any other text lists all levels in plain character order, and a number and the same text are one level
+  (B.out.txt `mixed`: 10, 2, 5, apple, zeta, "10" x6 + 10 x4 = 10 rows). Case in the character order is not measured:
+  Sheaf orders the case-merged keys.
+- Level limit: no refusal at 250 (a) and 260 levels (B.out.txt L260: Pearson 260, df 259, p 0.470835925). The limit
+  above 260 is not measured; Sheaf refuses more than 1000 levels per variable or 250000 cells.
+- One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
+  of `--` (c11, c12 of (a)). Sheaf does the same (adjusted residual NaN).
 
-Fisher's two-sided p-value adds the probabilities of all tables with the same margins that are no more likely than
-the observed one (relative tolerance 1e-9 on ties). A note warns when cells have an expected count below 5. A table
-with fewer than two levels in a variable is refused, and so is a variable with more than 200 distinct levels (a column
-of numbers or identifiers is not a category). Rows hidden by the sheet filter and masked cells are left out, as in the
-other tools; the cross tabulation has no X column, so the "X from ... to" row range is refused (the window does not
-offer it). Agreement with scipy `chi2_contingency` (`correction=False`,
-`lambda_="log-likelihood"`) and `fisher_exact`: 1e-9 relative on 9 tables, including zero cells.
+**The result sheet** keeps Sheaf's structure (counts block, one row per cell, Statistic/Value pairs) and takes
+Origin's names. Per cell: Count, Expected (`row total * column total / N`), Row %, Column %, Total % (the
+definitions measured in (a)), and always Residual `O - E`, Std. Residual `(O - E)/sqrt(E)` and Adj. Residual
+`(O - E)/sqrt(E (1 - r/N)(1 - c/N))` (c04 of (a): 1.60357 and 3.1053; undefined values are NaN where Origin shows `--`).
+Statistic rows, in Origin's order:
 
-### 15.3 Not measured against Origin
+| Name | Value | Measured |
+|---|---|---|
+| Pearson / Likelihood Ratio Chi-Square, DF, Prob>ChiSq | textbook | a_num2x2: 1.7267219387755102 (p 0.18883007800059204), 1.7669132286932254 (p 0.18376455281013848); 3 x 3 tables of kappa_3x3_a..c (26.409623015873017, 51.16440539517462, 10.667349439775911). Statistics agree to 1e-12 relative |
+| Linear Association | `(N-1) r^2`, `r` the Pearson correlation of the numeric level values over the rows, df 1; only when both variables are numeric columns without a `--` level | a_num2x2: 1.6116071428571399 (p 0.20426603430054502); c07 of (a): 0.92295. Origin shows the row for any numeric table, not only 2 x 2; for a text table it notes that the test needs numbers |
+| Continuity Correction | Yates, 2 x 2 only, 0 where `|ad - bc| < N/2` | yates_0..9 (0 for 8 near-balanced tables, p 1; 10,9,9,11 gives 0.024375, p 0.87593453232953655; 20,10,8,22 gives 8.1026785714285712, p 0.0044199871461488849); a_num2x2: 0.63257334183673475. Sheaf's "move each count by 0.5 towards E, never past it" gives the same numbers |
+| Fisher Left-sided / Right-sided / Two-sided Prob | `P(X <= a)`, `P(X >= a)`, two-sided as below; 2 x 2 only | fisher_0..50 (below) |
+| Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when `b` is empty (c03 of (a), table [[5,0],[1,4]]); an empty a, c or d was not measured and Sheaf treats it alike | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
+| Relative Risk P(c1\|r1)/P(c1\|r2), P(c1\|r2)/P(c1\|r1), P(c2\|r1)/P(c2\|r2), P(c2\|r2)/P(c2\|r1), each with LCL, UCL | ratio of the row proportions, limits `exp(ln RR +- z sqrt(1/x1 - 1/n1 + 1/x2 - 1/n2))`; a zero numerator gives 0 with limits 0 and 0, a zero denominator `--` (NaN) | orrr_0..2 (e.g. 1.9047619047619047 [0.6938480384143443, 5.22898057350362]); zero cases from c03 of (a) |
+| Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z one-sided, Prob>\|z\| twice that. Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
+| Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = pairs with `n_ij + n_ji > 0` (Sheaf's rule; every measured table had only non-empty pairs), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
 
-To check on the Windows machine with `tools/origin-ref` before these are called Origin behaviour:
+**Fisher's two-sided rule.** Origin's tails are not exact hypergeometric sums: against the exact values they carry a
+relative noise of 1e-12 to 2.5e-9 (table 3,1,1,3: left 0.98571428574962 against 0.98571428571428), so `left + right`
+differs from `1 + P(observed)` by up to 6e-10. The two-sided value is the sum of the probabilities not larger than the
+observed one. In 44 of the 51 measured tables a second table of the same margins has an equal exact probability (a tied
+mirror); Origin includes the mirror in 25 of them (6,4,4,6; 10,2,2,10; 4,1,1,4; 2,6,6,2 ...) and leaves it out in 19
+(3,1,1,3; 7,3,3,7; 20,10,8,22; 30,20,20,30 ...), decided by the noise of its own probabilities: no pmf formula or
+tolerance reproduced all 44 decisions (best 33 to 36 of 51; `fisher_fit.py`). Sheaf includes tied tables
+(relative tolerance 1e-9), so for the 44 tied tables it agrees with Origin in 25 and differs by the mirror's
+probability in 19; for the other 7 it agrees (symmetric tables give 1). This stays different: the Origin rule is not
+known. The tests accept either value for a tied table and fix the count of 25 agreements.
 
-- Dunnett: whether Origin's one-way ANOVA tool offers it at all (the library call gave no statistic, p-value or interval),
-  the order and labelling of its rows, how it chooses the control group, its p-values and limits (Origin may use a
-  different integration accuracy, as it does for the t quantile), and the statistic column it shows.
-- The layout of Origin's cross tabulation report (we write three blocks in one sheet), the order of the levels,
-  the percentage definitions, whether it shows the expected counts, Yates' correction, Fisher's two-sided rule, the
-  odds ratio (sample ratio here), and which rows it leaves out for missing cells.
-- Whether Origin's cross tabulation leaves out filtered rows and masked cells as we do, and whether it limits the
-  number of levels of a variable (we refuse more than 200).
-- Origin's X-Function name for the cross tabulation window (the title shows the tool name alone).
+**Warning about small expected counts.** Origin writes "K cell(s) with expected count(s) less than 5" with a K that is
+not the number of such cells and no rule was found (fixtures `warnK_*`: no warning for [[5,5],[5,5]], [[6,6],[6,6]],
+[[20,2],[20,2]] which has two cells of expected count 2; K = 6 for [[4,4],[4,4]], 9 for [[2,1],[1,2]], 8 for the 4 x 3
+table of K10; the margins' cells seem to count too). Not reproduced: Sheaf keeps its note that counts the cells whose
+expected count is below 5 and warns in some tables where Origin does not.
 
-## 16 Distribution fit, probability plot and Q-Q plot (scipy-checked, not Origin)
+The significance sentence compares the Pearson p with `alpha`, as Origin does (c13 of (a)); the text differs.
+Sheaf writes a note and a one-row summary table (N, levels, Pearson, likelihood ratio, Fisher), which Origin does not.
 
-**Source of the numbers: scipy, not Origin.** Nothing in this section was measured against Origin (this was
-built on a machine without it). The reference numbers are from scipy 1.18 (`scipy.stats.<dist>.fit`, `probplot`,
-`kstest`), written by `tools/stats-dist-ref.py` into
-`crates/calc/tests/fixtures/scipy_stats_dist.rs` and checked by `crates/calc/tests/scipy_stats_dist.rs`. Every
-rule below is the textbook one; where Origin may differ the item is listed under "Not measured".
+**Tests.** `crates/calc/tests/origin_crosstab.rs` (fixtures `crates/calc/tests/fixtures/origin_crosstab.rs`, from
+`fixtures.json`): 51 Fisher tables, 10 Yates tables, the three odds ratio/relative risk tables, the numeric 2 x 2 report
+and the four kappa/Bowker tables. Tolerances: 1e-12 relative for statistics, odds ratios, relative risks, kappa and
+Bowker; chi-square p-values 5e-6 relative (Origin's chi-square tail is noisy: Pearson p of a_num2x2 0.18883007800059
+where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of kappa_3x3_b (statistic 4, df 3) 0.26146445 against
+0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher tails and tie-free two-sided values 1e-8 absolute. The level semantics are tested in
+`crates/core/src/analysis/categorical.rs`. The older agreement with scipy `chi2_contingency` and `fisher_exact` (1e-9
+on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
+(infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
+
+### 15.3 Not measured against Origin, or not built
+
+Dunnett and the one-way means-comparison tables:
+
+- Independent one-way tables other than Tukey and Holm-Bonferroni (layout, Alpha content and statistic titles of
+  Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe; the Holm-Sidak title) and Origin's sub-table titles (section 15.1).
+- Dunnett (the rest of 15.1 that is not measured): unbalanced or missing cells in the repeated-measures Dunnett, an
+  alpha other than 0.05, four or more levels, large samples, and how Origin's repeated-measures Dunnett treats the sign
+  of a negative difference with control A (all measured negative differences came with control B or C and were shown
+  as absolute values, which Sheaf does). The independent-groups Dunnett cannot be measured: Origin has none.
+
+Cross tabulation:
+
+- The shown spelling of a merged level, the case order of text levels, a real column filter condition, the level limit
+  above 260, and the rule of the small-expected-count warning (above).
+- The exact tie rule of Fisher's two-sided p (above). The odds ratio with an empty a, c or d (only an empty b was
+  measured, `--`; Origin may give 0 for an empty a or d, as the relative risk does).
+- Kappa with a negative value (every measured Z was positive; Sheaf's two-sided p is twice the tail beyond |Z|), the
+  effect of `alpha` on the kappa limits (only the odds-ratio limits were seen to follow it), Bowker's df when an
+  off-diagonal pair is empty (Sheaf drops the pair), a row range passed in another notation than
+  `row:=col(1)[3:10]` (a range variable, the dialog; Sheaf ignores them all), and a text `--` against a blank cell
+  (they merge here).
+- The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
+  trailing blanks of an imported column was not measured separately.
+- Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
+- Not built: the frequency column (weights, rounded to integers, negative kept, NaN as 0; measured in c14..c16 of (a)),
+  the Cochran-Mantel-Haenszel table, the mosaic plot, Origin's report-tree layout (the three notes about unavailable
+  tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
+  Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
+
+## 16 Distribution fit (measured against Origin 2016), probability plot and Q-Q plot
+
+**Source of the numbers.** The Distribution Fit (16.1) was measured against Origin 2016 on this machine: the X-function
+`distfit` was run with `rt:=<new name:=..>` and the plots switched off, so that no dialog opens, on our own synthetic
+data. The raw outputs are local (`re-workspace/scratch/stats-origin/m2/distfit/*.out.txt`, with `facts.md` and
+`fixtures.json` beside them); the cases the tests use are in `crates/calc/tests/fixtures/origin_distfit.rs` (made by
+`tools/origin-distfit-fixtures.py`) and checked by `crates/calc/tests/origin_distfit.rs`. The report sheet of `distfit` holds
+text with 5 decimals (its numeric cells read back 0), so the Distribution Fit numbers are compared to that rounding (6e-6
+absolute plus 2e-7 relative). Where Origin's behaviour is only partly known Sheaf keeps its own and the item says so.
+The Probability Plot and the Q-Q Plot: 16.2a is measured against Origin 2016 (T308, T311) and checked by
+`origin_probplot.rs` and `origin_qqplot.rs`; 16.2 is the rest of the two tools, with the scipy-checked numerics
+(`tools/stats-dist-ref.py`, `crates/calc/tests/fixtures/scipy_stats_dist.rs`, `scipy_stats_dist.rs`: scipy 1.18
+`scipy.stats.<dist>.fit`, `probplot`, `kstest`), not measured against Origin.
 
 The numerics are in `crates/calc` (`distfit`), the tools in `crates/core/src/analysis/dist.rs`, the command line is
 `sheaf analyze distfit | probplot | qqplot`, and the app has Statistics > Descriptive Statistics > Distribution
 Fit, Probability Plot and Q-Q Plot (options in `dialogs/dist_options.rs`). Power and sample size is section 12
-(measured against Origin's library); this branch's own scipy-only power code was dropped in its favour.
+(measured against Origin's library).
 
 ### 16.1 Distribution fit
 
-Five families, each fitted to each chosen column by maximum likelihood (missing values are ignored; at least two
-numbers with some spread). Lognormal, exponential, gamma and Weibull have their threshold fixed at 0, as
-`scipy.stats.<dist>.fit(x, floc=0)` does, so they need positive numbers (the exponential accepts 0). A family that
-cannot take a column is left out for that column with a note; if none can, the run is refused.
+Five families, each fitted to each chosen column (missing values are ignored; at least two numbers with some
+spread). Origin fits only the two-parameter forms, the lognormal, exponential, gamma and Weibull with their threshold
+fixed at 0, so they need positive numbers (the exponential accepts 0).
 
-Data without spread are refused, not fitted: numbers that are all equal, or so close together that the estimate
-would not be a finite number (for the gamma, a shape above 1e10, a coefficient of variation below about 1e-5, is
-taken as no spread), give "no spread"; an estimate that is not finite or not above zero where it must be (numbers
-of the order of 1e300 or 1e-300) gives "cannot be fitted". The fit never panics and always terminates, and
-`cdf` of the fitted distribution returns NaN for parameters outside its domain.
+**Refusal (measured).** When one ticked family cannot take the data (a 0 or a negative number with the lognormal,
+gamma or Weibull, a negative number with the exponential) Origin refuses the whole run: in script mode it opens a
+dialog and `Execute` never returns (six cases, `r2b`..`r2g`); the text of the message was not captured. A 0 with the
+exponential alone is accepted, a negative number with the normal alone is accepted. Weibull together with the plain
+K-S test also opens a dialog in script mode (not reproduced: Sheaf has no plain K-S row for the Weibull). Sheaf refuses
+the whole run in the same cases, with a message that names the family and says to leave it out of the distributions to fit (the app, the
+`--family` option and the MCP tool all have such a choice); when no chosen family can take the data the message says what
+the data lack (at least two numbers with some spread). The earlier version skipped the family with a note. Data without spread are still refused ("no spread"), and so are fewer than two numbers;
+**Origin fits both** (constant data: normal `mu` = the value, `sigma` 0 with limits `--`, K-S D 0 p 0 "Reject Normal",
+A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Sheaf does not do (kept, not measured
+enough to copy: the other families' rows for constant data are only partly known). The exponential with a 0 has an
+infinite A2 in Sheaf; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
+unknown).
 
-| Family | Parameters | Estimate |
+**Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
+
+| Family | Parameters (Origin's names, in order) | Estimate | 95 % limits |
+|---|---|---|---|
+| Normal | `Location mu`, `Scale sigma` | mean; SD with **divisor n - 1** (data A: 1.05007; divisor n would be 1.00537) | `mu` +- z s / sqrt(n) with z the normal quantile (not t); `sigma` x exp(+-z / sqrt(2n - 3)) |
+| Lognormal | `Location mu`, `Scale sigma` (of ln x) | mean and SD (n - 1) of ln x | the same on ln x |
+| Exponential | `Mean theta` (one row) | mean | theta x exp(+-z / sqrt(n)) (not chi-square) |
+| Gamma | `Shape alpha`, `Scale theta` | maximum likelihood | Wald on the log scale: p x exp(+-z se(p) / p), `se` from the inverse information matrix |
+| Weibull | `Scale alpha`, then `Shape beta` (**scale first**) | maximum likelihood | the same, with the **observed** information matrix of (scale, shape) (the expected one does not fit) |
+
+z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits). The gamma information matrix is
+`n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). For `n = 2`
+`2n - 3 = 1` and the limits still exist (case `n2`); below that Sheaf gives no limit (NaN). All 29 parameter rows of
+the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
+
+**Goodness of fit (measured).** Per family Origin lists up to three tests; Sheaf lists the same rows with the decision
+column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reject <Family>`):
+
+| Row | Statistic | p-value |
 |---|---|---|
-| Normal | mean, SD | sample mean; SD with divisor n (computed scaled by the largest deviation, so that squares neither underflow nor overflow) |
-| Lognormal | mu, sigma of the logarithm | mean and SD (divisor n) of ln x |
-| Exponential | scale (the mean) | sample mean |
-| Gamma | shape k, scale | k solves `ln k - digamma(k) = ln(mean) - mean(ln x)` (Newton), scale = mean / k |
-| Weibull | shape c, scale | c solves the likelihood equation (bisection on ln c), scale from c |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p of the Kolmogorov distribution, not a Lilliefors p. Sheaf's value is the exact one (matrix method; asymptotic series for large n and tiny p, section 16.3). It agrees with Origin to 1e-3 where p < 0.25 (all tail cases) and differs by up to 0.016 (n = 30) and 0.11 (n = 200, lognormal D = 0.04301: Origin 0.94731, exact 0.8374) in the body; the decision never differs in the measured cases. Origin's formula was not identified (candidates tried: exact, asymptotic, Stephens-corrected asymptotic). |
+| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Sheaf has the Dallal and Wilkinson Lilliefors approximation for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
+| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Sheaf does not have (`--`, no decision). |
 
-Reported per row: N, the parameters, log-likelihood `ln L`, `AIC = 2k - 2 ln L`, `BIC = k ln n - 2 ln L` (k = number
-of fitted parameters, the fixed threshold not counted), Kolmogorov-Smirnov D and p, Anderson-Darling A2 (and an
-approximate p for normal and lognormal). The notes name the family with the lowest AIC. KS p is for a distribution
-known in advance (as `scipy.stats.kstest`), so it is too large when the parameters were estimated from the same
-data; this is said in the note. A2 is `-n - (1/n) sum (2i-1) (ln F(x_i) + ln(1 - F(x_(n+1-i))))` against the fitted
-distribution; for an exponential fit to data that contain 0 it is infinite (F(0) = 0 under the fit), not a finite number
-from a floor. The A2 p-value uses the D'Agostino-Stephens formula for estimated mean and SD, applied to the
-normal and to the lognormal (on the logarithm). That formula is for A2 computed with the sample SD (divisor n - 1),
-as the Normality Test does, while the reported A2 uses the maximum likelihood SD (divisor n); the p-value is
-therefore taken from A2 recomputed with the n - 1 SD, so it equals the p-value the Normality Test gives for the
-same column (tested). No p is given for the other families. The KS p-value is exact (the matrix method) up to
-n = 1000 and, above that, the asymptotic series with Stephens' correction (measured against scipy's `kstwo.sf`: off by up to 0.0042
-at n = 1001, 0.0030 at n = 2000 and 0.0014 at n = 10000, worst near `sqrt(n) d` = 0.67); for a p-value below 1e-7
-the series is used from n = 140 on (accurate to 1e-9 there).
+Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Sheaf the same; the modified and
+A-D rows are computed for two numbers).
 
-Result sheet `DistFit1`: columns Data, Distribution, N, Parameter 1 (name), Value 1, Parameter 2 (name),
-Value 2 (empty for the exponential), Log-likelihood, AIC, BIC, KS D, KS Prob, Anderson-Darling A2 and Prob.
+**Not an Origin output, kept as labelled Sheaf extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
+columns with the comment "Sheaf extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
+2 ln L`, k the fitted parameters), evaluated at the maximum likelihood estimates (so for the normal and lognormal at the
+SD with divisor n, where the likelihood is largest, not at the n - 1 SD the report shows, which would favour the gamma and
+Weibull in near ties), and the note that names the family with the lowest AIC. Origin has no such
+output. The SD is computed scaled by the largest deviation so that squares neither underflow nor overflow; the fit
+never panics and always terminates, and `cdf` returns NaN for parameters outside its domain. For the gamma a shape
+above 1e10 (coefficient of variation below about 1e-5) is taken as no spread.
+
+**Representation in the code.** `calc::dist_estimate` is unchanged: the maximum likelihood estimates (SD with divisor n,
+Weibull as `[shape, scale]`), which `prob_plot_params` and `quantile` of the probability plot (16.2a) rely on.
+`calc::dist_fit` returns `DistFit::params` in that same order and for those families, but with Origin's SD (divisor n - 1
+for the normal and lognormal, the same value `prob_plot_params` uses); `DistFit::ml_params` keeps the other. Everything
+else of the fit (limits, K-S, K-S modified, A-D) is computed for `params` and is stored in the order of `params`.
+Origin's order is only a property of the report: `Family::report_order` (`[1, 0]` for the Weibull) gives the order in
+which the parameters are listed, and `Family::param_names` the names in the order of `params`.
+
+**Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Sheaf
+puts three tables side by side, each in its own columns of different length like Origin's report: the parameter table
+(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`), the goodness-of-fit table
+(`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Sheaf extras. Origin's report also
+has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
+quartiles, median, maximum), which Sheaf does not make (see 16.4).
 
 ### 16.2 Probability plot and Q-Q plot
 
@@ -766,26 +930,46 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
 - **Plot menu:** Plot > Statistics > Probability Plot and Q-Q Plot open the same windows as Statistics >
   Descriptive Statistics. The Alt letters are y and P, since Q, -, l, o and t are taken in that submenu.
 
-### 16.3 Checked against scipy, tolerances
+### 16.3 Checked against Origin and scipy, tolerances
 
-Normal, lognormal and exponential estimates, log-likelihood, AIC, BIC, KS D, A2, probability plot quantiles, slope,
-intercept and r: 1e-9 relative. Gamma shape: 1e-9 against `scipy.stats.gamma.fit`. Weibull: scipy's general
-optimizer stops 1e-5 to 2.5e-5 short of the maximum, so against its fit the parameters agree to 1e-4; against the
-same equation solved with `scipy.optimize.brentq` to machine precision they agree to 1e-9, and the quantities
-computed from the parameters are compared with scipy's for those parameters. KS p: 1e-7 (Marsaglia-Tsang-Wang
-against scipy's exact algorithm).
+Against Origin (`origin_distfit.rs`): estimates, limits, K-S statistics, K-S modified statistics and A2: 6e-6 absolute
+plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); A-D p of the normal and lognormal 2e-5
+absolute plus 1e-4 relative of the p (the rounding of the printed A2); K-S plain p, see 16.1 (1e-3 in the tail, 0.12
+in the body, decision exact); K-S modified p of the normal and lognormal: bounds and decision.
 
-### 16.4 Not measured (Origin), to check on the Windows machine with `tools/origin-ref`
+Against scipy (`scipy_stats_dist.rs`): the maximum likelihood estimates (`DistFit::ml_params`), log-likelihood, AIC and BIC
+of every family, and D and A2 of the exponential, gamma and Weibull, 1e-9 relative. The normal and lognormal D and A2
+of the fit are for Origin's n - 1 SD, so the test converts scipy's parameters to that definition and checks D at scipy's
+own parameters through `dist_cdf` (comments in the test say so, change by change). Normal, lognormal and exponential
+estimates, probability plot quantiles, slope, intercept and r: 1e-9 relative. Gamma shape: 1e-9 against
+`scipy.stats.gamma.fit`. Weibull: scipy's general optimizer stops 1e-5 to 2.5e-5 short of the maximum, so against its fit
+the parameters agree to 1e-4; against the same equation solved with `scipy.optimize.brentq` to machine precision they
+agree to 1e-9, and the quantities computed from the parameters are compared with scipy's for those parameters. KS p:
+1e-7 (Marsaglia-Tsang-Wang against scipy's exact algorithm); it is exact up to n = 1000 and, above that, the asymptotic
+series with Stephens' correction (measured against scipy's `kstwo.sf`: off by up to 0.0042 at n = 1001, 0.0030 at
+n = 2000 and 0.0014 at n = 10000, worst near `sqrt(n) d` = 0.67); for a p-value below 1e-7 the series is used from
+n = 140 on (accurate to 1e-9 there).
 
-- Whether Origin's Distribution Fit uses the same parameterizations and a free threshold (three-parameter
-  lognormal, gamma, Weibull), its list of families (it has many more), and whether it reports AIC, BIC, KS and
-  Anderson-Darling the same way (divisor of the normal SD, p-values with estimated parameters).
-- Origin's axis tick percentages (its probability and Q-Q plots' scores, estimates, reference lines and bands
-  are measured, 16.2a).
+### 16.4 Not measured or not built
+
+Still unmeasured against Origin (the Distribution Fit):
+
+- The text of the refusal messages (a dialog opens in script mode, no screenshot was taken), and the default tick marks
+  of the Distribution Fit window.
+- The exact K-S plain p-formula; the K-S modified and A-D p-value tables for the families without a formula (see 16.1);
+  the A-D p of the exponential, gamma and Weibull; the finite A2 of the exponential with a 0.
+- The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
+  significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
+  list; the dialog screenshots (titles, option labels, menu order).
+- The Weibull together with the plain K-S test (opens a dialog in script mode).
+- Fitting a threshold (Origin fits only these two-parameter forms), censored data.
 - The window titles, option labels and defaults of the three windows, the sheet and graph names (`DistFit1`,
   `ProbPlot1`, `QQPlot1`), and the menu order of the new entries.
-- Not built: fitting a threshold, censored data, other families, a probability plot of several families on one
-  graph.
+- A probability plot of several families on one graph. (The probability and Q-Q plots' scores, estimates, reference
+  lines and bands are measured, 16.2a; their axis tick percentages are not.)
+
+Measured but not built (kept as listed behaviour of Origin, no Sheaf option yet): constant data and one number in the
+fit (Origin fits them, 16.1).
 
 ## 17 Principal component analysis (measured against Origin 2016)
 
@@ -2083,6 +2267,21 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
+- **S bar** (T596; Minitab's option, Sheaf's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
+  the mean subgroup standard deviation over c4 (complete subgroups of the size, or the ID column's subgroups), as
+  `sum h_i s_i / c4(n_i) / sum h_i` with `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of each
+  unbiased `s_i / c4(n_i)` (equal sizes give S bar / c4), with `sum h_i / 2` degrees of freedom for the intervals;
+  subgroups of one value are left out. Checked against numpy (the T587 reference, its unbiasedness and degrees of
+  freedom by simulating 100 000 samples) to 1e-9.
+- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Sheaf's estimates, unmeasured): with "Last
+  column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
+  rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an
+  ID are left out, and the subgroup size is not used. Ranges: the within sigma is `sum f_i R_i / d2(n_i) / sum f_i`
+  with `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of each `R_i / d2`, so equal sizes give R bar /
+  d2), subgroups of one value left out and more than 10 refused, with `sum f_i / 2` degrees of freedom (as above);
+  pooled: the pooled deviation of the subgroups over c4 with `sum (n_i - 1)`. The note names the method. Checked
+  against numpy (`tools/capability-groups-ref.py`, `crates/calc/tests/capability_groups_reference.rs`: 50 values in 13
+  subgroups of 1 to 6, both methods) to 1e-9, and equal sizes reproduce the subgroup size exactly.
 - **One-sided lower bounds** (T525): "Lower bounds only" beside the confidence level and `--one-sided` (a level above
   50 %) give, at the level `1 - a`, each index's one-sided lower confidence bound in its "lower" column, the chi-square
   ones `index sqrt(chi2(a, nu) / nu)` and the Bissell ones `index - z(1 - a) sqrt(1 / 9n + index^2 / 2 nu)` (the lower
@@ -2820,4 +3019,4 @@ Not verified or not done:
 - Several of the new Origin numbers were produced with a normal tail that returned 0 at 8.5 standard
   deviations; those are compared with an absolute tolerance.
 - The app window was checked with automated click tests, not looked at by the owner.
-- Section 15 (Dunnett, cross tabulation) is checked against scipy, not Origin.
+- Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is a Sheaf extension); the cross tabulation is checked against scipy, not Origin.

@@ -4856,6 +4856,20 @@ impl SheafApp {
                     state.clear_selection();
                 }
             }
+            SheetOp::Mirror => {
+                let source = b.sheets[active].name.clone();
+                match self.doc.edit("Mirror sheet", |p| p.mirror_sheet(book, active)) {
+                    Ok(at) => {
+                        if let Some(state) = self.books.get_mut(&book) {
+                            state.clear_selection();
+                        }
+                        let name =
+                            self.doc.project().workbook(book).and_then(|b| b.sheets.get(at)).map(|s| s.name.clone());
+                        self.say(format!("{} follows {source}", name.unwrap_or_default()));
+                    }
+                    Err(e) => self.warn(e),
+                }
+            }
             SheetOp::DuplicateWithoutData => {
                 match self.doc.edit("Duplicate sheet without data", |p| p.duplicate_sheet_without_data(book, active)) {
                     Ok(_) => {

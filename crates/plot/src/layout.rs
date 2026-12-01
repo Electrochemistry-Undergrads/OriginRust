@@ -26,8 +26,8 @@ use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, PlotError, Rect};
 use sheaf_core::Color;
 use sheaf_core::graph::{
-    Axis, AxisSide, Font, Graph, Layer, LayerDrawingOrder, Legend, LegendPosition, LegendScope, LineStyle, Page, Plot,
-    PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection,
+    Axis, AxisSide, Font, Graph, Layer, LayerDrawingOrder, Legend, LegendPosition, LegendScope, LegendTranslation,
+    LineStyle, Page, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection,
 };
 use sheaf_core::{Project, WindowId};
 use std::borrow::Cow;
@@ -119,6 +119,7 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
                 &mut last.overlay,
                 project,
                 &layer.legend,
+                &g.page.style.legend_translation,
                 geoms[i].frame,
                 &entries,
                 &ids,
@@ -1295,6 +1296,7 @@ fn draw_legend_and_labels(
                 out,
                 project,
                 &layer.legend,
+                &g.page.style.legend_translation,
                 f,
                 &entries,
                 &ids,
@@ -1336,7 +1338,18 @@ fn draw_legend_and_labels(
             };
             let entries: Vec<&PlotData> = pds.iter().collect();
             let ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
-            draw_legend(out, project, &lg, f, &entries, &ids, &edge_ticks(g, index), m, (index, &layer.plots));
+            draw_legend(
+                out,
+                project,
+                &lg,
+                &LegendTranslation::default(),
+                f,
+                &entries,
+                &ids,
+                &edge_ticks(g, index),
+                m,
+                (index, &layer.plots),
+            );
             rec(objects, out, start, ObjectKind::Label(k), &[]);
             continue;
         }
@@ -2287,6 +2300,7 @@ fn draw_legend(
     out: &mut Vec<Item>,
     project: &Project,
     lg: &Legend,
+    translation: &LegendTranslation,
     f: Rect,
     entries: &[&PlotData],
     ids: &[String],
@@ -2304,7 +2318,7 @@ fn draw_legend(
         crate::legend_anchor::place(out, m, f, (x, y), |out, position| {
             let mut legend = lg.clone();
             legend.position = position;
-            draw_legend(out, project, &legend, f, entries, ids, ticks, m, owner);
+            draw_legend(out, project, &legend, translation, f, entries, ids, ticks, m, owner);
         });
         return;
     }
@@ -2357,7 +2371,12 @@ fn draw_legend(
                 legend::Part::Text(t) => pending.push_str(t),
                 legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
-                        pending.push_str(&legend_name(project, entries[k].plot, option));
+                        pending.push_str(&crate::legend_translation::name(
+                            project,
+                            entries[k].plot,
+                            option,
+                            translation,
+                        ));
                     }
                 }
                 legend::Part::Wrap(text) => {

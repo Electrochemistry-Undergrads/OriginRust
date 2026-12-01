@@ -161,11 +161,17 @@ impl<'a> Formats<'a> {
                 }
                 condformat::Rule::Heatmap(heat) => {
                     let (from, middle, to) = match heat.mixing {
-                        condformat::heatmap::Mixing::Limited { from, to } => (from, None, to),
-                        condformat::heatmap::Mixing::ThreeColor { from, middle, to, .. } => (from, Some(middle), to),
+                        condformat::heatmap::Mixing::Limited { from, to } => (Some(from), None, Some(to)),
+                        condformat::heatmap::Mixing::ThreeColor { from, middle, to, .. } => {
+                            (Some(from), Some(middle), Some(to))
+                        }
+                        condformat::heatmap::Mixing::Palette(ref palette) => {
+                            alpha |= palette.colors.iter().any(|c| c.a != 0 && c.a != 255);
+                            (None, None, None)
+                        }
                     };
                     let c = |fill: Option<Color>, font: Option<Color>| condformat::Colours { fill, font };
-                    vec![c(Some(from), Some(to)), c(middle, heat.below), c(heat.above, None)]
+                    vec![c(from, to), c(middle, heat.below), c(heat.above, None)]
                 }
             };
             alpha |= colours.iter().flat_map(|c| [c.fill, c.font]).flatten().any(|c| c.a != 0 && c.a != 255);

@@ -23,6 +23,7 @@ pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
 pub mod report;
+pub mod rout;
 pub mod simsurface;
 pub mod simulate;
 pub mod subset;

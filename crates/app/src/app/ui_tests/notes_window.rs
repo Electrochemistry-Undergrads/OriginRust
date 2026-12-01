@@ -46,7 +46,13 @@ fn add_notes_as_sheet_makes_a_text_sheet_edited_in_place_of_the_grid() {
     let b = project(&h).workbook(book).unwrap();
     assert_eq!(b.sheets.len(), 2);
     assert_eq!((b.active_sheet, b.sheets[1].name.as_str()), (1, "Notes"));
-    assert!(b.sheets[1].is_notes());
+    assert_eq!(b.sheets[1].notes_text.as_deref(), Some(""));
+    assert!(
+        h.output()
+            .shapes
+            .iter()
+            .any(|clipped| matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.text() == "Type a note"))
+    );
     assert_eq!(h.state().doc.undo_label(), Some("Add Notes as Sheet"));
     h.query_all_by_role(egui::accesskit::Role::MultilineTextInput).last().expect("the text box").focus();
     settle(&mut h);

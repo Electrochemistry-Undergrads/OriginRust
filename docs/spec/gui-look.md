@@ -503,6 +503,16 @@ Sheaf's choices, all **unmeasured**:
   the sampled colors. The rule stores the selected list name and RGB values, which reopen in Edit
   Rule. OriginLab documents the palette controls. The interpolation and selection of built-in lists
   follow Sheaf's existing palette behavior. [Conditional Heatmap documentation](https://docs.originlab.com/origin-help/conditional-format/#Colors)
+- **Palette files (2026-12-01).** Select Palette > Load JASC Palette imports a `.pal` text file.
+  [Origin Color Manager](https://docs.originlab.com/origin-help/color-manager/) lists JASC among its
+  import formats. The [public format description](https://developer.gimp.org/core/standards/)
+  specifies the JASC-PAL header, version 0100, a color count and RGB integer triplets. Sheaf accepts
+  1 to 256 colors, LF or CRLF, optional UTF-8 BOM and surrounding field whitespace, up to 64 KiB.
+  Invalid headers, counts, RGB values, missing or extra colors report an error and keep the draft's
+  prior palette. Cancelling the chooser changes nothing. The rule embeds the file's name and RGB
+  values, so deleting or changing the source file does not change the worksheet or Edit Rule.
+  The direct import route and its bounds are Sheaf policy, with no new native measurement.
+  Other palette-file formats and complementary mixing remain open.
 - **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
   whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
   leaves the fill.

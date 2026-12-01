@@ -1,8 +1,9 @@
 # T120: Worksheet > Conditional Formatting > Conditional Heatmap...
 
 **Status:** Conditional Heatmap shipped on 2026-11-17 from Origin's documentation. Load Palette
-uses Sheaf's built-in increment lists as of 2026-11-30. The Manager can edit an existing rule.
-Introducing Other Colors in Mixing and external palette files remain open.
+uses Sheaf's built-in increment lists as of 2026-11-30; JASC-PAL file import was added on 2026-12-01.
+The Manager can edit an existing rule. Introducing Other Colors in Mixing and other palette-file
+formats remain open. JASC file handling follows public format documentation, not a native fixture.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover).
 **Spec:** `docs/spec/gui-look.md` "Conditional formatting" (a new subsection).
 

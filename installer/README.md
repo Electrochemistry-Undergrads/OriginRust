@@ -68,7 +68,7 @@ what is missing.
 | | Windows | macOS | Linux |
 |---|---|---|---|
 | Start Sheaf | Start menu or desktop: **Sheaf** | Applications: **Sheaf** | Menu: **Sheaf** |
-| Update now | Start menu: **Update Sheaf** | `"$HOME/Library/Application Support/Sheaf/Installation/install.sh" --update` | `~/.local/share/sheaf/installation/install.sh --update` |
+| Update now | Help > **Check for Updates...** in Sheaf, or Start menu: **Update Sheaf** | `"$HOME/Library/Application Support/Sheaf/Installation/install.sh" --update` | `~/.local/share/sheaf/installation/install.sh --update` |
 | Uninstall | Settings > Apps > **Sheaf** | `... install.sh --uninstall` | `... install.sh --uninstall` |
 | Command line | `sheaf`, `sheaf-mcp` (on `PATH`) | `~/.local/bin/sheaf`, `~/.local/bin/sheaf-mcp` | the same |
 
@@ -78,7 +78,9 @@ Running the installer again repairs the installation and updates it.
 in the background at low priority. If the branch has new commits, it rebuilds and replaces the installed
 programs, which is safe while Sheaf is open, and shows a notification. Restart Sheaf to use the new
 version. A commit that does not build is skipped until a newer commit arrives, and Sheaf keeps the
-version it had. What happened is in `logs/update.log` in the install folder; `install.sh --status`
+version it had. **Help > Check for Updates...** in the app does the same check at once and tells you
+what happened (up to date, updated, did not build, or could not run); it runs `sheaf-launcher --update-now`
+(exit codes 0, 10, 11, 12, 13, 14, see `crates/launcher`). What happened is in `logs/update.log` in the install folder; `install.sh --status`
 or `install.ps1 -Status` shows a summary.
 
 **Settings.** `settings.conf` in the install folder:

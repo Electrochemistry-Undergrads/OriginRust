@@ -1215,6 +1215,8 @@ pub enum Action {
     },
     /// File > Open Sample Projects (T133): the list of samples.
     SampleProjects,
+    /// Help > Check for Updates...: ask the installer to update now.
+    CheckForUpdates,
     /// Open a sample project by name (it replaces the project, after asking about unsaved changes).
     OpenSample(String),
     /// Remove from Favorites (T130).

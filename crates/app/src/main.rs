@@ -59,6 +59,7 @@ mod switcher;
 mod text_format;
 mod theme;
 mod toolbar;
+mod update_check;
 mod view_modes;
 mod winclip;
 mod winprint;

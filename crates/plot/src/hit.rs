@@ -240,15 +240,32 @@ fn list(layer: &LayerScene, which: ItemList) -> &[Item] {
     }
 }
 
+fn data_rank(layer: &LayerScene) -> usize {
+    if layer.data_on_top { 2 } else { 4 }
+}
+
 /// The object of `scene` under page point `p` (points, y down). `tol` is how far from a line, in
 /// points, a click still counts as on it (about 3 screen pixels is a good choice).
 pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
     // Objects of a layer are recorded in paint order, so within the rank of labels and drawn
     // objects the last recorded is on top and is tried first: a click picks what the eye sees.
-    let all = |topmost_first: bool| {
+    let all = |wanted: usize| {
         scene.layers.iter().rev().flat_map(move |l| {
-            let objects: Box<dyn Iterator<Item = &SceneObject> + '_> =
-                if topmost_first { Box::new(l.objects.iter().rev()) } else { Box::new(l.objects.iter()) };
+            let objects: Box<dyn Iterator<Item = &SceneObject> + '_> = if wanted == 0 {
+                Box::new(l.objects.iter().rev())
+            } else if wanted == data_rank(l) {
+                // Curves paint after their layer's data. Keep the original data order and
+                // the priority of higher layers while trying the last painted curve first.
+                Box::new(
+                    l.objects
+                        .iter()
+                        .rev()
+                        .filter(|o| matches!(o.kind, ObjectKind::TrendlineCurve { .. }))
+                        .chain(l.objects.iter().filter(|o| !matches!(o.kind, ObjectKind::TrendlineCurve { .. }))),
+                )
+            } else {
+                Box::new(l.objects.iter())
+            };
             objects.map(move |o| (l, o))
         })
     };
@@ -257,6 +274,7 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
         // A straight line runs across the whole frame: axes and plots under it are tried first.
         ObjectKind::StraightLine(_) => 5,
         ObjectKind::Legend | ObjectKind::Scale(_) => 1,
+        ObjectKind::TrendlineCurve { .. } | ObjectKind::Plot(_) => data_rank(layer),
         ObjectKind::XTitle | ObjectKind::YTitle => {
             if layer.data_on_top {
                 3
@@ -271,16 +289,9 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
                 3
             }
         }
-        ObjectKind::Plot(_) => {
-            if layer.data_on_top {
-                2
-            } else {
-                4
-            }
-        }
     };
     for wanted in 0..=5 {
-        for (layer, o) in all(wanted == 0) {
+        for (layer, o) in all(wanted) {
             let under_data =
                 o.kind == ObjectKind::Legend && o.list == ItemList::Overlay && o.items.start < layer.underlay_len;
             let rank = if under_data { 5 } else { rank(layer, o.kind) };
@@ -291,6 +302,9 @@ pub fn hit_test(scene: &Scene, p: (f64, f64), tol: f64) -> Hit {
                 // Lines can be far apart inside their box (ticks on both edges, a curve across the
                 // frame): only a click near a line, a symbol or a tick label counts.
                 ObjectKind::Shape(_) => near_shape(&list(layer, o.list)[o.items.clone()], p, tol),
+                ObjectKind::TrendlineCurve { .. } => {
+                    contains(layer.clip, p, 0.0) && near_items(&list(layer, o.list)[o.items.clone()], p, tol)
+                }
                 ObjectKind::Slope(_) | ObjectKind::StraightLine(_) => {
                     o.boxes.iter().any(|&b| contains(b, p, tol))
                         || near_shape(&list(layer, o.list)[o.items.clone()], p, tol)

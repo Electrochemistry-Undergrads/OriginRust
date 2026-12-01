@@ -1063,7 +1063,14 @@ fn layer_scene(
         }
     }
     let trend_labels = if waterfall.is_none() {
-        crate::trend::draw(&mut scene.plots, layer, drawn, geom, first_label_line, m)
+        crate::trend::draw(
+            &mut scene.plots,
+            layer,
+            drawn,
+            geom,
+            first_label_line,
+            crate::trend::Env { objects: &mut scene.objects, layer: index, measurer: m },
+        )
     } else {
         Vec::new()
     };

@@ -221,3 +221,46 @@ fn mini_toolbar_dismissal_and_stale_selection_never_add_history() {
     assert_eq!(h.state().doc.revision(), revision);
     assert!(trends(&h, 0).is_empty() && trends(&h, 1).is_empty());
 }
+
+#[test]
+fn clicking_a_fitted_curve_edits_its_own_plot_last_trendline_in_one_step() {
+    let mut h = start(vec![data_file("trend-curve-toolbar")]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].legend.visible = false;
+        for p in &mut g.layers[0].plots {
+            p.decor.trendlines = vec![Trendline::new(TrendKind::Linear)];
+        }
+    });
+    let from = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 0 });
+    let to = from + egui::vec2(18.0, 11.0);
+    begin_label_drag(&mut h, from, to);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_ne!(trends(&h, 1)[0].label_offset_pt, (0.0, 0.0));
+    let before = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    let open = |h: &mut Harness<'static, SheafApp>| {
+        pause(h);
+        let page = graph_ui(h).page_and_content().unwrap();
+        let at = on(h, 0, ObjectKind::TrendlineCurve { plot: 1, trendline: 0 });
+        click_at(h, at);
+        assert_eq!(graph_ui(h).page_and_content().unwrap(), page);
+        assert!(h.query_by_label("Edit Trendline...").is_some());
+        click(h, "Edit Trendline...");
+    };
+    open(&mut h);
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    open(&mut h);
+    click(&mut h, "Show R\u{b2}");
+    click(&mut h, "OK");
+    let mut expected = before.clone();
+    expected.layers[0].plots[1].decor.trendlines[0].show_r2 = false;
+    assert_eq!(*graph(&h), expected, "the other plot and all curve/style inputs remain unchanged");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit trendline"));
+    menu(&mut h, "Edit", "Undo Edit trendline");
+    assert_eq!(*graph(&h), before);
+    menu(&mut h, "Edit", "Redo Edit trendline");
+    assert_eq!(*graph(&h), expected);
+}

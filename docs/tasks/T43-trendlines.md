@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging follow-up ready 2026-12-01 (`codex/t43-trend-label-drag`), pending workspace gate/local merge. Left: Mini Toolbar, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor ready for workspace gate 2026-12-01 (`codex/t43-trend-curve-hits`), pending workspace gate/local merge. Left: grouped/direct Mini Toolbar controls, earlier-curve editor, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -69,6 +69,26 @@ tests passed, including 15 graph zoom tests, the existing trendline/context test
 toolbar cases. Both toolbar cases passed again with an assertion that page/content rectangles
 remain unchanged. Inventory check passed (64 locations). Full workspace validation/local merge
 is pending with this session.
+
+## Fitted-curve picking and last-curve editor (2026-12-01, ready for workspace gate)
+
+Fitted paths carry separate, transient hit metadata. Picking includes thick strokes and respects
+the data-frame clip. Within a layer the last drawn trendline wins over coincident data, while
+higher-layer data keeps its existing priority over lower-layer curves. Normal selection, context
+menus, properties and live status continue to identify the owning source plot.
+
+Clicking the source plot's last trendline shows Edit Trendline... beside Add in the Mini Toolbar.
+The existing dialog loads that trendline and preserves its dragged label offset; Cancel changes
+nothing, and OK/Undo/Redo retain the existing one-step operation. Earlier trendlines expose Add
+only: the current last-only dialog never silently edits another curve. A stale rendered scene
+cannot start a new label drag or provide a toolbar target after the document changes.
+
+No Core model, fit mathematics, project format or trendline drawing path changes. Per-curve direct
+style/label controls, editing an earlier trendline, grouped entry and native interaction/defaults
+remain open. Scoped Plot/App formatting and strict all-target Clippy passed. All 863 selected
+tests passed (all Plot tests and 36 App interaction/selection tests), including the three new
+curve-hit regressions and moved-label curve editing. Inventory and whitespace checks passed.
+Full workspace validation and local merge remain pending.
 
 ## Where
 

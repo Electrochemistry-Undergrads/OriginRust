@@ -935,9 +935,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     let pick_raw = |p: Pos2| hit_test(&t.scene, to_page(p), f64::from(PICK_TOLERANCE / fit));
     // A computed label belongs to its plot for the existing selection and context-menu commands.
     let pick = |p: Pos2| match pick_raw(p) {
-        Hit::Object { layer, kind: ObjectKind::TrendlineLabel { plot, .. } } => {
-            Hit::Object { layer, kind: ObjectKind::Plot(plot) }
-        }
+        Hit::Object {
+            layer,
+            kind: ObjectKind::TrendlineLabel { plot, .. } | ObjectKind::TrendlineCurve { plot, .. },
+        } => Hit::Object { layer, kind: ObjectKind::Plot(plot) },
         hit => hit,
     };
 
@@ -1506,6 +1507,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         && !zoom_took_input
         && !ui.input(|i| i.key_pressed(egui::Key::Escape));
     if move_overlay
+        && t.revision == doc.revision()
         && response.drag_started_by(egui::PointerButton::Primary)
         && let Some(pos) = ui.input(|i| i.pointer.press_origin())
         && let Hit::Object { layer, kind: ObjectKind::TrendlineLabel { plot, trendline } } = pick_raw(pos)
@@ -1860,6 +1862,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         selected: state.selected,
         active_layer: state.active_layer,
         available: state.tool() == GraphTool::Pointer
+            && t.revision == doc.revision()
             && state.menu_on.is_none()
             && state.also.is_empty()
             && !response.dragged()
@@ -2131,7 +2134,9 @@ pub fn properties_of(graph_id: WindowId, layer: usize, kind: ObjectKind) -> Acti
         ObjectKind::XAxis | ObjectKind::XTitle => open(PropsTab::XAxis, None),
         ObjectKind::YAxis | ObjectKind::YTitle => open(PropsTab::YAxis, None),
         ObjectKind::Legend => open(PropsTab::Legend, None),
-        ObjectKind::Plot(p) | ObjectKind::TrendlineLabel { plot: p, .. } => open(PropsTab::Plots, Some(p)),
+        ObjectKind::Plot(p)
+        | ObjectKind::TrendlineLabel { plot: p, .. }
+        | ObjectKind::TrendlineCurve { plot: p, .. } => open(PropsTab::Plots, Some(p)),
         ObjectKind::Label(label) => Action::EditText { graph: graph_id, layer, label },
         ObjectKind::Shape(shape) => Action::EditShape { graph: graph_id, layer, shape },
         ObjectKind::Slope(slope) => Action::EditSlope { graph: graph_id, layer, slope },
@@ -2176,7 +2181,9 @@ fn menu_for(
             entries
         }
         MenuTarget::Hit(Hit::Object { layer, kind }) => match kind {
-            ObjectKind::Plot(p) | ObjectKind::TrendlineLabel { plot: p, .. } => {
+            ObjectKind::Plot(p)
+            | ObjectKind::TrendlineLabel { plot: p, .. }
+            | ObjectKind::TrendlineCurve { plot: p, .. } => {
                 let Some(plot) = graph.layers.get(layer).and_then(|l| l.plots.get(p)) else {
                     return Vec::new();
                 };

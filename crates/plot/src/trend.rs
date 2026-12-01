@@ -115,6 +115,12 @@ pub(crate) struct Label {
     at: (f64, f64),
 }
 
+pub(crate) struct Env<'a> {
+    pub objects: &'a mut Vec<SceneObject>,
+    pub layer: usize,
+    pub measurer: &'a dyn TextMeasurer,
+}
+
 /// Draws the trendline curves and returns their labels, one line per trendline from the top left
 /// corner down, below the `first_line` lines that earlier layers of the same frame wrote.
 pub(crate) fn draw(
@@ -123,7 +129,7 @@ pub(crate) fn draw(
     pds: &[PlotData],
     geom: &LayerGeometry,
     first_line: usize,
-    _m: &dyn TextMeasurer,
+    env: Env<'_>,
 ) -> Vec<Label> {
     let mut labels = Vec::new();
     if geom.polar.is_some() || geom.ternary.is_some() {
@@ -158,7 +164,27 @@ pub(crate) fn draw(
             }
             if !d.is_empty() && t.width_pt > 0.0 {
                 let style = LineStyle { dash: t.dash, ..LineStyle::solid(color, t.width_pt) };
+                let start = out.len();
                 out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) });
+                let object = env.objects.len();
+                crate::hit::record(
+                    env.objects,
+                    out,
+                    start,
+                    ObjectKind::TrendlineCurve { plot, trendline },
+                    env.layer,
+                    ItemList::Plots,
+                    &[],
+                    env.measurer,
+                );
+                if let Some(object) = env.objects.get_mut(object) {
+                    // Include the visible stroke, including a thick horizontal constant fit.
+                    let pad = t.width_pt / 2.0;
+                    object.bounds.x -= pad;
+                    object.bounds.y -= pad;
+                    object.bounds.w += 2.0 * pad;
+                    object.bounds.h += 2.0 * pad;
+                }
             }
             if !text.is_empty() {
                 let size = font.size_pt;

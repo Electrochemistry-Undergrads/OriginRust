@@ -5538,7 +5538,16 @@ Sheaf's choices (all unmeasured):
   UI layer without changing page geometry. It closes on Escape, another object, context menu, drag,
   tool/layer/selection change, pointer departure or a document revision; source-column IDs are checked.
   This text-button layout and dialog route are unmeasured Sheaf choices. Origin's direct type menu,
-  grouped-plot and per-curve Mini Toolbars, global View switch and fade/placement are still open.
+  grouped-plot entry, global View switch and fade/placement are still open.
+- Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
+  including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
+  tried before its source data; higher-layer data keeps its existing priority over lower curves.
+  Selection, properties and context menus still belong to the source plot. Clicking that plot's
+  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
+  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
+  offers Add only, since the current dialog edits the last trendline; it never silently edits a
+  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
+  Per-curve direct style/label controls and editing earlier trendlines remain open.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5547,8 +5556,9 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: grouped/per-curve Mini Toolbars and the direct type menu, native default label placement and Panel/Layer positioning controls, a trendline per
-  group of plots, curve hit testing, Pearson's R for linear, confidence bands, fit parameters to a sheet.
+- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+  native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
+  Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
 ## 20. Data menu tools: Mask, Remove Bad and Move Data Points (T48)
 

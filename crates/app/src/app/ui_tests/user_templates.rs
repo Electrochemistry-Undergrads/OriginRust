@@ -317,3 +317,58 @@ fn batch_processing_collects_a_summary_sheet_and_can_delete_the_books_it_made() 
     assert_eq!(made.len(), 3);
     assert_eq!(made[2].sheets[0].columns[0].long_name, "Dataset", "an empty identifier is Dataset");
 }
+
+#[test]
+fn batch_processing_writes_a_linked_report_for_each_file() {
+    // T583: a Notes report linked to the sample book, re-pointed at each book made and written as HTML.
+    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    let file = data_file("batch-report");
+    let folder = file.parent().unwrap().to_path_buf();
+    let dir = folder.join("templates");
+    let mut p = sheaf_core::Project::new();
+    let b = p.add_workbook("Assay");
+    p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+    let y =
+        p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
+    let o = SmoothOptions {
+        method: SmoothMethod::AdjacentAveraging { weighted: false },
+        npts: 3,
+        boundary: Boundary::None,
+    };
+    let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
+    p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Auto).unwrap();
+    let t = sheaf_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
+    sheaf_io::user_templates::save_book(&dir, &t).unwrap();
+    let runs = [folder.join("run1.csv"), folder.join("run2.csv")];
+    std::fs::write(&runs[0], "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
+    std::fs::write(&runs[1], "t,v\n1,1\n2,1\n3,1\n").unwrap();
+    let out = folder.join("reports");
+    let _ = std::fs::remove_dir_all(&out);
+
+    let mut h = start_with(file, Some(dir));
+    let sample = project(&h).workbooks().next().unwrap().name.clone();
+    let mut notes = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("report", |p| {
+        notes = p.add_notes();
+        p.notes_mut(notes).unwrap().text =
+            format!("# Run\nMean $(mean([{sample}]Sheet1!col(B))), second %([{sample}]Sheet1,B,2)");
+    });
+    settle(&mut h);
+    show_window(&mut h, &format!("{sample} - sample.csv"));
+    menu_path(&mut h, &["File", "Batch Processing..."]);
+    let dialog = h.state_mut().batch.as_mut().unwrap();
+    dialog.add_files(runs.iter().cloned());
+    dialog.set_report(Some(notes), out.to_str().unwrap(), false);
+    settle(&mut h);
+    h.get_by_label("Batch Processing").get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().batch.is_none(), "OK runs and closes");
+    let one = std::fs::read_to_string(out.join("run1.html")).unwrap();
+    assert!(one.contains("<h1>Run</h1>") && one.contains("Mean 1.2, second 3"), "{one}");
+    let two = std::fs::read_to_string(out.join("run2.html")).unwrap();
+    assert!(two.contains("Mean 1, second 1"), "{two}");
+    // The report itself still reads the sample book.
+    let text = &project(&h).notes_window(notes).unwrap().text;
+    assert!(text.contains(&format!("[{sample}]")));
+    let _ = std::fs::remove_dir_all(&out);
+}

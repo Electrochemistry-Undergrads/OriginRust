@@ -2233,11 +2233,14 @@ fn statistics_menu() -> Vec<Entry> {
         item("ARIMA &Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
         item("Random Forest (Machine Learnin&g)...", Cmd::Analyze(AnalysisKind::RandomForest)),
         item("Monte Carlo Simulation (Randomi&ze Inputs)...", Cmd::Analyze(AnalysisKind::MonteCarlo)),
+        // T584: the assay tools (Origin 2027's assay apps) share one submenu, as the Statistics menu has no free
+        // Alt letter left for another top-level item.
         sub(
-            "Quantitati&ve PCR",
+            "Quantitati&ve Assays",
             vec![
-                item("Relative Quantification...", Cmd::Analyze(AnalysisKind::Qpcr)),
-                item("Standard Curve...", Cmd::Analyze(AnalysisKind::QpcrCurve)),
+                item("qPCR Relative Quantification...", Cmd::Analyze(AnalysisKind::Qpcr)),
+                item("qPCR Standard Curve...", Cmd::Analyze(AnalysisKind::QpcrCurve)),
+                item("Western Blot Quantification...", Cmd::Analyze(AnalysisKind::Western)),
             ],
         ),
         sub(

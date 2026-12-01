@@ -1,0 +1,204 @@
+//! Statistics > Western Blot Quantification as a tool of `Project::analyze` (T584; Origin 2027's assay apps, not in
+//! Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::western`; `docs/spec/statistics.md`
+//! section 54 says what is computed and written.
+
+use super::dist::{GraphPlot, Look, Output, XyGraph};
+use super::statistics::num;
+use super::survival::group_cell;
+use super::*;
+use crate::graph::{PlotKind, ScaleKind};
+use calc::western::quantify;
+
+/// What [`Tool::Western`] does: the chosen columns are the group, the target band and the loading-control band.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WesternSpec {
+    /// The control group (empty: the first group).
+    pub control: String,
+    /// Subtracted from both bands before the ratio.
+    pub background: f64,
+    pub confidence: f64,
+    pub graph: bool,
+}
+
+impl Default for WesternSpec {
+    fn default() -> Self {
+        WesternSpec { control: String::new(), background: 0.0, confidence: 0.95, graph: true }
+    }
+}
+
+fn column_of(name: &str, designation: Designation, values: Vec<f64>) -> SheetColumn {
+    SheetColumn {
+        designation,
+        long_name: name.to_string(),
+        units: String::new(),
+        comments: String::new(),
+        data: ColumnData::numeric(values),
+    }
+}
+
+fn label_column(name: &str, labels: Vec<String>) -> SheetColumn {
+    SheetColumn {
+        designation: Designation::Label,
+        long_name: name.to_string(),
+        units: String::new(),
+        comments: String::new(),
+        data: ColumnData::text(labels),
+    }
+}
+
+pub(super) fn run(
+    spec: &WesternSpec,
+    sheet: &Worksheet,
+    columns: &[ColumnId],
+    rows: RowRange,
+) -> Result<Output, AnalysisError> {
+    let [g_id, t_id, l_id] = columns else {
+        return Err(AnalysisError::BadOption(
+            "Western blot quantification takes three columns: the group, the target band and the loading-control band"
+                .into(),
+        ));
+    };
+    let column = |id: ColumnId| sheet.column(id).ok_or(AnalysisError::NoSuchColumn(id));
+    let read = |c: &Column| -> Result<Vec<f64>, AnalysisError> {
+        sheet.values_of(c).map(|v| v.into_owned()).ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))
+    };
+    let (gc, tc, lc) = (column(*g_id)?, column(*t_id)?, column(*l_id)?);
+    let (ts, ls) = (read(tc)?, read(lc)?);
+    let n = gc.data.len().max(ts.len()).max(ls.len());
+    if n == 0 {
+        return Err(AnalysisError::Empty(tc.short_name.clone()));
+    }
+    let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
+    let (mut groups, mut t, mut l) = (Vec::new(), Vec::new(), Vec::new());
+    for row in first..=last {
+        let Some(g) = group_cell(gc, row) else { continue };
+        groups.push(g);
+        t.push(ts.get(row).copied().unwrap_or(f64::NAN));
+        l.push(ls.get(row).copied().unwrap_or(f64::NAN));
+    }
+    let control = if spec.control.trim().is_empty() {
+        groups.first().cloned().ok_or_else(|| AnalysisError::Empty(gc.short_name.clone()))?
+    } else {
+        spec.control.trim().to_string()
+    };
+    let w = quantify(&groups, &t, &l, spec.background, &control, spec.confidence)
+        .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    let pct = num(100.0 * spec.confidence);
+    let low = format!("Fold lower {pct}%");
+    let high = format!("Fold upper {pct}%");
+    let mut table = ResultTable::new(&[
+        "N",
+        "Mean ratio",
+        "SD ratio",
+        "Mean fold change",
+        "SD fold change",
+        "SEM fold change",
+        &low,
+        &high,
+        "Prob (Welch)",
+    ]);
+    for (name, g) in &w.groups {
+        table.push_row(
+            name.clone(),
+            vec![
+                g.n as f64,
+                g.mean_ratio,
+                g.sd_ratio,
+                g.mean_fold,
+                g.sd_fold,
+                g.sem_fold,
+                g.fold_low,
+                g.fold_high,
+                g.p,
+            ],
+            vec![String::new(); 9],
+        );
+    }
+    let mut notes = vec![format!(
+        "{} lanes in {} groups against the control {control}: ratio = (target - {b}) / (loading control - {b}), fold \
+         change = ratio / the control's mean ratio.",
+        w.lanes.len(),
+        w.groups.len(),
+        b = num(spec.background),
+    )];
+    for (name, g) in w.groups.iter().filter(|(n, _)| *n != control) {
+        notes.push(format!(
+            "{name}: fold change {} ({pct}% {} to {}), Prob {}.",
+            num(g.mean_fold),
+            num(g.fold_low),
+            num(g.fold_high),
+            num(g.p)
+        ));
+    }
+    let names: Vec<String> = w.groups.iter().map(|(n, _)| n.clone()).collect();
+    let mut sheet_cols = vec![label_column("Group", names.clone())];
+    for (i, h) in table.headers.iter().enumerate() {
+        sheet_cols.push(column_of(h, Designation::Y, table.rows.iter().map(|(_, v)| v[i]).collect()));
+    }
+    let shift = sheet_cols.len();
+    let index_of = |g: &str| names.iter().position(|n| n == g).map_or(f64::NAN, |k| (k + 1) as f64);
+    let on_sheet = vec![
+        column_of("Group index", Designation::X, (1..=names.len()).map(|i| i as f64).collect()),
+        column_of("Fold change (plot)", Designation::Y, w.groups.iter().map(|(_, g)| g.mean_fold).collect()),
+        column_of("SEM (plot)", Designation::YError, w.groups.iter().map(|(_, g)| g.sem_fold).collect()),
+        label_column("Lane group", w.lanes.iter().map(|l| l.group.clone()).collect()),
+        column_of("Lane index", Designation::X, w.lanes.iter().map(|l| index_of(&l.group)).collect()),
+        column_of("Lane ratio", Designation::Y, w.lanes.iter().map(|l| l.ratio).collect()),
+        column_of("Lane fold change", Designation::Y, w.lanes.iter().map(|l| l.fold).collect()),
+    ];
+    let graph = spec.graph.then(|| XyGraph {
+        plots: vec![
+            GraphPlot { x: 0, y: 1, kind: PlotKind::Column, label: "Mean fold change".into(), line_of: None },
+            GraphPlot { x: 4, y: 6, kind: PlotKind::Scatter, label: "Lanes".into(), line_of: None },
+        ],
+        x_scale: ScaleKind::Linear,
+        y_scale: ScaleKind::Linear,
+        x_title: "Group (row order of the table)".into(),
+        y_title: "Fold change (normalized to the loading control)".into(),
+        look: Look { y_errors: vec![(0, 2)], ..Default::default() },
+    });
+    sheet_cols.extend(on_sheet);
+    Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lanes_are_normalized_and_compared_with_the_control() {
+        let mut p = Project::new();
+        let book = p.add_workbook("blot");
+        let g = p
+            .add_column(
+                book,
+                0,
+                Designation::Y,
+                ColumnData::text(["c", "c", "c", "t", "t", "t"].iter().map(|s| s.to_string()).collect()),
+            )
+            .unwrap();
+        let t = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![110.0, 120.0, 130.0, 210.0, 230.0, 250.0]))
+            .unwrap();
+        let l = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![210.0, 210.0, 210.0, 210.0, 210.0, 210.0]))
+            .unwrap();
+        let spec = WesternSpec { background: 10.0, ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: vec![g, t, l], rows: RowRange::All, tool: Tool::Western(spec) }).unwrap();
+        let tab = out.table.as_ref().unwrap();
+        assert_eq!(tab.rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(), ["c", "t"]);
+        // Ratios 0.5, 0.55, 0.6 and 1, 1.1, 1.2: twice the control.
+        assert!((tab.rows[0].1[1] - 0.55).abs() < 1e-12 && (tab.rows[1].1[3] - 2.0).abs() < 1e-12, "{:?}", tab.rows);
+        assert!(tab.rows[1].1[8] < 0.01);
+        let graph = out.new_graph.unwrap();
+        let cols = super::super::dist::plot_columns(&p, graph);
+        assert_eq!(cols[0].1, "Fold change (plot)");
+        assert_eq!(cols[1], ("Lane index".to_string(), "Lane fold change".to_string()));
+        let bars = &p.graph(graph).unwrap().layers[0].plots[0];
+        let err = p.column(bars.y_error.expect("SEM error bars")).unwrap();
+        assert_eq!(err.long_name, "SEM (plot)");
+        let bad = WesternSpec { control: "x".into(), ..Default::default() };
+        assert!(p.analyze(&Request { columns: vec![g, t, l], rows: RowRange::All, tool: Tool::Western(bad) }).is_err());
+    }
+}

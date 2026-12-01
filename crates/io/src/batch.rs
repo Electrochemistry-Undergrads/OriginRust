@@ -158,6 +158,7 @@ pub fn place_workbook_with(
                     tab_label: dest.sheets[t.sheet].tab_label,
                     view: dest.sheets[t.sheet].view,
                     row_sizes: new.row_sizes,
+                    font_row_sizes: new.font_row_sizes,
                     columns,
                     filter: None,
                     frozen: Default::default(),

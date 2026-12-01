@@ -2169,7 +2169,7 @@ impl SheafApp {
             }
             Action::FormatText(request) => {
                 if self.text_format().is_some_and(|state| state.target == request.target) {
-                    crate::text_format::apply(&mut self.doc, request);
+                    crate::text_format::apply(&mut self.doc, request, ctx);
                 }
             }
             Action::FormatObject(request) => {

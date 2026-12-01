@@ -129,12 +129,12 @@ fn legend_color_follows_plot(project: &Project, target: &Target) -> Option<bool>
 
 /// Reject stale frames, invalid input and no-ops before creating an undo step.
 /// The app also checks that the target is still selected and no dialog is editing it.
-pub fn apply(doc: &mut Document, request: Request) -> bool {
+pub fn apply(doc: &mut Document, request: Request, ctx: &eframe::egui::Context) -> bool {
     if doc.generation() != request.generation || doc.revision() != request.revision {
         return false;
     }
     if let Target::Worksheet { book, sheet, selection } = &request.target {
-        return crate::worksheet_format::apply(doc, *book, *sheet, selection.clone(), request.change);
+        return crate::worksheet_format::apply(doc, *book, *sheet, selection.clone(), request.change, ctx);
     }
     let Some(before) = font(doc.project(), request.target.clone()) else { return false };
     let mut after = before.clone();

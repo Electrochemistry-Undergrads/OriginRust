@@ -21,7 +21,8 @@ fn enter_size(h: &mut Harness<'static, SheafApp>, value: &str) {
 
 fn apply(h: &mut Harness<'static, SheafApp>, change: Change) {
     let request = h.state().text_format().unwrap().request(change);
-    h.state_mut().apply(Action::FormatText(request), &egui::Context::default());
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::FormatText(request), &ctx);
     settle(h);
 }
 
@@ -138,6 +139,76 @@ fn worksheet_font_and_size_change_painted_cells_and_only_their_row_geometry() {
         visit(&s.shape, &mut found);
     }
     assert!(found, "the actual painted cell uses the installed face and physical size");
+}
+
+#[test]
+fn manual_data_font_reduction_retains_height_with_undo_and_project_reopen() {
+    let mut h = start_sheet("worksheet-sticky-font-height");
+    click_text(&mut h, "4.5");
+    let span = |h: &Harness<'static, SheafApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
+    let original = project(&h).clone();
+    let small = span(&h);
+    enter_size(&mut h, "20");
+    let grown = project(&h).clone();
+    let large = span(&h);
+    assert!(large > small + 5.0);
+    enter_size(&mut h, "9");
+    let reduced = project(&h).clone();
+    assert!((span(&h) - large).abs() < 1.0, "shrinking text retains its enlarged row");
+    assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
+    assert_eq!(sheet(&h).cell_format_at(column_id(&h, "B"), 1).size_pt, Some(9.0));
+    let revision = h.state().doc.revision();
+    enter_size(&mut h, "9");
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(project(&h), &reduced);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &grown);
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &original);
+    assert!((span(&h) - small).abs() < 1.0);
+    menu(&mut h, "Edit", "Redo");
+    menu(&mut h, "Edit", "Redo");
+    assert_eq!(project(&h), &reduced);
+
+    let expected = sheet(&h).clone();
+    let dir = save_dir("worksheet-sticky-font-height");
+    for ext in ["sheaf", "opj"] {
+        let file = dir.join(format!("sticky.{ext}"));
+        h.state_mut().save_to(file.clone());
+        let mut back = start(vec![file]);
+        let book = project(&back).workbooks().next().unwrap().id;
+        let title = project(&back).windows.iter().find(|window| window.id() == book).unwrap().title();
+        show_window(&mut back, &title);
+        assert_eq!(sheet(&back), &expected, "{ext}");
+        assert!((span(&back) - large).abs() < 1.0, "saved minimum reaches the reopened grid: {ext}");
+    }
+}
+
+#[test]
+fn sticky_font_geometry_keeps_whole_columns_compact_and_explicit_sizes_authoritative() {
+    let mut h = start_sheet("worksheet-sticky-font-column");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let b = column_id(&h, "B");
+    let state = h.state_mut().books.get_mut(&book).unwrap();
+    state.selected = vec![b];
+    state.sel = Sel::Columns;
+    settle(&mut h);
+    enter_size(&mut h, "20");
+    enter_size(&mut h, "9");
+    let saved = serde_json::to_value(&sheet(&h).font_row_sizes).unwrap();
+    assert_eq!(saved.as_array().unwrap().len(), 1, "future column rows use one interval");
+    assert!(serde_json::to_string(&saved).unwrap().len() < 256);
+
+    h.state_mut().doc.apply("fixed row heights", |project| {
+        project.workbook_mut(book).unwrap().sheet_mut().view.cell_measurements.row_height = Some(100);
+    });
+    settle(&mut h);
+    let span = |h: &Harness<'static, SheafApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
+    assert!((span(&h) - 32.0).abs() < 1.0, "explicit global height overrides a saved font minimum");
+    let minima = sheet(&h).font_row_sizes.clone();
+    enter_size(&mut h, "24");
+    assert_eq!(sheet(&h).font_row_sizes, minima, "fixed-height sheets do not acquire font minimums");
+    assert!((span(&h) - 32.0).abs() < 1.0);
 }
 
 #[test]

@@ -45,6 +45,9 @@ pub struct Worksheet {
     /// Explicit heights from Resize Cells to Fit Content, stored in grid pixels.
     #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
     pub row_sizes: crate::worksheet_row_sizes::RowSizes,
+    /// Minimum data-row heights retained after manual font edits, in grid pixels (T59).
+    #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
+    pub font_row_sizes: crate::worksheet_row_sizes::RowSizes,
     pub columns: Vec<Column>,
     /// Column > Filter: hides the rows that fail a condition (see [`crate::rowfilter`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,6 +231,7 @@ impl Worksheet {
             tab_label: Default::default(),
             view: Default::default(),
             row_sizes: Default::default(),
+            font_row_sizes: Default::default(),
             columns: Vec::new(),
             filter: None,
             frozen: Frozen::default(),

@@ -102,7 +102,7 @@ impl CellFormatDialog {
         Some(CellFormatDialog { book, sheet, target, base: shown.clone(), shown, fonts: installed_fonts() })
     }
 
-    fn apply(&mut self, doc: &mut Document) {
+    fn apply(&mut self, doc: &mut Document, ctx: &egui::Context) {
         let change = self.shown.changes_from(&self.base);
         if change.is_empty() {
             return;
@@ -110,7 +110,7 @@ impl CellFormatDialog {
         let (book, sheet, target) = (self.book, self.sheet, self.target.clone());
         doc.apply("Format cells", |p| {
             if let Some(s) = p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) {
-                s.apply_cell_format(target, change);
+                crate::worksheet_format::apply_cell_format(s, target, change, ctx);
             }
         });
         self.base = self.shown.clone();
@@ -208,11 +208,11 @@ impl CellFormatDialog {
         }
         match pressed {
             Some(DialogButton::Ok) => {
-                self.apply(doc);
+                self.apply(doc, ctx);
                 false
             }
             Some(DialogButton::Apply) => {
-                self.apply(doc);
+                self.apply(doc, ctx);
                 open
             }
             Some(DialogButton::Cancel) => false,

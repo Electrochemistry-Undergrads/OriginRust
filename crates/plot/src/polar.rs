@@ -8,7 +8,7 @@
 
 use crate::fonts::TextMeasurer;
 use crate::layout::AxisPaint;
-use crate::plots::line_stroke;
+use crate::plots::butt_line_stroke;
 use crate::scene::{Anchor, Cap, Item, Stroke, line_to, move_to, push_num};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
@@ -191,11 +191,7 @@ fn circle(d: &mut String, cx: f64, cy: f64, r: f64) {
 /// layer's Y axis (rings) and X axis (spokes); minor rings first so that major ones lie on top.
 pub(crate) fn draw_grid(out: &mut Vec<Item>, layer: &Layer, geom: &LayerGeometry) {
     let Some(map) = geom.polar else { return };
-    let stroke = |style: &LineStyle| {
-        let mut s = line_stroke(style);
-        s.cap = Cap::Butt;
-        s
-    };
+    let stroke = butt_line_stroke;
     let rings = |out: &mut Vec<Item>, style: &Option<LineStyle>, ticks: &[f64]| {
         let Some(style) = style else { return };
         let mut d = String::new();

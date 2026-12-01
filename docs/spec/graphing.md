@@ -174,11 +174,33 @@ proportionally. These intermediate/below-range rules are deliberate approximatio
 not measured Origin rules. At 1.5 pt and above, the previous ratios stay unchanged.
 Every existing caller of that stroke conversion (including legend samples) gets
 the same absolute-point array; fill-border strokes that use `Dash::pattern`
-directly retain their earlier ratios. Sheaf keeps its existing butt-ended dashed
-strokes and requested pen width; Origin's round caps and backend-specific width
-rounding remain fidelity differences. No file/model fields or plot geometry change.
+directly retain their earlier ratios. This first follow-up kept butt-ended dashed
+strokes and requested pen widths; the round-cap follow-up below supersedes the cap policy.
+Backend-specific width rounding remains a fidelity difference. No file/model fields or plot geometry change.
 The raster regressions compare all seven thin styles at two resolutions, with
 SVG/EPS/EMF unit-conversion and normal-width/continuity controls.
+
+#### Round-ended dashed strokes (T21, 2026-12-01)
+
+The existing PDF/EMF observations above establish round-ended dash segments. The shared
+line-stroke conversion now emits round caps for dashed strokes, including data and legend
+samples. Each visible on/off pair is converted to centreline distances: shorten the on segment
+by one requested pen width and add that distance to its following gap. Its period stays the
+same. The earlier visible-length interpolation remains unchanged, and the thin-line raster
+fixtures still provide the independent visible-length contract.
+
+A visible mark shorter than the pen width becomes a zero-length round dot. Its diameter is
+the requested pen width; its following gap keeps the original period. This deliberately bounds
+the approximation for normal-width Short Dot, whose older visible-on ratio is 0.95 widths.
+Requested pen widths remain unquantized, so this does not claim pixel-identical native output.
+There is no new Origin 2016 measurement in this follow-up.
+
+Callers with explicit flat-cap policies (Cartesian/polar/ternary grids and drawn shapes) use
+uncompensated visible arrays; their earlier rendering is preserved. Fill-border strokes
+constructed directly from `Dash::pattern` retain their previous policy. Solid strokes, path
+coordinates, line colours, joins, file/model fields and UI are unchanged. SVG, screen/PNG and PDF use the existing SVG
+cap support; EPS and EMF use their existing round-cap encodings. Tests cover data/legend
+agreement, circular raster endpoints, zero-length dots, measured runs, periods and vector caps.
 
 ### 2.2 Font, width, size defaults (U3 measured 2026-11-13)
 Measured on a fresh `plotxy` with `?layer.x.label.pt`, `?layer.x.thickness`, `get %C -z` (symbol size), `get %C -w` (line width x 500), `get %C -k` (shape), and from PNG exports at 3200 px (4.145 px per pt): page 6432 x 4923 units of 1/600 in (10.72 x 8.205 in); layer frame left 17.91 %, top 11.58 %, width 68.16 %, height 71.83 % (`layer.left/top/width/height`); tick labels 18 pt, axis titles about 22 pt (cap height 66 px), legend text about 22 pt, all Arial; axis line 1.5 pt; major tick 9 pt and minor 4.5 pt long (pixels), direction out, bottom and left only, one minor tick; data line 0.5 pt (`get -w` = 250); symbol square, 9 pt, solid; legend has a black frame. Sheaf's generic templates copy all of these (page 10.72 x 8.205 in); the four measured stock legend positions follow section 2.4; other template positions remain separate. Earlier recommendation, kept for the record:

@@ -240,8 +240,8 @@ fn alpha_dash_and_width_reach_the_svg() {
     assert_eq!(path.attribute("stroke"), Some("#FF0000"));
     assert_eq!(path.attribute("stroke-opacity"), Some("0.502"));
     assert_eq!(path.attribute("stroke-width"), Some("2"));
-    assert_eq!(path.attribute("stroke-dasharray"), Some("10.2 9.8"));
-    assert_eq!(path.attribute("stroke-linecap"), None, "dashed lines have butt caps");
+    assert_eq!(path.attribute("stroke-dasharray"), Some("8.2 11.8"));
+    assert_eq!(path.attribute("stroke-linecap"), Some("round"));
 }
 
 #[test]

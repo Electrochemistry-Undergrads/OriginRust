@@ -13,8 +13,8 @@
 use crate::data::{PlotData, row_range};
 use crate::fonts::TextMeasurer;
 use crate::layout::AxisPaint;
-use crate::plots::line_stroke;
-use crate::scene::{Anchor, Cap, Item, Stroke, line_to, move_to};
+use crate::plots::butt_line_stroke;
+use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, Rect};
@@ -175,11 +175,7 @@ pub(crate) fn draw_grid(out: &mut Vec<Item>, layer: &Layer, geom: &LayerGeometry
         values.iter().map(|v| v / top).filter(|v| *v > 1e-9 && *v < 1.0 - 1e-9).collect()
     };
     let (ticks, minor) = (inner(&geom.x.major), inner(&geom.x.minor));
-    let stroke = |style: &LineStyle| {
-        let mut s = line_stroke(style);
-        s.cap = Cap::Butt;
-        s
-    };
+    let stroke = butt_line_stroke;
     let xz = |t: &[f64]| -> Vec<((f64, f64), (f64, f64))> {
         t.iter().flat_map(|&v| [((v, 0.0), (v, 1.0 - v)), ((1.0 - v, 0.0), (0.0, 1.0 - v))]).collect()
     };

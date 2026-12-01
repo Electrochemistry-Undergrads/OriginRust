@@ -308,9 +308,9 @@ the default project format.
       15.2), and Dunnett comparisons (one-way ANOVA, `--control`), checked against scipy, not Origin (T14,
       statistics.md 15.1)
 - [x] Distribution Fit (normal, lognormal, exponential, gamma, Weibull), Probability Plot and Q-Q Plot
-      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`), checked against scipy, not Origin (T14,
-      statistics.md 16)
-- [ ] Statistics breadth left: Origin measurements of Dunnett, distribution fit and the
+      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`); the fit is measured against Origin 2016
+      (T14, statistics.md 16.1), the plots are in 16.2
+- [ ] Statistics breadth left: Origin measurements of Dunnett and the
       probability plots on the Windows machine (statistics.md 15.3; Origin's library gives no Dunnett
       statistic or p-value, so Dunnett may stay scipy-checked only); documented Kendall/normality
       p-value differences remain (T16)

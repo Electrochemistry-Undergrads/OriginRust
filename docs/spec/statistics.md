@@ -766,57 +766,95 @@ Cross tabulation:
   tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
 
-## 16 Distribution fit, probability plot and Q-Q plot (scipy-checked, not Origin)
+## 16 Distribution fit (measured against Origin 2016), probability plot and Q-Q plot
 
-**Source of the numbers: scipy, not Origin.** Nothing in this section was measured against Origin (this was
-built on a machine without it). The reference numbers are from scipy 1.18 (`scipy.stats.<dist>.fit`, `probplot`,
-`kstest`), written by `tools/stats-dist-ref.py` into
-`crates/calc/tests/fixtures/scipy_stats_dist.rs` and checked by `crates/calc/tests/scipy_stats_dist.rs`. Every
-rule below is the textbook one; where Origin may differ the item is listed under "Not measured".
+**Source of the numbers.** The Distribution Fit (16.1) was measured against Origin 2016 on this machine: the X-function
+`distfit` was run with `rt:=<new name:=..>` and the plots switched off, so that no dialog opens, on our own synthetic
+data. The raw outputs are local (`re-workspace/scratch/stats-origin/m2/distfit/*.out.txt`, with `facts.md` and
+`fixtures.json` beside them); the cases the tests use are in `crates/calc/tests/fixtures/origin_distfit.rs` (made by
+`tools/origin-distfit-fixtures.py`) and checked by `crates/calc/tests/origin_distfit.rs`. The report sheet of `distfit` holds
+text with 5 decimals (its numeric cells read back 0), so the Distribution Fit numbers are compared to that rounding (6e-6
+absolute plus 2e-7 relative). Where Origin's behaviour is only partly known Sheaf keeps its own and the item says so.
+The Probability Plot and the Q-Q Plot: 16.2a is measured against Origin 2016 (T308, T311) and checked by
+`origin_probplot.rs` and `origin_qqplot.rs`; 16.2 is the rest of the two tools, with the scipy-checked numerics
+(`tools/stats-dist-ref.py`, `crates/calc/tests/fixtures/scipy_stats_dist.rs`, `scipy_stats_dist.rs`: scipy 1.18
+`scipy.stats.<dist>.fit`, `probplot`, `kstest`), not measured against Origin.
 
 The numerics are in `crates/calc` (`distfit`), the tools in `crates/core/src/analysis/dist.rs`, the command line is
 `sheaf analyze distfit | probplot | qqplot`, and the app has Statistics > Descriptive Statistics > Distribution
 Fit, Probability Plot and Q-Q Plot (options in `dialogs/dist_options.rs`). Power and sample size is section 12
-(measured against Origin's library); this branch's own scipy-only power code was dropped in its favour.
+(measured against Origin's library).
 
 ### 16.1 Distribution fit
 
-Five families, each fitted to each chosen column by maximum likelihood (missing values are ignored; at least two
-numbers with some spread). Lognormal, exponential, gamma and Weibull have their threshold fixed at 0, as
-`scipy.stats.<dist>.fit(x, floc=0)` does, so they need positive numbers (the exponential accepts 0). A family that
-cannot take a column is left out for that column with a note; if none can, the run is refused.
+Five families, each fitted to each chosen column (missing values are ignored; at least two numbers with some
+spread). Origin fits only the two-parameter forms, the lognormal, exponential, gamma and Weibull with their threshold
+fixed at 0, so they need positive numbers (the exponential accepts 0).
 
-Data without spread are refused, not fitted: numbers that are all equal, or so close together that the estimate
-would not be a finite number (for the gamma, a shape above 1e10, a coefficient of variation below about 1e-5, is
-taken as no spread), give "no spread"; an estimate that is not finite or not above zero where it must be (numbers
-of the order of 1e300 or 1e-300) gives "cannot be fitted". The fit never panics and always terminates, and
-`cdf` of the fitted distribution returns NaN for parameters outside its domain.
+**Refusal (measured).** When one ticked family cannot take the data (a 0 or a negative number with the lognormal,
+gamma or Weibull, a negative number with the exponential) Origin refuses the whole run: in script mode it opens a
+dialog and `Execute` never returns (six cases, `r2b`..`r2g`); the text of the message was not captured. A 0 with the
+exponential alone is accepted, a negative number with the normal alone is accepted. Weibull together with the plain
+K-S test also opens a dialog in script mode (not reproduced: Sheaf has no plain K-S row for the Weibull). Sheaf refuses
+the whole run in the same cases, with a message that names the family and says to leave it out of the distributions to fit (the app, the
+`--family` option and the MCP tool all have such a choice); when no chosen family can take the data the message says what
+the data lack (at least two numbers with some spread). The earlier version skipped the family with a note. Data without spread are still refused ("no spread"), and so are fewer than two numbers;
+**Origin fits both** (constant data: normal `mu` = the value, `sigma` 0 with limits `--`, K-S D 0 p 0 "Reject Normal",
+A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Sheaf does not do (kept, not measured
+enough to copy: the other families' rows for constant data are only partly known). The exponential with a 0 has an
+infinite A2 in Sheaf; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
+unknown).
 
-| Family | Parameters | Estimate |
+**Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
+
+| Family | Parameters (Origin's names, in order) | Estimate | 95 % limits |
+|---|---|---|---|
+| Normal | `Location mu`, `Scale sigma` | mean; SD with **divisor n - 1** (data A: 1.05007; divisor n would be 1.00537) | `mu` +- z s / sqrt(n) with z the normal quantile (not t); `sigma` x exp(+-z / sqrt(2n - 3)) |
+| Lognormal | `Location mu`, `Scale sigma` (of ln x) | mean and SD (n - 1) of ln x | the same on ln x |
+| Exponential | `Mean theta` (one row) | mean | theta x exp(+-z / sqrt(n)) (not chi-square) |
+| Gamma | `Shape alpha`, `Scale theta` | maximum likelihood | Wald on the log scale: p x exp(+-z se(p) / p), `se` from the inverse information matrix |
+| Weibull | `Scale alpha`, then `Shape beta` (**scale first**) | maximum likelihood | the same, with the **observed** information matrix of (scale, shape) (the expected one does not fit) |
+
+z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits). The gamma information matrix is
+`n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). For `n = 2`
+`2n - 3 = 1` and the limits still exist (case `n2`); below that Sheaf gives no limit (NaN). All 29 parameter rows of
+the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
+
+**Goodness of fit (measured).** Per family Origin lists up to three tests; Sheaf lists the same rows with the decision
+column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reject <Family>`):
+
+| Row | Statistic | p-value |
 |---|---|---|
-| Normal | mean, SD | sample mean; SD with divisor n (computed scaled by the largest deviation, so that squares neither underflow nor overflow) |
-| Lognormal | mu, sigma of the logarithm | mean and SD (divisor n) of ln x |
-| Exponential | scale (the mean) | sample mean |
-| Gamma | shape k, scale | k solves `ln k - digamma(k) = ln(mean) - mean(ln x)` (Newton), scale = mean / k |
-| Weibull | shape c, scale | c solves the likelihood equation (bisection on ln c), scale from c |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p of the Kolmogorov distribution, not a Lilliefors p. Sheaf's value is the exact one (matrix method; asymptotic series for large n and tiny p, section 16.3). It agrees with Origin to 1e-3 where p < 0.25 (all tail cases) and differs by up to 0.016 (n = 30) and 0.11 (n = 200, lognormal D = 0.04301: Origin 0.94731, exact 0.8374) in the body; the decision never differs in the measured cases. Origin's formula was not identified (candidates tried: exact, asymptotic, Stephens-corrected asymptotic). |
+| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Sheaf has the Dallal and Wilkinson Lilliefors approximation for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
+| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Sheaf does not have (`--`, no decision). |
 
-Reported per row: N, the parameters, log-likelihood `ln L`, `AIC = 2k - 2 ln L`, `BIC = k ln n - 2 ln L` (k = number
-of fitted parameters, the fixed threshold not counted), Kolmogorov-Smirnov D and p, Anderson-Darling A2 (and an
-approximate p for normal and lognormal). The notes name the family with the lowest AIC. KS p is for a distribution
-known in advance (as `scipy.stats.kstest`), so it is too large when the parameters were estimated from the same
-data; this is said in the note. A2 is `-n - (1/n) sum (2i-1) (ln F(x_i) + ln(1 - F(x_(n+1-i))))` against the fitted
-distribution; for an exponential fit to data that contain 0 it is infinite (F(0) = 0 under the fit), not a finite number
-from a floor. The A2 p-value uses the D'Agostino-Stephens formula for estimated mean and SD, applied to the
-normal and to the lognormal (on the logarithm). That formula is for A2 computed with the sample SD (divisor n - 1),
-as the Normality Test does, while the reported A2 uses the maximum likelihood SD (divisor n); the p-value is
-therefore taken from A2 recomputed with the n - 1 SD, so it equals the p-value the Normality Test gives for the
-same column (tested). No p is given for the other families. The KS p-value is exact (the matrix method) up to
-n = 1000 and, above that, the asymptotic series with Stephens' correction (measured against scipy's `kstwo.sf`: off by up to 0.0042
-at n = 1001, 0.0030 at n = 2000 and 0.0014 at n = 10000, worst near `sqrt(n) d` = 0.67); for a p-value below 1e-7
-the series is used from n = 140 on (accurate to 1e-9 there).
+Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Sheaf the same; the modified and
+A-D rows are computed for two numbers).
 
-Result sheet `DistFit1`: columns Data, Distribution, N, Parameter 1 (name), Value 1, Parameter 2 (name),
-Value 2 (empty for the exponential), Log-likelihood, AIC, BIC, KS D, KS Prob, Anderson-Darling A2 and Prob.
+**Not an Origin output, kept as labelled Sheaf extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
+columns with the comment "Sheaf extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
+2 ln L`, k the fitted parameters), evaluated at the maximum likelihood estimates (so for the normal and lognormal at the
+SD with divisor n, where the likelihood is largest, not at the n - 1 SD the report shows, which would favour the gamma and
+Weibull in near ties), and the note that names the family with the lowest AIC. Origin has no such
+output. The SD is computed scaled by the largest deviation so that squares neither underflow nor overflow; the fit
+never panics and always terminates, and `cdf` returns NaN for parameters outside its domain. For the gamma a shape
+above 1e10 (coefficient of variation below about 1e-5) is taken as no spread.
+
+**Representation in the code.** `calc::dist_estimate` is unchanged: the maximum likelihood estimates (SD with divisor n,
+Weibull as `[shape, scale]`), which `prob_plot_params` and `quantile` of the probability plot (16.2a) rely on.
+`calc::dist_fit` returns `DistFit::params` in that same order and for those families, but with Origin's SD (divisor n - 1
+for the normal and lognormal, the same value `prob_plot_params` uses); `DistFit::ml_params` keeps the other. Everything
+else of the fit (limits, K-S, K-S modified, A-D) is computed for `params` and is stored in the order of `params`.
+Origin's order is only a property of the report: `Family::report_order` (`[1, 0]` for the Weibull) gives the order in
+which the parameters are listed, and `Family::param_names` the names in the order of `params`.
+
+**Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Sheaf
+puts three tables side by side, each in its own columns of different length like Origin's report: the parameter table
+(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`), the goodness-of-fit table
+(`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Sheaf extras. Origin's report also
+has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
+quartiles, median, maximum), which Sheaf does not make (see 16.4).
 
 ### 16.2 Probability plot and Q-Q plot
 
@@ -892,26 +930,46 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
 - **Plot menu:** Plot > Statistics > Probability Plot and Q-Q Plot open the same windows as Statistics >
   Descriptive Statistics. The Alt letters are y and P, since Q, -, l, o and t are taken in that submenu.
 
-### 16.3 Checked against scipy, tolerances
+### 16.3 Checked against Origin and scipy, tolerances
 
-Normal, lognormal and exponential estimates, log-likelihood, AIC, BIC, KS D, A2, probability plot quantiles, slope,
-intercept and r: 1e-9 relative. Gamma shape: 1e-9 against `scipy.stats.gamma.fit`. Weibull: scipy's general
-optimizer stops 1e-5 to 2.5e-5 short of the maximum, so against its fit the parameters agree to 1e-4; against the
-same equation solved with `scipy.optimize.brentq` to machine precision they agree to 1e-9, and the quantities
-computed from the parameters are compared with scipy's for those parameters. KS p: 1e-7 (Marsaglia-Tsang-Wang
-against scipy's exact algorithm).
+Against Origin (`origin_distfit.rs`): estimates, limits, K-S statistics, K-S modified statistics and A2: 6e-6 absolute
+plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); A-D p of the normal and lognormal 2e-5
+absolute plus 1e-4 relative of the p (the rounding of the printed A2); K-S plain p, see 16.1 (1e-3 in the tail, 0.12
+in the body, decision exact); K-S modified p of the normal and lognormal: bounds and decision.
 
-### 16.4 Not measured (Origin), to check on the Windows machine with `tools/origin-ref`
+Against scipy (`scipy_stats_dist.rs`): the maximum likelihood estimates (`DistFit::ml_params`), log-likelihood, AIC and BIC
+of every family, and D and A2 of the exponential, gamma and Weibull, 1e-9 relative. The normal and lognormal D and A2
+of the fit are for Origin's n - 1 SD, so the test converts scipy's parameters to that definition and checks D at scipy's
+own parameters through `dist_cdf` (comments in the test say so, change by change). Normal, lognormal and exponential
+estimates, probability plot quantiles, slope, intercept and r: 1e-9 relative. Gamma shape: 1e-9 against
+`scipy.stats.gamma.fit`. Weibull: scipy's general optimizer stops 1e-5 to 2.5e-5 short of the maximum, so against its fit
+the parameters agree to 1e-4; against the same equation solved with `scipy.optimize.brentq` to machine precision they
+agree to 1e-9, and the quantities computed from the parameters are compared with scipy's for those parameters. KS p:
+1e-7 (Marsaglia-Tsang-Wang against scipy's exact algorithm); it is exact up to n = 1000 and, above that, the asymptotic
+series with Stephens' correction (measured against scipy's `kstwo.sf`: off by up to 0.0042 at n = 1001, 0.0030 at
+n = 2000 and 0.0014 at n = 10000, worst near `sqrt(n) d` = 0.67); for a p-value below 1e-7 the series is used from
+n = 140 on (accurate to 1e-9 there).
 
-- Whether Origin's Distribution Fit uses the same parameterizations and a free threshold (three-parameter
-  lognormal, gamma, Weibull), its list of families (it has many more), and whether it reports AIC, BIC, KS and
-  Anderson-Darling the same way (divisor of the normal SD, p-values with estimated parameters).
-- Origin's axis tick percentages (its probability and Q-Q plots' scores, estimates, reference lines and bands
-  are measured, 16.2a).
+### 16.4 Not measured or not built
+
+Still unmeasured against Origin (the Distribution Fit):
+
+- The text of the refusal messages (a dialog opens in script mode, no screenshot was taken), and the default tick marks
+  of the Distribution Fit window.
+- The exact K-S plain p-formula; the K-S modified and A-D p-value tables for the families without a formula (see 16.1);
+  the A-D p of the exponential, gamma and Weibull; the finite A2 of the exponential with a 0.
+- The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
+  significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
+  list; the dialog screenshots (titles, option labels, menu order).
+- The Weibull together with the plain K-S test (opens a dialog in script mode).
+- Fitting a threshold (Origin fits only these two-parameter forms), censored data.
 - The window titles, option labels and defaults of the three windows, the sheet and graph names (`DistFit1`,
   `ProbPlot1`, `QQPlot1`), and the menu order of the new entries.
-- Not built: fitting a threshold, censored data, other families, a probability plot of several families on one
-  graph.
+- A probability plot of several families on one graph. (The probability and Q-Q plots' scores, estimates, reference
+  lines and bands are measured, 16.2a; their axis tick percentages are not.)
+
+Measured but not built (kept as listed behaviour of Origin, no Sheaf option yet): constant data and one number in the
+fit (Origin fits them, 16.1).
 
 ## 17 Principal component analysis (measured against Origin 2016)
 

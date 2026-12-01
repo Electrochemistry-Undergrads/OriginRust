@@ -3400,8 +3400,10 @@ pub enum AnalyzeTool {
         #[arg(long)]
         trim_outliers: bool,
     },
-    /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column by maximum
-    /// likelihood: parameters, log-likelihood, AIC, BIC, Kolmogorov-Smirnov and Anderson-Darling statistics.
+    /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column, as Origin's
+    /// Distribution Fit: parameters with 95 % limits, the K-S, K-S modified and Anderson-Darling tests with their
+    /// decision at 5 %, and Sheaf's own log-likelihood, AIC and BIC. Refuses the run when a family cannot take the
+    /// data (use --family to leave it out).
     Distfit {
         #[command(flatten)]
         target: TargetArgs,

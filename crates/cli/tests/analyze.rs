@@ -1202,7 +1202,11 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
 
     let (ok, out, err) = sheaf(&["analyze", "distfit", file, "--y", "x"]);
     assert!(ok, "{err}");
-    for name in ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull", "Log-likelihood", "AIC", "BIC"] {
+    for name in ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull", "Estimate", "Lower 95%", "Scale alpha"] {
+        assert!(out.contains(name), "{name}: {out}");
+    }
+    // the tests of Origin's Distribution Fit and Sheaf's own criteria
+    for name in ["K-S test", "K-S modified test", "A-D test", "log-likelihood", "AIC", "BIC"] {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
@@ -1220,6 +1224,14 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
     let (ok, out, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "weibull", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Q-Q plot") && out.contains("Slope"), "{out}");
+    // Origin refuses the run when a chosen family cannot take the data; the message names the option that leaves
+    // the family out, not a list of the app
+    let neg = dir.join("neg.csv");
+    std::fs::write(&neg, "x\n-1.2\n2.3\n2.9\n3.1\n4.4\n").unwrap();
+    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x"]);
+    assert!(!ok && err.contains("Lognormal") && !err.contains("clear it"), "{err}");
+    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x", "--family", "normal"]);
+    assert!(ok, "{err}");
     let (ok, _, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "bogus"]);
     assert!(!ok && err.contains("bogus"), "{err}");
 }

@@ -142,11 +142,12 @@ fn number_column(name: &str, units: &str, designation: Designation, values: Vec<
 
 // ----- distribution fit ------------------------------------------------------------------------------------
 
-/// What [`Tool::DistFit`] does: fit each family to each chosen column by maximum likelihood.
+/// What [`Tool::DistFit`] does: fit each family to each chosen column and test the fit, as Origin's Distribution Fit
+/// does (estimates with 95 % limits, K-S, K-S modified and Anderson-Darling tests; spec section 16.1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DistFitSpec {
-    /// The families to fit, in the order of the result rows. A family that cannot take a column (negative
-    /// numbers for the lognormal) is left out for that column with a note.
+    /// The families to fit, in the order of the result rows. Origin refuses the whole run when one of them cannot
+    /// take the data (a lognormal for a number that is not above zero), and so does Sheaf.
     pub families: Vec<Family>,
 }
 
@@ -156,7 +157,7 @@ impl Default for DistFitSpec {
     }
 }
 
-/// The unit of each parameter of the family for data in `units`: location and scale parameters carry the unit
+/// The unit of each parameter of the family for data in `units`, in the order of `DistFit::params`: location and scale parameters carry the unit
 /// of the data, shapes and the parameters of the logarithm none.
 fn param_units(family: Family, units: &str) -> [String; 2] {
     let u = units.to_string();
@@ -168,8 +169,31 @@ fn param_units(family: Family, units: &str) -> [String; 2] {
     }
 }
 
+/// The parameters of a fit as text, in the order of Origin's report.
 fn param_text(family: Family, params: &[f64]) -> String {
-    family.param_names().iter().zip(params).map(|(n, v)| format!("{n} = {}", num(*v))).collect::<Vec<_>>().join(", ")
+    let names = family.param_names();
+    family.report_order().iter().map(|&i| format!("{} = {}", names[i], num(params[i]))).collect::<Vec<_>>().join(", ")
+}
+
+/// Origin's display of the p-value of the K-S modified test, which it only knows to lie in a range: `>0.15` and
+/// `<=0.01`.
+fn ks_modified_p_text(p: f64) -> String {
+    if p > 0.15 {
+        ">0.15".to_string()
+    } else if p <= 0.01 {
+        "<=0.01".to_string()
+    } else {
+        num(p)
+    }
+}
+
+/// The decision column of Origin's goodness-of-fit table: the 5 % level on the p-value shown.
+fn decision(family: Family, p: Option<f64>) -> String {
+    match p {
+        Some(p) if p < 0.05 => format!("Reject {}", family.name()),
+        Some(_) => format!("Can't reject {}", family.name()),
+        None => "--".to_string(),
+    }
 }
 
 fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
@@ -182,85 +206,134 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
             families.push(*f);
         }
     }
-    let mut table = ResultTable::new(&[
-        "N",
-        "Parameter 1",
-        "Parameter 2",
-        "Log-likelihood",
-        "AIC",
-        "BIC",
-        "KS D",
-        "KS Prob",
-        "Anderson-Darling A2",
-        "Anderson-Darling Prob",
-    ]);
+    let mut table = ResultTable::new(&["Estimate", "Lower 95%", "Upper 95%"]);
     let mut notes = Vec::new();
-    // Text columns of the result sheet: data, distribution, the two parameter names.
-    let (mut data_names, mut dist_names, mut p1_names, mut p2_names) = (vec![], vec![], vec![], vec![]);
+    // Parameter table of the sheet (one row per parameter) ...
+    let (mut p_data, mut p_dist, mut p_name) = (vec![], vec![], vec![]);
+    let (mut p_est, mut p_lo, mut p_hi) = (vec![], vec![], vec![]);
+    // ... goodness-of-fit table (one row per test) ...
+    let (mut g_data, mut g_dist, mut g_test) = (vec![], vec![], vec![]);
+    let (mut g_stat, mut g_p, mut g_dec) = (vec![], vec![], vec![]);
+    // ... and Sheaf's own extras, one row per fit.
+    let (mut x_data, mut x_dist) = (vec![], vec![]);
+    let (mut x_n, mut x_ll, mut x_aic, mut x_bic) = (vec![], vec![], vec![], vec![]);
     for inp in inputs {
+        // Origin refuses the whole run when a ticked family cannot take the data (a dialog opens in script mode);
+        // it does not skip the family.
+        let fits: Vec<(Family, Result<calc::DistFit, calc::FitError>)> =
+            families.iter().map(|&f| (f, calc::dist_fit(f, inp.ys()))).collect();
+        if fits.iter().all(|(_, r)| r.is_err()) {
+            return Err(AnalysisError::BadOption(format!(
+                "no distribution can be fitted to {}: it needs at least two numbers with some spread in the chosen rows",
+                inp.name
+            )));
+        }
+        if let Some((family, Err(e))) = fits.iter().find(|(_, r)| r.is_err()) {
+            return Err(AnalysisError::BadOption(format!(
+                "{}: the {} distribution cannot be fitted: {e}; leave it out of the distributions to fit",
+                inp.label,
+                family.name()
+            )));
+        }
         let mut best: Option<(f64, Family)> = None;
-        let mut fitted = 0;
-        for &family in &families {
-            let r = match calc::dist_fit(family, inp.ys()) {
-                Ok(r) => r,
-                Err(e) => {
-                    notes.push(format!("{}: the {} distribution was not fitted: {e}.", inp.label, family.name()));
-                    continue;
-                }
-            };
-            fitted += 1;
+        for (family, r) in fits {
+            let Ok(r) = r else { continue };
             let names = family.param_names();
             let units = param_units(family, &inp.units);
-            let p2 = r.params.get(1).copied().unwrap_or(f64::NAN);
-            let mut row_units = vec![String::new(); 10];
-            row_units[1] = units[0].clone();
-            row_units[2] = units[1].clone();
-            table.push_row(
-                format!("{} - {}", inp.label, family.name()),
-                vec![r.n as f64, r.params[0], p2, r.log_likelihood, r.aic, r.bic, r.ks_d, r.ks_p, r.ad, r.ad_p],
-                row_units,
-            );
-            data_names.push(inp.label.clone());
-            dist_names.push(family.name().to_string());
-            p1_names.push(names[0].to_string());
-            p2_names.push(names.get(1).map_or(String::new(), |n| n.to_string()));
-            let ad_p = if r.ad_p.is_nan() { String::new() } else { format!(" (approximate p = {})", num(r.ad_p)) };
+            // Origin's order of the parameters (the Weibull: scale, then shape).
+            for (k, &i) in family.report_order().iter().enumerate() {
+                let (lo, hi) = r.limits[i];
+                table.push_row(
+                    format!("{} - {} - {}", inp.label, family.name(), names[i]),
+                    vec![r.params[i], lo, hi],
+                    vec![units[i].clone(); 3],
+                );
+                p_data.push(inp.label.clone());
+                p_dist.push(if k == 0 { family.name().to_string() } else { String::new() });
+                p_name.push(names[i].to_string());
+                p_est.push(r.params[i]);
+                p_lo.push(lo);
+                p_hi.push(hi);
+            }
+            let mut rows: Vec<(&str, f64, String, String)> = Vec::new();
+            match r.ks_plain {
+                Some((d, p)) => rows.push(("K-S test", d, num(p), decision(family, Some(p)))),
+                // Origin prints `--` for fewer than three numbers; the Weibull has no such row.
+                None if family != Family::Weibull => rows.push(("K-S test", f64::NAN, "--".into(), "--".into())),
+                None => {}
+            }
+            if let Some((d, p)) = r.ks_modified {
+                let text = p.map_or_else(|| "--".to_string(), ks_modified_p_text);
+                rows.push(("K-S modified test", d, text, decision(family, p)));
+            }
+            let ad_p = (!r.ad_p.is_nan()).then_some(r.ad_p);
+            rows.push(("A-D test", r.ad, ad_p.map_or_else(|| "--".to_string(), num), decision(family, ad_p)));
+            for (k, (test, stat, p, dec)) in rows.iter().enumerate() {
+                g_data.push(inp.label.clone());
+                g_dist.push(if k == 0 { family.name().to_string() } else { String::new() });
+                g_test.push(test.to_string());
+                g_stat.push(*stat);
+                g_p.push(p.clone());
+                g_dec.push(dec.clone());
+            }
+            x_data.push(inp.label.clone());
+            x_dist.push(family.name().to_string());
+            x_n.push(r.n as f64);
+            x_ll.push(r.log_likelihood);
+            x_aic.push(r.aic);
+            x_bic.push(r.bic);
+            let limits = family
+                .report_order()
+                .iter()
+                .map(|&i| format!("{} 95% limits {} to {}", names[i], num(r.limits[i].0), num(r.limits[i].1)))
+                .collect::<Vec<_>>()
+                .join("; ");
+            let tests = rows
+                .iter()
+                .map(|(t, d, p, dec)| format!("{t} {} (p {p}, {dec})", num(*d)))
+                .collect::<Vec<_>>()
+                .join("; ");
             notes.push(format!(
-                "{}, {}: {}; log-likelihood {}, AIC {}, BIC {}; Kolmogorov-Smirnov D = {} (p = {} for a distribution known in advance); Anderson-Darling A2 = {}{ad_p}.",
+                "{}, {}: {} ({limits}); {tests}. Sheaf extras: log-likelihood {}, AIC {}, BIC {} (at the maximum likelihood estimates).",
                 inp.label,
                 family.name(),
                 param_text(family, &r.params),
                 num(r.log_likelihood),
                 num(r.aic),
                 num(r.bic),
-                num(r.ks_d),
-                num(r.ks_p),
-                num(r.ad),
             ));
             if best.is_none_or(|(a, _)| r.aic < a) {
                 best = Some((r.aic, family));
             }
         }
-        if fitted == 0 {
-            return Err(AnalysisError::BadOption(format!(
-                "no distribution can be fitted to {}: it needs at least two numbers with some spread in the chosen rows",
-                inp.name
-            )));
-        }
-        if let (Some((_, f)), true) = (best, fitted > 1) {
+        if let (Some((_, f)), true) = (best, families.len() > 1) {
             notes.push(format!("{}: the lowest AIC is that of the {} distribution.", inp.label, f.name()));
         }
     }
-    let mut on_sheet = vec![label_column("Data", data_names), label_column("Distribution", dist_names)];
-    let col = |i: usize| table.rows.iter().map(|(_, v)| v[i]).collect::<Vec<f64>>();
-    on_sheet.push(number_column("N", "", Designation::Y, col(0)));
-    on_sheet.push(label_column("Parameter 1", p1_names));
-    on_sheet.push(number_column("Value 1", "", Designation::Y, col(1)));
-    on_sheet.push(label_column("Parameter 2", p2_names));
-    on_sheet.push(number_column("Value 2", "", Designation::Y, col(2)));
-    for (i, h) in table.headers.iter().enumerate().skip(3) {
-        on_sheet.push(number_column(h, "", Designation::Y, col(i)));
-    }
+    let extra = |mut c: SheetColumn| {
+        c.comments = "Sheaf extra, not an Origin output".to_string();
+        c
+    };
+    let on_sheet = vec![
+        label_column("Data", p_data),
+        label_column("Distribution", p_dist),
+        label_column("Parameter", p_name),
+        number_column("Estimate", "", Designation::Y, p_est),
+        number_column("Lower 95%", "", Designation::Y, p_lo),
+        number_column("Upper 95%", "", Designation::Y, p_hi),
+        label_column("Data (goodness of fit)", g_data),
+        label_column("Distribution (goodness of fit)", g_dist),
+        label_column("Test", g_test),
+        number_column("Statistic", "", Designation::Y, g_stat),
+        label_column("P-value", g_p),
+        label_column("Decision", g_dec),
+        extra(label_column("Data (criteria)", x_data)),
+        extra(label_column("Distribution (criteria)", x_dist)),
+        extra(number_column("N", "", Designation::Y, x_n)),
+        extra(number_column("Log-likelihood", "", Designation::Y, x_ll)),
+        extra(number_column("AIC", "", Designation::Y, x_aic)),
+        extra(number_column("BIC", "", Designation::Y, x_bic)),
+    ];
     Ok(Output { table: Some(table), on_sheet, notes, graph: None, more_graphs: Vec::new() })
 }
 
@@ -582,40 +655,110 @@ mod tests {
     }
 
     #[test]
-    fn distribution_fit_lists_every_family_with_its_criteria() {
+    fn distribution_fit_has_origins_parameter_table_goodness_of_fit_table_and_sheaf_extras() {
         let (mut p, ids) = project();
         let r = run(&mut p, &ids[..1], Tool::DistFit(DistFitSpec::default()));
         assert!(r.message.contains("Distribution fit") && r.message.contains("DistFit1"), "{}", r.message);
-        assert_eq!(texts(&p, &r, "Distribution"), ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull"]);
-        assert_eq!(texts(&p, &r, "Parameter 1")[3], "Shape");
+        // Parameter table: the distribution name on the first row of each family, Origin's parameter names.
+        assert_eq!(
+            texts(&p, &r, "Distribution"),
+            ["Normal", "", "Lognormal", "", "Exponential", "Gamma", "", "Weibull", ""]
+        );
+        assert_eq!(
+            texts(&p, &r, "Parameter"),
+            [
+                "Location mu",
+                "Scale sigma",
+                "Location mu",
+                "Scale sigma",
+                "Mean theta",
+                "Shape alpha",
+                "Scale theta",
+                "Scale alpha",
+                "Shape beta"
+            ]
+        );
+        let (est, lo, hi) = (cell(&p, &r, "Estimate"), cell(&p, &r, "Lower 95%"), cell(&p, &r, "Upper 95%"));
+        // The normal fit of A: the mean and the standard deviation with divisor n - 1, mean +- z s / sqrt(n).
+        let a = p.workbook(r.book).unwrap().sheets[0].columns[0].numeric().unwrap().to_vec();
+        let n = a.len() as f64;
+        let mean = a.iter().sum::<f64>() / n;
+        let sd = (a.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+        assert!((est[0] - mean).abs() < 1e-12 && (est[1] - sd).abs() < 1e-12);
+        let half = 1.959_963_984_540_054 * sd / n.sqrt();
+        assert!((lo[0] - (mean - half)).abs() < 1e-12 && (hi[0] - (mean + half)).abs() < 1e-12);
+        assert!(lo.iter().zip(&est).zip(&hi).all(|((l, e), h)| l < e && e < h));
+        // Goodness of fit: K-S, K-S modified, A-D (the Weibull has no plain K-S row), the decision at 5 %.
+        let tests = texts(&p, &r, "Test");
+        assert_eq!(tests.iter().filter(|t| *t == "K-S test").count(), 4);
+        assert_eq!(tests.iter().filter(|t| *t == "K-S modified test").count(), 5);
+        assert_eq!(tests.iter().filter(|t| *t == "A-D test").count(), 5);
+        let decisions = texts(&p, &r, "Decision");
+        assert!(decisions.iter().all(|d| d == "--" || d.starts_with("Reject ") || d.starts_with("Can't reject ")));
+        assert_eq!(decisions[0], "Can't reject Normal", "{decisions:?}");
+        // Sheaf's extras: one row per family, labelled as such.
         let (ll, aic, bic) = (cell(&p, &r, "Log-likelihood"), cell(&p, &r, "AIC"), cell(&p, &r, "BIC"));
         let (k, n) = ([2.0, 2.0, 1.0, 2.0, 2.0], 24.0_f64);
         for i in 0..5 {
             assert!((aic[i] - (2.0 * k[i] - 2.0 * ll[i])).abs() < 1e-9);
             assert!((bic[i] - (k[i] * n.ln() - 2.0 * ll[i])).abs() < 1e-9);
         }
-        // The normal fit of A: the mean and the standard deviation with divisor n.
-        let a = p.workbook(r.book).unwrap().sheets[0].columns[0].numeric().unwrap().to_vec();
-        let mean = a.iter().sum::<f64>() / n;
-        let sd = (a.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n).sqrt();
-        assert!((cell(&p, &r, "Value 1")[0] - mean).abs() < 1e-12);
-        assert!((cell(&p, &r, "Value 2")[0] - sd).abs() < 1e-12);
-        assert!(cell(&p, &r, "Value 2")[2].is_nan(), "the exponential family has one parameter");
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert!(ws.columns.iter().find(|c| c.long_name == "AIC").unwrap().comments.contains("Sheaf extra"));
         assert!(r.notes.iter().any(|n| n.contains("lowest AIC")), "{:?}", r.notes);
         let table = r.table.unwrap();
-        assert_eq!(table.rows.len(), 5);
-        assert_eq!(table.rows[3].0, "A - Gamma");
+        assert_eq!(table.headers, ["Estimate", "Lower 95%", "Upper 95%"]);
+        assert_eq!(table.rows.len(), 9);
+        assert_eq!(table.rows[5].0, "A - Gamma - Shape alpha");
+        // The Weibull is listed scale alpha, then shape beta (Origin's order), with the unit of the data on the scale.
+        assert_eq!(table.rows[7].0, "A - Weibull - Scale alpha");
+        assert_eq!(table.rows[8].0, "A - Weibull - Shape beta");
+        let wb = calc::dist_estimate(Family::Weibull, &a).unwrap();
+        assert!((est[7] - wb[1]).abs() < 1e-12 && (est[8] - wb[0]).abs() < 1e-12);
+        // The criteria are those of the maximum likelihood estimates, whose normal sigma has the divisor n.
+        let ml = calc::dist_log_likelihood(Family::Normal, &calc::dist_estimate(Family::Normal, &a).unwrap(), &a);
+        assert!((ll[0] - ml).abs() < 1e-9);
     }
 
     #[test]
-    fn families_that_cannot_take_the_data_are_skipped_with_a_note() {
+    fn the_run_is_refused_when_a_chosen_family_cannot_take_the_data() {
+        // Origin opens a dialog in script mode and never returns: the whole run is refused, no family is skipped.
         let (mut p, ids) = project();
-        let r = run(&mut p, &ids[2..3], Tool::DistFit(DistFitSpec::default()));
-        assert_eq!(texts(&p, &r, "Distribution"), ["Normal"]);
-        assert!(r.notes.iter().any(|n| n.contains("Lognormal distribution was not fitted")), "{:?}", r.notes);
+        let e = p.analyze(&Request {
+            columns: vec![ids[2]],
+            rows: RowRange::All,
+            tool: Tool::DistFit(DistFitSpec::default()),
+        });
+        let Err(AnalysisError::BadOption(m)) = e else { panic!("{e:?}") };
+        assert!(m.contains("Lognormal distribution cannot be fitted"), "{m}");
+        // The normal alone takes negative numbers.
+        let normal = DistFitSpec { families: vec![Family::Normal] };
+        let r = run(&mut p, &ids[2..3], Tool::DistFit(normal));
+        assert_eq!(texts(&p, &r, "Distribution")[0], "Normal");
         let only_gamma = DistFitSpec { families: vec![Family::Gamma] };
         let e = p.analyze(&Request { columns: vec![ids[2]], rows: RowRange::All, tool: Tool::DistFit(only_gamma) });
         assert!(matches!(e, Err(AnalysisError::BadOption(_))), "{e:?}");
+        // A refusal does not tell a CLI or MCP caller to clear something in a list that only the app has.
+        let Err(AnalysisError::BadOption(m)) = p.analyze(&Request {
+            columns: vec![ids[2]],
+            rows: RowRange::All,
+            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Normal, Family::Gamma] }),
+        }) else {
+            panic!("the gamma cannot take a negative number")
+        };
+        assert!(m.contains("Gamma distribution cannot be fitted") && !m.contains("clear it"), "{m}");
+        // When no family can take the column (equal negative numbers: the exponential needs a positive mean), the message
+        // says what the data lack.
+        let mut flat = Project::new();
+        let book = flat.add_workbook("flat");
+        let id = flat.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![-3.0; 5])).unwrap();
+        let e = flat.analyze(&Request {
+            columns: vec![id],
+            rows: RowRange::All,
+            tool: Tool::DistFit(DistFitSpec::default()),
+        });
+        let Err(AnalysisError::BadOption(m)) = e else { panic!("{e:?}") };
+        assert!(m.contains("no distribution can be fitted") && m.contains("some spread"), "{m}");
         let none = DistFitSpec { families: vec![] };
         assert!(p.analyze(&Request { columns: vec![ids[0]], rows: RowRange::All, tool: Tool::DistFit(none) }).is_err());
     }

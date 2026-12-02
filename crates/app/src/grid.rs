@@ -1774,7 +1774,9 @@ fn sheet_tabs(
             let backdrop = ui.painter().add(Shape::Noop);
             // Sheet Name to Show (T90): the short name, the long name or the long name if there is one.
             let shown = sheet.tab_text();
-            let text = if is_active { RichText::new(shown).strong() } else { RichText::new(shown) };
+            // Long Name on a sheet without one shows an empty tab, as Origin's (T90); a few spaces keep it clickable.
+            let painted = if shown.is_empty() { "    " } else { shown };
+            let text = if is_active { RichText::new(painted).strong() } else { RichText::new(painted) };
             ui.add_space(8.0);
             // T306: a tab can be dragged onto another tab to move its sheet there.
             let response = ui.add(egui::Label::new(text).sense(Sense::click_and_drag()));
@@ -1786,9 +1788,11 @@ fn sheet_tabs(
                 actions.push(Action::MoveSheet { book: book_id, from: from.sheet, to: i });
             }
             ui.add_space(12.0);
-            // For screen readers (and tests): a tab is a selectable item with the sheet's name.
+            // For screen readers (and tests): a tab is a selectable item with the sheet's name (the short name for
+            // an empty tab).
+            let spoken = if shown.is_empty() { sheet.name.as_str() } else { shown };
             response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_active, shown.to_string())
+                egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_active, spoken.to_string())
             });
             let rect = Rect::from_min_max(
                 Pos2::new(response.rect.left() - 8.0, bar.top()),

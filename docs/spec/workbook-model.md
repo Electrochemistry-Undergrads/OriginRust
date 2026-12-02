@@ -1064,8 +1064,10 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
 - **Sheet Name to Show** has three items in Origin 2016: Long Name if available, Short Name (ticked for a
   new sheet) and Long Name (the greyed inventory had listed "Both", which Origin 2016 does not have). The
   choice is **per sheet**: Long Name on Sheet1 showed "Potential scan" on its tab and left Sheet2's tab
-  "Sheet2" although Sheet2 had a long name. Long Name if available falls back to the short name. Sheaf also
-  shows the short name for Long Name on a sheet without a long name (Origin's empty case not measured).
+  "Sheet2" although Sheet2 had a long name. Long Name if available falls back to the short name. Long Name on a
+  sheet without a long name shows an **empty tab** (only the tab's outline; measured 2026-12-02, Origin 2016:
+  `re-workspace/scratch/t90-empty`, local only); Sheaf paints it a few spaces wide so it can be clicked, and
+  screen readers hear the short name.
   One undo step ("Sheet name to show").
 - **Duplicate Without Data** adds the copy after the last sheet, named as a new sheet (the first free
   SheetN: Sheet3 next to Sheet1 and Sheet2), with the long name followed by " 1" ("Potential scan 1"; a

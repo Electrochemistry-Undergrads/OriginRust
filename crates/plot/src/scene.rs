@@ -135,6 +135,10 @@ pub enum ObjectKind {
     StraightLine(usize),
     /// A colour scale or bubble scale: its index in `Layer::scales`.
     Scale(usize),
+    /// A computed trendline label, indexed within its plot's `decor.trendlines`.
+    TrendlineLabel { plot: usize, trendline: usize },
+    /// A fitted or moving-average curve, indexed within its plot's `decor.trendlines`.
+    TrendlineCurve { plot: usize, trendline: usize },
     /// A plot: its index in `Layer::plots`.
     Plot(usize),
 }

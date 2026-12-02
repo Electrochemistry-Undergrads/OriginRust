@@ -49,7 +49,7 @@ fn curves(s: &Scene) -> Vec<Vec<(f64, f64)>> {
 fn texts(s: &Scene) -> Vec<(String, f64, f64)> {
     let mut out: Vec<(String, f64, f64)> = Vec::new();
     let mut last_x = f64::INFINITY;
-    for i in &s.layers[0].plots {
+    for i in s.layers[0].plots.iter().chain(&s.layers[0].overlay) {
         if let Item::Text(t) = i
             && t.color == CURVE
         {
@@ -193,7 +193,7 @@ fn style_and_hidden_kinds() {
     let s = scene(&p, g);
     assert!(
         s.layers[0]
-            .plots
+            .overlay
             .iter()
             .any(|i| matches!(i, Item::Text(t) if t.color == plot_color && t.text.starts_with("y")))
     );
@@ -228,7 +228,7 @@ fn labels_of_layers_sharing_a_frame_stack_instead_of_overlapping() {
     let s = scene(&p, g);
     let label_ys = |layer: usize| -> Vec<f64> {
         let mut out: Vec<f64> = Vec::new();
-        for i in &s.layers[layer].plots {
+        for i in &s.layers[layer].overlay {
             if let Item::Text(t) = i
                 && t.color == CURVE
                 && !out.iter().any(|y| (y - t.y).abs() < 1e-9)
@@ -241,4 +241,135 @@ fn labels_of_layers_sharing_a_frame_stack_instead_of_overlapping() {
     let (left, right) = (label_ys(0), label_ys(r));
     assert_eq!((left.len(), right.len()), (1, 1));
     assert!(right[0] > left[0] + 5.0, "right layer label {} below left {}", right[0], left[0]);
+}
+
+#[test]
+fn label_hits_keep_plot_and_trendline_indices_when_other_curves_have_no_label() {
+    use crate::scene::{ItemList, ObjectKind};
+    let (mut p, g) = project(&XS, &YS, Template::Scatter);
+    add(&mut p, g, TrendKind::MovingAverage { window: 2 });
+    add(&mut p, g, TrendKind::Linear);
+    let mut second = p.graph(g).unwrap().layers[0].plots[0].clone();
+    second.decor.trendlines = vec![Trendline::new(TrendKind::Exponential)];
+    p.graph_mut(g).unwrap().layers[0].plots.push(second);
+    let s = scene(&p, g);
+    let labels: Vec<_> =
+        s.layers[0].objects.iter().filter(|o| matches!(o.kind, ObjectKind::TrendlineLabel { .. })).collect();
+    assert_eq!(labels.len(), 2);
+    for (o, kind) in labels.iter().zip([
+        ObjectKind::TrendlineLabel { plot: 0, trendline: 1 },
+        ObjectKind::TrendlineLabel { plot: 1, trendline: 0 },
+    ]) {
+        assert_eq!(o.kind, kind);
+        assert_eq!(o.list, ItemList::Overlay);
+        assert!(s.layers[0].overlay[o.items.clone()].iter().all(|it| matches!(it, Item::Text(_))));
+        let at = (o.bounds.x + o.bounds.w / 2.0, o.bounds.y + o.bounds.h / 2.0);
+        assert_eq!(hit::hit_test(&s, at, 0.0), hit::Hit::Object { layer: 0, kind });
+    }
+    p.graph_mut(g).unwrap().layers[0].display.show_data = false;
+    assert!(!scene(&p, g).layers[0].objects.iter().any(|o| matches!(o.kind, ObjectKind::TrendlineLabel { .. })));
+}
+
+#[test]
+fn moved_label_is_unclipped_above_data_and_leaves_the_fitted_curve_unchanged() {
+    use crate::scene::ObjectKind;
+    let (mut p, g) = project(&XS, &YS, Template::Scatter);
+    add(&mut p, g, TrendKind::Linear);
+    let original = scene(&p, g);
+    let before = texts(&original)[0].clone();
+    {
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        layer.display.data_on_top = true;
+        layer.plots[0].decor.trendlines[0].label_offset_pt = (30.0, -70.0);
+    }
+    let moved = scene(&p, g);
+    assert_eq!(curves(&moved), curves(&original));
+    let after = texts(&moved)[0].clone();
+    assert_eq!(after.0, before.0);
+    assert!((after.1 - before.1 - 30.0).abs() < 1e-9);
+    assert!((after.2 - before.2 + 70.0).abs() < 1e-9);
+    let label = moved.layers[0].objects.iter().find(|o| matches!(o.kind, ObjectKind::TrendlineLabel { .. })).unwrap();
+    assert!(label.items.start >= moved.layers[0].underlay_len);
+    assert!(label.bounds.y + label.bounds.h < moved.layers[0].clip.y);
+    let at = (label.bounds.x + label.bounds.w / 2.0, label.bounds.y + label.bounds.h / 2.0);
+    assert_eq!(hit::hit_test(&moved, at, 0.0), hit::Hit::Object { layer: 0, kind: label.kind });
+    let svg = crate::svg::write_svg(&moved);
+    assert!(svg.find("class=\"overlay\"").unwrap() < svg.find("y = ").unwrap());
+    let bounds = fit_content_bounds(&p, g).unwrap().unwrap();
+    assert!(bounds.1 < moved.layers[0].clip.y - 30.0, "Fit Page includes the moved label");
+}
+
+#[test]
+fn curve_hits_follow_paint_order_above_coincident_data_in_both_layer_orders() {
+    use crate::scene::{ItemList, ObjectKind};
+    let ys = XS.map(|x| 2.0 * x);
+    let (mut p, g) = project(&XS, &ys, Template::Line);
+    for _ in 0..2 {
+        let t = add(&mut p, g, TrendKind::Linear);
+        t.show_equation = false;
+        t.show_r2 = false;
+    }
+    for data_on_top in [false, true] {
+        p.graph_mut(g).unwrap().layers[0].display.data_on_top = data_on_top;
+        let s = scene(&p, g);
+        let objects: Vec<_> =
+            s.layers[0].objects.iter().filter(|o| matches!(o.kind, ObjectKind::TrendlineCurve { .. })).collect();
+        assert_eq!(objects.len(), 2);
+        for (index, object) in objects.iter().enumerate() {
+            assert_eq!(object.kind, ObjectKind::TrendlineCurve { plot: 0, trendline: index });
+            assert_eq!(object.list, ItemList::Plots);
+            assert!(s.layers[0].plots[object.items.clone()].iter().all(|it| matches!(it, Item::Path { .. })));
+        }
+        let at = curves(&s)[0][100];
+        assert_eq!(
+            hit::hit_test(&s, at, 2.0),
+            hit::Hit::Object { layer: 0, kind: ObjectKind::TrendlineCurve { plot: 0, trendline: 1 } }
+        );
+    }
+}
+
+#[test]
+fn curve_hits_include_thick_strokes_and_respect_the_data_clip() {
+    use crate::scene::ObjectKind;
+    let (mut p, g) = project(&XS, &[4.0; 6], Template::Line);
+    let t = add(&mut p, g, TrendKind::Linear);
+    t.width_pt = 12.0;
+    t.show_equation = false;
+    t.show_r2 = false;
+    let s = scene(&p, g);
+    let at = curves(&s)[0][100];
+    assert_eq!(
+        hit::hit_test(&s, (at.0, at.1 + 5.0), 0.0),
+        hit::Hit::Object { layer: 0, kind: ObjectKind::TrendlineCurve { plot: 0, trendline: 0 } }
+    );
+    let axis = &mut p.graph_mut(g).unwrap().layers[0].y_axis;
+    axis.min = Some(-1.0);
+    axis.max = Some(1.0);
+    let clipped = scene(&p, g);
+    let at = curves(&clipped)[0][100];
+    assert!(at.1 < clipped.layers[0].clip.y);
+    assert!(!matches!(
+        hit::hit_test(&clipped, at, 0.0),
+        hit::Hit::Object { kind: ObjectKind::TrendlineCurve { .. }, .. }
+    ));
+}
+
+#[test]
+fn upper_layer_data_keeps_priority_over_a_lower_fitted_curve() {
+    use crate::scene::ObjectKind;
+    use sheaf_core::graph::LayerDrawingOrder;
+    let ys = XS.map(|x| 2.0 * x);
+    let (mut p, g) = project(&XS, &ys, Template::Line);
+    let t = add(&mut p, g, TrendKind::Linear);
+    t.show_equation = false;
+    t.show_r2 = false;
+    let graph = p.graph_mut(g).unwrap();
+    graph.page.style.layer_drawing_order = LayerDrawingOrder::LayerByLayer;
+    let mut upper = graph.layers[0].clone();
+    upper.plots[0].decor.trendlines.clear();
+    upper.plots[0].line.width_pt = 4.0;
+    graph.layers.push(upper);
+    let s = scene(&p, g);
+    let at = curves(&s)[0][100];
+    assert_eq!(hit::hit_test(&s, at, 2.0), hit::Hit::Object { layer: 1, kind: ObjectKind::Plot(0) });
 }

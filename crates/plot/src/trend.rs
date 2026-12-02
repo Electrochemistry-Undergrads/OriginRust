@@ -10,7 +10,7 @@ use crate::LayerGeometry;
 use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
-use crate::scene::{Anchor, Item, line_to, move_to};
+use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
 use sheaf_calc::trend::{self, TrendKind};
 use sheaf_core::Color;
 use sheaf_core::graph::{Font, Layer, LineStyle, Trendline};
@@ -106,19 +106,34 @@ pub(crate) fn label_lines(pds: &[PlotData], geom: &LayerGeometry) -> usize {
     n
 }
 
-/// Draws the trendlines of every plot of a layer after the data, and their labels one line per
-/// trendline from the top left corner of the frame down, below the `first_line` lines that the
-/// earlier layers of the same frame wrote.
+/// A computed label, deferred until the overlay is drawn so it can move outside the plot frame.
+pub(crate) struct Label {
+    plot: usize,
+    trendline: usize,
+    text: String,
+    font: Font,
+    at: (f64, f64),
+}
+
+pub(crate) struct Env<'a> {
+    pub objects: &'a mut Vec<SceneObject>,
+    pub layer: usize,
+    pub measurer: &'a dyn TextMeasurer,
+}
+
+/// Draws the trendline curves and returns their labels, one line per trendline from the top left
+/// corner down, below the `first_line` lines that earlier layers of the same frame wrote.
 pub(crate) fn draw(
     out: &mut Vec<Item>,
     layer: &Layer,
     pds: &[PlotData],
     geom: &LayerGeometry,
     first_line: usize,
-    m: &dyn TextMeasurer,
-) {
+    env: Env<'_>,
+) -> Vec<Label> {
+    let mut labels = Vec::new();
     if geom.polar.is_some() || geom.ternary.is_some() {
-        return;
+        return labels;
     }
     let font = &layer.legend.font;
     let mut line = first_line;
@@ -127,7 +142,8 @@ pub(crate) fn draw(
             continue;
         }
         let (xs, ys) = points(pd);
-        for t in &pd.plot.decor.trendlines {
+        let plot = layer.plots.iter().position(|p| std::ptr::eq(p, pd.plot)).unwrap_or(0);
+        for (trendline, t) in pd.plot.decor.trendlines.iter().enumerate() {
             let Some((pts, text)) = curve(t, &xs, &ys, geom) else { continue };
             let color: Color = t.color.unwrap_or_else(|| crate::rug::plot_color(pd.plot));
             let mut d = String::new();
@@ -148,7 +164,27 @@ pub(crate) fn draw(
             }
             if !d.is_empty() && t.width_pt > 0.0 {
                 let style = LineStyle { dash: t.dash, ..LineStyle::solid(color, t.width_pt) };
+                let start = out.len();
                 out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(&style)) });
+                let object = env.objects.len();
+                crate::hit::record(
+                    env.objects,
+                    out,
+                    start,
+                    ObjectKind::TrendlineCurve { plot, trendline },
+                    env.layer,
+                    ItemList::Plots,
+                    &[],
+                    env.measurer,
+                );
+                if let Some(object) = env.objects.get_mut(object) {
+                    // Include the visible stroke, including a thick horizontal constant fit.
+                    let pad = t.width_pt / 2.0;
+                    object.bounds.x -= pad;
+                    object.bounds.y -= pad;
+                    object.bounds.w += 2.0 * pad;
+                    object.bounds.h += 2.0 * pad;
+                }
             }
             if !text.is_empty() {
                 let size = font.size_pt;
@@ -158,9 +194,34 @@ pub(crate) fn draw(
                     f.x + LABEL_MARGIN + t.label_offset_pt.0,
                     f.y + LABEL_MARGIN + size + line as f64 * size * 1.3 + t.label_offset_pt.1,
                 );
-                crate::text::place(out, m, &text, &font, size, at, Anchor::Start, 0.0);
+                labels.push(Label { plot, trendline, text, font, at });
                 line += 1;
             }
         }
+    }
+    labels
+}
+
+/// Draws the computed labels as pickable overlay objects without re-fitting their curves.
+pub(crate) fn draw_labels(
+    out: &mut Vec<Item>,
+    objects: &mut Vec<SceneObject>,
+    layer: usize,
+    labels: Vec<Label>,
+    m: &dyn TextMeasurer,
+) {
+    for label in labels {
+        let start = out.len();
+        crate::text::place(out, m, &label.text, &label.font, label.font.size_pt, label.at, Anchor::Start, 0.0);
+        crate::hit::record(
+            objects,
+            out,
+            start,
+            ObjectKind::TrendlineLabel { plot: label.plot, trendline: label.trendline },
+            layer,
+            ItemList::Overlay,
+            &[],
+            m,
+        );
     }
 }

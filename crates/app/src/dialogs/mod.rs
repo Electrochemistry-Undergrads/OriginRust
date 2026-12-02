@@ -90,6 +90,7 @@ pub mod row_filter;
 pub mod run_chart;
 pub mod sample_projects;
 pub mod sampling;
+pub mod scale_title;
 pub mod scatter_matrix;
 pub mod send_ppt;
 pub mod set_values;

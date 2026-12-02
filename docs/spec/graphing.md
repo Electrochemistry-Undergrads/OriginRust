@@ -5551,8 +5551,18 @@ Origin facts (documentation only, nothing measured; no Origin on the machine tha
   "Points of Window" 2 to 10; the fitted equation and/or the R-Square value (Pearson's R for linear) can be
   shown, not for Moving Average; a Label Position button; line colour, thickness (pt) and style. A hidden
   trendline cannot be brought back (it is added again). [W:origin-help/mini-toolbar; quick-help/add-trendlines]
-- Not documented: default type, order and window, how Power, Logarithmic and Exponential are fitted, how
-  R-square is defined for them, trailing or centred averaging, the label's default place and style.
+- Current [Mini Toolbar documentation](https://docs.originlab.com/origin-help/mini-toolbar/) places
+  fitted-curve/trendline labels at the line's end by default; Label Position offers placement relative
+  to Panel/Layer. Sheaf's top-left stacked default differs. This follow-up is documentation evidence;
+  installed Origin 2016 predates the feature, so no native label-drag measurement is claimed.
+- The Mini Toolbar guide links to OriginLab's [2D Smoother description](https://www.originlab.com/FileExchange/details.aspx?fid=434)
+  for trend types. That app documents transformed linear fits for Power and Exponential when the Y
+  offset is fixed at zero, and `y = a + b ln(x)` when the logarithmic X shift is fixed at zero. It also
+  offers offset/shift variants that Sheaf does not expose. These documented zero-offset forms agree
+  with Sheaf's formulas below; they do not establish the Mini Toolbar defaults, R-squared space or
+  numeric parity. The app's documented polynomial limit (6) differs from the Mini Toolbar's limit (10).
+- Not measured: default type, order and window, how Power, Logarithmic and Exponential are fitted, how
+  R-square is defined for them, trailing or centred averaging and default label style.
 
 Sheaf's choices (all unmeasured):
 
@@ -5603,10 +5613,32 @@ Sheaf's choices (all unmeasured):
   exponential `y = 2.12e^(0.3152x)`; logarithmic `y = 8.888ln(x) + 1.167`), then `, R2 = 0.9876` (superscript
   2). Show Equation and Show R-squared choose the parts; a line with neither is not written. A trendline
   whose fit cannot be made draws nothing.
+- Label dragging (2026-12-01): labels are separate pickable overlay objects above the data, unclipped
+  by the axes frame. Pointer dragging changes only the selected trendline's existing `label_offset_pt`
+  in page points, accounting for view zoom; release commits one "Move objects" Undo/Redo step.
+  Escape, switching tools, deleting a layer, or a document revision change cancels the gesture. The source plot
+  and full trendline snapshot are checked before applying the move. Label bounds count in Fit Page
+  to Layers. Ordinary clicks and context menus select the owning plot; no schema/fit change.
 - App: the plot's right-click menu has Add Trendline... (always), and Edit Trendline... and Remove Trendline
   (only when the plot has one). With several, Edit and Remove act on the last one. The dialog has Type, Order
   or Points of Window, Show Equation, Show R2, Color (Auto or fixed), Width, Dash, OK, Cancel; OK is one undo
   step ("Add trendline", "Edit trendline"), Remove is one ("Remove trendline").
+- Single-plot Mini Toolbar entry (2026-12-01): a Pointer click on a visible Cartesian Line, Scatter
+  or Line + Symbol plot shows Add Trendline... at the graph window's top right. It opens the existing
+  dialog for that plot, retaining its validation and one-step history. The toolbar uses the graph's
+  UI layer without changing page geometry. It closes on Escape, another object, context menu, drag,
+  tool/layer/selection change, pointer departure or a document revision; source-column IDs are checked.
+  This text-button layout and dialog route are unmeasured Sheaf choices. Origin's direct type menu,
+  grouped-plot entry, global View switch and fade/placement are still open.
+- Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
+  including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
+  tried before its source data; higher-layer data keeps its existing priority over lower curves.
+  Selection, properties and context menus still belong to the source plot. Clicking that plot's
+  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
+  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
+  offers Add only, since the current dialog edits the last trendline; it never silently edits a
+  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
+  Per-curve direct style/label controls and editing earlier trendlines remain open.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5615,8 +5647,9 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: a Mini Toolbar, a label dragged with the mouse (the offset is in the model only), a trendline per
-  group of plots, a trendline hit test, Pearson's R for linear, confidence bands, fit parameters to a sheet.
+- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+  native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
+  Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
 ## 20. Data menu tools: Mask, Remove Bad and Move Data Points (T48)
 
@@ -7156,6 +7189,11 @@ https://www.originlab.com/doc/origin-help/bubblescale):
   default but no colour scale: the user adds it.
 - A bubble scale is a label-type object, a legend of sample bubbles with numeric labels, for any symbol plot that
   uses size indexing; Layout is Linear (a row) or Nested; Levels by increment, count or dataset.
+- Both current help pages document Title controls for visibility, text, position, rotation and font.
+  Automatic title text uses column-metadata substitution: `%(?R, @options)` for color mapping and
+  `%(?S, @options)` for size indexing. These are documented facts checked 2026-12-01, not an Origin
+  2016 native measurement: [color scale Title](https://docs.originlab.com/origin-help/colorscale/),
+  [bubble scale Title](https://docs.originlab.com/origin-help/bubblescale/).
 - When the items are enabled, where the objects land by default and what they take as defaults are undocumented.
 
 Sheaf (this slice):
@@ -7185,6 +7223,15 @@ Sheaf (this slice):
   Sheaf keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
   documents layer-percentage positions for color scales and describes bubble scales as specialized label objects.
   [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
+- Titles (2026-12-01, Sheaf controls; native dialog parity unmeasured): the scale context menu's
+  **Edit Title...** opens **Scale Title**. **Use mapped column name** keeps the existing automatic
+  title (`None`). Unticking it uses the entered text, including an empty string to hide the title.
+  OK saves only that scale's title in one **Edit scale title** Undo step; unchanged OK adds no step.
+  Cancel, Esc and closing the window discard the draft. A document revision change closes the
+  editor to prevent its indices from addressing a replacement scale or layer. Saved projects and
+  exports use the same title; mappings, scale positions and other scales are preserved.
+  Origin's title substitution strings, independent Show switch, position, rotation and font controls
+  remain outside this editor.
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their

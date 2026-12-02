@@ -132,6 +132,18 @@ pub(super) fn run(
         num(w.anova.f),
         num(w.anova.p)
     ));
+    // T620: Tukey-Kramer comparisons of every pair.
+    for pair in &w.pairs {
+        notes.push(format!(
+            "Tukey: {} - {} = {} ({pct}% {} to {}), Prob {}.",
+            w.groups[pair.a].0,
+            w.groups[pair.b].0,
+            num(pair.diff),
+            num(pair.low),
+            num(pair.high),
+            num(pair.p)
+        ));
+    }
     for (name, g) in w.groups.iter().filter(|(n, _)| *n != control) {
         notes.push(format!(
             "{name}: fold change {} ({pct}% {} to {}), Prob {} (Welch), {} (Dunnett).",
@@ -157,6 +169,12 @@ pub(super) fn run(
         column_of("Lane index", Designation::X, w.lanes.iter().map(|l| index_of(&l.group)).collect()),
         column_of("Lane ratio", Designation::Y, w.lanes.iter().map(|l| l.ratio).collect()),
         column_of("Lane fold change", Designation::Y, w.lanes.iter().map(|l| l.fold).collect()),
+        // T620: every pair of groups (Tukey-Kramer).
+        label_column("Pair", w.pairs.iter().map(|p| format!("{} - {}", w.groups[p.a].0, w.groups[p.b].0)).collect()),
+        column_of("Difference", Designation::Y, w.pairs.iter().map(|p| p.diff).collect()),
+        column_of(&format!("Tukey lower {pct}%"), Designation::Y, w.pairs.iter().map(|p| p.low).collect()),
+        column_of(&format!("Tukey upper {pct}%"), Designation::Y, w.pairs.iter().map(|p| p.high).collect()),
+        column_of("Prob (Tukey)", Designation::Y, w.pairs.iter().map(|p| p.p).collect()),
     ];
     let graph = spec.graph.then(|| XyGraph {
         plots: vec![
@@ -210,6 +228,8 @@ mod tests {
             "{:?}",
             out.notes
         );
+        // T620: one pair, c - t = 1 - 2.
+        assert!(out.notes.iter().any(|n| n.starts_with("Tukey: c - t = -1 (")), "{:?}", out.notes);
         let graph = out.new_graph.unwrap();
         let cols = super::super::dist::plot_columns(&p, graph);
         assert_eq!(cols[0].1, "Fold change (plot)");

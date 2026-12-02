@@ -33,3 +33,9 @@ a = stats.f_oneway(ctrl, drug, dose2)
 print(f"anova F={a.statistic:.15g} p={a.pvalue:.15g}")
 d = stats.dunnett(drug, dose2, control=ctrl)
 print("dunnett t", ", ".join(f"{v:.15g}" for v in d.statistic), "p", ", ".join(f"{v:.15g}" for v in d.pvalue))
+
+# T620: Tukey-Kramer all-pairs comparisons of the fold changes (scipy.stats.tukey_hsd).
+t = stats.tukey_hsd(ctrl, drug, dose2)
+ci = t.confidence_interval(0.95)
+for i, j in [(0, 1), (0, 2), (1, 2)]:
+    print(f"tukey {i}-{j}: diff={t.statistic[i, j]:.15g} p={t.pvalue[i, j]:.15g} low={ci.low[i, j]:.15g} high={ci.high[i, j]:.15g}")

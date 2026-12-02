@@ -13,6 +13,11 @@
 //! pooled variance `MS within`: `t = (mean - mean_control) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the
 //! `k - 1` comparisons (`crate::dunnett`).
 //!
+//! **Every pair** (T620): Tukey-Kramer comparisons of the mean fold changes, `diff = mean_a - mean_b`, standard error
+//! `sqrt(MSW / 2 (1/n_a + 1/n_b))`, adjusted probability `P(Q > |diff| / SE)` of the studentized range with `k` means
+//! and `N - k` degrees of freedom (`crate::anova::ptukey_upper`) and the simultaneous interval
+//! `diff -+ q(confidence) SE`.
+//!
 //! Checked against numpy and scipy (`tools/western-ref.py`) in the tests below.
 
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
@@ -43,6 +48,18 @@ pub struct Anova {
     pub p: f64,
 }
 
+/// A Tukey-Kramer comparison of two groups (T620): indices into [`Western::groups`] (`a < b`) and
+/// `mean_a - mean_b` with its simultaneous interval and adjusted probability.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pair {
+    pub a: usize,
+    pub b: usize,
+    pub diff: f64,
+    pub low: f64,
+    pub high: f64,
+    pub p: f64,
+}
+
 /// One lane used: its group, normalized ratio and fold change.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lane {
@@ -57,6 +74,8 @@ pub struct Western {
     pub lanes: Vec<Lane>,
     pub groups: Vec<(String, GroupResult)>,
     pub anova: Anova,
+    /// Every pair of groups (T620), in the order (0, 1), (0, 2), .., (1, 2), ..
+    pub pairs: Vec<Pair>,
 }
 
 /// Why the quantification failed.
@@ -190,11 +209,32 @@ pub fn quantify(
         .collect::<Vec<_>>();
     let mut groups = groups;
     let anova = across_groups(&mut groups, control);
+    let pairs = tukey_pairs(&groups, anova.df_within, confidence);
     Ok(Western {
         lanes: lanes.into_iter().map(|(group, ratio)| Lane { group, ratio, fold: ratio / mc }).collect(),
         groups,
         anova,
+        pairs,
     })
+}
+
+/// Tukey-Kramer comparisons of every pair of groups (T620), from the pooled variance of the fold changes.
+fn tukey_pairs(groups: &[(String, GroupResult)], df: f64, confidence: f64) -> Vec<Pair> {
+    let k = groups.len() as f64;
+    let ss_within: f64 = groups.iter().map(|(_, g)| (g.n as f64 - 1.0) * g.sd_fold * g.sd_fold).sum();
+    let msw = ss_within / df;
+    let q = crate::anova::qtukey(confidence, k, df);
+    let mut out = Vec::new();
+    for a in 0..groups.len() {
+        for b in a + 1..groups.len() {
+            let (ga, gb) = (&groups[a].1, &groups[b].1);
+            let diff = ga.mean_fold - gb.mean_fold;
+            let se = (msw / 2.0 * (1.0 / ga.n as f64 + 1.0 / gb.n as f64)).sqrt();
+            let p = if se > 0.0 { crate::anova::ptukey_upper(diff.abs() / se, k, df) } else { f64::NAN };
+            out.push(Pair { a, b, diff, low: diff - q * se, high: diff + q * se, p });
+        }
+    }
+    out
 }
 
 /// The one-way ANOVA of the fold changes and Dunnett's tests against the control, written into `groups` (T593).
@@ -271,6 +311,19 @@ mod tests {
         // quadrature of crate::dunnett gives 2.429e-5 (not checked against a second exact method).
         assert!((d.p_dunnett - 2.94315211090135e-05).abs() < 1e-5, "{}", d.p_dunnett);
         assert!((e.p_dunnett - 0.0425192099967807).abs() < 1e-5, "{}", e.p_dunnett);
+        // T620: scipy.stats.tukey_hsd (diff = mean_a - mean_b, 95% interval, adjusted p).
+        let expect = [
+            (0, 1, -1.26678941570442, 3.38315894485852e-05, -1.61382802672738, -0.91975080468146),
+            (0, 2, 0.360202159334239, 0.0562047335356854, -0.01079772136, 0.731202040028477),
+            (1, 2, 1.62699157503866, 6.32271650113925e-06, 1.2799529640157, 1.97403018606162),
+        ];
+        assert_eq!(w.pairs.len(), 3);
+        for (pair, (a, b, diff, p, low, high)) in w.pairs.iter().zip(expect) {
+            assert_eq!((pair.a, pair.b), (a, b));
+            assert!(close(pair.diff, diff), "{pair:?}");
+            assert!((pair.p - p).abs() < 1e-8 * p.max(1e-3), "{pair:?} vs {p}");
+            assert!((pair.low - low).abs() < 1e-8 && (pair.high - high).abs() < 1e-8, "{pair:?}");
+        }
         assert_eq!(w.lanes.len(), 10);
     }
 

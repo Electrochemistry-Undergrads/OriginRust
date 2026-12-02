@@ -2997,13 +2997,17 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
   freedom, in a note) and Dunnett's many-to-one test of each group against the control with the pooled variance
   (`t = (mean - mean_c) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the `k - 1` comparisons; Prob (Dunnett),
   empty for the control). scipy's `f_oneway` and `dunnett` agree (Dunnett to its quasi-Monte Carlo accuracy).
+- **Every pair** (T620): Tukey-Kramer comparisons of the mean fold changes (`mean_a - mean_b`, standard error
+  `sqrt(MSW / 2 (1/n_a + 1/n_b))`, the simultaneous interval from the studentized range quantile and the adjusted
+  Prob from its upper tail), as notes and the columns Pair, Difference, Tukey lower/upper and Prob (Tukey) after the
+  lanes; `scipy.stats.tukey_hsd` agrees.
 - The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
-normalization and post hoc tests other than Dunnett's (Tukey) are not built.
+normalization and a test on log fold changes are not built.
 
 ## 5 Where results go (ADR 0005)
 

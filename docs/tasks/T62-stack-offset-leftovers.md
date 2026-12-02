@@ -7,6 +7,19 @@ ADR 0010. **Inventory:** 8 locations tagged `T62`.
 **Ownership:** stack-mode menu/model/rendering/range, stacked histogram template, waterfall colour
 mapping. Coordinate panel/template work with T60/T61; reuse their helpers after they land.
 
+## Cumulative Integrate shading follow-up (2026-12-01)
+
+The Integrate overlay shifts both curve and baseline with the existing cumulative
+row offsets. The endpoint baseline follows those offsets as a polyline; source
+baseline crossings interpolate the offset too. Filtered and masked rows keep
+their original offset indices. The displayed area and New Output retain the
+source-data calculation, and other stack modes use their existing placements.
+Graphing 13.15 records this Sheaf policy without a new native gadget measurement.
+Both initial painted-coordinate regressions fail on unchanged production code;
+an earlier test-helper compilation pilot is excluded. Scoped checks and full
+workspace integration are pending. Incremental mode, native cumulative storage
+and the other measured/rendering leftovers remain open.
+
 ## Goal
 
 Graph > Offset Grouped Data in Layer changes the active layer's stack mode with a current-mode

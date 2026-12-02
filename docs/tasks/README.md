@@ -575,7 +575,10 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T512](T512-upset-set-colours.md) | UpSet plot coloured by set | S | done 2026-11-27 (graphing 14.35) |
 | [T583](T583-batch-reports.md) | Batch Processing writes a linked Notes report for each file (rest of T439) | S | done 2026-11-30 (notes-window.md "Linked reports") |
 | [T584](T584-western-blot.md) | Western blot quantification: bands over a loading control, fold change against a control group | S | done 2026-11-30 (statistics 54) |
+| [T621](T621-western-log2.md) | Western blot statistics on log2 fold changes (geometric means) | S | done 2026-12-01 (statistics 54) |
+| [T620](T620-western-tukey.md) | Western blot: Tukey-Kramer comparisons of every pair of groups | S | done 2026-12-01 (statistics 54) |
 | [T593](T593-western-anova.md) | Western blot: one-way ANOVA and Dunnett's test against the control | S | done 2026-11-30 (statistics 54) |
+| [T619](T619-qpcr-genorm-steps.md) | qPCR: geNorm stepwise exclusion and pairwise variation V | S | done 2026-12-01 (statistics 50) |
 | [T617](T617-qpcr-genorm.md) | qPCR: geNorm stability M of the reference genes | S | done 2026-12-01 (statistics 50) |
 | [T616](T616-qpcr-reference-factors.md) | qPCR: one amplification factor per reference gene | S | done 2026-12-01 (statistics 50) |
 | [T585](T585-qpcr-reference-genes.md) | qPCR with several reference genes (geometric mean) | S | done 2026-11-30 (statistics 50) |

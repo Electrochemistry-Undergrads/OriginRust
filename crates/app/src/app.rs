@@ -9494,6 +9494,7 @@ impl SheafApp {
                 }
             }
         }
+        let renaming_graph = self.rename.as_ref().is_some_and(|d| self.doc.project().graph(d.window).is_some());
         if let Some(d) = &mut self.rename {
             let mut open = true;
             let mut done = false;
@@ -9509,7 +9510,11 @@ impl SheafApp {
                         ui.label("Short Name");
                         ui.add(egui::TextEdit::singleline(&mut d.short_name).desired_width(200.0));
                     });
-                    ui.weak("Letters and digits, at most 13 characters (as in Origin).");
+                    ui.weak(if renaming_graph {
+                        "Letters, digits, _ and -, at most 24 characters (as in Origin)."
+                    } else {
+                        "Letters and digits, at most 13 characters (as in Origin)."
+                    });
                     // T249: Origin's Window Properties have Comments.
                     ui.label("Comments");
                     ui.add(egui::TextEdit::multiline(&mut d.comments).desired_width(320.0).desired_rows(3));

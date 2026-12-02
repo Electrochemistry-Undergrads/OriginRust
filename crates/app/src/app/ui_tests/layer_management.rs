@@ -327,6 +327,212 @@ fn linking_layer_2_to_layer_1_keeps_its_place_and_shows_in_the_grid() {
     assert!((page.left - before.left).abs() < 1e-9 && (page.width - before.width).abs() < 1e-9);
 }
 
+fn link_text(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).click();
+    settle(h);
+    ctrl(h, egui::Key::A);
+    h.event(egui::Event::Text(value.into()));
+    settle(h);
+    assert_eq!(
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).accesskit_node().value().as_deref(),
+        Some(value),
+        "{label}"
+    );
+}
+
+fn link_formula(h: &mut Harness<'static, SheafApp>, axis: &str, from: &str, to: &str) {
+    click(h, &format!("{axis} Axis Link"));
+    click(h, "Custom Formula");
+    link_text(h, &format!("{axis} From Formula"), from);
+    link_text(h, &format!("{axis} To Formula"), to);
+}
+
+fn open_link(h: &mut Harness<'static, SheafApp>) {
+    open(h);
+    click(h, "Layer2");
+    click(h, "Link");
+    click(h, "Link To");
+    h.get_all_by_label("1").last().unwrap().click();
+    settle(h);
+}
+
+#[test]
+fn custom_formula_links_apply_to_selected_layers_and_survive_undo_and_reopen() {
+    let mut h = with_layers("lm-custom-link", 3);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Set parent limits", |p| {
+        let parent = &mut p.graph_mut(id).unwrap().layers[0];
+        parent.x_axis.min = Some(2.0);
+        parent.x_axis.max = Some(14.0);
+        parent.y_axis.min = Some(3.0);
+        parent.y_axis.max = Some(9.0);
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    let before_frames = frames(&h);
+    open_link(&mut h);
+    click(&mut h, "Layer3");
+    link_formula(&mut h, "X", "X1+10", "X2+50");
+    link_formula(&mut h, "Y", "Y2*2", "y1/2");
+    click(&mut h, "Apply");
+    assert_eq!(project(&h), &before);
+    click(&mut h, "Undo");
+    assert!(h.query_by_label("X From Formula").is_none());
+    click(&mut h, "Link To");
+    h.get_all_by_label("1").last().unwrap().click();
+    settle(&mut h);
+    link_formula(&mut h, "X", "X1+10", "X2+50");
+    link_formula(&mut h, "Y", "Y2*2", "y1/2");
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    let expected = graph(&h).layers.clone();
+    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    for i in [1, 2] {
+        let link = graph(&h).valid_link(i).unwrap();
+        assert_eq!(link.parent, 0);
+        assert_eq!(link.x, ScaleLink::Custom { from: "X1+10".into(), to: "X2+50".into() });
+        assert_eq!(link.y, ScaleLink::Custom { from: "Y2*2".into(), to: "y1/2".into() });
+        // Existing Origin 2016 endpoint fixture (graphing 21.15), now entered through Link.
+        assert_eq!(geometry[i].x.endpoints(), (12.0, 64.0));
+        assert_eq!(geometry[i].y.endpoints(), (18.0, 1.5));
+        assert_eq!(graph(&h).page_frame(i), before_frames[i]);
+    }
+    assert_eq!(h.state().doc.undo_label(), Some("Layer Management"));
+    menu(&mut h, "Edit", "Undo Layer Management");
+    assert_eq!(project(&h), &before);
+    menu(&mut h, "Edit", "Redo Layer Management");
+    assert_eq!(graph(&h).layers, expected);
+
+    let folder = save_dir("lm-custom-link");
+    for extension in ["sheaf", "opj"] {
+        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("linked.{extension}"))).unwrap();
+        if extension == "opj" {
+            assert!(saved.warnings.iter().any(|warning| warning.contains("axis link formulas")));
+        }
+        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        assert_eq!(reopened.project.graph(id).unwrap().layers, expected);
+    }
+    let revision = h.state().doc.revision();
+    open_link(&mut h);
+    let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X From Formula").value("X1+10"));
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+#[test]
+fn custom_formula_link_errors_keep_the_draft_and_all_selected_layers_unchanged() {
+    let mut h = with_layers("lm-custom-link-invalid", 3);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Set logarithmic child", |p| {
+        p.graph_mut(id).unwrap().layers[2].x_axis.scale = ScaleKind::Log10;
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    open_link(&mut h);
+    click(&mut h, "Layer3");
+    link_formula(&mut h, "X", "0", "10");
+    click(&mut h, "Apply");
+    assert!(h.query_by_label_contains("Layer 3: enter X formulas").is_some());
+    assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
+    for from in ["1/0", "X1+", "X9", "10"] {
+        link_text(&mut h, "X From Formula", from);
+        click(&mut h, "Apply");
+        assert!(h.query_by_label_contains("enter X formulas").is_some(), "{from}");
+        assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
+        assert_eq!(project(&h), &before);
+        let _ = h.get(By::new().role(egui::accesskit::Role::TextInput).label("X From Formula").value(from));
+    }
+    link_text(&mut h, "X From Formula", "1");
+    click(&mut h, "Apply");
+    assert!(h.query_by_label_contains("enter X formulas").is_none());
+    assert!(!h.get_by_label("Undo").accesskit_node().is_disabled());
+    assert_eq!(project(&h), &before);
+    click(&mut h, "Cancel");
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
+fn custom_formula_link_validation_uses_the_proposed_parent_range() {
+    let mut h = with_layers("lm-custom-link-parent-range", 2);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Prepare straight-linked automatic range", |p| {
+        let graph = p.graph_mut(id).unwrap();
+        graph.layers[0].plots.clear();
+        graph.layers[0].x_axis.min = None;
+        graph.layers[0].x_axis.max = None;
+        assert!(graph.set_link(1, Some(0)));
+        graph.layers[1].link.as_mut().unwrap().x = ScaleLink::Straight;
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    let original_parent = sheaf_plot::layout_geometry(project(&h), id).unwrap()[0].x.endpoints();
+    let mut without_child = before.clone();
+    assert!(without_child.graph_mut(id).unwrap().delete_layer(1));
+    let independent_parent = sheaf_plot::layout_geometry(&without_child, id).unwrap()[0].x.endpoints();
+    assert_ne!(original_parent.1, independent_parent.1);
+    open_link(&mut h);
+    // Finite over the old Straight-linked range, but not after the child stops extending it.
+    let from = format!("1/(X2-{})", independent_parent.1);
+    link_formula(&mut h, "X", &from, "20");
+    click(&mut h, "Apply");
+    assert!(h.query_by_label_contains("enter X formulas").is_some());
+    assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
+    assert_eq!(project(&h), &before);
+    link_text(&mut h, "X From Formula", "X1+10");
+    link_text(&mut h, "X To Formula", "X2+50");
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let parent = geometry[0].x.endpoints();
+    assert_ne!(parent, original_parent);
+    assert_eq!(geometry[1].x.endpoints(), (parent.0 + 10.0, parent.1 + 50.0));
+    assert_eq!(graph(&h).layers[0], before.graph(id).unwrap().layers[0]);
+}
+
+#[test]
+fn custom_formula_links_respect_the_childs_custom_scale_domain() {
+    let mut h = with_layers("lm-custom-link-custom-scale", 2);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Set custom child scale", |p| {
+        let axis = &mut p.graph_mut(id).unwrap().layers[1].x_axis;
+        axis.scale = ScaleKind::CustomFormula;
+        axis.custom_scale = Some(sheaf_core::scales::CustomScale { direct: "ln(x)".into(), inverse: "exp(x)".into() });
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    open_link(&mut h);
+    link_formula(&mut h, "X", "-10", "-1");
+    click(&mut h, "Apply");
+    assert!(h.query_by_label_contains("enter X formulas").is_some());
+    assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
+    assert_eq!(project(&h), &before);
+    link_text(&mut h, "X From Formula", "1");
+    link_text(&mut h, "X To Formula", "10");
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    assert_eq!(geometry[1].x.endpoints(), (1.0, 10.0));
+    assert!(geometry[1].x.formula.is_some());
+}
+
+#[test]
+fn preview_undo_with_no_selected_layer_clears_old_formula_fields() {
+    let mut h = with_layers("lm-custom-link-clear-selection", 2);
+    let before = project(&h).clone();
+    open_link(&mut h);
+    link_formula(&mut h, "X", "X1+10", "X2+50");
+    click(&mut h, "Apply");
+    click(&mut h, "Arrange");
+    click(&mut h, "Layer2");
+    click(&mut h, "Undo");
+    click(&mut h, "Link");
+    assert!(h.query_by_label("X From Formula").is_none());
+    assert!(h.get_by_label("X Axis Link").accesskit_node().is_disabled());
+    click(&mut h, "OK");
+    assert_eq!(project(&h), &before);
+}
+
 #[test]
 fn axes_apply_only_the_changed_settings_to_selected_layers() {
     let mut h = with_layers("lm-axes", 3);

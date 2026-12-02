@@ -4192,8 +4192,17 @@ the OK button to apply the changes in preview graph to source graph."; Undo, OK 
 page right-click and layer icon menu, the icon's layer selected): the layer list allows several
 layers. Add, Arrange, Size/Position, Link, Axes and Display work on a copy shown as
 numbered frames on a page-shaped preview. Undo takes back the last Apply. OK writes the copy in one
-undo step. Cancel and Escape discard it. Link displays Custom Formula expressions set in New
-Layer (Axes), section 21.15. Align, the Units combo and the reposition-parent switch are disabled.
+undo step. Cancel and Escape discard it. Link edits Custom Formula endpoint expressions for
+either dimension, including expressions set in New Layer (Axes), section 21.15. The controls
+use the same parent endpoint names and existing scale-link model. Apply validates every
+selected child against its own scale using the proposed preview's parent limits; an invalid
+formula leaves the preview unchanged and keeps the draft for correction. Preview Undo reloads
+the restored link. These validation and draft rules are Sheaf policy, with no fresh Origin
+dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
+Align, the Units combo and the reposition-parent switch remain disabled.
+The documented [layer-linking route](https://docs.originlab.com/user-guide/customizing-graphs/)
+and [endpoint names](https://docs.originlab.com/labtalk/ref/layer-axis-obj/) describe the
+shared mathematical relationship.
 Arrange with no selection takes every layer; "Treat Linked
 Layers as a group" places a layer with the layers linked to it as one unit; Link Layers links the
 later units to the first in position only. Sheaf choices (not measured): Move in "% of Reference

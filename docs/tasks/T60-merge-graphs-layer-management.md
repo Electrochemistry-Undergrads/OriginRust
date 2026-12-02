@@ -155,6 +155,17 @@ or all graphs in project order, uses the existing merge engine, and returns the 
 for export. Attached, creating the graph and optionally removing the source windows is one
 Undo step. See [MCP graph tools](../spec/mcp.md#52-graphs-and-export).
 
+**Link formula editor follow-up (2026-12-01, `codex/t60-link-formula`).** The Link tab
+can create and edit Custom Formula endpoint pairs on selected layers, using the existing
+link model and renderer. Invalid expressions or child-scale domains refuse the whole Apply
+and preserve the draft. Parent ranges come from the proposed preview, including automatic
+ranges after leaving a Straight link. Preview Undo reloads restored links; OK, Cancel and
+project history retain their existing behavior. The 2016 endpoint measurement and the
+documented formula contract are recorded in graphing 15.7d/21.15; this adds no fresh native
+measurement. Align, linked-position Units and parent repositioning remain open.
+Scoped validation passes: formatting, strict App/all-target Clippy, all 35 Layer Management
+UI tests (five new), inventory 63 and whitespace checks.
+
 **Branch:** `merge-graphs`. **Priority:** P0, wave 2, owner's stacked-figure priority.
 **Spec:** [graphing](../spec/graphing.md) 15 (add Merge Graph Windows and Layer Management
 subsections); ADR 0009. **Inventory:** 0 locations tagged `T60`.

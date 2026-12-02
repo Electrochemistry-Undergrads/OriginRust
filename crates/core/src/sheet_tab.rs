@@ -46,11 +46,13 @@ impl SheetLabel {
 }
 
 impl Worksheet {
-    /// The text on the sheet's tab.
+    /// The text on the sheet's tab. Long Name on a sheet without a long name shows nothing, as Origin 2016's
+    /// empty tab (measured 2026-12-02); Long Name if available falls back to the short name.
     pub fn tab_text(&self) -> &str {
         match self.tab_label {
             SheetLabel::Short => &self.name,
-            SheetLabel::LongIfAvailable | SheetLabel::Long if self.long_name.trim().is_empty() => &self.name,
+            SheetLabel::LongIfAvailable if self.long_name.trim().is_empty() => &self.name,
+            SheetLabel::Long if self.long_name.trim().is_empty() => "",
             SheetLabel::LongIfAvailable | SheetLabel::Long => &self.long_name,
         }
     }
@@ -332,6 +334,9 @@ mod tests {
         assert_eq!(wb.sheets[1].tab_text(), "Second");
         wb.sheets[1].long_name.clear();
         assert_eq!(wb.sheets[1].tab_text(), "Sheet2");
+        // Long Name on a sheet without one: Origin 2016 shows an empty tab (measured 2026-12-02).
+        wb.sheets[1].tab_label = SheetLabel::Long;
+        assert_eq!(wb.sheets[1].tab_text(), "");
         let json = serde_json::to_string(&wb.sheets[0]).unwrap();
         let back: Worksheet = serde_json::from_str(&json).unwrap();
         assert_eq!((back.long_name.as_str(), back.tab_label), ("Potential scan", SheetLabel::Long));

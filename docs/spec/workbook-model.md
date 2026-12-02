@@ -828,14 +828,21 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to
   12:00 by an hour. OK fills every selected column, one undo step ("Fill column"); a refused fill (no
   value, no text item) keeps the window open with the reason.
-- **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented, **not
-  measured**: Origin's COM class was unregistered). They have no window: they fill every selected column at once,
-  one undo step ("Fill column"), from the Column menu or the column header's Fill Column with submenu.
+- **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented; row counts
+  measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/t63-fill`, local only). They have no window: they
+  fill every selected column at once, one undo step ("Fill column"), from the Column menu or the column header's
+  Fill Column with submenu.
   - Row Numbers writes 1, 2, 3, ... and the random items write uniform numbers on [0, 1) (as `rnd()`) or normal
     numbers with mean 0 and SD 1 (as `grnd()`). Each column gets its own random numbers.
-  - They write every row of the sheet (its longest column), and 32 rows into a sheet without rows (Origin's new
-    sheet has 32). Text cells and the column's formula go; the number format stays.
-  - Not measured: Origin's row count for a partly filled sheet and for a selected cell range, and its generator.
+  - On whole columns they write every row of the sheet (its longest column: Row Numbers on an empty B next to a
+    5-row A wrote 1 to 5), and 32 rows into a sheet without rows (Origin's new sheet has 32; it wrote 41 when the
+    maximized window had grown the sheet to 41 rows, which Sheaf's sheets do not do). Text cells and the
+    column's formula go; the number format stays.
+  - On a selected range of two or more cells they write only those cells (`Project::fill_quick_rows`): Row
+    Numbers on C2:C4 of an empty C wrote 2, 3 and 4 (each cell's own row number) and left C1 empty. The column's
+    other cells keep their values. One selected cell fills the whole column (Sheaf's rule, not measured).
+  - Not measured: several columns at once and the random items (the automated menu did not open their submenu
+    reliably), and Origin's generator.
 
 ## 13d. Sampling interval (T84, measured 2026-11-16, Origin 2016)
 

@@ -4312,10 +4312,20 @@ impl SheafApp {
                 let seed = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(1, |t| t.as_nanos() as u64);
+                // T63: a selected cell range is filled on its rows only, as Origin 2016 does.
+                let range = columns
+                    .first()
+                    .and_then(|c| self.doc.project().locate(*c))
+                    .and_then(|(b, _, _)| self.books.get(&b.id))
+                    .and_then(|s| s.cell_rows());
                 let filled = self.doc.edit("Fill column", |p| {
                     let mut rows = 0;
                     for (k, c) in columns.iter().enumerate() {
-                        rows = p.fill_quick(*c, kind, seed.wrapping_add(k as u64))?;
+                        let seed = seed.wrapping_add(k as u64);
+                        rows = match &range {
+                            Some(r) => p.fill_quick_rows(*c, kind, r.clone(), seed)?,
+                            None => p.fill_quick(*c, kind, seed)?,
+                        };
                     }
                     Ok::<usize, sheaf_core::fill_pattern::FillError>(rows)
                 });

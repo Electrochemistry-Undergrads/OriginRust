@@ -3001,6 +3001,12 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
   `sqrt(MSW / 2 (1/n_a + 1/n_b))`, the simultaneous interval from the studentized range quantile and the adjusted
   Prob from its upper tail), as notes and the columns Pair, Difference, Tukey lower/upper and Prob (Tukey) after the
   lanes; `scipy.stats.tukey_hsd` agrees.
+- **Log2 fold changes** (T621, `Log2 fold changes (geometric means)` in the window, `--log2`): a lane's fold change
+  is its ratio over the control's geometric-mean ratio and every statistic above runs on `log2(fold)`; the table's
+  means and intervals are shown on the fold scale (Geometric mean fold change, `2^(mean -+ t SEM)`), SD and SEM are
+  in log2 units, Tukey's pairs become ratios of geometric means (`a / b`, interval `2^(...)`), and the graph draws
+  the interval's ends as points instead of SEM bars. A ratio at or below zero is refused. scipy agrees on the log2
+  scale (`tools/western-ref.py`).
 - The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.

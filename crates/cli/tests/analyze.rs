@@ -1654,6 +1654,10 @@ fn western_blot_runs_from_the_command_line() {
             && out.contains("One-way ANOVA of the fold changes: F(1, 4)"),
         "{out}"
     );
+    // T621: on log2 fold changes the geometric means are 1 and 2.
+    let (ok, out, err) =
+        sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10", "--log2"]);
+    assert!(ok && out.contains("log2 fold changes") && out.contains("Tukey: ctrl / drug = 0.5 ("), "{err} {out}");
     let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);
     assert!(!ok && (err.contains("control") || out.contains("control")), "{err} {out}");
 }

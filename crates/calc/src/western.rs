@@ -18,6 +18,12 @@
 //! and `N - k` degrees of freedom (`crate::anova::ptukey_upper`) and the simultaneous interval
 //! `diff -+ q(confidence) SE`.
 //!
+//! **On log2 fold changes** (T621, [`quantify_log2`]): a lane's fold change is its ratio over the control's
+//! geometric-mean ratio, and every statistic above runs on `log2(fold)`. The means and their intervals are shown
+//! back on the fold scale (`2^mean`, the geometric mean fold change), the SD and SEM stay in log2 units, and a Tukey
+//! pair's difference becomes the ratio of the two geometric means (`2^diff`, interval likewise). Ratios must be
+//! above zero.
+//!
 //! Checked against numpy and scipy (`tools/western-ref.py`) in the tests below.
 
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
@@ -76,6 +82,8 @@ pub struct Western {
     pub anova: Anova,
     /// Every pair of groups (T620), in the order (0, 1), (0, 2), .., (1, 2), ..
     pub pairs: Vec<Pair>,
+    /// The statistics ran on log2 fold changes (T621).
+    pub log2: bool,
 }
 
 /// Why the quantification failed.
@@ -88,6 +96,8 @@ pub enum WesternError {
     NoLoading(usize),
     ControlNotPositive,
     BadLevel,
+    /// A lane (0-based among the rows given) whose ratio is not above zero, which has no log (T621).
+    NonPositiveRatio(usize),
 }
 
 impl std::fmt::Display for WesternError {
@@ -103,6 +113,9 @@ impl std::fmt::Display for WesternError {
                 f.write_str("the control group's mean normalized ratio is not positive")
             }
             WesternError::BadLevel => f.write_str("the confidence level must lie between 0 and 1"),
+            WesternError::NonPositiveRatio(i) => {
+                write!(f, "lane {} has a ratio at or below zero, which has no log2 fold change", i + 1)
+            }
         }
     }
 }
@@ -125,6 +138,30 @@ pub fn quantify(
     control: &str,
     confidence: f64,
 ) -> Result<Western, WesternError> {
+    quantify_scaled(groups, target, loading, background, control, confidence, false)
+}
+
+/// [`quantify`] on log2 fold changes (T621; see the module notes).
+pub fn quantify_log2(
+    groups: &[String],
+    target: &[f64],
+    loading: &[f64],
+    background: f64,
+    control: &str,
+    confidence: f64,
+) -> Result<Western, WesternError> {
+    quantify_scaled(groups, target, loading, background, control, confidence, true)
+}
+
+fn quantify_scaled(
+    groups: &[String],
+    target: &[f64],
+    loading: &[f64],
+    background: f64,
+    control: &str,
+    confidence: f64,
+    log2: bool,
+) -> Result<Western, WesternError> {
     if groups.len() != target.len() || groups.len() != loading.len() {
         return Err(WesternError::Ragged);
     }
@@ -140,7 +177,11 @@ pub fn quantify(
         if l - b <= 0.0 {
             return Err(WesternError::NoLoading(i));
         }
-        lanes.push((g.clone(), (t - b) / (l - b)));
+        let ratio = (t - b) / (l - b);
+        if log2 && ratio <= 0.0 {
+            return Err(WesternError::NonPositiveRatio(i));
+        }
+        lanes.push((g.clone(), ratio));
     }
     let mut names: Vec<String> = Vec::new();
     for (g, _) in &lanes {
@@ -155,11 +196,18 @@ pub fn quantify(
     if let Some(n) = names.iter().find(|n| of(n).len() < 2) {
         return Err(WesternError::TooFewLanes(n.clone()));
     }
-    let (mc, _) = mean_sd(&of(control));
+    // T621: on the log2 scale the control's geometric-mean ratio is the reference.
+    let mc = if log2 {
+        let logs: Vec<f64> = of(control).iter().map(|r| r.ln()).collect();
+        mean_sd(&logs).0.exp()
+    } else {
+        mean_sd(&of(control)).0
+    };
     if mc.is_nan() || mc <= 0.0 {
         return Err(WesternError::ControlNotPositive);
     }
-    let folds = |name: &str| -> Vec<f64> { of(name).iter().map(|r| r / mc).collect() };
+    let folds =
+        |name: &str| -> Vec<f64> { of(name).iter().map(|r| if log2 { (r / mc).log2() } else { r / mc }).collect() };
     let control_folds = folds(control);
     let (cm, csd) = mean_sd(&control_folds);
     let cn = control_folds.len() as f64;
@@ -209,12 +257,22 @@ pub fn quantify(
         .collect::<Vec<_>>();
     let mut groups = groups;
     let anova = across_groups(&mut groups, control);
-    let pairs = tukey_pairs(&groups, anova.df_within, confidence);
+    let mut pairs = tukey_pairs(&groups, anova.df_within, confidence);
+    if log2 {
+        // Back on the fold scale: geometric means and ratios of geometric means.
+        for (_, g) in &mut groups {
+            (g.mean_fold, g.fold_low, g.fold_high) = (g.mean_fold.exp2(), g.fold_low.exp2(), g.fold_high.exp2());
+        }
+        for p in &mut pairs {
+            (p.diff, p.low, p.high) = (p.diff.exp2(), p.low.exp2(), p.high.exp2());
+        }
+    }
     Ok(Western {
         lanes: lanes.into_iter().map(|(group, ratio)| Lane { group, ratio, fold: ratio / mc }).collect(),
         groups,
         anova,
         pairs,
+        log2,
     })
 }
 
@@ -325,6 +383,40 @@ mod tests {
             assert!((pair.low - low).abs() < 1e-8 && (pair.high - high).abs() < 1e-8, "{pair:?}");
         }
         assert_eq!(w.lanes.len(), 10);
+    }
+
+    #[test]
+    fn log2_fold_changes_match_scipy() {
+        // T621: tools/western-ref.py, the same lanes on log2(ratio / geometric mean of the control's ratios).
+        let g: Vec<String> = ["ctrl", "ctrl", "ctrl", "drug", "drug", "drug", "drug", "dose2", "dose2", "dose2"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let target = [1200.0, 1350.0, 1100.0, 2600.0, 2900.0, 2400.0, 2750.0, 800.0, 950.0, 700.0];
+        let loading = [5000.0, 5200.0, 4800.0, 5100.0, 4900.0, 5000.0, 5300.0, 5000.0, 5100.0, 4950.0];
+        let w = quantify_log2(&g, &target, &loading, 100.0, "ctrl", 0.95).unwrap();
+        assert!(w.log2);
+        let near = |a: f64, b: f64| (a - b).abs() <= 1e-10 * b.abs().max(1.0);
+        let (c, d, e) = (&w.groups[0].1, &w.groups[1].1, &w.groups[2].1);
+        assert!(near(c.mean_fold, 1.0) && near(c.sd_fold, 0.103034483280781), "{c:?}");
+        assert!(near(c.fold_low, 0.837434439042665) && near(c.fold_high, 1.19412332879834));
+        assert!(near(d.mean_fold, 2.26344046844311) && near(d.sd_fold, 0.131938230028671), "{d:?}");
+        assert!(near(d.fold_low, 1.95690564481869) && near(d.fold_high, 2.61799170938599));
+        assert!(near(d.p, 4.65336095826741e-05) && near(e.p, 0.0241479603520089), "{} {}", d.p, e.p);
+        assert!(near(e.mean_fold, 0.63548787642787) && near(e.fold_low, 0.427954341617417));
+        assert!(near(w.anova.f, 118.978915763018) && near(w.anova.p, 3.94478637248475e-06), "{:?}", w.anova);
+        let expect = [
+            (0.441805302123913, 6.87934544498781e-05, 0.344335280671064, 0.566865888980064),
+            (1.57359414253673, 0.00382501929355195, 1.20550565864167, 2.05407457665193),
+            (3.56173666312266, 3.58908046449447e-06, 2.77595490066976, 4.56994746361744),
+        ];
+        for (pair, (ratio, p, low, high)) in w.pairs.iter().zip(expect) {
+            assert!(near(pair.diff, ratio) && near(pair.low, low) && near(pair.high, high), "{pair:?}");
+            assert!((pair.p - p).abs() < 1e-8 * p.max(1e-3), "{pair:?} vs {p}");
+        }
+        // A ratio at or below zero has no log.
+        let r = quantify_log2(&g, &[0.0; 10], &loading, 100.0, "ctrl", 0.95);
+        assert_eq!(r, Err(WesternError::NonPositiveRatio(0)));
     }
 
     #[test]

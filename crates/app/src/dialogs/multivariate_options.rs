@@ -480,6 +480,8 @@ impl MultiOptions {
                         s.confidence = pct / 100.0;
                     }
                 });
+                // T621: geometric means, the tests on log2 fold changes.
+                ui.checkbox(&mut s.log2, "Log2 fold changes (geometric means)");
                 ui.checkbox(&mut s.graph, "Fold change graph");
             }
             AnalysisKind::Cox => {

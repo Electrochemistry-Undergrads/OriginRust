@@ -8,7 +8,7 @@ the studentized range of `sheaf_calc::anova`), as notes and columns after the la
 
 ## Left
 
-- A test on log fold changes.
+- (A test on log fold changes: T621.)
 
 ## Tests
 

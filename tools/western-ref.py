@@ -39,3 +39,18 @@ t = stats.tukey_hsd(ctrl, drug, dose2)
 ci = t.confidence_interval(0.95)
 for i, j in [(0, 1), (0, 2), (1, 2)]:
     print(f"tukey {i}-{j}: diff={t.statistic[i, j]:.15g} p={t.pvalue[i, j]:.15g} low={ci.low[i, j]:.15g} high={ci.high[i, j]:.15g}")
+
+# T621: the same on log2 fold changes (fold = ratio / geometric mean of the control's ratios).
+gm = np.exp(np.log(ratio[g == "ctrl"]).mean())
+y = np.log2(ratio / gm)
+yc, yd, ye = (y[g == n] for n in ["ctrl", "drug", "dose2"])
+for name, v in [("ctrl", yc), ("drug", yd), ("dose2", ye)]:
+    n = len(v); sem = v.std(ddof=1) / np.sqrt(n); tq = stats.t.ppf(0.975, n - 1)
+    p = np.nan if name == "ctrl" else stats.ttest_ind(v, yc, equal_var=False).pvalue
+    print(f"log2 {name}: gmean={2 ** v.mean():.15g} sd={v.std(ddof=1):.15g} low={2 ** (v.mean() - tq * sem):.15g} high={2 ** (v.mean() + tq * sem):.15g} p={p:.15g}")
+a = stats.f_oneway(yc, yd, ye)
+print(f"log2 anova F={a.statistic:.15g} p={a.pvalue:.15g}")
+t = stats.tukey_hsd(yc, yd, ye)
+ci = t.confidence_interval(0.95)
+for i, j in [(0, 1), (0, 2), (1, 2)]:
+    print(f"log2 tukey {i}-{j}: ratio={2 ** t.statistic[i, j]:.15g} p={t.pvalue[i, j]:.15g} low={2 ** ci.low[i, j]:.15g} high={2 ** ci.high[i, j]:.15g}")

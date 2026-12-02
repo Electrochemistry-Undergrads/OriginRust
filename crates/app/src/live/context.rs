@@ -93,7 +93,11 @@ impl<'a> Context<'a> {
                             ObjectKind::XTitle => Some(json!({"kind": "x_title"})),
                             ObjectKind::YTitle => Some(json!({"kind": "y_title"})),
                             ObjectKind::Legend => Some(json!({"kind": "legend"})),
-                            ObjectKind::Plot(i) => layer.plots.get(i).map(|_| json!({"kind": "plot", "index": i + 1})),
+                            ObjectKind::Plot(i)
+                            | ObjectKind::TrendlineLabel { plot: i, .. }
+                            | ObjectKind::TrendlineCurve { plot: i, .. } => {
+                                layer.plots.get(i).map(|_| json!({"kind": "plot", "index": i + 1}))
+                            }
                             ObjectKind::Label(i) => {
                                 layer.labels.get(i).map(|_| json!({"kind": "label", "index": i + 1}))
                             }

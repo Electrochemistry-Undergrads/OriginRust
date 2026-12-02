@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Left: Mini Toolbar, mouse-dragged label, Origin's fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor ready for workspace gate 2026-12-01 (`codex/t43-trend-curve-hits`), pending workspace gate/local merge. Left: grouped/direct Mini Toolbar controls, earlier-curve editor, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -19,11 +19,78 @@ plot's context menu.
   value" (Pearson's R for linear); not for Moving Average; Label Position button; line colour,
   thickness (pt) and style; a hidden trendline cannot be brought back (re-add it).
   [W:origin-help/mini-toolbar; quick-help/add-trendlines]
-- Not documented (Sheaf's choices, unmeasured): default type (Linear), default order 2, window 2,
+- Current [Mini Toolbar documentation](https://docs.originlab.com/origin-help/mini-toolbar/) says
+  fitted-curve/trendline labels start at the end of the line; Label Position can place them relative
+  to Panel/Layer. Sheaf's top-left stacked default differs. This is documentation evidence, not a
+  native interaction measurement; installed Origin 2016 predates this feature.
+- The Mini Toolbar's linked [2D Smoother reference](https://www.originlab.com/FileExchange/details.aspx?fid=434)
+  documents the transformed Power/Exponential fits with zero Y offset and the logarithmic form with
+  zero X shift, agreeing with Sheaf's formulas. Its optional offsets/shifts are unsupported here;
+  its polynomial limit is 6 rather than the toolbar's 10. This does not establish toolbar defaults,
+  R² calculation space or numeric parity.
+- Not measured (Sheaf's choices): default type (Linear), default order 2, window 2,
   fitting method for Power/Log/Exponential (linearized least squares on ln-transformed data, as
   spreadsheets do; points that cannot be transformed are skipped), R² definition per type, label
   default position (top left inside the layer), default style (plot colour, dash, 1.5 pt), whether
   it updates with data (Sheaf: yes, computed at draw time), no worksheet output.
+
+## Label dragging follow-up (2026-12-01)
+
+Pointer dragging an equation/R² label updates only that trendline's existing page-point offset on
+release, in one Undo/Redo step. Labels draw above data and remain visible outside the axes frame;
+their bounds participate in Fit Page to Layers. Escape, switching tools, deleting a layer or a document edit
+during the gesture cancels it. Ordinary label selection/context menus belong to the source plot.
+There is no model/schema or fitting change. Native default placement, Panel/Layer positioning
+controls, Mini Toolbar behavior and numeric parity remain open.
+
+Validation: scoped App/Plot formatting and strict all-target Clippy passed. Nextest passed all 839
+selected tests (all Plot tests plus App trendline/alignment tests), including zoomed dragging of
+one label among several, one-step Undo/Redo and SVG restoration, Escape and deletion cancellation,
+stale move rejection, precise hit indices, and unclipped label drawing without curve changes.
+Inventory check passed (64 locations). Full workspace validation/local merge remains pending.
+
+## Single-plot Mini Toolbar entry (2026-12-01, ready for workspace gate)
+
+A normal Pointer click on a visible Cartesian Line, Scatter or Line + Symbol plot shows an
+Add Trendline... button in the graph window. It opens the existing trendline dialog for that
+plot, including all six types and their settings. Cancel leaves the project unchanged; OK uses
+the existing one-step history operation. The toolbar does not resize or move the graph page.
+Its target is discarded after a document revision, source-column change, selection/layer/tool
+change, drag, context menu, Escape, dismissal or pointer departure from the graph.
+
+The top-right text-button layout, lifetime and use of the settings dialog are Sheaf choices,
+without a native look/interaction claim. Origin documents a type menu in the Mini Toolbar for
+single and grouped line/scatter plots. Group-plot entry, direct type menus, per-trendline style
+and label controls, the global View switch and native fade/placement remain open. No fitting,
+model or project-file change is involved.
+
+Validation: App formatting and strict all-target Clippy passed. All 35 selected App interaction
+tests passed, including 15 graph zoom tests, the existing trendline/context tests and the two new
+toolbar cases. Both toolbar cases passed again with an assertion that page/content rectangles
+remain unchanged. Inventory check passed (64 locations). Full workspace validation/local merge
+is pending with this session.
+
+## Fitted-curve picking and last-curve editor (2026-12-01, ready for workspace gate)
+
+Fitted paths carry separate, transient hit metadata. Picking includes thick strokes and respects
+the data-frame clip. Within a layer the last drawn trendline wins over coincident data, while
+higher-layer data keeps its existing priority over lower-layer curves. Normal selection, context
+menus, properties and live status continue to identify the owning source plot.
+
+Clicking the source plot's last trendline shows Edit Trendline... beside Add in the Mini Toolbar.
+The existing dialog loads that trendline and preserves its dragged label offset; Cancel changes
+nothing, and OK/Undo/Redo retain the existing one-step operation. Earlier trendlines expose Add
+only: the current last-only dialog never silently edits another curve. A stale rendered scene
+cannot start a new label drag or provide a toolbar target after the document changes.
+
+No Core model, fit mathematics, project format or trendline drawing path changes. Per-curve direct
+style/label controls, editing an earlier trendline, grouped entry and native interaction/defaults
+remain open. Scoped Plot/App formatting and strict all-target Clippy passed. All 863 selected
+tests passed (all Plot tests and 36 App interaction/selection tests), including the three new
+curve-hit regressions and moved-label curve editing. Inventory and whitespace checks passed.
+The combined T43/T80 integration (`c319b928`) also passed App/Plot formatting and strict
+all-target Clippy, all 14 scale-title/trendline App tests, and inventory checks.
+Full workspace validation and local merge remain pending.
 
 ## Where
 

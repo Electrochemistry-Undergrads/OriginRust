@@ -1063,9 +1063,18 @@ fn layer_scene(
             }
         }
     }
-    if waterfall.is_none() {
-        crate::trend::draw(&mut scene.plots, layer, drawn, geom, first_label_line, m);
-    }
+    let trend_labels = if waterfall.is_none() {
+        crate::trend::draw(
+            &mut scene.plots,
+            layer,
+            drawn,
+            geom,
+            first_label_line,
+            crate::trend::Env { objects: &mut scene.objects, layer: index, measurer: m },
+        )
+    } else {
+        Vec::new()
+    };
     // Grid on Top of Data: the grid lines (not the background) are drawn after the plots.
     if layer.display.grid_on_top {
         let keep = background_items.min(scene.grid.len());
@@ -1253,6 +1262,7 @@ fn layer_scene(
         stack::draw_scale(out, layer, pds, geom, m);
     }
     if waterfall.is_none() && layer.display.show_data {
+        crate::trend::draw_labels(out, objects, index, trend_labels, m);
         crate::slope::draw(out, objects, project, layer, index, pds, geom, m);
         crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
     }

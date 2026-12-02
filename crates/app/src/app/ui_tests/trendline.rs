@@ -77,3 +77,190 @@ fn trendlines_are_added_edited_and_removed_from_the_plot_menu_one_undo_step_each
     menu(&mut h, "Edit", "Undo Add trendline");
     assert!(trends(&h, 0).is_empty());
 }
+
+fn label_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+}
+
+fn begin_label_drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+    pause(h);
+    for event in [egui::Event::PointerMoved(from), label_button(from, true), egui::Event::PointerMoved(to)] {
+        h.event(event);
+        h.step();
+    }
+}
+
+#[test]
+fn dragging_a_trendline_label_moves_only_that_label_and_undo_restores_the_export() {
+    let mut h = start(vec![data_file("trend-label-drag")]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].legend.visible = false;
+        for plot in &mut g.layers[0].plots {
+            plot.decor.trendlines =
+                vec![Trendline::new(TrendKind::Linear), Trendline::new(TrendKind::Polynomial { order: 2 })];
+        }
+    });
+    // At 50%, page distances differ from screen distances.
+    h.get_by_label("Standard toolbar: Zoom presets").click();
+    settle(&mut h);
+    h.get_by_label("50%").click();
+    settle(&mut h);
+    let before = graph(&h).clone();
+    let svg_before = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let from = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 1 });
+    let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
+    let screen_delta = graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero;
+    let to = from + screen_delta;
+    begin_label_drag(&mut h, from, to);
+    assert_eq!(*graph(&h), before, "preview does not edit the document");
+    h.event(label_button(to, false));
+    settle(&mut h);
+    let mut expected = before.clone();
+    let offset = trends(&h, 1)[1].label_offset_pt;
+    assert!((offset.0 - 24.0).abs() < 0.01 && (offset.1 + 20.0).abs() < 0.01, "{offset:?}");
+    expected.layers[0].plots[1].decor.trendlines[1].label_offset_pt = offset;
+    assert_eq!(*graph(&h), expected, "source points, fit options and every other label stay unchanged");
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
+    let svg_after = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    assert_ne!(svg_after, svg_before);
+    menu(&mut h, "Edit", "Undo Move objects");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"), "one history step for the complete drag");
+    menu(&mut h, "Edit", "Redo Move objects");
+    assert_eq!(*graph(&h), expected);
+    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
+    let label = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 1 });
+    right_click_at(&mut h, label);
+    assert!(h.query_by_label("Edit Trendline...").is_some(), "label context belongs to its plot");
+}
+
+#[test]
+fn escape_and_document_edits_cancel_a_trendline_label_drag() {
+    let mut h = start(vec![data_file("trend-label-cancel")]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].legend.visible = false;
+        g.layers[0].plots[0].decor.trendlines = vec![Trendline::new(TrendKind::Linear)];
+    });
+    let original = graph(&h).clone();
+    let from = on(&h, 0, ObjectKind::TrendlineLabel { plot: 0, trendline: 0 });
+    let to = from + egui::vec2(35.0, 25.0);
+    begin_label_drag(&mut h, from, to);
+    h.key_press(egui::Key::Escape);
+    h.step();
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_eq!(*graph(&h), original);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"));
+    begin_label_drag(&mut h, from, to);
+    edit_graph(&mut h, |g| g.layers[0].plots[0].decor.trendlines.clear());
+    let removed = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_eq!(*graph(&h), removed, "a stale drag cannot recreate a removed label");
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+fn show_plot_toolbar(h: &mut Harness<'static, SheafApp>, plot: usize) {
+    pause(h);
+    let at = on(h, 0, ObjectKind::Plot(plot));
+    click_at(h, at);
+    assert!(h.query_by_label("Add Trendline...").is_some(), "single-plot Mini Toolbar");
+}
+
+#[test]
+fn mini_toolbar_adds_to_the_clicked_plot_with_cancel_and_one_undo_step() {
+    let mut h = start(vec![data_file("trend-mini-toolbar")]);
+    let before = graph(&h).clone();
+    let page_and_content = graph_ui(&h).page_and_content().unwrap();
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 1);
+    assert_eq!(graph_ui(&h).page_and_content().unwrap(), page_and_content, "toolbar leaves page geometry intact");
+    assert_eq!(h.state().doc.revision(), revision, "showing the toolbar does not edit the project");
+    click(&mut h, "Add Trendline...");
+    assert!(h.state().trendline.is_some());
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    show_plot_toolbar(&mut h, 1);
+    click(&mut h, "Add Trendline...");
+    click(&mut h, "Type");
+    click(&mut h, "Polynomial");
+    click(&mut h, "OK");
+    assert!(trends(&h, 0).is_empty());
+    assert_eq!(trends(&h, 1), vec![Trendline::new(TrendKind::Polynomial { order: 2 })]);
+    let after = graph(&h).clone();
+    assert_eq!(h.state().doc.undo_label(), Some("Add trendline"));
+    menu(&mut h, "Edit", "Undo Add trendline");
+    assert_eq!(*graph(&h), before);
+    menu(&mut h, "Edit", "Redo Add trendline");
+    assert_eq!(*graph(&h), after);
+}
+
+#[test]
+fn mini_toolbar_dismissal_and_stale_selection_never_add_history() {
+    let mut h = start(vec![data_file("trend-mini-dismiss")]);
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 0);
+    key(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    show_plot_toolbar(&mut h, 0);
+    let axis = on(&h, 0, ObjectKind::XAxis);
+    click_at(&mut h, axis);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    assert_eq!(h.state().doc.revision(), revision);
+    show_plot_toolbar(&mut h, 0);
+    edit_graph(&mut h, |g| g.layers[0].legend.visible = false);
+    assert!(h.query_by_label("Add Trendline...").is_none(), "document edits dismiss a stale target");
+    let revision = h.state().doc.revision();
+    show_plot_toolbar(&mut h, 0);
+    h.get_by_label("Tools toolbar: Data Reader").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Add Trendline...").is_none());
+    assert_eq!(h.state().doc.revision(), revision);
+    assert!(trends(&h, 0).is_empty() && trends(&h, 1).is_empty());
+}
+
+#[test]
+fn clicking_a_fitted_curve_edits_its_own_plot_last_trendline_in_one_step() {
+    let mut h = start(vec![data_file("trend-curve-toolbar")]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].legend.visible = false;
+        for p in &mut g.layers[0].plots {
+            p.decor.trendlines = vec![Trendline::new(TrendKind::Linear)];
+        }
+    });
+    let from = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 0 });
+    let to = from + egui::vec2(18.0, 11.0);
+    begin_label_drag(&mut h, from, to);
+    h.event(label_button(to, false));
+    settle(&mut h);
+    assert_ne!(trends(&h, 1)[0].label_offset_pt, (0.0, 0.0));
+    let before = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    let open = |h: &mut Harness<'static, SheafApp>| {
+        pause(h);
+        let page = graph_ui(h).page_and_content().unwrap();
+        let at = on(h, 0, ObjectKind::TrendlineCurve { plot: 1, trendline: 0 });
+        click_at(h, at);
+        assert_eq!(graph_ui(h).page_and_content().unwrap(), page);
+        assert!(h.query_by_label("Edit Trendline...").is_some());
+        click(h, "Edit Trendline...");
+    };
+    open(&mut h);
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    open(&mut h);
+    click(&mut h, "Show R\u{b2}");
+    click(&mut h, "OK");
+    let mut expected = before.clone();
+    expected.layers[0].plots[1].decor.trendlines[0].show_r2 = false;
+    assert_eq!(*graph(&h), expected, "the other plot and all curve/style inputs remain unchanged");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit trendline"));
+    menu(&mut h, "Edit", "Undo Edit trendline");
+    assert_eq!(*graph(&h), before);
+    menu(&mut h, "Edit", "Redo Edit trendline");
+    assert_eq!(*graph(&h), expected);
+}

@@ -1336,6 +1336,12 @@ pub enum Action {
         layer: usize,
         line: usize,
     },
+    /// Edits the title of an existing colour or bubble scale.
+    EditScaleTitle {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+    },
     /// Move a straight line along its axis after a pointer drag.
     MoveStraightLine {
         graph: WindowId,

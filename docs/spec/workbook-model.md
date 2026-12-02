@@ -1722,8 +1722,9 @@ link and its subset and gathers the commands that act on it.
   Results, sheet 3", "Every sheet, hidden ones too", "Every visible sheet") and rows and columns; a PDF's pages
   ("Pages 2-4", "Every page"); "The whole file" when nothing narrows it; settings that cannot be read say so.
 - **Change Subset...** reopens the reader settings on the same file: the import window of Re-Import... for text and
-  CH Instruments books (T98), the PDF Tables window with the book's pages for a PDF (T601); OK replaces the book's
-  data in one "Re-import" step and keeps the new settings. Greyed for other importers (Excel: use Re-Import...).
+  CH Instruments books (T98), the Excel import window started from the book's saved settings with its saved sheets
+  ticked (T626), the PDF Tables window with the book's pages for a PDF (T601); OK replaces the book's data in one
+  "Re-import" step and keeps the new settings. Greyed for other importers.
 - **Refresh Now** is Re-Import Directly; **Auto Refresh...** opens 13t.
 - **Disconnect** keeps the data and forgets the file: the book's source and Auto Refresh are removed and its data is
   saved with the project again, one undo step ("Disconnect Data Connector"); Re-Import, Auto Refresh and Data

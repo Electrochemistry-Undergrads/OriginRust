@@ -20,9 +20,10 @@ pub struct DataConnectorDialog {
 }
 
 impl DataConnectorDialog {
-    /// Whether Change Subset... can reopen the book's reader settings: text, CH Instruments and PDF books.
+    /// Whether Change Subset... can reopen the book's reader settings: text, CH Instruments, Excel (T626) and PDF
+    /// books.
     pub fn subset_changeable(importer: &str) -> bool {
-        matches!(importer, "ascii" | "chi" | "pdf")
+        matches!(importer, "ascii" | "chi" | "excel" | "pdf")
     }
 
     pub fn show(&self, ctx: &egui::Context, project: &Project) -> ConnectorOutcome {
@@ -71,9 +72,10 @@ impl DataConnectorDialog {
                 ui.separator();
                 ui.horizontal(|ui| {
                     let changeable = Self::subset_changeable(&source.importer);
-                    let change = ui
-                        .add_enabled(changeable, egui::Button::new("Change Subset..."))
-                        .on_disabled_hover_text("Only text, CH Instruments and PDF sources reopen their settings");
+                    let change =
+                        ui.add_enabled(changeable, egui::Button::new("Change Subset...")).on_disabled_hover_text(
+                            "Only text, CH Instruments, Excel and PDF sources reopen their settings",
+                        );
                     if change.clicked() {
                         outcome = ConnectorOutcome::ChangeSubset;
                     }

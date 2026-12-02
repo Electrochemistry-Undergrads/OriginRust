@@ -5789,7 +5789,16 @@ impl SheafApp {
                 Some(s) if matches!(s.importer.as_str(), "ascii" | "chi") => {
                     self.reimport_with_options(book, PathBuf::from(&s.path));
                 }
-                _ => self.warn("Only text, CH Instruments and PDF sources reopen their settings"),
+                // An Excel book (T626): the Excel import window from its saved settings and sheets.
+                Some(s) if s.importer == "excel" => match sheaf_io::saved_options(&s) {
+                    Ok((_, _, excel)) => {
+                        let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
+                        d.start_from_saved(excel, book);
+                        self.import_excel = Some(d);
+                    }
+                    Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
+                },
+                _ => self.warn("Only text, CH Instruments, Excel and PDF sources reopen their settings"),
             },
             ConnectorOutcome::RefreshNow => self.apply(Action::Reimport { book, choose: false }, ctx),
             ConnectorOutcome::AutoRefresh => self.apply(Action::AutoRefresh { book }, ctx),
@@ -8660,8 +8669,13 @@ impl SheafApp {
                     if let Some(warning) = d.take_theme_warning() {
                         self.logs.warn(warning);
                     }
+                    let into = d.reimport_into;
                     self.import_excel = None;
-                    self.finish_import(request);
+                    match into {
+                        // Data Connector > Change Subset... (T626): the book's data is replaced.
+                        Some(book) => self.finish_reimport(book, request),
+                        None => self.finish_import(request),
+                    }
                 }
             }
         }

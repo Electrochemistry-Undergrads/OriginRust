@@ -588,6 +588,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | T622 | Import PDF Tables: cells spanning several columns (titles, grouped headers) no longer merge the columns | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T623 | Import PDF Tables: tables side by side split at a vertical gutter when their rows do not line up | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T625 | File > Import > Data Connector...: the source link, its data subset in words, Change Subset, Refresh Now, Auto Refresh, Disconnect | S | done 2026-12-02 (workbook-model 13t2; no brief file) |
+| T626 | Data Connector > Change Subset... for Excel books (Excel window from the saved settings and sheets, replaces the book's data) | XS | done 2026-12-02 (workbook-model 13t2; no brief file) |
 | T594 | Flash Fill arithmetic on dates: days between two date columns, a date plus a fixed number of days (stored day values) | XS | done 2026-11-30 (workbook-model Flash Fill; no brief file) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |

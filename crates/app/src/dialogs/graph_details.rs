@@ -771,6 +771,7 @@ fn plot_tab_body(
                     ui.end_row();
                 });
                 look::label_extras(ui, labels);
+                look::label_leaders(ui, labels);
             });
         }
         DetailTab::Symbol => {

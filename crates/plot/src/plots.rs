@@ -13,6 +13,8 @@ use sheaf_core::graph::{
     SymbolShape, SymbolStyle,
 };
 
+mod label_leaders;
+
 /// Points closer than this (in pt) to the last kept point are dropped.
 const DECIMATE_PT: f64 = 0.05;
 /// Width (in pt) of the vertical strips used to thin out dense curves: of a
@@ -406,11 +408,12 @@ fn draw_data_labels(
             anchor,
             rotate_ccw: labels.rotate_deg,
         };
-        if labels.white_out || !labels.frame.is_none() {
+        if labels.leader.enabled || labels.white_out || !labels.frame.is_none() {
             let width = match &runs {
                 Some(runs) => text::segments_width(m, runs, &labels.font, size),
                 None => m.width(&item.text, &labels.font, size),
             };
+            label_leaders::draw(out, &item, width, labels, (px, py), geom.frame);
             draw_label_frame(out, &item, width, labels);
             if labels.white_out {
                 draw_label_background(out, &item, width);

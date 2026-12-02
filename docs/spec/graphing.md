@@ -4981,13 +4981,13 @@ calibrated to the measured Arial case; shadow is approximated by a fixed 6 pt pa
 the border by 0.5 pt. Exact metrics for other fonts remain unmeasured. Negative/nonfinite margin
 uses zero for drawing; margin is limited to 500%. Native and companion saves preserve all frame
 settings, including disabled labels; `.opj` alone retains its existing data-label omission warning.
-Leader lines and automatic overlap avoidance remain open.
+Straight leader lines are covered by 18.16; automatic overlap avoidance remains open.
 
 The layer Background colour fills the frame behind the grid. Sheaf's own additions
 beyond what was measured (hatch and gradient fills, bar width, label column, rows, decimals and offsets,
 background gradient and border, X/Y axes switches, page border, layer icons, comments, subgroups) are in
 section 18.6. Not done: the other fill modes, custom forms and display formats
-beyond decimals and leader lines. The `.opj` writer
+beyond decimals and the remaining leader modes (18.16). The `.opj` writer
 does not store these settings; the save names them and the companion file keeps them.
 
 ### 18.1 Group tab (measured 2026-11-13)
@@ -5215,7 +5215,7 @@ axis, inside an axis break) still breaks the line; fill areas under the curve ar
 ### 18.7 Not done
 
 Speed mode of Size/Speed, attach-to,
-automatic overlap avoidance and leader lines of Label, the other fill modes and
+automatic overlap avoidance and the remaining leader modes of Label (18.16), the other fill modes and
 Origin's list of fill patterns, subgrouping By Column Label, Binned increments, several groups in one layer,
 writing these settings to `.opj` (the writer names what it cannot hold in its save warnings).
 
@@ -5289,6 +5289,54 @@ Sheaf's choices (all unmeasured; Origin's help does not say):
 - Area, column, bar and other kinds ignore the flag. Sheaf has no exchanged X-Y layer for line
   plots; horizontal bars are their own kinds.
 - `.opj`: the writer has no field for it; a save warning says so and the companion `.opj.sheaf` keeps it.
+
+### 18.16 Straight data-label leader lines (T13, 2026-12-01)
+
+The [Label tab documentation](https://docs.originlab.com/origin-help/pd-dialog-label2-tab/)
+defines the critical distance as the percentage times the mean of the layer width and height.
+Automatic color follows the label color; the documented connection list has seven modes.
+Sheaf implements Straight here. Its other six modes, automatic repositioning, special-point
+overrides and exact native text-to-line endpoint geometry remain open.
+
+**Origin 2016 evidence:** a fresh, owned Origin 9.3 process drew the synthetic scatter
+`(1,1), (2,2), (3,1)` with both axes fixed to 0..4. Public
+[GetFormat](https://docs.originlab.com/originc/ref/originobject-getformat/) and
+[ApplyFormat](https://docs.originlab.com/originc/ref/originobject-applyformat/) calls read back
+every changed field before exporting 1200 by 918 PNGs. The initial label tree had threshold -1
+(disabled), width 0.5, style 0 (solid), connect 0 (Straight) and color -9 (automatic).
+At 30 pt, XOffset 40 and YOffset -30, threshold 0 and 2 produced identical extra red leader
+pixels; threshold 10 matched the disabled export. A second, Label-only theme batch reproduced
+all seven full-format exports pixel for pixel, excluding changes to unrelated graph formatting.
+Zero threshold at zero offset also painted over some blue marker pixels. Native offset fields
+scale with font height; they are not Sheaf's existing point-valued offset controls.
+
+The accepted local receipts, format XML and fourteen PNGs are in this worktree's ignored
+`target/t13-label-leaders/native-file-variants/` and `native-partial-variants/` folders.
+The initial LabTalk-property attempts did not change the exported font/offsets, and the initial
+Tree-patch helper failed compilation; those earlier PNGs are excluded from evidence.
+All owned reference processes exited. Only public format APIs and our synthetic data were used.
+
+**Sheaf behavior:** `DataLabels::leader` defaults to disabled, solid, 0.5 pt and automatic color.
+Its retained initial enabled threshold is 2% (an explicit Sheaf UI choice, not a measured native
+enabled default). Old label records use those defaults; default leader settings are omitted from
+serialization. The Label tab exposes the enable switch, percentage, Straight connection, dash,
+width and automatic/manual color, disabled with labels. Disabling either switch retains choices.
+Group editing, preview, Apply, Cancel and Undo/Redo use the existing plot-settings transaction.
+
+The shared scene joins each eligible displayed point to the closest edge of its existing
+approximate label box, only when that distance strictly exceeds the critical distance.
+Contained points need no line. Rotation, frame margin and White Out padding contribute to that
+box; a frame uses its existing page-aligned enclosing rectangle. This closest-box endpoint is
+an explicit Sheaf approximation: the probes establish threshold behavior, not exact native
+endpoints or gaps. Leaders paint after symbols and before the corresponding frame, White Out
+and text. Existing row selection, Skip Points, masks, empty labels and clipping apply.
+Nonfinite/negative thresholds or nonpositive/nonfinite widths draw no leader. Automatic color
+uses the current label font color. Screen/raster/vector backends consume the same scene path.
+
+Native `.sheaf` and companion saves retain disabled custom preferences. Raw `.opj` writing
+retains the existing unsupported-data-label warning; it does not gain a native leader field.
+Core compatibility, renderer geometry/threshold/color/paint-order and actual Label-tab
+history/save regressions cover this slice. Full-workspace validation is required at integration.
 
 ## 19. Printing (File > Print, Print Preview, Page Setup; T27)
 

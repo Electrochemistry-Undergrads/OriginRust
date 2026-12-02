@@ -6,7 +6,8 @@ mod rgb;
 
 use super::*;
 use crate::object_format::{self, Markup, Snapshot as ObjectSnapshot};
-use crate::text_format::{Change, Snapshot};
+use crate::text_format::{Change, Snapshot, Target};
+use sheaf_plot::scene::ObjectKind;
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -27,6 +28,20 @@ pub(super) fn show(
                     && matches!(button.icon, Icon::Underline | Icon::FillColor)
                 {
                     worksheet_button(ui, button, state, actions);
+                } else if button.icon == Icon::Underline
+                    && object.is_none_or(|o| o.markup.is_none())
+                    && let Some(state) = state.filter(|s| {
+                        matches!(
+                            s.target,
+                            Target::GraphText {
+                                object: ObjectKind::Legend | ObjectKind::XTitle | ObjectKind::YTitle,
+                                ..
+                            }
+                        )
+                    })
+                {
+                    // Preserve dynamic names and references instead of materializing their text.
+                    underline_button(ui, button, state, state.font.underline, actions);
                 } else {
                     object_button(ui, button, object, actions);
                 }
@@ -310,18 +325,17 @@ fn worksheet_button(ui: &mut Ui, button: &Button, state: &Snapshot, actions: &mu
         worksheet_fill(ui, state, actions);
         return;
     }
-    let response = ui.add(egui::Button::new("").selected(style.underline).min_size(vec2(CELL, CELL)));
+    underline_button(ui, button, state, style.underline, actions);
+}
+
+fn underline_button(ui: &mut Ui, button: &Button, state: &Snapshot, on: bool, actions: &mut Vec<Action>) {
+    let response = ui.add(egui::Button::new("").selected(on).min_size(vec2(CELL, CELL)));
     response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::WidgetType::SelectableLabel,
-            true,
-            style.underline,
-            "Format toolbar: Underline",
-        )
+        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, "Format toolbar: Underline")
     });
     paint(ui, &response, button.icon, true);
     if response.clicked() {
-        actions.push(Action::FormatText(state.request(Change::Underline(!style.underline))));
+        actions.push(Action::FormatText(state.request(Change::Underline(!on))));
     }
     response.on_hover_text("Underline");
 }
@@ -380,6 +394,7 @@ fn object_icon(icon: Icon) -> bool {
 /// The reason a whole-object control is grey.
 fn reason(icon: Icon) -> &'static str {
     match icon {
+        Icon::Underline => "Select a text label, axis title, legend or worksheet cells",
         Icon::FillColor => "Select a rectangle, circle or legend",
         Icon::LineColor => "Select a drawn object or straight line",
         _ => "Select a text label or an axis title with its own text",

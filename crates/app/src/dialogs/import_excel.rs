@@ -130,6 +130,8 @@ pub struct ExcelImportDialog {
     themes: ThemeRow,
     /// A failure to record `<last used>` at OK, for the application to log.
     theme_warning: Option<String>,
+    /// The workbook whose data OK replaces (Data Connector > Change Subset..., T626); `None` imports new books.
+    pub reimport_into: Option<sheaf_core::WindowId>,
     #[cfg(test)]
     preview_runs: usize,
 }
@@ -150,9 +152,38 @@ impl ExcelImportDialog {
             preview: None,
             themes: ThemeRow::new("import_excel"),
             theme_warning: None,
+            reimport_into: None,
             #[cfg(test)]
             preview_runs: 0,
         }
+    }
+
+    /// Data Connector > Change Subset... for an Excel book (T626): the window starts from the book's saved settings,
+    /// with the saved sheets ticked (every worksheet when none were named), and its OK replaces `book`'s data.
+    pub fn start_from_saved(&mut self, saved: ExcelOptions, book: sheaf_core::WindowId) {
+        let wanted = saved.sheets.clone();
+        self.opts = ExcelOptions { sheets: Vec::new(), ..saved };
+        self.reimport_into = Some(book);
+        if wanted.is_empty() {
+            return;
+        }
+        if let Some(Ok(list)) = self.files.first_mut().map(FileEntry::load) {
+            for c in list.iter_mut() {
+                c.selected = wanted.iter().any(|w| match w {
+                    SheetRef::Name(n) => c.info.name.eq_ignore_ascii_case(n),
+                    SheetRef::Index(i) => c.info.index == *i,
+                    SheetRef::NameOrIndex(t) => {
+                        c.info.name.eq_ignore_ascii_case(t) || t.trim().parse::<usize>() == Ok(c.info.index)
+                    }
+                });
+            }
+        }
+    }
+
+    /// Whether the sheet named `name` of the first file is ticked (for tests).
+    #[cfg(test)]
+    pub fn is_ticked(&mut self, name: &str) -> bool {
+        matches!(self.files.first_mut().map(FileEntry::load), Some(Ok(list)) if list.iter().any(|c| c.info.name == name && c.selected))
     }
 
     /// The controls as a theme stores them (the ticked sheets, the file list and the target are not

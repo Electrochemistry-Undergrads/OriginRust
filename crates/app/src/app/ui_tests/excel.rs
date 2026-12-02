@@ -287,3 +287,44 @@ fn exporting_over_a_file_that_is_not_a_workbook_fails_and_leaves_it() {
     assert!(h.state().message.as_ref().is_some_and(|(title, _)| title == "Could not export to Excel"));
     assert!(h.state().export_excel.is_some(), "the window stays so that another name can be chosen");
 }
+
+#[test]
+fn the_data_connector_changes_the_sheets_of_an_excel_book() {
+    // T626: a workbook imported with Scan 1 only; Change Subset... ticks Scan 1, and choosing Scan 2 instead
+    // replaces the same book's data in one Re-import step.
+    let path = excel_file("connector");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions { sheets: vec![sheaf_io::excel::SheetRef::Name("Scan 1".into())], ..Default::default() };
+    let imported = sheaf_io::import_file_with_excel(
+        &path,
+        sheaf_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let mut book = sheaf_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    let books = project(&h).workbooks().count();
+    h.state_mut().apply(Action::DataConnector(book), &ctx);
+    settle(&mut h);
+    h.get_by_label("Sheets Scan 1");
+    h.get_by_label("Change Subset...").click();
+    settle(&mut h);
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window");
+    assert_eq!(d.reimport_into, Some(book));
+    assert!(d.is_ticked("Scan 1") && !d.is_ticked("Scan 2"), "the saved sheet is ticked");
+    d.start_from_saved(
+        ExcelOptions { sheets: vec![sheaf_io::excel::SheetRef::Name("Scan 2".into())], ..Default::default() },
+        book,
+    );
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    assert!(h.state().import_excel.is_none());
+    assert_eq!(h.state().doc.undo_label(), Some("Re-import"));
+    assert_eq!(project(&h).workbooks().count(), books, "no new workbook");
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(b.sheets[0].columns[1].numeric().unwrap(), [10.0, 20.0], "Scan 2's data");
+}

@@ -75,7 +75,8 @@ fn markup_is_disabled_without_text_of_its_own() {
     for object in [ObjectKind::YTitle, ObjectKind::Legend, ObjectKind::Plot(0)] {
         sel(&mut h, object);
         for (name, _) in MARKUP {
-            assert!(disabled(&h, name), "{name} on {object:?}");
+            let font_underline = name == "Underline" && object != ObjectKind::Plot(0);
+            assert_eq!(disabled(&h, name), !font_underline, "{name} on {object:?}");
         }
     }
     let id = graph(&h).id;
@@ -87,7 +88,7 @@ fn markup_is_disabled_without_text_of_its_own() {
     assert!(disabled(&h, "Fill Color") && disabled(&h, "Line Color"));
     h.state_mut().doc.apply("Empty", |p| p.graph_mut(id).unwrap().layers[0].x_axis.title = Some(String::new()));
     sel(&mut h, ObjectKind::XTitle);
-    assert!(disabled(&h, "Underline"));
+    assert!(!disabled(&h, "Underline"), "an empty title retains its own font controls");
 }
 
 #[test]
@@ -105,6 +106,95 @@ fn a_stale_request_is_rejected_without_history() {
     sel(&mut h, ObjectKind::XTitle);
     h.state_mut().apply(Action::FormatObject(request), &egui::Context::default());
     assert_eq!(project(&h), &changed);
+}
+
+#[test]
+fn metadata_underline_preserves_dynamic_text_and_one_step_history() {
+    let mut h = setup("fbr-metadata-underline");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Automatic titles", |p| {
+        let layer = &mut p.graph_mut(id).unwrap().layers[0];
+        layer.x_axis.title = None;
+        layer.y_axis.title = None;
+        layer.x_axis.title_color_follows_plot = true;
+        layer.y_axis.title_color_follows_plot = true;
+    });
+    for object in [ObjectKind::Legend, ObjectKind::XTitle, ObjectKind::YTitle] {
+        sel(&mut h, object);
+        assert!(!disabled(&h, "Underline"), "{object:?}");
+        let before = project(&h).clone();
+        let svg_before = sheaf_plot::render_svg(&before, id).unwrap();
+        click(&mut h, "Format toolbar: Underline");
+        let mut expected = before.clone();
+        let layer = &mut expected.graph_mut(id).unwrap().layers[0];
+        match object {
+            ObjectKind::Legend => layer.legend.font.underline = true,
+            ObjectKind::XTitle => layer.x_axis.title_font.underline = true,
+            ObjectKind::YTitle => layer.y_axis.title_font.underline = true,
+            _ => unreachable!(),
+        }
+        assert_eq!(project(&h), &expected, "only the selected font flag changes");
+        assert_ne!(sheaf_plot::render_svg(project(&h), id).unwrap(), svg_before);
+        assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
+        let revision = h.state().doc.revision();
+        let request = h.state().text_format().unwrap().request(crate::text_format::Change::Underline(true));
+        let ctx = h.ctx.clone();
+        h.state_mut().apply(Action::FormatText(request), &ctx);
+        assert_eq!(h.state().doc.revision(), revision, "repeated state adds no history");
+        menu(&mut h, "Edit", "Undo");
+        assert_eq!(project(&h), &before);
+        menu(&mut h, "Edit", "Redo");
+        assert_eq!(project(&h), &expected);
+        click(&mut h, "Format toolbar: Underline");
+        assert_eq!(project(&h), &before, "pressed control toggles off without rewriting text");
+    }
+}
+
+#[test]
+fn metadata_underline_reopens_and_rejects_a_changed_selection() {
+    let mut h = setup("fbr-metadata-underline-save");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Automatic titles and raw legend", |p| {
+        let layer = &mut p.graph_mut(id).unwrap().layers[0];
+        layer.x_axis.title = None;
+        layer.legend.text = Some(r"\l(1) %(1,@LA) \i(tail)".into());
+    });
+    sel(&mut h, ObjectKind::Legend);
+    let stale = h.state().text_format().unwrap().request(crate::text_format::Change::Underline(true));
+    sel(&mut h, ObjectKind::YTitle);
+    let before = project(&h).clone();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::FormatText(stale), &ctx);
+    assert_eq!(project(&h), &before);
+    for object in [ObjectKind::Legend, ObjectKind::XTitle, ObjectKind::YTitle] {
+        sel(&mut h, object);
+        assert!(!disabled(&h, "Underline"), "{object:?}");
+        click(&mut h, "Format toolbar: Underline");
+    }
+    let expected = graph(&h).clone();
+    let old_svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let (a, b) = (column_id(&h, "A"), column_id(&h, "B"));
+    h.state_mut().doc.apply("Rename source metadata", |p| {
+        p.column_mut(a).unwrap().long_name = "Renamed time".into();
+        p.column_mut(b).unwrap().long_name = "Renamed signal".into();
+    });
+    assert_eq!(graph(&h), &expected, "metadata edits do not materialize titles or legend names");
+    for (y, column) in [(false, a), (true, b)] {
+        assert_eq!(
+            sheaf_plot::axis_title(project(&h), id, 0, y).unwrap(),
+            project(&h).column(column).unwrap().axis_title()
+        );
+    }
+    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    assert_ne!(svg, old_svg, "underlined dynamic text still follows source names");
+    let dir = save_dir("fbr-metadata-underline-save");
+    for extension in ["sheaf", "opj"] {
+        let file = dir.join(format!("underlined-metadata.{extension}"));
+        h.state_mut().save_to(file.clone());
+        let back = start(vec![file]);
+        assert_eq!(graph(&back), &expected, "{extension}");
+        assert_eq!(sheaf_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
+    }
 }
 
 fn graph_id(project: &Project) -> WindowId {

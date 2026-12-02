@@ -194,11 +194,21 @@ impl Project {
     /// per data set of sheet `sheet` holding all its replicate values, ready for a one-way ANOVA with each data set
     /// as a group. Returns the new sheet's index and its columns. At least two data sets are needed.
     pub fn pool_data_sets(&mut self, book: WindowId, sheet: usize) -> Result<(usize, Vec<ColumnId>), ProjectError> {
-        let sets = self.data_set_values(book, sheet);
-        if sets.len() < 2 {
+        if self.data_sets(book, sheet).len() < 2 {
             return Err(ProjectError::DataSet(
                 "comparing data sets needs two or more: group columns with Worksheet > Data Sets > Group Selected Columns"
                     .into(),
+            ));
+        }
+        self.pool_any_data_sets(book, sheet)
+    }
+
+    /// Like [`Project::pool_data_sets`] for one data set or more (Column Statistics, T618).
+    pub fn pool_any_data_sets(&mut self, book: WindowId, sheet: usize) -> Result<(usize, Vec<ColumnId>), ProjectError> {
+        let sets = self.data_set_values(book, sheet);
+        if sets.is_empty() {
+            return Err(ProjectError::DataSet(
+                "the sheet has no data sets: group columns with Worksheet > Data Sets > Group Selected Columns".into(),
             ));
         }
         let b = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;

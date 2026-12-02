@@ -4988,7 +4988,16 @@ impl SheafApp {
                 }
             }
             SheetOp::Duplicate => {
-                self.doc.apply("Duplicate sheet", |p| duplicate_sheet(p, book, active));
+                // T93: after the last sheet, named as Origin 2016's copies, and active.
+                if let Err(e) = self.doc.edit("Duplicate sheet", |p| {
+                    let at = p.duplicate_sheet(book, active)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.active_sheet = at;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
+                    self.warn(e.to_string());
+                }
                 if let Some(state) = self.books.get_mut(&book) {
                     state.clear_selection();
                 }
@@ -6241,7 +6250,9 @@ impl SheafApp {
         }
     }
 
-    /// An item of Navigate Worksheets' Actions menu (T180) on `sheets`; each is one undo step.
+    /// An item of Navigate Worksheets' Actions menu (T180, T93) on `sheets`; each is one undo step. As in
+    /// Origin 2016, Duplicate, Duplicate Without Data and Clear All Data keep the active sheet and the
+    /// dialog's selection (the copies go after the last sheet).
     fn navigate_action(
         &mut self,
         book: WindowId,
@@ -6271,20 +6282,29 @@ impl SheafApp {
                 }
                 return;
             }
-            NavAction::Duplicate => {
-                // From the last, so that each copy lands right after its sheet.
-                self.doc.apply("Duplicate sheets", |p| {
-                    for &s in sheets.iter().rev() {
-                        duplicate_sheet(p, book, s);
+            NavAction::Duplicate | NavAction::DuplicateWithoutData => {
+                let (label, with_data) = if action == NavAction::Duplicate {
+                    ("Duplicate sheets", true)
+                } else {
+                    ("Duplicate sheets without data", false)
+                };
+                let active = b.active_sheet;
+                if let Err(e) = self.doc.edit(label, |p| {
+                    for &s in &sheets {
+                        if with_data {
+                            p.duplicate_sheet(book, s)?;
+                        } else {
+                            p.duplicate_sheet_without_data(book, s)?;
+                        }
                     }
-                });
-            }
-            NavAction::DuplicateWithoutData => {
-                if let Err(e) = self.doc.edit("Duplicate sheets without data", |p| {
-                    sheets.iter().try_for_each(|&s| p.duplicate_sheet_without_data(book, s).map(|_| ()))
+                    if let Some(w) = p.workbook_mut(book) {
+                        w.active_sheet = active;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
                 }) {
                     self.warn(e.to_string());
                 }
+                return;
             }
             NavAction::MoveToNewBook | NavAction::DuplicateToNewBook => {
                 let moving = action == NavAction::MoveToNewBook;
@@ -6339,10 +6359,15 @@ impl SheafApp {
                         p.clear_sheet(book, s);
                     }
                 });
+                if let Some(state) = self.books.get_mut(&book) {
+                    state.clear_selection();
+                }
+                return;
             }
             NavAction::Delete => {
+                // Origin 2016 deletes the workbook when every sheet is deleted (measured 2026-12-02).
                 if sheets.len() >= count {
-                    self.warn("A workbook keeps at least one sheet".to_string());
+                    self.apply(Action::DeleteWindow(book), ctx);
                     return;
                 }
                 let ids: Vec<ColumnId> =
@@ -10309,25 +10334,6 @@ fn fit_report_lines(r: &sheaf_core::fitting::Report) -> Vec<String> {
 /// Removes columns from every sheet, and from every graph the plots that used them.
 /// Duplicate: a copy of sheet `sheet` with its data right after it, active; its columns get new
 /// ids (their formats, notes and conditional formats follow them).
-fn duplicate_sheet(p: &mut Project, book: WindowId, sheet: usize) {
-    let Some(b) = p.workbook(book) else { return };
-    let Some(src) = b.sheets.get(sheet).cloned() else { return };
-    let mut n = b.sheets.len() + 1;
-    let name = loop {
-        let name = format!("{}_{n}", src.name);
-        if !b.sheets.iter().any(|s| s.name == name) {
-            break name;
-        }
-        n += 1;
-    };
-    let mut copy = p.sheet_copy(&src);
-    copy.name = name;
-    if let Some(b) = p.workbook_mut(book) {
-        b.sheets.insert(sheet + 1, copy);
-        b.active_sheet = sheet + 1;
-    }
-}
-
 pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
     if columns.is_empty() {
         return;

@@ -1,6 +1,11 @@
 # T93: Sheet tab Navigate...
 
-**Status:** sheet listing and activation landed 2026-11-16 (workbook-model 13h). The Comments
+**Status:** the Actions menu was measured in Origin 2016 on 2026-12-02 and matched (workbook-model 13h):
+Origin's item order, Move Before as a list of the sheets, Move to Begin (no Move to Behind), greying of
+moves that change nothing, copies after the last sheet named as Origin's (Data gives Data1), the
+active sheet kept by Duplicate, Delete's warning and deleting the workbook with every sheet, and a
+right-click that keeps the selection. The tab's Duplicate also adds its copy last.
+Sheet listing and activation landed 2026-11-16 (workbook-model 13h). The Comments
 column now shows the worksheet's saved T90 comments with full text on hover. The Actions
 menu and row right-click (Activate, Duplicate, Duplicate without Data, Clear all Data, Delete, Move
 Before/Behind/to End, Set Current Order) with Ctrl/Shift multi-select landed 2026-11-19 as T180; Move to

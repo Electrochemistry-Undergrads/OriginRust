@@ -9189,8 +9189,13 @@ fn mask_change_color_and_disable_masking_are_project_wide_undoable_steps() {
     h.state_mut().apply(Action::MaskColor, &ctx);
     assert_eq!(project(&h).mask_color, 2);
     assert_eq!(h.state().doc.undo_label(), Some("Change mask color"));
+    // The worksheet draws masked text in the project's colour (Origin 2016: green after one Change Color).
+    settle(&mut h);
+    assert_eq!(crate::grid::mask_color(&ctx), egui::Color32::from_rgb(0, 255, 0));
     h.state_mut().apply(Action::Undo, &ctx);
     assert_eq!(project(&h).mask_color, 1);
+    settle(&mut h);
+    assert_eq!(crate::grid::mask_color(&ctx), egui::Color32::from_rgb(255, 0, 0));
 
     let sheet = project(&h).workbooks().next().unwrap().sheet().clone();
     h.state_mut().books.entry(book).or_default().select_cells(&sheet, (0, 0), (0, 1));

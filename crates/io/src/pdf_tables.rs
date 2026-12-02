@@ -934,7 +934,62 @@ fn pages(doc: &Doc) -> Vec<(Dict, Dict)> {
 /// The runs of a page laid out as a table: rows of cells, each cell in its column.
 /// The tables of a page, top to bottom: its lines split where the gap between two lines is more than 1.8 times the
 /// median gap and more than 1.6 em; a block of one line joins the block below it (the last one the block above).
-fn tables(mut runs: Vec<Run>) -> Vec<Vec<Vec<String>>> {
+fn tables(runs: Vec<Run>) -> Vec<Vec<Vec<String>>> {
+    // Tables side by side (T623): the left side's tables, then the right side's.
+    match side_by_side(&runs) {
+        Some(x) => {
+            let (left, right): (Vec<Run>, Vec<Run>) = runs.into_iter().partition(|r| r.x1 <= x);
+            let mut out = tables(left);
+            out.extend(tables(right));
+            out
+        }
+        None => stacked_tables(runs),
+    }
+}
+
+/// Where a page holds two tables side by side (T623): the middle of a vertical gutter no text crosses, wider than 2 em,
+/// whose two sides each have two lines or more and share fewer than half the baselines of the side with fewer lines
+/// (one table's rows line up across any gutter between its columns, so it is never split). The widest such gutter.
+fn side_by_side(runs: &[Run]) -> Option<f64> {
+    if runs.len() < 4 {
+        return None;
+    }
+    let em = runs.iter().map(|r| r.size).fold(0.0, f64::max).max(1.0);
+    let mut spans: Vec<(f64, f64)> = runs.iter().map(|r| (r.x0, r.x1.max(r.x0))).collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut covered: Vec<(f64, f64)> = Vec::new();
+    for (a, b) in spans {
+        match covered.last_mut() {
+            Some(m) if a <= m.1 => m.1 = m.1.max(b),
+            _ => covered.push((a, b)),
+        }
+    }
+    let mut gutters: Vec<(f64, f64)> =
+        covered.windows(2).map(|w| (w[0].1, w[1].0)).filter(|(a, b)| b - a > 2.0 * em).collect();
+    gutters.sort_by(|a, b| (b.1 - b.0).total_cmp(&(a.1 - a.0)));
+    let baselines = |keep: &dyn Fn(&Run) -> bool| -> Vec<f64> {
+        let mut ys: Vec<f64> = runs.iter().filter(|r| keep(r)).map(|r| r.y).collect();
+        ys.sort_by(|a, b| b.total_cmp(a));
+        ys.dedup_by(|a, b| (*a - *b).abs() <= 0.35 * em);
+        ys
+    };
+    for (a, b) in gutters {
+        let mid = (a + b) / 2.0;
+        let left = baselines(&|r: &Run| r.x1 <= mid);
+        let right = baselines(&|r: &Run| r.x0 >= mid);
+        if left.len() < 2 || right.len() < 2 {
+            continue;
+        }
+        let shared = left.iter().filter(|y| right.iter().any(|z| (*y - z).abs() <= 0.35 * em)).count();
+        if (shared as f64) < 0.5 * left.len().min(right.len()) as f64 {
+            return Some(mid);
+        }
+    }
+    None
+}
+
+/// The tables of one column of the page, top to bottom (see [`tables`]).
+fn stacked_tables(mut runs: Vec<Run>) -> Vec<Vec<Vec<String>>> {
     if runs.is_empty() {
         return Vec::new();
     }
@@ -1271,6 +1326,36 @@ mod tests {
         assert_eq!(text(&s.columns[0]), ["Table 2. Results of the three runs", "Run", "1", "2"]);
         assert_eq!(text(&s.columns[1]), ["", "Measured values", "20", "25"], "a spanning cell takes its first column");
         assert_eq!(text(&s.columns[2]), ["", "", "0.5", "0.75"]);
+    }
+
+    #[test]
+    fn tables_side_by_side_become_two_sheets_and_aligned_columns_stay_one_table() {
+        // Left: a two-column table on rows 14 pt apart; right: another on rows 16 pt apart, offset.
+        let rows: Vec<(f32, &[(f32, &str)])> = vec![
+            (700.0, &[(72.0, "Dose"), (130.0, "Rate")]),
+            (686.0, &[(72.0, "1"), (130.0, "0.5")]),
+            (672.0, &[(72.0, "2"), (130.0, "0.9")]),
+            (708.0, &[(330.0, "Site"), (400.0, "Count")]),
+            (692.0, &[(330.0, "A"), (400.0, "12")]),
+            (676.0, &[(330.0, "B"), (400.0, "7")]),
+            (660.0, &[(330.0, "C"), (400.0, "3")]),
+        ];
+        let r = read_pdf(&make_pdf(&rows, false), "t.pdf").unwrap();
+        let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Page1 Table1", "Page1 Table2"]);
+        let text = |c: &Column, n: usize| {
+            (0..n).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
+        };
+        assert_eq!(text(&r.workbook.sheets[0].columns[1], 3), ["Rate", "0.5", "0.9"]);
+        assert_eq!(text(&r.workbook.sheets[1].columns[0], 4), ["Site", "A", "B", "C"]);
+        // The same cells on shared rows are one table of four columns, gutter or not.
+        let aligned: Vec<(f32, &[(f32, &str)])> = vec![
+            (700.0, &[(72.0, "Dose"), (130.0, "Rate"), (330.0, "Site"), (400.0, "Count")]),
+            (686.0, &[(72.0, "1"), (130.0, "0.5"), (330.0, "A"), (400.0, "12")]),
+        ];
+        let r = read_pdf(&make_pdf(&aligned, false), "t.pdf").unwrap();
+        assert_eq!(r.workbook.sheets.len(), 1);
+        assert_eq!(r.workbook.sheets[0].columns.len(), 4);
     }
 
     #[test]

@@ -38,6 +38,11 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 
 ## The tables
 
+- Tables side by side (T623): a page splits at a vertical gutter that no text crosses, wider than 2 em (of the largest
+  font on the page), when its two sides each have two lines or more and fewer than half the baselines of the side with
+  fewer lines also occur on the other side; the widest such gutter, then each side again. The left side's tables come
+  before the right side's. The rows of one table line up across the gaps between its columns, so a single wide table
+  is never split; a title running across the gutter keeps the page whole.
 - A page's lines (below) split into tables where the gap between two lines is more than 1.8 times the page's median
   line gap and more than 1.6 em (of the larger font of the two lines) (T592). A table of one line (a title, a caption
   or a note) joins the table below it, or the one above when it is the last; a page of one line is one table. Each
@@ -57,4 +62,4 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 ## Not done
 
 - Pictures of text (OCR), rotated text, spanning cells kept as one merged cell (they go to their first column),
-  several tables side by side on one page, choosing a region of a page, LZW / ASCII85 / image filters, and Type 3 fonts.
+  side-by-side tables whose rows line up (read as one table), choosing a region of a page, LZW / ASCII85 / image filters, and Type 3 fonts.

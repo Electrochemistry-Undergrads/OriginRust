@@ -45,7 +45,7 @@ impl Layout {
         let row_header_height = if row_header_shown { measure(sheet.font_defaults.row_header_style()) } else { base };
         let rows = fixed_row_height(sheet)
             .map_or_else(
-                || RowHeights::new(sheet, index, row_header_height, measure),
+                || RowHeights::new(sheet, index, row_header_height, measure).with_minimums(&sheet.font_row_sizes, 1.0),
                 |height| RowHeights::constant(f64::from(height)),
             )
             .with_sizes(&sheet.row_sizes, 1.0);

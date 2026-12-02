@@ -2100,8 +2100,12 @@ fn menu_for(
                 });
                 menus::graph_axis_menu(layer, y, grids, page)
             }
-            ObjectKind::XTitle => menus::graph_title_menu(layer, false),
-            ObjectKind::YTitle => menus::graph_title_menu(layer, true),
+            ObjectKind::XTitle | ObjectKind::YTitle => {
+                let Some(l) = graph.layers.get(layer) else { return Vec::new() };
+                let y = kind == ObjectKind::YTitle;
+                let axis = if y { &l.y_axis } else { &l.x_axis };
+                menus::graph_title_menu(layer, y, axis.title_color_follows_plot)
+            }
             ObjectKind::Legend => {
                 let l = graph.layers.get(layer);
                 let applies = |k| l.is_some_and(|l| sheaf_core::layer_scale::LayerScale::applies(l, k));
@@ -2254,6 +2258,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         | GraphOp::OrderTitle { layer, .. }
         | GraphOp::LegendBehindData { layer, .. }
         | GraphOp::LegendTextColorFollowsPlot { layer, .. }
+        | GraphOp::TitleTextColorFollowsPlot { layer, .. }
         | GraphOp::ReconstructLegend { layer }
         | GraphOp::UpdateLegend { layer }
         | GraphOp::HideTitle { layer, .. }
@@ -2450,6 +2455,10 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         }
         GraphOp::LegendBehindData { behind, .. } => l.legend.behind_data = behind,
         GraphOp::LegendTextColorFollowsPlot { enabled, .. } => l.legend.text_color_follows_plot = enabled,
+        GraphOp::TitleTextColorFollowsPlot { y, enabled, .. } => {
+            let axis = if y { &mut l.y_axis } else { &mut l.x_axis };
+            axis.title_color_follows_plot = enabled;
+        }
         GraphOp::ReconstructLegend { .. } => l.legend.text = None,
         GraphOp::HideTitle { y, .. } => {
             let a = if y { &mut l.y_axis } else { &mut l.x_axis };

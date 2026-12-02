@@ -1703,26 +1703,49 @@ periodic, custom, level 1, 50. Output: two new columns, `Denoised X1` (a copy of
   64: 5, 100: 5, 128: 6), zero-padded `floor(log2 n)` (16: 4, 17: 4, 32: 5, 64: 6, 100: 6, 128: 7), the same for Haar, DB2 and
   DB4. **Haar with zero-padded is refused at every level when `n` is a power of two** (16, 32, 64, 128) and works for n = 17
   and 100; not explained.
+- **Periodic depth guard (2026-12-01).** A fresh Origin 2016 DB2 call with 600
+  points, level 7 and custom threshold 50 returned false after its input assignments
+  succeeded. Sheaf conservatively requires one further dyadic split in its padded
+  working length: the allowed level is also bounded by
+  `trailing_zeros(padded_length) - 1`. This retains that refusal while allowing the
+  existing level-7 behavior for 4096 points. The latter is a Sheaf compatibility case;
+  Origin's complete acceptance rule above the previously measured 128-point inputs
+  remains unestablished. Follow-up activation failed before the neighboring cases ran.
+  The partial probe's numeric outputs do not extend the accepted fixture coverage.
 - **`custom` is hard thresholding of the detail coefficients of levels 1 to `level` with one common threshold
   `T = thrd/100 * max |d|`, the maximum taken over all those levels; coefficients with `|d| >= T` stay unchanged, the others
   become 0; the approximation is never touched.** Equal to 1e-15 to the model (decompose `level` times as in 19.2, threshold, rebuild as in 19.3) in the cases of the fixture
 (128 noisy points, levels 1 to 4, `thrd` 0, 25, 50, 100, five wavelets, periodic); `thrd = 0` returns the input. At exactly 100%
 only the maximum coefficient stays (`>=`): three of the four levels kept it, level 3 did not (rounding of `100/100 * max`); Sheaf
 keeps `>=` and accepts that difference.
-- **`sqtwolog` ignores `thrd`.** It is the same hard rule on levels 1 to `level` with one common threshold `T` that does **not**
-  scale with the data (the same signal times 0.1, 1 and 10 gives the same `T`) and depends only on `n`. Measured by
-  dropped-below and kept-above brackets on designed signals (db2, periodic, level 1; `sqtwolog_threshold_brackets` in the
-  fixture): n = 128: 1.861 to 1.908; 256: 2.0526 to 2.0600; 512: 2.1847 to 2.1959; 1024: 2.3269 to 2.3302; 2048: 2.4377 to
-  2.4593; the brackets for n = 24, 32, 48, 64, 96 are wider (1.6 to 2.2) and all contain 1.88. For n >= 256, `T = 0.6592 sqrt(2 ln(n/2))` fits all four brackets (the factor must lie in 0.6590 to 0.6594); for n <= 128
-  `T` is about 1.88 and flat. **The rule behind `T` is not found** (it is not the universal threshold `sigma sqrt(2 ln n)`: no
-  `sigma` from the data enters). Sheaf's choice until it is found: the brackets as a table for the lengths measured, the fit
-  above beyond 2048, and a note in the dialog's description line.
+- **`sqtwolog` ignores `thrd`.** Origin's [documented denoise algorithm](https://docs.originlab.com/origin-help/wtdenoise-algorithm/)
+  specifies `T = sqrt(2 log10(N_cd))`, where `N_cd` is the total number of detail
+  coefficients in the levels being thresholded. No noise estimate or amplitude factor enters.
+  This formula replaces the earlier fitted constant and logarithmic approximation in Sheaf.
+  For periodic level 1 with 128 working points, `N_cd = 64` and `T = 1.9006209...`.
+  It lies inside all archived DB2 level-1 brackets for input lengths 64 through 2048,
+  including the narrower 128-point bracket 1.861 to 1.908. It also reproduces every
+  archived `sqtwolog` output (DB2 periodic levels 1, 2, 3, 5 and DB4 zero-padded level 2).
+  The general coefficient-count rule follows the documentation; those outputs and brackets
+  establish the measured coverage rather than fresh measurements of every wavelet and length.
+  An independent filter calculation also matches all ten archived `sq1` wide-noise runs
+  (64, 128 and 256 points, DB2 levels 1/2/3/5, Haar level 4, DB4 level 3,
+  amplitude factors 0.1/1/10) within `1.5e-14`. Nine runs supply sampled Rust regressions
+  in `origin_wavelet.rs`; these retain Origin's outputs, not the model's predictions.
+  The same independent model matches 21 further valid archived `sq2`/`sq3`/`sq4`
+  outputs at lengths 16 through 2048 within `8e-15`, including short lengths
+  24, 32, 48, 64 and 96 after padding. These are reanalysed archived runs, not fresh calls.
 - **Zero-padded denoise** (db4, level 2, `custom` 50, 128 points) equals the model built on the zero-padded `dwt` of 19.2 with each level's reconstruction cut back to the length it came from (67 samples at level 1: the 68 that `idwt` gives lose the last one), to 4e-16.
-- **Boundary samples.** The first and last `L - 2` samples of the output differ from the model in some cases: six designed
-  signals (db2, periodic, level 1, `thrd` 50: one coefficient `d[0] = 10` kept; `d[0] = 3` dropped next to a kept 10; with
-  approximation `a[0] = 5`) differ at samples 0, 1, 14, 15 of 16 by up to 0.9 (`denoise_boundary` in the fixture), while the same
-  signals with `thrd` 1 (everything kept) come back exactly. The 24 noisy-signal cases do not show it. Not resolved; the model is
-  right for samples `L-2 .. n-L+1`, the fixture decides the rest.
+- **Periodic boundary rule, derived from archived outputs on 2026-12-01.** Pad the
+  input with zeros before the periodic transform and trim the reconstruction back to the
+  original length. Using Smooth's 128-point blocks reproduces all samples of all 13
+  sixteen-point DB2 boundary signals (`denoise_boundary`) within `5e-16` in an independent
+  filter calculation. The former model wrapped at 16 points and could differ by up to 0.94.
+  The archived 128-point noisy-signal outputs retain their agreement. The short fixtures
+  establish the zero region between the original ends; they do not distinguish 128 from
+  other sufficiently long padding lengths. Sheaf reuses Smooth's measured block size.
+  Other short lengths, wavelets and deeper periodic boundaries need further Origin coverage.
+  Short Zero-padded denoise retains the existing unpadded decomposition pending measurements.
 
 ### 19.5 Smooth (`wtsmooth`)
 
@@ -1749,10 +1772,15 @@ cutoff 1 zeroes four. The archived 64- and 100-point cases now match to `1e-12`,
 128-point cases. The acceptance test also checks fresh output at five sample positions for
 lengths 6, 255, 256, 600 and 1024.
 
-**Zero-padded mode.** The current depth is `floor(log2(n))` and the cutoff count is
-`floor(cutoff / 100 * N)`. The 128-point DB2 cases give depth 7 and `N = 140`.
-Origin zeros three coefficients at cutoff 0, 70 at cutoff 50 and 140 at cutoff 100.
-The 100-point DB2 case at cutoff 50 zeros 51 coefficients in Origin, compared with 56 in Sheaf.
+**Zero-padded mode.** The same padding and cutoff floor match the six archived
+Origin 2016 DB2 cases at lengths 100 and 128 and cutoffs 0, 50 and 100 to `1e-12`.
+The depth is `min(7, floor(log2(n)))`. The seven-level limit follows Origin's
+documented smoothing algorithm. With 100 input points, the 128-point working signal has
+six levels and 137 details. At cutoff 50, zeroing 68 details produces the measured
+result with the finest-level details cleared. The 128-point cases give seven
+levels and 140 details, with three zeroed at cutoff 0, 70 at cutoff 50 and 140
+at cutoff 100. Sheaf now matches all six complete outputs. Additional Zero-padded
+wavelets and lengths need reference checks.
 
 ### 19.6 Continuous Wavelet (`cwt`)
 
@@ -1816,7 +1844,8 @@ The comment spelling for Haar in Decompose, what `Recalculate` does for these fi
 lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
-rules of 19.4 (boundary samples and `sqtwolog`) and the zero-padded cutoff differences in 19.5.
+coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth
+wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
 ## 20. Deconvolution and STFT (`deconv`, `stft`; T57, 2026-11-19; measured against Origin 2016 in T292)
 

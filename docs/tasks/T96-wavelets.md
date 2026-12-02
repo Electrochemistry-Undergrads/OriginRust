@@ -7,15 +7,27 @@ wavelet-denoise | wavelet-smooth`, MCP `wavelet_decompose | wavelet_denoise | wa
 (`crates/calc/src/cwt.rs`, `Tool::ContinuousWavelet` in the same core module, `sheaf analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`,
 the window in `dialogs/wavelet.rs`; test `crates/calc/tests/origin_cwt.rs`: 43 Origin runs, all three wavelets, 1e-12; the formula is the integrated, sampled mother
 wavelet of 19.6). Not built, no script route in Origin and not measured: Continuous Wavelet's pseudo-frequency output, coefficient matrix and image plot, and the MCP
-tool for `cwt` and `wavelet_reconstruct` (they need a second column). Open corners kept visible in the windows: `sqtwolog` is a fit to Origin's brackets, Denoise's first and last `L - 2` samples can
-differ, and periodic Denoise can refuse odd intermediate lengths.
+tool for `cwt` and `wavelet_reconstruct` (they need a second column). Denoise now uses the documented
+`sqtwolog` coefficient-count formula. Periodic padding resolves all archived short boundary cases;
+additional lengths, wavelets, deeper boundaries and large-length depth limits remain open (19.4).
 
 **Periodic Smooth follow-up (2026-11-30).** Origin 2016 outputs for odd and even
 inputs fit padding in 128-point blocks, depth selected from the original length
 up to six levels, and a minimum cutoff count equal to the final approximation
 length. Sheaf applies that rule for Periodic Smooth and returns the original
-sample count. Analysis Tools 19.5 records the measurements and the remaining
-Zero-padded Smooth difference.
+sample count. Zero-padded Smooth uses the same padding and cutoff floor, matching
+all six archived DB2 cases at lengths 100 and 128. Analysis Tools 19.5 records
+the measurements and the remaining reference coverage.
+
+**Denoise follow-up (2026-12-01).** Padding before the periodic transform reproduces
+all 13 archived sixteen-point DB2 boundary outputs, including their endpoints. Sheaf
+uses Smooth's 128-point blocks and keeps the original output length. The short fixtures
+do not distinguish that block size from other sufficiently long padding. The documented
+`sqrt(2 log10(detail count))` threshold replaces the `sqtwolog` fit and matches every
+archived threshold bracket and output. Short Zero-padded denoise remains unmeasured.
+A conservative periodic depth guard retains the fresh Origin 2016 refusal of
+600 points at level 7. The complete large-length acceptance rule still needs measurement.
+
 **Size:** L. **Spec:** `docs/spec/analysis-tools.md` section 19 (19.1 wavelets, 19.2 `dwt`, 19.3 `idwt`, 19.4 `wtdenoise`,
 19.5 `wtsmooth`, 19.6 `cwt`, 19.7 windows, 19.8 not measured).
 **Inventory:** Analysis > Signal Processing > Wavelet: Decompose... · Reconstruction... · Denoise... · Smooth... · Continuous
@@ -29,7 +41,7 @@ function, one result sheet, errors that mirror Origin's refusals). Order of work
 when it matches the spec:
 
 1. **Decompose** and **Reconstruction** (exact, simplest).
-2. **Smooth** (position rule, one open corner) and **Denoise** (custom threshold exact, `sqtwolog` and boundary open).
+2. **Smooth** (position rule) and **Denoise** (custom and documented `sqtwolog` thresholds, archived boundaries matched).
 3. **Continuous Wavelet** (closed form found, 19.6).
 
 ## Origin facts (measured 2026-11-16, `re-workspace/scratch/t96/`, local only; generators in `tools/origin-ref/t96/`)
@@ -41,10 +53,10 @@ when it matches the spec:
 - **`idwt`**: `y[2k+j-(L-2)] += ca[k] rl[j] + cd[k] rh[j]`, periodic modulo `2N`, zero-padded drops outside `0..2N-L+1`
   (length `2N-L+2`); unequal lengths follow `ca`. Output column `IDWT_Result1`.
 - **`wtdenoise`**: levels 1 to `level` of the periodic or zero-padded decomposition, **hard threshold, one common
-  `T = thrd/100 * max|d|` (custom, `>=`)**, approximation untouched; `sqtwolog` has a fixed `T` that depends only on `n` (not
-  found: table of brackets in the fixture, fit `0.6592 sqrt(2 ln(n/2))` for `n >= 256`, about 1.88 below). Level limit:
+  `T = thrd/100 * max|d|` (custom, `>=`)**, approximation untouched; `sqtwolog` uses
+  `sqrt(2 log10(N_cd))`, counting all detail coefficients in the selected levels. Level limit:
   periodic `floor(log2 n) - 1`, zero-padded `floor(log2 n)`; Haar with zero-padded refused for power-of-two lengths.
-  A boundary effect of `L - 2` samples at each end in some cases is not explained (19.4).
+  Periodic denoise pads before transforming, matching the archived short boundary cases (19.4).
 - **`wtsmooth`**: detail coefficients are laid out coarsest first. The last
   coefficients are zeroed and the approximation is kept for reconstruction.
   Periodic mode applies the block size, depth and cutoff floor measured in 19.5.
@@ -80,13 +92,14 @@ when it matches the spec:
    the odd-length refusal, perfect reconstruction for all 21 wavelets. Tool, windows and menu items for Decompose and
    Reconstruction; output columns named as in 19.2 and 19.3.
 2. Smooth: apply tail zeroing and the measured periodic rule in 19.5. Check the archived
-   periodic fixtures and the new 4–1024-sample measurements. Zero-padded cutoff differences
-   remain open.
-3. Denoise: custom threshold as in 19.4 (test: the `denoise` block, 1e-12, all samples except the boundary cases); `sqtwolog` from
-   the bracket table (a test that the kept/dropped sets of the bracket signals are reproduced); the level limits and the Haar
-   zero-padded refusal as measured. Try to find the boundary rule from `denoise_boundary` (the model is exact in the interior; the
-   first and last `L-2` samples differ when the wrap-around coefficients are involved); if it stays unknown, document and mark the
-   test with the interior range.
+   periodic fixtures and the new 4–1024-sample measurements. Zero-padded DB2 fixtures
+   at lengths 100 and 128 now match. Reference checks for other Zero-padded wavelets
+   and lengths remain open.
+3. Denoise: custom threshold and documented `sqtwolog` formula as in 19.4. Tests cover
+   the archived full outputs and threshold brackets, including all samples of the 13
+   `denoise_boundary` signals after periodic padding. Keep the measured level limits and
+   Haar zero-padded refusal. Expand reference coverage for other short lengths, wavelets,
+   deeper periodic boundaries and short Zero-padded inputs.
 4. Continuous Wavelet (done): found by recognising the half-sample centre as the first difference of an integrated, sampled
    wavelet; tested to 1e-12 on 43 Origin runs; output sheet `CWTResults1` in the input book (short names A, B, ... where Origin
    names the first column `Coefficient`).

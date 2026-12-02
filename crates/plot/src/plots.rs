@@ -35,9 +35,19 @@ const SMOOTH_MAX_SUB: usize = 128;
 
 /// The stroke of a data line.
 pub(crate) fn line_stroke(line: &LineStyle) -> Stroke {
-    let dash = crate::dash::lengths(line.dash, line.width_pt);
-    let cap = if dash.is_empty() { Cap::Round } else { Cap::Butt };
-    Stroke { color: line.color, width: line.width_pt, dash, cap, join: Join::Round }
+    let dash = crate::dash::round_lengths(line.dash, line.width_pt);
+    Stroke { color: line.color, width: line.width_pt, dash, cap: Cap::Round, join: Join::Round }
+}
+
+/// Flat-ended grids and drawn shapes use visible dash lengths without cap compensation.
+pub(crate) fn butt_line_stroke(line: &LineStyle) -> Stroke {
+    Stroke {
+        color: line.color,
+        width: line.width_pt,
+        dash: crate::dash::lengths(line.dash, line.width_pt),
+        cap: Cap::Butt,
+        join: Join::Round,
+    }
 }
 
 /// Appends the items of one plot to `out`.

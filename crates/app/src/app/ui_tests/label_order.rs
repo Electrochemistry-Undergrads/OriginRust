@@ -70,7 +70,7 @@ fn the_legend_menu_orders_the_legend_and_puts_it_behind_the_data() {
 #[test]
 fn an_axis_title_menu_brings_it_to_the_front() {
     // T153.
-    let menu = menus::graph_title_menu(0, true);
+    let menu = menus::graph_title_menu(0, true, false);
     let op = GraphOp::OrderTitle { layer: 0, y: true, front: true };
     assert!(menu.iter().any(|e| matches!(e, menus::Entry::Item(i) if i.cmd == Some(menus::Cmd::GraphEdit(op)))));
     let mut h = start(vec![data_file("title-order")]);

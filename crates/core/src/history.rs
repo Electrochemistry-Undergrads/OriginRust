@@ -132,6 +132,8 @@ impl Document {
                 // restores the source and everything computed from it together.
                 // Linked cells (T211) take their sources' values first, and again when the
                 // recalculation changed a source.
+                // Mirrors (T615) follow renames and new columns of their sources.
+                self.project.sync_mirrors();
                 self.project.refresh_cell_links();
                 // Cell formulas (T448) follow their cells in the same step.
                 self.project.refresh_cell_formulas();

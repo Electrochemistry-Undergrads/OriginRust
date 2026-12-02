@@ -979,20 +979,31 @@ default `<new>!<new>`; Copy Data, Copy Format, Ignore Hidden Rows, Long Name, Un
 User-Defined Parameters, all on). Measured from LabTalk (`re-workspace/scratch/t89/c1`, `c2`, local only)
 and copied in `sheaf_core::copy_columns`:
 
-- **No destination**: a new book; the copies are named A, B, ... from its first column and keep their
-  designation (a Y-error column stays one), long name, units, comments and display format (3 decimals
-  stayed 3). The formula is not copied, the values are.
+- **No destination** (`<new>!<new>`): a new sheet of the source's book (Sheet2, Sheet3, ...; corrected
+  2026-12-02, `t89/c8`: the 2026-11-16 note said a new book, but its own output showed the source book); the
+  copies are named A, B, ... from its first column and keep their designation (a Y-error column stays one),
+  long name, units, comments and display format (3 decimals stayed 3). The formula is not copied, the values
+  are.
+- **Parameters and User-Defined Parameters** (measured 2026-12-02, `re-workspace/scratch/t89/c3`-`c9`; the
+  options are `para` and `usrdef`, both on by default; Origin 2016 has no `interval`, `mask` or `cell`
+  option): `para` copies the system Parameters label row (P); unticked, a new copy's P is empty and an
+  overwritten column keeps its own. `usrdef` copies the user-defined parameters by name: the source's row
+  overwrites the destination's row of the same name, a name the destination lacks is added as a new row,
+  and the destination's other rows keep their values; unticked, a new sheet gets no user parameter row and
+  an overwritten column keeps its own. Sheaf has no system Parameters row, so only User-Defined Parameters
+  has a box; it copies by name as measured.
 - **Into a column** (`orng:=[Dst]Sheet1!col(B)`): two copies overwrote B and filled C (a new column after
   the last, a Y-error column as its source); B kept its short name and took the copy's long name. The
   sheet grows to the copies' rows.
 - **`<new>` column**: added after the last column with the next letter (D). **`<new>!<new>`** in a book:
   a new sheet (Sheet2).
-- Sheaf's window (layout Sheaf's; Origin's not opened): New book / New sheet in a workbook / Columns of a
+- Sheaf's window (layout Sheaf's; Origin's not opened): New sheet in a workbook (the default, the source's
+  book) / New book / Columns of a
   sheet (workbook, sheet, and the first column overwritten or `<new>` after the last), and the check boxes
   Copy Data, Ignore Hidden Rows, Copy Format (display format and width), Long Name, Units, Comments and
   User-Defined Parameters.
-  An unticked part leaves the destination's own (Sheaf's choice, not measured). One undo step ("Copy
-  columns"). System parameter rows remain open.
+  An unticked part leaves the destination's own (measured for the parameter rows; Sheaf's choice for the
+  others). One undo step ("Copy columns").
 
 Ignore Hidden Rows starts checked. It copies only rows shown by each source sheet's active
 filter and compacts them in their original order. Clearing the option copies all stored rows.

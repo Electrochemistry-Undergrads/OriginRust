@@ -3,7 +3,7 @@
 use super::*;
 
 #[test]
-fn f3_opens_find_and_a_hit_selects_the_column() {
+fn f3_opens_find_a_click_selects_a_hit_and_a_double_click_goes_to_it() {
     let mut h = start(vec![data_file("find-project")]);
     show_window(&mut h, "Book1 - sample.csv");
     let c = column_id(&h, "C");
@@ -32,8 +32,19 @@ fn f3_opens_find_and_a_hit_selects_the_column() {
     assert_eq!(h.query_all(root_label).count(), earlier_root_labels + hits.len());
     assert!(h.query_by_label(&format!("Found: {}", hits.len())).is_some());
     let range = column.range.clone();
+    let before = h.state().books.get(&book).unwrap().selected.clone();
+    assert_ne!(before, [c]);
+    // Origin 2016 (measured): a click selects the result row only; a double-click goes to the hit's window and
+    // sheet and selects nothing in it; Find stays open.
+    // Long enough after the last click that this one is not taken as its second half.
+    pause(&mut h);
     click(&mut h, &range);
-    assert_eq!(h.state().books.get(&book).unwrap().selected, [c], "the hit's column is selected");
+    let index = hits.iter().position(|hit| hit.range == range).unwrap();
+    assert_eq!(h.state().find_project.as_ref().unwrap().selected, Some(index));
+    assert_eq!(h.state().books.get(&book).unwrap().selected, before, "a click changes nothing else");
+    show_window(&mut h, &range);
+    assert_eq!(h.state().active, Some(book));
+    assert_eq!(h.state().books.get(&book).unwrap().selected, before, "the column is not selected");
     assert!(h.state().find_project.is_some(), "Find stays open");
 }
 
@@ -61,7 +72,12 @@ fn comment_hits_open_the_sheet_and_follow_the_comments_checkbox() {
     let result = &h.state().find_project.as_ref().unwrap().hits.as_ref().unwrap()[0];
     assert_eq!((result.element, result.attribute), ("Sheet", "Comments"));
     let range = result.range.clone();
+    let first = project(&h).workbook(book).unwrap().active_sheet;
+    // Long enough after the last click that this one is not taken as its second half.
+    pause(&mut h);
     click(&mut h, &range);
+    assert_eq!(project(&h).workbook(book).unwrap().active_sheet, first, "a click only selects the row");
+    show_window(&mut h, &range);
     assert_eq!(project(&h).workbook(book).unwrap().active_sheet, 1);
 
     click(&mut h, "Select...");
@@ -129,7 +145,7 @@ fn within_uses_the_explorer_folder_and_preserves_the_selected_scope() {
     let child = project(&h).root.folders[0].folders[0].windows[0];
     let range = format!("[{}]", project(&h).workbook(child).unwrap().name);
     assert!(h.state().menu_context().windows.iter().all(|(id, _)| *id != child));
-    click(&mut h, &range);
+    show_window(&mut h, &range);
     assert_eq!(h.state().panels.explorer.folder, [0, 0]);
     assert_eq!(h.state().active, Some(child));
     assert!(h.state().menu_context().windows.iter().any(|(id, _)| *id == child));
@@ -165,7 +181,7 @@ fn folder_comments_are_searchable_and_the_hit_activates_its_folder() {
     assert_eq!((hit.element, hit.attribute), ("Folder", "Comments"));
     assert_eq!(hit.folder, "Trials");
     let path = hit.range.clone();
-    click(&mut h, &path);
+    show_window(&mut h, &path);
     assert_eq!(h.state().panels.explorer.folder, [0]);
     assert!(has_label(&h, &path));
 
@@ -220,9 +236,9 @@ fn notes_filters_are_independent_and_a_cell_note_hit_selects_its_cell() {
     assert_eq!(cell.attribute, "Note");
     let cell_range = cell.range.clone();
     let note_range = hits.iter().find(|hit| hit.element == "Notes").unwrap().range.clone();
-    click(&mut h, &cell_range);
+    show_window(&mut h, &cell_range);
     assert_eq!(h.state().active, Some(book));
     assert_eq!(h.state().books[&book].active_cell(), Some((1, 2)));
-    click(&mut h, &note_range);
+    show_window(&mut h, &note_range);
     assert_eq!(h.state().active, Some(note));
 }

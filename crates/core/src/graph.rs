@@ -2779,10 +2779,37 @@ fn is_label_frame_black(color: &Color) -> bool {
     *color == Color::BLACK
 }
 
+/// Straight data-label leader lines. Disabled settings retain their saved style.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LabelLeader {
+    pub enabled: bool,
+    /// Minimum distance as a percentage of the mean layer-frame width and height.
+    pub threshold_percent: f64,
+    pub width_pt: f64,
+    pub dash: Dash,
+    /// `None` follows the data-label font colour.
+    pub color: Option<Color>,
+}
+
+impl Default for LabelLeader {
+    fn default() -> Self {
+        Self { enabled: false, threshold_percent: 2.0, width_pt: 0.5, dash: Dash::Solid, color: None }
+    }
+}
+
+impl LabelLeader {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// The data labels of a plot (Origin's Label tab: off, Arial 22 black, form Y, position Right).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DataLabels {
     pub enable: bool,
+    #[serde(default, skip_serializing_if = "LabelLeader::is_default")]
+    pub leader: LabelLeader,
     /// Origin's White Out: an opaque white background behind each displayed label.
     #[serde(default, skip_serializing_if = "is_false")]
     pub white_out: bool,
@@ -2824,6 +2851,7 @@ impl Default for DataLabels {
     fn default() -> Self {
         DataLabels {
             enable: false,
+            leader: LabelLeader::default(),
             white_out: false,
             frame: LabelFrame::None,
             margin_percent: 0.0,

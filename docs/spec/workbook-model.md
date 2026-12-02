@@ -979,20 +979,31 @@ default `<new>!<new>`; Copy Data, Copy Format, Ignore Hidden Rows, Long Name, Un
 User-Defined Parameters, all on). Measured from LabTalk (`re-workspace/scratch/t89/c1`, `c2`, local only)
 and copied in `sheaf_core::copy_columns`:
 
-- **No destination**: a new book; the copies are named A, B, ... from its first column and keep their
-  designation (a Y-error column stays one), long name, units, comments and display format (3 decimals
-  stayed 3). The formula is not copied, the values are.
+- **No destination** (`<new>!<new>`): a new sheet of the source's book (Sheet2, Sheet3, ...; corrected
+  2026-12-02, `t89/c8`: the 2026-11-16 note said a new book, but its own output showed the source book); the
+  copies are named A, B, ... from its first column and keep their designation (a Y-error column stays one),
+  long name, units, comments and display format (3 decimals stayed 3). The formula is not copied, the values
+  are.
+- **Parameters and User-Defined Parameters** (measured 2026-12-02, `re-workspace/scratch/t89/c3`-`c9`; the
+  options are `para` and `usrdef`, both on by default; Origin 2016 has no `interval`, `mask` or `cell`
+  option): `para` copies the system Parameters label row (P); unticked, a new copy's P is empty and an
+  overwritten column keeps its own. `usrdef` copies the user-defined parameters by name: the source's row
+  overwrites the destination's row of the same name, a name the destination lacks is added as a new row,
+  and the destination's other rows keep their values; unticked, a new sheet gets no user parameter row and
+  an overwritten column keeps its own. Sheaf has no system Parameters row, so only User-Defined Parameters
+  has a box; it copies by name as measured.
 - **Into a column** (`orng:=[Dst]Sheet1!col(B)`): two copies overwrote B and filled C (a new column after
   the last, a Y-error column as its source); B kept its short name and took the copy's long name. The
   sheet grows to the copies' rows.
 - **`<new>` column**: added after the last column with the next letter (D). **`<new>!<new>`** in a book:
   a new sheet (Sheet2).
-- Sheaf's window (layout Sheaf's; Origin's not opened): New book / New sheet in a workbook / Columns of a
+- Sheaf's window (layout Sheaf's; Origin's not opened): New sheet in a workbook (the default, the source's
+  book) / New book / Columns of a
   sheet (workbook, sheet, and the first column overwritten or `<new>` after the last), and the check boxes
   Copy Data, Ignore Hidden Rows, Copy Format (display format and width), Long Name, Units, Comments and
   User-Defined Parameters.
-  An unticked part leaves the destination's own (Sheaf's choice, not measured). One undo step ("Copy
-  columns"). System parameter rows remain open.
+  An unticked part leaves the destination's own (measured for the parameter rows; Sheaf's choice for the
+  others). One undo step ("Copy columns").
 
 Ignore Hidden Rows starts checked. It copies only rows shown by each source sheet's active
 filter and compacts them in their original order. Clearing the option copies all stored rows.
@@ -1283,9 +1294,18 @@ Sheaf (`crate::project_find` in the app, window `dialogs/find_project.rs`) searc
 types and their contents. Select... shows the sheet's
 Comments switch and the column's Units and F(x) switches; axis titles are searched as drawn
 (`sheaf_plot::axis_title`), legends with `%(n)`
-replaced by the plots' names, and text labels by their text. Clicking a hit brings its window forward (and
-its sheet, with the column selected); the window stays open and keeps its settings for the session.
-Double-clicking a hit in Origin was not measured.
+replaced by the plots' names, and text labels by their text. The window stays open and keeps its settings for
+the session.
+
+**Activating a hit (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t95-find-rest`, local only):** a
+single click on a result only selects its row: with Book1 active, clicking the `[Graph1]Layer1!YL` hit left
+Book1 active (`%H`, `page.name$`). A double-click goes to the hit: the same row made Graph1 the active window;
+with Graph1 active, double-clicking the `[Book1]Sheet1!B"Current density"` hit made Book1 active, and in a book
+whose Sheet2 was active it switched to Sheet1 (`wks.name$`). It selects nothing in the sheet (no column is
+highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Sheaf does the same: a click
+selects the row, a double-click brings the window forward (folders, sheets, cell notes and Notes windows as
+before), and a column hit shows its sheet without selecting the column. Double-clicking a data-cell hit and a
+folder hit were not measured separately.
 
 The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
 Sheaf's **Notes** switch searches window short names, long names and comments. **Notes Content**
@@ -1314,7 +1334,7 @@ can be shown.
 The archived Select Metadata capture shows Folder Name and Comments checked. Sheaf includes
 folder names and full comments by default within the selected scope. Clear Folder to omit both,
 or clear Folder Comments under Select... to keep only name matches. A folder hit shows its path
-and activates that folder when clicked. Notes and folder info variables remain open.
+and activates that folder when double-clicked. Folder info variables remain open.
 
 The archived Origin 2016 results show Folder after Attribute, with the root's short name
 `UNTITLED` in graph, legend, column and data cell rows. Sheaf fills the column with the

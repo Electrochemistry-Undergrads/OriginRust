@@ -2,9 +2,13 @@
 //! Comments, User-Defined Parameters; destination a new book, a new sheet of a book, or a column of
 //! a sheet). Measured on 2026-11-16 (`docs/spec/workbook-model.md`, "Copy Columns to"):
 //!
-//! - With no destination the copies go to a new book, named A, B, ... from the first column, with
-//!   their designation (a Y-error column stays one), long name, units, comments and display format;
-//!   the formula is not copied (the values are).
+//! - With no destination (`<new>!<new>`) the copies go to a new sheet of the source's book (Sheet2,
+//!   Sheet3, ...; re-measured 2026-12-02, T89), named A, B, ... from the first column, with their
+//!   designation (a Y-error column stays one), long name, units, comments and display format; the
+//!   formula is not copied (the values are). A new book is the window's other choice.
+//! - User-Defined Parameters (`usrdef`) are matched by name (measured 2026-12-02): the source's
+//!   parameter overwrites the one of the same name, a name the destination lacks is added, and the
+//!   destination's other parameters keep their values. Unticked, the destination keeps its own.
 //! - Into a column of a sheet the copies overwrite that column and the ones to its right, adding
 //!   columns where the sheet ends; an overwritten column keeps its short name, a new one takes the
 //!   next free letter. The sheet grows to the rows of the copies.
@@ -20,9 +24,9 @@ use std::collections::HashMap;
 /// Where Copy Columns to puts the copies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyDestination {
-    /// A new workbook (Origin's default).
+    /// A new workbook.
     NewBook,
-    /// A new sheet added to this workbook.
+    /// A new sheet added to this workbook (Origin's default, `<new>!<new>`, in the source's book).
     NewSheet(WindowId),
     /// Sheet `sheet` of a workbook, from column position `at` (overwriting); `None` adds them after
     /// the last column.
@@ -140,7 +144,8 @@ impl Project {
                 target.comments = src.comments.clone();
             }
             if parts.params {
-                target.params = src.params.clone();
+                // By name, as Origin's `usrdef`: the destination's other parameters stay.
+                target.params.extend(src.params.clone());
             }
             ids.push(target.id);
         }
@@ -524,6 +529,26 @@ mod tests {
         assert_eq!(book.sheets.len(), 2);
         assert_eq!(book.sheets[1].name, "Sheet2");
         assert_eq!(book.sheets[1].columns[0].id, ids[0]);
+    }
+
+    #[test]
+    fn user_parameters_are_copied_by_name_and_others_are_kept() {
+        // Measured 2026-12-02 (re-workspace/scratch/t89/c8, c9): source Temp = 25C into a column with
+        // Other = dstu gives Other = dstu and Temp = 25C; into one with Temp = dstu gives Temp = 25C.
+        let (mut p, _, c) = src();
+        p.column_mut(c[1]).unwrap().params.insert("Temp".into(), "25C".into());
+        let dst = p.add_workbook("Dst");
+        let keep = p.add_column(dst, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+        p.column_mut(keep).unwrap().params.insert("Other".into(), "dstu".into());
+        let into = CopyDestination::Sheet { book: dst, sheet: 0, at: Some(0) };
+        p.copy_columns_to(&[c[1]], into, CopyParts::default()).unwrap();
+        let params = &p.column(keep).unwrap().params;
+        assert_eq!(params.get("Other").map(String::as_str), Some("dstu"));
+        assert_eq!(params.get("Temp").map(String::as_str), Some("25C"));
+        p.column_mut(keep).unwrap().params.insert("Temp".into(), "mine".into());
+        let off = CopyParts { params: false, ..CopyParts::default() };
+        p.copy_columns_to(&[c[1]], into, off).unwrap();
+        assert_eq!(p.column(keep).unwrap().params.get("Temp").map(String::as_str), Some("mine"), "unticked");
     }
 
     #[test]

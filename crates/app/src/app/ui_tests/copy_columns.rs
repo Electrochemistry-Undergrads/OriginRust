@@ -3,6 +3,26 @@
 use super::*;
 
 #[test]
+fn copy_columns_go_to_a_new_sheet_of_the_book_by_default() {
+    // Origin 2016's colcopy with no destination (<new>!<new>) adds a sheet to the source's book
+    // (measured 2026-12-02, re-workspace/scratch/t89/c8).
+    let mut h = start(vec![data_file("copy-columns-sheet")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = column_id(&h, "B");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let books = project(&h).workbooks().count();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::CopyColumnsTo(vec![b]), &ctx);
+    settle(&mut h);
+    click(&mut h, "OK");
+    assert_eq!(project(&h).workbooks().count(), books, "no new book");
+    let wb = project(&h).workbook(book).unwrap();
+    assert_eq!(wb.sheets.len(), 2, "a second sheet in the source's book");
+    assert!(wb.sheets[1].name.starts_with("Sheet"), "{}", wb.sheets[1].name);
+    assert_eq!(wb.sheets[1].columns[0].numeric().unwrap(), [2.5, 4.5, 6.5, 8.5]);
+}
+
+#[test]
 fn copy_columns_to_a_new_book_in_one_undo_step() {
     let mut h = start(vec![data_file("copy-columns")]);
     show_window(&mut h, "Book1 - sample.csv");
@@ -12,6 +32,7 @@ fn copy_columns_to_a_new_book_in_one_undo_step() {
     h.state_mut().apply(Action::CopyColumnsTo(vec![b, c]), &ctx);
     settle(&mut h);
     assert!(h.state().copy_columns.is_some(), "the window opened");
+    click(&mut h, "New book");
     click(&mut h, "OK");
     assert!(h.state().copy_columns.is_none(), "OK copies and closes");
     assert_eq!(project(&h).workbooks().count(), books + 1);
@@ -39,6 +60,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
         menu_entry(h, "Copy Columns to...").click();
         settle(h);
         assert!(h.query_by_label("Ignore Hidden Rows").is_some());
+        click(h, "New book");
     };
     let copied = |h: &Harness<'static, SheafApp>| {
         project(h).workbooks().last().unwrap().sheets[0].columns[0].numeric().unwrap().to_vec()

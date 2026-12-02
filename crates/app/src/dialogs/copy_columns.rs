@@ -44,12 +44,13 @@ pub struct CopyColumnsDialog {
 }
 
 impl CopyColumnsDialog {
-    /// Origin's defaults: a new book, everything copied.
+    /// Origin's defaults: a new sheet of the source's book (`<new>!<new>`, measured 2026-12-02), everything
+    /// copied.
     pub fn new(columns: Vec<ColumnId>, project: &Project) -> Self {
         let book = columns.first().and_then(|c| project.locate(*c)).map(|(b, _, _)| b.id);
         CopyColumnsDialog {
             columns,
-            to: Where::NewBook,
+            to: if book.is_some() { Where::NewSheet } else { Where::NewBook },
             book,
             sheet: 0,
             at: None,

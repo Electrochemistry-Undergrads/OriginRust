@@ -6180,13 +6180,8 @@ impl SheafApp {
             FindTarget::Folder(path) => self.apply(Action::GoToFolder(path), ctx),
             FindTarget::Window(_) => {}
             FindTarget::Sheet { book, sheet } => self.apply(Action::SelectSheet { book, sheet }, ctx),
-            FindTarget::Column { book, sheet, column } => {
-                self.apply(Action::SelectSheet { book, sheet }, ctx);
-                if let Some(state) = self.books.get_mut(&book) {
-                    state.sel = Sel::Columns;
-                    state.selected = vec![column];
-                }
-            }
+            // Origin 2016 shows the sheet and selects nothing in it (measured, workbook-model 13j).
+            FindTarget::Column { book, sheet, .. } => self.apply(Action::SelectSheet { book, sheet }, ctx),
             FindTarget::Cell { book, sheet, column, row } => {
                 self.apply(Action::SelectSheet { book, sheet }, ctx);
                 if let Some(sheet) = self.doc.project().workbook(book).and_then(|b| b.sheets.get(sheet))

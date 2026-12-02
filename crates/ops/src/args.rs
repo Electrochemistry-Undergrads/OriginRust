@@ -3934,6 +3934,9 @@ pub enum AnalyzeTool {
         /// Confidence level of the fold-change interval, in percent.
         #[arg(long, default_value_t = 95.0)]
         confidence: f64,
+        /// Run the statistics on log2 fold changes (geometric means; T621).
+        #[arg(long)]
+        log2: bool,
         /// Do not make the graph.
         #[arg(long)]
         no_graph: bool,

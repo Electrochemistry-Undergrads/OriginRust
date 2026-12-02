@@ -2832,6 +2832,10 @@ qPCR Standard Curve...:
   (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al. 2002) is the mean, over the
   other genes, of the sample SD across the wells (those with every reference Ct) of `log2(Q_j / Q_k) = Ct_k log2 E_k -
   Ct_j log2 E_j`; a note lists them and the sheet ends with Reference gene and geNorm M columns (lower is steadier).
+  **Stepwise exclusion** (T619): with three or more genes, the gene with the highest M is dropped and M recomputed
+  on the rest until two remain; Stability order (steadiest first) and M at exclusion (the last pair shares its M)
+  follow, then Pairwise variation `V n/n+1`, the sample SD across the wells of `log2(NF_n / NF_n+1)` with `NF_n` the
+  geometric mean quantity of the `n` steadiest genes (below 0.15: `n` genes suffice); notes repeat both.
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.
@@ -2993,13 +2997,23 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
   freedom, in a note) and Dunnett's many-to-one test of each group against the control with the pooled variance
   (`t = (mean - mean_c) / sqrt(MSW (1/n + 1/n_c))`, two-sided, adjusted over the `k - 1` comparisons; Prob (Dunnett),
   empty for the control). scipy's `f_oneway` and `dunnett` agree (Dunnett to its quasi-Monte Carlo accuracy).
+- **Every pair** (T620): Tukey-Kramer comparisons of the mean fold changes (`mean_a - mean_b`, standard error
+  `sqrt(MSW / 2 (1/n_a + 1/n_b))`, the simultaneous interval from the studentized range quantile and the adjusted
+  Prob from its upper tail), as notes and the columns Pair, Difference, Tukey lower/upper and Prob (Tukey) after the
+  lanes; `scipy.stats.tukey_hsd` agrees.
+- **Log2 fold changes** (T621, `Log2 fold changes (geometric means)` in the window, `--log2`): a lane's fold change
+  is its ratio over the control's geometric-mean ratio and every statistic above runs on `log2(fold)`; the table's
+  means and intervals are shown on the fold scale (Geometric mean fold change, `2^(mean -+ t SEM)`), SD and SEM are
+  in log2 units, Tukey's pairs become ratios of geometric means (`a / b`, interval `2^(...)`), and the graph draws
+  the interval's ends as points instead of SEM bars. A ratio at or below zero is refused. scipy agrees on the log2
+  scale (`tools/western-ref.py`).
 - The result sheet `WesternBlotN` has one row per group, then the plotted columns (group index, fold change, SEM as a
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
-normalization and post hoc tests other than Dunnett's (Tukey) are not built.
+normalization and a test on log fold changes are not built.
 
 ## 5 Where results go (ADR 0005)
 

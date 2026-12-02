@@ -8,7 +8,7 @@ Checked against `scipy.stats.f_oneway` and `scipy.stats.dunnett` (`tools/western
 
 ## Left
 
-- Tukey's all-pairs comparisons; a test on log fold changes.
+- A test on log fold changes. (Tukey's all-pairs comparisons: T620.)
 
 ## Tests
 

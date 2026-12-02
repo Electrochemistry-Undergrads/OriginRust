@@ -1340,13 +1340,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
         AnalyzeTool::QpcrCurve { target, no_graph } => {
             (target, Job::Tool(Tool::QpcrCurve(analysis::QpcrCurveSpec { graph: !no_graph })))
         }
-        AnalyzeTool::Western { target, control, background, confidence, no_graph } => (
+        AnalyzeTool::Western { target, control, background, confidence, log2, no_graph } => (
             target,
             Job::Tool(Tool::Western(analysis::WesternSpec {
                 control,
                 background,
                 confidence: confidence / 100.0,
                 graph: !no_graph,
+                log2,
             })),
         ),
         AnalyzeTool::Cox {

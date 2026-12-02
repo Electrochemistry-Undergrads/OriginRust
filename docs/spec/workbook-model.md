@@ -1799,6 +1799,10 @@ graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets 
   Survival Data Sets".
 - **Summarize and Plot Mean +/- SEM (T590):** the same as Mean +/- SD, but the SEM column is the Y error column (the
   SD column Disregard), so the graph's error bars are the SEMs.
+- **Column Statistics of Data Sets (T618, as Prism's column statistics):** the pooled values sheet of Compare Data
+  Sets (one data set is enough here), then Statistics on Columns of its columns with the defaults (N, missing, mean,
+  SD, SEM, sum, min, quartiles, median, max) and the 95% confidence limits of the mean, on a sheet of its own, shown.
+  One undo step, "Column Statistics of Data Sets".
 - **Two-Way ANOVA of Data Sets (Data Set x Row) (T591, as Prism's grouped tables):** a new sheet `Grouped Values`
   (`Grouped Values2` ...) in Origin's indexed layout, one row per replicate value: Data set (factor A), Row (factor
   B: the row's text in the sheet's Label column, else its X value, else "Row k") and Value; missing and masked cells

@@ -1012,8 +1012,12 @@ fn table(lines: Vec<Vec<Run>>) -> Vec<Vec<String>> {
             cells
         })
         .collect();
-    // Columns: bands across which cells overlap.
-    let mut bands: Vec<(f64, f64)> = cells.iter().flatten().map(|c| (c.x0, c.x1.max(c.x0 + 1e-6))).collect();
+    // Columns: bands across which the cells of the table's fullest lines (those with the most cells) overlap, so a
+    // cell spanning several columns (a title, a grouped header) does not merge them (T622). The cells of the other
+    // lines that fall outside every band widen the nearest one.
+    let most = cells.iter().map(Vec::len).max().unwrap_or(0);
+    let mut bands: Vec<(f64, f64)> =
+        cells.iter().filter(|l| l.len() == most).flatten().map(|c| (c.x0, c.x1.max(c.x0 + 1e-6))).collect();
     bands.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut merged: Vec<(f64, f64)> = Vec::new();
     for (a, b) in bands {
@@ -1022,13 +1026,28 @@ fn table(lines: Vec<Vec<Run>>) -> Vec<Vec<String>> {
             _ => merged.push((a, b)),
         }
     }
+    let overlaps = |c: &Run, (a, b): (f64, f64)| c.x0 <= b && c.x1 >= a;
+    for c in cells.iter().flatten() {
+        if !merged.iter().any(|&band| overlaps(c, band)) {
+            // A cell in no band: a column of its own when it lies between two bands with room, else the nearest band.
+            let mid = (c.x0 + c.x1) / 2.0;
+            let at = merged.iter().position(|&(a, _)| a > mid).unwrap_or(merged.len());
+            merged.insert(at, (c.x0, c.x1.max(c.x0 + 1e-6)));
+        }
+    }
     cells
         .into_iter()
         .map(|line| {
             let mut row = vec![String::new(); merged.len()];
             for c in line {
                 let mid = (c.x0 + c.x1) / 2.0;
-                let k = merged.iter().position(|(a, b)| mid >= *a && mid <= *b).unwrap_or(0);
+                // A cell inside one band goes there by its middle; one spanning several goes to the first it covers.
+                let k = merged
+                    .iter()
+                    .position(|&(a, b)| mid >= a && mid <= b && c.x0 >= a - 1e-6 && c.x1 <= b + 1e-6)
+                    .or_else(|| merged.iter().position(|&band| overlaps(&c, band)))
+                    .or_else(|| merged.iter().position(|&(a, b)| mid >= a && mid <= b))
+                    .unwrap_or(0);
                 if row[k].is_empty() {
                     row[k] = c.text.trim().to_string();
                 } else {
@@ -1233,6 +1252,25 @@ mod tests {
         assert_eq!(second.columns.len(), 3, "its own columns");
         assert_eq!(text(&second.columns[2], 3), ["p", "0.01", "0.2"]);
         assert_eq!(text(&second.columns[0], 4)[3], "Note: t-test", "the last lone line joins the table above");
+    }
+
+    #[test]
+    fn a_cell_spanning_columns_does_not_merge_them() {
+        // A long title over three columns and a header spanning the last two: the body keeps its three columns.
+        let rows: Vec<(f32, &[(f32, &str)])> = vec![
+            (720.0, &[(72.0, "Table 2. Results of the three runs")]),
+            (705.0, &[(72.0, "Run"), (150.0, "Measured values")]),
+            (690.0, &[(72.0, "1"), (150.0, "20"), (260.0, "0.5")]),
+            (675.0, &[(72.0, "2"), (150.0, "25"), (260.0, "0.75")]),
+        ];
+        let r = read_pdf(&make_pdf(&rows, false), "t.pdf").unwrap();
+        let s = &r.workbook.sheets[0];
+        assert_eq!(s.columns.len(), 3, "the spanning cells do not merge the columns");
+        let text =
+            |c: &Column| (0..4).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>();
+        assert_eq!(text(&s.columns[0]), ["Table 2. Results of the three runs", "Run", "1", "2"]);
+        assert_eq!(text(&s.columns[1]), ["", "Measured values", "20", "25"], "a spanning cell takes its first column");
+        assert_eq!(text(&s.columns[2]), ["", "", "0.5", "0.75"]);
     }
 
     #[test]

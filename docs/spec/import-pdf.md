@@ -46,12 +46,15 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 - Text runs whose baselines lie within 0.35 of the font size of each other are one line; lines from the top of the
   page down are the rows.
 - Runs of a line closer than 0.7 em join into one cell, with a space between them when the gap is wider than 0.15 em.
-- A column is a band of the page across which cells of any rows overlap, so left-, right- and centre-aligned columns
-  each make one column; cells are placed by their middle. Two cells of a row in one band join with a space.
+- A column is a band of the page across which the cells of the table's fullest rows (those with the most cells)
+  overlap, so left-, right- and centre-aligned columns each make one column (T622; before, the cells of every row made
+  the bands, and a title or a header spanning several columns merged them). A cell of another row that overlaps no band
+  makes a column of its own. A cell inside one band is placed by its middle; a cell spanning several bands (a title, a
+  grouped header) goes to the first band it covers. Two cells of a row in one band join with a space.
 - A column whose filled cells are all numbers (a Unicode minus read as `-`) is numeric; otherwise it is text (a header
   above numbers keeps its column as text). The first column is X, the others Y.
 
 ## Not done
 
-- Pictures of text (OCR), rotated text, cells that span several columns (they merge the columns they span), several
-  tables side by side on one page, choosing a region of a page, LZW / ASCII85 / image filters, and Type 3 fonts.
+- Pictures of text (OCR), rotated text, spanning cells kept as one merged cell (they go to their first column),
+  several tables side by side on one page, choosing a region of a page, LZW / ASCII85 / image filters, and Type 3 fonts.

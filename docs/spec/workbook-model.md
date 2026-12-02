@@ -1281,9 +1281,18 @@ Sheaf (`crate::project_find` in the app, window `dialogs/find_project.rs`) searc
 types and their contents. Select... shows the sheet's
 Comments switch and the column's Units and F(x) switches; axis titles are searched as drawn
 (`sheaf_plot::axis_title`), legends with `%(n)`
-replaced by the plots' names, and text labels by their text. Clicking a hit brings its window forward (and
-its sheet, with the column selected); the window stays open and keeps its settings for the session.
-Double-clicking a hit in Origin was not measured.
+replaced by the plots' names, and text labels by their text. The window stays open and keeps its settings for
+the session.
+
+**Activating a hit (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t95-find-rest`, local only):** a
+single click on a result only selects its row: with Book1 active, clicking the `[Graph1]Layer1!YL` hit left
+Book1 active (`%H`, `page.name$`). A double-click goes to the hit: the same row made Graph1 the active window;
+with Graph1 active, double-clicking the `[Book1]Sheet1!B"Current density"` hit made Book1 active, and in a book
+whose Sheet2 was active it switched to Sheet1 (`wks.name$`). It selects nothing in the sheet (no column is
+highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Sheaf does the same: a click
+selects the row, a double-click brings the window forward (folders, sheets, cell notes and Notes windows as
+before), and a column hit shows its sheet without selecting the column. Double-clicking a data-cell hit and a
+folder hit were not measured separately.
 
 The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
 Sheaf's **Notes** switch searches window short names, long names and comments. **Notes Content**
@@ -1312,7 +1321,7 @@ can be shown.
 The archived Select Metadata capture shows Folder Name and Comments checked. Sheaf includes
 folder names and full comments by default within the selected scope. Clear Folder to omit both,
 or clear Folder Comments under Select... to keep only name matches. A folder hit shows its path
-and activates that folder when clicked. Notes and folder info variables remain open.
+and activates that folder when double-clicked. Folder info variables remain open.
 
 The archived Origin 2016 results show Folder after Attribute, with the root's short name
 `UNTITLED` in graph, legend, column and data cell rows. Sheaf fills the column with the

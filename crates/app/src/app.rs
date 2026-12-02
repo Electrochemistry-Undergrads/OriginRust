@@ -8478,6 +8478,8 @@ impl SheafApp {
         let menu_ctx = self.menu_context();
         menus::set_masking_disabled(ui.ctx(), self.doc.project().masking_disabled());
         menus::set_masked_hidden(ui.ctx(), self.doc.project().hide_masked);
+        let mask = self.doc.project().mask_color_rgb();
+        crate::grid::set_mask_color(ui.ctx(), egui::Color32::from_rgb(mask.r, mask.g, mask.b));
         menus::show_bar(ui, &menu_ctx, actions);
     }
 

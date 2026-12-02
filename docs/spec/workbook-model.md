@@ -354,13 +354,17 @@ Sort Columns > Custom and the column-header context menu now open the existing n
 Sheaf: `Project::mask_color` (saved with the project, Origin keeps it as a setting) and `cycle_mask_color`; Disable
 Masking is one project switch (`Project::set_masking_disabled`) copied into every column after each edit, so columns
 made later follow it (`Column::active_mask` is what analysis, plots, the categorical tools and conditional formatting
-read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`. The worksheet still shows
-masked cells in its mask colours while masking is disabled (Origin's sheet colours were not measured).
+read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`.
+- Masked cells in the worksheet (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t10-mask-cells`, local only):
+  the text of a masked cell, numbers and text alike, is drawn in the mask colour (pure red, 255 0 0, at first; pure
+  green after one Change Color) on the cell's usual white background, with no fill. With Disable Masking the masked
+  cells look like ordinary ones (black text) until masking is enabled again. Sheaf draws them the same way
+  (`grid::set_mask_color`, from `Project::mask_color_rgb` every frame).
 - Hide masked points (Origin's Mask toolbar switch `@MP`, measured 2026-11-15 with the same graph): the masked point
   and the two segments that meet at it disappear, leaving a gap as for a missing value; the axis range stayed as it
   was (the axes were not rescaled in that run). Sheaf: `Project::hide_masked`, Column > Mask > Hide Masked Points
   (Show Masked Points while on; Sheaf has no Mask toolbar, so the switch sits in this submenu); graphs treat hidden
-  masked rows as missing values, analysis is unchanged. The worksheet shows a masked cell with red text on a light red fill; Origin's own cell colour was not measured.
+  masked rows as missing values, analysis is unchanged. The worksheet shows a masked cell's text in the mask colour (see above).
 
 ### 13.2 Worksheet operations in Sheaf (T10)
 

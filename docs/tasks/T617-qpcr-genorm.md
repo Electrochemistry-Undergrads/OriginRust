@@ -8,7 +8,7 @@ them and the result sheet ends with Reference gene and geNorm M columns. Not mea
 
 ## Left
 
-- geNorm's stepwise exclusion of the least stable gene and the pairwise variation V; NormFinder.
+- NormFinder. (geNorm's stepwise exclusion and the pairwise variation V: T619.)
 
 ## Tests
 

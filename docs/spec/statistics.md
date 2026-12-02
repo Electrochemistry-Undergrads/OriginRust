@@ -2832,6 +2832,10 @@ qPCR Standard Curve...:
   (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al. 2002) is the mean, over the
   other genes, of the sample SD across the wells (those with every reference Ct) of `log2(Q_j / Q_k) = Ct_k log2 E_k -
   Ct_j log2 E_j`; a note lists them and the sheet ends with Reference gene and geNorm M columns (lower is steadier).
+  **Stepwise exclusion** (T619): with three or more genes, the gene with the highest M is dropped and M recomputed
+  on the rest until two remain; Stability order (steadiest first) and M at exclusion (the last pair shares its M)
+  follow, then Pairwise variation `V n/n+1`, the sample SD across the wells of `log2(NF_n / NF_n+1)` with `NF_n` the
+  geometric mean quantity of the `n` steadiest genes (below 0.15: `n` genes suffice); notes repeat both.
 - **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.

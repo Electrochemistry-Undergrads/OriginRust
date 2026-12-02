@@ -14,6 +14,11 @@
 //! **Reference-gene stability** (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al.
 //! 2002) is the mean, over the other genes, of the sample SD across the wells of the pairwise log2 quantity ratio
 //! `log2(Q_j / Q_k) = Ct_k log2 E_k - Ct_j log2 E_j` (wells with every reference Ct; lower M is steadier).
+//!
+//! **Stepwise exclusion and pairwise variation** (T619): with three or more genes, geNorm drops the gene with the
+//! highest M, recomputes M on the rest and repeats until two remain (the steadiest pair); the genes in that order
+//! give the normalization factors `NF_n` (the geometric mean quantity of the `n` steadiest genes), and the pairwise
+//! variation `V n/n+1` is the sample SD across the wells of `log2(NF_n / NF_n+1)` (below 0.15: `n` genes suffice).
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
@@ -160,6 +165,7 @@ pub(super) fn run(
         }
     }
     let genorm = genorm_m(&ref_wells, &factors);
+    let steps = genorm_steps(&ref_wells, &factors);
     let control = if spec.control.trim().is_empty() {
         groups.first().cloned().ok_or_else(|| AnalysisError::Empty(gc.short_name.clone()))?
     } else {
@@ -249,6 +255,25 @@ pub(super) fn run(
             ref_names.iter().zip(m).map(|(n, v)| format!("{n} {}", num(*v))).collect::<Vec<_>>().join(", ")
         ));
     }
+    if let Some(s) = &steps {
+        notes.push(format!(
+            "geNorm stepwise exclusion (steadiest first, M when it was left or dropped): {}.",
+            s.order
+                .iter()
+                .zip(&s.m)
+                .map(|(j, m)| format!("{} {}", ref_names[*j], num(*m)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+        notes.push(format!(
+            "Pairwise variation: {} (below 0.15, the first n genes suffice).",
+            s.v.iter()
+                .enumerate()
+                .map(|(i, v)| format!("V{}/{} {}", i + 2, i + 3, num(*v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     let names: Vec<String> = res.iter().map(|(n, _)| n.clone()).collect();
     let mut sheet_cols = vec![label_column("Group", names.clone())];
     for (i, h) in table.headers.iter().enumerate() {
@@ -280,6 +305,16 @@ pub(super) fn run(
         sheet_cols.push(label_column("Reference gene", ref_names.clone()));
         sheet_cols.push(column_of("geNorm M", Designation::Y, m));
     }
+    // T619: the stepwise order and the pairwise variations.
+    if let Some(s) = steps {
+        sheet_cols.push(label_column("Stability order", s.order.iter().map(|j| ref_names[*j].clone()).collect()));
+        sheet_cols.push(column_of("M at exclusion", Designation::Y, s.m));
+        sheet_cols.push(label_column(
+            "Pairwise variation",
+            (0..s.v.len()).map(|i| format!("V{}/{}", i + 2, i + 3)).collect(),
+        ));
+        sheet_cols.push(column_of("V", Designation::Y, s.v));
+    }
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
 }
 
@@ -296,6 +331,50 @@ fn genorm_m(wells: &[Vec<f64>], factors: &[f64]) -> Option<Vec<f64>> {
         (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0)).sqrt()
     };
     Some((0..k).map(|j| (0..k).filter(|i| *i != j).map(|i| sd(j, i)).sum::<f64>() / (k as f64 - 1.0)).collect())
+}
+
+/// geNorm's stepwise exclusion (T619): the genes steadiest first, the M each had when it was dropped (the last
+/// pair shares theirs), and the pairwise variations `V n/n+1` for `n = 2 ..`.
+struct GenormSteps {
+    order: Vec<usize>,
+    m: Vec<f64>,
+    v: Vec<f64>,
+}
+
+/// [`GenormSteps`] of three or more genes (`None` otherwise): drop the highest M (the first of equal ones stays),
+/// recompute on the rest, until two remain.
+fn genorm_steps(wells: &[Vec<f64>], factors: &[f64]) -> Option<GenormSteps> {
+    let k = factors.len();
+    if k < 3 || wells.len() < 2 {
+        return None;
+    }
+    let mut left: Vec<usize> = (0..k).collect();
+    let mut dropped: Vec<(usize, f64)> = Vec::new();
+    while left.len() > 2 {
+        let sub: Vec<Vec<f64>> = wells.iter().map(|w| left.iter().map(|j| w[*j]).collect()).collect();
+        let fs: Vec<f64> = left.iter().map(|j| factors[*j]).collect();
+        let m = genorm_m(&sub, &fs)?;
+        let worst = (0..m.len()).fold(0, |b, i| if m[i] > m[b] { i } else { b });
+        dropped.push((left.remove(worst), m[worst]));
+    }
+    let sub: Vec<Vec<f64>> = wells.iter().map(|w| left.iter().map(|j| w[*j]).collect()).collect();
+    let last = genorm_m(&sub, &[factors[left[0]], factors[left[1]]])?[0];
+    let mut order = left.clone();
+    let mut m = vec![last, last];
+    for (j, mj) in dropped.iter().rev() {
+        order.push(*j);
+        m.push(*mj);
+    }
+    // log2 NF_n of a well: the mean of log2 Q_j = -Ct_j log2 E_j over the n steadiest genes.
+    let nf = |w: &Vec<f64>, n: usize| -order[..n].iter().map(|j| w[*j] * factors[*j].log2()).sum::<f64>() / n as f64;
+    let v = (2..k)
+        .map(|n| {
+            let d: Vec<f64> = wells.iter().map(|w| nf(w, n) - nf(w, n + 1)).collect();
+            let mean = d.iter().sum::<f64>() / d.len() as f64;
+            (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (d.len() as f64 - 1.0)).sqrt()
+        })
+        .collect();
+    Some(GenormSteps { order, m, v })
 }
 
 const QPCR_COLUMNS: &str = "qPCR quantification takes the group, the target Ct and one or more reference Ct columns";
@@ -381,6 +460,49 @@ mod tests {
     fn genorm_column(p: &Project, out: &Report) -> Vec<f64> {
         let sheet = &p.workbook(out.book).unwrap().sheets[out.new_sheet.unwrap()];
         sheet.columns.iter().find(|c| c.long_name == "geNorm M").unwrap().numeric().unwrap().to_vec()
+    }
+
+    #[test]
+    fn three_reference_genes_are_ranked_stepwise_with_their_pairwise_variation() {
+        // T619: B wanders, A and C move together; factors 2, so log2 Q = -Ct.
+        let a = [18.0, 18.1, 17.9, 18.0, 18.2, 17.8];
+        let b = [20.0, 20.3, 19.6, 21.0, 20.9, 21.1];
+        let c = [22.0, 22.1, 21.95, 22.05, 22.2, 21.8];
+        let sd = |v: &[f64]| {
+            let m = v.iter().sum::<f64>() / v.len() as f64;
+            (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0)).sqrt()
+        };
+        let diff = |x: &[f64; 6], y: &[f64; 6]| -> Vec<f64> { x.iter().zip(y).map(|(p, q)| p - q).collect() };
+        let (s_ab, s_ac, s_bc) = (sd(&diff(&a, &b)), sd(&diff(&a, &c)), sd(&diff(&b, &c)));
+        let m_b = (s_ab + s_bc) / 2.0;
+        // NF_2 from A and C, NF_3 from all three: log2 NF_2 - log2 NF_3 = -(A + C)/2 + (A + B + C)/3.
+        let v23 = sd(&(0..6).map(|i| -(a[i] + c[i]) / 2.0 + (a[i] + b[i] + c[i]) / 3.0).collect::<Vec<_>>());
+
+        let mut p = Project::new();
+        let book = p.add_workbook("qpcr");
+        let groups = ColumnData::text(["c", "c", "c", "t", "t", "t"].iter().map(|s| s.to_string()).collect());
+        let g = p.add_column(book, 0, Designation::Y, groups).unwrap();
+        let t = p
+            .add_column(book, 0, Designation::Y, ColumnData::numeric(vec![25.0, 25.2, 24.8, 23.0, 23.1, 22.9]))
+            .unwrap();
+        let mut cols = vec![g, t];
+        for (name, v) in [("A", a), ("B", b), ("C", c)] {
+            let id = p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+            p.column_mut(id).unwrap().long_name = name.to_string();
+            cols.push(id);
+        }
+        let out =
+            p.analyze(&Request { columns: cols, rows: RowRange::All, tool: Tool::Qpcr(Default::default()) }).unwrap();
+        let sheet = &p.workbook(out.book).unwrap().sheets[out.new_sheet.unwrap()];
+        let col = |name: &str| sheet.columns.iter().find(|c| c.long_name == name).unwrap();
+        let order: Vec<String> =
+            (0..3).map(|i| col("Stability order").data.text_cell(i).unwrap().to_string()).collect();
+        assert_eq!(order, ["A", "C", "B"]);
+        let m = col("M at exclusion").numeric().unwrap().to_vec();
+        assert!((m[0] - s_ac).abs() < 1e-12 && (m[1] - s_ac).abs() < 1e-12 && (m[2] - m_b).abs() < 1e-12, "{m:?}");
+        let v = col("V").numeric().unwrap().to_vec();
+        assert!(v.len() == 1 && (v[0] - v23).abs() < 1e-12, "{v:?} vs {v23}");
+        assert!(out.notes.iter().any(|n| n.starts_with("Pairwise variation: V2/3")), "{:?}", out.notes);
     }
 
     #[test]

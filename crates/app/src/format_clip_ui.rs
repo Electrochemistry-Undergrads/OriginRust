@@ -3,7 +3,7 @@
 //! to a graph, axis or legend as one undo step named "Apply Theme" (Origin's own word).
 //!
 //! The clipboard is inside the program: Origin does not use the system clipboard for formats.
-//! A private profile file remembers it across a restart (26.10); live copies stay in memory.
+//! A private profile file remembers it across a restart and shares subsequent copies (26.10).
 
 use eframe::egui;
 use sheaf_core::format_clip::{self, AxisPart, FormatClip, GraphPart, Group};
@@ -11,12 +11,52 @@ use sheaf_core::{Document, WindowId};
 use std::cell::RefCell;
 use std::path::PathBuf;
 
+mod refresh;
+#[cfg(test)]
+mod refresh_tests;
 mod storage;
 
 struct Clipboard {
     value: Option<FormatClip>,
     file: Option<PathBuf>,
     reported: bool,
+    refresh: refresh::Refresh,
+}
+
+impl Clipboard {
+    fn new(file: Option<PathBuf>) -> Self {
+        let snapshot = file.as_deref().and_then(|path| storage::load(path, None));
+        let mut refresh = refresh::Refresh::new();
+        if let Some(snapshot) = &snapshot {
+            refresh.initialized(snapshot);
+        }
+        Self { value: snapshot.and_then(|s| s.value), file, reported: false, refresh }
+    }
+
+    fn poll(&mut self, now: std::time::Instant) {
+        if let Some(value) = self.file.as_deref().and_then(|path| self.refresh.poll(path, now)) {
+            self.value = Some(value);
+        }
+    }
+
+    fn remember(&mut self, value: FormatClip) {
+        if let Some(result) = self.file.as_deref().map(|path| storage::save(path, &value)) {
+            match result {
+                Ok(fingerprint) => {
+                    self.reported = false;
+                    if let Some(path) = &self.file {
+                        self.refresh.written(path, fingerprint);
+                    }
+                }
+                Err(error) if !self.reported => {
+                    eprintln!("Could not remember copied format: {error}");
+                    self.reported = true;
+                }
+                Err(_) => {}
+            }
+        }
+        self.value = Some(value);
+    }
 }
 
 /// The undo step of every paste of a format (Origin's text, graphing spec 24).
@@ -24,7 +64,7 @@ pub const APPLY_UNDO: &str = "Apply Theme";
 
 thread_local! {
     static CLIP: RefCell<Clipboard> =
-        const { RefCell::new(Clipboard { value: None, file: None, reported: false }) };
+        const { RefCell::new(Clipboard { value: None, file: None, reported: false, refresh: refresh::Refresh::new() }) };
 }
 
 /// The format clipboard in the existing profile folder, independent of recovery files.
@@ -32,27 +72,21 @@ pub fn default_path() -> Option<PathBuf> {
     sheaf_io::recovery::default_settings_path().map(|p| p.with_file_name(storage::FILE_NAME))
 }
 
-/// Loads once at application startup. None keeps a fresh in-memory clipboard and does no I/O.
+/// Loads at startup; subsequent queries refresh external copies. None remains memory-only.
 pub fn initialize(file: Option<PathBuf>) {
-    let value = file.as_deref().and_then(storage::load);
-    CLIP.with(|c| *c.borrow_mut() = Clipboard { value, file, reported: false });
+    CLIP.with(|c| *c.borrow_mut() = Clipboard::new(file));
 }
 
 fn remember(value: FormatClip) {
+    CLIP.with(|c| c.borrow_mut().remember(value));
+}
+
+fn with_clipboard<T>(read: impl FnOnce(&Clipboard) -> T) -> T {
     CLIP.with(|c| {
-        let mut c = c.borrow_mut();
-        if let Some(result) = c.file.as_deref().map(|p| storage::save(p, &value)) {
-            match result {
-                Ok(()) => c.reported = false,
-                Err(error) if !c.reported => {
-                    eprintln!("Could not remember copied format: {error}");
-                    c.reported = true;
-                }
-                Err(_) => {}
-            }
-        }
-        c.value = Some(value);
-    });
+        let mut clipboard = c.borrow_mut();
+        clipboard.poll(std::time::Instant::now());
+        read(&clipboard)
+    })
 }
 
 /// What the clipboard holds, which decides which paste items the menus offer.
@@ -64,8 +98,8 @@ pub enum ClipKind {
 }
 
 pub fn kind() -> Option<ClipKind> {
-    CLIP.with(|c| {
-        c.borrow().value.as_ref().map(|c| match c {
+    with_clipboard(|c| {
+        c.value.as_ref().map(|c| match c {
             FormatClip::Graph(_) => ClipKind::Graph,
             FormatClip::Axis(_) => ClipKind::Axis,
             FormatClip::LegendStyles(_) => ClipKind::Legend,
@@ -75,19 +109,19 @@ pub fn kind() -> Option<ClipKind> {
 
 /// Whether the axis format can supply title offsets.
 pub fn has_axis_title_dimensions() -> bool {
-    CLIP.with(|c| matches!(c.borrow().value.as_ref(), Some(FormatClip::Axis(axis)) if axis.title_dimensions))
+    with_clipboard(|c| matches!(c.value.as_ref(), Some(FormatClip::Axis(axis)) if axis.title_dimensions))
 }
 
 /// For a legend format: whether it holds the styles and the dimensions (T179); `None` otherwise.
 pub fn legend_parts() -> Option<(bool, bool)> {
-    CLIP.with(|c| match c.borrow().value.as_ref() {
+    with_clipboard(|c| match c.value.as_ref() {
         Some(FormatClip::LegendStyles(l)) => Some((l.has_styles(), l.has_dimensions())),
         _ => None,
     })
 }
 
 fn held() -> Option<FormatClip> {
-    CLIP.with(|c| c.borrow().value.clone())
+    with_clipboard(|c| c.value.clone())
 }
 
 /// Copy Format of a whole graph.
@@ -247,6 +281,9 @@ impl ApplyFormats {
 
     /// Draws the window. Returns `false` when it was closed.
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> bool {
+        if CLIP.with(|c| c.borrow().file.is_some()) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
         self.sync_checks();
         let mut open = true;
         let mut close = false;

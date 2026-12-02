@@ -174,11 +174,33 @@ proportionally. These intermediate/below-range rules are deliberate approximatio
 not measured Origin rules. At 1.5 pt and above, the previous ratios stay unchanged.
 Every existing caller of that stroke conversion (including legend samples) gets
 the same absolute-point array; fill-border strokes that use `Dash::pattern`
-directly retain their earlier ratios. Sheaf keeps its existing butt-ended dashed
-strokes and requested pen width; Origin's round caps and backend-specific width
-rounding remain fidelity differences. No file/model fields or plot geometry change.
+directly retain their earlier ratios. This first follow-up kept butt-ended dashed
+strokes and requested pen widths; the round-cap follow-up below supersedes the cap policy.
+Backend-specific width rounding remains a fidelity difference. No file/model fields or plot geometry change.
 The raster regressions compare all seven thin styles at two resolutions, with
 SVG/EPS/EMF unit-conversion and normal-width/continuity controls.
+
+#### Round-ended dashed strokes (T21, 2026-12-01)
+
+The existing PDF/EMF observations above establish round-ended dash segments. The shared
+line-stroke conversion now emits round caps for dashed strokes, including data and legend
+samples. Each visible on/off pair is converted to centreline distances: shorten the on segment
+by one requested pen width and add that distance to its following gap. Its period stays the
+same. The earlier visible-length interpolation remains unchanged, and the thin-line raster
+fixtures still provide the independent visible-length contract.
+
+A visible mark shorter than the pen width becomes a zero-length round dot. Its diameter is
+the requested pen width; its following gap keeps the original period. This deliberately bounds
+the approximation for normal-width Short Dot, whose older visible-on ratio is 0.95 widths.
+Requested pen widths remain unquantized, so this does not claim pixel-identical native output.
+There is no new Origin 2016 measurement in this follow-up.
+
+Callers with explicit flat-cap policies (Cartesian/polar/ternary grids and drawn shapes) use
+uncompensated visible arrays; their earlier rendering is preserved. Fill-border strokes
+constructed directly from `Dash::pattern` retain their previous policy. Solid strokes, path
+coordinates, line colours, joins, file/model fields and UI are unchanged. SVG, screen/PNG and PDF use the existing SVG
+cap support; EPS and EMF use their existing round-cap encodings. Tests cover data/legend
+agreement, circular raster endpoints, zero-length dots, measured runs, periods and vector caps.
 
 ### 2.2 Font, width, size defaults (U3 measured 2026-11-13)
 Measured on a fresh `plotxy` with `?layer.x.label.pt`, `?layer.x.thickness`, `get %C -z` (symbol size), `get %C -w` (line width x 500), `get %C -k` (shape), and from PNG exports at 3200 px (4.145 px per pt): page 6432 x 4923 units of 1/600 in (10.72 x 8.205 in); layer frame left 17.91 %, top 11.58 %, width 68.16 %, height 71.83 % (`layer.left/top/width/height`); tick labels 18 pt, axis titles about 22 pt (cap height 66 px), legend text about 22 pt, all Arial; axis line 1.5 pt; major tick 9 pt and minor 4.5 pt long (pixels), direction out, bottom and left only, one minor tick; data line 0.5 pt (`get -w` = 250); symbol square, 9 pt, solid; legend has a black frame. Sheaf's generic templates copy all of these (page 10.72 x 8.205 in); the four measured stock legend positions follow section 2.4; other template positions remain separate. Earlier recommendation, kept for the record:
@@ -893,10 +915,40 @@ document generation and revision. Dispatch rechecks active selection and dialog/
 invalid, unchanged or stale requests add no history. Open family/colour lists retain their original
 target rather than following a later selection. No model or file-format fields were added.
 
+Fixed axis-title colours (2026-12-01): choosing a preset or custom Font Color on an
+X or Y title clears that title's saved Follow Plot flag in the same Undo step.
+Choosing its already-stored RGB still clears Follow Plot; repeating the fixed choice
+then adds no history. Other font edits retain the flag. The
+[Title tab reference](https://docs.originlab.com/origin-help/axesref-title/) documents
+title colours and Text Color Follows Plot; the
+[`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
+plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
+Origin 2016 measurement. The existing renderer follows the first drawable plot;
+substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+
+An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
+worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
+and `yl.color=4`, reads back 2 and 4, and exports EMF. Its X title is red (255/0/0)
+at 0 degrees, and its Y title is blue (0/0/255) at 90 degrees; the legend's matching
+Y caption remains black at 0 degrees. These are fixed-property/export controls.
+The later `page -s xb; axis -tt;` step returned failure and supplies no Follow Plot
+or toolbar-switch evidence. A separate visible-instance check completed `page -s xb`
+but returned failure for `axis -tt` alone. Both fresh processes and their callers are terminal.
+
+An X or Y title's context menu offers **Text Color Follows Plot**, with a check
+for its current state. Toggling it preserves the stored fixed RGB and changes only
+that title's existing Follow Plot flag, as one Undo step. A fixed toolbar colour
+then turns Follow Plot off again. Missing graph/layer targets and already-applied
+states add no history. Project and OPJ companion saves retain the flag and fixed
+RGB backup. This route follows the current
+[Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
+placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
+Rendering keeps the first-drawable-plot policy described above.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
-[Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] describes the first
-four as acting on selected characters and does not document whole-object behaviour. Fill and
+[Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation
+and worksheet text buttons, without defining how whole-font flags interact with inline markup. Fill and
 line/border colour are described on Origin's
 [Style toolbar](https://docs.originlab.com/origin-help/style-toolbar) as setting the fill or line
 colour of the selected object; Sheaf shows them in the Format row (gui-look.md, Format and Style toolbar description). Sheaf whole-text choices,
@@ -909,6 +961,15 @@ Fill Color (palette: None plus the 24 Classic colours) sets a rectangle's or cir
 visible legend's background; Line Color sets a drawn object's or straight line's colour. Both are
 disabled with a hover reason elsewhere (the legend frame has no colour field). The selection
 survives; undo labels are "Format graph text" and "Format graph object". No model fields added.
+
+Whole-font underline follow-up (2026-12-01; Sheaf policy): Underline also shows
+pressed for the existing saved `Font.underline` flag on those explicit label/title
+targets. Turning it off clears that flag and removes one outer whole-text `\u(...)`
+wrapper when present, as one Undo step. Partial inline groups and all other font
+fields remain unchanged. Without a whole-font underline, the existing markup
+toggle applies; the other markup buttons preserve that flag. The result survives
+project and OPJ companion saves. No new Origin 2016 measurement or model/file fields
+are introduced; automatic titles and legends retain their disabled markup controls.
 
 Classic object-colour follow-up (2026-11-16): a fresh private Origin 2016 graph contained a
 named rectangle and a named straight line. For each index 1 through 24, the rectangle's
@@ -3546,8 +3607,20 @@ are every numeric column. `--matrix` with another template is refused.
   tick within 12 pt of its arc's end, which would run into the next arc's 0), and the names move out beyond the
   widest value. The ring shrinks (its outer edge from 0.43 down to 0.25 of the frame's shorter side) so that the
   values and the widest name stay inside the frame.
-- Not done: directed arrow heads, label rotation, turning the ticks off, Origin's Plot Details (a matrix as the
-  input: T506).
+- Ticks off (T598): `sheaf plot -t chord --chord-no-ticks` (also with `--matrix`) leaves out the ticks and their
+  values (`SankeyStyle::chord_no_ticks`, saved with the plot); the names then sit 4 pt outside the ring, which grows
+  into the room the values took. In the app, Plot Details has a Ring tab for a chord plot (Sheaf's own) with "Ticks
+  and values round the ring", on by default; OK applies it with Undo.
+- Names along the radius (T599): `--chord-radial-names`, or "Names along the radius" on the Ring tab
+  (`SankeyStyle::chord_radial_names`, saved with the plot), writes each name along the radius through its arc's
+  middle, the middle of the text on the radius, at the same distance outside the ring: on the right half reading
+  outward (rotated 90 degrees less the angle from the top), on the left half reading inward and ending there, so no
+  name is upside down. The room left in the frame is the same as for level names (the widest name).
+- Arrow tips (T600): `--directed` (as for a network plot), or "Arrow tips at the targets" on the Ring tab
+  (`SankeyStyle::directed`), ends each ribbon in a tip at its target: the ribbon's sides stop 0.08 of the ring's
+  inner radius (at most 12 pt) short of the ring and meet on it at the middle of the ribbon's part of the target's
+  arc. The source end is unchanged.
+- Not done: a tick style, Origin's own Plot Details tabs (a matrix as the input: T506).
 
 ### 14.35 UpSet plot (T403, Origin 2027 feature, Sheaf's look, not measured)
 
@@ -6870,8 +6943,8 @@ the owned temporary file on failure. Oversized snapshots or I/O failures retain
 the current in-memory copy and report once until a save succeeds; the last
 successfully saved snapshot remains available at the next startup.
 
-There is no live file watcher: each app loads once, and the last successful writer
-controls the next startup. Paste, Undo/Redo, closing a project and Apply Formats
+Initially each app loaded once; live accessor refresh now follows 26.19 below.
+Paste, Undo/Redo, closing a project and Apply Formats
 do not save or clear the clipboard. Existing typed paste, scope, no-op and history
 rules remain; no Core/project/IO schema, menu, action or dialog behavior changes.
 Isolated tests exercise graph/partial-axis restarts after explicitly clearing
@@ -7032,6 +7105,29 @@ retain those page settings. Repeating an unchanged paste adds no undo step;
 a changed paste supports Apply Theme Undo/Redo. This implements the
 [documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
 with live Origin 2016 context-menu verification still open as noted in 26.16.
+
+### 26.19 Live format clipboard profile refresh (T72, 2026-12-01)
+
+Sheaf apps sharing the same private profile now observe subsequent Copy Format writes without
+restarting. This is Sheaf policy, not a fresh Origin 2016 cross-instance measurement. The existing
+version-1 envelope, typed graph/axis/legend values and partial-group availability are unchanged.
+
+Clipboard queries check metadata at most once per 250 ms. A changed file is read through one
+opened handle, retaining its matching metadata and a content fingerprint. Unchanged metadata
+still receives a bounded content check after two seconds, covering equal-size writes on coarse
+timestamp filesystems. An open Apply Formats window requests periodic repaint and uses its
+existing group synchronization. This is accessor polling, without an OS clipboard or file watcher.
+Live reads skip a busy file until a later poll; they do not use the startup loader's retry sleeps.
+
+Refresh only changes clipboard memory: no document revision/history or profile write. A missing,
+unreadable, corrupt, oversized or unknown-version record keeps the held value; a later valid
+record replaces it. Failed local saves retain their in-memory copy while the observed disk record
+is unchanged. Successful writes record their own serialized fingerprint, rather than adopting a
+possibly newer writer's bytes as their own. `initialize(None)` remains entirely memory-only.
+
+Tests use independent clipboard instances and a separate thread-local writer, including an
+already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
+restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

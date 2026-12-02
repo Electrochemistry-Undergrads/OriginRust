@@ -187,3 +187,56 @@ fn storage_write_failure_keeps_the_in_memory_copy_and_does_not_touch_the_blocker
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
     assert!(!file.exists());
 }
+
+#[test]
+fn a_running_app_receives_a_peer_copy_in_its_open_apply_window_without_restart() {
+    let data = data_file("format-clip-live");
+    let file = data.parent().unwrap().join("format-clipboard.json");
+    let mut target = start_with(&data, &file);
+    let id = edit(&mut target, |layer| {
+        layer.x_axis.color = Color::BLUE;
+        layer.x_axis.min = Some(20.0);
+        layer.x_axis.max = Some(50.0);
+    });
+    let before = project(&target).clone();
+    let revision = target.state().doc.revision();
+    menu(&mut target, "Edit", "Paste Format...");
+    assert!(target.get_by_label("Apply").accesskit_node().is_disabled());
+    let writer = file.clone();
+    std::thread::spawn(move || {
+        // Another thread has its own thread-local clipboard, like a separate app instance.
+        let mut project = Project::new();
+        let id = project.add_graph(sheaf_core::template::Template::Line);
+        let axis = &mut project.graph_mut(id).unwrap().layers[0].x_axis;
+        axis.min = Some(2.0);
+        axis.max = Some(8.0);
+        axis.major_step = Some(1.0);
+        axis.color = Color::RED;
+        let doc = sheaf_core::Document::new(project);
+        crate::format_clip_ui::initialize(Some(writer));
+        assert!(crate::format_clip_ui::copy_axis(&doc, id, 0, false, sheaf_core::format_clip::AxisPart::Scales));
+    })
+    .join()
+    .unwrap();
+    let saved = std::fs::read(&file).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    settle(&mut target);
+    assert!(!target.get_by_label("Apply").accesskit_node().is_disabled());
+    assert!(target.get_by_label("Styles").accesskit_node().is_disabled());
+    assert_eq!(target.state().doc.revision(), revision, "refresh does not edit the project");
+    assert_eq!(project(&target), &before);
+    let before_svg = sheaf_plot::render_svg(project(&target), id).unwrap();
+    click(&mut target, "Apply");
+    let mut expected = before.clone();
+    let axis = &mut expected.graph_mut(id).unwrap().layers[0].x_axis;
+    axis.min = Some(2.0);
+    axis.max = Some(8.0);
+    axis.major_step = Some(1.0);
+    assert_eq!(project(&target), &expected);
+    assert_eq!(target.state().doc.undo_label(), Some("Apply Theme"));
+    assert_ne!(sheaf_plot::render_svg(project(&target), id).unwrap(), before_svg);
+    click(&mut target, "Undo Apply");
+    assert_eq!(project(&target), &before);
+    assert_eq!(sheaf_plot::render_svg(project(&target), id).unwrap(), before_svg);
+    assert_eq!(std::fs::read(&file).unwrap(), saved, "paste and undo do not rewrite the peer's copy");
+}

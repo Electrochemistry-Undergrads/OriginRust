@@ -158,7 +158,14 @@ fn visit<'a>(
     }
 }
 
-pub fn apply(doc: &mut Document, book: WindowId, sheet: usize, target: FormatTarget, change: Change) -> bool {
+pub fn apply(
+    doc: &mut Document,
+    book: WindowId,
+    sheet: usize,
+    target: FormatTarget,
+    change: Change,
+    ctx: &eframe::egui::Context,
+) -> bool {
     let Some(ws) = doc.project().workbook(book).and_then(|b| b.sheets.get(sheet)) else { return false };
     if !valid(ws, &target) {
         return false;
@@ -228,9 +235,44 @@ pub fn apply(doc: &mut Document, book: WindowId, sheet: usize, target: FormatTar
     doc.apply("Format cells", move |project| {
         if let Some(ws) = project.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) {
             for (target, patch) in plans {
-                ws.apply_cell_format(target, patch);
+                apply_cell_format(ws, target, patch, ctx);
             }
         }
     });
     doc.revision() != before
+}
+
+/// Manual data-font edits keep the row height reached before or after the edit.
+/// Category defaults and label-row formatting retain their existing sizing rules.
+pub(crate) fn apply_cell_format(
+    sheet: &mut Worksheet,
+    target: FormatTarget,
+    patch: CellFormat,
+    ctx: &eframe::egui::Context,
+) -> bool {
+    let font_change = patch.font.is_some() || patch.size_pt.is_some() || patch.bold.is_some() || patch.italic.is_some();
+    let remember = match &target {
+        FormatTarget::Cells { rows, .. }
+            if font_change
+                && crate::worksheet_layout::fixed_row_height(sheet).is_none()
+                && !sheet.view.fit_sheet_to_window
+                && sheet.view.fitted_cells.row_height().is_none() =>
+        {
+            let rows = rows.map_or(0..usize::MAX, |(first, last)| {
+                first..last.and_then(|end| end.checked_add(1)).unwrap_or(usize::MAX)
+            });
+            let before = crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None).rows;
+            Some((rows, before))
+        }
+        _ => None,
+    };
+    if !sheet.apply_cell_format(target, patch) {
+        return false;
+    }
+    if let Some((rows, before)) = remember {
+        let after = crate::worksheet_layout::Layout::new(ctx, sheet, &sheet.format_index(), &[], None).rows;
+        before.remember_minimums(&mut sheet.font_row_sizes, rows.clone());
+        after.remember_minimums(&mut sheet.font_row_sizes, rows);
+    }
+    true
 }

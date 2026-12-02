@@ -1803,7 +1803,9 @@ impl SheafApp {
             GraphOp::OrderLegend { front: false, .. } => "Push legend to back",
             GraphOp::LegendBehindData { behind: true, .. } => "Push legend to back of data",
             GraphOp::LegendBehindData { behind: false, .. } => "Bring legend to front of data",
-            GraphOp::LegendTextColorFollowsPlot { .. } => "Text Color Follows Plot",
+            GraphOp::LegendTextColorFollowsPlot { .. } | GraphOp::TitleTextColorFollowsPlot { .. } => {
+                "Text Color Follows Plot"
+            }
             GraphOp::ReconstructLegend { .. } => "Reconstruct legend",
             GraphOp::UpdateLegend { .. } => "Update legend",
             GraphOp::HideTitle { .. } => "Delete axis title",
@@ -2198,7 +2200,7 @@ impl SheafApp {
             }
             Action::FormatText(request) => {
                 if self.text_format().is_some_and(|state| state.target == request.target) {
-                    crate::text_format::apply(&mut self.doc, request);
+                    crate::text_format::apply(&mut self.doc, request, ctx);
                 }
             }
             Action::FormatObject(request) => {
@@ -7885,19 +7887,54 @@ impl SheafApp {
             }
             let Some(picked) = chooser.pick_file() else { return };
             path = picked;
+            // T98: ASCII and CH Instruments books then show their reader settings to change.
+            if matches!(source.importer.as_str(), "ascii" | "chi") {
+                self.reimport_with_options(book, path);
+                return;
+            }
         }
         match reimport_book(&mut self.doc, book, &path, kind) {
-            Ok(r) => {
-                let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
-                if r.ignored > 0 {
-                    s.push_str(&format!("; {} more column(s) in the file were not added", r.ignored));
-                }
-                if r.emptied > 0 {
-                    s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
-                }
-                self.say(s);
-            }
+            Ok(r) => self.say(reimport_status(&path, &r)),
             Err(e) => self.message = Some(("Could not re-import".to_string(), e)),
+        }
+    }
+
+    /// Re-Import... by changing options (T98, Origin's `reimport dialog:=options`): the import window on `path`,
+    /// started from the book's saved reader settings (not `<last used>`); its OK replaces the book's data.
+    fn reimport_with_options(&mut self, book: WindowId, path: PathBuf) {
+        let Some(source) = self.doc.project().workbook(book).and_then(|b| b.source.clone()) else { return };
+        let (chi, ascii, _) = match sheaf_io::saved_options(&source) {
+            Ok(saved) => saved,
+            Err(e) => {
+                self.message = Some(("Could not re-import".to_string(), e.to_string()));
+                return;
+            }
+        };
+        let mut d = ImportDialog::new(vec![path]);
+        let kind = if source.importer == "chi" { sheaf_io::ImportKind::Chi } else { sheaf_io::ImportKind::Ascii };
+        d.start_from(kind, ascii, chi);
+        d.reimport_into = Some(book);
+        self.import = Some(d);
+    }
+
+    /// The import window's OK for Re-Import... (T98): the first file read with the window's settings replaces the
+    /// data of `book`, one undo step, and its source (with the settings) is kept for the next re-import.
+    fn finish_reimport(&mut self, book: WindowId, request: crate::dialogs::import::ImportRequest) {
+        let Some(item) = request.items.into_iter().next() else {
+            self.message = Some(("Could not re-import".to_string(), request.errors.join("\n")));
+            return;
+        };
+        let path = item.workbook.source.as_ref().map_or_else(PathBuf::new, |s| PathBuf::from(&s.path));
+        let r = self.doc.edit("Re-import", |p| {
+            let r = p.replace_book_data(book, &item.workbook)?;
+            if let Some(b) = p.workbook_mut(book) {
+                b.source = item.workbook.source.clone();
+            }
+            Ok::<_, sheaf_core::project::ProjectError>(r)
+        });
+        match r {
+            Ok(r) => self.say(reimport_status(&path, &r)),
+            Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
         }
     }
 
@@ -8523,8 +8560,12 @@ impl SheafApp {
                     if let Some(warning) = d.take_theme_warning() {
                         self.logs.warn(warning);
                     }
+                    let reimport = d.reimport_into;
                     self.import = None;
-                    self.finish_import(request);
+                    match reimport {
+                        Some(book) => self.finish_reimport(book, request),
+                        None => self.finish_import(request),
+                    }
                 }
             }
         }
@@ -8789,6 +8830,10 @@ impl SheafApp {
             && !d.show(ctx, &mut self.doc)
         {
             self.column_props = None;
+        }
+        // Go To in the Mirror box (T615): the window stays open on the column it shows.
+        if let Some(target) = self.column_props.as_mut().and_then(|d| d.go_to.take()) {
+            self.apply(Action::GoToColumn(target), ctx);
         }
         if let Some(d) = &mut self.text_dialog
             && !d.show(ctx, &mut self.doc)
@@ -10537,6 +10582,18 @@ fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<cr
 /// A PDF file, by its extension (T463).
 pub(crate) fn is_pdf(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
+/// The status line after a re-import (T98): the file, the size, and the columns not added or emptied.
+fn reimport_status(path: &Path, r: &sheaf_core::reimport::ReimportReport) -> String {
+    let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
+    if r.ignored > 0 {
+        s.push_str(&format!("; {} more column(s) in the file were not added", r.ignored));
+    }
+    if r.emptied > 0 {
+        s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
+    }
+    s
 }
 
 pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::ImportKind> {

@@ -650,6 +650,24 @@ fn hidden_columns_and_column_widths_are_named_in_the_warnings() {
 }
 
 #[test]
+fn retained_font_row_heights_alone_have_a_legacy_opj_loss_warning() {
+    use sheaf_core::worksheet_row_sizes::RowHeight;
+    use std::num::NonZeroU16;
+
+    let mut project = Project::new();
+    project.adopt_named_workbook(abcd("Book1"));
+    assert!(!written(&project).warnings.iter().any(|warning| warning.contains("retained font-grown row heights")));
+    let Window::Workbook(book) = &mut project.windows[0] else { unreachable!() };
+    book.sheets[0].font_row_sizes.replace(1..2, vec![RowHeight { rows: 1..2, pixels: NonZeroU16::new(40).unwrap() }]);
+    assert!(book.sheets[0].cell_formats.is_empty());
+    let output = written(&project);
+    assert!(output.warnings.iter().any(|warning| warning.contains("retained font-grown row heights")));
+    let restored = read_back(&output.bytes).into_project();
+    let Window::Workbook(book) = &restored.windows[0] else { unreachable!() };
+    assert!(book.sheets[0].font_row_sizes.is_empty(), "the bare legacy file omits the saved minimums");
+}
+
+#[test]
 fn masked_cells_are_written_in_origins_layout_and_read_back() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));

@@ -1,8 +1,9 @@
-//! Format-bar controls that act on a whole selected graph object but are not font changes:
-//! Underline, Superscript, Subscript and Greek (whole-text markup) and Fill / Line Color.
-//! Kept apart from `text_format` so the font contract and the worksheet adapter stay untouched.
+//! Whole-object Format-bar styles and Fill / Line Color.
+//! Text styles use markup; Underline also recognizes the existing whole-font underline.
+//! Kept apart from `text_format` so shared font and worksheet dispatch stay untouched.
 //! Whole-text wrapping, the target restrictions and the palettes are unmeasured Sheaf choices.
 
+use sheaf_core::graph::Font;
 use sheaf_core::{Color, Document, Project, WindowId};
 use sheaf_plot::scene::ObjectKind;
 
@@ -56,6 +57,8 @@ pub struct Snapshot {
     pub target: Target,
     /// The explicit text when whole-text markup applies.
     pub markup: Option<String>,
+    /// The existing whole-text underline, independent of inline markup.
+    pub font_underline: bool,
     /// `Some` when Fill Color applies; the inner value is the current fill.
     pub fill: Option<Option<Color>>,
     /// `Some` when Line Color applies; the current line colour.
@@ -77,34 +80,48 @@ impl Snapshot {
     pub fn graph(doc: &Document, graph: WindowId, layer: usize, object: ObjectKind) -> Option<Self> {
         let target = Target { graph, layer, object };
         let project = doc.project();
-        let markup = text(project, target).map(str::to_owned);
+        let text = text(project, target);
+        let markup = text.map(|(text, _)| text.to_owned());
+        let font_underline = text.is_some_and(|(_, font)| font.underline);
         let fill = fill(project, target);
         let line = line(project, target);
         if markup.is_none() && fill.is_none() && line.is_none() {
             return None;
         }
-        Some(Self { target, markup, fill, line, generation: doc.generation(), revision: doc.revision() })
+        Some(Self {
+            target,
+            markup,
+            font_underline,
+            fill,
+            line,
+            generation: doc.generation(),
+            revision: doc.revision(),
+        })
     }
 
     pub fn request(&self, change: Change) -> Request {
         Request { target: self.target, generation: self.generation, revision: self.revision, change }
     }
 
-    /// Whether the whole text is already wrapped by this kind of group.
+    /// Whether this format applies to the whole text, including a base-font underline.
     pub fn wrapped(&self, markup: Markup) -> bool {
-        self.markup.as_deref().is_some_and(|t| is_wrapped(t, markup))
+        (markup == Markup::Underline && self.font_underline)
+            || self.markup.as_deref().is_some_and(|t| is_wrapped(t, markup))
     }
 }
 
-fn text(project: &Project, target: Target) -> Option<&str> {
+fn text(project: &Project, target: Target) -> Option<(&str, &Font)> {
     let l = project.graph(target.graph)?.layers.get(target.layer)?;
-    let t = match target.object {
-        ObjectKind::Label(i) => l.labels.get(i)?.text.as_str(),
-        ObjectKind::XTitle => l.x_axis.title.as_deref()?,
-        ObjectKind::YTitle => l.y_axis.title.as_deref()?,
+    let (text, font) = match target.object {
+        ObjectKind::Label(i) => {
+            let label = l.labels.get(i)?;
+            (label.text.as_str(), &label.font)
+        }
+        ObjectKind::XTitle => (l.x_axis.title.as_deref()?, &l.x_axis.title_font),
+        ObjectKind::YTitle => (l.y_axis.title.as_deref()?, &l.y_axis.title_font),
         _ => return None,
     };
-    (!t.is_empty()).then_some(t)
+    (!text.is_empty()).then_some((text, font))
 }
 
 fn fill(project: &Project, target: Target) -> Option<Option<Color>> {
@@ -204,18 +221,28 @@ pub fn apply(doc: &mut Document, request: Request) -> bool {
     let project = doc.project();
     match request.change {
         Change::Markup(markup) => {
-            let Some(old) = text(project, request.target) else { return false };
-            let new = toggle(old, markup);
-            if new == old {
+            let Some((old, font)) = text(project, request.target) else { return false };
+            let clear_underline = markup == Markup::Underline && font.underline;
+            // Removing the base underline must not add a new inline underline. Keep partial
+            // inline styles; remove an outer whole-text wrapper when both forms were present.
+            let new = if clear_underline && !is_wrapped(old, markup) { old.to_owned() } else { toggle(old, markup) };
+            if new == old && !clear_underline {
                 return false;
             }
             doc.apply("Format graph text", |p| {
                 let l = &mut p.graph_mut(graph).expect("validated graph").layers[layer];
-                match object {
-                    ObjectKind::Label(i) => l.labels[i].text = new,
-                    ObjectKind::XTitle => l.x_axis.title = Some(new),
-                    ObjectKind::YTitle => l.y_axis.title = Some(new),
+                let (text, font) = match object {
+                    ObjectKind::Label(i) => {
+                        let label = &mut l.labels[i];
+                        (&mut label.text, &mut label.font)
+                    }
+                    ObjectKind::XTitle => (l.x_axis.title.as_mut().expect("validated title"), &mut l.x_axis.title_font),
+                    ObjectKind::YTitle => (l.y_axis.title.as_mut().expect("validated title"), &mut l.y_axis.title_font),
                     _ => unreachable!("validated text target"),
+                };
+                *text = new;
+                if clear_underline {
+                    font.underline = false;
                 }
             });
         }

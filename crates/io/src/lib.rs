@@ -240,6 +240,23 @@ pub fn import_file(
 /// Reads a replacement file with the settings saved by the workbook's importer.
 /// Old sources without settings use the reader defaults.
 pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
+    // The pages chosen (T601).
+    if source.importer == "pdf"
+        && let Some(options) = source.options.as_deref()
+    {
+        let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
+            .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
+        return import_pdf(path, &saved);
+    }
+    let (chi, ascii, excel) = saved_options(source)?;
+    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+}
+
+/// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the
+/// others and for a source saved without settings.
+pub fn saved_options(
+    source: &ImportSource,
+) -> Result<(chi::ChiOptions, ascii::AsciiOptions, excel::ExcelOptions), IoError> {
     let (mut chi, mut ascii, mut excel) =
         (chi::ChiOptions::default(), ascii::AsciiOptions::default(), excel::ExcelOptions::default());
     if let Some(options) = source.options.as_deref() {
@@ -247,19 +264,14 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
             "chi" => serde_json::from_str(options).map(|saved| chi = saved),
             "ascii" => serde_json::from_str(options).map(|saved| ascii = saved),
             "excel" => serde_json::from_str(options).map(|saved| excel = saved),
-            // The pages chosen (T601).
-            "pdf" => {
-                let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
-                    .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
-                return import_pdf(path, &saved);
-            }
+            // A PDF's pages (T601) are read in `import_file_again`.
             _ => Ok(()),
         }
         .map_err(|e| {
             IoError::InvalidOption(format!("saved {} settings for '{}': {e}", source.importer, source.path))
         })?;
     }
-    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+    Ok((chi, ascii, excel))
 }
 
 /// File > Import > PDF Tables with a choice of pages (T601): the tables of the pages `options` names. The

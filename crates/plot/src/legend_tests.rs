@@ -137,7 +137,7 @@ fn legend_line_width_overrides_use_points_and_percentages_of_each_plot() {
         })
         .collect();
     assert_eq!(strokes.iter().map(|stroke| stroke.width).collect::<Vec<_>>(), [0.5, 2.5, 1.0, 12.5, 1.25]);
-    assert_eq!(strokes[1].dash, crate::dash::lengths(Dash::Dash, 2.5));
+    assert_eq!(strokes[1].dash, [10.25, 14.75], "round caps compensate the resolved 2.5 pt width");
     let (captions, _) = legend_items(&s);
     assert!(captions.iter().all(|caption| caption.0 == captions[0].0));
     let plots = &p.graph(g).unwrap().layers[0].plots;

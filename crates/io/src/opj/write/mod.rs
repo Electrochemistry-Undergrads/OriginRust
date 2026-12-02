@@ -527,7 +527,10 @@ impl Writer {
         self.notes.frozen_dropped += usize::from(!sheet.frozen.is_none());
         self.notes.cond_formats_dropped += usize::from(!sheet.cond_formats.is_empty());
         self.notes.cell_formats_dropped += usize::from(
-            !sheet.cell_formats.is_empty() || !sheet.font_defaults.is_empty() || sheet.has_category_colors(),
+            !sheet.cell_formats.is_empty()
+                || !sheet.font_defaults.is_empty()
+                || sheet.has_category_colors()
+                || !sheet.font_row_sizes.is_empty(),
         );
         self.notes.cell_notes_dropped += sheet.notes.len();
         for (i, column) in sheet.columns.iter().enumerate() {
@@ -1090,7 +1093,7 @@ impl Writer {
         }
         if n.cell_formats_dropped > 0 {
             warnings.push(format!(
-                "{} sheet(s) have cell formatting (font, size, bold, italic, underline, colours or alignment); the project file written here does not hold it, so Origin shows plain cells.",
+                "{} sheet(s) have cell formatting (font, size, bold, italic, underline, colours or alignment) or retained font-grown row heights; the project file written here does not hold them, so Origin shows plain cells with its default row heights.",
                 n.cell_formats_dropped
             ));
         }

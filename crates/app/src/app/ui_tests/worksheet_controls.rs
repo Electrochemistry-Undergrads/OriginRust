@@ -11,7 +11,8 @@ fn book(h: &Harness<'static, SheafApp>) -> WindowId {
 
 fn change(h: &mut Harness<'static, SheafApp>, change: Change) {
     let request = h.state().text_format().unwrap().request(change);
-    h.state_mut().apply(Action::FormatText(request), &egui::Context::default());
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::FormatText(request), &ctx);
     settle(h);
 }
 

@@ -79,6 +79,8 @@ pub struct MultiOptions {
     /// Interaction terms A*B, comma-separated (T527).
     interactions: String,
     qpcr: QpcrSpec,
+    /// T616: one amplification factor per reference gene, as typed (empty: the reference factor for each).
+    qpcr_references: String,
     qpcr_curve: QpcrCurveSpec,
     western: WesternSpec,
     /// The value of the Manual penalty while another penalty is chosen.
@@ -137,7 +139,11 @@ impl MultiOptions {
             AnalysisKind::TimePivot => Ok(Tool::TimePivot(self.timepivot)),
             AnalysisKind::LifeDistArbitrary => Ok(Tool::LifeDistArbitrary(self.life_any)),
             AnalysisKind::Turnbull => Ok(Tool::Turnbull(self.turnbull)),
-            AnalysisKind::Qpcr => Ok(Tool::Qpcr(self.qpcr.clone())),
+            AnalysisKind::Qpcr => {
+                let mut spec = self.qpcr.clone();
+                spec.e_references = numbers(&self.qpcr_references, "amplification factor")?;
+                Ok(Tool::Qpcr(spec))
+            }
             AnalysisKind::QpcrCurve => Ok(Tool::QpcrCurve(self.qpcr_curve)),
             AnalysisKind::Western => Ok(Tool::Western(self.western.clone())),
             AnalysisKind::Cox => {
@@ -438,6 +444,10 @@ impl MultiOptions {
                     ui.add(egui::DragValue::new(&mut s.e_target).speed(0.01).range(1.0..=3.0));
                     ui.label("reference");
                     ui.add(egui::DragValue::new(&mut s.e_reference).speed(0.01).range(1.0..=3.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Per reference gene (comma list, empty: the same)");
+                    ui.add(egui::TextEdit::singleline(&mut self.qpcr_references).desired_width(120.0));
                 });
                 ui.horizontal(|ui| {
                     ui.label("Confidence level");

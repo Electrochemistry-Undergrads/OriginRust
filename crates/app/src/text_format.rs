@@ -129,15 +129,27 @@ fn legend_color_follows_plot(project: &Project, target: &Target) -> Option<bool>
 
 /// Reject stale frames, invalid input and no-ops before creating an undo step.
 /// The app also checks that the target is still selected and no dialog is editing it.
-pub fn apply(doc: &mut Document, request: Request) -> bool {
+pub fn apply(doc: &mut Document, request: Request, ctx: &eframe::egui::Context) -> bool {
     if doc.generation() != request.generation || doc.revision() != request.revision {
         return false;
     }
     if let Target::Worksheet { book, sheet, selection } = &request.target {
-        return crate::worksheet_format::apply(doc, *book, *sheet, selection.clone(), request.change);
+        return crate::worksheet_format::apply(doc, *book, *sheet, selection.clone(), request.change, ctx);
     }
     let Some(before) = font(doc.project(), request.target.clone()) else { return false };
     let mut after = before.clone();
+    let clear_title_follow = matches!(&request.change, Change::Color(_))
+        && match &request.target {
+            Target::GraphText { graph, layer, object } => {
+                let layer = &doc.project().graph(*graph).expect("validated graph").layers[*layer];
+                match object {
+                    ObjectKind::XTitle => layer.x_axis.title_color_follows_plot,
+                    ObjectKind::YTitle => layer.y_axis.title_color_follows_plot,
+                    _ => false,
+                }
+            }
+            Target::Worksheet { .. } => false,
+        };
     let previous_follow = legend_color_follows_plot(doc.project(), &request.target);
     let mut follows_plot = previous_follow;
     match request.change {
@@ -162,7 +174,7 @@ pub fn apply(doc: &mut Document, request: Request) -> bool {
     }
     if !after.size_pt.is_finite()
         || !(1.0..=1000.0).contains(&after.size_pt)
-        || (after == *before && follows_plot == previous_follow)
+        || (after == *before && follows_plot == previous_follow && !clear_title_follow)
     {
         return false;
     }
@@ -171,8 +183,18 @@ pub fn apply(doc: &mut Document, request: Request) -> bool {
         Target::GraphText { graph, layer, object } => {
             let l = &mut project.graph_mut(graph).expect("validated graph").layers[layer];
             let font = match object {
-                ObjectKind::XTitle => &mut l.x_axis.title_font,
-                ObjectKind::YTitle => &mut l.y_axis.title_font,
+                ObjectKind::XTitle => {
+                    if clear_title_follow {
+                        l.x_axis.title_color_follows_plot = false;
+                    }
+                    &mut l.x_axis.title_font
+                }
+                ObjectKind::YTitle => {
+                    if clear_title_follow {
+                        l.y_axis.title_color_follows_plot = false;
+                    }
+                    &mut l.y_axis.title_font
+                }
                 ObjectKind::Legend => {
                     if let Some(follows_plot) = follows_plot {
                         l.legend.text_color_follows_plot = follows_plot;

@@ -386,6 +386,41 @@ components share the ordinary sample's layout and use any applicable size
 overrides. Text Color Follows Plot uses the stroke color for line-only samples.
 Graphing 6.4 records the current OriginLab examples and Sheaf's placement rules.
 
+Fixed axis-title font colours (2026-12-01): preset and custom toolbar colours disable
+the selected X or Y title's Follow Plot flag, even when the stored RGB is unchanged.
+The colour and flag share one history step; other font changes keep Follow Plot.
+Graphing 7.4 distinguishes this Sheaf toolbar policy from the documented axis-title
+option and the renderer's existing first-plot limitation. Fmt, strict App all-target
+Clippy, all 26 focused formatting tests and inventory pass, including the regression
+that failed on the baseline, rendered colours, whole-project scope, Undo/Redo, stale
+requests and exact graph/SVG reopen in `.sheaf` and OPJ companion saves. The worksheet
+context dispatch stays fixed. Full workspace verification and local merge remain
+pending; toolbar Auto and the title substitution renderer are unchanged.
+Fresh Origin 2016 fixed-title property reads and EMF colours confirm red X and blue
+Y titles with an unchanged black legend caption; the failed Follow Plot probe step
+is excluded from parity evidence (graphing 7.4).
+
+Axis-title context follow-up (2026-12-01): **Text Color Follows Plot** toggles the
+existing X/Y title flag with a check and one Undo step, retaining its fixed RGB
+backup. A fixed toolbar colour clears the option. Graphing 7.4 records the current
+OriginLab context-menu contract and existing first-drawable-plot rendering limit;
+the failed native `axis -tt` controls remain excluded. Fmt, strict App all-target
+Clippy, all 10 focused UI tests, inventory and frozen-source checks pass.
+Full workspace verification and local main merge remain pending. No Core, Plot,
+worksheet geometry or file-format fields change.
+
+Whole-font underline follow-up (2026-12-01): the Format toolbar recognises the
+existing saved font underline on explicit labels and X/Y titles. Turning it off
+clears the flag and any single outer underline wrapper in one history step,
+preserving partial inline styles, other font fields and the selected object.
+Other markup buttons retain the flag; ordinary markup toggles are unchanged.
+Graphing 7.4 records this Sheaf policy without new native parity claims or model
+fields. Both new regressions fail on the unchanged baseline. Fmt, strict App
+all-target Clippy, all 38 related tests, inventory and frozen-source checks pass
+with the fix, including both axes, rendering, history, partial-style preservation
+and exact graph/SVG project/companion reopen. Full workspace checks and local main
+merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

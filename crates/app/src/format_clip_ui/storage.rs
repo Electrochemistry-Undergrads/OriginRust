@@ -1,9 +1,11 @@
-//! Private, versioned profile snapshot. Last successful writer is loaded at the next startup.
+//! Private, versioned profile snapshot, shared by startup loading and live clipboard queries.
 use sheaf_core::format_clip::FormatClip;
 use std::fs::{self, File, OpenOptions};
+use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 use std::time::{Duration, Instant};
 
 pub(super) const FILE_NAME: &str = "format-clipboard.json";
@@ -27,20 +29,70 @@ fn retry_busy<T>(mut op: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     }
 }
 
-pub(super) fn load(path: &Path) -> Option<FormatClip> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Stamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    created: Option<SystemTime>,
+}
+
+impl Stamp {
+    fn of(metadata: &fs::Metadata) -> Self {
+        Self { len: metadata.len(), modified: metadata.modified().ok(), created: metadata.created().ok() }
+    }
+}
+
+pub(super) fn stamp(path: &Path) -> Option<Stamp> {
+    fs::metadata(path).ok().filter(fs::Metadata::is_file).map(|m| Stamp::of(&m))
+}
+
+pub(super) struct Snapshot {
+    pub stamp: Stamp,
+    pub fingerprint: u64,
+    pub value: Option<FormatClip>,
+}
+
+fn fingerprint(bytes: &[u8]) -> u64 {
+    let mut hash = DefaultHasher::new();
+    hash.write(bytes);
+    hash.finish()
+}
+
+/// Startup loading retains the bounded replacement retry used before live refresh was added.
+pub(super) fn load(path: &Path, known: Option<u64>) -> Option<Snapshot> {
+    let file = retry_busy(|| File::open(path)).ok()?;
+    read_snapshot(file, known)
+}
+
+/// Live queries skip busy files rather than sleeping on the UI thread.
+pub(super) fn try_load(path: &Path, known: Option<u64>) -> Option<Snapshot> {
+    read_snapshot(File::open(path).ok()?, known)
+}
+
+/// Read one handle so a concurrent replacement cannot mix its metadata and contents.
+/// Unchanged bytes need no JSON parse. Invalid records still carry a fingerprint for observers.
+fn read_snapshot(file: File, known: Option<u64>) -> Option<Snapshot> {
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_BYTES {
+        return None;
+    }
     let mut bytes = Vec::new();
-    retry_busy(|| File::open(path)).ok()?.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+    file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
     if bytes.len() as u64 > MAX_BYTES {
         return None;
     }
-    let mut record: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    if record.get("version")?.as_u64() != Some(1) {
-        return None;
-    }
+    let fingerprint = fingerprint(&bytes);
+    let value = (known != Some(fingerprint)).then(|| decode(&bytes)).flatten();
+    Some(Snapshot { stamp: Stamp::of(&metadata), fingerprint, value })
+}
+
+fn decode(bytes: &[u8]) -> Option<FormatClip> {
+    let mut record: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    (record.get("version")?.as_u64() == Some(1)).then_some(())?;
     serde_json::from_value(record.get_mut("format")?.take()).ok()
 }
 
-pub(super) fn save(path: &Path, clip: &FormatClip) -> io::Result<()> {
+pub(super) fn save(path: &Path, clip: &FormatClip) -> io::Result<u64> {
     let bytes = serde_json::to_vec(&serde_json::json!({ "version": 1, "format": clip })).map_err(io::Error::other)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(io::Error::other("format clipboard exceeds 16 MiB"));
@@ -65,7 +117,7 @@ pub(super) fn save(path: &Path, clip: &FormatClip) -> io::Result<()> {
         if result.is_err() {
             let _ = fs::remove_file(&tmp);
         }
-        return result;
+        return result.map(|()| fingerprint(&bytes));
     }
     Err(io::Error::other("no unique temporary format-clipboard file was available"))
 }
@@ -79,6 +131,10 @@ mod tests {
         template::Template,
     };
     use std::path::PathBuf;
+
+    fn loaded(path: &Path) -> Option<FormatClip> {
+        load(path, None).and_then(|snapshot| snapshot.value)
+    }
 
     fn file() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -105,7 +161,7 @@ mod tests {
         let path = file();
         for clip in clips() {
             save(&path, &clip).unwrap();
-            assert_eq!(load(&path), Some(clip));
+            assert_eq!(loaded(&path), Some(clip));
             assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1, "no temporary file remains");
         }
         fs::remove_file(&path).unwrap();
@@ -115,14 +171,14 @@ mod tests {
     #[test]
     fn missing_corrupt_unknown_version_and_oversized_records_are_empty_without_being_modified() {
         let path = file();
-        assert_eq!(load(&path), None);
+        assert_eq!(loaded(&path), None);
         for bytes in [b"broken".as_slice(), br#"{"version":2,"format":{}}"#, br#"{"version":1,"format":null}"#] {
             fs::write(&path, bytes).unwrap();
-            assert_eq!(load(&path), None);
+            assert_eq!(loaded(&path), None);
             assert_eq!(fs::read(&path).unwrap(), bytes);
         }
         File::create(&path).unwrap().set_len(MAX_BYTES + 1).unwrap();
-        assert_eq!(load(&path), None);
+        assert_eq!(loaded(&path), None);
         assert_eq!(fs::metadata(&path).unwrap().len(), MAX_BYTES + 1);
         fs::remove_file(&path).unwrap();
         fs::remove_dir(path.parent().unwrap()).unwrap();
@@ -159,14 +215,14 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(120);
         while workers.iter().any(|w| !w.is_finished()) {
             assert!(Instant::now() < deadline, "concurrent format writers did not finish within two minutes");
-            let loaded = load(&path).expect("replacement never exposes a partial record");
+            let loaded = loaded(&path).expect("replacement never exposes a partial record");
             assert!(loaded == a || loaded == b);
             std::thread::sleep(Duration::from_millis(1));
         }
         for worker in workers {
             worker.join().expect("format writer thread panicked").expect("atomic format replacement failed");
         }
-        let loaded = load(&path).unwrap();
+        let loaded = loaded(&path).unwrap();
         assert!(loaded == a || loaded == b);
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
         fs::remove_file(&path).unwrap();

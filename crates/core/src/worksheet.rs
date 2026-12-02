@@ -45,6 +45,9 @@ pub struct Worksheet {
     /// Explicit heights from Resize Cells to Fit Content, stored in grid pixels.
     #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
     pub row_sizes: crate::worksheet_row_sizes::RowSizes,
+    /// Minimum data-row heights retained after manual font edits, in grid pixels (T59).
+    #[serde(default, skip_serializing_if = "crate::worksheet_row_sizes::RowSizes::is_empty")]
+    pub font_row_sizes: crate::worksheet_row_sizes::RowSizes,
     pub columns: Vec<Column>,
     /// Column > Filter: hides the rows that fail a condition (see [`crate::rowfilter`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -80,6 +83,10 @@ pub struct Worksheet {
     /// the report was made from, so that "Multiple Comparisons Plot" (T64) can draw them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison_source: Option<crate::compplot::ComparisonSource>,
+    /// Made by Mirror Sheet (T586): the sheet takes mirrors of columns added to its source later
+    /// (T615, [`crate::Project::sync_mirrors`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirror_sheet: bool,
     /// Add Notes as Sheet (T188): `Some` makes this a Notes sheet, a page of free text with no columns,
     /// shown as a text box in place of the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,6 +235,7 @@ impl Worksheet {
             tab_label: Default::default(),
             view: Default::default(),
             row_sizes: Default::default(),
+            font_row_sizes: Default::default(),
             columns: Vec::new(),
             filter: None,
             frozen: Frozen::default(),
@@ -240,6 +248,7 @@ impl Worksheet {
             column_label_colors: Default::default(),
             label_colors: Default::default(),
             comparison_source: None,
+            mirror_sheet: false,
             notes_text: None,
             graph_sheet: None,
             cell_graphs: Vec::new(),

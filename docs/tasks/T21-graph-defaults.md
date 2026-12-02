@@ -1,6 +1,6 @@
 # T21: Graph defaults as Origin (colours, fonts, line widths, ticks, symbols, dashes)
 
-**Status:** done, merged (`b015f97`). Follow-ups on 2026-11-15: stock Line/Scatter/Line+Symbol/Column legend anchor and opaque white background copied (graphing 2.4); the writer stores the major tick length (opj-format 10.3; the reader reads it, minor = half). Column and Waterfall/Stacked/DoubleY retain the earlier font/colour defaults. Thin-width dash samples are copied with documented interpolation (graphing 2.1). Left: round dash caps and backend width rounding, other template legend placements and dimensions; a chosen minor tick length is still not stored. **Size:** M.
+**Status:** done, merged (`b015f97`). Follow-ups on 2026-11-15: stock Line/Scatter/Line+Symbol/Column legend anchor and opaque white background copied (graphing 2.4); the writer stores the major tick length (opj-format 10.3; the reader reads it, minor = half). Column and Waterfall/Stacked/DoubleY retain the earlier font/colour defaults. Thin-width dash samples are copied with documented interpolation; round caps followed 2026-12-01 (graphing 2.1). Left: backend width rounding, other template legend placements and dimensions; a chosen minor tick length is still not stored. **Size:** M.
 **Branch:** `graph-defaults2`. **Model:** Sonnet.
 **Detail:** audit C "Different, checked in Origin" and "Different, not verified"; open question U1 (colour
 order). **Spec:** `docs/spec/graphing.md` sections 1.5 (colour list), 2.1 (dash patterns), 3 (axis).
@@ -34,6 +34,21 @@ Validation: formatting, strict workspace all-target Clippy and 2,968 tests pass
 (eight existing ignored). The only changed SVG goldens, `shapes.svg` and
 `ternary.svg`, were reviewed before/after; their differences are dash arrays only.
 The separate one-tag import-theme fixture repair changes no product behavior.
+
+## Round dash caps follow-up (2026-12-01)
+
+The archived native PDF/EMF observations in graphing 2.1 establish round-ended dash segments.
+Data and legend strokes now use round caps with centreline arrays compensated to retain the
+earlier visible runs and periods. The shortest normal-width dots retain their period and use
+the requested pen diameter. Explicit flat-ended grid and drawn-shape strokes keep their old
+uncompensated arrays. Backend pen-width quantization remains open; this adds no new native
+measurement or project/file fields.
+
+Five new regressions cover SVG data/legend agreement, circular raster endpoints, zero-length
+dots, EPS/EMF caps and unchanged Cartesian grid dashes. Scoped fmt, strict all-target Plot
+Clippy, all 829 Plot tests, inventory and whitespace checks pass. All 55 SVG fixtures remain
+byte-identical; shapes/ternary review images match every pixel, and the endpoint PNGs show the
+cap change. Full workspace validation precedes the local-main merge.
 
 ## Original starting state (before the merged changes)
 

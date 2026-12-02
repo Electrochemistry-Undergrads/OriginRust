@@ -24,6 +24,8 @@ pub struct ColumnPropsDialog {
     width: u32,
     apply_to_right: bool,
     problem: Option<String>,
+    /// Go To in the Mirror box (T615): the column to show, taken by the app after `show`.
+    pub go_to: Option<ColumnId>,
 }
 
 pub fn designation_label(d: Designation) -> &'static str {
@@ -47,9 +49,12 @@ enum Step {
 }
 
 /// The column's source when it is a mirror, and the places of the columns that mirror it (T586).
-pub(crate) fn mirror_lines(project: &Project, column: ColumnId) -> (Option<String>, Vec<String>) {
-    let source = project.mirror_source(column).and_then(|s| project.column_place(s));
-    let mirrors = project.mirrors_of(column).into_iter().filter_map(|m| project.column_place(m)).collect();
+pub(crate) type MirrorLines = (Option<(ColumnId, String)>, Vec<(ColumnId, String)>);
+
+pub(crate) fn mirror_lines(project: &Project, column: ColumnId) -> MirrorLines {
+    let place = |c: ColumnId| project.column_place(c).map(|p| (c, p));
+    let source = project.mirror_source(column).and_then(place);
+    let mirrors = project.mirrors_of(column).into_iter().filter_map(place).collect();
     (source, mirrors)
 }
 
@@ -78,6 +83,7 @@ impl ColumnPropsDialog {
             width: shown_width(sheet, c),
             apply_to_right: false,
             problem: None,
+            go_to: None,
         })
     }
 
@@ -193,9 +199,12 @@ impl ColumnPropsDialog {
                 });
                 if source.is_some() || !mirrors.is_empty() {
                     group_box(ui, "Mirror", |ui| {
-                        if let Some(s) = &source {
+                        if let Some((id, s)) = &source {
                             ui.horizontal(|ui| {
                                 ui.label(format!("Mirror of {s}"));
+                                if ui.button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
+                                    self.go_to = Some(*id);
+                                }
                                 stop_mirroring = ui
                                     .button("Stop Mirroring")
                                     .on_hover_text(
@@ -205,7 +214,15 @@ impl ColumnPropsDialog {
                             });
                         }
                         if !mirrors.is_empty() {
-                            ui.label(format!("Mirrored by {}", mirrors.join(", ")));
+                            ui.label("Mirrored by");
+                            for (id, m) in &mirrors {
+                                ui.horizontal(|ui| {
+                                    ui.label(m);
+                                    if ui.button("Go To").on_hover_text(format!("Show {m}")).clicked() {
+                                        self.go_to = Some(*id);
+                                    }
+                                });
+                            }
                         }
                     });
                 }

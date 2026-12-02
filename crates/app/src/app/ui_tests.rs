@@ -8478,6 +8478,27 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
     assert_eq!((plot.sankey.source, plot.sankey.target), (Some(s), Some(t)));
     assert!(h.state().status.contains("Chord Diagram"), "{}", h.state().status);
+    // T598, T599: Plot Details has a Ring tab that turns the ring's ticks off and the names along the radius, with
+    // Undo.
+    let id = project(&h).graphs().last().unwrap().id;
+    let ticks_off =
+        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_no_ticks;
+    assert!(!ticks_off(&h));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    h.query_all_by_label("Ring").last().expect("the Ring tab").click();
+    settle(&mut h);
+    click(&mut h, "Ticks and values round the ring");
+    click(&mut h, "Names along the radius");
+    click(&mut h, "Arrow tips at the targets");
+    click(&mut h, "OK");
+    assert!(project(&h).graph(id).unwrap().layers[0].plots[0].sankey.directed, "T600");
+    let radial =
+        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_radial_names;
+    assert!(ticks_off(&h) && radial(&h));
+    menu(&mut h, "Edit", "Undo Change graph settings");
+    assert!(!ticks_off(&h) && !radial(&h));
 }
 
 #[test]

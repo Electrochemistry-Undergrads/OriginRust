@@ -5,6 +5,15 @@
 //! **Several reference genes** (T585): with two or more reference Ct columns, a well's reference Ct is their mean, so
 //! its reference quantity is the geometric mean of the genes' quantities (Vandesompele et al. 2002; one amplification
 //! factor for all of them).
+//!
+//! **One amplification factor per reference gene** (T616): with factors `E_j`, the reference quantity is the
+//! geometric mean of `E_j^(dCt_j)` (Pfaffl's ratio with several references, Hellemans et al. 2007). That is one
+//! reference with the geometric-mean factor `exp(mean ln E_j)` and the well's Ct weighted by `ln E_j`
+//! (`sum ln E_j Ct_j / sum ln E_j`), which is what goes to `sheaf_calc::qpcr`; equal factors give the plain mean.
+//!
+//! **Reference-gene stability** (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al.
+//! 2002) is the mean, over the other genes, of the sample SD across the wells of the pairwise log2 quantity ratio
+//! `log2(Q_j / Q_k) = Ct_k log2 E_k - Ct_j log2 E_j` (wells with every reference Ct; lower M is steadier).
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::statistics::num;
@@ -21,13 +30,22 @@ pub struct QpcrSpec {
     /// Amplification factors (2 = 100 % efficiency).
     pub e_target: f64,
     pub e_reference: f64,
+    /// One amplification factor per reference gene, in column order (T616); empty: `e_reference` for each.
+    pub e_references: Vec<f64>,
     pub confidence: f64,
     pub graph: bool,
 }
 
 impl Default for QpcrSpec {
     fn default() -> Self {
-        QpcrSpec { control: String::new(), e_target: 2.0, e_reference: 2.0, confidence: 0.95, graph: true }
+        QpcrSpec {
+            control: String::new(),
+            e_target: 2.0,
+            e_reference: 2.0,
+            e_references: Vec::new(),
+            confidence: 0.95,
+            graph: true,
+        }
     }
 }
 
@@ -88,11 +106,39 @@ pub(super) fn run(
         .filter_map(|id| sheet.column(*id))
         .map(|c| if c.long_name.trim().is_empty() { c.short_name.clone() } else { c.long_name.clone() })
         .collect();
+    // T616: one amplification factor per gene; the Ct is weighted by ln E_j and the factor is their geometric mean.
+    let factors: Vec<f64> = if spec.e_references.is_empty() {
+        vec![spec.e_reference; refs.len()]
+    } else if spec.e_references.len() == refs.len() {
+        spec.e_references.clone()
+    } else {
+        return Err(AnalysisError::BadOption(format!(
+            "give one reference amplification factor per reference gene ({} genes, {} factors)",
+            refs.len(),
+            spec.e_references.len()
+        )));
+    };
+    if let Some(e) = factors.iter().find(|e| !(1.0..=3.0).contains(*e)) {
+        return Err(AnalysisError::BadOption(format!(
+            "an amplification factor must lie between 1 and 3 (got {})",
+            num(*e)
+        )));
+    }
+    let weights: Vec<f64> = factors.iter().map(|e| e.ln()).collect();
+    let total: f64 = weights.iter().sum();
+    let e_reference = (total / weights.len() as f64).exp();
     let rows_of = refs.iter().map(Vec::len).max().unwrap_or(0);
     let rs: Vec<f64> = (0..rows_of)
         .map(|row| {
             let v: Vec<f64> = refs.iter().map(|r| r.get(row).copied().unwrap_or(f64::NAN)).collect();
-            if v.iter().all(|x| x.is_finite()) { v.iter().sum::<f64>() / v.len() as f64 } else { f64::NAN }
+            if !v.iter().all(|x| x.is_finite()) {
+                f64::NAN
+            } else if total > 0.0 {
+                v.iter().zip(&weights).map(|(c, w)| c * w).sum::<f64>() / total
+            } else {
+                // Every factor is 1 (no amplification): the weights vanish, so take the plain mean.
+                v.iter().sum::<f64>() / v.len() as f64
+            }
         })
         .collect();
     let n = gc.data.len().max(ts.len()).max(rs.len());
@@ -101,18 +147,25 @@ pub(super) fn run(
     }
     let (first, last) = resolve_rows(rows, &tc.short_name, &[], n)?;
     let (mut groups, mut t, mut r) = (Vec::new(), Vec::new(), Vec::new());
+    // T617: each used well's reference Ct, for geNorm M.
+    let mut ref_wells: Vec<Vec<f64>> = Vec::new();
     for row in first..=last {
         let Some(g) = group_cell(gc, row) else { continue };
         groups.push(g);
         t.push(ts.get(row).copied().unwrap_or(f64::NAN));
         r.push(rs.get(row).copied().unwrap_or(f64::NAN));
+        let v: Vec<f64> = refs.iter().map(|c| c.get(row).copied().unwrap_or(f64::NAN)).collect();
+        if v.iter().all(|x| x.is_finite()) {
+            ref_wells.push(v);
+        }
     }
+    let genorm = genorm_m(&ref_wells, &factors);
     let control = if spec.control.trim().is_empty() {
         groups.first().cloned().ok_or_else(|| AnalysisError::Empty(gc.short_name.clone()))?
     } else {
         spec.control.trim().to_string()
     };
-    let res = relative_quantification(&groups, &t, &r, &control, spec.e_target, spec.e_reference, spec.confidence)
+    let res = relative_quantification(&groups, &t, &r, &control, spec.e_target, e_reference, spec.confidence)
         .map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let pct = num(100.0 * spec.confidence);
     let low = format!("Ratio lower {pct}%");
@@ -149,13 +202,23 @@ pub(super) fn run(
             vec![String::new(); 11],
         );
     }
-    let livak = spec.e_target == 2.0 && spec.e_reference == 2.0;
+    let livak = spec.e_target == 2.0 && factors.iter().all(|e| *e == 2.0);
     let mut notes = Vec::new();
-    if ref_names.len() > 1 {
+    let same = factors.iter().all(|e| *e == factors[0]);
+    if ref_names.len() > 1 && same {
         notes.push(format!(
             "Reference: the geometric mean of {} genes ({}), as the mean of their Ct in each well.",
             ref_names.len(),
             ref_names.join(", ")
+        ));
+    } else if ref_names.len() > 1 {
+        notes.push(format!(
+            "Reference: the geometric mean of {} genes ({}) with amplification factors {} (their Ct weighted by ln E \
+             at the geometric-mean factor {}).",
+            ref_names.len(),
+            ref_names.join(", "),
+            factors.iter().map(|e| num(*e)).collect::<Vec<_>>().join(", "),
+            num(e_reference)
         ));
     }
     notes.push(format!(
@@ -178,6 +241,12 @@ pub(super) fn run(
             num(g.ratio_low),
             num(g.ratio_high),
             num(g.p)
+        ));
+    }
+    if let Some(m) = &genorm {
+        notes.push(format!(
+            "geNorm stability M of the reference genes (lower is steadier): {}.",
+            ref_names.iter().zip(m).map(|(n, v)| format!("{n} {}", num(*v))).collect::<Vec<_>>().join(", ")
         ));
     }
     let names: Vec<String> = res.iter().map(|(n, _)| n.clone()).collect();
@@ -206,7 +275,27 @@ pub(super) fn run(
         look: Default::default(),
     });
     sheet_cols.extend(on_sheet);
+    // T617: the reference genes and their geNorm M, after the plotted columns.
+    if let Some(m) = genorm {
+        sheet_cols.push(label_column("Reference gene", ref_names.clone()));
+        sheet_cols.push(column_of("geNorm M", Designation::Y, m));
+    }
     Ok(Output { table: Some(table), on_sheet: sheet_cols, notes, graph, more_graphs: Vec::new() }.shift_graphs(shift))
+}
+
+/// geNorm M of each reference gene (T617): the mean, over the other genes, of the sample SD across `wells` of
+/// `log2(Q_j / Q_k) = Ct_k log2 E_k - Ct_j log2 E_j`. `None` with fewer than two genes or two wells.
+fn genorm_m(wells: &[Vec<f64>], factors: &[f64]) -> Option<Vec<f64>> {
+    let k = factors.len();
+    if k < 2 || wells.len() < 2 {
+        return None;
+    }
+    let sd = |j: usize, i: usize| {
+        let v: Vec<f64> = wells.iter().map(|w| w[i] * factors[i].log2() - w[j] * factors[j].log2()).collect();
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() as f64 - 1.0)).sqrt()
+    };
+    Some((0..k).map(|j| (0..k).filter(|i| *i != j).map(|i| sd(j, i)).sum::<f64>() / (k as f64 - 1.0)).collect())
 }
 
 const QPCR_COLUMNS: &str = "qPCR quantification takes the group, the target Ct and one or more reference Ct columns";
@@ -288,6 +377,12 @@ pub(super) fn run_curve(
 mod tests {
     use super::*;
 
+    /// The geNorm M column of a qPCR result sheet (T617).
+    fn genorm_column(p: &Project, out: &Report) -> Vec<f64> {
+        let sheet = &p.workbook(out.book).unwrap().sheets[out.new_sheet.unwrap()];
+        sheet.columns.iter().find(|c| c.long_name == "geNorm M").unwrap().numeric().unwrap().to_vec()
+    }
+
     #[test]
     fn groups_against_the_control_and_a_standard_curve() {
         let mut p = Project::new();
@@ -343,7 +438,34 @@ mod tests {
         assert!((row[2] - 19.5).abs() < 1e-12 && (row[5] + 2.5).abs() < 1e-12, "{row:?}");
         assert!((row[7] - 2f64.powf(2.5)).abs() < 1e-12);
         assert!(out.notes.iter().any(|n| n.contains("geometric mean of 2 genes")), "{:?}", out.notes);
+        // T617: at factor 2 the pairwise log2 ratios are the Ct differences -2, -1.8, -2.2, -3, -3, -3 (SD
+        // sqrt(0.316)).
+        let m = genorm_column(&p, &out);
+        assert!((m[0] - 0.316f64.sqrt()).abs() < 1e-12, "{m:?}");
         let short = Request { columns: vec![g, t], rows: RowRange::All, tool: Tool::Qpcr(Default::default()) };
         assert!(p.analyze(&short).is_err());
+        // T616: one factor per gene (1.9 and 2.1). Pfaffl with two references: 2^(25 - 23) over the geometric mean
+        // of 1.9^(18 - 18) and 2.1^(20 - 21), that is 4 sqrt(2.1).
+        let spec = QpcrSpec { e_references: vec![1.9, 2.1], ..Default::default() };
+        let out =
+            p.analyze(&Request { columns: vec![g, t, r, r2], rows: RowRange::All, tool: Tool::Qpcr(spec) }).unwrap();
+        let ratio = out.table.as_ref().unwrap().rows[1].1[7];
+        assert!((ratio - 4.0 * 2.1f64.sqrt()).abs() < 1e-12, "{ratio}");
+        assert!(out.notes.iter().any(|n| n.contains("amplification factors 1.9, 2.1")), "{:?}", out.notes);
+        // T617: geNorm M of two genes is the SD of log2(Q_actin / Q_gapdh) = Ct_gapdh log2 2.1 - Ct_actin log2 1.9.
+        let (a, b) = ([18.0, 18.1, 17.9, 18.0, 18.0, 18.0], [20.0, 19.9, 20.1, 21.0, 21.0, 21.0]);
+        let v: Vec<f64> = a.iter().zip(b).map(|(x, y): (&f64, f64)| y * 2.1f64.log2() - x * 1.9f64.log2()).collect();
+        let mean = v.iter().sum::<f64>() / 6.0;
+        let expected = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / 5.0).sqrt();
+        let m = genorm_column(&p, &out);
+        assert!(m.len() == 2 && (m[0] - expected).abs() < 1e-12 && (m[1] - expected).abs() < 1e-12, "{m:?}");
+        assert!(out.notes.iter().any(|n| n.starts_with("geNorm stability M")), "{:?}", out.notes);
+        for bad in [vec![2.0], vec![2.0, 3.5]] {
+            let spec = QpcrSpec { e_references: bad, ..Default::default() };
+            assert!(
+                p.analyze(&Request { columns: vec![g, t, r, r2], rows: RowRange::All, tool: Tool::Qpcr(spec) })
+                    .is_err()
+            );
+        }
     }
 }

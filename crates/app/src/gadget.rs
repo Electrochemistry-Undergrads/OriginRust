@@ -426,6 +426,25 @@ pub fn plot_xy(project: &Project, graph: WindowId, layer: usize, plot: usize) ->
 /// pass its worksheet filters and are not masked in X or Y, in order (the rows the analysis tools
 /// read, and the points the plot's line joins). The Data Reader keeps [`plot_xy`] and its row numbers.
 pub fn gadget_xy(project: &Project, graph: WindowId, layer: usize, plot: usize) -> Option<(Vec<f64>, Vec<f64>)> {
+    let samples = gadget_samples(project, graph, layer, plot, false)?;
+    Some((samples.x, samples.y))
+}
+
+#[derive(Default)]
+struct GadgetSamples {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    /// Display-only cumulative offsets, matched to the same retained source rows.
+    lift: Option<Vec<f64>>,
+}
+
+fn gadget_samples(
+    project: &Project,
+    graph: WindowId,
+    layer: usize,
+    plot: usize,
+    cumulative: bool,
+) -> Option<GadgetSamples> {
     let p = project.graph(graph)?.layers.get(layer)?.plots.get(plot)?;
     let (x, y) = plot_xy(project, graph, layer, plot)?;
     let filters = project.plot_row_filters(p);
@@ -436,7 +455,11 @@ pub fn gadget_xy(project: &Project, graph: WindowId, layer: usize, plot: usize) 
     let keep: Vec<usize> = (start..end)
         .filter(|&r| filters.iter().all(|f| f.passes(r)) && !masked(Some(p.y), r) && !masked(p.x, r))
         .collect();
-    Some((keep.iter().map(|&r| x[r]).collect(), keep.iter().map(|&r| y[r]).collect()))
+    let lift = cumulative
+        .then(|| crate::reader::cumulative_add(project, graph, layer, plot))
+        .flatten()
+        .map(|add| keep.iter().map(|&r| add.get(r).copied().unwrap_or(0.0)).collect());
+    Some(GadgetSamples { x: keep.iter().map(|&r| x[r]).collect(), y: keep.iter().map(|&r| y[r]).collect(), lift })
 }
 
 /// The first unbroken run of rows whose X lies inside the range, 1-based inclusive (the rule of
@@ -663,10 +686,10 @@ impl Integrator {
         actions: &mut Vec<Action>,
     ) -> Option<Rect> {
         // The 2D Integrate gadget (T189) reads the layer's field, not a plot.
-        let (x, y) = if self.kind == GadgetKind::Integrate2d {
-            (Vec::new(), Vec::new())
+        let GadgetSamples { x, y, lift } = if self.kind == GadgetKind::Integrate2d {
+            GadgetSamples::default()
         } else {
-            gadget_xy(project, graph, self.layer, self.plot)?
+            gadget_samples(project, graph, self.layer, self.plot, self.kind == GadgetKind::Integrate)?
         };
         let f = geom.frame;
         let page_x = |v: f64| geom.data_to_page(placement.x(v), 0.0).0;
@@ -825,20 +848,23 @@ impl Integrator {
             };
             let step = (b - a).div_ceil(2000).max(1);
             let fill = Color32::from_rgba_unmultiplied(120, 120, 255, 90);
-            let pt = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
+            let shift = |i: usize| lift.as_ref().map_or(0.0, |add| add[i]);
+            let pt = |xv: f64, yv: f64, add: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv + add)));
             let mut i = a;
             while i < b {
                 let j = (i + step).min(b);
-                let ok = [x[i], x[j], y[i], y[j]].iter().all(|v| v.is_finite());
+                let (si, sj) = (shift(i), shift(j));
+                let ok = [x[i], x[j], y[i], y[j], si, sj].iter().all(|v| v.is_finite());
                 if ok {
-                    let quad = vec![pt(x[i], base(i)), pt(x[i], y[i]), pt(x[j], y[j]), pt(x[j], base(j))];
+                    let quad =
+                        vec![pt(x[i], base(i), si), pt(x[i], y[i], si), pt(x[j], y[j], sj), pt(x[j], base(j), sj)];
                     // A strip whose curve crosses the baseline is drawn as two triangles.
                     let (da, db) = (y[i] - base(i), y[j] - base(j));
                     if da * db < 0.0 {
                         let t = da / (da - db);
                         let xc = x[i] + t * (x[j] - x[i]);
                         let yc = base(i) + t * (base(j) - base(i));
-                        let c = pt(xc, yc);
+                        let c = pt(xc, yc, si + t * (sj - si));
                         painter.add(egui::Shape::convex_polygon(vec![quad[0], quad[1], c], fill, Stroke::NONE));
                         painter.add(egui::Shape::convex_polygon(vec![c, quad[2], quad[3]], fill, Stroke::NONE));
                     } else {
@@ -848,10 +874,19 @@ impl Integrator {
                 i = j;
             }
             if self.end_point_baseline {
-                painter.line_segment(
-                    [pt(x[a], y[a]), pt(x[b], y[b])],
-                    Stroke::new(1.0_f32, Color32::from_rgb(60, 60, 200)),
-                );
+                let stroke = Stroke::new(1.0_f32, Color32::from_rgb(60, 60, 200));
+                if lift.is_some() {
+                    // A straight source baseline bends with the row-dependent cumulative shift.
+                    let points = (a..b)
+                        .step_by(step)
+                        .chain(std::iter::once(b))
+                        .map(|i| pt(x[i], base(i), shift(i)))
+                        .filter(|p| p.is_finite())
+                        .collect();
+                    painter.add(egui::Shape::line(points, stroke));
+                } else {
+                    painter.line_segment([pt(x[a], y[a], 0.0), pt(x[b], y[b], 0.0)], stroke);
+                }
             }
         }
 

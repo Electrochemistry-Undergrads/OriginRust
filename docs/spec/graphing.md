@@ -2375,7 +2375,14 @@ Sheaf:
   companion keeps the mode.
 - **Everything follows the drawing.** The plot data (`PlotData.y`), hence automatic axis ranges, filters,
   symbols, drop lines, labels and error bars, the Data Reader and the Data menu tools (which take the added share
-  back when a point is moved) use the summed Y. The Integrate gadget's shading still follows the source values.
+   back when a point is moved) use the summed Y. The Integrate gadget's shading adds the same
+   cumulative share to the source curve and its baseline at each retained row. Its zero baseline
+   therefore follows the preceding curves' sum, and its source endpoint baseline bends with that
+   sum. Crossings interpolate the added share along each shaded strip. Filters and masks retain
+   their original row indices when matching those shares. The numerical area, displayed value and
+   New Output still use the source values and the existing gadget row-selection rules. These are
+   Sheaf overlay choices, without a new Origin 2016 gadget measurement; other stack modes retain
+   their existing multipliers and offsets.
 - **Menu and Plot Details only offer Cumulative where it acts:** the Cumulative item (and the Plot Details
   Cumulative radio button) is greyed, with the hover reason "Cumulative needs a line, scatter or line + symbol
   plot in the layer", when the active layer has no such plot (a column, bar or area layer would otherwise tick and

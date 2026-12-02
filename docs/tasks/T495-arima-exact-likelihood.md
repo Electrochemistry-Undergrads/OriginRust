@@ -23,4 +23,4 @@ log-likelihood. Seasonal orders and the AIC search work with either method.
 ## Left
 
 - The integrated part in the state (statsmodels' default diffuse start), stationarity and invertibility constraints
-  on CSS fits, exact forecast variances from the state (the bands use the psi weights).
+  on CSS fits. (Exact forecast variances from the state: T624.)

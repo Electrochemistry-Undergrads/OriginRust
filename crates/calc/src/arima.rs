@@ -30,8 +30,15 @@
 //! sum v_t^2 / F_t / n` concentrated out; it is minimized by Nelder-Mead from the CSS fit (the lag coefficients from 0
 //! when that fit is not stationary; a non-stationary AR part has no likelihood). `AIC = -2 ln L + 2 (k + 1)`. The
 //! residuals are the innovations (one-step prediction errors) of every differenced value, the forecasts come from the
-//! filtered state (their standard errors from the psi weights, as for CSS), and the standard errors from the inverse
-//! of the Hessian of `-ln L` by central differences. Checked against statsmodels' `ARIMA` (state space, the same
+//! filtered state, and the standard errors from the inverse of the Hessian of `-ln L` by central differences.
+//!
+//! **Forecast standard errors of the exact fit** (T624) come from the state rather than the psi weights: with `P` the
+//! covariance of the state predicted for the first forecast, `a_i = Z T^(i-1)` and the ARMA psi weights
+//! `psi_m = Z T^m R`, the differenced series' forecast errors have covariances
+//! `sigma^2 (a_i P a_j' + sum_{k=1}^{min(i,j)-1} psi_(i-1-k) psi_(j-1-k))`, and the level's error at `h` is
+//! `sum_i g_(h-i) e_i` with `g` the series of `1 / ((1 - B)^d (1 - B^s)^D)`. Once the filter has settled this equals
+//! the psi-weight result; on short series or near a unit MA root it is larger, as statsmodels' `get_forecast`
+//! (`tools/arima-forecast-ref.py`, at fixed parameters, in `forecast_errors_come_from_the_state`). Checked against statsmodels' `ARIMA` (state space, the same
 //! likelihood) on the differenced series in `exact_likelihood_matches_statsmodels`.
 
 use nalgebra::{DMatrix, DVector};
@@ -453,6 +460,10 @@ struct Filtered {
     f: Vec<f64>,
     state: DVector<f64>,
     transition: DMatrix<f64>,
+    /// The covariance of the predicted state, in units of `sigma^2` (T624).
+    cov: DMatrix<f64>,
+    /// The disturbance loading `(1, theta'..)` (T624).
+    loading: DVector<f64>,
 }
 
 fn kalman(w: &[f64], mu: f64, ar: &[f64], ma: &[f64]) -> Option<Filtered> {
@@ -501,7 +512,7 @@ fn kalman(w: &[f64], mu: f64, ar: &[f64], ma: &[f64]) -> Option<Filtered> {
         v.push(vt);
         f.push(ft);
     }
-    Some(Filtered { v, f, state: st, transition: tm })
+    Some(Filtered { v, f, state: st, transition: tm, cov: p, loading: rv })
 }
 
 /// `-2 ln L` without its constant, `n ln(sum v^2 / F / n) + sum ln F`, for `params` (T495); infinite when the AR part
@@ -585,14 +596,7 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
     for (t, v) in kf.v.iter().enumerate() {
         fitted[t + lost] = y[t + lost] - v;
     }
-    let mut st = kf.state.clone();
-    let mut wf = Vec::with_capacity(h);
-    for _ in 0..h {
-        wf.push(mu + st[0]);
-        st = &kf.transition * &st;
-    }
-    let forecast = undo_differences(&levels(y, &order), wf);
-    let forecast_se = psi_standard_errors(&order, &best, sigma2, h);
+    let (forecast, forecast_se) = state_forecast(y, &order, mu, &kf, sigma2, h);
     let se = hessian_standard_errors(&objective, &best);
     Ok(Arima {
         order,
@@ -608,6 +612,66 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
         method: Method::Ml,
         loglik,
     })
+}
+
+/// The forecasts of `y` from the filtered state and their standard errors from its covariance (T624).
+fn state_forecast(
+    y: &[f64],
+    order: &ArimaOrder,
+    mu: f64,
+    kf: &Filtered,
+    sigma2: f64,
+    h: usize,
+) -> (Vec<f64>, Vec<f64>) {
+    let mut st = kf.state.clone();
+    let mut wf = Vec::with_capacity(h);
+    for _ in 0..h {
+        wf.push(mu + st[0]);
+        st = &kf.transition * &st;
+    }
+    let forecast = undo_differences(&levels(y, order), wf);
+    // a_i = Z T^(i-1) (the first row of T^(i-1)) and psi_m = Z T^m R.
+    let r = kf.transition.nrows();
+    let mut a: Vec<DVector<f64>> = Vec::with_capacity(h);
+    let mut row = DVector::from_fn(r, |i, _| if i == 0 { 1.0 } else { 0.0 });
+    for _ in 0..h {
+        a.push(row.clone());
+        row = kf.transition.transpose() * &row;
+    }
+    let psi: Vec<f64> = a.iter().map(|ai| ai.dot(&kf.loading)).collect();
+    let pa: Vec<DVector<f64>> = a.iter().map(|ai| &kf.cov * ai).collect();
+    let cov = |i: usize, j: usize| {
+        // 0-based steps i, j: a_i P a_j' plus the disturbances between the forecast origin and both steps.
+        let shared: f64 = (1..=i.min(j)).map(|k| psi[i - k] * psi[j - k]).sum();
+        sigma2 * (a[i].dot(&pa[j]) + shared)
+    };
+    // g: the series of 1 / ((1 - B)^d (1 - B^s)^D), the weights that sum the differenced errors into the level's.
+    let mut diff_poly = vec![1.0];
+    let s = order.seasonal.period;
+    for lag in std::iter::repeat_n(1, order.d).chain(std::iter::repeat_n(s, order.seasonal.d)) {
+        let mut next = vec![0.0; diff_poly.len() + lag];
+        for (i, c) in diff_poly.iter().enumerate() {
+            next[i] += c;
+            next[i + lag] -= c;
+        }
+        diff_poly = next;
+    }
+    let mut g = vec![1.0];
+    for k in 1..h {
+        g.push(-(1..diff_poly.len().min(k + 1)).map(|i| diff_poly[i] * g[k - i]).sum::<f64>());
+    }
+    let se = (0..h)
+        .map(|t| {
+            let mut v = 0.0;
+            for i in 0..=t {
+                for j in 0..=t {
+                    v += g[t - i] * g[t - j] * cov(i, j);
+                }
+            }
+            v.max(0.0).sqrt()
+        })
+        .collect();
+    (forecast, se)
 }
 
 /// Nelder-Mead from `start` with initial steps `scale`.
@@ -755,6 +819,157 @@ mod tests {
 
     fn noise(n: usize) -> Vec<f64> {
         (0..n).map(|t| ((t * 7919 + 13) % 101) as f64 / 101.0 - 0.5).collect()
+    }
+
+    #[test]
+    fn forecast_errors_come_from_the_state() {
+        // T624: statsmodels 0.15 ARIMA filtered at fixed parameters (tools/arima-forecast-ref.py), so only the state's
+        // forecast variance is compared. Coefficients are [mu?, phi.., theta.., Phi.., Theta..].
+        let e = noise(150);
+        let mut arma = Vec::new();
+        for t in 0..120 {
+            let prev_w = if t > 0 { arma[t - 1] - 5.0 } else { 0.0 };
+            let prev_e = if t > 0 { e[t - 1] } else { 0.0 };
+            arma.push(5.0 + 0.6 * prev_w + e[t] + 0.3 * prev_e);
+        }
+        let (mut walk, mut level, mut prev_e) = (Vec::new(), 0.0, 0.0);
+        for &et in &e {
+            level += et - 0.4 * prev_e;
+            prev_e = et;
+            walk.push(level);
+        }
+        let mut sar: Vec<f64> = Vec::new();
+        for t in 0..120 {
+            let mut v = 2.0 + e[t];
+            if t >= 1 {
+                v += 0.5 * (sar[t - 1] - 2.0);
+            }
+            if t >= 4 {
+                v += 0.3 * (sar[t - 4] - 2.0);
+            }
+            sar.push(v);
+        }
+        let plain = |p, d, q, constant| ArimaOrder { p, d, q, constant, seasonal: Seasonal::default() };
+        let seasonal =
+            ArimaOrder { p: 1, d: 0, q: 0, constant: false, seasonal: Seasonal { p: 0, d: 1, q: 1, period: 4 } };
+        let cases: [(&str, &[f64], ArimaOrder, Vec<f64>, f64, [f64; 8]); 6] = [
+            (
+                "arma21",
+                &arma,
+                plain(2, 0, 1, true),
+                vec![5.0, 0.55, 0.05, 0.35],
+                0.09,
+                [
+                    0.3,
+                    0.403608721412211,
+                    0.435467851855909,
+                    0.447581255891039,
+                    0.452284889838874,
+                    0.454135239612611,
+                    0.454866233136353,
+                    0.455155521408451,
+                ],
+            ),
+            (
+                "ima11",
+                &walk,
+                plain(0, 1, 1, false),
+                vec![-0.4],
+                0.08,
+                [
+                    0.282842712683604,
+                    0.329848450228616,
+                    0.370944739979177,
+                    0.407921561232327,
+                    0.441814440821279,
+                    0.473286382772861,
+                    0.502792203716624,
+                    0.530659966568253,
+                ],
+            ),
+            (
+                "arima212",
+                &walk,
+                plain(2, 1, 2, false),
+                vec![0.3, -0.2, -0.5, 0.25],
+                0.08,
+                [
+                    0.282842713021631,
+                    0.362215406481323,
+                    0.425591354092684,
+                    0.485635995962349,
+                    0.540651238180617,
+                    0.590169248529215,
+                    0.635457890277059,
+                    0.677687131861502,
+                ],
+            ),
+            (
+                "sar",
+                &sar,
+                seasonal,
+                vec![0.5, -0.6],
+                0.09,
+                [
+                    0.300000000477139,
+                    0.335410197013496,
+                    0.343693177478928,
+                    0.345732917448084,
+                    0.372535652995324,
+                    0.378940237237973,
+                    0.380524540668067,
+                    0.380919586893587,
+                ],
+            ),
+            (
+                "short_ima",
+                &walk[..12],
+                plain(0, 1, 1, false),
+                vec![-0.95],
+                0.08,
+                [
+                    0.28847318476983,
+                    0.288819629407782,
+                    0.289165658976387,
+                    0.289511274963944,
+                    0.289856478849876,
+                    0.290201272104807,
+                    0.290545656190638,
+                    0.290889632560613,
+                ],
+            ),
+            (
+                "short_arma",
+                &arma[..10],
+                plain(1, 0, 1, true),
+                vec![5.0, 0.5, -0.9],
+                0.09,
+                [
+                    0.301952290881709,
+                    0.323564207680915,
+                    0.328745264791821,
+                    0.330027820464823,
+                    0.330347681345261,
+                    0.330427598185363,
+                    0.330447574375478,
+                    0.330452568234322,
+                ],
+            ),
+        ];
+        for (name, y, order, params, sigma2, expect) in cases {
+            let w = difference(y, &order);
+            let (mu, ar, ma) = expand(&order, &params);
+            let kf = kalman(&w, mu, &ar, &ma).unwrap();
+            let (_, se) = state_forecast(y, &order, mu, &kf, sigma2, 8);
+            for (h, (got, want)) in se.iter().zip(expect).enumerate() {
+                // statsmodels starts the integrated part diffusely; it agrees to about 1e-9.
+                assert!((got - want).abs() < 1e-8, "{name} h={}: {got} vs {want}", h + 1);
+            }
+        }
+        // Where the state is not yet known the exact errors exceed the psi weights.
+        let short = plain(0, 1, 1, false);
+        let psi = psi_standard_errors(&short, &[-0.95], 0.08, 1)[0];
+        assert!(psi < 0.2830 && (0.28847318476983 - psi) > 0.005, "{psi}");
     }
 
     #[test]

@@ -83,4 +83,14 @@ fn row_numbers_and_random_numbers_fill_at_once_in_one_undo_step() {
         assert!(v.len() == 4 && v.iter().all(|x| x.is_finite()), "{v:?}");
     }
     assert_ne!(project(&h).numeric(b).unwrap(), project(&h).numeric(c).unwrap(), "each column its own numbers");
+
+    // A selected cell range gets only its cells, Row Numbers each cell's own row number (Origin 2016).
+    let before = project(&h).numeric(c).unwrap().to_vec();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet().clone();
+    let at = sheet.column_index(c).unwrap();
+    h.state_mut().books.entry(book).or_default().select_cells(&sheet, (at, 1), (at, 2));
+    menu_path(&mut h, &["Column", "Fill Column With", "Row Numbers"]);
+    let after = project(&h).numeric(c).unwrap().to_vec();
+    assert_eq!((after[0], after[1], after[2], after[3]), (before[0], 2.0, 3.0, before[3]));
 }

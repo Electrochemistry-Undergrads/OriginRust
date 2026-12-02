@@ -264,6 +264,15 @@ impl BookUi {
         self.editing_label = None;
     }
 
+    /// The rows of a selected range of two or more cells (not whole columns, rows or the sheet), for Fill
+    /// Column With (T63): Origin 2016 then fills only those cells.
+    pub fn cell_rows(&self) -> Option<std::ops::Range<usize>> {
+        match &self.sel {
+            Sel::Cells { anchor, end } if anchor != end => Some(anchor.1.min(end.1)..anchor.1.max(end.1) + 1),
+            _ => None,
+        }
+    }
+
     /// The cells the clipboard commands work on, or `None` when nothing is selected.
     pub fn target(&self, sheet: &Worksheet) -> Option<Target> {
         let all: Vec<usize> = (0..sheet.columns.len()).collect();

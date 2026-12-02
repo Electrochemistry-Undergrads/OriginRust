@@ -2567,8 +2567,11 @@ sqrt(sum_{j<h} psi_j^2)` with the psi weights of `phi(B) (1 - B)^d y = theta(B) 
   lag coefficients from 0 when that fit is not stationary; a non-stationary AR part has no likelihood, an
   invertible MA part is not imposed). `AIC = -2 ln L + 2 (k + 1)`; Sum of squares is `sum v_t^2`. The residuals
   are the innovations (one-step prediction errors) of every differenced value, so only the first `d + D s` predictions
-  are empty; the forecasts come from the filtered state (the bands from the psi weights, as for CSS); the standard
-  errors from the inverse Hessian of `-ln L` by central differences (statsmodels' `cov_type="approx"`, not its OPG
+  are empty; the forecasts come from the filtered state and so do their bands (T624: the forecast errors'
+  covariances from the predicted state covariance `P`, `sigma^2 (a_i P a_j' + sum psi psi)` with `a_i = Z T^(i-1)`,
+  summed into the level's by the weights of `1 / ((1 - B)^d (1 - B^s)^D)`; equal to the psi-weight bands once the
+  filter has settled, wider on short series or near a unit MA root; statsmodels' `get_forecast` at fixed parameters
+  agrees to 1e-8 on six models, `forecast_errors_come_from_the_state`); the standard errors from the inverse Hessian of `-ln L` by central differences (statsmodels' `cov_type="approx"`, not its OPG
   default). Checked against statsmodels 0.15's `ARIMA` (state space, on the differenced series) for ARMA(1,1) with a
   mean, ARIMA(0,1,1) and (1,0,0)(1,0,0)4 with a mean: log-likelihood and AIC to 1e-6, coefficients and forecasts to
   1e-4, sigma^2 to 1e-4 relative, standard errors to 0.2 % (`exact_likelihood_matches_statsmodels`,

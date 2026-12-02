@@ -363,6 +363,7 @@ pub struct SheafApp {
     pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
     pub(crate) data_set: Option<crate::dialogs::data_set::DataSetDialog>,
     pub(crate) pdf_pages: Option<crate::dialogs::pdf_pages::PdfPagesDialog>,
+    pub(crate) data_connector: Option<crate::dialogs::data_connector::DataConnectorDialog>,
     pub(crate) auto_refresh: Option<crate::dialogs::auto_refresh::AutoRefreshDialog>,
     /// The Formula Bar of each workbook (T448).
     formula_bars: HashMap<WindowId, crate::formula_bar::FormulaBar>,
@@ -588,6 +589,7 @@ impl SheafApp {
             op_params: None,
             data_set: None,
             pdf_pages: None,
+            data_connector: None,
             auto_refresh: None,
             formula_bars: HashMap::new(),
             show_formula_bar: false,
@@ -2400,6 +2402,13 @@ impl SheafApp {
                         self.say("Summarized the replicates: mean, SD, SEM and N of each data set".to_string());
                     }
                     Err(e) => self.warn(e.to_string()),
+                }
+            }
+            Action::DataConnector(book) => {
+                if self.doc.project().workbook(book).is_some_and(|b| b.source.is_some()) {
+                    self.data_connector = Some(crate::dialogs::data_connector::DataConnectorDialog { book });
+                } else {
+                    self.warn("This workbook was not imported from a file");
                 }
             }
             Action::CompareDataSets(book) => {
@@ -5750,6 +5759,54 @@ impl SheafApp {
         }
     }
 
+    /// The Data Connector window (T625).
+    fn show_data_connector(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::data_connector::ConnectorOutcome;
+        let Some(d) = &self.data_connector else { return };
+        let book = d.book;
+        let outcome = d.show(ctx, self.doc.project());
+        if matches!(outcome, ConnectorOutcome::Open) {
+            return;
+        }
+        self.data_connector = None;
+        let source = self.doc.project().workbook(book).and_then(|b| b.source.clone());
+        match outcome {
+            ConnectorOutcome::Open | ConnectorOutcome::Closed => {}
+            ConnectorOutcome::ChangeSubset => match source {
+                Some(s) if s.importer == "pdf" => {
+                    let pages = s
+                        .options
+                        .as_deref()
+                        .and_then(|o| serde_json::from_str::<sheaf_io::pdf_tables::PdfOptions>(o).ok())
+                        .map(|o| o.pages)
+                        .unwrap_or_default();
+                    self.pdf_pages = Some(crate::dialogs::pdf_pages::PdfPagesDialog {
+                        files: vec![PathBuf::from(&s.path)],
+                        pages,
+                        reimport_into: Some(book),
+                    });
+                }
+                Some(s) if matches!(s.importer.as_str(), "ascii" | "chi") => {
+                    self.reimport_with_options(book, PathBuf::from(&s.path));
+                }
+                _ => self.warn("Only text, CH Instruments and PDF sources reopen their settings"),
+            },
+            ConnectorOutcome::RefreshNow => self.apply(Action::Reimport { book, choose: false }, ctx),
+            ConnectorOutcome::AutoRefresh => self.apply(Action::AutoRefresh { book }, ctx),
+            ConnectorOutcome::Disconnect => {
+                // The book keeps its data, now saved with the project, and stops refreshing.
+                self.doc.apply("Disconnect Data Connector", |p| {
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.source = None;
+                        b.refresh = None;
+                        b.skip_saving_data = false;
+                    }
+                });
+                self.say("Disconnected: the workbook keeps its data and no longer reads its source file".to_string());
+            }
+        }
+    }
+
     fn show_pdf_pages(&mut self, ctx: &egui::Context) {
         use crate::dialogs::pdf_pages::PdfPagesOutcome;
         let Some(d) = &mut self.pdf_pages else { return };
@@ -5757,8 +5814,30 @@ impl SheafApp {
             PdfPagesOutcome::Open => {}
             PdfPagesOutcome::Closed => self.pdf_pages = None,
             PdfPagesOutcome::Import { files, pages } => {
+                let into = d.reimport_into;
                 self.pdf_pages = None;
-                self.import_pdf_pages(files, pages);
+                match into {
+                    // Data Connector > Change Subset... (T625): the chosen pages replace the book's data.
+                    Some(book) => {
+                        let options = sheaf_io::pdf_tables::PdfOptions { pages };
+                        let (mut items, mut errors) = (Vec::new(), Vec::new());
+                        match files.first().map(|f| sheaf_io::import_pdf(f, &options)) {
+                            Some(Ok(i)) => items.push(i),
+                            Some(Err(e)) => errors.push(e.to_string()),
+                            None => {}
+                        }
+                        let request = ImportRequest {
+                            items,
+                            errors,
+                            plot: false,
+                            template: None,
+                            mode: ImportMode::NewBook,
+                            place: PlaceOptions::default(),
+                        };
+                        self.finish_reimport(book, request);
+                    }
+                    None => self.import_pdf_pages(files, pages),
+                }
             }
         }
     }
@@ -8502,7 +8581,11 @@ impl SheafApp {
             let (pdfs, files): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| is_pdf(p));
             // From File > Import > PDF Tables the pages are asked for first (T601).
             if !pdfs.is_empty() && pick == ImportPick::Pdf {
-                self.pdf_pages = Some(crate::dialogs::pdf_pages::PdfPagesDialog { files: pdfs, pages: String::new() });
+                self.pdf_pages = Some(crate::dialogs::pdf_pages::PdfPagesDialog {
+                    files: pdfs,
+                    pages: String::new(),
+                    reimport_into: None,
+                });
             } else if !pdfs.is_empty() {
                 self.import_now(pdfs, false);
             }
@@ -9247,6 +9330,7 @@ impl SheafApp {
         self.show_op_params(ctx);
         self.show_data_set(ctx);
         self.show_pdf_pages(ctx);
+        self.show_data_connector(ctx);
         self.show_flash_hint(ctx);
         self.show_auto_refresh(ctx);
         let now = ctx.input(|i| i.time);

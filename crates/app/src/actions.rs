@@ -511,6 +511,8 @@ pub enum Action {
     },
     /// Worksheet > Data Sets > Compare Data Sets: one-way ANOVA with each data set of the shown sheet as a group.
     CompareDataSets(WindowId),
+    /// File > Import > Data Connector... of an imported workbook (T625).
+    DataConnector(WindowId),
     /// Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets of the shown sheet (T589).
     SurvivalDataSets(WindowId),
     /// Worksheet > Data Sets > Two-Way ANOVA of Data Sets of the shown sheet (T591).

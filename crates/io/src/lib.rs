@@ -274,6 +274,68 @@ pub fn saved_options(
     Ok((chi, ascii, excel))
 }
 
+/// The data subset a book's source reads, in words, for File > Import > Data Connector... (T625): the rows and
+/// columns of a text file, the sheets (and rows and columns) of an Excel workbook, the pages of a PDF; "The whole
+/// file" when nothing narrows it. Saved settings that cannot be read say so.
+pub fn describe_subset(source: &ImportSource) -> Vec<String> {
+    fn selection(what: &str, s: &ascii::ImportSelection) -> Option<String> {
+        if *s == ascii::ImportSelection::default() {
+            return None;
+        }
+        let range = match (s.first, s.last) {
+            (f, 0) => format!("{what} {f} to the end"),
+            (f, l) => format!("{what} {f} to {l}"),
+        };
+        Some(if s.skip > 0 { format!("{range}, {} read then {} skipped", s.read, s.skip) } else { range })
+    }
+    let mut out = Vec::new();
+    match source.importer.as_str() {
+        "pdf" => {
+            let pages = source
+                .options
+                .as_deref()
+                .and_then(|o| serde_json::from_str::<pdf_tables::PdfOptions>(o).ok())
+                .map(|o| o.pages.trim().to_string())
+                .unwrap_or_default();
+            out.push(if pages.is_empty() { "Every page".to_string() } else { format!("Pages {pages}") });
+        }
+        "ascii" | "excel" | "chi" => match saved_options(source) {
+            Err(e) => out.push(format!("The saved settings cannot be read: {e}")),
+            Ok((_, ascii, excel)) => {
+                if source.importer == "excel" {
+                    if excel.sheets.is_empty() {
+                        out.push(if excel.include_hidden {
+                            "Every sheet, hidden ones too".to_string()
+                        } else {
+                            "Every visible sheet".to_string()
+                        });
+                    } else {
+                        let names: Vec<String> = excel
+                            .sheets
+                            .iter()
+                            .map(|s| match s {
+                                excel::SheetRef::Name(n) | excel::SheetRef::NameOrIndex(n) => n.clone(),
+                                excel::SheetRef::Index(i) => format!("sheet {i}"),
+                            })
+                            .collect();
+                        out.push(format!("Sheets {}", names.join(", ")));
+                    }
+                    out.extend(selection("Rows", &excel.rows));
+                    out.extend(selection("Columns", &excel.columns));
+                } else if source.importer == "ascii" {
+                    out.extend(selection("Rows", &ascii.rows));
+                    out.extend(selection("Columns", &ascii.columns));
+                }
+            }
+        },
+        _ => {}
+    }
+    if out.is_empty() {
+        out.push("The whole file".to_string());
+    }
+    out
+}
+
 /// File > Import > PDF Tables with a choice of pages (T601): the tables of the pages `options` names. The
 /// pages are kept with the book's source, so Re-Import reads the same ones.
 pub fn import_pdf(path: &Path, options: &pdf_tables::PdfOptions) -> Result<Imported, IoError> {
@@ -546,5 +608,38 @@ mod tests {
         .unwrap();
         assert_eq!(import_file(&dir.join("table.bin"), ImportKind::Auto, &chi, &ascii).unwrap().format, "ascii");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod subset_tests {
+    use super::*;
+
+    #[test]
+    fn a_source_describes_its_data_subset_in_words() {
+        // T625: text rows and columns, Excel sheets, PDF pages, and the whole file.
+        let ascii_opts = ascii::AsciiOptions {
+            rows: ascii::ImportSelection { first: 2, last: 50, read: 1, skip: 1 },
+            ..Default::default()
+        };
+        let mut s = ImportSource::new("a.csv", "ascii");
+        s.options = Some(serde_json::to_string(&ascii_opts).unwrap());
+        assert_eq!(describe_subset(&s), ["Rows 2 to 50, 1 read then 1 skipped"]);
+        let x = excel::ExcelOptions {
+            sheets: vec![excel::SheetRef::Name("Results".into()), excel::SheetRef::Index(3)],
+            columns: ascii::ImportSelection { first: 2, ..Default::default() },
+            ..Default::default()
+        };
+        let mut s = ImportSource::new("b.xlsx", "excel");
+        s.options = Some(serde_json::to_string(&x).unwrap());
+        assert_eq!(describe_subset(&s), ["Sheets Results, sheet 3", "Columns 2 to the end"]);
+        let mut s = ImportSource::new("c.pdf", "pdf");
+        assert_eq!(describe_subset(&s), ["Every page"]);
+        s.options = Some(serde_json::to_string(&pdf_tables::PdfOptions { pages: "2-4".into() }).unwrap());
+        assert_eq!(describe_subset(&s), ["Pages 2-4"]);
+        assert_eq!(describe_subset(&ImportSource::new("d.csv", "ascii")), ["The whole file"]);
+        let mut bad = ImportSource::new("e.csv", "ascii");
+        bad.options = Some("{".into());
+        assert!(describe_subset(&bad)[0].starts_with("The saved settings cannot be read"));
     }
 }

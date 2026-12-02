@@ -1709,6 +1709,27 @@ with the saved importer settings (`sheaf_io::read_skipped_books`, as Re-Import D
 and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
 messages. The option works with or without the timer; Stop Refreshing keeps it.
 
+## 13t2. File > Import > Data Connector (T625, 2026-12-02; Origin 2019b Data Connectors, Sheaf's own window, not measured)
+
+Origin 2019b shows a workbook's link to its source as a data connector with a chosen subset of the data. Sheaf's
+imported books already keep their source file and reader settings (13l, T98; PDF pages, T601); this window shows that
+link and its subset and gathers the commands that act on it.
+
+- **The window "Data Connector"** (File > Import, on an imported workbook, below Auto Refresh...; greyed otherwise):
+  Workbook, Source (the file), Importer, **Data subset** in words, Auto Refresh ("Off", "Every N s", "Every N s,
+  paused") and Project file (whether the data is kept out of it, T534). The data subset: a text file's rows and
+  columns ("Rows 2 to 50, 1 read then 1 skipped", "Columns 2 to the end"); an Excel workbook's sheets ("Sheets
+  Results, sheet 3", "Every sheet, hidden ones too", "Every visible sheet") and rows and columns; a PDF's pages
+  ("Pages 2-4", "Every page"); "The whole file" when nothing narrows it; settings that cannot be read say so.
+- **Change Subset...** reopens the reader settings on the same file: the import window of Re-Import... for text and
+  CH Instruments books (T98), the PDF Tables window with the book's pages for a PDF (T601); OK replaces the book's
+  data in one "Re-import" step and keeps the new settings. Greyed for other importers (Excel: use Re-Import...).
+- **Refresh Now** is Re-Import Directly; **Auto Refresh...** opens 13t.
+- **Disconnect** keeps the data and forgets the file: the book's source and Auto Refresh are removed and its data is
+  saved with the project again, one undo step ("Disconnect Data Connector"); Re-Import, Auto Refresh and Data
+  Connector are then greyed for the book.
+- Every command closes the window.
+
 ## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
 
 Origin 2019 calculates individual cells alongside column formulas and Origin 2021 edits their expressions in a

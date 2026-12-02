@@ -371,6 +371,8 @@ pub enum Cmd {
     Reimport(bool),
     /// File > Import > Auto Refresh... (T442).
     AutoRefresh,
+    /// File > Import > Data Connector... (T625).
+    DataConnector,
     /// Window > Duplicate (Batch Plotting) > with New Sheets/Books (false) or New Columns (true) (T99).
     BatchPlot(bool),
     /// Graph > Add Function Graph... (T119).
@@ -1367,6 +1369,7 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
                         keyed("Re-Import Directly", ctrl(Key::Num4), Cmd::Reimport(false)),
                         item("Re-Import...", Cmd::Reimport(true)),
                         item("Auto Refresh...", Cmd::AutoRefresh),
+                        item("Data Co&nnector...", Cmd::DataConnector),
                     ]
                 },
                 vec![sub(
@@ -3782,6 +3785,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             let book = book?;
             c.imported.then_some(()).ok_or(NOT_IMPORTED)?;
             Action::AutoRefresh { book }
+        }
+        Cmd::DataConnector => {
+            let book = book?;
+            c.imported.then_some(()).ok_or(NOT_IMPORTED)?;
+            Action::DataConnector(book)
         }
         Cmd::Print => Action::Print(
             c.graph.or(c.book).or(c.active.filter(|_| c.kind == WindowKind::Layout)).ok_or(NEED_PRINTABLE)?,

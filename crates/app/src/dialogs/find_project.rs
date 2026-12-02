@@ -2,7 +2,8 @@
 //! (`crate::project_find`). Fields as Origin's: Find What, Case Sensitive, Match Whole Word, Allow
 //! Wildcards, the types to include (Folder, Graph, Book, Sheet, Column, with Folder and Sheet Comments and the column's
 //! Units and F(x) behind Select...), Data in Cells (1st Matched in Column) and Text Objects on Graphs.
-//! Each hit shows its number, range, element, attribute and folder. Clicking a hit goes to it.
+//! Each hit shows its number, range, element, attribute and folder. As in Origin 2016 (measured 2026-12-02,
+//! workbook-model 13j), a click selects a hit's row and a double-click goes to it; the window stays open.
 
 use crate::project_find::{FindHit, FindScope, FindSpec, FindTarget, find_in_project};
 use eframe::egui::{self, RichText};
@@ -17,17 +18,20 @@ pub enum FindProjectOutcome {
 pub struct FindProjectDialog {
     pub spec: FindSpec,
     pub hits: Option<Vec<FindHit>>,
+    /// The result row a click selected.
+    pub selected: Option<usize>,
     select: bool,
 }
 
 impl FindProjectDialog {
     /// A window with the settings of the last search (Origin keeps them).
     pub fn new(spec: FindSpec) -> Self {
-        FindProjectDialog { spec, hits: None, select: false }
+        FindProjectDialog { spec, hits: None, selected: None, select: false }
     }
 
     pub fn search(&mut self, project: &Project, active_folder: &[usize]) {
         self.hits = Some(find_in_project(project, &self.spec, active_folder));
+        self.selected = None;
     }
 
     pub fn show(&mut self, ctx: &egui::Context, project: &Project, active_folder: &[usize]) -> FindProjectOutcome {
@@ -121,7 +125,12 @@ impl FindProjectDialog {
                             ui.end_row();
                             for (i, h) in hits.iter().enumerate() {
                                 ui.label((i + 1).to_string());
-                                if ui.selectable_label(false, &h.range).clicked() {
+                                let row = ui.selectable_label(self.selected == Some(i), &h.range);
+                                if row.clicked() {
+                                    self.selected = Some(i);
+                                }
+                                if row.double_clicked() {
+                                    self.selected = Some(i);
                                     outcome = FindProjectOutcome::Go(h.target.clone());
                                 }
                                 ui.label(h.element);

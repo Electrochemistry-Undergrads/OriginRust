@@ -58,46 +58,56 @@ impl Worksheet {
     }
 }
 
-/// Where Navigate Worksheets' Actions move the selected sheets (T180, Origin's Move Before, Move to
-/// Behind and Move to End).
+/// Where Navigate Worksheets' Actions move the selected sheets (T93, as Origin 2016's Move Before,
+/// Move to Begin and Move to End, measured 2026-12-02).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SheetMove {
-    /// One place towards the first sheet.
-    Before,
-    /// One place towards the last sheet.
-    Behind,
+    /// Right before the sheet of this index (Origin's Move Before submenu lists the sheets).
+    Before(usize),
+    /// Before every other sheet, in their present order.
+    Begin,
     /// After every other sheet, in their present order.
     End,
 }
 
 impl Workbook {
     /// The sheet order (old indices) after moving the sheets `picked` as `to` says, for
-    /// [`Workbook::reorder_sheets`]. A sheet does not pass another picked sheet or the ends, so
-    /// moving a block keeps it together; unknown indices are ignored.
+    /// [`Workbook::reorder_sheets`]: the picked sheets go together, in their present order, before the
+    /// target sheet, first or last. A target that is itself picked moves nothing; unknown indices are
+    /// ignored.
     pub fn moved_order(&self, picked: &[usize], to: SheetMove) -> Vec<usize> {
         let n = self.sheets.len();
         let is_picked = |i: usize| picked.contains(&i);
-        let mut order: Vec<usize> = (0..n).collect();
+        let moving: Vec<usize> = (0..n).filter(|&i| is_picked(i)).collect();
+        let mut rest: Vec<usize> = (0..n).filter(|&i| !is_picked(i)).collect();
         match to {
-            SheetMove::Before => {
-                for pos in 1..n {
-                    if is_picked(order[pos]) && !is_picked(order[pos - 1]) {
-                        order.swap(pos, pos - 1);
-                    }
+            SheetMove::Before(target) => match rest.iter().position(|&i| i == target) {
+                Some(at) => {
+                    rest.splice(at..at, moving);
+                    rest
                 }
-            }
-            SheetMove::Behind => {
-                for pos in (0..n.saturating_sub(1)).rev() {
-                    if is_picked(order[pos]) && !is_picked(order[pos + 1]) {
-                        order.swap(pos, pos + 1);
-                    }
-                }
-            }
+                None => (0..n).collect(),
+            },
+            SheetMove::Begin => moving.into_iter().chain(rest).collect(),
             SheetMove::End => {
-                order = (0..n).filter(|&i| !is_picked(i)).chain((0..n).filter(|&i| is_picked(i))).collect();
+                rest.extend(moving);
+                rest
             }
         }
-        order
+    }
+
+    /// Whether moving `picked` as `to` says changes the order; Origin greys the items that do not (Move to
+    /// Begin for sheets already first, Move Before a picked sheet or the one right after them).
+    pub fn move_changes_order(&self, picked: &[usize], to: SheetMove) -> bool {
+        self.moved_order(picked, to).into_iter().ne(0..self.sheets.len())
+    }
+
+    /// The name of a copy of the sheet named `name` (Duplicate, T93): its name without the digits at the
+    /// end, followed by the first free number, as Origin 2016's ("Data" gives "Data1", "Sheet2" next to
+    /// Sheet1 to Sheet3 gives "Sheet4").
+    pub fn copy_name(&self, name: &str) -> String {
+        let base = name.trim_end_matches(|c: char| c.is_ascii_digit());
+        free_sheet_name(&self.sheets, if base.is_empty() { "Sheet" } else { base })
     }
 
     /// Reorders whole worksheets by their old indices, keeping the active worksheet selected.
@@ -123,6 +133,19 @@ impl Workbook {
 }
 
 impl Project {
+    /// Duplicate (T93): a copy of sheet `sheet` with its data and new columns after the last sheet, named
+    /// by [`Workbook::copy_name`]. The active sheet does not change. Returns the copy's index.
+    pub fn duplicate_sheet(&mut self, book: WindowId, sheet: usize) -> Result<usize, ProjectError> {
+        let b = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        let src = b.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?.clone();
+        let name = b.copy_name(&src.name);
+        let mut copy = self.sheet_copy(&src);
+        copy.name = name;
+        let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
+        b.sheets.push(copy);
+        Ok(b.sheets.len() - 1)
+    }
+
     /// A copy of `src` whose columns have new ids; its cell formats, notes and conditional formats
     /// follow them.
     pub fn sheet_copy(&mut self, src: &Worksheet) -> Worksheet {
@@ -347,17 +370,46 @@ mod tests {
     fn moving_sheets_keeps_picked_blocks_together_and_stops_at_the_ends() {
         let mut b = Workbook::new(WindowId(1), "Book1");
         b.sheets = (1..=5).map(|k| crate::Worksheet::new(format!("Sheet{k}"))).collect();
-        assert_eq!(b.moved_order(&[2], SheetMove::Before), [0, 2, 1, 3, 4]);
-        assert_eq!(b.moved_order(&[0, 3], SheetMove::Before), [0, 1, 3, 2, 4]);
-        assert_eq!(b.moved_order(&[1, 2], SheetMove::Before), [1, 2, 0, 3, 4]);
-        assert_eq!(b.moved_order(&[3, 4], SheetMove::Behind), [0, 1, 2, 3, 4]);
-        assert_eq!(b.moved_order(&[1, 3], SheetMove::Behind), [0, 2, 1, 4, 3]);
+        assert_eq!(b.moved_order(&[2], SheetMove::Before(0)), [2, 0, 1, 3, 4]);
+        assert_eq!(b.moved_order(&[1, 3], SheetMove::Before(0)), [1, 3, 0, 2, 4]);
+        assert_eq!(b.moved_order(&[0, 3], SheetMove::Before(2)), [1, 0, 3, 2, 4]);
+        assert_eq!(b.moved_order(&[1], SheetMove::Before(1)), [0, 1, 2, 3, 4], "before itself");
+        assert_eq!(b.moved_order(&[1, 3], SheetMove::Begin), [1, 3, 0, 2, 4]);
         assert_eq!(b.moved_order(&[0, 2], SheetMove::End), [1, 3, 4, 0, 2]);
         assert_eq!(b.moved_order(&[9], SheetMove::End), [0, 1, 2, 3, 4]);
+        // Origin 2016's greying (measured 2026-12-02): with Sheet2 of three picked, Move Before lists
+        // Sheet1 (enabled), Sheet2 and Sheet3 (greyed); the first sheets cannot move to the begin.
+        let mut three = b.clone();
+        three.sheets.truncate(3);
+        let before = |t| three.move_changes_order(&[1], SheetMove::Before(t));
+        assert_eq!([before(0), before(1), before(2)], [true, false, false]);
+        assert!(!three.move_changes_order(&[0, 1], SheetMove::Begin));
+        assert!(three.move_changes_order(&[0, 1], SheetMove::End));
+        assert!(!three.move_changes_order(&[0, 1, 2], SheetMove::End));
         b.active_sheet = 2;
         assert!(b.reorder_sheets(&b.moved_order(&[2], SheetMove::End)));
         assert_eq!(b.sheets[4].name, "Sheet3");
         assert_eq!(b.active_sheet, 4, "the active sheet stays active");
+    }
+
+    #[test]
+    fn a_copy_takes_the_name_without_its_number_and_the_first_free_one() {
+        // Origin 2016 (measured 2026-12-02): with Sheet1, Sheet2, Data, a copy of Data is Data1 and one of
+        // Sheet2 is Sheet3, added after the last sheet; the active sheet stays.
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let b = p.workbook_mut(book).unwrap();
+        b.sheets = ["Sheet1", "Sheet2", "Data"].iter().map(|n| crate::Worksheet::new(*n)).collect();
+        assert_eq!(b.copy_name("Data"), "Data1");
+        assert_eq!(b.copy_name("Sheet2"), "Sheet3");
+        assert_eq!(b.copy_name("42"), "Sheet3");
+        assert_eq!(p.duplicate_sheet(book, 2).unwrap(), 3);
+        assert_eq!(p.duplicate_sheet(book, 1).unwrap(), 4);
+        let b = p.workbook(book).unwrap();
+        let names: Vec<&str> = b.sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Sheet1", "Sheet2", "Data", "Data1", "Sheet3"]);
+        assert_eq!(b.active_sheet, 0);
+        assert!(p.duplicate_sheet(book, 9).is_err());
     }
 
     #[test]

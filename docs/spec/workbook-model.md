@@ -1079,34 +1079,55 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
   Name, Long Name, Columns, Rows and Comments. The Comments cell previews the first line and shows the
   full saved text on hover. Clicking an index or name picks a sheet, OK or a double click goes to it,
   and Close or Escape closes. Name and Comments is the editing route.
-- **Actions (T180, not measured; Origin's help lists the items).** The Actions menu above the list and a
-  row's right-click menu hold the same items and act on the selected sheets. A click picks one sheet,
+- **Actions (T180; measured in Origin 2016 on 2026-12-02 as T93, re-workspace/scratch/t93-actions, local
+  only).** The Actions menu above the list and a row's right-click menu hold the same items, in Origin
+  2016's order: Activate | Duplicate, Duplicate Without Data | Clear All Data, Delete | Move Before >, Move
+  to Begin, Move to End, Set Current Order as Sheet Order | Move to New Book, Duplicate to New Book. They act
+  on the selected sheets, at once (the window stays open and shows the result). A click picks one sheet,
   Ctrl+click adds or removes one (the last stays) and Shift+click selects the run from the last click in
-  the shown order; a right-click on an unselected row picks it first. Each item is one undo step:
-  - Activate (one sheet) goes to it, as OK does.
-  - Duplicate puts a copy with data right after each sheet ("Duplicate sheets"; the copy is named
-    `<name>_<n>` and becomes active). Duplicate without Data adds T90's copies after the last sheet.
-  - Clear all Data empties the sheets' columns, keeping columns, labels and formulas ("Clear worksheet
-    data").
-  - Delete removes the sheets and their columns from plots ("Delete sheets"); it is greyed when every
-    sheet is selected, since a workbook keeps one. The active sheet stays active when it is kept.
-  - Move Before and Move to Behind move each selected sheet one place towards the first or the last
-    sheet; a selected block moves together and stops at the ends. Move to End puts the selected sheets
-    last in their order ("Move worksheets"); the moved sheets stay selected.
-  - Set Current Order as Sheet Order is Apply Reorder.
-  - Move to > New Book (T184) moves the sheets, in their order, to one new workbook with the old
-    one's long name ("Move sheets to new book"); their columns keep their identities, so graphs of them
-    still plot them. It is greyed when every sheet is selected. Duplicate to New Book copies the
-    sheets with their data and new columns into one new workbook ("Duplicate sheets to new book").
-  - Exclude from Plotting dialogs (T184) marks the sheets (`Worksheet::exclude_from_plotting`), ticked
-    when all are marked; again clears it. Plot Setup and Layer Contents then do not list the sheets'
-    columns; plots already made stay. The `.opj` written here does not hold the mark (its save warns).
-  - Move to also lists the project's other workbooks (T191, Origin's Move to Selected Book): the
-    sheets go after that workbook's last sheet, the first of them active; a name the workbook already
-    has gets the next free number (`Sheet1` becomes `Sheet11`). Columns keep their identities, so
-    graphs follow; greyed when every sheet is selected ("Move sheets to book").
+  the shown order. A right-click does not change the selection: the menu acts on the sheets already
+  selected (Origin 2016 kept Sheet1 selected after a right-click on Sheet2). Each item is one undo step:
+  - Activate is greyed unless one sheet is selected; it goes to the sheet, as OK does.
+  - Duplicate adds a copy of each sheet, with its data and new columns, after the last sheet ("Duplicate
+    sheets"). A copy takes its sheet's name without the digits at the end and the first free number:
+    with Sheet1, Sheet2 and Data, Data's copy is Data1, Sheet2's Sheet3, and Sheet1 plus Sheet2 give
+    Sheet3 and Sheet4 in that order (`Workbook::copy_name`). The active sheet and the selection stay.
+    Duplicate Without Data adds T90's copies after the last sheet the same way (Sheet2 gave Sheet5 next
+    to Sheet1 to Sheet4); the active sheet stays.
+  - Clear All Data empties the sheets' columns at once, without a question, keeping columns, labels and
+    formulas ("Clear worksheet data").
+  - Delete asks "Do you want to delete the selected worksheets?" (Yes, No; Escape is No), then removes
+    the sheets and their columns from plots ("Delete sheets"). The active sheet stays active when it is
+    kept. Origin 2016 then asks a second time ("Are you sure you want to delete the sheet?", OK and
+    Cancel); Sheaf asks once. Delete stays enabled with every sheet selected: Origin then deletes the
+    workbook, its window closes, and Sheaf does the same (one undo step, "Delete window").
+  - Move Before lists the sheets as "1 Sheet1", "2 Sheet2", ...; choosing one puts the selected sheets,
+    together and in their order, right before it. A selected sheet and the sheet right after the
+    selection are greyed, since moving before them changes nothing (with Sheet2 of three selected, only
+    "1 Sheet1" is enabled). Move to Begin and Move to End put the selected sheets first or last, in their
+    order, and are greyed when the sheets already are there (Move to Begin for Sheet1; both with every
+    sheet selected). The moved sheets stay selected ("Move worksheets"); Creation Index does not change in
+    Origin. Origin 2016 has no Move to Behind.
+  - Set Current Order as Sheet Order is Apply Reorder; it is always enabled, as Origin's, and does
+    nothing when the shown order is the sheet order.
+  - Move to New Book (T184) moves the sheets, in their order, to one new workbook with the old one's long
+    name ("Move sheets to new book"); their columns keep their identities, so graphs of them still plot
+    them. Sheaf greys it when every sheet is selected (Origin 2016 leaves it enabled). Duplicate to New
+    Book copies the sheets with their data and new columns into one new workbook ("Duplicate sheets to
+    new book").
+  - Sheaf's, after later Origins' help (not in Origin 2016's menu): Move to Book lists the project's
+    other workbooks (T191, Origin's Move to Selected Book): the sheets go after that workbook's last
+    sheet, the first of them active; a name the workbook already has gets the next free number (`Sheet1`
+    becomes `Sheet11`). Columns keep their identities, so graphs follow; greyed when every sheet is
+    selected ("Move sheets to book"). Exclude from Plotting dialogs (T184) marks the sheets
+    (`Worksheet::exclude_from_plotting`), ticked when all are marked; again clears it. Plot Setup and
+    Layer Contents then do not list the sheets' columns; plots already made stay. The `.opj` written here
+    does not hold the mark (its save warns).
   - Not done: Origin's Excel-export exclusion.
     [Origin Navigate Worksheets](https://docs.originlab.com/origin-help/nav-wks-dialog/)
+- The sheet tab's Duplicate (T93, measured in Origin 2016 on 2026-12-02) also adds the copy after the
+  last sheet with the name of `Workbook::copy_name` (Sheet1 of Sheet1, Sheet2, Data gave Sheet3), and the
+  copy becomes the active sheet ("Duplicate sheet").
 - Clicking a Navigate Worksheets header in Sheaf previews its ascending order. Click it again for
   descending order. Index refers to the workbook order before applying. Apply Reorder commits the
   displayed permutation in one undo step and keeps the active worksheet. Equal values keep their

@@ -585,6 +585,8 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | T592 | Import PDF Tables: several tables per page (split at wide line gaps, a sheet each, titles kept with their table) | XS | done 2026-11-30 (import-pdf.md; no brief file) |
 | T601 | Import PDF Tables: choose pages (PDF Tables window, kept for Re-Import, `sheaf import --pages`) | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T602 | Flash Fill as you type: a Flash Fill Suggestion after two typed text examples, filled in one undo step | XS | done 2026-12-01 (workbook-model Flash Fill; no brief file) |
+| T622 | Import PDF Tables: cells spanning several columns (titles, grouped headers) no longer merge the columns | XS | done 2026-12-01 (import-pdf.md; no brief file) |
+| T623 | Import PDF Tables: tables side by side split at a vertical gutter when their rows do not line up | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T594 | Flash Fill arithmetic on dates: days between two date columns, a date plus a fixed number of days (stored day values) | XS | done 2026-11-30 (workbook-model Flash Fill; no brief file) |
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); left: Mini Toolbar, dragged label, Origin fit method/R-squared unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |

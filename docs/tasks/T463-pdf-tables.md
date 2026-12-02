@@ -10,7 +10,7 @@ operators, with ToUnicode maps or simple encodings. Dropped and re-imported PDFs
 
 ## Left
 
-- OCR of scanned pages, rotated text, spanning cells, tables side by side (several tables one above another: T592), choosing a region (pages: T601), more
+- OCR of scanned pages, rotated text, spanning cells kept merged (columns kept: T622), tables side by side whose rows line up (several tables one above another: T592; side by side: T623), choosing a region (pages: T601), more
   stream filters, Type 3 fonts, composite fonts without ToUnicode maps.
 
 ## Tests

@@ -348,6 +348,13 @@ Sheaf adds the chosen columns behind the last chosen column (`Tool::RowStatistic
 Deviation", "SE of Mean", "Minimum", "Maximum", "Number of Points", "Sum"). Origin's own dialog has more options
 (for example row ranges as input) that were not measured.
 
+**Row quartiles** (T627, measured 2026-12-02 with `rowquantiles`, `re-workspace/scratch/t627/r1`, `r2`, local):
+`rowquantiles irng:=... min:= q1:= median:= q3:= max:=` (no method option) gives, for rows of 6, 6, 5, 5, 2 and 1
+numbers with missing cells skipped, exactly the quartile rule of Statistics on Columns (`quantile_origin`) applied
+to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. Its new columns come in the order
+Min, Q1, Median, Q3, Max with empty long names. Sheaf's Statistics on Rows has Q1, Median and Q3 boxes (off by
+default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
+
 Sheaf: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu

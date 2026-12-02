@@ -3170,7 +3170,8 @@ pub enum AnalyzeTool {
     Rowstats {
         #[command(flatten)]
         target: TargetArgs,
-        /// Add these quantities (comma separated): sem, min, max, n, sum.
+        /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
+        /// Origin's rowquantiles).
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Leave out the mean and the standard deviation.

@@ -3725,6 +3725,9 @@ impl AnalysisDialog {
                     ui.checkbox(&mut r.sd, "Standard deviation");
                     ui.checkbox(&mut r.sem, "SE of mean");
                     ui.checkbox(&mut r.min, "Minimum");
+                    ui.checkbox(&mut r.q1, "Q1");
+                    ui.checkbox(&mut r.median, "Median");
+                    ui.checkbox(&mut r.q3, "Q3");
                     ui.checkbox(&mut r.max, "Maximum");
                     ui.checkbox(&mut r.n, "Number of points");
                     ui.checkbox(&mut r.sum, "Sum");

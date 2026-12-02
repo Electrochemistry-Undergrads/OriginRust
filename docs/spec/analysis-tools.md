@@ -388,7 +388,10 @@ box (numbers from 0 to 100 separated by spaces, commas or semicolons), `sheaf an
 the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
 quartile rule above applied to p = value / 100 (`sheaf_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
 Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
-names, were not compared. A value outside 0 to 100 is refused.
+names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offers custom percentiles only in that
+window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
+`quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
+value), so the rule for other p stays Sheaf's until the window is measured by hand.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 

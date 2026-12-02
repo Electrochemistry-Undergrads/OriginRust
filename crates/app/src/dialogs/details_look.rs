@@ -110,6 +110,43 @@ pub fn label_extras(ui: &mut egui::Ui, labels: &mut DataLabels) {
     });
 }
 
+/// Straight data-label connectors, with the threshold measured in layer-frame percentages.
+pub fn label_leaders(ui: &mut egui::Ui, labels: &mut DataLabels) {
+    let automatic_color = labels.font.color;
+    let leader = &mut labels.leader;
+    group_box(ui, "Leader Line", |ui| {
+        ui.checkbox(&mut leader.enabled, "Show Leader Line if Offset Exceeds (%)");
+        ui.add_enabled_ui(leader.enabled, |ui| {
+            grid(ui, "data_label_leader", |ui| {
+                let label = ui.label("Leader threshold (%)");
+                ui.add(DragValue::new(&mut leader.threshold_percent).range(0.0..=1000.0).speed(0.1))
+                    .labelled_by(label.id);
+                ui.end_row();
+                ui.label("Connect");
+                ui.label("Straight");
+                ui.end_row();
+                ui.label("Leader style");
+                dash_ui(ui, "data_label_leader_dash", &mut leader.dash);
+                ui.end_row();
+                let label = ui.label("Leader width (pt)");
+                ui.add(DragValue::new(&mut leader.width_pt).range(0.1..=20.0).speed(0.05)).labelled_by(label.id);
+                ui.end_row();
+                ui.label("Leader color");
+                ui.horizontal(|ui| {
+                    let mut automatic = leader.color.is_none();
+                    if ui.checkbox(&mut automatic, "Automatic leader color").changed() {
+                        leader.color = (!automatic).then_some(automatic_color);
+                    }
+                    if let Some(color) = &mut leader.color {
+                        color_button(ui, color);
+                    }
+                });
+                ui.end_row();
+            });
+        });
+    });
+}
+
 /// The name of a label form in the form list; `columns` names the columns that can be chosen.
 pub fn form_name(form: LabelForm, columns: &[(ColumnId, String)]) -> String {
     match form {

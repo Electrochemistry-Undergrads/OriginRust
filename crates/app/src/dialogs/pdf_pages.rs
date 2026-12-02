@@ -13,6 +13,9 @@ pub enum PdfPagesOutcome {
 pub struct PdfPagesDialog {
     pub files: Vec<PathBuf>,
     pub pages: String,
+    /// The workbook whose data the chosen pages replace (Data Connector > Change Subset..., T625); `None` imports
+    /// new workbooks.
+    pub reimport_into: Option<sheaf_core::WindowId>,
 }
 
 impl PdfPagesDialog {

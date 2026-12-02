@@ -795,3 +795,58 @@ fn column_statistics_of_data_sets_describe_each_pooled_set_in_one_undo_step() {
     h.state_mut().doc.undo();
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets, "one undo step");
 }
+
+#[test]
+fn the_data_connector_shows_the_subset_and_disconnect_keeps_the_data() {
+    // T625: a two-page PDF imported with page 2; the connector names it, Change Subset... reads page 1 instead,
+    // and Disconnect forgets the file in one undo step.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-connector-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("two.pdf");
+    let page = |k: u32| format!("BT /F1 10 Tf 72 700 Td (page) Tj ET BT /F1 10 Tf 200 700 Td ({k}) Tj ET\n");
+    let (c1, c2) = (page(1), page(2));
+    let pdf = format!(
+        "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+         2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n\
+         3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >> endobj\n\
+         4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >> endobj\n\
+         5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n\
+         6 0 obj << /Length {} >> stream\n{c1}endstream endobj\n\
+         7 0 obj << /Length {} >> stream\n{c2}endstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        c1.len(),
+        c2.len()
+    );
+    std::fs::write(&path, pdf).unwrap();
+    h.state_mut().start_import(Some(vec![path]), ImportPick::Pdf);
+    settle(&mut h);
+    h.state_mut().pdf_pages.as_mut().expect("the pages window").pages = "2".into();
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    let book = project(&h).workbooks().last().unwrap().id;
+    let books = project(&h).workbooks().count();
+    h.state_mut().apply(Action::DataConnector(book), &ctx);
+    settle(&mut h);
+    h.get_by_label("Pages 2");
+    h.get_by_label("Change Subset...").click();
+    settle(&mut h);
+    let d = h.state_mut().pdf_pages.as_mut().expect("the pages window again");
+    assert_eq!((d.pages.as_str(), d.reimport_into), ("2", Some(book)));
+    d.pages = "1".into();
+    settle(&mut h);
+    h.get_by_label("OK").click();
+    settle(&mut h);
+    let b = project(&h).workbook(book).unwrap();
+    assert_eq!(project(&h).numeric(b.sheets[0].columns[1].id).unwrap(), [1.0], "the same book now holds page 1");
+    assert_eq!(project(&h).workbooks().count(), books, "no new workbook");
+    h.state_mut().apply(Action::DataConnector(book), &ctx);
+    settle(&mut h);
+    h.get_by_label("Disconnect").click();
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Disconnect Data Connector"));
+    let b = project(&h).workbook(book).unwrap();
+    assert!(b.source.is_none() && !b.sheets[0].columns.is_empty(), "the data stays, the link goes");
+    let _ = std::fs::remove_dir_all(&dir);
+}

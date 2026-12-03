@@ -83,9 +83,12 @@ Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/
 **Masked cells (T264, measured in Origin 2016 on 2026-11-20).** A formula reads a masked cell as a
 missing value: with A = 1, 4, ..., 36 (row 3 masked) and B = 10, ..., 60 (row 5 masked later),
 `col(A)+col(B)` is missing in row 3 (and in row 5 once B's row 5 is masked) and `col(A)*col(B)` too.
-Sheaf does the same for every read of a cell, row by row and in whole-column functions such as
-`mean(col(A))` (the latter not measured). Test: `a_formula_reads_a_masked_cell_as_missing_as_origin`
-(`crates/core/src/formula.rs`).
+Sheaf does the same for every read of a cell, row by row and in whole-column functions. Those were
+measured in Origin 2016 on 2026-12-02 (T628, `re-workspace/scratch/t628/m2`, local only) with A = 1, 4, 9,
+16, 25, 36 and row 3 masked: `mean(col(A))` 16.4 and `total(col(A))` 82 leave the masked 9 out, `max` 36 and
+`min` 1, `count(col(A))` is still 6 (it counts the column's rows), and `sum(col(A))`, the running sum, is 1,
+5, --, 21, 46, 82; Sheaf gives the same. Tests: `a_formula_reads_a_masked_cell_as_missing_as_origin` and
+`whole_column_functions_on_a_masked_cell_as_origin` (`crates/core/src/formula.rs`).
 
 **Date and time parts without a date (T262, measured in Origin 2016 on 2026-11-20, probes
 `re-workspace/scratch/t262/range*.lines.txt` on a worksheet column).** Dates run from 1757583

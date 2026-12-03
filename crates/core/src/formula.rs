@@ -1033,6 +1033,33 @@ mod tests {
     }
 
     #[test]
+    fn whole_column_functions_on_a_masked_cell_as_origin() {
+        // T628, measured in Origin 2016 on 2026-12-02 (re-workspace/scratch/t628/m2): A = 1, 4, 9, 16, 25, 36
+        // with row 3 masked. mean 16.4 and total 82 leave the masked 9 out, count is still 6, max 36, min 1;
+        // sum(col(A)), the running sum, is 1, 5, --, 21, 46, 82.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let col = |p: &mut Project, v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let a = col(&mut p, (1..=6).map(|i| f64::from(i * i)).collect());
+        p.column_mut(a).unwrap().mask.insert(2);
+        let scalar = |p: &mut Project, f: &str| -> f64 {
+            let c = col(p, vec![]);
+            p.set_column_values_scripted(c, &format!("double v = {f};"), "v + col(A) * 0", None, RecalcMode::None)
+                .unwrap();
+            p.numeric(c).unwrap()[0]
+        };
+        assert!((scalar(&mut p, "mean(col(A))") - 16.4).abs() < 1e-12);
+        assert_eq!(scalar(&mut p, "total(col(A))"), 82.0);
+        assert_eq!(scalar(&mut p, "count(col(A))"), 6.0, "the masked cell is counted");
+        assert_eq!(scalar(&mut p, "max(col(A))"), 36.0);
+        assert_eq!(scalar(&mut p, "min(col(A))"), 1.0);
+        let g = col(&mut p, vec![]);
+        p.set_column_values(g, "sum(col(A))", None).unwrap();
+        let shown: Vec<Option<f64>> = p.numeric(g).unwrap().iter().map(|v| (!v.is_nan()).then_some(*v)).collect();
+        assert_eq!(shown, [Some(1.0), Some(5.0), None, Some(21.0), Some(46.0), Some(82.0)]);
+    }
+
+    #[test]
     fn before_formula_scripts_run_with_the_formula_and_follow_its_inputs() {
         // T307: m is the mean of B; C = A - m recalculates when B changes (Auto) and keeps the script.
         let mut p = Project::new();

@@ -12,7 +12,7 @@ the text as typed. Row moves, renames and Fill Right in this book never touch su
 
 ## Left
 
-- Following the other book's inserted/deleted rows and renames; filling into a chosen range; cell formulas in `.opj`.
+- Following the other book's inserted/deleted rows and renames; cell formulas in `.opj` (filling into a chosen range: T633).
 
 ## Tests
 

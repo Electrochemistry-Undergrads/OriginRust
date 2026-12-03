@@ -487,6 +487,21 @@ fn a_cell_formula_is_typed_shown_in_the_formula_bar_and_follows_its_input() {
     h.get_by_label("Fill Right").click();
     settle(&mut h);
     assert_eq!(h.state().doc.undo_label(), Some("Fill Down"), "an edit with nothing to fill changes nothing");
+    // Fill Block (T633): B2 typed over (its formula dropped), then B1:B2 selected (B1 has the formula) fills B2 again
+    // from B1, in one undo step.
+    h.state_mut().apply(Action::SetCell { column: b, row: 1, text: "0".into() }, &ctx);
+    assert!(project(&h).cell_formula(b, 1).is_none());
+    {
+        let sheet = project(&h).workbook(book).unwrap().sheets[0].clone();
+        h.state_mut().books.get_mut(&book).unwrap().select_cells(&sheet, (1, 0), (1, 1));
+    }
+    settle(&mut h);
+    h.get_by_label("Fill Block").click();
+    settle(&mut h);
+    assert_eq!(project(&h).cell_formula(b, 1), Some("A2*10"));
+    assert_eq!(h.state().doc.undo_label(), Some("Fill Block"));
+    h.state_mut().books.get_mut(&book).unwrap().sel = crate::grid::Sel::Cells { anchor: (1, 0), end: (1, 0) };
+    settle(&mut h);
     // A bad formula is refused and the cell keeps its formula.
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "=A1 +* 2".into() }, &ctx);
     assert_eq!(project(&h).cell_formula(b, 0), Some("A1*10"));

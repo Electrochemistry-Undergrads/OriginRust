@@ -29,8 +29,10 @@ X-Functions used are `mdim`, `msetvalue`, `mtranspose`, `mflip`, `mrotate90`, `m
   1, 2, 3; a reversed range 5 to -5 gives 5, 0, -5.)
 - A new matrix sheet is 32 x 32, all missing, with X and Y both 1 to 10 whatever the number of columns and rows
   (measured: the 32 X values run 1, 1.29, ... 10). Changing the size (`mdim`) keeps the ranges, so the spacing
-  changes; cells that exist before and after keep their values, new ones are missing (not measured; Origin's
-  `mdim` on data was not run). The ranges can be set with the size.
+  changes; cells that exist before and after keep their values by row and column, new ones are missing
+  (measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/mdim/p1`, local only: a 3 x 4 matrix of
+  `i*10+j` resized to 2 x 6 kept 23 and 24 in row 2, columns 5 and 6 missing; then 4 x 3 read 11, 12, 13 and
+  21 in its first rows, so the data is not reshaped). The ranges can be set with the size.
 - `data_id` is an identifier shared with window and column ids, never reused; it names the sheet's member in
   the project file.
 - Operations are `MatrixOp` values applied with `Project::apply_matrix_op`, so a `Document::edit` makes each one

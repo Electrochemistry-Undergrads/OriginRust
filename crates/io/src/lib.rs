@@ -158,6 +158,8 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
         let mut project = project_file::load(path)?;
         let mut warnings = Vec::new();
         read_skipped_books(&mut project, &mut warnings);
+        // T639: a mirror of a book read again just now takes its values too.
+        project.refill_mirrors();
         Ok(OpenedProject { project, foreign: false, save_path, companion_used: false, warnings })
     }
 }

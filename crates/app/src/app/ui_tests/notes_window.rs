@@ -952,4 +952,17 @@ fn the_graph_maker_makes_a_graph_from_its_slots() {
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers[0].plots.len(), 3, "one plot per category");
     assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), 2, "the split rows' sheet");
+    // T642: panels by column D instead: three panels, one plot each.
+    h.state_mut().apply(Action::Focus(book), &ctx);
+    settle(&mut h);
+    menu_path(&mut h, &["Plot", "Graph Maker (by Columns)..."]);
+    let d = h.state_mut().graph_maker.as_mut().unwrap();
+    d.set_slots(Some(ids[0]), vec![ids[1]], None, 0);
+    d.set_panel(Some(ids[3]));
+    settle(&mut h);
+    h.get_by_label("Create Graph").click();
+    settle(&mut h);
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers.len(), 3, "one panel per category");
+    assert!(g.layers.iter().all(|l| l.plots.len() == 1));
 }

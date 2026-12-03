@@ -8511,6 +8511,11 @@ columns (as Plot does), every plot taking the X, colour and size columns; one un
 is shown. No Y, or a Color or Size column without numbers, is refused. The menu item ends the Plot menu (its label
 says "by Columns" because the Plot menu's other items already use every letter of "Graph Maker").
 
-Not done: a Group slot (one plot per category of a column), Panel slots, a live preview and dragging columns into the
-slots.
+**Group (T641):** a Group box picks a column (text or numbers) whose categories split the rows: its cells as text, in
+order of first appearance, rows with an empty group cell left out. The split rows go to a new sheet of the book
+(`GraphMaker1`, ...): for each category and Y column an X column (the chosen X, else the Y's own X, else none), the Y
+column with the long name `Y: category`, and that category's Color and Size values (designation Disregard). The graph
+has one plot per Y and category; the source columns are not changed.
+
+Not done: Panel slots, a live preview and dragging columns into the slots.
 

@@ -13,7 +13,7 @@ plot taking the chosen X, colour-map column and size column (`Project::graph_mak
 
 ## Left
 
-- A Group slot (one plot per category), Panel slots, a live preview, dragging columns into slots, more plot types.
+- Panel slots, a live preview, dragging columns into slots, more plot types (the Group slot: T641).
 
 ## Tests
 

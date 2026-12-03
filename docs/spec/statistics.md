@@ -1472,7 +1472,10 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   lower limits 0.00793499241983704, 0.00603738122870874, 0.00354178496000994. The heading of the p column is
   `Prob > F` for every tail (the one-sample report switches to `Prob<Chi-Square` for the lower tail).
 - Significance level: every value below 1 was accepted by `vartest1` for the two-sided test (0.6 gave the 40 %
-  interval 1.5218 to 2.7311); a one-sided test with alpha 0.5 or more was not measured (Sheaf: NaN limits).
+  interval 1.5218 to 2.7311). One-sided tests keep the formula of the `1 - 2 alpha` interval for alpha 0.5 and more
+  (measured 2026-12-02, `re-workspace/scratch/vartest/p7`, local only): A against variance 2 gave 2.0104 and 2.0104 at
+  alpha 0.5, 2.3224 and 1.7517 at 0.6 and 4.5031 and 1.0616 at 0.9 (the lower limit then above the upper one), for the
+  upper and the lower tail alike; `vartest2` the same (A over B, 0.9: 1.2349 and 0.1809). Sheaf gives the same.
 - Edge cases (`vartest1`/`vartest2`): variance 0 or negative fails (the call returns false, outputs untouched);
   n = 2 works (C, var 2: chi2 2.25, df 1, p 0.26722880508204305, limits 0.8957, 4582.16); a flat sample gives
   chi2 0, df 0, p 0, limits unset; as the second sample of the F test the statistic and p stay unset and the

@@ -158,8 +158,51 @@ Windows the Visual Studio C++ Build Tools) after asking.
 - **macOS:** download and unzip it, then in Terminal run
   `bash ~/Downloads/OriginRust-main/installer/install.sh` (use the folder you unzipped).
 
-The first install takes 10 to 40 minutes and about 5 GB of disk. Updating, uninstalling, signing in to
-GitHub and how it works are in [installer/README.md](installer/README.md).
+The first install takes 10 to 40 minutes and about 5 GB of disk. Uninstalling, signing in to GitHub,
+update settings and how it works are in [installer/README.md](installer/README.md).
+
+### Update from the terminal
+
+Sheaf checks for updates when it starts. To update right away, run the command for your system, wait for
+it to finish, then quit Sheaf and open it again.
+
+**macOS** (Terminal):
+
+```bash
+bash "$HOME/Library/Application Support/Sheaf/Installation/install.sh" --update
+```
+
+**Windows** (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\Sheaf\install.ps1" -Update
+```
+
+**Linux:**
+
+```bash
+bash ~/.local/share/sheaf/installation/install.sh --update
+```
+
+- **See what is installed:** use `--status` instead of `--update` (Windows: `-Status` instead of
+  `-Update`). It shows the installed commit, the last check and the end of the update log.
+- **Rebuild even when Sheaf says it is up to date:** add `--force` after `--update` (Windows: `-Force`
+  after `-Update`).
+- **Git asks you to sign in:** use the GitHub account that can open this repository. On macOS, the
+  password Git asks for is a personal access token, not your GitHub password
+  ([how to sign in](installer/README.md#macos-11-or-later)).
+- **The file is not found:** Sheaf was not installed with the installer in the default folder. Run the
+  install step above once, or, if you build from your own clone, update it as below.
+
+If you run Sheaf from your own clone instead, open a terminal in the `OriginRust` folder and run:
+
+```sh
+git pull
+cargo run --release -p sheaf-app
+```
+
+On macOS, if you made `Sheaf.app` with [`tools/make-macos-app.sh`](#add-sheaf-to-applications-macos), run
+`tools/make-macos-app.sh --install` after `git pull` instead of `cargo run`.
 
 ## Get started
 

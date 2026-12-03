@@ -1061,8 +1061,11 @@ source forgotten; one undo step ("Stop mirroring"). Deleting a mirror's source c
 mirror of it (T638, in the deletion's undo step): the mirrors keep their values as plain data rather than a formula
 that cannot run; undo brings the source and the relationship back.
 
-Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
-in the file. Mirrors made by Copy Columns to do not take new source columns (only Mirror Sheet's sheets do).
+A single stored copy in the file (T639): a live mirror whose source is in the same file is written with no data
+(as a book that keeps its data out of the file, T534) and filled from its source when the file is read, also through
+a mirror of a mirror; a mirror that stopped mirroring, or whose source is not in the file (a window file saved
+alone), keeps its own values. In memory each mirror still holds a copy. Mirrors made by Copy Columns to do not take
+new source columns (only Mirror Sheet's sheets do).
 
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 

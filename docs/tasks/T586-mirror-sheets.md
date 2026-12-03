@@ -14,4 +14,4 @@ Stop Mirroring; the formula-row lock of a mirror says it is one.
 
 ## Left
 
-- A single stored copy. (New source columns in a mirror sheet, renames and Go To buttons: done in T615.)
+- A single stored copy in memory (the file stores it once: T639). (New source columns in a mirror sheet, renames and Go To buttons: done in T615.)

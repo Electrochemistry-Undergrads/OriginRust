@@ -13,5 +13,5 @@ remembers its source and `Project::mirror_source` / `mirrors_of` give the relati
 
 ## Left
 
-- A single stored copy (the values are stored in each mirror); whole-sheet mirrors; a window or tooltip that
+- A single stored copy in memory (the file stores it once: T639); whole-sheet mirrors; a window or tooltip that
   shows a column's mirrors and its source.

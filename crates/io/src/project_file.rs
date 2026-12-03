@@ -209,12 +209,15 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
         if let Window::Workbook(book) = w {
             // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
             let skip = book.skip_saving_data && book.source.is_some();
-            jobs.extend(
-                book.sheets
-                    .iter()
-                    .flat_map(|s| &s.columns)
-                    .map(|c| if skip { DataMember::Skipped(c) } else { DataMember::Column(c) }),
-            );
+            // A live mirror whose source is in this file (T639) is written empty too: its values are stored once,
+            // in the source, and reading the file fills the mirror again.
+            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(|c| {
+                if skip || project.mirror_source(c.id).is_some() {
+                    DataMember::Skipped(c)
+                } else {
+                    DataMember::Column(c)
+                }
+            }));
         }
     }
     let total: usize = jobs.iter().map(DataMember::size).sum();
@@ -500,6 +503,8 @@ fn load_any(path: &Path, want: Want) -> Result<(Project, Option<String>), IoErro
         }
     }
     project.repair_ids();
+    // T639: mirrors are stored empty; their sources' values fill them.
+    project.refill_mirrors();
     Ok((project, if want == Want::Template { manifest.template } else { manifest.window }))
 }
 
@@ -1102,6 +1107,32 @@ mod tests {
         let path = dir.file("dup.sheaf");
         assert!(matches!(save(&p, &path).unwrap_err(), IoError::DuplicateColumnId { id: 7, .. }));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_mirror_is_stored_once_and_filled_again_on_open() {
+        // T639: the mirror's data member is empty in the file; reading it copies the source's values.
+        let dir = TempDir::new("mirror-once");
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let src = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.5, 2.5, 3.5])).unwrap();
+        let (_, ids) = p
+            .mirror_columns_to(&[src], sheaf_core::copy_columns::CopyDestination::NewBook, Default::default())
+            .unwrap();
+        let mirror = ids[0];
+        let file = dir.file("m.sheaf");
+        save(&p, &file).unwrap();
+        let mut zip = ZipArchive::new(File::open(&file).unwrap()).unwrap();
+        assert_eq!(zip.by_name(&numeric_member(mirror.0)).unwrap().size(), 0, "the mirror's values are not stored");
+        assert_eq!(zip.by_name(&numeric_member(src.0)).unwrap().size(), 24);
+        let back = load(&file).unwrap();
+        assert_eq!(back.numeric(mirror).unwrap(), [1.5, 2.5, 3.5]);
+        assert_eq!(back.mirror_source(mirror), Some(src));
+        // A mirror that stopped mirroring keeps its own values in the file.
+        p.stop_mirroring(mirror);
+        save(&p, &file).unwrap();
+        let mut zip = ZipArchive::new(File::open(&file).unwrap()).unwrap();
+        assert_eq!(zip.by_name(&numeric_member(mirror.0)).unwrap().size(), 24);
     }
 
     #[test]

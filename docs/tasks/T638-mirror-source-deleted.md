@@ -12,7 +12,7 @@ plain data instead of a formula that cannot run. Undo of the deletion brings the
 
 ## Left
 
-- A single stored copy of a mirror's values.
+- A single stored copy of a mirror's values in memory (in the file: T639).
 
 ## Tests
 

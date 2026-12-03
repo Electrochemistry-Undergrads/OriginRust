@@ -311,6 +311,35 @@ impl Project {
         true
     }
 
+    /// Fills every live mirror with its source's values (T639): a project file stores a mirror's values once,
+    /// in its source, and reading it calls this. Mirrors of mirrors settle over a few passes. Returns whether any
+    /// column changed.
+    pub fn refill_mirrors(&mut self) -> bool {
+        let mut changed = false;
+        for _ in 0..8 {
+            let jobs: Vec<(ColumnId, ColumnId)> = self
+                .workbooks()
+                .flat_map(|b| b.sheets.iter().flat_map(|s| &s.columns))
+                .filter_map(|c| Some((c.id, self.mirror_source(c.id)?)))
+                .collect();
+            let mut pass = false;
+            for (mirror, source) in jobs {
+                let Some(data) = self.column(source).map(|c| c.data.clone()) else { continue };
+                if let Some(c) = self.column_mut(mirror)
+                    && c.data != data
+                {
+                    c.data = data;
+                    pass = true;
+                }
+            }
+            changed |= pass;
+            if !pass {
+                break;
+            }
+        }
+        changed
+    }
+
     /// The columns that mirror `id` (in project order).
     pub fn mirrors_of(&self, id: ColumnId) -> Vec<ColumnId> {
         self.workbooks()
@@ -381,6 +410,22 @@ mod tests {
         doc.edit("Set", |p| p.set_column_values(ids[0], "i", None)).unwrap();
         assert_eq!(doc.project().mirror_source(ids[0]), None);
         assert!(doc.project().mirrors_of(c[1]).is_empty());
+    }
+
+    /// T639: emptied mirrors (as a project file stores them) are refilled from their sources, also through
+    /// a mirror of a mirror.
+    #[test]
+    fn refill_mirrors_copies_the_source_values_back() {
+        let (mut p, _, c) = src();
+        let (_, ids) = p.mirror_columns_to(&[c[1]], CopyDestination::NewBook, CopyParts::default()).unwrap();
+        let (_, again) = p.mirror_columns_to(&[ids[0]], CopyDestination::NewBook, CopyParts::default()).unwrap();
+        for id in [ids[0], again[0]] {
+            p.column_mut(id).unwrap().data = ColumnData::numeric(Vec::new());
+        }
+        assert!(p.refill_mirrors());
+        assert_eq!(p.numeric(ids[0]).unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        assert_eq!(p.numeric(again[0]).unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        assert!(!p.refill_mirrors(), "nothing left to fill");
     }
 
     /// T638: deleting a mirror's source column leaves the mirror as plain data with its values.

@@ -809,6 +809,10 @@ pub enum Action {
         graph: WindowId,
         intervals: usize,
     },
+    /// Plot > Graph Maker... (T640): open the window for the active sheet of `book`.
+    GraphMaker {
+        book: WindowId,
+    },
     /// Window > Duplicate (Batch Plotting): open the window that picks sheets or columns.
     BatchPlot {
         graph: WindowId,

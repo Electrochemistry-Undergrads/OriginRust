@@ -314,6 +314,9 @@ impl Default for Project {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProjectError {
+    /// Plot > Graph Maker (T640): the slots cannot make a graph.
+    #[error("{0}")]
+    GraphMaker(&'static str),
     #[error("there is no window with id {0:?}")]
     NoSuchWindow(WindowId),
     #[error("there is no window named '{0}'")]

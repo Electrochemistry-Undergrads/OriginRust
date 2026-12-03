@@ -47,6 +47,7 @@ pub mod function_graph;
 pub mod go_to;
 pub mod graph_axis;
 pub mod graph_details;
+pub mod graph_maker;
 pub mod graph_props;
 pub mod graph_sheet;
 pub mod graph_slicer;

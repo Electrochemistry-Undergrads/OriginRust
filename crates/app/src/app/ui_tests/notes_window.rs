@@ -910,3 +910,33 @@ fn another_sheets_cell_formula_follows_inserted_rows_and_breaks_on_a_deleted_col
     assert_eq!(project(&h).cell_formula(s2, 0), Some("#REF!+1"));
     assert_eq!(cell(&h), "");
 }
+
+#[test]
+fn the_graph_maker_makes_a_graph_from_its_slots() {
+    // T640: Plot > Graph Maker... on a sheet; X = t, Y = a and b, Color = z, Line + Symbol; Create Graph.
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let (mut book, mut ids) = (sheaf_core::WindowId(0), Vec::new());
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        for v in [vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 6.0], vec![7.0, 8.0, 9.0], vec![0.1, 0.5, 0.9]] {
+            ids.push(p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap());
+        }
+    });
+    h.state_mut().apply(Action::Focus(book), &ctx);
+    settle(&mut h);
+    menu_path(&mut h, &["Plot", "Graph Maker (by Columns)..."]);
+    assert!(h.state().graph_maker.is_some(), "the window is open");
+    h.state_mut().graph_maker.as_mut().unwrap().set_slots(Some(ids[0]), vec![ids[1], ids[2]], Some(ids[3]), 2);
+    settle(&mut h);
+    let graphs = project(&h).graphs().count();
+    h.get_by_label("Create Graph").click();
+    settle(&mut h);
+    assert!(h.state().graph_maker.is_none(), "closed after making the graph");
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let g = project(&h).graphs().last().unwrap();
+    let plots = &g.layers[0].plots;
+    assert_eq!(plots.len(), 2);
+    assert!(plots.iter().all(|p| p.x == Some(ids[0]) && p.color_from == Some(ids[3])));
+    assert_eq!(h.state().doc.undo_label(), Some("Graph Maker"));
+}

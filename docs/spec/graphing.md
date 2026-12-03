@@ -8500,3 +8500,17 @@ font, size and colour, takes part in the label's layout, and exports as vectors 
 - **Not built:** stretchy delimiters,
   display equations on their own lines, and equations from worksheet metadata carried into legends and axis titles.
 
+## Graph Maker: Plot > Graph Maker (by Columns)... (T640, 2026-12-03; Origin 2023's Graph Maker, first slice, Sheaf's own)
+
+Origin 2023 made graphs by dragging columns into slots; Origin 2016 has no Graph Maker, so the layout is Sheaf's own.
+The window lists the active sheet's columns (`A(X): long name`) with X, Y, Color and Size boxes: one X (none: each Y
+uses its own X), one or more Y, and a numeric column each for Color (the plot's colour map, as a colour-mapped
+scatter) and Size (point sizes); the boxes start from the designations (the first X column, the Y columns). Plot type
+is Scatter, Line, Line + Symbol or Column. Create Graph (`Project::graph_maker`) makes that plot type's graph of the Y
+columns (as Plot does), every plot taking the X, colour and size columns; one undo step "Graph Maker", and the graph
+is shown. No Y, or a Color or Size column without numbers, is refused. The menu item ends the Plot menu (its label
+says "by Columns" because the Plot menu's other items already use every letter of "Graph Maker").
+
+Not done: a Group slot (one plot per category of a column), Panel slots, a live preview and dragging columns into the
+slots.
+

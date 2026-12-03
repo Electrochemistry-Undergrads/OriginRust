@@ -350,6 +350,8 @@ pub struct SheafApp {
     find_spec: crate::project_find::FindSpec,
     /// Window > Duplicate (Batch Plotting).
     batch_plot: Option<crate::dialogs::batch_plot::BatchPlotDialog>,
+    /// Plot > Graph Maker... (T640).
+    pub(crate) graph_maker: Option<crate::dialogs::graph_maker::GraphMakerDialog>,
     qc_chart: Option<crate::dialogs::qc_chart::QcDialog>,
     /// Plot > Statistics > Grouped Histogram's window (T271).
     grouped_hist: Option<crate::dialogs::grouped_hist::GroupedHistDialog>,
@@ -580,6 +582,7 @@ impl SheafApp {
             find_project: None,
             find_spec: Default::default(),
             batch_plot: None,
+            graph_maker: None,
             qc_chart: None,
             grouped_hist: None,
             run_chart: None,
@@ -2922,6 +2925,12 @@ impl SheafApp {
                 // The graph is made on OK, in the same undo step as its function (T213).
                 self.function_graph = Some(crate::dialogs::function_graph::FunctionGraphDialog::new(WindowId(0), 0));
                 self.function_graph_new = true;
+            }
+            Action::GraphMaker { book } => {
+                match crate::dialogs::graph_maker::GraphMakerDialog::new(self.doc.project(), book) {
+                    Some(d) => self.graph_maker = Some(d),
+                    None => self.warn("The sheet has no columns to plot"),
+                }
             }
             Action::BatchPlot { graph, columns } => {
                 match crate::dialogs::batch_plot::BatchPlotDialog::new(self.doc.project(), graph, columns) {
@@ -6161,6 +6170,24 @@ impl SheafApp {
         }
     }
 
+    /// Plot > Graph Maker... (T640): Create Graph makes the graph in one undo step and shows it.
+    fn show_graph_maker(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::graph_maker::GraphMakerOutcome;
+        let Some(d) = &mut self.graph_maker else { return };
+        match d.show(ctx) {
+            GraphMakerOutcome::Open => {}
+            GraphMakerOutcome::Closed => self.graph_maker = None,
+            GraphMakerOutcome::Create(spec) => match self.doc.edit("Graph Maker", |p| p.graph_maker(&spec)) {
+                Ok(graph) => {
+                    self.graph_maker = None;
+                    self.focus(graph);
+                    self.say("Made the graph with the Graph Maker".to_string());
+                }
+                Err(e) => self.warn(e.to_string()),
+            },
+        }
+    }
+
     fn show_batch_plot(&mut self, ctx: &egui::Context) {
         use crate::dialogs::batch_plot::BatchOutcome;
         let Some(d) = &mut self.batch_plot else { return };
@@ -8495,6 +8522,7 @@ impl SheafApp {
             || self.sheet_navigate.is_some()
             || self.find_project.is_some()
             || self.batch_plot.is_some()
+            || self.graph_maker.is_some()
             || self.folder_props.is_some()
             || self.save_theme.is_some()
             || self.theme_organizer.is_some()
@@ -9389,6 +9417,7 @@ impl SheafApp {
         self.show_sheet_navigate(ctx);
         self.show_find_project(ctx);
         self.show_batch_plot(ctx);
+        self.show_graph_maker(ctx);
         self.show_qc_chart(ctx);
         self.show_grouped_hist(ctx);
         self.show_run_chart(ctx);

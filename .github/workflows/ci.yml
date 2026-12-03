@@ -39,10 +39,9 @@ jobs:
 
   app-linux:
     # T526-linux: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T526-linux-desktop-app.md).
-    # X11, Wayland, EGL/GLX and xkbcommon are loaded when the app starts, so building should need no display
-    # packages (worked out from the dependencies; this job has not run yet). The UI tests (egui_kittest) draw
-    # without a window, but they have not yet been run on Linux, so that step does not fail the job until it has
-    # been seen to pass.
+    # X11, Wayland, EGL/GLX and xkbcommon are loaded when the app starts, so building needs no display packages.
+    # The UI tests (egui_kittest) draw without a window; all 1636 passed here on 2026-12-02 (run 46805012668), so
+    # the step is required.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -55,6 +54,4 @@ jobs:
           prefix-key: debug0-v1-rust-app
       - run: cargo clippy -p sheaf-app --all-targets -- -D warnings
       - run: cargo build -p sheaf-app
-      - name: UI tests (not yet seen to pass on Linux)
-        continue-on-error: true
-        run: cargo test -p sheaf-app
+      - run: cargo test -p sheaf-app

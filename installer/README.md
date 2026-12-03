@@ -58,8 +58,8 @@ bash OriginRust/installer/install.sh
 
 The command-line program (`sheaf`) and the MCP server (`sheaf-mcp`) are installed, and the desktop app
 with a menu entry when it builds. Linux is not a supported platform for the desktop app yet (task T526):
-it has been type-checked for Linux, but not yet built or run on a Linux desktop. If the app does not
-build, the installer installs the other programs and says so. You need `git`, `curl`, a C compiler and `pkg-config`
+it builds and passes its UI tests on Linux in CI, but has not yet been run on a Linux desktop. If the
+app does not build, the installer installs the other programs and says so. You need `git`, `curl`, a C compiler and `pkg-config`
 (`sudo apt install git curl build-essential pkg-config` on Debian and Ubuntu); the installer tells you
 what is missing.
 

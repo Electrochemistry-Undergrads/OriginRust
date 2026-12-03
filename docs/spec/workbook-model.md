@@ -1057,7 +1057,9 @@ and Column Properties has a Mirror box while the column has a source or mirrors:
 with Stop Mirroring, and "Mirrored by" with one line per mirror (`Project::column_place`). Go To Source and each mirror's Go To show
 that column (as Project Browser's Go To does) and leave the window open (T615). Stop Mirroring
 (`Project::stop_mirroring`) keeps the values as plain data: Recalculate None, the formula kept as history, the
-source forgotten; one undo step ("Stop mirroring").
+source forgotten; one undo step ("Stop mirroring"). Deleting a mirror's source column does the same to every
+mirror of it (T638, in the deletion's undo step): the mirrors keep their values as plain data rather than a formula
+that cannot run; undo brings the source and the relationship back.
 
 Not built (Origin's mirror keeps a single stored copy): Sheaf stores the values in each mirror too, in memory and
 in the file. Mirrors made by Copy Columns to do not take new source columns (only Mirror Sheet's sheets do).

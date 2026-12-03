@@ -15,4 +15,4 @@ mirror. Sheaf's own design (Origin 2026b not run).
 
 ## Left
 
-- A single stored copy; removing a mirror when its source column is deleted (it now keeps a broken formula).
+- A single stored copy. (A mirror whose source column is deleted becomes plain data: T638.)

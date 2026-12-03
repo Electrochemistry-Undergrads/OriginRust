@@ -228,7 +228,9 @@ impl Project {
     /// Keeps mirrors in step after every edit (T615; [`crate::Document`] calls it before the
     /// recalculation): a mirror whose source book, sheet or column was renamed reads the new
     /// reference, and a sheet made by Mirror Sheet takes mirrors of the columns added to its source
-    /// sheet, kept in the source's column order. Returns whether anything changed.
+    /// sheet, kept in the source's column order. A mirror whose source column was deleted stops mirroring
+    /// (T638): it keeps its values as plain data, as Stop Mirroring does, instead of a formula that cannot
+    /// run. Returns whether anything changed.
     pub fn sync_mirrors(&mut self) -> bool {
         let mirrors: Vec<(ColumnId, ColumnId)> = self
             .workbooks()
@@ -241,7 +243,16 @@ impl Project {
         }
         let mut changed = false;
         for (id, source) in mirrors {
-            let Some(reference) = self.mirror_reference(source) else { continue };
+            let Some(reference) = self.mirror_reference(source) else {
+                // T638: the source column is gone; this runs before the recalculation, so the values stay.
+                if self.column(source).is_none() {
+                    let c = self.column_mut(id).expect("listed above");
+                    c.recalc = RecalcMode::None;
+                    c.mirror_of = None;
+                    changed = true;
+                }
+                continue;
+            };
             let c = self.column_mut(id).expect("listed above");
             if c.formula.as_deref() != Some(reference.as_str()) {
                 c.formula = Some(reference);
@@ -370,6 +381,35 @@ mod tests {
         doc.edit("Set", |p| p.set_column_values(ids[0], "i", None)).unwrap();
         assert_eq!(doc.project().mirror_source(ids[0]), None);
         assert!(doc.project().mirrors_of(c[1]).is_empty());
+    }
+
+    /// T638: deleting a mirror's source column leaves the mirror as plain data with its values.
+    #[test]
+    fn a_mirror_whose_source_is_deleted_keeps_its_values() {
+        let (p, _, c) = src();
+        let mut doc = crate::Document::new(p);
+        let (_, ids) = doc
+            .edit("Mirror columns", |p| p.mirror_columns_to(&[c[1]], CopyDestination::NewBook, CopyParts::default()))
+            .unwrap();
+        assert_eq!(doc.project().mirror_source(ids[0]), Some(c[1]));
+        doc.edit("Delete", |p| -> Result<(), String> {
+            for b in p.windows.iter_mut() {
+                if let crate::project::Window::Workbook(b) = b {
+                    for s in &mut b.sheets {
+                        s.columns.retain(|col| col.id != c[1]);
+                    }
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        let m = doc.project().column(ids[0]).unwrap();
+        assert_eq!(m.recalc, RecalcMode::None, "no longer recalculated from a missing source");
+        assert_eq!(m.mirror_of, None);
+        assert_eq!(doc.project().numeric(ids[0]).unwrap(), [10.0, 20.0, 30.0, 40.0], "its values stay");
+        // Undo brings the source and the relationship back.
+        doc.undo();
+        assert_eq!(doc.project().mirror_source(ids[0]), Some(c[1]));
     }
 
     /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the

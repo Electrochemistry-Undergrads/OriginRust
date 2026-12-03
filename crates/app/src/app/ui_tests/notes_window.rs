@@ -850,3 +850,44 @@ fn the_data_connector_shows_the_subset_and_disconnect_keeps_the_data() {
     assert!(b.source.is_none() && !b.sheets[0].columns.is_empty(), "the data stays, the link goes");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn another_sheets_cell_formula_follows_inserted_rows_and_breaks_on_a_deleted_column() {
+    // T629: Sheet2's =Sheet1!B2+1 follows a row inserted above B2 in Sheet1 and becomes #REF! when B is deleted.
+    use crate::actions::CellOp;
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let (mut book, mut b, mut s2) = (sheaf_core::WindowId(0), sheaf_core::ColumnId(0), sheaf_core::ColumnId(0));
+    h.state_mut().doc.apply("data", |p| {
+        book = p.add_workbook("");
+        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
+            .unwrap();
+        b = p
+            .add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![10.0, 20.0, 30.0]))
+            .unwrap();
+        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("Sheet2"));
+        s2 =
+            p.add_column(book, 1, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
+    });
+    let s1 = project(&h).workbook(book).unwrap().sheets[0].name.clone();
+    h.state_mut().apply(Action::SetCell { column: s2, row: 0, text: format!("={s1}!B2+1") }, &ctx);
+    settle(&mut h);
+    let cell = |h: &Harness<'static, SheafApp>| {
+        sheaf_core::indexed::level_text(project(h).column(s2).unwrap(), 0).unwrap_or_default()
+    };
+    assert_eq!(cell(&h), "21");
+    // Insert a row above Sheet1's row 2 in A and B (cells (0..=1, 1)).
+    h.state_mut().apply(Action::Focus(book), &ctx);
+    settle(&mut h);
+    let sheet = project(&h).workbook(book).unwrap().sheets[0].clone();
+    h.state_mut().books.entry(book).or_default().select_cells(&sheet, (0, 1), (1, 1));
+    h.state_mut().apply(Action::Cells { book, op: CellOp::Insert }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).cell_formula(s2, 0), Some(format!("{s1}!B3+1").as_str()));
+    assert_eq!(cell(&h), "21", "still the 20 that moved to row 3");
+    // Deleting B breaks the reference; the cell is left empty.
+    h.state_mut().doc.apply("Delete columns", |p| crate::app::delete_columns(p, &[b]));
+    settle(&mut h);
+    assert_eq!(project(&h).cell_formula(s2, 0), Some("#REF!+1"));
+    assert_eq!(cell(&h), "");
+}

@@ -4906,11 +4906,12 @@ impl SheafApp {
         let rows = t.rows.clone();
         let label = if insert { "Insert rows" } else { "Delete rows" };
         self.doc.apply(label, |p| {
-            if let Some(ws) = p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet_index)) {
+            // T629: through the book, so the other sheets' cell formulas follow the rows too.
+            if let Some(b) = p.workbook_mut(book) {
                 locked = if insert {
-                    ws.insert_rows(&t.columns, rows.start, rows.len())
+                    b.insert_rows(sheet_index, &t.columns, rows.start, rows.len())
                 } else {
-                    ws.delete_rows(&t.columns, rows.clone())
+                    b.delete_rows(sheet_index, &t.columns, rows.clone())
                 };
             }
             let _ = p.reapply_row_filter(book, sheet_index);
@@ -9729,6 +9730,12 @@ impl SheafApp {
                                     .map_or("Rename sheet", |_| "Edit sheet comments");
                                 let comments = d.comments.clone();
                                 self.doc.apply(label, |p| {
+                                    // T629: the book's cell formulas that name the sheet follow the new name.
+                                    let old =
+                                        p.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| s.name.clone());
+                                    if let Some(old) = old {
+                                        p.rename_sheet_references(book, &old, &name);
+                                    }
                                     if let Some(s) = p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) {
                                         s.name = name;
                                         s.long_name = long;
@@ -10350,6 +10357,8 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
     if columns.is_empty() {
         return;
     }
+    // T629: cell formulas that read these columns get #REF! in place of the reference.
+    project.break_column_references(columns);
     for w in &mut project.windows {
         match w {
             Window::Workbook(b) => {

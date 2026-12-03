@@ -19,5 +19,4 @@ nothing.
 
 ## Left
 
-- References from other sheets of the book to this sheet's moved rows; references that follow moved or deleted
-  columns.
+- (References from other sheets, renamed and deleted columns, renamed sheets: T629.)

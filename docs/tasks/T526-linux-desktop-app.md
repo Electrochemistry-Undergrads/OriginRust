@@ -1,9 +1,10 @@
 # T526: Build and run the desktop app on Linux
 
-**Status:** partly done 2026-11-30 (Claude Windows "claude:3", claim name T526-linux). The app's Linux-only
-dependency features and a Linux CI job are in, and the app type-checks and passes strict Clippy for
-`x86_64-unknown-linux-gnu`, but **nothing has been built, linked or run on Linux**: this computer has no Linux, WSL or
-Docker. Do not list Linux as supported (README badge) until someone has run it. See "Progress" below.
+**Status:** partly done 2026-12-02 (Claude Windows "claude:3", claim name T526-linux). The app's Linux-only
+dependency features and a Linux CI job are in. On GitHub's `ubuntu-latest` runner (2026-12-02, run 46805012668, main
+370c8052) `sheaf-app` passes strict Clippy, **builds and links**, and **all 1636 UI tests pass** headless, with no
+extra system packages. It has **not been run on a Linux desktop** (X11 or Wayland): this computer has no Linux, WSL or
+Docker. Do not list Linux as supported (README badge) until someone has run it there. See "Progress" below.
 **Size:** M.
 
 ## Goal
@@ -76,8 +77,9 @@ Done on Windows, without a Linux system:
 - `crates/app/src/winprint.rs`: when `lp` is missing (no CUPS), File > Print says so and suggests exporting a PDF
   instead of "lp could not be started: No such file or directory".
 - `.github/workflows/ci.yml`: a new `app-linux` job on `ubuntu-latest` runs `cargo clippy -p sheaf-app --all-targets
-  -- -D warnings` and `cargo build -p sheaf-app`, then `cargo test -p sheaf-app` with `continue-on-error` until the
-  UI tests have been seen to pass there. It first runs after the lead's next push.
+  -- -D warnings`, `cargo build -p sheaf-app` and `cargo test -p sheaf-app`. Its first run (2026-12-02, run
+  46805012668 on main 370c8052) passed all three with no extra packages installed: the build links, and the UI
+  tests ran headless, 1636 passed, 0 failed. The test step was then made required (it had `continue-on-error`).
 - `tools/linux-check/check.sh` (Git Bash): `cargo clippy -p sheaf-app --all-targets --target x86_64-unknown-linux-gnu
   -- -D warnings` from Windows, with stand-ins for the C compiler, archiver and pkg-config that some build scripts
   call (psm through stacker; cargo check never links). It passes. Needs `rustup target add x86_64-unknown-linux-gnu`.
@@ -90,9 +92,8 @@ script embeds the icon only for Windows; `with_app_id("sheaf")` is set for Wayla
 
 **Not verified** (needs a Linux desktop):
 
-- That `sheaf-app` links and opens a window under X11 and under Wayland (and that the GNOME title bar appears).
-- That the CI job's build needs no extra packages (worked out from the dependencies: X11, Wayland, EGL/GLX and
-  xkbcommon are all loaded at run time) and that the UI tests pass headless there.
+- That `sheaf-app` opens a window under X11 and under Wayland (and that the GNOME title bar appears). Building,
+  linking and the headless UI tests are verified in CI (above).
 - File dialogs: they need a running xdg-desktop-portal with a backend (GNOME, KDE or GTK portal) or `zenity`;
   without either, rfd returns no file and nothing happens (no message).
 - Clipboard copy/paste of cells and Copy Page (arboard on X11, smithay-clipboard on Wayland).

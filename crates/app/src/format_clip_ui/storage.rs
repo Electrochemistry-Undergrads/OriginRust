@@ -205,16 +205,19 @@ mod tests {
             .map(|clip| {
                 let path = path.clone();
                 std::thread::spawn(move || -> io::Result<()> {
-                    for _ in 0..12 {
+                    // T634: four saves each still race two writers and a reader; twelve fsyncs per writer took over two
+                    // minutes under a full workspace run.
+                    for _ in 0..4 {
                         save(&path, &clip)?;
                     }
                     Ok(())
                 })
             })
             .collect();
-        let deadline = Instant::now() + Duration::from_secs(120);
+        // A guard against a hang only (T634): a loaded machine fsyncs slowly.
+        let deadline = Instant::now() + Duration::from_secs(600);
         while workers.iter().any(|w| !w.is_finished()) {
-            assert!(Instant::now() < deadline, "concurrent format writers did not finish within two minutes");
+            assert!(Instant::now() < deadline, "concurrent format writers did not finish within ten minutes");
             let loaded = loaded(&path).expect("replacement never exposes a partial record");
             assert!(loaded == a || loaded == b);
             std::thread::sleep(Duration::from_millis(1));

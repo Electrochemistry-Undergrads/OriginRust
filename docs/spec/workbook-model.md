@@ -1849,8 +1849,10 @@ Formula Bar. Origin 2016 has neither.
   column on its right in the sheet; in the copy `k` columns along, each reference's column moves `k` places in its
   sheet's column order (the sheet it names, else this one), except where `$` stands before the letters; rows stay. A
   reference moved past the last column, or onto a column whose short name a reference cannot spell, becomes `#REF!`.
-- **Not done:** filling into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
-  formulas in `.opj` files.
+- **Formula marker (T631):** a cell that holds a cell formula has a small blue triangle in its upper-left corner (a
+  note keeps its red tab in the upper right) and shows `=formula` when the pointer rests on it, unless the cell has
+  a note, whose popup wins. Sheaf's own look.
+- **Not done:** filling into a chosen range, A1 references to other workbooks, and cell formulas in `.opj` files.
 
 ## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
 

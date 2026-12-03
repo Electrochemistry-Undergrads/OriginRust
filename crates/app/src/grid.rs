@@ -2762,6 +2762,13 @@ fn body_cell(
             ui.label(popup_text(note));
         });
     }
+    // T631: a cell formula's cell gets its own corner tab and shows its formula on hover (a note's popup wins).
+    if let Some(text) = formula_hover(sheet, column.id, r) {
+        paint_formula_tab(ui, rect);
+        if noted.is_none() {
+            response.clone().on_hover_text(text);
+        }
+    }
     response.context_menu(|ui| {
         let before = actions.len();
         let menu = menus::cell_menu_for(
@@ -2916,6 +2923,25 @@ fn paint_note_tab(ui: &egui::Ui, rect: Rect) {
         NOTE_TAB,
         Stroke::NONE,
     ));
+}
+
+/// The formula tab (T631): a small filled triangle in the upper-left corner of a cell that holds a cell formula, in
+/// blue so it is told apart from the red note tab on the right. Sheaf's own look (Origin 2016 has no cell formulas).
+const FORMULA_TAB: Color32 = Color32::from_rgb(40, 90, 200);
+const FORMULA_TAB_SIZE: f32 = 6.0;
+
+fn paint_formula_tab(ui: &egui::Ui, rect: Rect) {
+    let (x, y) = (rect.left() + 1.0, rect.top() + 1.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![Pos2::new(x, y), Pos2::new(x + FORMULA_TAB_SIZE, y), Pos2::new(x, y + FORMULA_TAB_SIZE)],
+        FORMULA_TAB,
+        Stroke::NONE,
+    ));
+}
+
+/// The hover text of a formula cell (T631): its formula with the `=` it was typed with.
+fn formula_hover(sheet: &Worksheet, column: ColumnId, row: usize) -> Option<String> {
+    sheet.cell_formulas.iter().find(|f| f.column == column && f.row == row).map(|f| format!("={}", f.formula))
 }
 
 /// The text a cell is edited with: for numbers the shortest text that reads back as exactly the
@@ -3875,6 +3901,22 @@ mod tests {
         ws.columns[1].hidden = true;
         assert!(state.step_in_block((0, 0), 1, 0, &ws));
         assert_eq!(state.active_cell(), Some((2, 0)));
+    }
+
+    #[test]
+    fn a_formula_cell_shows_its_formula_on_hover() {
+        // T631: only the formula's own cell, with the `=` back in front.
+        let mut p = sheaf_core::Project::new();
+        let b = p.add_workbook("");
+        let a =
+            p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![2.0, 3.0])).unwrap();
+        let y =
+            p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
+        p.set_cell_formula(y, 0, "A1*10").unwrap();
+        let sheet = &p.workbook(b).unwrap().sheets[0];
+        assert_eq!(formula_hover(sheet, y, 0).as_deref(), Some("=A1*10"));
+        assert_eq!(formula_hover(sheet, y, 1), None);
+        assert_eq!(formula_hover(sheet, a, 0), None);
     }
 
     #[test]

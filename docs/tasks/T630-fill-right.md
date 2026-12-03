@@ -12,7 +12,7 @@ before the letters holds the column; past the last column a reference becomes `#
 
 ## Left
 
-- Filling into a chosen range, A1 references to other workbooks, a formula-cell marker, cell formulas in `.opj`.
+- Filling into a chosen range, A1 references to other workbooks, cell formulas in `.opj` (formula-cell marker: T631).
 
 ## Tests
 

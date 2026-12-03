@@ -12,7 +12,7 @@ a note, whose popup wins.
 
 ## Left
 
-- Filling into a chosen range, A1 references to other workbooks, cell formulas in `.opj` files.
+- Filling into a chosen range, cell formulas in `.opj` files (A1 references to other workbooks: T632).
 
 ## Tests
 

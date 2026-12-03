@@ -29,8 +29,9 @@ fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<Path
 }
 
 /// How long a test waits for the autosave worker thread: generous, because a full workspace run on a
-/// loaded machine can hold the thread back for many seconds (T388; 5 s was too short).
-const WORKER_WAIT: Duration = Duration::from_secs(60);
+/// loaded machine can hold the thread back for many seconds (T388; 5 s was too short; T635: 60 s was too
+/// short under full-run load too). A guard against a hang only: a passing test returns as soon as it can.
+const WORKER_WAIT: Duration = Duration::from_secs(300);
 
 /// Runs frames until the worker thread has written the recovery (the sidecar comes last).
 fn wait_for_write(h: &mut Harness<'static, SheafApp>) {
@@ -44,6 +45,20 @@ fn wait_for_write(h: &mut Harness<'static, SheafApp>) {
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("the recovery file was not written");
+}
+
+/// Runs frames until the recovery file is gone (T635): its removal after an undo back to the saved state is
+/// the worker's job, which a loaded machine can hold back.
+fn wait_gone(h: &mut Harness<'static, SheafApp>) {
+    let deadline = std::time::Instant::now() + WORKER_WAIT;
+    while std::time::Instant::now() < deadline {
+        h.step();
+        if !recovery_file(h).exists() && h.state().autosave.idle() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the recovery file was not removed");
 }
 
 fn recovery_file(h: &Harness<'static, SheafApp>) -> PathBuf {
@@ -512,7 +527,7 @@ fn undo_to_saved_clears_recovery_and_redo_writes_it_again() {
     h.state_mut().doc.undo();
     assert!(!h.state().doc.dirty);
     settle(&mut h);
-    assert!(!recovery_file(&h).exists());
+    wait_gone(&mut h);
     h.state_mut().doc.redo();
     assert!(h.state().doc.dirty);
     settle(&mut h);

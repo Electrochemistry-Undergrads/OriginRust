@@ -1640,6 +1640,11 @@ pub enum Action {
         column: ColumnId,
         row: usize,
     },
+    /// The Formula Bar's Fill Right: copy the cell's formula to the cells on its right (T630).
+    FillFormulaRight {
+        column: ColumnId,
+        row: usize,
+    },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
     /// Tools > AI Assistants (MCP): turn the endpoint of `sheaf-mcp --attach` on or off.

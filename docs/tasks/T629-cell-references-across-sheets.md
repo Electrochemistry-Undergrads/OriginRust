@@ -17,7 +17,7 @@ moved columns.
 
 ## Left
 
-- Filling right or into a chosen range, A1 references to other workbooks, a formula-cell marker, cell formulas in
+- Filling into a chosen range (Fill Right: T630), A1 references to other workbooks, a formula-cell marker, cell formulas in
   `.opj` files.
 
 ## Tests

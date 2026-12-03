@@ -4,7 +4,8 @@
 //! spreadsheet reference names a cell of the sheet:
 //!
 //! - `B3` is column B, row 3 (`col(B)[3]`); `A1:A5` is rows 1 to 5 of A (`col(A)[1:5]`, for `sum`, `mean` ...);
-//! - `Sheet2!B3` is a cell of another sheet of the same workbook;
+//! - `Sheet2!B3` is a cell of another sheet of the same workbook; `[Book2]Sheet1!B3` (and `[Book2]Sheet1!A1:A5`) a cell
+//!   of a sheet of another workbook, named by its short name in any case (T632);
 //! - a reference is a run of capital letters naming a column of the sheet followed by a row number, not inside quotes
 //!   and not followed by `(` (so `LOG10(x)` stays a call);
 //! - `sum(...)` is the total, as in a spreadsheet (`total`; in a column formula `sum` is Origin's running sum);
@@ -47,6 +48,17 @@ pub struct CellFormula {
 /// `formula` with its spreadsheet references written as column formula references. `has_column(sheet, name)` says
 /// whether a sheet (`None` the formula's own) has a column of that short name; `book` is the workbook's name.
 pub fn translate(formula: &str, book: &str, has_column: &dyn Fn(Option<&str>, &str) -> bool) -> String {
+    translate_with_books(formula, book, has_column, &|_, _, _| None)
+}
+
+/// [`translate`] with references to other workbooks (T632): `other(book, sheet, column)` gives the book's own name
+/// when a workbook of that short name (any case) has a sheet of that name with a column of that short name.
+pub fn translate_with_books(
+    formula: &str,
+    book: &str,
+    has_column: &dyn Fn(Option<&str>, &str) -> bool,
+    other: &dyn Fn(&str, &str, &str) -> Option<String>,
+) -> String {
     let formula = strip_dollars(formula);
     let chars: Vec<char> = formula.chars().collect();
     let mut out = String::new();
@@ -87,6 +99,35 @@ pub fn translate(formula: &str, book: &str, has_column: &dyn Fn(Option<&str>, &s
             {
                 out.push_str("total(");
                 i += 4;
+                continue;
+            }
+            // `[Book2]Sheet1!B3` (T632): a workbook's short name in brackets, a sheet name, `!`, a reference.
+            let book_ref = (|| {
+                if c != '[' || (i > 0 && word(chars[i - 1])) {
+                    return None;
+                }
+                let close = (i + 1..chars.len())
+                    .take_while(|&k| word(chars[k]) || chars[k] == ']')
+                    .find(|&k| chars[k] == ']')?;
+                let other_book: String = chars[i + 1..close].iter().collect();
+                let bang = (close + 1..chars.len())
+                    .take_while(|&k| word(chars[k]) || chars[k] == '!')
+                    .find(|&k| chars[k] == '!')?;
+                let sheet: String = chars[close + 1..bang].iter().collect();
+                if other_book.is_empty() || sheet.is_empty() {
+                    return None;
+                }
+                let (letters, row, end) = reference(bang + 1)?;
+                let name = other(&other_book, &sheet, &letters)?;
+                Some((name, sheet, letters, row, end))
+            })();
+            if let Some((name, sheet, letters, row, end)) = book_ref {
+                let (rows_text, end) = match range_end(&chars, end, &reference, &letters) {
+                    Some((last, end)) => (format!("{row}:{last}"), end),
+                    None => (rows(row, row), end),
+                };
+                out.push_str(&format!("[{name}]{sheet}!col({letters})[{rows_text}]"));
+                i = end;
                 continue;
             }
             // `Sheet2!B3`: a sheet name, `!`, a reference.
@@ -244,7 +285,9 @@ pub fn shift_columns(formula: &str, offset: i64, order: &dyn Fn(Option<&str>) ->
                     .flatten()
                     .filter(|(_, l2, _, r2, _)| *l2 == letters && *r2 >= row);
                 let stop = range.as_ref().map_or(end, |r| r.4);
-                match moved(sheet.as_deref(), &letters, ca) {
+                // T632: another workbook's reference (after `]`) stays as written.
+                let other_book = i > 0 && chars[i - 1] == ']';
+                match if other_book { None } else { moved(sheet.as_deref(), &letters, ca) } {
                     None => out.extend(&chars[i..stop]),
                     Some(None) => out.push_str("#REF!"),
                     Some(Some(new)) => {
@@ -355,7 +398,10 @@ pub(crate) fn move_references(formula: &str, edit: &RowEdit, moved: &dyn Fn(Opti
                 Some(b) if b > i => (Some(chars[i..b].iter().collect::<String>()), b + 1),
                 _ => (None, i),
             };
+            // T632: a sheet named after `]` is another workbook's; its references are not this book's to move.
+            let other_book = i > 0 && chars[i - 1] == ']';
             if let Some((ca, letters, ra, row, end)) = reference_at(&chars, at)
+                && !other_book
                 && moved(sheet.as_deref(), &letters)
             {
                 let prefix = sheet.as_ref().map(|s| format!("{s}!")).unwrap_or_default();
@@ -436,7 +482,9 @@ pub(crate) fn rename_references(
                     .flatten()
                     .filter(|(_, l2, _, r2, _)| *l2 == letters && *r2 >= row);
                 let stop = range.as_ref().map_or(end, |r| r.4);
-                if matches(sheet.as_deref(), &letters) {
+                // T632: another workbook's reference (after `]`) is never this book's.
+                let other_book = i > 0 && chars[i - 1] == ']';
+                if !other_book && matches(sheet.as_deref(), &letters) {
                     if broken {
                         out.push_str("#REF!");
                     } else {
@@ -882,7 +930,13 @@ impl Project {
             };
             s.is_some_and(|s| s.columns.iter().any(|c| c.short_name == name))
         };
-        Some(translate(formula, &book.name, &has))
+        // T632: another workbook's sheet and column.
+        let other = |b: &str, sheet: &str, name: &str| {
+            let wb = self.workbooks().find(|w| w.name.eq_ignore_ascii_case(b))?;
+            let s = wb.sheets.iter().find(|s| s.name.eq_ignore_ascii_case(sheet))?;
+            s.columns.iter().any(|c| c.short_name == name).then(|| wb.name.clone())
+        };
+        Some(translate_with_books(formula, &book.name, &has, &other))
     }
 
     /// Works out every cell formula of the project and writes the values; true when a cell changed. Formulas that
@@ -1074,6 +1128,31 @@ mod tests {
             rename_references("\"Raw!Q2\" & Raw!Q2 & Raw!A2", &|s, l| s == Some("Raw") && l == "Q", Some("B"), None),
             "\"Raw!Q2\" & Raw!B2 & Raw!A2"
         );
+    }
+
+    #[test]
+    fn a_cell_formula_reads_another_workbook() {
+        // T632: Book2's Sheet1 holds B = 10, 20, 30; a cell of Book1 reads one cell and a range of it.
+        let mut p = Project::new();
+        let b1 = p.add_workbook("");
+        let a = p.add_column(b1, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        let b2 = p.add_workbook("");
+        p.add_column(b2, 0, crate::Designation::X, crate::ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        p.add_column(b2, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![10.0, 20.0, 30.0])).unwrap();
+        let (book2, sheet) = (p.workbook(b2).unwrap().name.clone(), p.workbook(b2).unwrap().sheets[0].name.clone());
+        p.set_cell_formula(a, 0, &format!("[{}]{sheet}!B2 * 2", book2.to_lowercase())).unwrap();
+        p.set_cell_formula(a, 1, &format!("sum([{book2}]{sheet}!B1:B3)")).unwrap();
+        assert_eq!(texts(&p, a), ["40", "60"]);
+        // A book, sheet or column that does not exist leaves the text alone (the formula then cannot run).
+        let none = |_: &str, _: &str, _: &str| None;
+        assert_eq!(translate_with_books("[Nope]Sheet1!B2", "Book1", &|_, _| false, &none), "[Nope]Sheet1!B2");
+        // Rows inserted in Book1's own Sheet1 do not move a reference to Book2's Sheet1, nor does a rename.
+        let edit = RowEdit::Insert { at: 0, count: 1 };
+        let f = format!("[{book2}]{sheet}!B2 + {sheet}!B2");
+        let moved = move_references(&f, &edit, &|_, l| l == "B");
+        assert_eq!(moved, format!("[{book2}]{sheet}!B2 + {sheet}!B3"));
+        let renamed = rename_references(&f, &|_, l| l == "B", Some("C"), None);
+        assert_eq!(renamed, format!("[{book2}]{sheet}!B2 + {sheet}!C2"));
     }
 
     #[test]

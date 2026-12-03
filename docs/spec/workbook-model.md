@@ -1852,7 +1852,12 @@ Formula Bar. Origin 2016 has neither.
 - **Formula marker (T631):** a cell that holds a cell formula has a small blue triangle in its upper-left corner (a
   note keeps its red tab in the upper right) and shows `=formula` when the pointer rests on it, unless the cell has
   a note, whose popup wins. Sheaf's own look.
-- **Not done:** filling into a chosen range, A1 references to other workbooks, and cell formulas in `.opj` files.
+- **Other workbooks (T632):** `[Book2]Sheet1!B3` and `[Book2]Sheet1!A1:A5` read a sheet of another workbook, named
+  by its short name in any case; they become the column formula's `[Book2]Sheet1!col(B)[3]`. A book, sheet or column
+  that does not exist leaves the reference as typed (the formula cannot run, its cell stays empty). These references
+  do not follow rows inserted or deleted in the other book, nor its renames, and Fill Right leaves them as written.
+- **Not done:** filling into a chosen range, references to other books that follow that book's edits, and cell
+  formulas in `.opj` files.
 
 ## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
 

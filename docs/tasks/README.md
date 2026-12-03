@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T633](T633-fill-block.md) | Cell formula Fill Block over a selected range | S | done 2026-12-03 (workbook-model 13u) |
 | [T632](T632-cell-refs-other-books.md) | Cell formulas read other workbooks ([Book2]Sheet1!B3) | S | done 2026-12-03 (workbook-model 13u) |
 | [T631](T631-formula-marker.md) | Worksheet grid marks cell-formula cells and shows the formula on hover | S | done 2026-12-03 (workbook-model 13u) |
 | [T630](T630-fill-right.md) | Cell formula Fill Right (relative columns move along the sheet) | S | done 2026-12-03 (workbook-model 13u) |

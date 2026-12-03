@@ -24,6 +24,22 @@ pub fn current_cell(doc: &Document, book: WindowId, state: &BookUi) -> Option<(C
     Some((column.id, anchor.1))
 }
 
+/// A block of cells selected (more than one) whose top-left cell holds a cell formula (T633): the top-left cell, the
+/// block's last row and its last column.
+pub fn formula_block(doc: &Document, book: WindowId, state: &BookUi) -> Option<((ColumnId, usize), usize, ColumnId)> {
+    let Sel::Cells { anchor, end } = &state.sel else { return None };
+    if anchor == end {
+        return None;
+    }
+    let b = doc.project().workbook(book)?;
+    let cols = &b.sheet().columns;
+    let (c0, c1) = (anchor.0.min(end.0), anchor.0.max(end.0));
+    let (r0, r1) = (anchor.1.min(end.1), anchor.1.max(end.1));
+    let first = cols.get(c0)?.id;
+    doc.project().cell_formula(first, r0)?;
+    Some(((first, r0), r1, cols.get(c1)?.id))
+}
+
 /// The text the bar shows for a cell: `=` and its formula, else the cell as the sheet shows it.
 pub fn cell_text(doc: &Document, column: ColumnId, row: usize) -> String {
     let p = doc.project();
@@ -54,6 +70,15 @@ pub fn show(
         ui.add_sized([56.0, 18.0], egui::Label::new(name.clone().unwrap_or_default()));
         ui.label("fx");
         let Some((column, row)) = cell else {
+            // Fill Block (T633): a block whose top-left cell holds a formula.
+            if let Some(((column, row), last_row, last_column)) = state.and_then(|s| formula_block(doc, book, s))
+                && ui
+                    .button("Fill Block")
+                    .on_hover_text("Copy the top-left cell's formula to every cell of the selected block")
+                    .clicked()
+            {
+                actions.push(Action::FillFormulaBlock { column, row, last_row, last_column });
+            }
             ui.add_enabled(false, egui::TextEdit::singleline(&mut String::new()).desired_width(f32::INFINITY));
             return;
         };

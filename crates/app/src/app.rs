@@ -4585,6 +4585,12 @@ impl SheafApp {
                     Err(e) => self.warn(e.to_string()),
                 }
             }
+            Action::FillFormulaBlock { column, row, last_row, last_column } => {
+                match self.doc.edit("Fill Block", |p| p.fill_cell_formula_block(column, row, last_row, last_column)) {
+                    Ok(n) => self.say(format!("Filled the formula into {n} cell(s) of the block")),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
             Action::ToggleAiLink => self.set_link(!self.live.active()),
             Action::Quit => {
                 if self.doc.dirty {

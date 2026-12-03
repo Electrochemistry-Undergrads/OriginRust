@@ -31,6 +31,9 @@
 //! to the right, each reference's column moves `k` columns along its sheet's column order (the sheet it names, else
 //! the formula's own), except where `$` stands before the letters. A reference moved past the last column, or onto a
 //! column whose short name a reference cannot spell, becomes `#REF!`. Rows stay.
+//!
+//! **Fill Block** (T633): the top-left cell's formula copied to every other cell of a block, each copy's relative rows
+//! moved as Fill Down and its relative columns as Fill Right, by its distance from the top-left cell.
 
 use crate::cell_links::{Value, write};
 use crate::ids::ColumnId;
@@ -885,6 +888,50 @@ impl Project {
         Ok(n)
     }
 
+    /// Fill Block (T633): the formula of the cell of `column` at `row` copied to every other cell of the block from
+    /// there to row `last_row` and column `last_column` (of the same sheet, on its right or the same), each with its
+    /// relative rows and columns moved by its distance. Returns how many cells were filled.
+    pub fn fill_cell_formula_block(
+        &mut self,
+        column: ColumnId,
+        row: usize,
+        last_row: usize,
+        last_column: ColumnId,
+    ) -> Result<usize, ProjectError> {
+        let formula = self.cell_formula(column, row).ok_or(ProjectError::NoCellFormula)?.to_string();
+        let (book, sheet, _) = self.locate(column).ok_or(ProjectError::NoSuchColumn(column))?;
+        let ids: Vec<ColumnId> = sheet.columns.iter().map(|c| c.id).collect();
+        let first = ids.iter().position(|c| *c == column).ok_or(ProjectError::NoSuchColumn(column))?;
+        let last = ids.iter().position(|c| *c == last_column).ok_or(ProjectError::NoSuchColumn(last_column))?;
+        let own: Vec<String> = sheet.columns.iter().map(|c| c.short_name.clone()).collect();
+        let has = |n: &str| own.iter().any(|c| c == n);
+        let order = |s: Option<&str>| match s {
+            None => Some(own.clone()),
+            Some(n) => book
+                .sheets
+                .iter()
+                .find(|x| x.name.eq_ignore_ascii_case(n))
+                .map(|x| x.columns.iter().map(|c| c.short_name.clone()).collect()),
+        };
+        let mut filled = Vec::new();
+        for (dc, c) in ids.iter().enumerate().take(last.max(first) + 1).skip(first) {
+            for r in row..=last_row.max(row) {
+                if *c == column && r == row {
+                    continue;
+                }
+                let down = shift_rows(&formula, (r - row) as i64, &has);
+                let formula = shift_columns(&down, (dc - first) as i64, &order);
+                filled.push(CellFormula { column: *c, row: r, formula });
+            }
+        }
+        let n = filled.len();
+        let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
+        sheet.cell_formulas.retain(|f| !filled.iter().any(|g| g.column == f.column && g.row == f.row));
+        sheet.cell_formulas.extend(filled);
+        self.refresh_cell_formulas();
+        Ok(n)
+    }
+
     /// Pasted spreadsheet formulas (T492): each `(column, row, formula, text)` whose formula (without `=`) can be
     /// read, after [`spreadsheet_names`], becomes that cell's formula; the others are written as their pasted `text`,
     /// as typed. Every cell formula is then worked out once. Returns how many became formulas.
@@ -1128,6 +1175,28 @@ mod tests {
             rename_references("\"Raw!Q2\" & Raw!Q2 & Raw!A2", &|s, l| s == Some("Raw") && l == "Q", Some("B"), None),
             "\"Raw!Q2\" & Raw!B2 & Raw!A2"
         );
+    }
+
+    #[test]
+    fn fill_block_moves_rows_and_columns_by_distance() {
+        // T633: A, B hold numbers; C1 = A1 + B$1 filled over C1:D2.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut ids = Vec::new();
+        for (k, v) in [vec![1.0, 2.0], vec![10.0, 20.0], vec![f64::NAN; 2], vec![f64::NAN; 2]].into_iter().enumerate() {
+            let d = if k == 0 { crate::Designation::X } else { crate::Designation::Y };
+            ids.push(p.add_column(b, 0, d, crate::ColumnData::numeric(v)).unwrap());
+        }
+        p.set_cell_formula(ids[2], 0, "A1 + B$1").unwrap();
+        assert_eq!(p.fill_cell_formula_block(ids[2], 0, 1, ids[3]).unwrap(), 3);
+        assert_eq!(p.cell_formula(ids[2], 1), Some("A2 + B$1"));
+        assert_eq!(p.cell_formula(ids[3], 0), Some("B1 + C$1"));
+        assert_eq!(p.cell_formula(ids[3], 1), Some("B2 + C$1"));
+        // C1 = 1 + 10, C2 = 2 + 10, D1 = 10 + 11, D2 = 20 + 11.
+        assert_eq!(texts(&p, ids[2]), ["11", "12"]);
+        assert_eq!(texts(&p, ids[3]), ["21", "31"]);
+        // A one-cell block fills nothing.
+        assert_eq!(p.fill_cell_formula_block(ids[2], 0, 0, ids[2]).unwrap(), 0);
     }
 
     #[test]

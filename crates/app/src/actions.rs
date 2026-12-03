@@ -1645,6 +1645,13 @@ pub enum Action {
         column: ColumnId,
         row: usize,
     },
+    /// The Formula Bar's Fill Block: copy the top-left cell's formula over the selected block (T633).
+    FillFormulaBlock {
+        column: ColumnId,
+        row: usize,
+        last_row: usize,
+        last_column: ColumnId,
+    },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
     /// Tools > AI Assistants (MCP): turn the endpoint of `sheaf-mcp --attach` on or off.

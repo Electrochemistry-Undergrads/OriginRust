@@ -589,6 +589,21 @@ mod inverse_tests {
     use super::*;
 
     #[test]
+    fn a_resize_keeps_the_cells_by_position_as_origins_mdim() {
+        // Origin 2016, measured 2026-12-02 (re-workspace/scratch/mdim/p1): a 3 x 4 matrix of i*10+j, then
+        // mdim cols:=6 rows:=2 keeps row 2 column 3 (23) and column 4 (24), the new columns 5 and 6 are
+        // missing; back to 4 x 3 the first rows read 11, 12, 13 and 21 (no reshaping of the data).
+        let mut m = MatrixSheet::new("M", 1, 3, 4);
+        m.set_values("i*10+j").unwrap();
+        m.set_dimensions(2, 6, None).unwrap();
+        assert_eq!((m.value(0, 0), m.value(1, 2), m.value(1, 3)), (11.0, 23.0, 24.0));
+        assert!(m.value(0, 4).is_nan() && m.value(1, 5).is_nan());
+        m.set_dimensions(4, 3, None).unwrap();
+        assert_eq!([m.value(0, 0), m.value(0, 1), m.value(0, 2), m.value(1, 0)], [11.0, 12.0, 13.0, 21.0]);
+        assert!(m.value(2, 0).is_nan() && m.value(3, 2).is_nan());
+    }
+
+    #[test]
     fn the_inverse_of_a_matrix_as_origins_minverse() {
         let mut m = MatrixSheet::new("M", 1, 2, 2);
         for (r, c, v) in [(0, 0, 4.0), (0, 1, 7.0), (1, 0, 2.0), (1, 1, 6.0)] {

@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T640](T640-graph-maker.md) | Graph Maker, first slice: X, Y, Color and Size slots, four plot types | M | done 2026-12-03 (graphing "Graph Maker") |
 | [T639](T639-mirror-single-copy.md) | The project file stores a mirror's values once (in its source) | S | done 2026-12-03 (workbook-model 13g-1) |
 | [T638](T638-mirror-source-deleted.md) | A mirror whose source column is deleted keeps its values as plain data | S | done 2026-12-03 (workbook-model 13g-1) |
 | [T637](T637-cell-refs-books-follow.md) | Cell formula references to other books follow that book's rows, renames and deletes | S | done 2026-12-03 (workbook-model 13u) |

@@ -375,6 +375,8 @@ pub enum Cmd {
     DataConnector,
     /// Window > Duplicate (Batch Plotting) > with New Sheets/Books (false) or New Columns (true) (T99).
     BatchPlot(bool),
+    /// Plot > Graph Maker... (T640).
+    GraphMaker,
     /// Graph > Add Function Graph... (T119).
     AddFunctionGraph,
     /// Graph > Graph Slicer... (T406).
@@ -1851,6 +1853,8 @@ fn plot_menu() -> Vec<Entry> {
         sep(),
         mru_submenu("Most Recently Used", MruMenu::Plot),
         item("Repeat Last Pl&ot", Cmd::RepeatLastPlot),
+        // T640: a graph made by putting columns into slots.
+        item("Graph Maker (by Columns)...", Cmd::GraphMaker),
     ]
 }
 
@@ -3779,6 +3783,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::FilterManager => Action::FilterManager,
         Cmd::SystemTemplates => Action::SystemTemplates { book: book?, columns: c.selected.to_vec() },
         Cmd::BatchPlot(columns) => Action::BatchPlot { graph: c.graph.ok_or(NEED_GRAPH)?, columns: *columns },
+        Cmd::GraphMaker => Action::GraphMaker { book: book? },
         Cmd::AddFunctionGraph => Action::AddFunctionGraph { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::GraphSlicer => Action::GraphSlicer { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::BrowserGraph => Action::BrowserGraph { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },

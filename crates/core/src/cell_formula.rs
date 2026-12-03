@@ -34,6 +34,10 @@
 //!
 //! **Fill Block** (T633): the top-left cell's formula copied to every other cell of a block, each copy's relative rows
 //! moved as Fill Down and its relative columns as Fill Right, by its distance from the top-left cell.
+//!
+//! **Across books** (T637): references that name another book (`[Book2]Sheet1!B3`) follow that book's inserted and
+//! deleted rows, its column and sheet renames and deleted columns (`#REF!`), and the book's own rename, as references
+//! inside a book follow its edits.
 
 use crate::cell_links::{Value, write};
 use crate::ids::ColumnId;
@@ -313,6 +317,144 @@ pub fn shift_columns(formula: &str, offset: i64, order: &dyn Fn(Option<&str>) ->
         i += 1;
     }
     out
+}
+
+/// One reference that names a book (T637): `[book]sheet!` and the reference after it.
+struct BookRef {
+    book: String,
+    sheet: String,
+    col_abs: bool,
+    letters: String,
+    row_abs: bool,
+    row: usize,
+    /// The end of a range `A1:A5` of the same column: its `$` markers and its row.
+    range: Option<(bool, bool, usize)>,
+}
+
+impl BookRef {
+    fn text(&self, book: &str, sheet: &str, letters: &str, row: usize, row2: Option<usize>) -> String {
+        let cell = |abs: bool, ra: bool, r: usize| {
+            format!("{}{letters}{}{r}", if abs { "$" } else { "" }, if ra { "$" } else { "" })
+        };
+        let mut out = format!("[{book}]{sheet}!{}", cell(self.col_abs, self.row_abs, row));
+        if let (Some((ca2, ra2, _)), Some(r2)) = (self.range, row2) {
+            out.push(':');
+            out.push_str(&cell(ca2, ra2, r2));
+        }
+        out
+    }
+}
+
+/// `formula` with every book-naming reference passed to `f`, which gives its new text or `None` to keep it (T637).
+fn each_book_reference(formula: &str, f: &mut dyn FnMut(&BookRef) -> Option<String>) -> String {
+    let chars: Vec<char> = formula.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::new();
+    let mut i = 0;
+    let mut quoted = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            quoted = !quoted;
+        }
+        if !quoted && c == '[' && (i == 0 || !word(chars[i - 1])) {
+            let parsed = (|| {
+                let close = (i + 1..chars.len())
+                    .take_while(|&k| word(chars[k]) || chars[k] == ']')
+                    .find(|&k| chars[k] == ']')?;
+                let bang = (close + 1..chars.len())
+                    .take_while(|&k| word(chars[k]) || chars[k] == '!')
+                    .find(|&k| chars[k] == '!')?;
+                let (book, sheet): (String, String) =
+                    (chars[i + 1..close].iter().collect(), chars[close + 1..bang].iter().collect());
+                if book.is_empty() || sheet.is_empty() {
+                    return None;
+                }
+                let (ca, letters, ra, row, end) = reference_at(&chars, bang + 1)?;
+                let range = (chars.get(end) == Some(&':'))
+                    .then(|| reference_at(&chars, end + 1))
+                    .flatten()
+                    .filter(|(_, l2, _, r2, _)| *l2 == letters && *r2 >= row);
+                let stop = range.as_ref().map_or(end, |r| r.4);
+                let r = BookRef {
+                    book,
+                    sheet,
+                    col_abs: ca,
+                    letters,
+                    row_abs: ra,
+                    row,
+                    range: range.map(|(ca2, _, ra2, r2, _)| (ca2, ra2, r2)),
+                };
+                Some((r, stop))
+            })();
+            if let Some((r, stop)) = parsed {
+                match f(&r) {
+                    Some(text) => out.push_str(&text),
+                    None => out.extend(&chars[i..stop]),
+                }
+                i = stop;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// `formula` with its references to the cells of `names` in sheet `sheet` of book `book` (any case) moved for
+/// `edit` in that book (T637); a deleted cell, or a range all of whose rows were deleted, becomes `#REF!`.
+pub(crate) fn move_book_references(formula: &str, edit: &RowEdit, book: &str, sheet: &str, names: &[String]) -> String {
+    each_book_reference(formula, &mut |r| {
+        if !(r.book.eq_ignore_ascii_case(book) && r.sheet.eq_ignore_ascii_case(sheet) && names.contains(&r.letters)) {
+            return None;
+        }
+        Some(match r.range {
+            Some((_, _, row2)) => match edit.range(r.row, row2) {
+                Some((f, l)) => r.text(&r.book, &r.sheet, &r.letters, f, Some(l)),
+                None => "#REF!".to_string(),
+            },
+            None => match edit.row(r.row) {
+                Some(row) => r.text(&r.book, &r.sheet, &r.letters, row, None),
+                None => "#REF!".to_string(),
+            },
+        })
+    })
+}
+
+/// `formula` with the references to book `book` (any case), in sheet `sheet` and column `letters` where given,
+/// rewritten to the new column, sheet or book name where given (T637); names a reference cannot spell give `#REF!`.
+pub(crate) fn rename_book_references(
+    formula: &str,
+    book: &str,
+    sheet: Option<&str>,
+    letters: Option<&str>,
+    to: (Option<&str>, Option<&str>, Option<&str>),
+) -> String {
+    let (to_letters, to_sheet, to_book) = to;
+    let word = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_');
+    let broken = to_letters.is_some_and(|l| l.is_empty() || !l.chars().all(|c| c.is_ascii_uppercase()))
+        || to_sheet.is_some_and(|s| !word(s))
+        || to_book.is_some_and(|b| !word(b));
+    each_book_reference(formula, &mut |r| {
+        let hit = r.book.eq_ignore_ascii_case(book)
+            && sheet.is_none_or(|s| r.sheet.eq_ignore_ascii_case(s))
+            && letters.is_none_or(|l| r.letters == l);
+        if !hit {
+            return None;
+        }
+        if broken {
+            return Some("#REF!".to_string());
+        }
+        let row2 = r.range.map(|(_, _, r2)| r2);
+        Some(r.text(
+            to_book.unwrap_or(&r.book),
+            to_sheet.unwrap_or(&r.sheet),
+            to_letters.unwrap_or(&r.letters),
+            r.row,
+            row2,
+        ))
+    })
 }
 
 /// A change of a sheet's rows that references to its cells follow (T491); rows from 0.
@@ -754,6 +896,80 @@ impl crate::worksheet::Workbook {
 }
 
 impl Project {
+    /// Every cell formula of every workbook but `except` rewritten by `f` (T637).
+    fn rewrite_other_books(&mut self, except: crate::ids::WindowId, f: &dyn Fn(&str) -> String) {
+        for w in &mut self.windows {
+            if let Window::Workbook(b) = w
+                && b.id != except
+            {
+                for s in &mut b.sheets {
+                    for cf in &mut s.cell_formulas {
+                        cf.formula = f(&cf.formula);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Rows inserted in sheet `sheet` of `book` ([`crate::worksheet::Workbook::insert_rows`]); the other books'
+    /// references to those cells follow too (T637). Returns how many formula columns were left alone.
+    pub fn insert_rows(
+        &mut self,
+        book: crate::ids::WindowId,
+        sheet: usize,
+        columns: &[usize],
+        at: usize,
+        count: usize,
+    ) -> usize {
+        self.rows_edited(book, sheet, columns, &RowEdit::Insert { at, count })
+    }
+
+    /// Rows deleted in sheet `sheet` of `book` ([`crate::worksheet::Workbook::delete_rows`]); the other books'
+    /// references to those cells follow too (T637). Returns how many formula columns were left alone.
+    pub fn delete_rows(
+        &mut self,
+        book: crate::ids::WindowId,
+        sheet: usize,
+        columns: &[usize],
+        rows: std::ops::Range<usize>,
+    ) -> usize {
+        self.rows_edited(book, sheet, columns, &RowEdit::Delete(rows))
+    }
+
+    fn rows_edited(&mut self, book: crate::ids::WindowId, sheet: usize, columns: &[usize], edit: &RowEdit) -> usize {
+        let Some(b) = self.workbook_mut(book) else { return 0 };
+        let book_name = b.name.clone();
+        let Some(s) = b.sheets.get(sheet) else { return 0 };
+        let sheet_name = s.name.clone();
+        let names: Vec<String> = columns
+            .iter()
+            .filter_map(|i| s.columns.get(*i))
+            .filter(|c| !c.is_locked())
+            .map(|c| c.short_name.clone())
+            .collect();
+        let locked = match edit {
+            RowEdit::Insert { at, count } => b.insert_rows(sheet, columns, *at, *count),
+            RowEdit::Delete(rows) => b.delete_rows(sheet, columns, rows.clone()),
+        };
+        if !matches!(edit, RowEdit::Delete(r) if r.is_empty()) {
+            self.rewrite_other_books(book, &|f| move_book_references(f, edit, &book_name, &sheet_name, &names));
+        }
+        locked
+    }
+
+    /// When workbook `old` is renamed `new` (T637): every cell formula that names it follows.
+    pub(crate) fn rename_book_in_cell_formulas(&mut self, old: &str, new: &str) {
+        for w in &mut self.windows {
+            if let Window::Workbook(b) = w {
+                for s in &mut b.sheets {
+                    for cf in &mut s.cell_formulas {
+                        cf.formula = rename_book_references(&cf.formula, old, None, None, (None, None, Some(new)));
+                    }
+                }
+            }
+        }
+    }
+
     /// Rewrites the cell formulas of the book holding `column`: `own` gets the formulas of the column's sheet and
     /// the others those of the other sheets, with the sheet's name (T629).
     fn rewrite_book_formulas(
@@ -786,6 +1002,12 @@ impl Project {
                 move_references(f, &gone, &|s, l| s.is_some_and(|s| s.eq_ignore_ascii_case(sheet)) && l == letters)
             };
             self.rewrite_book_formulas(column, &own, &other);
+            // T637: other books' references to it.
+            if let Some((b, s, _)) = self.locate(column) {
+                let (id, book, sheet) = (b.id, b.name.clone(), s.name.clone());
+                let names = [letters.clone()];
+                self.rewrite_other_books(id, &|f| move_book_references(f, &gone, &book, &sheet, &names));
+            }
         }
     }
 
@@ -803,6 +1025,13 @@ impl Project {
             rename_references(f, &|s, l| s.is_some_and(|s| s.eq_ignore_ascii_case(sheet)) && l == old, Some(new), None)
         };
         self.rewrite_book_formulas(column, &own, &other);
+        // T637: other books' references to it.
+        if let Some((b, s, _)) = self.locate(column) {
+            let (id, book, sheet) = (b.id, b.name.clone(), s.name.clone());
+            self.rewrite_other_books(id, &|f| {
+                rename_book_references(f, &book, Some(&sheet), Some(&old), (Some(new), None, None))
+            });
+        }
     }
 
     /// When sheet `old` of `book` is renamed `new` (T629): the book's cell formulas that name it are rewritten.
@@ -811,6 +1040,7 @@ impl Project {
             return;
         }
         let Some(b) = self.workbook_mut(book) else { return };
+        let book_name = b.name.clone();
         for s in &mut b.sheets {
             for f in &mut s.cell_formulas {
                 f.formula = rename_references(
@@ -821,6 +1051,10 @@ impl Project {
                 );
             }
         }
+        // T637: other books' references to the sheet.
+        self.rewrite_other_books(book, &|f| {
+            rename_book_references(f, &book_name, Some(old), None, (None, Some(new), None))
+        });
     }
 
     /// The formula of a cell, if it has one.
@@ -1175,6 +1409,45 @@ mod tests {
             rename_references("\"Raw!Q2\" & Raw!Q2 & Raw!A2", &|s, l| s == Some("Raw") && l == "Q", Some("B"), None),
             "\"Raw!Q2\" & Raw!B2 & Raw!A2"
         );
+    }
+
+    #[test]
+    fn references_to_another_book_follow_its_edits() {
+        // T637: Book1 reads Book2's Sheet1 column B.
+        let mut p = Project::new();
+        let b1 = p.add_workbook("");
+        let a = p.add_column(b1, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![f64::NAN; 2])).unwrap();
+        let b2 = p.add_workbook("");
+        p.add_column(b2, 0, crate::Designation::X, crate::ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let bb =
+            p.add_column(b2, 0, crate::Designation::Y, crate::ColumnData::numeric(vec![10.0, 20.0, 30.0])).unwrap();
+        let book2 = p.workbook(b2).unwrap().name.clone();
+        let sheet = p.workbook(b2).unwrap().sheets[0].name.clone();
+        p.set_cell_formula(a, 0, &format!("[{book2}]{sheet}!B2 + 1")).unwrap();
+        p.set_cell_formula(a, 1, &format!("sum([{book2}]{sheet}!B1:B3)")).unwrap();
+        assert_eq!(texts(&p, a), ["21", "60"]);
+        // A row inserted above Book2's row 2 moves the reference and grows the range.
+        p.insert_rows(b2, 0, &[0, 1], 1, 1);
+        assert_eq!(p.cell_formula(a, 0), Some(format!("[{book2}]{sheet}!B3 + 1").as_str()));
+        assert_eq!(p.cell_formula(a, 1), Some(format!("sum([{book2}]{sheet}!B1:B4)").as_str()));
+        p.delete_rows(b2, 0, &[0, 1], 1..2);
+        assert_eq!(p.cell_formula(a, 0), Some(format!("[{book2}]{sheet}!B2 + 1").as_str()));
+        // Column, sheet and book renames.
+        p.rename_column_references(bb, "Q");
+        p.column_mut(bb).unwrap().short_name = "Q".into();
+        p.rename_sheet_references(b2, &sheet, "Raw");
+        p.workbook_mut(b2).unwrap().sheets[0].name = "Raw".into();
+        let renamed = p.rename_window(b2, "Assay").unwrap();
+        assert_eq!(p.cell_formula(a, 0), Some(format!("[{renamed}]Raw!Q2 + 1").as_str()));
+        assert_eq!(p.cell_formula(a, 1), Some(format!("sum([{renamed}]Raw!Q1:Q3)").as_str()));
+        p.refresh_cell_formulas();
+        assert_eq!(texts(&p, a), ["21", "60"]);
+        // Deleting Q breaks the references.
+        p.break_column_references(&[bb]);
+        assert_eq!(p.cell_formula(a, 0), Some("#REF! + 1"));
+        // Only references to that book are touched; quoted text stays.
+        let f = "[Other]Raw!Q2 + \"[Assay]Raw!Q2\"";
+        assert_eq!(rename_book_references(f, "Assay", None, None, (None, None, Some("Z"))), f);
     }
 
     #[test]

@@ -25,6 +25,11 @@
 //! changed the references are rewritten to the new name, and when the column is deleted they become `#REF!`. A new
 //! name that a reference cannot spell (not capital letters for a column, not letters, digits and `_` for a sheet)
 //! also turns them into `#REF!`.
+//!
+//! **Fill Right** (T630): a cell's formula copied to the cells on its right in the same row; in the copy `k` columns
+//! to the right, each reference's column moves `k` columns along its sheet's column order (the sheet it names, else
+//! the formula's own), except where `$` stands before the letters. A reference moved past the last column, or onto a
+//! column whose short name a reference cannot spell, becomes `#REF!`. Rows stay.
 
 use crate::cell_links::{Value, write};
 use crate::ids::ColumnId;
@@ -190,6 +195,71 @@ pub fn shift_rows(formula: &str, offset: i64, has_column: &dyn Fn(&str) -> bool)
                     if row_abs { "$" } else { "" }
                 ));
                 i = k;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// `formula` with each reference's column moved `offset` places along its sheet's column order (Fill Right, T630).
+/// `order(sheet)` gives the short names of the named sheet's columns in order (`None` for the formula's own sheet);
+/// a reference whose column is not in that order stays as written.
+pub fn shift_columns(formula: &str, offset: i64, order: &dyn Fn(Option<&str>) -> Option<Vec<String>>) -> String {
+    let chars: Vec<char> = formula.chars().collect();
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let spells = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_uppercase());
+    let moved = |sheet: Option<&str>, letters: &str, abs: bool| -> Option<Option<String>> {
+        // Some(Some(new)): moved; Some(None): moved off the sheet; None: not a column of that sheet.
+        let names = order(sheet)?;
+        let at = names.iter().position(|n| n == letters)?;
+        if abs {
+            return Some(Some(letters.to_string()));
+        }
+        let to = at as i64 + offset;
+        Some((0..names.len() as i64).contains(&to).then(|| names[to as usize].clone()).filter(|n| spells(n)))
+    };
+    let text = |abs: bool, letters: &str, row_abs: bool, row: usize| {
+        format!("{}{letters}{}{row}", if abs { "$" } else { "" }, if row_abs { "$" } else { "" })
+    };
+    let mut out = String::new();
+    let mut i = 0;
+    let mut quoted = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            quoted = !quoted;
+        }
+        if !quoted && (i == 0 || !(word(chars[i - 1]) || chars[i - 1] == '$')) {
+            let bang = (i..chars.len()).take_while(|&k| word(chars[k]) || chars[k] == '!').find(|&k| chars[k] == '!');
+            let (sheet, at) = match bang {
+                Some(b) if b > i => (Some(chars[i..b].iter().collect::<String>()), b + 1),
+                _ => (None, i),
+            };
+            if let Some((ca, letters, ra, row, end)) = reference_at(&chars, at) {
+                let range = (chars.get(end) == Some(&':'))
+                    .then(|| reference_at(&chars, end + 1))
+                    .flatten()
+                    .filter(|(_, l2, _, r2, _)| *l2 == letters && *r2 >= row);
+                let stop = range.as_ref().map_or(end, |r| r.4);
+                match moved(sheet.as_deref(), &letters, ca) {
+                    None => out.extend(&chars[i..stop]),
+                    Some(None) => out.push_str("#REF!"),
+                    Some(Some(new)) => {
+                        if let Some(s) = &sheet {
+                            out.push_str(s);
+                            out.push('!');
+                        }
+                        out.push_str(&text(ca, &new, ra, row));
+                        if let Some((ca2, _, ra2, row2, _)) = range {
+                            out.push(':');
+                            out.push_str(&text(ca2, &new, ra2, row2));
+                        }
+                    }
+                }
+                i = stop;
                 continue;
             }
         }
@@ -738,6 +808,35 @@ impl Project {
         Ok(n)
     }
 
+    /// Fill Right (T630): the formula of the cell of `column` at `row` copied to the same row of every column on its
+    /// right in its sheet, each with its relative columns moved by its distance. Returns how many cells were filled.
+    pub fn fill_cell_formula_right(&mut self, column: ColumnId, row: usize) -> Result<usize, ProjectError> {
+        let formula = self.cell_formula(column, row).ok_or(ProjectError::NoCellFormula)?.to_string();
+        let (book, sheet, _) = self.locate(column).ok_or(ProjectError::NoSuchColumn(column))?;
+        let ids: Vec<ColumnId> = sheet.columns.iter().map(|c| c.id).collect();
+        let at = ids.iter().position(|c| *c == column).ok_or(ProjectError::NoSuchColumn(column))?;
+        let own: Vec<String> = sheet.columns.iter().map(|c| c.short_name.clone()).collect();
+        let order = |s: Option<&str>| match s {
+            None => Some(own.clone()),
+            Some(n) => book
+                .sheets
+                .iter()
+                .find(|x| x.name.eq_ignore_ascii_case(n))
+                .map(|x| x.columns.iter().map(|c| c.short_name.clone()).collect()),
+        };
+        let filled: Vec<CellFormula> = ids[at + 1..]
+            .iter()
+            .enumerate()
+            .map(|(k, c)| CellFormula { column: *c, row, formula: shift_columns(&formula, k as i64 + 1, &order) })
+            .collect();
+        let n = filled.len();
+        let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
+        sheet.cell_formulas.retain(|f| !(f.row == row && ids[at + 1..].contains(&f.column)));
+        sheet.cell_formulas.extend(filled);
+        self.refresh_cell_formulas();
+        Ok(n)
+    }
+
     /// Pasted spreadsheet formulas (T492): each `(column, row, formula, text)` whose formula (without `=`) can be
     /// read, after [`spreadsheet_names`], becomes that cell's formula; the others are written as their pasted `text`,
     /// as typed. Every cell formula is then worked out once. Returns how many became formulas.
@@ -975,6 +1074,40 @@ mod tests {
             rename_references("\"Raw!Q2\" & Raw!Q2 & Raw!A2", &|s, l| s == Some("Raw") && l == "Q", Some("B"), None),
             "\"Raw!Q2\" & Raw!B2 & Raw!A2"
         );
+    }
+
+    #[test]
+    fn fill_right_moves_relative_columns_along_the_sheet() {
+        // T630: A, B, C hold numbers and D is empty.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let mut ids = Vec::new();
+        for (k, v) in [vec![1.0, 2.0], vec![10.0, 20.0], vec![100.0, 200.0], vec![f64::NAN]].into_iter().enumerate() {
+            let d = if k == 0 { crate::Designation::X } else { crate::Designation::Y };
+            ids.push(p.add_column(b, 0, d, crate::ColumnData::numeric(v)).unwrap());
+        }
+        // In B2: =A1 + $A1 + sum(A1:A2). Filled into C2 and D2.
+        p.set_cell_formula(ids[1], 1, "A1 + $A1 + sum(A1:A2)").unwrap();
+        assert_eq!(p.fill_cell_formula_right(ids[1], 1).unwrap(), 2);
+        assert_eq!(p.cell_formula(ids[2], 1), Some("B1 + $A1 + sum(B1:B2)"));
+        assert_eq!(p.cell_formula(ids[3], 1), Some("C1 + $A1 + sum(C1:C2)"));
+        // B2 = 1 + 1 + 3 = 5, C2 = 10 + 1 + (10 + 5) = 26, D2 = 100 + 1 + (100 + 26) = 227: the filled cells are
+        // formula cells themselves, so each reads the one before it.
+        assert_eq!(texts(&p, ids[1])[1], "5");
+        assert_eq!(texts(&p, ids[2])[1], "26");
+        assert_eq!(texts(&p, ids[3])[1], "227");
+        // Past the last column: #REF!.
+        let names: Vec<String> = ["A", "B", "C", "D"].iter().map(|s| s.to_string()).collect();
+        let order = |s: Option<&str>| s.is_none().then(|| names.clone());
+        assert_eq!(shift_columns("D1 * 2 + \"C1\"", 1, &order), "#REF! * 2 + \"C1\"");
+        // Another sheet's reference moves along that sheet's columns; unknown sheets stay.
+        let other = |s: Option<&str>| match s {
+            Some("Raw") => Some(vec!["X".to_string(), "Y".to_string()]),
+            _ => None,
+        };
+        assert_eq!(shift_columns("Raw!X3 + Old!X3", 1, &other), "Raw!Y3 + Old!X3");
+        // The cell on the far right has nothing to fill.
+        assert_eq!(p.fill_cell_formula_right(ids[3], 1).unwrap(), 0);
     }
 
     #[test]

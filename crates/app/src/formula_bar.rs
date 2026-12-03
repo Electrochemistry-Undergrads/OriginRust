@@ -66,6 +66,15 @@ pub fn show(
         {
             actions.push(Action::FillFormulaDown { column, row });
         }
+        // Fill Right (T630): the cell's formula copied to the cells on its right, its relative columns moved.
+        if doc.project().cell_formula(column, row).is_some()
+            && ui
+                .button("Fill Right")
+                .on_hover_text("Copy this formula to the cells on its right in this row")
+                .clicked()
+        {
+            actions.push(Action::FillFormulaRight { column, row });
+        }
         let (_, _, text) = bar.editing.get_or_insert_with(|| (column, row, cell_text(doc, column, row)));
         let r = ui.add(
             egui::TextEdit::singleline(text)

@@ -4578,6 +4578,13 @@ impl SheafApp {
                     }
                 }
             }
+            Action::FillFormulaRight { column, row } => {
+                match self.doc.edit("Fill Right", |p| p.fill_cell_formula_right(column, row)) {
+                    Ok(0) => self.say("There are no columns on the right of this cell to fill".to_string()),
+                    Ok(n) => self.say(format!("Filled the formula into {n} cell(s) on the right")),
+                    Err(e) => self.warn(e.to_string()),
+                }
+            }
             Action::ToggleAiLink => self.set_link(!self.live.active()),
             Action::Quit => {
                 if self.doc.dirty {

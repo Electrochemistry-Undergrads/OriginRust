@@ -1845,8 +1845,12 @@ Formula Bar. Origin 2016 has neither.
   or a sheet's name rewrites every reference of the book to the new name, and deleting a column turns its references
   into `#REF!` (the formula cells are then empty). A new name a reference cannot spell (a column name that is not
   capital letters, a sheet name with other than letters, digits and `_`) also gives `#REF!`.
-- **Not done:** filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and
-  cell formulas in `.opj` files.
+- **Fill Right (T630):** the Formula Bar's Fill Right copies the current cell's formula to the same row of every
+  column on its right in the sheet; in the copy `k` columns along, each reference's column moves `k` places in its
+  sheet's column order (the sheet it names, else this one), except where `$` stands before the letters; rows stay. A
+  reference moved past the last column, or onto a column whose short name a reference cannot spell, becomes `#REF!`.
+- **Not done:** filling into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
+  formulas in `.opj` files.
 
 ## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
 

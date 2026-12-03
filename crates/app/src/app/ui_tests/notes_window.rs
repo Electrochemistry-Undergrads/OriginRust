@@ -483,6 +483,10 @@ fn a_cell_formula_is_typed_shown_in_the_formula_bar_and_follows_its_input() {
     assert_eq!(project(&h).cell_formula(b, 1), Some("A2*10"));
     assert_eq!(sheaf_core::indexed::level_text(project(&h).column(b).unwrap(), 1).as_deref(), Some("30"), "A2 is 3");
     assert_eq!(h.state().doc.undo_label(), Some("Fill Down"));
+    // Fill Right (T630): B1's formula has no column on its right here, so nothing is filled.
+    h.get_by_label("Fill Right").click();
+    settle(&mut h);
+    assert_eq!(h.state().doc.undo_label(), Some("Fill Down"), "an edit with nothing to fill changes nothing");
     // A bad formula is refused and the cell keeps its formula.
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "=A1 +* 2".into() }, &ctx);
     assert_eq!(project(&h).cell_formula(b, 0), Some("A1*10"));

@@ -939,4 +939,17 @@ fn the_graph_maker_makes_a_graph_from_its_slots() {
     assert_eq!(plots.len(), 2);
     assert!(plots.iter().all(|p| p.x == Some(ids[0]) && p.color_from == Some(ids[3])));
     assert_eq!(h.state().doc.undo_label(), Some("Graph Maker"));
+    // T641: grouped by column D (0.1, 0.5, 0.9: three categories), one Y: three plots from a new sheet.
+    h.state_mut().apply(Action::Focus(book), &ctx);
+    settle(&mut h);
+    menu_path(&mut h, &["Plot", "Graph Maker (by Columns)..."]);
+    let d = h.state_mut().graph_maker.as_mut().unwrap();
+    d.set_slots(Some(ids[0]), vec![ids[1]], None, 0);
+    d.set_group(Some(ids[3]));
+    settle(&mut h);
+    h.get_by_label("Create Graph").click();
+    settle(&mut h);
+    let g = project(&h).graphs().last().unwrap();
+    assert_eq!(g.layers[0].plots.len(), 3, "one plot per category");
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), 2, "the split rows' sheet");
 }

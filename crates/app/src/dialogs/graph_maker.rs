@@ -18,6 +18,8 @@ pub struct GraphMakerDialog {
     ys: Vec<ColumnId>,
     color: Option<ColumnId>,
     size: Option<ColumnId>,
+    /// T641: one plot per category of this column.
+    group: Option<ColumnId>,
     kind: usize,
 }
 
@@ -39,7 +41,7 @@ impl GraphMakerDialog {
             .collect();
         let x = sheet.columns.iter().find(|c| c.designation == Designation::X).map(|c| c.id);
         let ys = sheet.columns.iter().filter(|c| c.designation == Designation::Y).map(|c| c.id).collect();
-        Some(GraphMakerDialog { columns, x, ys, color: None, size: None, kind: 0 })
+        Some(GraphMakerDialog { columns, x, ys, color: None, size: None, group: None, kind: 0 })
     }
 
     /// Sets the slots (tests).
@@ -48,8 +50,21 @@ impl GraphMakerDialog {
         (self.x, self.ys, self.color, self.kind) = (x, ys, color, kind);
     }
 
+    /// Sets the Group slot (tests).
+    #[cfg(test)]
+    pub fn set_group(&mut self, group: Option<ColumnId>) {
+        self.group = group;
+    }
+
     fn spec(&self) -> GraphMakerSpec {
-        GraphMakerSpec { kind: KINDS[self.kind].0, x: self.x, ys: self.ys.clone(), color: self.color, size: self.size }
+        GraphMakerSpec {
+            kind: KINDS[self.kind].0,
+            x: self.x,
+            ys: self.ys.clone(),
+            color: self.color,
+            size: self.size,
+            group: self.group,
+        }
     }
 
     pub fn show(&mut self, ctx: &egui::Context) -> GraphMakerOutcome {
@@ -60,7 +75,7 @@ impl GraphMakerDialog {
                 "Put columns into the slots: one X (empty: each Y's own X), one or more Y, and numeric Color and Size.",
             );
             egui::Grid::new("graph_maker_slots").striped(true).show(ui, |ui| {
-                for head in ["Column", "X", "Y", "Color", "Size"] {
+                for head in ["Column", "X", "Y", "Color", "Size", "Group"] {
                     ui.strong(head);
                 }
                 ui.end_row();
@@ -86,6 +101,11 @@ impl GraphMakerDialog {
                         if r.changed() {
                             *slot = on.then_some(*id);
                         }
+                    }
+                    // T641: any column (text or numbers) can be the group.
+                    let mut is_group = self.group == Some(*id);
+                    if ui.checkbox(&mut is_group, "").on_hover_text(format!("{name} as Group")).changed() {
+                        self.group = is_group.then_some(*id);
                     }
                     ui.end_row();
                 }

@@ -978,12 +978,28 @@ pub struct RowStatsSpec {
     pub max: bool,
     pub n: bool,
     pub sum: bool,
+    /// The quartiles of each row, as Origin's `rowquantiles` (T627, measured 2026-12-02: the quartile rule of
+    /// Statistics on Columns, `quantile_origin`, over the row's numbers).
+    pub q1: bool,
+    pub median: bool,
+    pub q3: bool,
 }
 
 impl Default for RowStatsSpec {
     /// Origin creates the mean and the standard deviation; the others are optional outputs of `rowstats`.
     fn default() -> Self {
-        RowStatsSpec { mean: true, sd: true, sem: false, min: false, max: false, n: false, sum: false }
+        RowStatsSpec {
+            mean: true,
+            sd: true,
+            sem: false,
+            min: false,
+            max: false,
+            n: false,
+            sum: false,
+            q1: false,
+            median: false,
+            q3: false,
+        }
     }
 }
 
@@ -2121,15 +2137,19 @@ fn row_statistics(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
-    type Pick = fn(&calc::RowStats) -> f64;
-    let wanted: [(bool, &str, bool, Pick); 7] = [
-        (spec.mean, "Mean", false, |r| r.mean),
-        (spec.sd, "Standard Deviation", false, |r| r.sd),
-        (spec.sem, "SE of Mean", false, |r| r.sem),
-        (spec.min, "Minimum", false, |r| r.min),
-        (spec.max, "Maximum", false, |r| r.max),
-        (spec.n, "Number of Points", true, |r| r.n),
-        (spec.sum, "Sum", false, |r| r.sum),
+    // The row's statistics and its quartiles (Q1, median, Q3; T627).
+    type Pick = fn(&(calc::RowStats, [f64; 3])) -> f64;
+    let wanted: [(bool, &str, bool, Pick); 10] = [
+        (spec.mean, "Mean", false, |r| r.0.mean),
+        (spec.sd, "Standard Deviation", false, |r| r.0.sd),
+        (spec.sem, "SE of Mean", false, |r| r.0.sem),
+        (spec.min, "Minimum", false, |r| r.0.min),
+        (spec.q1, "Q1", false, |r| r.1[0]),
+        (spec.median, "Median", false, |r| r.1[1]),
+        (spec.q3, "Q3", false, |r| r.1[2]),
+        (spec.max, "Maximum", false, |r| r.0.max),
+        (spec.n, "Number of Points", true, |r| r.0.n),
+        (spec.sum, "Sum", false, |r| r.0.sum),
     ];
     if !wanted.iter().any(|w| w.0) {
         return Err(AnalysisError::BadOption("choose at least one quantity for Statistics on Rows".to_string()));
@@ -2146,7 +2166,15 @@ fn row_statistics(
             row.push(if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN });
         }
     }
-    let stats: Vec<calc::RowStats> = cells.iter().map(|row| calc::row_stats(row)).collect();
+    let stats: Vec<(calc::RowStats, [f64; 3])> = cells
+        .iter()
+        .map(|row| {
+            let mut sorted: Vec<f64> = row.iter().copied().filter(|v| v.is_finite()).collect();
+            sorted.sort_by(f64::total_cmp);
+            let q = |p: f64| calc::quantile_origin(&sorted, p);
+            (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)])
+        })
+        .collect();
     let units = match inputs.first() {
         Some(f) if inputs.iter().all(|i| i.units == f.units) => f.units.clone(),
         _ => String::new(),
@@ -5067,7 +5095,7 @@ mod tests {
             .into_iter()
             .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
             .collect();
-        let spec = RowStatsSpec { mean: true, sd: true, sem: true, min: true, max: true, n: true, sum: true };
+        let spec = RowStatsSpec { sem: true, min: true, max: true, n: true, sum: true, ..Default::default() };
         p.analyze(&request(&cols, Tool::RowStatistics(spec))).unwrap();
         let ws = &p.workbook(book).unwrap().sheets[0];
         let col = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
@@ -5088,6 +5116,34 @@ mod tests {
                 assert!(ok, "{name} row {}: {:?}, Origin {w}", r + 1, got.get(r));
             }
         }
+    }
+
+    #[test]
+    fn row_quartiles_follow_origins_rowquantiles() {
+        // T627, measured in Origin 2016 on 2026-12-02 (re-workspace/scratch/t627/r1): rowquantiles of rows with 6, 6,
+        // 5, 5, 2 and 1 numbers (missing cells skipped) gives Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let n = f64::NAN;
+        let data = [
+            vec![5.0, 1.0, 7.0, 2.0, 3.0, 1.0],
+            vec![3.0, 2.0, n, 9.0, n, n],
+            vec![9.0, 3.0, 1.0, 4.0, 8.0, n],
+            vec![1.0, 4.0, 6.0, n, n, n],
+            vec![7.0, 5.0, 2.0, 6.0, n, n],
+            vec![2.0, 6.0, 8.0, 3.0, n, n],
+        ];
+        let cols: Vec<ColumnId> =
+            data.into_iter().map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap()).collect();
+        let spec = RowStatsSpec { mean: false, sd: false, q1: true, median: true, q3: true, ..Default::default() };
+        p.analyze(&request(&cols, Tool::RowStatistics(spec))).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets[0];
+        let col = |name: &str| ws.columns.iter().find(|c| c.long_name == name).unwrap().numeric().unwrap().to_vec();
+        assert_eq!(col("Q1"), [2.0, 2.0, 2.0, 3.0, 3.0, 1.0]);
+        assert_eq!(col("Median"), [4.0, 3.5, 6.0, 4.0, 5.5, 1.0]);
+        assert_eq!(col("Q3"), [7.0, 5.0, 7.0, 6.0, 8.0, 1.0]);
+        let names: Vec<&str> = ws.columns.iter().skip(6).map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names, ["Q1", "Median", "Q3"], "in rowquantiles' order");
     }
 
     #[test]

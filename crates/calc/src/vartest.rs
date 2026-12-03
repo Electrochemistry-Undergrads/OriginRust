@@ -68,9 +68,10 @@ fn p_of(below: f64, above: f64, tail: Tail) -> f64 {
     }
 }
 
-/// Origin accepted every significance level below 1 for the two-sided variance tests (0.6 gave the 40 %
-/// interval). A one-sided test with `alpha >= 0.5` has no interval of level `1 - 2 alpha` (NaN limits; not
-/// measured in Origin).
+/// Origin accepted every significance level below 1 (0.6 gave the 40 % interval of a two-sided test). For a
+/// one-sided test `vartest1`/`vartest2` keep the formula of the interval of level `1 - 2 alpha` with
+/// `alpha >= 0.5` too: equal limits at 0.5 and, above, the lower limit greater than the upper one (alpha 0.9
+/// gave 4.503 and 1.062; measured in Origin 2016 on 2026-12-02).
 fn alpha_ok(alpha: f64) -> bool {
     alpha > 0.0 && alpha < 1.0
 }
@@ -107,12 +108,8 @@ pub fn vartest_one(data: &[f64], var0: f64, tail: Tail, alpha: f64) -> Option<Va
     }
     let dist = ChiSquared::new(df).ok()?;
     let p = p_of(dist.cdf(chi), dist.sf(chi), tail);
-    let half = (1.0 - level) / 2.0;
-    let (lcl, ucl) = if level > 0.0 {
-        (df * var / dist.inverse_cdf(1.0 - half), df * var / dist.inverse_cdf(half))
-    } else {
-        (f64::NAN, f64::NAN)
-    };
+    let half = if tail == Tail::Two { alpha / 2.0 } else { alpha };
+    let (lcl, ucl) = (df * var / dist.inverse_cdf(1.0 - half), df * var / dist.inverse_cdf(half));
     Some(VarTest {
         samples: vec![s],
         estimate: var,
@@ -163,12 +160,8 @@ pub fn vartest_two(a: &[f64], b: &[f64], ratio0: f64, tail: Tail, alpha: f64) ->
     let f = ratio / ratio0;
     let dist = FisherSnedecor::new(df1, df2).ok()?;
     let p = p_of(dist.cdf(f), dist.sf(f), tail);
-    let half = (1.0 - level) / 2.0;
-    let (lcl, ucl) = if level > 0.0 {
-        (ratio / dist.inverse_cdf(1.0 - half), ratio / dist.inverse_cdf(half))
-    } else {
-        (f64::NAN, f64::NAN)
-    };
+    let half = if tail == Tail::Two { alpha / 2.0 } else { alpha };
+    let (lcl, ucl) = (ratio / dist.inverse_cdf(1.0 - half), ratio / dist.inverse_cdf(half));
     Some(make(f, p, lcl, ucl))
 }
 

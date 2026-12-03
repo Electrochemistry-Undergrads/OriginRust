@@ -348,6 +348,13 @@ Sheaf adds the chosen columns behind the last chosen column (`Tool::RowStatistic
 Deviation", "SE of Mean", "Minimum", "Maximum", "Number of Points", "Sum"). Origin's own dialog has more options
 (for example row ranges as input) that were not measured.
 
+**Row quartiles** (T627, measured 2026-12-02 with `rowquantiles`, `re-workspace/scratch/t627/r1`, `r2`, local):
+`rowquantiles irng:=... min:= q1:= median:= q3:= max:=` (no method option) gives, for rows of 6, 6, 5, 5, 2 and 1
+numbers with missing cells skipped, exactly the quartile rule of Statistics on Columns (`quantile_origin`) applied
+to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. Its new columns come in the order
+Min, Q1, Median, Q3, Max with empty long names. Sheaf's Statistics on Rows has Q1, Median and Q3 boxes (off by
+default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
+
 Sheaf: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
@@ -1465,7 +1472,10 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   lower limits 0.00793499241983704, 0.00603738122870874, 0.00354178496000994. The heading of the p column is
   `Prob > F` for every tail (the one-sample report switches to `Prob<Chi-Square` for the lower tail).
 - Significance level: every value below 1 was accepted by `vartest1` for the two-sided test (0.6 gave the 40 %
-  interval 1.5218 to 2.7311); a one-sided test with alpha 0.5 or more was not measured (Sheaf: NaN limits).
+  interval 1.5218 to 2.7311). One-sided tests keep the formula of the `1 - 2 alpha` interval for alpha 0.5 and more
+  (measured 2026-12-02, `re-workspace/scratch/vartest/p7`, local only): A against variance 2 gave 2.0104 and 2.0104 at
+  alpha 0.5, 2.3224 and 1.7517 at 0.6 and 4.5031 and 1.0616 at 0.9 (the lower limit then above the upper one), for the
+  upper and the lower tail alike; `vartest2` the same (A over B, 0.9: 1.2349 and 0.1809). Sheaf gives the same.
 - Edge cases (`vartest1`/`vartest2`): variance 0 or negative fails (the call returns false, outputs untouched);
   n = 2 works (C, var 2: chi2 2.25, df 1, p 0.26722880508204305, limits 0.8957, 4582.16); a flat sample gives
   chi2 0, df 0, p 0, limits unset; as the second sample of the F test the statistic and p stay unset and the

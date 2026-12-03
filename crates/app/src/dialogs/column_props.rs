@@ -295,6 +295,8 @@ impl ColumnPropsDialog {
             _ => (self.width as u16 != DEFAULT_WIDTH).then_some(self.width as u16),
         };
         doc.apply("Change column properties", move |p| {
+            // T629: cell formulas that read the column follow its new short name.
+            p.rename_column_references(id, &name);
             if let Some(c) = p.column_mut(id) {
                 c.short_name = name;
                 c.long_name = long_name;

@@ -1839,9 +1839,14 @@ Formula Bar. Origin 2016 has neither.
   deleted rows; a reference to a deleted cell, or a range all of whose rows were deleted, becomes `#REF!`, so the
   formula no longer runs and its cell is empty. `$` keeps its place in the text but does not hold the reference (it
   only matters in Fill Down). Sorting rewrites no reference.
-- **Not done:** references from other sheets that follow this sheet's rows, references that follow moved columns,
-  filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and cell
-  formulas in `.opj` files.
+- **Across sheets and column edits (T629):** the book's other sheets' references that name this sheet
+  (`Sheet1!B3`, ranges too) follow its inserted and deleted rows the same way. A reference names its column by short
+  name, so moving a column (Move Columns, Swap) changes nothing; changing a column's short name (Column Properties)
+  or a sheet's name rewrites every reference of the book to the new name, and deleting a column turns its references
+  into `#REF!` (the formula cells are then empty). A new name a reference cannot spell (a column name that is not
+  capital letters, a sheet name with other than letters, digits and `_`) also gives `#REF!`.
+- **Not done:** filling right or into a chosen range, A1 references to other workbooks, a marker on formula cells, and
+  cell formulas in `.opj` files.
 
 ## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
 

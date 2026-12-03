@@ -3,11 +3,12 @@
 //! the active one selected; OK goes to the selected sheet, Close closes. Sheaf shows the columns it can
 //! fill: Index, Name, Long Name, Columns, Rows and Comments. Rules in `docs/spec/workbook-model.md` 13h.
 //! The Actions menu and a row's right-click menu (T180) act on the selected sheets: Ctrl+click adds or
-//! removes a sheet, Shift+click selects the run from the last click.
+//! removes a sheet, Shift+click selects the run from the last click. Their items, greying and effects
+//! follow Origin 2016's (T93, measured 2026-12-02); a right-click does not change the selection.
 
 use eframe::egui::{self, RichText};
 use sheaf_core::sheet_tab::SheetMove;
-use sheaf_core::{Project, WindowId, Worksheet};
+use sheaf_core::{Project, WindowId, Workbook, Worksheet};
 use std::collections::BTreeSet;
 
 pub enum NavigateOutcome {
@@ -29,8 +30,8 @@ pub enum NavigateOutcome {
     },
 }
 
-/// The items of Origin's Actions menu that Sheaf has (T180). Set Current Order as Sheet Order is
-/// [`NavigateOutcome::Reorder`].
+/// The items of Origin's Actions menu (T180, T93). Set Current Order as Sheet Order is
+/// [`NavigateOutcome::Reorder`]; Delete comes after its Yes in the dialog's warning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavAction {
     Activate,
@@ -39,11 +40,12 @@ pub enum NavAction {
     ClearData,
     Delete,
     Move(SheetMove),
-    /// Move to > New Book and Duplicate to New Book (T184): the sheets go, or are copied, to one new
+    /// Move to New Book and Duplicate to New Book (T184): the sheets go, or are copied, to one new
     /// workbook.
     MoveToNewBook,
     DuplicateToNewBook,
-    /// Move to > a workbook (T191): the sheets go to the end of that workbook.
+    /// Move to Book > a workbook (T191, Sheaf's, after later Origins' Move to Selected Book): the sheets
+    /// go to the end of that workbook.
     MoveToBook(WindowId),
     /// Exclude from Plotting dialogs (T184): set on every sheet, or cleared when all have it.
     ExcludeFromPlotting,
@@ -94,8 +96,10 @@ pub struct SheetNavigateDialog {
     /// The sheets the Actions work on (T180); only `selected` when it does not hold it.
     pub picked: BTreeSet<usize>,
     sort: Option<(SortColumn, bool)>,
-    /// The project's other workbooks (id, name), for Move to (T191); refreshed each frame.
+    /// The project's other workbooks (id, name), for Move to Book (T191); refreshed each frame.
     other_books: Vec<(WindowId, String)>,
+    /// Delete was chosen for these sheets: Origin's warning asks first (T93).
+    confirm_delete: Option<Vec<usize>>,
 }
 
 impl SheetNavigateDialog {
@@ -106,6 +110,7 @@ impl SheetNavigateDialog {
             picked: BTreeSet::from([active]),
             sort: None,
             other_books: Vec::new(),
+            confirm_delete: None,
         }
     }
 
@@ -129,44 +134,62 @@ impl SheetNavigateDialog {
         if self.picked.contains(&self.selected) { self.picked.iter().copied().collect() } else { vec![self.selected] }
     }
 
-    /// The Actions items (T180), as Origin's list them; the chosen one ends in `outcome`.
-    fn actions_menu(&self, ui: &mut egui::Ui, all: &[Worksheet], order: &[usize], outcome: &mut NavigateOutcome) {
-        let sheets = all.len();
+    /// The Actions items in Origin 2016's order and greying (T93): Activate for one sheet; Move Before
+    /// lists the sheets ("1 Sheet1"), and it, Move to Begin and Move to End are greyed where they would
+    /// change nothing; Delete stays enabled with every sheet selected (the workbook goes). Move to Book and
+    /// Exclude from Plotting dialogs are Sheaf's, after later Origins. The chosen one ends in `outcome`.
+    fn actions_menu(&self, ui: &mut egui::Ui, book: &Workbook, order: &[usize], outcome: &mut NavigateOutcome) {
+        let sheets = book.sheets.len();
         let targets = self.targets();
+        let mut chosen = None;
         let mut act = |ui: &mut egui::Ui, label: &str, enabled: bool, action: NavAction| {
             if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
-                *outcome = NavigateOutcome::Act { book: self.book, sheets: targets.clone(), action };
+                chosen = Some(action);
                 ui.close();
             }
         };
         act(ui, "Activate", targets.len() == 1, NavAction::Activate);
-        act(ui, "Duplicate", true, NavAction::Duplicate);
-        act(ui, "Duplicate without Data", true, NavAction::DuplicateWithoutData);
-        act(ui, "Clear all Data", true, NavAction::ClearData);
-        act(ui, "Delete", targets.len() < sheets, NavAction::Delete);
         ui.separator();
-        act(ui, "Move Before", true, NavAction::Move(SheetMove::Before));
-        act(ui, "Move to Behind", true, NavAction::Move(SheetMove::Behind));
-        act(ui, "Move to End", true, NavAction::Move(SheetMove::End));
-        ui.menu_button("Move to", |ui| {
-            act(ui, "New Book", targets.len() < sheets, NavAction::MoveToNewBook);
-            if !self.other_books.is_empty() {
-                ui.separator();
-            }
-            for (id, name) in &self.other_books {
-                act(ui, name, targets.len() < sheets, NavAction::MoveToBook(*id));
+        act(ui, "Duplicate", true, NavAction::Duplicate);
+        act(ui, "Duplicate Without Data", true, NavAction::DuplicateWithoutData);
+        ui.separator();
+        act(ui, "Clear All Data", true, NavAction::ClearData);
+        act(ui, "Delete", true, NavAction::Delete);
+        ui.separator();
+        ui.menu_button("Move Before", |ui| {
+            for (i, sheet) in book.sheets.iter().enumerate() {
+                let to = SheetMove::Before(i);
+                act(
+                    ui,
+                    &format!("{} {}", i + 1, sheet.name),
+                    book.move_changes_order(&targets, to),
+                    NavAction::Move(to),
+                );
             }
         });
-        act(ui, "Duplicate to New Book", true, NavAction::DuplicateToNewBook);
-        ui.separator();
-        let excluded = targets.iter().all(|&i| all.get(i).is_some_and(|s| s.exclude_from_plotting));
-        let label = if excluded { "\u{2713} Exclude from Plotting dialogs" } else { "Exclude from Plotting dialogs" };
-        act(ui, label, true, NavAction::ExcludeFromPlotting);
-        ui.separator();
-        let reorder = order.iter().copied().ne(0..sheets);
-        if ui.add_enabled(reorder, egui::Button::new("Set Current Order as Sheet Order")).clicked() {
+        for (label, to) in [("Move to Begin", SheetMove::Begin), ("Move to End", SheetMove::End)] {
+            act(ui, label, book.move_changes_order(&targets, to), NavAction::Move(to));
+        }
+        if ui.button("Set Current Order as Sheet Order").clicked() {
             *outcome = NavigateOutcome::Reorder { book: self.book, order: order.to_vec() };
             ui.close();
+        }
+        ui.separator();
+        act(ui, "Move to New Book", targets.len() < sheets, NavAction::MoveToNewBook);
+        act(ui, "Duplicate to New Book", true, NavAction::DuplicateToNewBook);
+        if !self.other_books.is_empty() {
+            ui.menu_button("Move to Book", |ui| {
+                for (id, name) in &self.other_books {
+                    act(ui, name, targets.len() < sheets, NavAction::MoveToBook(*id));
+                }
+            });
+        }
+        ui.separator();
+        let excluded = targets.iter().all(|&i| book.sheets.get(i).is_some_and(|s| s.exclude_from_plotting));
+        let label = if excluded { "\u{2713} Exclude from Plotting dialogs" } else { "Exclude from Plotting dialogs" };
+        act(ui, label, true, NavAction::ExcludeFromPlotting);
+        if let Some(action) = chosen {
+            *outcome = NavigateOutcome::Act { book: self.book, sheets: targets, action };
         }
     }
 
@@ -212,10 +235,10 @@ impl SheetNavigateDialog {
                     || (0..book.sheets.len()).collect::<Vec<_>>(),
                     |(column, descending)| column.order(&book.sheets, descending),
                 );
-                ui.menu_button("Actions", |ui| self.actions_menu(ui, &book.sheets, &shown, &mut outcome));
+                ui.menu_button("Actions", |ui| self.actions_menu(ui, book, &shown, &mut outcome));
                 let order = egui::ScrollArea::vertical()
                     .max_height(280.0)
-                    .show(ui, |ui| self.table(ui, &book.sheets, &mut outcome))
+                    .show(ui, |ui| self.table(ui, book, &mut outcome))
                     .inner;
                 ui.horizontal(|ui| {
                     let has_reorder = order.iter().copied().ne(0..book.sheets.len());
@@ -233,14 +256,47 @@ impl SheetNavigateDialog {
                         outcome = NavigateOutcome::Closed;
                     }
                 });
-                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if self.confirm_delete.is_none() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     outcome = NavigateOutcome::Closed;
                 }
             });
+        // Delete asks first, as Origin 2016's warning (Yes deletes, No or Escape keeps the sheets).
+        if let NavigateOutcome::Act { action: NavAction::Delete, sheets, .. } = &outcome {
+            self.confirm_delete = Some(sheets.clone());
+            outcome = NavigateOutcome::Open;
+        } else if let Some(sheets) = self.confirm_delete.clone() {
+            let mut answer = None;
+            egui::Window::new("Warning")
+                .id(egui::Id::new("sheet_navigate_delete"))
+                .collapsible(false)
+                .resizable(false)
+                .order(egui::Order::Foreground)
+                .show(ctx, |ui| {
+                    ui.label("Do you want to delete the selected worksheets?");
+                    ui.horizontal(|ui| {
+                        if ui.button("Yes").clicked() {
+                            answer = Some(true);
+                        }
+                        if ui.button("No").clicked() {
+                            answer = Some(false);
+                        }
+                    });
+                });
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                answer = Some(false);
+            }
+            if let Some(yes) = answer {
+                self.confirm_delete = None;
+                if yes {
+                    outcome = NavigateOutcome::Act { book: self.book, sheets, action: NavAction::Delete };
+                }
+            }
+        }
         if !open { NavigateOutcome::Closed } else { outcome }
     }
 
-    fn table(&mut self, ui: &mut egui::Ui, sheets: &[Worksheet], outcome: &mut NavigateOutcome) -> Vec<usize> {
+    fn table(&mut self, ui: &mut egui::Ui, book: &Workbook, outcome: &mut NavigateOutcome) -> Vec<usize> {
+        let sheets = &book.sheets;
         egui::Grid::new("sheet_navigate_grid")
             .striped(true)
             .num_columns(SortColumn::HEADERS.len())
@@ -280,13 +336,10 @@ impl SheetNavigateDialog {
                     if index.clicked() || name.clicked() {
                         self.click(ui, i, &order);
                     }
-                    // A right-click on a sheet not selected picks it first, as a list does.
-                    if (index.secondary_clicked() || name.secondary_clicked()) && !self.targets().contains(&i) {
-                        self.picked = BTreeSet::from([i]);
-                        self.selected = i;
-                    }
+                    // A right-click opens the Actions on the selection as it is: Origin 2016 does not move
+                    // the selection to the clicked row (measured 2026-12-02).
                     for row in [&index, &name] {
-                        row.context_menu(|ui| self.actions_menu(ui, sheets, &order, outcome));
+                        row.context_menu(|ui| self.actions_menu(ui, book, &order, outcome));
                     }
                     if index.double_clicked() || name.double_clicked() {
                         *outcome = NavigateOutcome::Go { book: self.book, sheet: i };

@@ -4221,7 +4221,11 @@ fn the_short_name_of_a_window_follows_origins_rule_and_a_taken_one_is_refused() 
     click(&mut h, "OK");
     assert!(h.state().rename.as_ref().is_some_and(|r| r.error.is_some()), "refused");
     assert_eq!(project(&h).window(graph).unwrap().name(), "Graph1");
-    click(&mut h, "Cancel");
+    // A graph keeps _ and -, may start with a digit and takes 24 characters (Origin 2016, 2026-12-02).
+    assert!(has_label(&h, "Letters, digits, _ and -, at most 24 characters (as in Origin)."));
+    h.state_mut().rename.as_mut().unwrap().short_name = "2026 raw_data-run #3 (final)".to_string();
+    click(&mut h, "OK");
+    assert_eq!(project(&h).window(graph).unwrap().name(), "2026raw_data-run3final");
 }
 
 #[test]
@@ -9189,8 +9193,13 @@ fn mask_change_color_and_disable_masking_are_project_wide_undoable_steps() {
     h.state_mut().apply(Action::MaskColor, &ctx);
     assert_eq!(project(&h).mask_color, 2);
     assert_eq!(h.state().doc.undo_label(), Some("Change mask color"));
+    // The worksheet draws masked text in the project's colour (Origin 2016: green after one Change Color).
+    settle(&mut h);
+    assert_eq!(crate::grid::mask_color(&ctx), egui::Color32::from_rgb(0, 255, 0));
     h.state_mut().apply(Action::Undo, &ctx);
     assert_eq!(project(&h).mask_color, 1);
+    settle(&mut h);
+    assert_eq!(crate::grid::mask_color(&ctx), egui::Color32::from_rgb(255, 0, 0));
 
     let sheet = project(&h).workbooks().next().unwrap().sheet().clone();
     h.state_mut().books.entry(book).or_default().select_cells(&sheet, (0, 0), (0, 1));

@@ -264,6 +264,15 @@ impl BookUi {
         self.editing_label = None;
     }
 
+    /// The rows of a selected range of two or more cells (not whole columns, rows or the sheet), for Fill
+    /// Column With (T63): Origin 2016 then fills only those cells.
+    pub fn cell_rows(&self) -> Option<std::ops::Range<usize>> {
+        match &self.sel {
+            Sel::Cells { anchor, end } if anchor != end => Some(anchor.1.min(end.1)..anchor.1.max(end.1) + 1),
+            _ => None,
+        }
+    }
+
     /// The cells the clipboard commands work on, or `None` when nothing is selected.
     pub fn target(&self, sheet: &Worksheet) -> Option<Target> {
         let all: Vec<usize> = (0..sheet.columns.len()).collect();
@@ -603,9 +612,20 @@ const HEADER_DARK: Color32 = Color32::from_rgb(60, 60, 72);
 const LINE_HEADER: Color32 = Color32::from_rgb(120, 120, 120);
 const LINE_BODY: Color32 = Color32::from_rgb(200, 200, 200);
 const TEXT: Color32 = Color32::BLACK;
-/// A masked cell: light red fill and red text (Origin draws masked points red).
-const MASK_FILL: Color32 = Color32::from_rgb(255, 224, 224);
-const MASK_TEXT: Color32 = Color32::from_rgb(190, 0, 0);
+/// The text colour of a masked cell before the program has set the project's mask colour: Origin's
+/// first mask colour, red.
+const MASK_TEXT: Color32 = Color32::from_rgb(255, 0, 0);
+
+/// Tells the grid the project's mask colour (Column > Mask > Change Color); the program sets it every
+/// frame. Origin 2016 draws a masked cell's text in it on the cell's usual background, and with masking
+/// disabled as an ordinary cell (measured 2026-12-02, T10).
+pub fn set_mask_color(ctx: &egui::Context, color: Color32) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("grid_mask_color"), color));
+}
+
+pub(crate) fn mask_color(ctx: &egui::Context) -> Color32 {
+    ctx.data(|d| d.get_temp(egui::Id::new("grid_mask_color"))).unwrap_or(MASK_TEXT)
+}
 
 /// The width in pixels a column is drawn with when it starts being frozen: its own fixed width, the
 /// width the user dragged it to in the frozen block, or the width it had in the scrolling table.
@@ -2570,9 +2590,6 @@ fn body_cell(
         Look::Anchor if !single => {
             ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
         }
-        _ if column.mask.contains(&r) => {
-            ui.painter().rect_filled(rect, 0.0, MASK_FILL);
-        }
         _ => {
             if let Some(fill) = look_of_cell.fill {
                 ui.painter().rect_filled(rect, 0.0, Color32::from_rgb(fill.r, fill.g, fill.b));
@@ -2639,7 +2656,7 @@ fn body_cell(
 
     let color = match look {
         Look::Dark => Color32::WHITE,
-        _ if column.mask.contains(&r) => MASK_TEXT,
+        _ if column.active_mask().is_some_and(|m| m.contains(&r)) => mask_color(ui.ctx()),
         _ => match look_of_cell.text_color {
             Some(font) => Color32::from_rgb(font.r, font.g, font.b),
             None => TEXT,

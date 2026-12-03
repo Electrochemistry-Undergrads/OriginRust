@@ -4312,10 +4312,20 @@ impl SheafApp {
                 let seed = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(1, |t| t.as_nanos() as u64);
+                // T63: a selected cell range is filled on its rows only, as Origin 2016 does.
+                let range = columns
+                    .first()
+                    .and_then(|c| self.doc.project().locate(*c))
+                    .and_then(|(b, _, _)| self.books.get(&b.id))
+                    .and_then(|s| s.cell_rows());
                 let filled = self.doc.edit("Fill column", |p| {
                     let mut rows = 0;
                     for (k, c) in columns.iter().enumerate() {
-                        rows = p.fill_quick(*c, kind, seed.wrapping_add(k as u64))?;
+                        let seed = seed.wrapping_add(k as u64);
+                        rows = match &range {
+                            Some(r) => p.fill_quick_rows(*c, kind, r.clone(), seed)?,
+                            None => p.fill_quick(*c, kind, seed)?,
+                        };
                     }
                     Ok::<usize, sheaf_core::fill_pattern::FillError>(rows)
                 });
@@ -4988,7 +4998,16 @@ impl SheafApp {
                 }
             }
             SheetOp::Duplicate => {
-                self.doc.apply("Duplicate sheet", |p| duplicate_sheet(p, book, active));
+                // T93: after the last sheet, named as Origin 2016's copies, and active.
+                if let Err(e) = self.doc.edit("Duplicate sheet", |p| {
+                    let at = p.duplicate_sheet(book, active)?;
+                    if let Some(b) = p.workbook_mut(book) {
+                        b.active_sheet = at;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
+                }) {
+                    self.warn(e.to_string());
+                }
                 if let Some(state) = self.books.get_mut(&book) {
                     state.clear_selection();
                 }
@@ -6236,7 +6255,9 @@ impl SheafApp {
         }
     }
 
-    /// An item of Navigate Worksheets' Actions menu (T180) on `sheets`; each is one undo step.
+    /// An item of Navigate Worksheets' Actions menu (T180, T93) on `sheets`; each is one undo step. As in
+    /// Origin 2016, Duplicate, Duplicate Without Data and Clear All Data keep the active sheet and the
+    /// dialog's selection (the copies go after the last sheet).
     fn navigate_action(
         &mut self,
         book: WindowId,
@@ -6266,20 +6287,29 @@ impl SheafApp {
                 }
                 return;
             }
-            NavAction::Duplicate => {
-                // From the last, so that each copy lands right after its sheet.
-                self.doc.apply("Duplicate sheets", |p| {
-                    for &s in sheets.iter().rev() {
-                        duplicate_sheet(p, book, s);
+            NavAction::Duplicate | NavAction::DuplicateWithoutData => {
+                let (label, with_data) = if action == NavAction::Duplicate {
+                    ("Duplicate sheets", true)
+                } else {
+                    ("Duplicate sheets without data", false)
+                };
+                let active = b.active_sheet;
+                if let Err(e) = self.doc.edit(label, |p| {
+                    for &s in &sheets {
+                        if with_data {
+                            p.duplicate_sheet(book, s)?;
+                        } else {
+                            p.duplicate_sheet_without_data(book, s)?;
+                        }
                     }
-                });
-            }
-            NavAction::DuplicateWithoutData => {
-                if let Err(e) = self.doc.edit("Duplicate sheets without data", |p| {
-                    sheets.iter().try_for_each(|&s| p.duplicate_sheet_without_data(book, s).map(|_| ()))
+                    if let Some(w) = p.workbook_mut(book) {
+                        w.active_sheet = active;
+                    }
+                    Ok::<_, sheaf_core::project::ProjectError>(())
                 }) {
                     self.warn(e.to_string());
                 }
+                return;
             }
             NavAction::MoveToNewBook | NavAction::DuplicateToNewBook => {
                 let moving = action == NavAction::MoveToNewBook;
@@ -6334,10 +6364,15 @@ impl SheafApp {
                         p.clear_sheet(book, s);
                     }
                 });
+                if let Some(state) = self.books.get_mut(&book) {
+                    state.clear_selection();
+                }
+                return;
             }
             NavAction::Delete => {
+                // Origin 2016 deletes the workbook when every sheet is deleted (measured 2026-12-02).
                 if sheets.len() >= count {
-                    self.warn("A workbook keeps at least one sheet".to_string());
+                    self.apply(Action::DeleteWindow(book), ctx);
                     return;
                 }
                 let ids: Vec<ColumnId> =
@@ -8473,6 +8508,8 @@ impl SheafApp {
         let menu_ctx = self.menu_context();
         menus::set_masking_disabled(ui.ctx(), self.doc.project().masking_disabled());
         menus::set_masked_hidden(ui.ctx(), self.doc.project().hide_masked);
+        let mask = self.doc.project().mask_color_rgb();
+        crate::grid::set_mask_color(ui.ctx(), egui::Color32::from_rgb(mask.r, mask.g, mask.b));
         menus::show_bar(ui, &menu_ctx, actions);
     }
 
@@ -9489,6 +9526,7 @@ impl SheafApp {
                 }
             }
         }
+        let renaming_graph = self.rename.as_ref().is_some_and(|d| self.doc.project().graph(d.window).is_some());
         if let Some(d) = &mut self.rename {
             let mut open = true;
             let mut done = false;
@@ -9504,7 +9542,11 @@ impl SheafApp {
                         ui.label("Short Name");
                         ui.add(egui::TextEdit::singleline(&mut d.short_name).desired_width(200.0));
                     });
-                    ui.weak("Letters and digits, at most 13 characters (as in Origin).");
+                    ui.weak(if renaming_graph {
+                        "Letters, digits, _ and -, at most 24 characters (as in Origin)."
+                    } else {
+                        "Letters and digits, at most 13 characters (as in Origin)."
+                    });
                     // T249: Origin's Window Properties have Comments.
                     ui.label("Comments");
                     ui.add(egui::TextEdit::multiline(&mut d.comments).desired_width(320.0).desired_rows(3));
@@ -10304,25 +10346,6 @@ fn fit_report_lines(r: &sheaf_core::fitting::Report) -> Vec<String> {
 /// Removes columns from every sheet, and from every graph the plots that used them.
 /// Duplicate: a copy of sheet `sheet` with its data right after it, active; its columns get new
 /// ids (their formats, notes and conditional formats follow them).
-fn duplicate_sheet(p: &mut Project, book: WindowId, sheet: usize) {
-    let Some(b) = p.workbook(book) else { return };
-    let Some(src) = b.sheets.get(sheet).cloned() else { return };
-    let mut n = b.sheets.len() + 1;
-    let name = loop {
-        let name = format!("{}_{n}", src.name);
-        if !b.sheets.iter().any(|s| s.name == name) {
-            break name;
-        }
-        n += 1;
-    };
-    let mut copy = p.sheet_copy(&src);
-    copy.name = name;
-    if let Some(b) = p.workbook_mut(book) {
-        b.sheets.insert(sheet + 1, copy);
-        b.active_sheet = sheet + 1;
-    }
-}
-
 pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
     if columns.is_empty() {
         return;

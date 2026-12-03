@@ -18,7 +18,9 @@
 //!   (the hint of Origin's window: `Boston "New York" Chicago`; the quoting is not measured).
 //!
 //! The same submenu's Row Numbers, Uniform Random Numbers and Normal Random Numbers have no window
-//! ([`QuickFill`], T63 group H, documented, not measured): they fill every row of the sheet.
+//! ([`QuickFill`], T63 group H; measured in Origin 2016 on 2026-12-02): on whole columns they fill every
+//! row of the sheet (its longest column; 32 rows on a new sheet), on a selected cell range only its
+//! cells, Row Numbers with each cell's own row number ([`Project::fill_quick_rows`]).
 
 use crate::column::ColumnData;
 use crate::datetime::{DatePattern, TimePattern};
@@ -315,6 +317,44 @@ impl Project {
         col.formula = None;
         col.before_formula = None;
         Ok(rows)
+    }
+
+    /// [`Project::fill_quick`] on the rows `rows` of `column` only, for a selected cell range: Row Numbers
+    /// writes each cell's own row number (Origin 2016 wrote 2, 3, 4 into C2:C4 and left C1 empty, measured
+    /// 2026-12-02), the random fills new numbers. The other cells keep their values; rows the column did
+    /// not have yet above the range are empty. Returns how many rows were written.
+    pub fn fill_quick_rows(
+        &mut self,
+        column: ColumnId,
+        kind: QuickFill,
+        rows: std::ops::Range<usize>,
+        seed: u64,
+    ) -> Result<usize, FillError> {
+        let col = self.column_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let values: Vec<f64> = match kind {
+            QuickFill::RowNumbers => rows.clone().map(|r| (r + 1) as f64).collect(),
+            _ => kind.values(rows.len(), seed),
+        };
+        let len = col.data.len();
+        let old_numbers: Vec<f64> = col.numeric().map(<[f64]>::to_vec).unwrap_or_default();
+        let mut numbers = vec![f64::NAN; len.max(rows.end)];
+        let mut texts = BTreeMap::new();
+        for r in (0..len).filter(|r| !rows.contains(r)) {
+            numbers[r] = old_numbers.get(r).copied().unwrap_or(f64::NAN);
+            if let Some(t) = col.data.text_cell(r) {
+                texts.insert(r, t.to_string());
+            }
+        }
+        for (r, v) in rows.clone().zip(values) {
+            numbers[r] = v;
+        }
+        col.data = if texts.is_empty() { ColumnData::numeric(numbers) } else { ColumnData::mixed(numbers, texts) };
+        col.formula = None;
+        col.before_formula = None;
+        Ok(rows.len())
     }
 
     /// Fills `column` with `pattern` from its first row; rows below what the fill writes keep their

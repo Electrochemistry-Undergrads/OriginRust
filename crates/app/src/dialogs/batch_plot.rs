@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use sheaf_core::batch_plot::MatchBy;
-use sheaf_core::project::clean_window_name;
+use sheaf_core::project::clean_graph_name;
 use sheaf_core::{ColumnId, Designation, Project, WindowId};
 
 pub enum BatchOutcome {
@@ -49,7 +49,11 @@ impl GraphNames {
 }
 
 fn short_name(project: &Project, id: WindowId, wanted: &str) -> String {
-    let base = clean_window_name(wanted);
+    // Graph short names keep `_` and `-` and take 24 characters (Origin 2016, workbook-model.md 1).
+    let base = match clean_graph_name(wanted) {
+        name if name.is_empty() => "Graph".to_string(),
+        name => name,
+    };
     let available = |name: &str| project.window_by_name(name).is_none_or(|w| w.id() == id);
     if available(&base) {
         return base;
@@ -57,8 +61,8 @@ fn short_name(project: &Project, id: WindowId, wanted: &str) -> String {
     (1usize..)
         .map(|n| {
             let suffix = n.to_string();
-            // The project short-name limit is 13 ASCII characters, including the suffix.
-            let prefix = &base[..base.len().min(13usize.saturating_sub(suffix.len()))];
+            // The graph short-name limit is 24 ASCII characters, including the suffix.
+            let prefix = &base[..base.len().min(24usize.saturating_sub(suffix.len()))];
             format!("{prefix}{suffix}")
         })
         .find(|name| available(name))

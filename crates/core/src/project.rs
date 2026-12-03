@@ -169,6 +169,14 @@ pub fn clean_window_name(text: &str) -> String {
     name.chars().take(13).collect()
 }
 
+/// Origin's rule for the short name of a graph window (measured in Origin 2016 with `win -r` on
+/// 2026-12-02, workbook-model.md 1), not the workbook one: ASCII letters, digits, `_` and `-` are kept and
+/// every other character is dropped (`a.b`, `a#b`, `a(b)`, `my graph` give `ab` and `mygraph`); a name may
+/// start with a digit (`1abc` stays); the result is cut to 24 characters without a message.
+pub fn clean_graph_name(text: &str) -> String {
+    text.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(24).collect()
+}
+
 /// `formula` with every `[old]` (any case) replaced by `[new]`.
 fn replace_book_reference(formula: &str, old: &str, new: &str) -> String {
     let needle = format!("[{}]", old.to_ascii_lowercase());
@@ -612,13 +620,18 @@ impl Project {
         self.next_id = self.next_id.max(max + 1);
     }
 
-    /// Gives window `id` the short name `wanted`, cleaned by Origin's rule ([`clean_window_name`]).
-    /// Refused (with a message) when another window has the cleaned name, in any case. Column
+    /// Gives window `id` the short name `wanted`, cleaned by Origin's rule ([`clean_window_name`], for a
+    /// graph [`clean_graph_name`]). Refused (with a message) when another window has the cleaned name, in
+    /// any case, or when nothing of a graph name is left. Column
     /// formulas that name the old window (`[Old]...`) are changed to the new name. Returns the name
     /// the window got.
     pub fn rename_window(&mut self, id: WindowId, wanted: &str) -> Result<String, String> {
-        let new = clean_window_name(wanted);
-        let old = self.window(id).map(|w| w.name().to_string()).ok_or_else(|| "no such window".to_string())?;
+        let window = self.window(id).ok_or_else(|| "no such window".to_string())?;
+        let old = window.name().to_string();
+        let new = if matches!(window, Window::Graph(_)) { clean_graph_name(wanted) } else { clean_window_name(wanted) };
+        if new.is_empty() {
+            return Err("A graph name needs letters, digits, _ or -.".to_string());
+        }
         if self.windows.iter().any(|w| w.id() != id && w.name().eq_ignore_ascii_case(&new)) {
             return Err(format!("The name {new} is already used by another window."));
         }
@@ -2863,6 +2876,23 @@ mod tests {
         assert_eq!(clean_window_name("123"), "A123");
         assert_eq!(clean_window_name("12345678901234"), "A123456789012");
         assert_eq!(clean_window_name("___"), "A");
+        // Graphs keep `_` and `-`, may start with a digit and take 24 characters (Origin 2016, 2026-12-02).
+        for (typed, got) in [
+            ("1abc", "1abc"),
+            ("a.b", "ab"),
+            ("a_b-c", "a_b-c"),
+            ("my graph", "mygraph"),
+            ("a#b/c(d)[e],f$g@h+i", "abcdefghi"),
+            ("___", "___"),
+            ("abcdefghijklmnopqrstuvwxyz0123456789", "abcdefghijklmnopqrstuvwx"),
+        ] {
+            assert_eq!(clean_graph_name(typed), got, "{typed}");
+        }
+        let mut q = Project::new();
+        let g = q.add_graph(Template::Line);
+        assert_eq!(q.rename_window(g, "1st run-B").unwrap(), "1strun-B");
+        assert!(q.rename_window(g, "###").is_err());
+        assert_eq!(q.window(g).unwrap().name(), "1strun-B");
         // A file's name as a window name: cleaned, then numbered when taken (Origin's gray, gray1).
         let mut p = Project::new();
         assert_eq!(p.unique_name_from("my photo"), "myphoto");

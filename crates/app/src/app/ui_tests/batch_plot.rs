@@ -48,7 +48,7 @@ fn duplicate_with_new_columns_makes_a_copy_per_ticked_column() {
     enter_name(&mut h, "Graph Long Name", "<auto>");
     click(&mut h, "OK");
     let copy = project(&h).graphs().last().unwrap();
-    assert_eq!(copy.name, "TraceC");
+    assert_eq!(copy.name, "Trace-C", "graph names keep -");
     assert!(copy.long_name.ends_with(" - Copy"));
 }
 
@@ -81,8 +81,8 @@ fn duplicate_with_new_sheets_uses_the_remapped_plot_names_and_keeps_short_names_
     let graphs: Vec<_> = project(&h).graphs().collect();
     assert_eq!(graphs.len(), 3);
     assert_eq!(graphs[0].name, "runcomparison");
-    assert_eq!(graphs[1].name, "RunCompariso1");
-    assert_eq!(graphs[2].name, "RunCompariso2");
+    assert_eq!(graphs[1].name, "RunComparison1");
+    assert_eq!(graphs[2].name, "RunComparison2");
     assert_eq!(graphs[1].long_name, "RunTwo - Second signal (C)");
     assert_eq!(graphs[2].long_name, "RunThree - Third signal (C)");
     for (g, y) in graphs[1..].iter().zip(targets) {

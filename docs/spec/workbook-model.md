@@ -175,7 +175,12 @@ name), a name that is then empty or starts with a digit gets an `A` in front (`1
 `A`), and the result is cut to 13 characters without a message (`12345678901234` becomes `A123456789012`). A name
 another window has brings up a message (not measured further). Sheaf: `project::clean_window_name` and
 `Project::rename_window` (refuses a name in use, any case, and changes `[Old]` in column formulas to the new name),
-used by the Short Name field of the window's Properties (rename) window; graphs follow the same rule (unmeasured).
+used by the Short Name field of the window's Properties (rename) window. Graph windows have their own rule (measured
+with `win -r` in Origin 2016 on 2026-12-02, `re-workspace/scratch/graph-names`, local only): letters, digits, `_` and
+`-` stay and every other character is dropped (`a.b`, `a#b`, `a(b)`, `a+b` give `ab`, `my graph` gives `mygraph`), a
+leading digit stays (`1abc`), and the result is cut to 24 characters without a message. Sheaf:
+`project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names; a graph name with nothing
+left is refused (Sheaf's rule, not measured).
 - `.opj` writer: display formats are not stored (it counts them in `formats_dropped`); the new formats are kept only in the `.opj.sheaf` companion / project file.
 - The calendar is the proleptic Gregorian one; no time zone, no leap seconds. Display rounds to the millisecond and then truncates to the unit shown, like Origin.
 - Typing a date or time into a date column sets the number; the formula engine sees plain numbers, so `col(A) - col(A)[1]` gives days (times 1440 for minutes). Origin's `date()` and `time()` functions are not in the expression language yet.
@@ -354,13 +359,17 @@ Sort Columns > Custom and the column-header context menu now open the existing n
 Sheaf: `Project::mask_color` (saved with the project, Origin keeps it as a setting) and `cycle_mask_color`; Disable
 Masking is one project switch (`Project::set_masking_disabled`) copied into every column after each edit, so columns
 made later follow it (`Column::active_mask` is what analysis, plots, the categorical tools and conditional formatting
-read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`. The worksheet still shows
-masked cells in its mask colours while masking is disabled (Origin's sheet colours were not measured).
+read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`.
+- Masked cells in the worksheet (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t10-mask-cells`, local only):
+  the text of a masked cell, numbers and text alike, is drawn in the mask colour (pure red, 255 0 0, at first; pure
+  green after one Change Color) on the cell's usual white background, with no fill. With Disable Masking the masked
+  cells look like ordinary ones (black text) until masking is enabled again. Sheaf draws them the same way
+  (`grid::set_mask_color`, from `Project::mask_color_rgb` every frame).
 - Hide masked points (Origin's Mask toolbar switch `@MP`, measured 2026-11-15 with the same graph): the masked point
   and the two segments that meet at it disappear, leaving a gap as for a missing value; the axis range stayed as it
   was (the axes were not rescaled in that run). Sheaf: `Project::hide_masked`, Column > Mask > Hide Masked Points
   (Show Masked Points while on; Sheaf has no Mask toolbar, so the switch sits in this submenu); graphs treat hidden
-  masked rows as missing values, analysis is unchanged. The worksheet shows a masked cell with red text on a light red fill; Origin's own cell colour was not measured.
+  masked rows as missing values, analysis is unchanged. The worksheet shows a masked cell's text in the mask colour (see above).
 
 ### 13.2 Worksheet operations in Sheaf (T10)
 
@@ -824,14 +833,21 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to
   12:00 by an hour. OK fills every selected column, one undo step ("Fill column"); a refused fill (no
   value, no text item) keeps the window open with the reason.
-- **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented, **not
-  measured**: Origin's COM class was unregistered). They have no window: they fill every selected column at once,
-  one undo step ("Fill column"), from the Column menu or the column header's Fill Column with submenu.
+- **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented; row counts
+  measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/t63-fill`, local only). They have no window: they
+  fill every selected column at once, one undo step ("Fill column"), from the Column menu or the column header's
+  Fill Column with submenu.
   - Row Numbers writes 1, 2, 3, ... and the random items write uniform numbers on [0, 1) (as `rnd()`) or normal
     numbers with mean 0 and SD 1 (as `grnd()`). Each column gets its own random numbers.
-  - They write every row of the sheet (its longest column), and 32 rows into a sheet without rows (Origin's new
-    sheet has 32). Text cells and the column's formula go; the number format stays.
-  - Not measured: Origin's row count for a partly filled sheet and for a selected cell range, and its generator.
+  - On whole columns they write every row of the sheet (its longest column: Row Numbers on an empty B next to a
+    5-row A wrote 1 to 5), and 32 rows into a sheet without rows (Origin's new sheet has 32; it wrote 41 when the
+    maximized window had grown the sheet to 41 rows, which Sheaf's sheets do not do). Text cells and the
+    column's formula go; the number format stays.
+  - On a selected range of two or more cells they write only those cells (`Project::fill_quick_rows`): Row
+    Numbers on C2:C4 of an empty C wrote 2, 3 and 4 (each cell's own row number) and left C1 empty. The column's
+    other cells keep their values. One selected cell fills the whole column (Sheaf's rule, not measured).
+  - Not measured: several columns at once and the random items (the automated menu did not open their submenu
+    reliably), and Origin's generator.
 
 ## 13d. Sampling interval (T84, measured 2026-11-16, Origin 2016)
 
@@ -1090,34 +1106,55 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
   Name, Long Name, Columns, Rows and Comments. The Comments cell previews the first line and shows the
   full saved text on hover. Clicking an index or name picks a sheet, OK or a double click goes to it,
   and Close or Escape closes. Name and Comments is the editing route.
-- **Actions (T180, not measured; Origin's help lists the items).** The Actions menu above the list and a
-  row's right-click menu hold the same items and act on the selected sheets. A click picks one sheet,
+- **Actions (T180; measured in Origin 2016 on 2026-12-02 as T93, re-workspace/scratch/t93-actions, local
+  only).** The Actions menu above the list and a row's right-click menu hold the same items, in Origin
+  2016's order: Activate | Duplicate, Duplicate Without Data | Clear All Data, Delete | Move Before >, Move
+  to Begin, Move to End, Set Current Order as Sheet Order | Move to New Book, Duplicate to New Book. They act
+  on the selected sheets, at once (the window stays open and shows the result). A click picks one sheet,
   Ctrl+click adds or removes one (the last stays) and Shift+click selects the run from the last click in
-  the shown order; a right-click on an unselected row picks it first. Each item is one undo step:
-  - Activate (one sheet) goes to it, as OK does.
-  - Duplicate puts a copy with data right after each sheet ("Duplicate sheets"; the copy is named
-    `<name>_<n>` and becomes active). Duplicate without Data adds T90's copies after the last sheet.
-  - Clear all Data empties the sheets' columns, keeping columns, labels and formulas ("Clear worksheet
-    data").
-  - Delete removes the sheets and their columns from plots ("Delete sheets"); it is greyed when every
-    sheet is selected, since a workbook keeps one. The active sheet stays active when it is kept.
-  - Move Before and Move to Behind move each selected sheet one place towards the first or the last
-    sheet; a selected block moves together and stops at the ends. Move to End puts the selected sheets
-    last in their order ("Move worksheets"); the moved sheets stay selected.
-  - Set Current Order as Sheet Order is Apply Reorder.
-  - Move to > New Book (T184) moves the sheets, in their order, to one new workbook with the old
-    one's long name ("Move sheets to new book"); their columns keep their identities, so graphs of them
-    still plot them. It is greyed when every sheet is selected. Duplicate to New Book copies the
-    sheets with their data and new columns into one new workbook ("Duplicate sheets to new book").
-  - Exclude from Plotting dialogs (T184) marks the sheets (`Worksheet::exclude_from_plotting`), ticked
-    when all are marked; again clears it. Plot Setup and Layer Contents then do not list the sheets'
-    columns; plots already made stay. The `.opj` written here does not hold the mark (its save warns).
-  - Move to also lists the project's other workbooks (T191, Origin's Move to Selected Book): the
-    sheets go after that workbook's last sheet, the first of them active; a name the workbook already
-    has gets the next free number (`Sheet1` becomes `Sheet11`). Columns keep their identities, so
-    graphs follow; greyed when every sheet is selected ("Move sheets to book").
+  the shown order. A right-click does not change the selection: the menu acts on the sheets already
+  selected (Origin 2016 kept Sheet1 selected after a right-click on Sheet2). Each item is one undo step:
+  - Activate is greyed unless one sheet is selected; it goes to the sheet, as OK does.
+  - Duplicate adds a copy of each sheet, with its data and new columns, after the last sheet ("Duplicate
+    sheets"). A copy takes its sheet's name without the digits at the end and the first free number:
+    with Sheet1, Sheet2 and Data, Data's copy is Data1, Sheet2's Sheet3, and Sheet1 plus Sheet2 give
+    Sheet3 and Sheet4 in that order (`Workbook::copy_name`). The active sheet and the selection stay.
+    Duplicate Without Data adds T90's copies after the last sheet the same way (Sheet2 gave Sheet5 next
+    to Sheet1 to Sheet4); the active sheet stays.
+  - Clear All Data empties the sheets' columns at once, without a question, keeping columns, labels and
+    formulas ("Clear worksheet data").
+  - Delete asks "Do you want to delete the selected worksheets?" (Yes, No; Escape is No), then removes
+    the sheets and their columns from plots ("Delete sheets"). The active sheet stays active when it is
+    kept. Origin 2016 then asks a second time ("Are you sure you want to delete the sheet?", OK and
+    Cancel); Sheaf asks once. Delete stays enabled with every sheet selected: Origin then deletes the
+    workbook, its window closes, and Sheaf does the same (one undo step, "Delete window").
+  - Move Before lists the sheets as "1 Sheet1", "2 Sheet2", ...; choosing one puts the selected sheets,
+    together and in their order, right before it. A selected sheet and the sheet right after the
+    selection are greyed, since moving before them changes nothing (with Sheet2 of three selected, only
+    "1 Sheet1" is enabled). Move to Begin and Move to End put the selected sheets first or last, in their
+    order, and are greyed when the sheets already are there (Move to Begin for Sheet1; both with every
+    sheet selected). The moved sheets stay selected ("Move worksheets"); Creation Index does not change in
+    Origin. Origin 2016 has no Move to Behind.
+  - Set Current Order as Sheet Order is Apply Reorder; it is always enabled, as Origin's, and does
+    nothing when the shown order is the sheet order.
+  - Move to New Book (T184) moves the sheets, in their order, to one new workbook with the old one's long
+    name ("Move sheets to new book"); their columns keep their identities, so graphs of them still plot
+    them. Sheaf greys it when every sheet is selected (Origin 2016 leaves it enabled). Duplicate to New
+    Book copies the sheets with their data and new columns into one new workbook ("Duplicate sheets to
+    new book").
+  - Sheaf's, after later Origins' help (not in Origin 2016's menu): Move to Book lists the project's
+    other workbooks (T191, Origin's Move to Selected Book): the sheets go after that workbook's last
+    sheet, the first of them active; a name the workbook already has gets the next free number (`Sheet1`
+    becomes `Sheet11`). Columns keep their identities, so graphs follow; greyed when every sheet is
+    selected ("Move sheets to book"). Exclude from Plotting dialogs (T184) marks the sheets
+    (`Worksheet::exclude_from_plotting`), ticked when all are marked; again clears it. Plot Setup and
+    Layer Contents then do not list the sheets' columns; plots already made stay. The `.opj` written here
+    does not hold the mark (its save warns).
   - Not done: Origin's Excel-export exclusion.
     [Origin Navigate Worksheets](https://docs.originlab.com/origin-help/nav-wks-dialog/)
+- The sheet tab's Duplicate (T93, measured in Origin 2016 on 2026-12-02) also adds the copy after the
+  last sheet with the name of `Workbook::copy_name` (Sheet1 of Sheet1, Sheet2, Data gave Sheet3), and the
+  copy becomes the active sheet ("Duplicate sheet").
 - Clicking a Navigate Worksheets header in Sheaf previews its ascending order. Click it again for
   descending order. Index refers to the workbook order before applying. Apply Reorder commits the
   displayed permutation in one undo step and keeps the active worksheet. Equal values keep their

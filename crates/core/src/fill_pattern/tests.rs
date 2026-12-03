@@ -168,6 +168,25 @@ fn a_fill_writes_from_the_first_row_and_keeps_the_rows_below() {
 }
 
 #[test]
+fn quick_fills_on_a_cell_range_write_only_its_cells() {
+    // Origin 2016 (measured 2026-12-02): Row Numbers on C2:C4 of an empty C wrote 2, 3, 4, C1 empty.
+    let mut p = Project::new();
+    let book = p.add_workbook("B");
+    p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+    let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(Vec::new())).unwrap();
+    assert_eq!(p.fill_quick_rows(c, QuickFill::RowNumbers, 1..4, 1).unwrap(), 3);
+    let v = p.numeric(c).unwrap().to_vec();
+    assert!(v[0].is_nan() && v[1..] == [2.0, 3.0, 4.0], "{v:?}");
+    // The other cells keep their values, text included.
+    let t = p.add_column(book, 0, Designation::Y, ColumnData::text(vec!["a".into(), "b".into(), "c".into()])).unwrap();
+    p.fill_quick_rows(t, QuickFill::Uniform, 1..2, 7).unwrap();
+    let col = p.column(t).unwrap();
+    assert_eq!((col.data.text_cell(0), col.data.text_cell(2)), (Some("a"), Some("c")));
+    assert!(col.numeric().is_some_and(|n| (0.0..1.0).contains(&n[1])));
+    assert_eq!(p.fill_quick_rows(t, QuickFill::Normal, 2..2, 7).unwrap(), 0);
+}
+
+#[test]
 fn quick_fills_cover_every_row_of_the_sheet() {
     let mut p = Project::new();
     let book = p.add_workbook("B");

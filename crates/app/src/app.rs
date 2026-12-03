@@ -4919,14 +4919,12 @@ impl SheafApp {
         let rows = t.rows.clone();
         let label = if insert { "Insert rows" } else { "Delete rows" };
         self.doc.apply(label, |p| {
-            // T629: through the book, so the other sheets' cell formulas follow the rows too.
-            if let Some(b) = p.workbook_mut(book) {
-                locked = if insert {
-                    b.insert_rows(sheet_index, &t.columns, rows.start, rows.len())
-                } else {
-                    b.delete_rows(sheet_index, &t.columns, rows.clone())
-                };
-            }
+            // T629, T637: through the project, so other sheets' and other books' cell formulas follow the rows too.
+            locked = if insert {
+                p.insert_rows(book, sheet_index, &t.columns, rows.start, rows.len())
+            } else {
+                p.delete_rows(book, sheet_index, &t.columns, rows.clone())
+            };
             let _ = p.reapply_row_filter(book, sheet_index);
         });
         if locked > 0 {

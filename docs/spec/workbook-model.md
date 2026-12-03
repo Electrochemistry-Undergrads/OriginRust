@@ -1854,12 +1854,13 @@ Formula Bar. Origin 2016 has neither.
   a note, whose popup wins. Sheaf's own look.
 - **Other workbooks (T632):** `[Book2]Sheet1!B3` and `[Book2]Sheet1!A1:A5` read a sheet of another workbook, named
   by its short name in any case; they become the column formula's `[Book2]Sheet1!col(B)[3]`. A book, sheet or column
-  that does not exist leaves the reference as typed (the formula cannot run, its cell stays empty). These references
-  do not follow rows inserted or deleted in the other book, nor its renames, and Fill Right leaves them as written.
+  that does not exist leaves the reference as typed (the formula cannot run, its cell stays empty). Fill Right leaves
+  them as written. They follow the other book's inserted and deleted rows, its column and sheet renames, its deleted
+  columns (`#REF!`) and the book's own rename (T637), as references inside a book follow its edits.
 - **Fill Block (T633):** with a block of cells selected whose top-left cell holds a formula, the Formula Bar shows Fill
   Block: the formula goes to every other cell of the block, each copy's relative rows moved as Fill Down and its
   relative columns as Fill Right by its distance from the top-left cell. One undo step, "Fill Block".
-- **Not done:** references to other books that follow that book's edits, and cell formulas in `.opj` files.
+- **Not done:** cell formulas in `.opj` files.
 
 ## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
 

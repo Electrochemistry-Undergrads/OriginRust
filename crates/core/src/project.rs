@@ -653,6 +653,10 @@ impl Project {
                     }
                 }
             }
+            // T637: cell formulas that name the book follow too.
+            if matches!(self.window(id), Some(Window::Workbook(_))) {
+                self.rename_book_in_cell_formulas(&old, &new);
+            }
         }
         Ok(new)
     }

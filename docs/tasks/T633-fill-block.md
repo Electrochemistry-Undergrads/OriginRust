@@ -12,7 +12,7 @@ and Fill Right together; `$` holds a row or column). One undo step.
 
 ## Left
 
-- References to other books that follow that book's edits; cell formulas in `.opj` files.
+- Cell formulas in `.opj` files (references to other books follow their edits: T637).
 
 ## Tests
 

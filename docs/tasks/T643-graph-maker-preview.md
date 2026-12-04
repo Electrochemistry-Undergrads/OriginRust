@@ -12,7 +12,7 @@ cannot make a graph it says why. The project gets nothing from the preview.
 
 ## Left
 
-- Dragging columns into the slots.
+- (Dragging columns into the slots: T644.)
 
 ## Tests
 

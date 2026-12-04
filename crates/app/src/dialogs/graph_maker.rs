@@ -3,10 +3,39 @@
 //!
 //! **Preview** (T643): the window draws the graph the slots would make: `Project::graph_maker` on a copy of the
 //! project, rendered small through the export path, again only when the slots or the document change.
+//!
+//! **Dragging** (T644): a row of column chips can be dragged onto the X, Y, Color, Size, Group and Panel drop zones;
+//! a drop follows the same rule as the boxes ([`GraphMakerDialog::drop_into`]).
 
 use eframe::egui;
 use sheaf_core::graph_maker::{GraphMakerSpec, KINDS};
 use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
+
+/// A slot of the Graph Maker (T644).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    X,
+    Y,
+    Color,
+    Size,
+    Group,
+    Panel,
+}
+
+impl Slot {
+    const ALL: [Slot; 6] = [Slot::X, Slot::Y, Slot::Color, Slot::Size, Slot::Group, Slot::Panel];
+
+    fn name(self) -> &'static str {
+        match self {
+            Slot::X => "X",
+            Slot::Y => "Y",
+            Slot::Color => "Color",
+            Slot::Size => "Size",
+            Slot::Group => "Group",
+            Slot::Panel => "Panel",
+        }
+    }
+}
 
 pub enum GraphMakerOutcome {
     Open,
@@ -31,6 +60,8 @@ pub struct GraphMakerDialog {
     preview_key: Option<(GraphMakerSpec, u64, u64, u32)>,
     preview: Option<egui::TextureHandle>,
     preview_problem: Option<String>,
+    /// T644: why the last drop was refused.
+    drop_problem: Option<String>,
 }
 
 /// The preview's room in points (T643).
@@ -90,6 +121,7 @@ impl GraphMakerDialog {
             preview_key: None,
             preview: None,
             preview_problem: None,
+            drop_problem: None,
         })
     }
 
@@ -120,6 +152,84 @@ impl GraphMakerDialog {
             size: self.size,
             group: self.group,
             panel: self.panel,
+        }
+    }
+
+    /// A column dropped onto a slot (T644), as ticking its box: X, Group and Panel take it in place of their column,
+    /// Y adds it (once), Color and Size take it when it holds numbers.
+    pub fn drop_into(&mut self, slot: Slot, column: ColumnId) -> Result<(), String> {
+        let Some((_, name, numeric)) = self.columns.iter().find(|c| c.0 == column) else {
+            return Err("that column is not on this sheet".to_string());
+        };
+        match slot {
+            Slot::X => self.x = Some(column),
+            Slot::Y => {
+                if !self.ys.contains(&column) {
+                    self.ys.push(column);
+                }
+            }
+            Slot::Color | Slot::Size if !numeric => {
+                return Err(format!("{name} has no numbers for {}", slot.name()));
+            }
+            Slot::Color => self.color = Some(column),
+            Slot::Size => self.size = Some(column),
+            Slot::Group => self.group = Some(column),
+            Slot::Panel => self.panel = Some(column),
+        }
+        Ok(())
+    }
+
+    /// The columns a slot holds, for its drop zone (T644).
+    fn slot_text(&self, slot: Slot) -> String {
+        let name = |c: &ColumnId| self.columns.iter().find(|x| x.0 == *c).map_or(String::new(), |x| x.1.clone());
+        let names: Vec<String> = match slot {
+            Slot::X => self.x.iter().map(name).collect(),
+            Slot::Y => self.ys.iter().map(name).collect(),
+            Slot::Color => self.color.iter().map(name).collect(),
+            Slot::Size => self.size.iter().map(name).collect(),
+            Slot::Group => self.group.iter().map(name).collect(),
+            Slot::Panel => self.panel.iter().map(name).collect(),
+        };
+        if names.is_empty() { "(drop a column here)".to_string() } else { names.join(", ") }
+    }
+
+    /// The slots the boxes and drops have filled (tests).
+    #[cfg(test)]
+    pub fn current_spec(&self) -> GraphMakerSpec {
+        self.spec()
+    }
+
+    /// The chips to drag and the drop zones (T644).
+    fn show_drag_and_drop(&mut self, ui: &mut egui::Ui) {
+        ui.label("Or drag a column onto a slot:");
+        ui.horizontal_wrapped(|ui| {
+            for (id, name, _) in &self.columns {
+                let source = egui::Id::new(("graph_maker_chip", *id));
+                ui.dnd_drag_source(source, *id, |ui| {
+                    egui::Frame::group(ui.style()).show(ui, |ui| ui.label(name.as_str()));
+                });
+            }
+        });
+        let mut dropped = None;
+        egui::Grid::new("graph_maker_zones").num_columns(2).show(ui, |ui| {
+            for slot in Slot::ALL {
+                ui.strong(slot.name());
+                let text = self.slot_text(slot);
+                let (_, payload) = ui.dnd_drop_zone::<ColumnId, ()>(egui::Frame::group(ui.style()), |ui| {
+                    ui.set_min_width(260.0);
+                    ui.label(text);
+                });
+                if let Some(column) = payload {
+                    dropped = Some((slot, *column));
+                }
+                ui.end_row();
+            }
+        });
+        if let Some((slot, column)) = dropped {
+            self.drop_problem = self.drop_into(slot, column).err();
+        }
+        if let Some(problem) = &self.drop_problem {
+            ui.colored_label(egui::Color32::from_rgb(170, 40, 40), problem);
         }
     }
 
@@ -217,6 +327,9 @@ impl GraphMakerDialog {
                     }
                 });
             });
+            ui.separator();
+            self.show_drag_and_drop(ui);
+            ui.separator();
             self.show_preview(ui, doc);
             ui.horizontal(|ui| {
                 if ui.add_enabled(!self.ys.is_empty(), egui::Button::new("Create Graph")).clicked() {

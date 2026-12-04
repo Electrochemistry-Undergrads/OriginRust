@@ -10,6 +10,7 @@ pub mod bin2d;
 pub mod chi;
 pub mod chi_bin;
 pub mod docx;
+pub mod edf;
 mod error;
 pub mod excel;
 pub mod export;
@@ -219,7 +220,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648) or `"netcdf"` (T649).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649) or `"edf"` (T650).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -486,6 +487,18 @@ pub fn import_file_with_excel(
             format: "netcdf",
             suggested_template: Template::Line,
             meta,
+            warnings: r.warnings,
+        });
+    }
+    // An EDF or BDF biosignal recording (T650), recognised by its version field and header size.
+    if kind == ImportKind::Auto && edf::looks_like_edf(&bytes) {
+        let r = edf::read_edf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "edf",
+            suggested_template: Template::Line,
+            meta: r.header,
             warnings: r.warnings,
         });
     }

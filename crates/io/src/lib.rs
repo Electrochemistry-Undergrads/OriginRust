@@ -31,6 +31,7 @@ pub mod save;
 mod text;
 pub mod themes;
 pub mod user_templates;
+pub mod wav;
 pub mod window_file;
 
 pub use error::IoError;
@@ -216,7 +217,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517) or `"jcamp"` (T646).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646) or `"wav"` (T647).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -428,6 +429,23 @@ pub fn import_file_with_excel(
             format: "rpc3",
             suggested_template: Template::Line,
             meta: vec![("Channels".to_string(), channels.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A WAV sound file (T647), recognised by its RIFF WAVE header.
+    if kind == ImportKind::Auto && wav::looks_like_wav(&bytes) {
+        let r = wav::read_wav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        let kind = if r.float { "float" } else { "PCM" };
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "wav",
+            suggested_template: Template::Line,
+            meta: vec![
+                ("Channels".to_string(), r.channels.to_string()),
+                ("Sample rate".to_string(), format!("{} Hz", r.rate)),
+                ("Samples".to_string(), format!("{}-bit {kind}", r.bits)),
+            ],
             warnings: r.warnings,
         });
     }

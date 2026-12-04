@@ -17,6 +17,7 @@ pub mod export;
 pub mod graph_themes;
 pub mod image_import;
 pub mod import_filters;
+pub mod isf;
 pub mod jcamp;
 pub mod netcdf;
 pub mod opj;
@@ -220,7 +221,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649) or `"edf"` (T650).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650) or `"isf"` (T651).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -499,6 +500,18 @@ pub fn import_file_with_excel(
             format: "edf",
             suggested_template: Template::Line,
             meta: r.header,
+            warnings: r.warnings,
+        });
+    }
+    // A Tektronix oscilloscope waveform (T651), recognised by its preamble and CURVE.
+    if kind == ImportKind::Auto && isf::looks_like_isf(&bytes) {
+        let r = isf::read_isf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "isf",
+            suggested_template: Template::Line,
+            meta: r.preamble,
             warnings: r.warnings,
         });
     }

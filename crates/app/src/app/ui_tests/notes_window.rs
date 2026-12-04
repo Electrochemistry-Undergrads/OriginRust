@@ -929,7 +929,11 @@ fn the_graph_maker_makes_a_graph_from_its_slots() {
     assert!(h.state().graph_maker.is_some(), "the window is open");
     h.state_mut().graph_maker.as_mut().unwrap().set_slots(Some(ids[0]), vec![ids[1], ids[2]], Some(ids[3]), 2);
     settle(&mut h);
+    // T643: the window shows a preview of that graph without adding it to the project.
     let graphs = project(&h).graphs().count();
+    assert!(h.state().graph_maker.as_ref().unwrap().has_preview(), "a preview is drawn");
+    assert!(h.query_by_label("Graph Maker preview").is_some(), "the preview picture is named");
+    assert_eq!(project(&h).graphs().count(), graphs, "the preview adds no graph");
     h.get_by_label("Create Graph").click();
     settle(&mut h);
     assert!(h.state().graph_maker.is_none(), "closed after making the graph");

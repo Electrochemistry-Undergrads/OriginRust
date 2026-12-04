@@ -6174,7 +6174,7 @@ impl SheafApp {
     fn show_graph_maker(&mut self, ctx: &egui::Context) {
         use crate::dialogs::graph_maker::GraphMakerOutcome;
         let Some(d) = &mut self.graph_maker else { return };
-        match d.show(ctx) {
+        match d.show(ctx, &self.doc) {
             GraphMakerOutcome::Open => {}
             GraphMakerOutcome::Closed => self.graph_maker = None,
             GraphMakerOutcome::Create(spec) => match self.doc.edit("Graph Maker", |p| p.graph_maker(&spec)) {

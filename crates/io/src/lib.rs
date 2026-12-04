@@ -17,6 +17,7 @@ pub mod graph_themes;
 pub mod image_import;
 pub mod import_filters;
 pub mod jcamp;
+pub mod netcdf;
 pub mod opj;
 pub mod opju;
 pub mod pdf_tables;
@@ -218,7 +219,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647) or `"spc"` (T648).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648) or `"netcdf"` (T649).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -466,6 +467,23 @@ pub fn import_file_with_excel(
             path: path.to_path_buf(),
             workbook: r.workbook,
             format: "spc",
+            suggested_template: Template::Line,
+            meta,
+            warnings: r.warnings,
+        });
+    }
+    // A classic NetCDF file (T649) by its CDF header; a NetCDF-4 (HDF5) file named .nc is refused with the reason.
+    let nc_name = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("nc"));
+    if kind == ImportKind::Auto && (netcdf::looks_like_netcdf(&bytes) || (nc_name && netcdf::looks_like_hdf5(&bytes))) {
+        let r = netcdf::read_netcdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        let mut meta = r.attributes;
+        if !r.skipped.is_empty() {
+            meta.push(("Not imported".to_string(), r.skipped.join("; ")));
+        }
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "netcdf",
             suggested_template: Template::Line,
             meta,
             warnings: r.warnings,

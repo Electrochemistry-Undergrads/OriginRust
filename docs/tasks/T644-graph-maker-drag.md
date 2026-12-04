@@ -12,7 +12,7 @@ column, Y adds it once, Color and Size take it only when it holds numbers, else 
 
 ## Left
 
-- Nothing planned for the Graph Maker; more plot types could be added to its list.
+- Nothing planned for the Graph Maker (more plot types: T645).
 
 ## Tests
 

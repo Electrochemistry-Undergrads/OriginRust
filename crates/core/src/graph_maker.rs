@@ -18,13 +18,25 @@ use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::template::Template;
 
-/// The plot types the Graph Maker offers, with their names.
-pub const KINDS: [(Template, &str); 4] = [
+/// The plot types the Graph Maker offers, with their names (T645 added the last six).
+pub const KINDS: [(Template, &str); 10] = [
     (Template::Scatter, "Scatter"),
     (Template::Line, "Line"),
     (Template::LineSymbol, "Line + Symbol"),
     (Template::Column, "Column"),
+    (Template::Area, "Area"),
+    (Template::Bar, "Bar"),
+    (Template::StackedColumn, "Stacked Column"),
+    (Template::Histogram, "Histogram"),
+    (Template::BoxChart, "Box Chart"),
+    (Template::Violin, "Violin"),
 ];
+
+/// Whether a plot type draws Y against an X column (T645): histograms, box charts and violins draw the Y values'
+/// distribution, so the X slot is not applied to them.
+pub fn uses_x(kind: Template) -> bool {
+    !matches!(kind, Template::Histogram | Template::BoxChart | Template::Violin)
+}
 
 /// What the Graph Maker's slots hold.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +78,7 @@ impl Project {
         let graph = self.plot_columns(spec.kind, &spec.ys)?;
         if let Some(layer) = self.graph_mut(graph).and_then(|g| g.layers.first_mut()) {
             for plot in &mut layer.plots {
-                if spec.x.is_some() {
+                if spec.x.is_some() && uses_x(spec.kind) {
                     plot.x = spec.x;
                 }
                 plot.color_from = spec.color;
@@ -117,6 +129,10 @@ impl Project {
             .ys
             .iter()
             .map(|&y| {
+                // T645: the distribution kinds take no X column.
+                if !uses_x(spec.kind) {
+                    return None;
+                }
                 spec.x.or_else(|| {
                     let (_, s, _) = self.locate(y)?;
                     let i = s.columns.iter().position(|c| c.id == y)?;
@@ -302,6 +318,38 @@ mod tests {
         assert_eq!(p.numeric(plots[1].y).unwrap(), [20.0, 50.0]);
         // The source data is unchanged.
         assert_eq!(p.numeric(v).unwrap(), [10.0, 20.0, 30.0, 40.0, 50.0]);
+    }
+
+    #[test]
+    fn distribution_kinds_take_no_x_and_split_by_group() {
+        // T645: a box chart grouped by g: one box per category, no X column in the split sheet.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0])).unwrap();
+        let v = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 6.0, 7.0, 8.0])).unwrap();
+        let cats: Vec<String> = ["a", "b", "a", "b"].iter().map(|s| s.to_string()).collect();
+        let g = p.add_column(book, 0, Designation::Y, ColumnData::text(cats)).unwrap();
+        let spec = GraphMakerSpec {
+            kind: Template::BoxChart,
+            x: None,
+            ys: vec![v],
+            color: None,
+            size: None,
+            group: Some(g),
+            panel: None,
+        };
+        let graph = p.graph_maker(&spec).unwrap();
+        let plots = &p.graph(graph).unwrap().layers[0].plots;
+        assert_eq!(plots.len(), 2, "one box per category");
+        assert!(plots.iter().all(|pl| pl.x.is_none()));
+        let split = &p.workbook(book).unwrap().sheets[1];
+        assert!(split.columns.iter().all(|c| c.designation != Designation::X), "no X columns for a box chart");
+        // Every kind of the list makes a graph of two Y columns.
+        for (kind, name) in KINDS {
+            let spec = GraphMakerSpec { kind, ys: vec![v, v], group: None, ..spec.clone() };
+            assert!(p.graph_maker(&spec).is_ok(), "{name}");
+        }
+        assert!(!uses_x(Template::Histogram) && uses_x(Template::Area));
     }
 
     #[test]

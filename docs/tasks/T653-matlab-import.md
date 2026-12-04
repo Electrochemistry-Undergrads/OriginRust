@@ -1,0 +1,19 @@
+# T653: Import MATLAB MAT-files
+
+**Status:** done 2026-12-04 (Claude Windows "claude:3", `docs/spec/import-matlab.md`). From Origin 2016's importer
+list (Matlab, `docs/spec/ui-command-map.md` B3).
+**Size:** S.
+
+## What it does
+
+`sheaf_io::matlab` reads level 5 MAT-files (plain or zlib-compressed elements, either byte order) as Origin 2016's
+Matlab filter laid out scipy-written files: one sheet Sheet1, each variable in file order adding a column per matrix
+column named `<variable> <j>`, character codes for text, the real part of complex arrays, the first column X.
+
+## Left
+
+- Cells, structures, objects, sparse and 3-D arrays; MATLAB 7.3 (HDF5) and level 4 files.
+
+## Tests
+
+- `crates/io/src/matlab.rs` (4 tests), `crates/cli/tests/import_matlab.rs`.

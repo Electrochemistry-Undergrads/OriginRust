@@ -929,6 +929,18 @@ fn the_graph_maker_makes_a_graph_from_its_slots() {
     assert!(h.state().graph_maker.is_some(), "the window is open");
     h.state_mut().graph_maker.as_mut().unwrap().set_slots(Some(ids[0]), vec![ids[1], ids[2]], Some(ids[3]), 2);
     settle(&mut h);
+    // T644: a drop follows the boxes' rule: Y adds once, Color refuses text, X replaces.
+    {
+        let d = h.state_mut().graph_maker.as_mut().unwrap();
+        use crate::dialogs::graph_maker::Slot;
+        assert!(d.drop_into(Slot::Y, ids[1]).is_ok(), "already a Y: no change");
+        assert_eq!(d.current_spec().ys, [ids[1], ids[2]]);
+        assert!(d.drop_into(Slot::Group, ids[3]).is_ok());
+        assert_eq!(d.current_spec().group, Some(ids[3]));
+        d.set_group(None);
+    }
+    settle(&mut h);
+    assert!(h.query_by_label("Or drag a column onto a slot:").is_some(), "the drag row is shown");
     // T643: the window shows a preview of that graph without adding it to the project.
     let graphs = project(&h).graphs().count();
     assert!(h.state().graph_maker.as_ref().unwrap().has_preview(), "a preview is drawn");

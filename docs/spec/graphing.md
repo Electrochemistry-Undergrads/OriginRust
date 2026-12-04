@@ -8527,5 +8527,8 @@ of the project, drawn through the export path at most 320 x 220 points), again w
 changes or the project is edited; it says why when the slots cannot make a graph (no Y, or a Color or Size column
 without numbers). The preview adds nothing to the project.
 
-Not done: dragging columns into the slots.
+**Dragging (T644):** below the table a row of column chips can be dragged onto drop zones for X, Y, Color, Size,
+Group and Panel, each showing what the slot holds. A drop follows the boxes' rule: X, Group and Panel take the column
+in place of theirs, Y adds it once, Color and Size take it only when it holds numbers (else the window says why and
+the slot keeps its column).
 

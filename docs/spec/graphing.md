@@ -8506,7 +8506,9 @@ Origin 2023 made graphs by dragging columns into slots; Origin 2016 has no Graph
 The window lists the active sheet's columns (`A(X): long name`) with X, Y, Color and Size boxes: one X (none: each Y
 uses its own X), one or more Y, and a numeric column each for Color (the plot's colour map, as a colour-mapped
 scatter) and Size (point sizes); the boxes start from the designations (the first X column, the Y columns). Plot type
-is Scatter, Line, Line + Symbol or Column. Create Graph (`Project::graph_maker`) makes that plot type's graph of the Y
+is Scatter, Line, Line + Symbol, Column, Area, Bar, Stacked Column, Histogram, Box Chart or Violin (the last six T645;
+histograms, box charts and violins draw the Y values' distribution, so the X slot is not applied to them and a Group
+gives one box, violin or histogram per category). Create Graph (`Project::graph_maker`) makes that plot type's graph of the Y
 columns (as Plot does), every plot taking the X, colour and size columns; one undo step "Graph Maker", and the graph
 is shown. No Y, or a Color or Size column without numbers, is refused. The menu item ends the Plot menu (its label
 says "by Columns" because the Plot menu's other items already use every letter of "Graph Maker").

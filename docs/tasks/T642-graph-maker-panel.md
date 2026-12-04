@@ -12,7 +12,7 @@ near-square grid (`Project::plot_panels`, `PanelLayout::grid`). Without a Group 
 
 ## Left
 
-- A live preview, dragging columns into the slots.
+- Dragging columns into the slots (the live preview: T643).
 
 ## Tests
 

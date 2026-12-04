@@ -8522,5 +8522,10 @@ has one plot per Y and category; the source columns are not changed.
 made as Plot > Multi-Panel makes its panels (`Project::plot_panels`, a near-square grid `PanelLayout::grid` of
 ceil(sqrt n) columns). Without a Group the legend names the panel category (`Y: panel`).
 
-Not done: a live preview and dragging columns into the slots.
+**Preview (T643):** under the slots the window draws the graph they would make (`Project::graph_maker` on a copy
+of the project, drawn through the export path at most 320 x 220 points), again whenever a slot or the plot type
+changes or the project is edited; it says why when the slots cannot make a graph (no Y, or a Color or Size column
+without numbers). The preview adds nothing to the project.
+
+Not done: dragging columns into the slots.
 

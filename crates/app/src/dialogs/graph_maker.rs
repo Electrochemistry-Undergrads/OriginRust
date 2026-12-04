@@ -1,9 +1,12 @@
 //! Plot > Graph Maker... (T640): the active sheet's columns in a table with X, Y, Color and Size boxes, a plot type
 //! and Create Graph. The graph is `Project::graph_maker`; rules in `docs/spec/graphing.md`, "Graph Maker".
+//!
+//! **Preview** (T643): the window draws the graph the slots would make: `Project::graph_maker` on a copy of the
+//! project, rendered small through the export path, again only when the slots or the document change.
 
 use eframe::egui;
 use sheaf_core::graph_maker::{GraphMakerSpec, KINDS};
-use sheaf_core::{ColumnId, Designation, Project, WindowId};
+use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
 
 pub enum GraphMakerOutcome {
     Open,
@@ -23,6 +26,38 @@ pub struct GraphMakerDialog {
     /// T642: one panel per category of this column.
     panel: Option<ColumnId>,
     kind: usize,
+    /// T643: what the preview shows (slots, document generation and revision, pixels per point) and the picture or
+    /// why there is none.
+    preview_key: Option<(GraphMakerSpec, u64, u64, u32)>,
+    preview: Option<egui::TextureHandle>,
+    preview_problem: Option<String>,
+}
+
+/// The preview's room in points (T643).
+const PREVIEW_W: f64 = 320.0;
+const PREVIEW_H: f64 = 220.0;
+
+/// The graph the slots would make, drawn small (T643): on a copy of the project, so nothing is added to it.
+fn render_preview(
+    project: &Project,
+    spec: &GraphMakerSpec,
+    pixels_per_point: f32,
+) -> Result<sheaf_plot::Raster, String> {
+    if spec.ys.is_empty() {
+        return Err("Put a column into Y to see the graph.".to_string());
+    }
+    let mut copy = project.clone();
+    let graph = copy.graph_maker(spec).map_err(|e| e.to_string())?;
+    let dpi = 72.0 * f64::from(pixels_per_point);
+    let layout = sheaf_plot::ExportLayout::default();
+    let bounds = sheaf_plot::export_area(&copy, graph, layout, Some(dpi)).map_err(|e| e.to_string())?;
+    let ppp = f64::from(pixels_per_point);
+    let scale = (PREVIEW_W * ppp / bounds.w).min(PREVIEW_H * ppp / bounds.h).min(1.0);
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err("The graph is too large for a preview.".to_string());
+    }
+    let size = sheaf_plot::ExportSize { ratio: Some(scale), ..sheaf_plot::ExportSize::default() };
+    sheaf_plot::export_raster(&copy, graph, dpi, size, layout).map_err(|e| e.to_string())
 }
 
 impl GraphMakerDialog {
@@ -43,7 +78,19 @@ impl GraphMakerDialog {
             .collect();
         let x = sheet.columns.iter().find(|c| c.designation == Designation::X).map(|c| c.id);
         let ys = sheet.columns.iter().filter(|c| c.designation == Designation::Y).map(|c| c.id).collect();
-        Some(GraphMakerDialog { columns, x, ys, color: None, size: None, group: None, panel: None, kind: 0 })
+        Some(GraphMakerDialog {
+            columns,
+            x,
+            ys,
+            color: None,
+            size: None,
+            group: None,
+            panel: None,
+            kind: 0,
+            preview_key: None,
+            preview: None,
+            preview_problem: None,
+        })
     }
 
     /// Sets the slots (tests).
@@ -76,7 +123,45 @@ impl GraphMakerDialog {
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> GraphMakerOutcome {
+    /// Whether the preview has a picture (tests).
+    #[cfg(test)]
+    pub fn has_preview(&self) -> bool {
+        self.preview.is_some()
+    }
+
+    /// The preview's picture, drawn again when the slots or the document changed (T643).
+    fn show_preview(&mut self, ui: &mut egui::Ui, doc: &Document) {
+        let ppp = ui.ctx().pixels_per_point();
+        let key = (self.spec(), doc.generation(), doc.revision(), ppp.to_bits());
+        if self.preview_key.as_ref() != Some(&key) {
+            self.preview = None;
+            self.preview_problem = None;
+            match render_preview(doc.project(), &key.0, ppp) {
+                Ok(image) => {
+                    let image = egui::ColorImage::from_rgba_unmultiplied(
+                        [image.width as usize, image.height as usize],
+                        &image.rgba,
+                    );
+                    self.preview =
+                        Some(ui.ctx().load_texture("graph-maker-preview", image, egui::TextureOptions::LINEAR));
+                }
+                Err(e) => self.preview_problem = Some(e),
+            }
+            self.preview_key = Some(key);
+        }
+        ui.label("Preview");
+        egui::Frame::group(ui.style()).fill(egui::Color32::WHITE).show(ui, |ui| {
+            ui.set_min_size(egui::vec2(PREVIEW_W as f32, PREVIEW_H as f32));
+            if let Some(texture) = &self.preview {
+                let size = texture.size_vec2() / ppp;
+                ui.add(egui::Image::new((texture.id(), size)).alt_text("Graph Maker preview"));
+            } else if let Some(problem) = &self.preview_problem {
+                ui.label(problem);
+            }
+        });
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context, doc: &Document) -> GraphMakerOutcome {
         let mut outcome = GraphMakerOutcome::Open;
         let mut open = true;
         egui::Window::new("Graph Maker").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
@@ -132,6 +217,7 @@ impl GraphMakerDialog {
                     }
                 });
             });
+            self.show_preview(ui, doc);
             ui.horizontal(|ui| {
                 if ui.add_enabled(!self.ys.is_empty(), egui::Button::new("Create Graph")).clicked() {
                     outcome = GraphMakerOutcome::Create(self.spec());

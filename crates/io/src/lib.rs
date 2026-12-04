@@ -28,6 +28,7 @@ pub mod recent;
 pub mod recovery;
 pub mod rpc3;
 pub mod save;
+pub mod spc;
 mod text;
 pub mod themes;
 pub mod user_templates;
@@ -217,7 +218,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646) or `"wav"` (T647).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647) or `"spc"` (T648).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -446,6 +447,27 @@ pub fn import_file_with_excel(
                 ("Sample rate".to_string(), format!("{} Hz", r.rate)),
                 ("Samples".to_string(), format!("{}-bit {kind}", r.bits)),
             ],
+            warnings: r.warnings,
+        });
+    }
+    // A Thermo Galactic SPC spectrum (T648), tried on the extensions Origin's filter lists.
+    let spc_name = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("spc") || e.eq_ignore_ascii_case("cgm"));
+    if kind == ImportKind::Auto && spc_name {
+        let r = spc::read_spc(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        let mut meta = vec![
+            ("Subfiles".to_string(), r.subfiles.to_string()),
+            ("X type".to_string(), r.x_type),
+            ("Y type".to_string(), r.y_type),
+        ];
+        if !r.comment.is_empty() {
+            meta.push(("Comment".to_string(), r.comment));
+        }
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spc",
+            suggested_template: Template::Line,
+            meta,
             warnings: r.warnings,
         });
     }

@@ -8655,7 +8655,7 @@ impl SheafApp {
             } else {
                 chooser.add_filter(
                     "Data files",
-                    &["txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav"],
+                    &["txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc"],
                 )
             };
             chooser = chooser.add_filter("All files", &["*"]);

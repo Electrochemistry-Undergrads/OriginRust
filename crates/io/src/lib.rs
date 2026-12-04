@@ -16,6 +16,7 @@ pub mod export;
 pub mod graph_themes;
 pub mod image_import;
 pub mod import_filters;
+pub mod jcamp;
 pub mod opj;
 pub mod opju;
 pub mod pdf_tables;
@@ -215,7 +216,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447) or `"rpc3"` (T517).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517) or `"jcamp"` (T646).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -444,6 +445,21 @@ pub fn import_file_with_excel(
             format: "prism",
             suggested_template: Template::Line,
             meta: vec![("Tables".to_string(), tables.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    if kind == ImportKind::Auto && jcamp::looks_like_jcamp(&text) {
+        // T646: a JCAMP-DX spectrum, one sheet per data block.
+        let file_name = path.file_name().map_or_else(|| stem.clone(), |s| s.to_string_lossy().into_owned());
+        let r = jcamp::read_jcamp(&text, &file_name).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource::new(shown, "jcamp"));
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "jcamp",
+            suggested_template: Template::Line,
+            meta: r.header,
             warnings: r.warnings,
         });
     }

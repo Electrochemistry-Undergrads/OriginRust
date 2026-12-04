@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T646](T646-jcamp-import.md) | Import JCAMP-DX spectra (XYDATA in plain and compressed form, peak tables, compound files) | S | done 2026-12-04 (import-jcamp.md) |
 | [T645](T645-graph-maker-kinds.md) | Graph Maker plot types: Area, Bar, Stacked Column, Histogram, Box Chart, Violin | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T644](T644-graph-maker-drag.md) | Graph Maker: drag columns onto the slots | S | done 2026-12-03 (graphing "Graph Maker") |
 | [T643](T643-graph-maker-preview.md) | Graph Maker live preview | S | done 2026-12-03 (graphing "Graph Maker") |

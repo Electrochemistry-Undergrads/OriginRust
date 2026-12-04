@@ -8653,7 +8653,7 @@ impl SheafApp {
             } else if pick == ImportPick::Pdf {
                 chooser.set_title("Import PDF tables").add_filter("PDF files", &["pdf"])
             } else {
-                chooser.add_filter("Data files", &["txt", "csv", "tsv", "dat", "asc", "prn", "bin"])
+                chooser.add_filter("Data files", &["txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm"])
             };
             chooser = chooser.add_filter("All files", &["*"]);
             if let Some(dir) = self.folder() {

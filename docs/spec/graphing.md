@@ -8517,5 +8517,10 @@ order of first appearance, rows with an empty group cell left out. The split row
 column with the long name `Y: category`, and that category's Color and Size values (designation Disregard). The graph
 has one plot per Y and category; the source columns are not changed.
 
-Not done: Panel slots, a live preview and dragging columns into the slots.
+**Panel (T642):** a Panel box picks a column whose categories make the panels: the split goes by panel category too
+(and by group category within it, when both are set), and the graph has one panel per panel category that has rows,
+made as Plot > Multi-Panel makes its panels (`Project::plot_panels`, a near-square grid `PanelLayout::grid` of
+ceil(sqrt n) columns). Without a Group the legend names the panel category (`Y: panel`).
+
+Not done: a live preview and dragging columns into the slots.
 

@@ -12,7 +12,7 @@ category's Color and Size values. The graph has one plot per Y and category; the
 
 ## Left
 
-- Panel slots, a live preview, dragging columns into the slots.
+- A live preview, dragging columns into the slots (Panel slots: T642).
 
 ## Tests
 

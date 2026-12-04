@@ -15,6 +15,7 @@ mod error;
 pub mod excel;
 pub mod export;
 pub mod graph_themes;
+pub mod igor;
 pub mod image_import;
 pub mod import_filters;
 pub mod isf;
@@ -221,7 +222,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650) or `"isf"` (T651).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651) or `"igor"` (T652).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -512,6 +513,19 @@ pub fn import_file_with_excel(
             format: "isf",
             suggested_template: Template::Line,
             meta: r.preamble,
+            warnings: r.warnings,
+        });
+    }
+    // An Igor Pro binary wave or packed experiment (T652), tried on the extensions Origin's filter lists.
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "ibw" | "bwav" | "pxp") {
+        let r = igor::read_igor(&bytes, &shown, ext == "pxp").map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "igor",
+            suggested_template: Template::Line,
+            meta: vec![("Waves".to_string(), r.waves.join(", "))],
             warnings: r.warnings,
         });
     }

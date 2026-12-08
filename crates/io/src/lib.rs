@@ -25,6 +25,7 @@ pub mod mzxml;
 pub mod netcdf;
 pub mod opj;
 pub mod opju;
+pub mod opus;
 pub mod pdf_tables;
 pub mod peak_themes;
 pub mod pptx;
@@ -224,7 +225,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653) or `"mzxml"` (T655).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655) or `"opus"` (T657).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -554,6 +555,18 @@ pub fn import_file_with_excel(
             format: "mzxml",
             suggested_template: Template::Line,
             meta: vec![("Format".to_string(), r.kind.to_string()), ("Scans".to_string(), r.scans.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A Bruker OPUS spectrum (T657), recognised by its first four bytes (OPUS files end in .0, .1 ...).
+    if kind == ImportKind::Auto && opus::looks_like_opus(&bytes) {
+        let r = opus::read_opus(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "opus",
+            suggested_template: Template::Line,
+            meta: vec![("Spectra".to_string(), r.spectra.join(", "))],
             warnings: r.warnings,
         });
     }

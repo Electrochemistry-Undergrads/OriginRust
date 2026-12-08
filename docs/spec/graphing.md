@@ -7950,19 +7950,38 @@ so this follows Origin's documented behaviour. It reuses the Integrate gadget's 
   "Rise Time: no step in the range".
 - **Right-click menu:** Delete (Esc) closes the gadget.
 
-## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, **not measured**)
+## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, measured in part 2026-12-07)
 
-Origin 2016's Gadgets menu has Intersect.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured 2026-12-07 on Origin (graph of three curves made from generated data: a line, its mirror line and a
+parabola touching the first line). Method: `tools/origin-ref/origin-screenshot.ps1` clicked Gadgets > Intersect
+and took pictures of the dialog; `origin-dialog.ps1` listed the dialog's controls (raw files stay local in
+`re-workspace/scratch/t139/`). Origin's COM server then stopped starting (CO_E_SERVER_EXEC_FAILURE), so the
+crossing values, the result sheet's cells and the offset case below were **not measured**.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer,
-  with X inside the range. Crossings are computed by `sheaf_calc::curves::intersections`, with both curves
-  taken as polylines in row order; points where the curves only touch are left out.
-- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits). The
-  label at the top reads "N intersections", "1 intersection" or "No intersection in the range".
+- **What Origin shows:** the menu item runs the X-Function `addtool_curve_intersect` with a settings dialog titled
+  "Intersect" ("Place a rectangle on two plots to perform intersection."), tabs ROI Box, Options and Output To.
+  - ROI Box: Shape Position X1, X2, Y1, Y2 (a rectangle, so the range has a Y extent as well), Show Tool Name
+    (off; the name would be "Gadget Intersect"), Fill Color (Auto, yellow).
+  - Options, Intersection Display: marker color, fill color, symbol, size (10; list 10, 15, 20, 25, 30);
+    label color, size (10), type (list X, Y, (X,Y); default (X,Y)) and rotation (list 0 to 315 in steps of 45; 90).
+  - Options, Interpolation Settings: method Linear (list Linear, Cubic Spline, Cubic B-Spline), sampling
+    points 1000.
+  - Output To: Script Window (on), Result Worksheet Name `[Intersect]Result`.
+- **Default rectangle (measured):** on a graph whose X axis ran from -2.5 to 12.5 and whose data span was 0 to 10,
+  X1 = 0.5 and X2 = 9.5; Y1 = -31.5 and Y2 = 1.5, centred on the Y axis. Sheaf opens the rectangle over the middle
+  60 % of both axes (0.2 to 0.8 of each scale), which gives the same X numbers; the Y fraction is inferred from the
+  one picture.
+- **Opening in Sheaf:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, with that rectangle. It drags as the Cluster gadget's rectangle does (edges and body, both axes).
+- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer, with
+  X and Y inside the rectangle. Crossings come from `sheaf_calc::curves::intersections`, with both curves taken as
+  polylines in row order; points where the curves only touch are left out (Origin's treatment of touching points
+  and of which two plots a rectangle over three picks: not measured).
+- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits, size 10,
+  Origin's default label type). No count label (Origin's tool name is off by default).
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not done:** the settings dialog (marker and label options, interpolation method, sampling points) and the
+  `[Intersect]Result` sheet output; the label is not rotated by 90 degrees.
 - **Limits:** the points are found in the plots' own values. On stacked (offset) plots they are drawn with
   the gadget plot's offset.
 

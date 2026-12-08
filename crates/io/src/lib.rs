@@ -39,8 +39,11 @@ pub mod pzfx;
 pub mod recent;
 pub mod recovery;
 pub mod rpc3;
+pub mod sav;
 pub mod save;
 pub mod spc;
+pub mod spe;
+pub mod tdms;
 mod text;
 pub mod themes;
 pub mod user_templates;
@@ -230,7 +233,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663) or `"heka"` (T664).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663) or `"heka"` (T664).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -524,6 +527,18 @@ pub fn import_file_with_excel(
             warnings: r.warnings,
         });
     }
+    // A National Instruments TDMS file (T656), recognised by its first segment.
+    if kind == ImportKind::Auto && tdms::looks_like_tdms(&bytes) {
+        let r = tdms::read_tdms(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "tdms",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     // An Igor Pro binary wave or packed experiment (T652), tried on the extensions Origin's filter lists.
     let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     if kind == ImportKind::Auto && matches!(ext.as_str(), "ibw" | "bwav" | "pxp") {
@@ -538,6 +553,18 @@ pub fn import_file_with_excel(
         });
     }
     // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
+    // An SPSS system file (T659), recognised by its header.
+    if kind == ImportKind::Auto && (sav::looks_like_sav(&bytes) || (ext == "sav" && bytes.starts_with(b"$FL3"))) {
+        let r = sav::read_sav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spss",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     if kind == ImportKind::Auto && (ext == "mat" || matlab::looks_like_mat(&bytes)) {
         let r = matlab::read_matlab(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
         return Ok(Imported {
@@ -546,6 +573,18 @@ pub fn import_file_with_excel(
             format: "matlab",
             suggested_template: Template::Line,
             meta: vec![("Header".to_string(), r.header), ("Variables".to_string(), r.variables.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A Princeton Instruments / WinView spectrum or image (T654), tried on the extension Origin's filter lists.
+    if kind == ImportKind::Auto && ext == "spe" {
+        let r = spe::read_spe(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spe",
+            suggested_template: Template::Line,
+            meta: r.header,
             warnings: r.warnings,
         });
     }

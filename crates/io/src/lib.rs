@@ -14,6 +14,7 @@ pub mod edf;
 mod error;
 pub mod excel;
 pub mod export;
+pub mod famos;
 pub mod graph_themes;
 pub mod igor;
 pub mod image_import;
@@ -225,7 +226,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655) or `"opus"` (T657).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657) or `"famos"` (T660).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -567,6 +568,18 @@ pub fn import_file_with_excel(
             format: "opus",
             suggested_template: Template::Line,
             meta: vec![("Spectra".to_string(), r.spectra.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // An imc FAMOS file (T660), recognised by its first key (FAMOS files end in .dat or .raw).
+    if kind == ImportKind::Auto && famos::looks_like_famos(&bytes) {
+        let r = famos::read_famos(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "famos",
+            suggested_template: Template::Line,
+            meta: vec![("Channels".to_string(), r.channels.join(", "))],
             warnings: r.warnings,
         });
     }

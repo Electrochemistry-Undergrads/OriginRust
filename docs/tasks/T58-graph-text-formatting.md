@@ -443,7 +443,8 @@ Review coverage includes inherited facing titles, hidden primary titles, inward 
 independent opposed layers with different indexed sources. Facing overrides do not store a
 separate title string; no new Core field or pairing semantics are introduced.
 The baseline regression failed on unchanged production at the wrong red colour and literal token.
-Qualified references, X/Y suffixes, complex options and page title-index controls remain open.
+Qualified references, complex options and page title-index controls remain open; the X/Y
+designation follow-up is recorded below.
 Formatting, strict Plot all-target Clippy, all 851 Plot library tests (twelve title regressions),
 the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
 
@@ -513,3 +514,16 @@ See graphing §7.11 for the bounded rules. Baseline scene regression failed with
 Clippy, all 845 Plot library tests (six new scene cases), inventory and diff checks
 pass. Full workspace verification and local-main integration remain pending.
 Indexed title references and followed colour remain a separate frozen slice.
+
+## Numeric X/Y title-designation follow-up (2026-12-08)
+
+Scoped implementation: `%(nX)` / `%(nY)` and their metadata options read the selected
+column while Follow Plot uses the referenced plot's style. Hidden slots retain their
+numbers, fixed RGB remains available, missing X sources stay literal, and rendering
+preserves saved titles and data. Literal/escaped blocks and inserted metadata keep
+their substitution rules. The LabTalk guide documents these designations; lowercase
+handling and incomplete-source behavior are Sheaf policy. No new native measurement
+is claimed. Z, cross-layer and complex forms stay open. See graphing §7.4.
+The baseline failed with literal `%(2X,@LL)` instead of `Current 1`. Formatting,
+strict Plot all-target Clippy, all 865 Plot library tests (eight new scene cases),
+inventory and diff checks pass. Full workspace/local-main integration is pending.

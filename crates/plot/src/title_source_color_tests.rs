@@ -101,7 +101,7 @@ fn protected_invalid_and_unsupported_title_references_keep_their_raw_text() {
         "%(999,@LL)",
         "%(184467440737095516160,@LL)",
         "%(2.1,@LL)",
-        "%(2Y,@LL)",
+        "%(2Z,@LL)",
         "%(2,@(@LL))",
         "%(99,%(2,@LL))",
         "%(0,@(%(2,@LL)",

@@ -1,5 +1,5 @@
-//! Rise time and fall time of a step in a range of rows (Gadgets > Rise Time, T138). Built from Origin's
-//! documented behaviour, not measured: the amplitude runs from the smallest to the largest Y of the range,
+//! Rise time and fall time of a step in a range of rows (Gadgets > Rise Time, T138), measured against Origin on
+//! 2026-12-07: the state levels are the plateaus of the range (see `state_levels`), not its extremes,
 //! the low and high levels are 10 % and 90 % of it (by default), and the time is the X distance between the
 //! first crossing of the first level and the next crossing of the other one, crossings found by straight
 //! interpolation between neighbouring points. A range whose last value is below its first is a fall.
@@ -38,6 +38,30 @@ fn crossing(x: &[f64], y: &[f64], from: usize, to: usize, level: f64, up: bool) 
     None
 }
 
+/// The low and high state levels: the mean of the values in the fullest of 100 equal Y bins of the lower half
+/// of the range, and of the upper half. An overshoot or a spike therefore does not move a state level, which
+/// Origin's gadget showed (a plateau of 12 after a peak of 14 gave a high state of 12).
+fn state_levels(v: &[f64], min: f64, max: f64) -> (f64, f64) {
+    const BINS: usize = 100;
+    let width = (max - min) / BINS as f64;
+    let bin = |y: f64| (((y - min) / width) as usize).min(BINS - 1);
+    let mut count = [0usize; BINS];
+    let mut sum = [0.0f64; BINS];
+    for &y in v {
+        let b = bin(y);
+        count[b] += 1;
+        sum[b] += y;
+    }
+    let pick = |range: std::ops::Range<usize>| {
+        let b = range.max_by_key(|&b| (count[b], std::cmp::Reverse(b))).unwrap_or(0);
+        sum[b] / count[b].max(1) as f64
+    };
+    let low = pick(0..BINS / 2);
+    // Prefer the fullest upper bin; ties go to the higher one.
+    let high_bin = (BINS / 2..BINS).max_by_key(|&b| (count[b], b)).unwrap_or(BINS - 1);
+    (low, sum[high_bin] / count[high_bin].max(1) as f64)
+}
+
 /// The rise (or fall) time over rows `first..=last` (0-based) with the levels at `lo_pct` and `hi_pct`
 /// percent of the amplitude; `None` with fewer than two points, no amplitude or no crossing.
 pub fn rise_time(x: &[f64], y: &[f64], (first, last): (usize, usize), lo_pct: f64, hi_pct: f64) -> Option<RiseTime> {
@@ -46,7 +70,11 @@ pub fn rise_time(x: &[f64], y: &[f64], (first, last): (usize, usize), lo_pct: f6
         return None;
     }
     let finite: Vec<f64> = y[first..=last].iter().copied().filter(|v| v.is_finite()).collect();
-    let (low, high) = finite.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+    let (min, max) = finite.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+    if max <= min {
+        return None;
+    }
+    let (low, high) = state_levels(&finite, min, max);
     if high <= low {
         return None;
     }
@@ -79,5 +107,22 @@ mod tests {
         assert!(!f.rising && (f.time - 1.6).abs() < 1e-9, "{f:?}");
         assert!(rise_time(&x, &vec![1.0; 61], (0, 60), 10.0, 90.0).is_none(), "no amplitude");
         assert!(rise_time(&x, &y, (5, 5), 10.0, 90.0).is_none());
+    }
+
+    #[test]
+    fn an_overshoot_does_not_move_the_state_levels() {
+        // Origin showed low 2, high 12, rise range 8, rise time 1.6 on this curve (2026-12-07).
+        let x: Vec<f64> = (0..=60).map(|i| f64::from(i) * 0.1).collect();
+        let y: Vec<f64> = x
+            .iter()
+            .map(|&t| {
+                let over = if (4.0..=4.5).contains(&t) { 2.0 * (1.0 - (t - 4.0) / 0.5) } else { 0.0 };
+                2.0 + 10.0 * ((t - 2.0) / 2.0).clamp(0.0, 1.0) + over
+            })
+            .collect();
+        let r = rise_time(&x, &y, (0, 60), 10.0, 90.0).unwrap();
+        assert!((r.low - 2.0).abs() < 1e-9 && (r.high - 12.0).abs() < 1e-9, "{r:?}");
+        assert!((r.level_hi - r.level_lo - 8.0).abs() < 1e-9);
+        assert!((r.time - 1.6).abs() < 1e-9, "{r:?}");
     }
 }

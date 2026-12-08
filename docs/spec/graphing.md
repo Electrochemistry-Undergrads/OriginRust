@@ -7930,55 +7930,136 @@ toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the
 `integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
 passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
 
-## Rise Time gadget: Gadgets > Rise Time... (T138, 2026-11-18, **not measured**)
+## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07)
 
-Origin 2016's Gadgets menu has Rise Time.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured in Origin (the gadget's X-Function with its dialog opened and read control by control, and the
+graph it draws exported as a picture) on synthetic ramps. It reuses the Integrate gadget's range.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. Origin first shows a settings window; Sheaf has none.
-- **Moving the range:** its edges and body drag as the Integrate gadget's do.
-- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of
-  rows whose X lies in it):
-  - The amplitude runs from the smallest to the largest Y.
-  - The levels are 10 % and 90 % of the amplitude above the smallest Y.
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers. Origin first
+  shows a settings window; Sheaf has none. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave
+  0.6 to 4.6). The range is shaded light yellow.
+- **Origin's settings (dialog, tabs ROI Box, Rise Range, Quantities, Output To, Display on Graph, Advanced):**
+  Tool Rise Time or Fall Time; Method Linear Search (others: Histogram, Largest Triangle); high and low state
+  level, each Auto (default) or typed; rise range From 10 % to 90 % of the step height; the quantities VMin,
+  VMax, dV, VrefMin, VrefMax, dVref, T1, T2, dT, Velocity, MaxVelocity, noise levels; output to the Script
+  Window, Results Log or the worksheet; on the graph the State Level, Rise Time and Rise Range indicators;
+  Advanced: Low and High Level Determine (Average or Maximal Mean), smoothing points 50, tolerance 0.03 %.
+  Sheaf keeps the defaults (10 %, 90 %, Linear Search, Auto levels) and none of these are editable.
+- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of rows
+  whose X lies in it):
+  - The state levels are the plateaus, not the extremes: on a curve with a plateau of 12 after an overshoot to
+    14 and a base of 2, Origin reported levels 2 and 12 (rise range 8). Sheaf takes the mean of the fullest of
+    100 equal Y bins in the lower half and in the upper half of the range (Origin's exact rule, "Average", is
+    not known).
+  - The reference levels are 10 % and 90 % of the step height above the low state.
   - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - The time is the X distance from the first crossing of the first level (10 % for a rise, 90 % for a
-    fall) to the next crossing of the other. Crossings are interpolated between neighbouring points.
-- **What it draws:** blue lines at the two levels across the range, and red circles at the two crossings.
-  The label at the top reads "Rise Time = t" or "Fall Time = t" (six significant digits), or
-  "Rise Time: no step in the range".
+  - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
+    2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.
+- **What it draws:** red lines at the two state levels across the range (Origin draws the state levels; Sheaf
+  also draws the reference levels), red filled squares at the two crossings, and the labels "Rise Time=1.6"
+  and "Rise Range=8" (six significant digits) above the range, or "Rise Time: no step in the range".
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not measured:** Fall Time on a falling curve through Origin, the Histogram and Largest Triangle methods,
+  Maximal Mean, typed state levels, the output sheet columns and Results Log text (they cannot be read through
+  automation; the Origin session shared with other runs made GUI pictures unreliable).
 
-## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, **not measured**)
+## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, measured in part 2026-12-07)
 
-Origin 2016's Gadgets menu has Intersect.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured 2026-12-07 on Origin (graph of three curves made from generated data: a line, its mirror line and a
+parabola touching the first line). Method: `tools/origin-ref/origin-screenshot.ps1` clicked Gadgets > Intersect
+and took pictures of the dialog; `origin-dialog.ps1` listed the dialog's controls (raw files stay local in
+`re-workspace/scratch/t139/`). Origin's COM server then stopped starting (CO_E_SERVER_EXEC_FAILURE), so the
+crossing values, the result sheet's cells and the offset case below were **not measured**.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer,
-  with X inside the range. Crossings are computed by `sheaf_calc::curves::intersections`, with both curves
-  taken as polylines in row order; points where the curves only touch are left out.
-- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits). The
-  label at the top reads "N intersections", "1 intersection" or "No intersection in the range".
+- **What Origin shows:** the menu item runs the X-Function `addtool_curve_intersect` with a settings dialog titled
+  "Intersect" ("Place a rectangle on two plots to perform intersection."), tabs ROI Box, Options and Output To.
+  - ROI Box: Shape Position X1, X2, Y1, Y2 (a rectangle, so the range has a Y extent as well), Show Tool Name
+    (off; the name would be "Gadget Intersect"), Fill Color (Auto, yellow).
+  - Options, Intersection Display: marker color, fill color, symbol, size (10; list 10, 15, 20, 25, 30);
+    label color, size (10), type (list X, Y, (X,Y); default (X,Y)) and rotation (list 0 to 315 in steps of 45; 90).
+  - Options, Interpolation Settings: method Linear (list Linear, Cubic Spline, Cubic B-Spline), sampling
+    points 1000.
+  - Output To: Script Window (on), Result Worksheet Name `[Intersect]Result`.
+- **Default rectangle (measured):** on a graph whose X axis ran from -2.5 to 12.5 and whose data span was 0 to 10,
+  X1 = 0.5 and X2 = 9.5; Y1 = -31.5 and Y2 = 1.5, centred on the Y axis. Sheaf opens the rectangle over the middle
+  60 % of both axes (0.2 to 0.8 of each scale), which gives the same X numbers; the Y fraction is inferred from the
+  one picture.
+- **Opening in Sheaf:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, with that rectangle. It drags as the Cluster gadget's rectangle does (edges and body, both axes).
+- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer, with
+  X and Y inside the rectangle. Crossings come from `sheaf_calc::curves::intersections`, with both curves taken as
+  polylines in row order; points where the curves only touch are left out (Origin's treatment of touching points
+  and of which two plots a rectangle over three picks: not measured).
+- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits, size 10,
+  Origin's default label type). No count label (Origin's tool name is off by default).
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not done:** the settings dialog (marker and label options, interpolation method, sampling points) and the
+  `[Intersect]Result` sheet output; the label is not rotated by 90 degrees.
 - **Limits:** the points are found in the plots' own values. On stacked (offset) plots they are drawn with
   the gadget plot's offset.
 
-## Quick Peaks gadget: Gadgets > Quick Peaks... (T140, 2026-11-18, **not measured**)
+## Quick Peaks gadget: Gadgets > Quick Peaks... (T140, 2026-11-18; measured 2026-12-07)
 
-Origin 2016's Gadgets menu has Quick Peaks.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-07, Origin's gadget started with its `addtool_quickpeaks` command on graphs of data made
+here, then its menu, Preferences pages and New Output clicked with `origin-dialog.ps1`; the Result sheet read
+cell by cell; raw outputs in `re-workspace/scratch/t140`, local only).** On a plot of `x = 0 to 20 step 0.1` with a
+sloping baseline and Gaussian peaks:
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it finds:** the positive peaks among the rows inside the range (the first unbroken run of rows
-  whose X lies in it). It uses `sheaf_calc::peaks::find_peaks` with Peak Analyzer's defaults: a peak is
-  higher than its 2 neighbours on each side, and it keeps peaks of at least 20 % of the largest magnitude.
-- **What it draws:** a red triangle above each peak with its X value (four significant digits). The label
-  at the top reads "N peaks", "1 peak" or "No peak in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings window; the gadget opens at once over 20 % to 70 % of the X axis (axis -2 to 22: 2.80109
+  to 14.8011; axis -75 to 75: -44.9932 to 30.0068), not Integrate's middle half. Its label reads "N peak(s) found"
+  at the top centre of the range ("3 peak(s) found"), with a close button and a menu arrow beside it.
+- **What it draws:** the curve's area above the baseline under each found peak in grey, the baseline in red, a small
+  red marker above each peak with its X value in a tiny label, all inside the yellow range. The graph legend gains
+  "Peak for Preview" (the markers); after New Output also "Peak Centers of B".
+- **Settings (Preferences, six pages):**
+  - ROI Box: X From, To (as typed numbers), Fixed (off), Show Tool Name (off), Show Number of Peaks on Center-Top
+    (on), Fill Color Auto (yellow).
+  - Baseline: Mode "2nd Derivative", Range "Curve Within ROI" (or Full Plot Range), Smoothing Method Adjacent-Averaging
+    (or Savitzky-Golay), Window Size 1, Threshold 0.05, Maximum Anchor Points 8, Connect Method Line.
+  - Find Peak: Direction Both, Method Local Maximum with Local Points 5 (a point larger than 2 neighbours on each
+    side), Peak Filtering By Height with Threshold Height 20 % (Auto), Peak Marker on (red).
+  - Area: Integration from Baseline, Show Integrated Area on.
+  - Output to: Script Window off, Result Log off, Append to Worksheet on, Result Worksheet `[QkPeak]Result`, Tag Info
+    Worksheet `[QkPeak]Tag`, Output Baseline to Worksheet off.
+  - Quantities: Dataset Identifier (Plot Legend), Peak ID, Peak Row, Peak X, Peak Y, Height, Peak Area, FWHM on;
+    Centroid and more off.
+- **Menu (the menu arrow and right-click):** New Output (O), New Output for Entire Curve, New Output for All Curves
+  (N), New Output for All Layers (L), Subtract Baseline, Tag Peaks, Fit Peaks (submenu), Switch to Peak Analyzer...,
+  Update Output, Go to Report Worksheet (the last two grey until an output exists), Change Data (submenu), Expand to
+  Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Preferences....
+- **Which peaks:** the baseline is made on the curve within the range, the peaks are local maxima of both
+  directions on the baseline-corrected curve, kept when their height above the baseline is at least 20 % of the
+  largest (probe: heights 10, 1.5, 2.5, 4 above a baseline of 5: the 1.5 peak dropped, the others kept; a peak of
+  height 3 outside the range is ignored). Only rows inside the range count (first row of probe 1: x = 2.9).
+- **New Output:** a workbook `QkPeak` with sheet `Result` (and a `Tag` sheet with row, X and Y of each peak).
+  Result columns (long names): Dataset Identifier (the plot's legend text, "B"), Peak ID ("Peak 1", ...), Peak Row
+  (row of the plot's data), Peak X, Peak Y (the curve's value), Height (comment "Peak Height from Baseline",
+  measured above the baseline), Peak Area (above the baseline between the peak's limits), FWHM, and in row 1 a text
+  column that holds the baseline's settings and data. Probe 1 (peaks 4, 9, 14 of heights 10, 6, 3 and sigma 0.4, 0.5,
+  0.6 on 0.5 + 0.05 x): row 41, 91, 141; Y 10.7, 6.95, 4.2; height 9.96476, 5.97919, 2.07474; area 9.90208, 7.39390,
+  2.28461; FWHM 0.940917, 1.174985, 1.122604 (the last peak is cut by the range's right end). A flat baseline probe
+  (peaks 1 at -20 and 2 at 10, sigma 3): height 0.999583 and 1.998623, area 7.47745 and 14.97345, FWHM 7.0643 and 7.0629.
+  Origin's baseline anchors there: 8, at data points, the first at the range's first row (but 0.6996 against the
+  data's 0.873 in probe 1, not explained) and the others on flat stretches 0.5 apart (6.0, 6.5, 7.0, 10.6, 11.1, 11.6,
+  14.8).
+- **Not measurable / not measured:** the Fit Peaks submenu, Tag Peaks results, the pages of Preferences below the
+  first screen of Find Peak and Quantities (the dialog did not scroll), what a second output does to the Peak IDs,
+  noisy data.
+
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/quick_peaks.rs`.
+
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over 20 % to 70 % of
+  the X axis. The range drags as the Integrate gadget's does.
+- **What it finds:** `Integrator::quick_peaks` runs `sheaf_calc::peakchain::analyze_peaks` on the rows inside the
+  range (the first unbroken run of rows whose X lies in it) with the 2nd derivative baseline (8 anchors, lines),
+  local maximum with 2 neighbours on each side, both directions and the 20 % height filter. Heights, areas and FWHM
+  agree with Origin within 3 % (peak 2 of probe 1 to 1e-5); the anchors differ a little from Origin's near the range
+  ends, which is the whole difference.
+- **What it draws:** the grey peak areas, the red baseline, a red tick above each peak with its X (four significant
+  digits), and the label "N peak(s) found".
+- **Menu:** Origin's list; New Output (O) appends the peaks to workbook `QkPeak`, sheet `Result`, with Origin's
+  columns (one undo step "Quick Peaks"); Delete closes the gadget. The other items are grey.
+- **Not done:** the Preferences window, the grey menu items, the Tag sheet and the legend entries.
 
 ## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18, **not measured**)
 

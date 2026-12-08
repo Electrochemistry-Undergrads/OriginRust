@@ -32,6 +32,7 @@ pub mod pzfx;
 pub mod recent;
 pub mod recovery;
 pub mod rpc3;
+pub mod sav;
 pub mod save;
 pub mod spc;
 pub mod spe;
@@ -225,7 +226,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654) or `"tdms"` (T656).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"tdms"` (T656) or `"spss"` (T659).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -545,6 +546,18 @@ pub fn import_file_with_excel(
         });
     }
     // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
+    // An SPSS system file (T659), recognised by its header.
+    if kind == ImportKind::Auto && (sav::looks_like_sav(&bytes) || (ext == "sav" && bytes.starts_with(b"$FL3"))) {
+        let r = sav::read_sav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spss",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     if kind == ImportKind::Auto && (ext == "mat" || matlab::looks_like_mat(&bytes)) {
         let r = matlab::read_matlab(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
         return Ok(Imported {

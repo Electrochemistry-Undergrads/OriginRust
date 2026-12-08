@@ -580,7 +580,16 @@ Sheaf's choices, all **unmeasured**:
   segments with the same rows. The notation uses the active sheet's short column names and 1-based
   rows. The bracketed notation and double-click control follow the
   [OriginLab Manager example](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format).
-- Reselecting a range from the worksheet and dragging rows to reorder remain open.
+- Dragging is available from a grip to the left of each name (added 2026-12-08). Origin's
+  [Manager documentation](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format)
+  describes dragging from that left-hand area to change priority; this was checked in the docs on
+  2026-12-08, not measured in Origin 2016, which has no conditional-format manager.
+  Sheaf moves the complete format to the destination row, keeps the intervening formats in order,
+  and keeps the moved format selected. The whole drag is one "Move conditional format" undo step.
+  Dropping on the source row, outside the list, or after Escape changes no rule or history entry.
+  A drag also expires if the document changes before release; it cannot apply an old row index to
+  a changed list. Grips are disabled while a name or range is being edited or only one format exists.
+- Reselecting a range from the worksheet remains open.
 
 
 #### Conditional Highlight (T123)

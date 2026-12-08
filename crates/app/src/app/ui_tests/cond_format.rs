@@ -433,6 +433,128 @@ fn the_manager_lists_moves_and_removes_formats_each_as_one_undo_step() {
     assert!(h.state().cond_manager.is_none());
 }
 
+fn four_manager_rules(tag: &str) -> Harness<'static, SheafApp> {
+    let mut h = two_rules(tag);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let two = rules(&h);
+    let mut four = vec![two[0].clone(), two[1].clone(), two[0].clone(), two[1].clone()];
+    for (i, rule) in four.iter_mut().enumerate() {
+        rule.name = format!("Rule {}", i + 1);
+    }
+    h.state_mut().doc.apply("Prepare manager rules", |p| {
+        p.workbook_mut(book).unwrap().sheets[0].cond_formats = four;
+    });
+    open_manager(&mut h);
+    h
+}
+
+#[test]
+fn manager_row_drag_moves_priority_and_selection_with_one_undo_step() {
+    let mut h = four_manager_rules("cf-manager-row-drag");
+    let original = rules(&h);
+    let before = serde_json::to_value(project(&h)).unwrap();
+    let revision = h.state().doc.revision();
+    assert!(h.query_by_label("Move Rule 1").is_some(), "Conditional Format Manager needs a row drag handle");
+    let from = h.get_by_label("Move Rule 1").rect().center();
+    let to = h.get_by_label("Rule 4").rect().center();
+    drag(&mut h, from, to);
+    let expected = vec![original[1].clone(), original[2].clone(), original[3].clone(), original[0].clone()];
+    assert_eq!(rules(&h), expected, "intervening rules retain their relative priority");
+    assert_eq!(h.state().doc.revision(), revision + 1);
+    assert_eq!(h.state().doc.undo_label(), Some("Move conditional format"));
+
+    click(&mut h, "Remove");
+    assert_eq!(rules(&h), expected[..3], "selection follows the moved rule");
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(rules(&h), expected);
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
+    h.state_mut().doc.redo();
+    settle(&mut h);
+    assert_eq!(rules(&h), expected);
+
+    let revision = h.state().doc.revision();
+    let from = h.get_by_label("Move Rule 1").rect().center();
+    let to = h.get_by_label("Rule 2").rect().center();
+    drag(&mut h, from, to);
+    assert_eq!(rules(&h), original, "a long upward move also inserts rather than swaps");
+    assert_eq!(h.state().doc.revision(), revision + 1);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
+}
+
+fn begin_manager_drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+    h.event(egui::Event::PointerMoved(from));
+    h.step();
+    h.event(egui::Event::PointerButton {
+        pos: from,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    h.event(egui::Event::PointerMoved(from.lerp(to, 0.5)));
+    h.step();
+    h.event(egui::Event::PointerMoved(to));
+    h.step();
+    assert!(egui::DragAndDrop::has_any_payload(&h.ctx), "the grip starts an actual drag");
+}
+
+fn release_manager_drag(h: &mut Harness<'static, SheafApp>, to: egui::Pos2) {
+    h.event(egui::Event::PointerButton {
+        pos: to,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    settle(h);
+}
+
+#[test]
+fn manager_same_row_outside_and_escape_drops_preserve_project_and_history() {
+    let mut h = four_manager_rules("cf-manager-drag-cancel");
+    let before = serde_json::to_value(project(&h)).unwrap();
+    let revision = h.state().doc.revision();
+    let label = h.state().doc.undo_label().map(str::to_owned);
+    for same_row in [true, false] {
+        let from = h.get_by_label("Move Rule 1").rect().center();
+        let to = if same_row { h.get_by_label("Rule 1").rect().center() } else { egui::pos2(-50.0, -50.0) };
+        drag(&mut h, from, to);
+        assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
+        assert_eq!(h.state().doc.revision(), revision);
+        assert_eq!(h.state().doc.undo_label(), label.as_deref());
+    }
+    let from = h.get_by_label("Move Rule 1").rect().center();
+    let to = h.get_by_label("Rule 4").rect().center();
+    begin_manager_drag(&mut h, from, to);
+    h.key_press(egui::Key::Escape);
+    release_manager_drag(&mut h, to);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), label.as_deref());
+}
+
+#[test]
+fn manager_discards_a_drag_after_another_edit_changes_rule_indices() {
+    let mut h = four_manager_rules("cf-manager-stale-drag");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let from = h.get_by_label("Move Rule 1").rect().center();
+    let to = h.get_by_label("Rule 4").rect().center();
+    begin_manager_drag(&mut h, from, to);
+    h.state_mut().doc.apply("Concurrent format reorder", |p| {
+        p.workbook_mut(book).unwrap().sheets[0].cond_formats.swap(0, 1);
+    });
+    h.step();
+    let after_edit = serde_json::to_value(project(&h)).unwrap();
+    let revision = h.state().doc.revision();
+    release_manager_drag(&mut h, to);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), after_edit, "a stale source index cannot move another rule");
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), Some("Concurrent format reorder"));
+}
+
 #[test]
 fn the_manager_renames_a_format_by_double_click() {
     let mut h = two_rules("cf-manager-rename");

@@ -2,7 +2,9 @@
 
 **Status:** Manager shipped on 2026-11-17 from Origin's documentation. On 2026-11-30, double-click
 to type a replacement range with one undo step was added (gui-look.md "Conditional Format Manager").
-Worksheet reselection and dragging rows to reorder remain open.
+Row dragging was added on 2026-12-08, following Origin's current Manager documentation: drag a
+left-hand grip to move the complete format to another row in one undo step. Worksheet reselection
+remains open. Full workspace validation and local-main integration of row dragging are pending.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover, after T120 and T121).
 **Spec:** `docs/spec/gui-look.md` "Conditional formatting" (a new subsection).
 
@@ -29,3 +31,17 @@ can be renamed, its rule edited in the window that made it, moved up or down, or
 
 The item opens the window. Rename, rule edit, typed range edit, reorder and remove each work with
 undo. Fmt, strict Clippy and the full tests pass.
+
+## Row dragging (2026-12-08)
+
+The grip follows the documented blank area to the left of a format name. Sheaf inserts the moved
+format at the dropped row, preserves the order of intervening formats, and keeps the moved format
+selected. Escape, an outside drop, the same row, or a document edit during dragging makes no
+additional project/history change. Grips are disabled during name/range editing. These cancellation
+and stale-index guards are Sheaf policies; no Origin 2016 measurement is claimed.
+
+Three App UI regressions cover long moves in both directions, selection, complete project
+undo/redo, cancellation and a concurrent reorder. The first regression was run before implementation
+and failed at the missing drag grip. Formatting, strict App/all-target Clippy, all 31 App
+conditional-format tests, the greyed inventory and the diff check pass. The full workspace gate
+and local-main integration remain pending.

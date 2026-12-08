@@ -5722,12 +5722,17 @@ Sheaf's choices (all unmeasured):
 - Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
   including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
   tried before its source data; higher-layer data keeps its existing priority over lower curves.
-  Selection, properties and context menus still belong to the source plot. Clicking that plot's
-  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
-  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
-  offers Add only, since the current dialog edits the last trendline; it never silently edits a
-  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
-  Per-curve direct style/label controls and editing earlier trendlines remain open.
+  Selection, properties and context menus still belong to the source plot. Clicking a trendline
+  adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog and one-step
+  history operation. Editing preserves a dragged label's offset. Toolbar targets and label-drag
+  starts reject an outdated cached scene revision. Per-curve direct style/label controls remain open.
+- Earlier-curve editor (2026-12-07): Edit from a clicked fitted curve loads that exact plot-local
+  index, including earlier curves. It uses
+  the existing dialog and one-step history operation and preserves the saved label offset. The
+  specific action and dialog reject a changed document revision, so a replacement curve at
+  the same index cannot receive an old draft. Plot context-menu Edit retains its last-curve route.
+  Origin's Mini Toolbar guide documents customization of a selected trendline; the dialog layout
+  remains a Sheaf choice. No fit, drawing, model or project-format change is involved.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5736,7 +5741,7 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+- Not done: grouped Mini Toolbars and direct type/style/label controls,
   native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
   Pearson's R for linear, confidence bands, fit parameters to a sheet.
 

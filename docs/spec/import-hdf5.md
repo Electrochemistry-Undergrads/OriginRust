@@ -34,13 +34,14 @@ test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
 | Units | none (attributes only in the sheet's information tree) | the `units` attribute |
 | 2-D and more, numeric | a matrix (rows the next-to-last dimension, columns the last; a matrix object per index of the leading dimensions) | a column per index of the last dimension ("m 1", "m 2" ...), rows the other dimensions in order |
 | Strings | a text column (a scalar string goes to a Note window) | a text column |
-| Compound, enum, reference, array types | columns per member, `value:name`, paths, text | left out with a warning |
+| Compound (record) types | a column per member, long name the member's name, nested members "parent->member" | the same (T672) |
+| Enum, reference, array types | `value:name`, paths, text | left out with a warning |
 
 ## 3. Not done
 
 - Dense (fractal heap) groups and attributes, extensible-array and version 2 B-tree chunk indexes, paged fixed arrays,
   filters other than deflate, shuffle and Fletcher-32 (szip, n-bit, scale-offset).
-- Compound and other datatypes, matrices for 2-D datasets, images (`CLASS="IMAGE"`), NetCDF-4 and MATLAB 7.3 files
+- Enum, array and reference datatypes, compound members that are arrays, matrices for 2-D datasets, images (`CLASS="IMAGE"`), NetCDF-4 and MATLAB 7.3 files
   (both are HDF5; the NetCDF and MATLAB importers still refuse them).
 
 ## Tests
@@ -49,4 +50,6 @@ test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
   data with shuffle and deflate, fixed strings, a text attribute); a "latest" file (superblock 2, version 2 object
   headers, link messages, a layout 4 single filtered chunk, a variable-length string attribute); a user block, repeated
   names, refusals.
+- `crates/io/src/hdf5/tests.rs` (T672): compound datasets of datatype versions 1 and 3, with number, string and
+  nested record members.
 - `crates/cli/tests/import_hdf5.rs`: `sheaf import` of an HDF5 file.

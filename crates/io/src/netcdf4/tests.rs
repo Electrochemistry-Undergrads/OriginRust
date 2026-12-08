@@ -1,0 +1,329 @@
+//! Hand-written NetCDF-4 files: HDF5 with superblock 2, version 2 object headers, creation-ordered links (compact,
+//! or dense in a fractal heap with a version 2 B-tree name index), dimension scales and DIMENSION_LIST references.
+
+use crate::netcdf::read_netcdf;
+
+const UNDEF: u64 = u64::MAX;
+
+struct W {
+    buf: Vec<u8>,
+    /// Global heap objects (index from 1), written at the end.
+    heap: Vec<Vec<u8>>,
+    heap_at: u64,
+}
+
+impl W {
+    fn new() -> Self {
+        // The global heap collection sits at 48, right after the superblock, with room for 4 KiB.
+        W { buf: vec![0; 48 + 4096], heap: Vec::new(), heap_at: 48 }
+    }
+
+    fn alloc(&mut self, b: &[u8]) -> u64 {
+        let at = self.buf.len() as u64;
+        self.buf.extend(b);
+        self.buf.resize(self.buf.len().div_ceil(8) * 8, 0);
+        at
+    }
+
+    fn ohdr(&mut self, msgs: &[(u8, Vec<u8>)]) -> u64 {
+        let mut body = Vec::new();
+        for (t, d) in msgs {
+            body.push(*t);
+            body.extend((d.len() as u16).to_le_bytes());
+            body.push(0);
+            body.extend(d);
+        }
+        let mut h = b"OHDR".to_vec();
+        h.extend([2, 2]);
+        h.extend(((body.len() + 4) as u32).to_le_bytes());
+        h.extend(body);
+        h.extend([0; 4]);
+        self.alloc(&h)
+    }
+
+    /// A global heap object holding `addrs`; gives its index.
+    fn refs(&mut self, addrs: &[u64]) -> u32 {
+        self.heap.push(addrs.iter().flat_map(|a| a.to_le_bytes()).collect());
+        self.heap.len() as u32
+    }
+
+    fn finish(mut self, root: u64) -> Vec<u8> {
+        let mut g = b"GCOL".to_vec();
+        g.extend([1, 0, 0, 0]);
+        g.extend(4096u64.to_le_bytes());
+        for (i, o) in self.heap.iter().enumerate() {
+            g.extend((i as u16 + 1).to_le_bytes());
+            g.extend([0, 0, 0, 0, 0, 0]);
+            g.extend((o.len() as u64).to_le_bytes());
+            let mut o = o.clone();
+            o.resize(o.len().div_ceil(8) * 8, 0);
+            g.extend(o);
+        }
+        self.buf[48..48 + g.len()].copy_from_slice(&g);
+        let mut sb = b"\x89HDF\r\n\x1a\n".to_vec();
+        sb.extend([2, 8, 8, 0]);
+        for v in [0, UNDEF, self.buf.len() as u64, root] {
+            sb.extend(v.to_le_bytes());
+        }
+        sb.extend([0; 4]);
+        self.buf[..48].copy_from_slice(&sb);
+        self.buf
+    }
+}
+
+/// A version 3 attribute message: name, datatype, dataspace and data bytes.
+fn attr(name: &str, dtype: Vec<u8>, space: Vec<u8>, data: Vec<u8>) -> (u8, Vec<u8>) {
+    let mut nm = name.as_bytes().to_vec();
+    nm.push(0);
+    let mut b = vec![3, 0];
+    b.extend((nm.len() as u16).to_le_bytes());
+    b.extend((dtype.len() as u16).to_le_bytes());
+    b.extend((space.len() as u16).to_le_bytes());
+    b.push(0);
+    b.extend(nm);
+    b.extend(dtype);
+    b.extend(space);
+    b.extend(data);
+    (12, b)
+}
+
+fn scalar() -> Vec<u8> {
+    vec![2, 0, 0, 0]
+}
+
+fn simple(n: u64) -> Vec<u8> {
+    let mut s = vec![2, 1, 0, 1];
+    s.extend(n.to_le_bytes());
+    s
+}
+
+fn text_attr(name: &str, value: &str) -> (u8, Vec<u8>) {
+    let mut t = vec![0x13, 0, 0, 0];
+    t.extend((value.len() as u32).to_le_bytes());
+    attr(name, t, scalar(), value.as_bytes().to_vec())
+}
+
+fn int_attr(name: &str, v: i32) -> (u8, Vec<u8>) {
+    let mut t = vec![0x10, 0x08, 0, 0];
+    t.extend(4u32.to_le_bytes());
+    t.extend([0, 0, 32, 0]);
+    attr(name, t, scalar(), v.to_le_bytes().to_vec())
+}
+
+fn f64_type() -> Vec<u8> {
+    let mut t = vec![0x11, 0x20, 0x3f, 0];
+    t.extend(8u32.to_le_bytes());
+    t.extend([0, 0, 64, 0, 52, 11, 0, 52, 0xff, 3, 0, 0]);
+    t
+}
+
+fn f64_attr(name: &str, v: f64) -> (u8, Vec<u8>) {
+    attr(name, f64_type(), scalar(), v.to_le_bytes().to_vec())
+}
+
+/// DIMENSION_LIST: one element (a 1-D variable) referring to `dim` through global heap object `index`.
+fn dimension_list(w: &mut W, dim: u64) -> (u8, Vec<u8>) {
+    let index = w.refs(&[dim]);
+    let mut t = vec![0x19, 0, 0, 0];
+    t.extend(16u32.to_le_bytes());
+    t.extend([0x17, 0, 0, 0]);
+    t.extend(8u32.to_le_bytes());
+    let mut data = 1u32.to_le_bytes().to_vec();
+    data.extend(w.heap_at.to_le_bytes());
+    data.extend(index.to_le_bytes());
+    attr("DIMENSION_LIST", t, simple(1), data)
+}
+
+/// A 1-D float64 variable with attributes; gives its header address.
+fn variable(w: &mut W, v: &[f64], attrs: Vec<(u8, Vec<u8>)>) -> u64 {
+    let raw: Vec<u8> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
+    let at = w.alloc(&raw);
+    let mut layout = vec![4, 1];
+    layout.extend(at.to_le_bytes());
+    layout.extend((raw.len() as u64).to_le_bytes());
+    let mut msgs = vec![(1, simple(v.len() as u64)), (3, f64_type()), (8, layout)];
+    msgs.extend(attrs);
+    w.ohdr(&msgs)
+}
+
+/// A link message with a creation order.
+fn link(name: &str, addr: u64, order: u64) -> Vec<u8> {
+    let mut b = vec![1, 4];
+    b.extend(order.to_le_bytes());
+    b.push(name.len() as u8);
+    b.extend(name.as_bytes());
+    b.extend(addr.to_le_bytes());
+    b
+}
+
+/// The variables of the test file: time (a coordinate), x (a dimension without a variable), then T(time), P(x),
+/// Q(time) defined in that order; gives (name, address, creation order).
+fn variables(w: &mut W) -> Vec<(&'static str, u64, u64)> {
+    let time = variable(
+        w,
+        &[0.0, 1.0, 2.0],
+        vec![
+            text_attr("CLASS", "DIMENSION_SCALE"),
+            text_attr("NAME", "time"),
+            int_attr("_Netcdf4Dimid", 0),
+            text_attr("units", "s"),
+        ],
+    );
+    let x = variable(
+        w,
+        &[0.0, 0.0],
+        vec![
+            text_attr("CLASS", "DIMENSION_SCALE"),
+            text_attr("NAME", "This is a netCDF dimension but not a netCDF variable.         2"),
+            int_attr("_Netcdf4Dimid", 1),
+        ],
+    );
+    let dl = dimension_list(w, time);
+    let t = variable(
+        w,
+        &[20.5, -999.0, 22.0],
+        vec![text_attr("units", "degC"), text_attr("long_name", "Temperature"), f64_attr("_FillValue", -999.0), dl],
+    );
+    let dl = dimension_list(w, x);
+    let p = variable(w, &[1.5, 2.5], vec![dl]);
+    let dl = dimension_list(w, time);
+    let q = variable(w, &[7.0, 8.0, 9.0], vec![dl]);
+    vec![("time", time, 0), ("x", x, 1), ("T", t, 2), ("P", p, 3), ("Q", q, 4)]
+}
+
+fn check(r: &crate::netcdf::NetcdfImport) {
+    let s = &r.workbook.sheets[0];
+    // The last dimension (x) first: P; then time's variables in definition order: time, T, Q.
+    let names: Vec<&str> = s.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["P", "time", "T", "Q"]);
+    assert_eq!(s.name, "Q");
+    let c = |i: usize| &s.columns[i];
+    assert_eq!(c(1).designation, sheaf_core::column::Designation::X);
+    assert_eq!(c(0).designation, sheaf_core::column::Designation::Y);
+    assert_eq!((c(1).units.as_str(), c(0).units.as_str()), ("s", "None"));
+    assert_eq!((c(2).units.as_str(), c(2).comments.as_str()), ("degC", "Temperature"));
+    let t = c(2).numeric().unwrap();
+    assert_eq!(t[0], 20.5);
+    assert!(t[1].is_nan());
+    assert_eq!(c(0).numeric().unwrap(), [1.5, 2.5]);
+    assert_eq!(c(3).numeric().unwrap(), [7.0, 8.0, 9.0]);
+}
+
+#[test]
+fn compact_links_in_creation_order() {
+    let mut w = W::new();
+    let vars = variables(&mut w);
+    // Link messages listed out of order: the creation order decides.
+    let mut msgs: Vec<(u8, Vec<u8>)> = vars.iter().rev().map(|(n, a, o)| (6, link(n, *a, *o))).collect();
+    msgs.push(text_attr("title", "test file"));
+    let root = w.ohdr(&msgs);
+    let f = w.finish(root);
+    let r = read_netcdf(&f, "C:/data/four.nc").unwrap();
+    check(&r);
+    assert_eq!(r.workbook.long_name, "C:/data/four.nc");
+    assert_eq!(r.attributes, [("title".to_string(), "test file".to_string())]);
+}
+
+#[test]
+fn dense_links_in_a_fractal_heap() {
+    let mut w = W::new();
+    let vars = variables(&mut w);
+    // A fractal heap whose root is one direct block holding the link messages.
+    let heap_header_at = w.buf.len() as u64 + 4096;
+    let mut block = b"FHDB".to_vec();
+    block.push(0);
+    block.extend(heap_header_at.to_le_bytes());
+    block.extend(0u32.to_le_bytes());
+    let mut ids = Vec::new();
+    for (n, a, o) in &vars {
+        let off = block.len() as u32;
+        let m = link(n, *a, *o);
+        let mut id = vec![0u8];
+        id.extend(off.to_le_bytes());
+        id.extend((m.len() as u16).to_le_bytes());
+        ids.push(id);
+        block.extend(m);
+    }
+    block.resize(512, 0);
+    let block_at = w.alloc(&block);
+    w.buf.resize(heap_header_at as usize, 0);
+    let mut h = b"FRHP".to_vec();
+    h.push(0);
+    h.extend(7u16.to_le_bytes());
+    h.extend(0u16.to_le_bytes());
+    h.push(0);
+    h.extend(4096u32.to_le_bytes());
+    h.extend(0u64.to_le_bytes());
+    h.extend(UNDEF.to_le_bytes());
+    h.extend(0u64.to_le_bytes());
+    h.extend(UNDEF.to_le_bytes());
+    for _ in 0..8 {
+        h.extend(0u64.to_le_bytes());
+    }
+    h.extend(4u16.to_le_bytes());
+    h.extend(512u64.to_le_bytes());
+    h.extend(65536u64.to_le_bytes());
+    h.extend(32u16.to_le_bytes());
+    h.extend(0u16.to_le_bytes());
+    h.extend(block_at.to_le_bytes());
+    h.extend(0u16.to_le_bytes());
+    h.extend([0; 4]);
+    assert_eq!(w.alloc(&h), heap_header_at);
+    // The name index: one leaf of type 5 records (hash, heap ID), the hashes left zero.
+    let mut leaf = b"BTLF".to_vec();
+    leaf.extend([0, 5]);
+    for id in &ids {
+        leaf.extend([0; 4]);
+        leaf.extend(id);
+    }
+    leaf.extend([0; 4]);
+    let leaf_at = w.alloc(&leaf);
+    let mut bt = b"BTHD".to_vec();
+    bt.extend([0, 5]);
+    bt.extend(512u32.to_le_bytes());
+    bt.extend(11u16.to_le_bytes());
+    bt.extend(0u16.to_le_bytes());
+    bt.extend([100, 40]);
+    bt.extend(leaf_at.to_le_bytes());
+    bt.extend((ids.len() as u16).to_le_bytes());
+    bt.extend((ids.len() as u64).to_le_bytes());
+    bt.extend([0; 4]);
+    let bt_at = w.alloc(&bt);
+    let mut info = vec![0, 1];
+    info.extend(5u64.to_le_bytes());
+    info.extend(heap_header_at.to_le_bytes());
+    info.extend(bt_at.to_le_bytes());
+    let root = w.ohdr(&[(2, info)]);
+    let f = w.finish(root);
+    check(&read_netcdf(&f, "dense.nc").unwrap());
+}
+
+#[test]
+fn groups_and_two_dimensional_variables_are_left_out() {
+    let mut w = W::new();
+    let a = variable(&mut w, &[1.0, 2.0], vec![text_attr("CLASS", "DIMENSION_SCALE"), int_attr("_Netcdf4Dimid", 0)]);
+    let sub = w.ohdr(&[]);
+    let mut m = vec![(1u8, {
+        let mut s = vec![2, 2, 0, 1];
+        s.extend(2u64.to_le_bytes());
+        s.extend(2u64.to_le_bytes());
+        s
+    })];
+    let raw: Vec<u8> = [1.0f64, 2.0, 3.0, 4.0].iter().flat_map(|x| x.to_le_bytes()).collect();
+    let at = w.alloc(&raw);
+    let mut layout = vec![4, 1];
+    layout.extend(at.to_le_bytes());
+    layout.extend(32u64.to_le_bytes());
+    m.push((3, f64_type()));
+    m.push((8, layout));
+    let grid = w.ohdr(&m);
+    let root = w.ohdr(&[(6, link("a", a, 0)), (6, link("grid", grid, 1)), (6, link("sub", sub, 2))]);
+    let f = w.finish(root);
+    let r = read_netcdf(&f, "g.nc").unwrap();
+    // The coordinate "a" is read; the 2-D grid and the group "sub" are left out.
+    assert_eq!(r.workbook.sheets[0].columns.len(), 1);
+    assert!(r.skipped.iter().any(|s| s.starts_with("grid")), "{:?}", r.skipped);
+    assert!(r.warnings.iter().any(|w| w.contains("groups")), "{:?}", r.warnings);
+    let e = read_netcdf(b"\x89HDF\r\n\x1a\n........", "four.nc").unwrap_err().to_string();
+    assert!(e.contains("NetCDF-4"), "{e}");
+}

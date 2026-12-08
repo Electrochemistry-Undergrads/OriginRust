@@ -84,6 +84,8 @@ mod violin;
 mod wind_rose;
 
 #[cfg(test)]
+mod axis_title_literal_tests;
+#[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
 mod dash_tests;

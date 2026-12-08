@@ -594,3 +594,23 @@ Formatting, strict App all-target Clippy, all 75 related editor/preview tests
 rasters show the expected qualified text, units and source colours; their source
 hash matches the checked module. Full workspace verification and local-main
 integration remain queued with the formatting batch.
+
+## Selected-text HTML colour entry (2026-12-08)
+
+The shared label/title/legend editor accepts six-digit HTML RGB in Text color >
+Custom RGB, with optional `#`, either case and outer whitespace. RGB and HTML
+edits synchronize; the last edited representation governs validity. Invalid
+input disables Apply color and Add to Custom, without reusing stale RGB. Named
+and saved choices reset both fields. Inline formatting, Unicode/script selection,
+typing focus, automatic references, base fonts, draft/history and native/companion
+saves retain their existing paths. Add saves only a custom well until a colour is
+chosen. The baseline's RGB control passed while HTML input was absent. Graphing
+§7.9 records the public documentation and bounded Sheaf policies; no new native
+measurement is claimed. Full workspace verification and local-main integration
+remain pending outside the previously frozen formatting batch.
+Formatting, strict App all-target Clippy, all 82 related editor tests (seven new
+UI/helper cases), inventory and diff checks pass. The actual UI-produced project
+was reopened and exported to PNG/SVG; the inspected PNG retains the expected
+legend colour and plot styles. Source/artifact hashes are recorded, and every
+owned worker is terminal. Full workspace checks and local-main integration are
+still pending.

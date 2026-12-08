@@ -1378,6 +1378,32 @@ policy and explicit draft choice are Sheaf UI choices, not a newly measured Orig
 The 24 named Classic colours from 7.8 remain available. Other editor insertion controls and
 persistent native palette lists remain separate work.
 
+HTML text-colour entry follow-up (2026-12-08): the same Custom RGB submenu has an
+HTML field for six ASCII hexadecimal digits, with an optional leading `#` and
+outer whitespace. Case is ignored. Editing valid HTML updates the RGB fields;
+editing RGB updates canonical `#RRGGBB` text. The last edited representation
+controls validation, so invalid HTML cannot apply or save an older RGB value.
+Invalid input disables both Apply color and Add to Custom. Named and saved
+choices seed both representations. Short CSS codes, alpha and colour names in
+this field remain unsupported; these lexical rules are Sheaf choices.
+
+Choosing an HTML colour uses the existing inline colour encoding, selection,
+caret, draft, focus, history and save paths. Add to Custom saves that colour in
+the existing preference pool without formatting the text draft. Opening, editing
+or dismissing the picker alone does not make automatic text explicit or change
+the project. Origin's current [colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; its [2021 release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=20212ORG-22146)
+describes the worksheet popup addition. This editor adapter and compact layout
+are Sheaf choices, with no new native 2016 measurement claimed.
+Formatting, strict App all-target Clippy, all 82 related editor tests (four new UI
+cases and three draft-validation cases), inventory and diff checks pass. The UI
+tests cover Unicode/script selection and focus, invalid input/recovery/dismissal,
+custom-well persistence, title/legend colours, idempotent history and both project
+formats. The actual UI-produced project was reopened and exported to PNG/SVG;
+the inspected PNG shows the expected legend colour and preserved plot styles.
+Source and artifact hashes were recorded. Full workspace checks and local-main
+integration remain pending.
+
 ### 7.10 Paired subscript and superscript columns (T58 renderer)
 
 Origin's [escape-sequence reference](https://docs.originlab.com/origin-help/escape-sequences/)

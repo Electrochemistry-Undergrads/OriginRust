@@ -680,3 +680,13 @@ PNG/SVG export pass; the PNG was inspected, SVG captions and source/artifact
 hashes match. Independent checks preserve scalar, legend, title-wrapper,
 named-key-validator and reference-parser bodies. All owned builders and export
 helpers are terminal; no full-workspace or local-main pass is claimed.
+
+## Named metadata: local-main compatibility checkpoint (2026-12-08)
+
+The frozen scalar/pattern stack merged cleanly with local main `019ce0e6` on
+its own integration branch. Formatting, strict Plot all-target Clippy, all 917
+Plot library tests, inventory and diff checks pass. A rebuilt public PNG/SVG
+export retains identical inspected pixels and matching source/artifact hashes;
+decoder/reference bodies remain unchanged. All owned workers are terminal and
+no shared lock is held. Full workspace validation and local-main integration
+remain queued behind the active importer and frozen formatting batches.

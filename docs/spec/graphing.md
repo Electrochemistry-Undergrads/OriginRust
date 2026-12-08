@@ -1144,6 +1144,15 @@ source/artifact hashes match. Independent source checks preserve the scalar,
 legend, title-wrapper, named-key-validator and reference-parser bodies. All owned
 builders and export helpers are terminal; no full-workspace pass is claimed.
 
+Local-main compatibility checkpoint (2026-12-08): the named scalar/pattern stack
+merged cleanly with local main `019ce0e6` in its own integration branch.
+Formatting, strict Plot all-target Clippy, all 917 Plot library tests, inventory
+and diff checks pass. The rebuilt public PNG/SVG export preserves the inspected
+pattern image exactly, with matching source/artifact hashes and unchanged
+metadata decoder/reference bodies. This is a scoped compatibility result;
+full workspace checks and local-main integration remain pending behind the
+importer and formatting batches.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation

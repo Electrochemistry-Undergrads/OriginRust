@@ -98,6 +98,20 @@ impl Graph {
                 out.extend(f.referenced_columns());
             }
         }
+        // Retain the existing order (including shared X occurrences); append auxiliary
+        // data columns once, even when one source supplies several plot properties.
+        let mut seen: std::collections::HashSet<_> = out.iter().copied().collect();
+        let plot_columns = self.layers.iter().flat_map(|layer| &layer.plots).flat_map(|p| {
+            [p.x_error, p.y_base, p.size_from, p.color_from, p.parallel.color]
+                .into_iter()
+                .flatten()
+                .chain(p.treemap.categories.iter().copied())
+                .chain(p.treemap.order_column)
+                .chain(p.sunburst.categories.iter().copied())
+        });
+        let slicer_columns =
+            self.slicer.iter().flat_map(|s| std::iter::once(s.column).chain(s.more.iter().map(|m| m.column)));
+        out.extend(plot_columns.chain(slicer_columns).filter(|column| seen.insert(*column)));
         out
     }
 

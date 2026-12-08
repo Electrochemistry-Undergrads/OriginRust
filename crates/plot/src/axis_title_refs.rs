@@ -7,11 +7,16 @@ struct Reference<'a> {
     end: usize,
     id: &'a str,
     layer: Option<&'a str>,
+    automatic: bool,
     x: bool,
     option: &'a str,
 }
 
 impl Reference<'_> {
+    fn layer_index(&self) -> Option<usize> {
+        self.layer?.parse::<usize>().ok()?.checked_sub(1)
+    }
+
     fn source<'a>(&self, project: &Project, graph: &'a Graph, layer: &'a Layer) -> Option<&'a Plot> {
         let layer = match self.layer {
             Some(index) => graph.layers.get(index.parse::<usize>().ok()?.checked_sub(1)?)?,
@@ -65,14 +70,15 @@ fn references(text: &str) -> impl Iterator<Item = Reference<'_>> {
                 let (id, option) = body[..close].split_once(',').unwrap_or((&body[..close], ""));
                 let (id, option) = (id.trim(), option.trim());
                 let (layer, id) = id.split_once('.').map_or((None, id), |(layer, id)| (Some(layer.trim()), id.trim()));
+                let automatic = layer.is_some() && matches!(id.as_bytes(), [b'?', b'X' | b'x' | b'Y' | b'y']);
                 let (id, x) = match id.as_bytes().last() {
                     Some(b'X' | b'x') => (&id[..id.len() - 1], true),
                     Some(b'Y' | b'y') => (&id[..id.len() - 1], false),
                     _ => (id, false),
                 };
                 let numeric = |value: &str| !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
-                if numeric(id) && layer.is_none_or(numeric) && !option.contains(['(', ')', ',']) {
-                    return Some(Reference { start, end: at, id, layer, x, option });
+                if (numeric(id) || automatic) && layer.is_none_or(numeric) && !option.contains(['(', ')', ',']) {
+                    return Some(Reference { start, end: at, id, layer, automatic, x, option });
                 }
                 // Consume the entire unsupported outer token; its nested references stay literal.
                 continue;
@@ -83,8 +89,22 @@ fn references(text: &str) -> impl Iterator<Item = Reference<'_>> {
     })
 }
 
-pub(crate) fn first_plot<'a>(project: &Project, graph: &'a Graph, layer: &'a Layer, text: &str) -> Option<&'a Plot> {
-    references(text).find_map(|reference| reference.source(project, graph, layer))
+pub(crate) fn first_plot<'a>(
+    project: &Project,
+    graph: &'a Graph,
+    layer: &'a Layer,
+    text: &str,
+    mut automatic: impl FnMut(usize) -> Option<&'a Plot>,
+) -> Option<&'a Plot> {
+    references(text).find_map(|reference| {
+        if reference.automatic {
+            let index = reference.layer_index()?;
+            graph.layers.get(index)?;
+            automatic(index)
+        } else {
+            reference.source(project, graph, layer)
+        }
+    })
 }
 
 pub(crate) fn substitute(
@@ -93,21 +113,31 @@ pub(crate) fn substitute(
     layer: &Layer,
     text: &str,
     mut automatic: impl FnMut(&str) -> String,
+    mut qualified: impl FnMut(usize, bool, &str) -> Option<String>,
 ) -> String {
     let mut out = String::with_capacity(text.len());
     let mut from = 0;
     for reference in references(text) {
-        let Some(plot) = reference.source(project, graph, layer) else { continue };
-        out.push_str(&automatic(&text[from..reference.start]));
-        if reference.x {
-            // Reuse the existing metadata/default decoder with this plot's X column. The
-            // transient copy keeps row/options context and never changes the saved plot.
-            let mut selected = plot.clone();
-            selected.y = plot.x.expect("validated reference X column");
-            out.push_str(&crate::layout::legend_name(project, &selected, reference.option));
+        let replacement = if reference.automatic {
+            let Some(index) = reference.layer_index().filter(|&index| graph.layers.get(index).is_some()) else {
+                continue;
+            };
+            let Some(resolved) = qualified(index, !reference.x, reference.option) else { continue };
+            resolved
         } else {
-            out.push_str(&crate::layout::legend_name(project, plot, reference.option));
-        }
+            let Some(plot) = reference.source(project, graph, layer) else { continue };
+            if reference.x {
+                // Reuse the existing metadata/default decoder with this plot's X column. The
+                // transient copy keeps row/options context and never changes the saved plot.
+                let mut selected = plot.clone();
+                selected.y = plot.x.expect("validated reference X column");
+                crate::layout::legend_name(project, &selected, reference.option)
+            } else {
+                crate::layout::legend_name(project, plot, reference.option)
+            }
+        };
+        out.push_str(&automatic(&text[from..reference.start]));
+        out.push_str(&replacement);
         from = reference.end;
     }
     out.push_str(&automatic(&text[from..]));

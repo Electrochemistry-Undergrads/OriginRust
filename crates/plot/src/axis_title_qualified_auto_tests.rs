@@ -62,3 +62,149 @@ fn qualified_automatic_titles_use_the_target_layers_first_drawable_plot() {
         }
     }
 }
+
+#[test]
+fn qualified_automatic_options_and_local_tokens_keep_their_existing_defaults() {
+    let (mut p, g) = automatic_titles();
+    for (raw, expected, color) in [
+        ("%(?Y,@LL) / %(2.?Y,@LL)", "Current 1 / Current 2", Color::BLUE),
+        ("%(1.?Y,@LL)", "Current 1", Color::RED),
+        ("%( 2 . ?y , @LC )", "Scan 2", Color::BLUE),
+        ("%(2.?X)", "Potential (V)", Color::BLUE),
+    ] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = title_items(&p, g, 0, ObjectKind::YTitle);
+        assert_eq!(title_text(&items), expected, "{raw}");
+        assert!(items.iter().all(|item| item.color == color), "{raw}");
+    }
+}
+
+#[test]
+fn invalid_qualified_automatic_forms_remain_literal() {
+    let (mut p, g) = automatic_titles();
+    for raw in [
+        "%(0.?Y)",
+        "%(999.?X)",
+        "%(184467440737095516160.?Y)",
+        "%(2.?)",
+        "%(2.?XY)",
+        "%(2.?Z)",
+        "%(2.? y)",
+        "%(2.?Y,@(@LL))",
+        "%(999,%(2.?Y))",
+    ] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = title_items(&p, g, 0, ObjectKind::YTitle);
+        assert_eq!(title_text(&items), raw, "{raw}");
+        assert!(items.iter().all(|item| item.color == Color::RED), "{raw}");
+    }
+}
+
+#[test]
+fn an_existing_empty_target_layer_uses_the_existing_blank_title_fallback() {
+    let (mut p, g) = automatic_titles();
+    p.graph_mut(g).unwrap().layers[1].plots.clear();
+    assert_eq!(title_text(&title_items(&p, g, 0, ObjectKind::YTitle)), "");
+    p.graph_mut(g).unwrap().layers[0].y_axis.title = Some("empty %(2.?Y)".into());
+    let items = title_items(&p, g, 0, ObjectKind::YTitle);
+    assert_eq!(title_text(&items), "empty ");
+    assert!(items.iter().all(|item| item.color == Color::RED));
+}
+
+#[test]
+fn automatic_x_without_a_column_keeps_the_existing_row_fallback() {
+    let (mut p, g) = automatic_titles();
+    p.graph_mut(g).unwrap().layers[1].plots[1].x = None;
+    let items = title_items(&p, g, 0, ObjectKind::XTitle);
+    assert_eq!(title_text(&items), "Row");
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+}
+
+#[test]
+fn qualified_automatic_histogram_titles_reuse_the_count_and_data_column_rules() {
+    let (mut p, g) = automatic_titles();
+    p.graph_mut(g).unwrap().layers[1].plots[1].kind = sheaf_core::graph::PlotKind::Histogram;
+    for (kind, expected) in [(ObjectKind::XTitle, "Current 2"), (ObjectKind::YTitle, "Count")] {
+        let items = title_items(&p, g, 0, kind);
+        assert_eq!(title_text(&items), expected);
+        assert!(items.iter().all(|item| item.color == Color::BLUE));
+    }
+}
+
+#[test]
+fn literal_qualified_automatic_tokens_and_escaped_markers_keep_their_rules() {
+    let (mut p, g) = automatic_titles();
+    for raw in [r"\v(%(2.?Y)) / %(?Y,@LL)", r"\h(%(2.?Y)) / %(?Y,@LL)", r"\\\v(%(2.?Y)) / %(?Y,@LL)"] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = title_items(&p, g, 0, ObjectKind::YTitle);
+        let text = title_text(&items);
+        assert!(text.contains("%(2.?Y)"), "{raw}: {text}");
+        assert!(text.ends_with("/ Current 1"), "{raw}: {text}");
+        assert!(items.iter().all(|item| item.color == Color::RED), "{raw}");
+    }
+    for raw in [r"\\v(%(2.?Y))", r"\\h(%(2.?Y))"] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = title_items(&p, g, 0, ObjectKind::YTitle);
+        let text = title_text(&items);
+        assert!(text.contains("Current 2 (mA)"), "{raw}: {text}");
+        assert!(!text.contains("%(2.?Y)"), "{raw}: {text}");
+        assert!(items.iter().all(|item| item.color == Color::BLUE), "{raw}");
+    }
+}
+
+#[test]
+fn qualified_automatic_metadata_is_not_rescanned_or_saved_back_to_the_project() {
+    let (mut p, g) = automatic_titles();
+    let y = p.graph(g).unwrap().layers[1].plots[1].y;
+    p.column_mut(y).unwrap().long_name = "Raw %(1.?Y) %(?X)".into();
+    p.graph_mut(g).unwrap().layers[0].y_axis.title = Some("%(2.?Y,@LL)".into());
+    let before = p.clone();
+    let items = title_items(&p, g, 0, ObjectKind::YTitle);
+    assert_eq!(title_text(&items), "Raw %(1.?Y) %(?X)");
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+    assert_eq!(p, before);
+}
+
+#[test]
+fn qualified_automatic_reference_priority_fixed_rgb_and_tick_colours_are_preserved() {
+    let (mut p, g) = automatic_titles();
+    for (raw, expected, color) in [
+        ("%(2.?Y) / %(1.1,@LL)", "Current 2 (mA) / Current 1", Color::BLUE),
+        ("%(1.1,@LL) / %(2.?Y)", "Current 1 / Current 2 (mA)", Color::RED),
+    ] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = title_items(&p, g, 0, ObjectKind::YTitle);
+        assert_eq!(title_text(&items), expected);
+        assert!(items.iter().all(|item| item.color == color));
+    }
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.y_axis.title = Some("%(2.?Y)".into());
+    layer.y_axis.color_follows_plot = true;
+    let ticks = title_items(&p, g, 0, ObjectKind::YAxis);
+    assert!(!ticks.is_empty());
+    assert!(ticks.iter().all(|item| item.color == Color::RED));
+    p.graph_mut(g).unwrap().layers[0].y_axis.title_color_follows_plot = false;
+    let items = title_items(&p, g, 0, ObjectKind::YTitle);
+    assert_eq!(title_text(&items), "Current 2 (mA)");
+    assert!(items.iter().all(|item| item.color == Color::rgb(17, 34, 51)));
+}
+
+#[test]
+fn paired_and_inward_qualified_automatic_titles_use_the_same_target_layer() {
+    for inward in [false, true] {
+        let (mut p, g) = automatic_titles();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+            axis.show_opposite = true;
+            axis.opposite_ticks = true;
+            axis.opposite_offset_pct = Some(5.0);
+            axis.opposite_style.show_title = Some(true);
+            axis.offset_pct = if inward { -25.0 } else { 0.0 };
+        }
+        for (kind, expected) in [(ObjectKind::XTitle, "Potential"), (ObjectKind::YTitle, "Current 2 (mA)")] {
+            let items = title_items(&p, g, 0, kind);
+            assert_eq!(title_text(&items), format!("{expected}{expected}"));
+            assert!(items.iter().all(|item| item.color == Color::BLUE));
+        }
+    }
+}

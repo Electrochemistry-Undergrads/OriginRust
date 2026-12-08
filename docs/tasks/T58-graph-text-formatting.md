@@ -443,7 +443,7 @@ Review coverage includes inherited facing titles, hidden primary titles, inward 
 independent opposed layers with different indexed sources. Facing overrides do not store a
 separate title string; no new Core field or pairing semantics are introduced.
 The baseline regression failed on unchanged production at the wrong red colour and literal token.
-Qualified automatic references, complex options and page title-index controls remain open; the X/Y
+Complex options and page title-index controls remain open; the X/Y
 designation follow-up is recorded below.
 Formatting, strict Plot all-target Clippy, all 851 Plot library tests (twelve title regressions),
 the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
@@ -523,7 +523,7 @@ numbers, fixed RGB remains available, missing X sources stay literal, and render
 preserves saved titles and data. Literal/escaped blocks and inserted metadata keep
 their substitution rules. The LabTalk guide documents these designations; lowercase
 handling and incomplete-source behavior are Sheaf policy. No new native measurement
-is claimed. Z, qualified automatic and complex forms stay open. See graphing §7.4.
+is claimed. Z and complex forms stay open. See graphing §7.4.
 The baseline failed with literal `%(2X,@LL)` instead of `Current 1`. Formatting,
 strict Plot all-target Clippy, all 865 Plot library tests (eight new scene cases),
 inventory and diff checks pass. Full workspace/local-main integration is pending.
@@ -536,7 +536,7 @@ title's layer. Text and followed colour share this context in ordinary, paired
 and inward titles; hidden slots, fixed RGB, tick colours and no-rescan rules are
 preserved. Invalid sources remain literal. The LabTalk guide documents qualified
 numeric forms; whitespace and incomplete-source handling remain Sheaf policy.
-No new native 2016 measurement is claimed. Qualified automatic, Z and complex
+No new native 2016 measurement is claimed. Z and complex
 forms stay open. See graphing §7.4. The scene baseline failed with literal
 `%(2.1X,@LL)` instead of `Current 1`. Formatting, strict Plot all-target Clippy,
 all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
@@ -544,3 +544,18 @@ Nextest recorded two leaky results; the workflow completed and the owned-target
 process audit was clear.
 Full workspace verification and local-main integration are outside Johan's current
 frozen batch and remain pending.
+
+## Qualified automatic title follow-up (2026-12-08)
+
+Scoped implementation: `%(layer.?X)` / `%(layer.?Y)` reuse the target layer's existing
+automatic-title rules and options. The already-collected plot data supplies the
+first drawable source for text and followed colour. Histogram Count/data titles,
+missing-X and empty-layer fallbacks, local tokens, literals, metadata, fixed RGB,
+tick colours and paired/inward titles retain their existing rules. The LabTalk
+guide documents this notation; the current first-drawable index remains Sheaf
+policy. Page title-index controls, Z and complex forms stay open. No new native
+measurement is claimed. The scene baseline failed with literal `%(2.?Y)` instead
+of `Current 2 (mA)`. Formatting, strict Plot all-target Clippy, all 884 Plot library
+tests (ten new scene cases), inventory and diff checks pass; all owned workers
+are terminal. Full workspace checks and
+local-main integration remain queued outside Johan's frozen batch.

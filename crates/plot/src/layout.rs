@@ -84,7 +84,7 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
                 g,
                 i,
                 &geoms[i],
-                &pds[i],
+                &pds,
                 (x_titles[i], y_titles[i]),
                 first_line,
                 pds[i].bracket_step.get(),
@@ -860,7 +860,7 @@ fn title_places(
     let axis = |i: usize| if dim == Dim::X { &g.layers[i].x_axis } else { &g.layers[i].y_axis };
     let title = |i: usize| {
         let a = axis(i);
-        resolved_title(project, g, &g.layers[i], a, &pds[i].plots, dim == Dim::Y)
+        resolved_title(project, g, pds, &g.layers[i], a, &pds[i].plots, dim == Dim::Y)
     };
     // Along the axis: start and length of a frame; across it: start and length.
     let along = |f: Rect| if dim == Dim::X { (f.x, f.w) } else { (f.y, f.h) };
@@ -942,12 +942,13 @@ fn layer_scene(
     g: &Graph,
     index: usize,
     geom: &LayerGeometry,
-    layer_data: &LayerData,
+    all_data: &[LayerData],
     (x_title, y_title): (TitlePlace, TitlePlace),
     first_label_line: usize,
     bracket_step: f64,
     m: &dyn TextMeasurer,
 ) -> LayerScene {
+    let layer_data = &all_data[index];
     let pds: &[PlotData] = &layer_data.plots;
     let layer = &g.layers[index];
     let mut scene = LayerScene {
@@ -1114,8 +1115,11 @@ fn layer_scene(
     let (mut xp, mut yp) = (AxisPaint::new(xa, first_color), AxisPaint::new(ya, first_color));
     for (axis, paint) in [(xa, &mut xp), (ya, &mut yp)] {
         if axis.title_color_follows_plot
-            && let Some(plot) =
-                axis.title.as_deref().and_then(|text| crate::axis_title_refs::first_plot(project, g, layer, text))
+            && let Some(plot) = axis.title.as_deref().and_then(|text| {
+                crate::axis_title_refs::first_plot(project, g, layer, text, |target| {
+                    all_data.get(target)?.plots.first().map(|pd| pd.plot)
+                })
+            })
         {
             paint.title.color = crate::rug::plot_color(plot);
         }
@@ -1230,6 +1234,7 @@ fn layer_scene(
             out,
             project,
             g,
+            all_data,
             layer,
             xa,
             f,
@@ -1240,12 +1245,15 @@ fn layer_scene(
         );
     } else if let Some(edge) = x_edge {
         match x_title {
-            TitlePlace::Own => draw_x_title(out, project, g, layer, xa, f, pds, edge, &xp.title, &place_title),
+            TitlePlace::Own => {
+                draw_x_title(out, project, g, all_data, layer, xa, f, pds, edge, &xp.title, &place_title)
+            }
             TitlePlace::Shared => {}
             TitlePlace::Span { from, to, edge } => draw_x_title(
                 out,
                 project,
                 g,
+                all_data,
                 layer,
                 xa,
                 Rect { x: from, w: to - from, ..f },
@@ -1259,7 +1267,7 @@ fn layer_scene(
     rec(objects, out, start, ObjectKind::XTitle, &[]);
     if let Some(((axis, _), edge)) = x_pair.as_ref().zip(x_pair_edge) {
         let start = out.len();
-        draw_x_title(out, project, g, layer, axis, f, pds, edge, &xp.title, &place_title);
+        draw_x_title(out, project, g, all_data, layer, axis, f, pds, edge, &xp.title, &place_title);
         rec(objects, out, start, ObjectKind::XTitle, &[]);
     }
     let start = out.len();
@@ -1268,6 +1276,7 @@ fn layer_scene(
             out,
             project,
             g,
+            all_data,
             layer,
             ya,
             f,
@@ -1278,12 +1287,15 @@ fn layer_scene(
         );
     } else if let Some(edge) = y_edge {
         match y_title {
-            TitlePlace::Own => draw_y_title(out, project, g, layer, ya, f, pds, edge, &yp.title, &place_title),
+            TitlePlace::Own => {
+                draw_y_title(out, project, g, all_data, layer, ya, f, pds, edge, &yp.title, &place_title)
+            }
             TitlePlace::Shared => {}
             TitlePlace::Span { from, to, edge } => draw_y_title(
                 out,
                 project,
                 g,
+                all_data,
                 layer,
                 ya,
                 Rect { y: from, h: to - from, ..f },
@@ -1297,7 +1309,7 @@ fn layer_scene(
     rec(objects, out, start, ObjectKind::YTitle, &[]);
     if let Some(((axis, _), edge)) = y_pair.as_ref().zip(y_pair_edge) {
         let start = out.len();
-        draw_y_title(out, project, g, layer, axis, f, pds, edge, &yp.title, &place_title);
+        draw_y_title(out, project, g, all_data, layer, axis, f, pds, edge, &yp.title, &place_title);
         rec(objects, out, start, ObjectKind::YTitle, &[]);
     }
     if layer.display.data_on_top {
@@ -1955,6 +1967,7 @@ fn draw_y_labels(
 pub(crate) fn resolved_title(
     project: &Project,
     g: &Graph,
+    all_data: &[LayerData],
     layer: &Layer,
     axis: &Axis,
     pds: &[PlotData],
@@ -1962,12 +1975,27 @@ pub(crate) fn resolved_title(
 ) -> String {
     match &axis.title {
         None => first_title(project, axis, pds, y_axis),
-        Some(text) => crate::axis_title_refs::substitute(project, g, layer, text, |fragment| {
-            substitute_axis_tokens(fragment, |y, option| match title_source(project, axis, pds, y) {
-                TitleSource::Column(c) => token_option_text(project, c, option),
-                TitleSource::Text(s) => s,
-            })
-        }),
+        Some(text) => crate::axis_title_refs::substitute(
+            project,
+            g,
+            layer,
+            text,
+            |fragment| {
+                substitute_axis_tokens(fragment, |y, option| match title_source(project, axis, pds, y) {
+                    TitleSource::Column(c) => token_option_text(project, c, option),
+                    TitleSource::Text(s) => s,
+                })
+            },
+            |target, y, option| {
+                let data = &all_data.get(target)?.plots;
+                let layer = g.layers.get(target)?;
+                let axis = if y { &layer.y_axis } else { &layer.x_axis };
+                Some(match title_source(project, axis, data, y) {
+                    TitleSource::Column(c) => token_option_text(project, c, option),
+                    TitleSource::Text(s) => s,
+                })
+            },
+        ),
     }
 }
 
@@ -2177,6 +2205,7 @@ fn draw_x_title(
     out: &mut Vec<Item>,
     project: &Project,
     g: &Graph,
+    all_data: &[LayerData],
     layer: &Layer,
     axis: &Axis,
     f: Rect,
@@ -2188,7 +2217,7 @@ fn draw_x_title(
     if !axis.show_title {
         return;
     }
-    let title = resolved_title(project, g, layer, axis, pds, false);
+    let title = resolved_title(project, g, all_data, layer, axis, pds, false);
     let size = axis.title_font.size_pt;
     // T484: tall math in the title keeps the gap from its own ink
     let (ascent, descent) = text::tall_extent(&title);
@@ -2209,6 +2238,7 @@ fn draw_y_title(
     out: &mut Vec<Item>,
     project: &Project,
     g: &Graph,
+    all_data: &[LayerData],
     layer: &Layer,
     axis: &Axis,
     f: Rect,
@@ -2220,7 +2250,7 @@ fn draw_y_title(
     if !axis.show_title {
         return;
     }
-    let title = resolved_title(project, g, layer, axis, pds, true);
+    let title = resolved_title(project, g, all_data, layer, axis, pds, true);
     let size = axis.title_font.size_pt;
     let (ascent, descent) = text::tall_extent(&title);
     let x = if axis.side == AxisSide::Opposite {
@@ -2241,6 +2271,7 @@ fn draw_x_title_inward(
     out: &mut Vec<Item>,
     project: &Project,
     g: &Graph,
+    all_data: &[LayerData],
     layer: &Layer,
     axis: &Axis,
     f: Rect,
@@ -2252,7 +2283,7 @@ fn draw_x_title_inward(
     if !axis.show_title {
         return;
     }
-    let title = resolved_title(project, g, layer, axis, pds, false);
+    let title = resolved_title(project, g, all_data, layer, axis, pds, false);
     let size = axis.title_font.size_pt;
     let x = f.x - 0.6 * size - DESCENT * size;
     let (pos, angle) = turned_title(axis, (x, line_y), 90.0);
@@ -2266,6 +2297,7 @@ fn draw_y_title_inward(
     out: &mut Vec<Item>,
     project: &Project,
     g: &Graph,
+    all_data: &[LayerData],
     layer: &Layer,
     axis: &Axis,
     f: Rect,
@@ -2277,7 +2309,7 @@ fn draw_y_title_inward(
     if !axis.show_title {
         return;
     }
-    let title = resolved_title(project, g, layer, axis, pds, true);
+    let title = resolved_title(project, g, all_data, layer, axis, pds, true);
     let size = axis.title_font.size_pt;
     let baseline = f.y - 0.6 * size - DESCENT * size;
     let (pos, angle) = turned_title(axis, (line_x, baseline), 0.0);

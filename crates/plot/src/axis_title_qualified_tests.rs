@@ -104,7 +104,7 @@ fn invalid_layers_plots_and_unsupported_qualified_forms_remain_literal() {
         "%(2.999,@LL)",
         "%(2.184467440737095516160,@LL)",
         "%(2.1.1,@LL)",
-        "%(2.?Y,@LL)",
+        "%(3.?Y,@LL)",
         "%(2.1Z,@LL)",
         "%(2.1,@(@LL))",
         "%(99,%(2.1,@LL))",

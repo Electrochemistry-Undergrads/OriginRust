@@ -45,3 +45,10 @@ undo/redo, cancellation and a concurrent reorder. The first regression was run b
 and failed at the missing drag grip. Formatting, strict App/all-target Clippy, all 31 App
 conditional-format tests, the greyed inventory and the diff check pass. The full workspace gate
 and local-main integration remain pending.
+
+A representative worksheet PNG check also passes: three positive values under
+overlapping red and blue highlight rules export red before the first rule moves
+below the second, then blue afterward. The 105 by 75 pixel canvas retains its
+dimensions and all worksheet data; 7,718 red fill pixels become blue. The result
+was inspected. This checks exported rule priority alongside the actual UI drag
+regressions; it adds no native measurement.

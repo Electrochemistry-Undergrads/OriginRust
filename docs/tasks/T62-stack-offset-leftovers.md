@@ -48,6 +48,26 @@ Full-page 1600-pixel previews were inspected, including the archived determinist
 Existing automatic X tick intervals, legend text/box metrics and hatch spacing retain
 the remaining differences recorded in graphing 13.16; shared axis/text rules stay fixed.
 
+## Measured waterfall colour direction follow-up (2026-12-08)
+
+The archived Origin 2016 `waterY.png`/`waterZ.png` measurements in graphing 13.17
+establish red-low/blue-high endpoints. Waterfall Y segments and Z curves now use
+that direction, and the existing auxiliary scale agrees with them. Other plot
+types and generic/manual colour scales retain their blue-low/red-high ramp.
+Stack placement, source-value normalization, line geometry and stored mapping
+are unchanged. Four regressions check Y endpoints, Z assignment in paint order,
+the waterfall scale and the independent generic-scale control; the first three
+fail on the previous renderer while the generic control passes.
+
+This is a direction correction only. Origin's oblique frame, absent colour scale,
+exact intermediate/discrete colours, and native mapping storage remain open.
+The flat 2D offset, auxiliary bar, segment interpolation and existing five-stop
+palette remain explicit Sheaf choices. Formatting, inventory (52 locations),
+strict Plot all-target Clippy and all 846 Plot tests across three binaries pass.
+Both corrected 1600-pixel previews were inspected using the archived Gaussian
+inputs; no SVG golden changes are needed. Full-workspace/local-main integration
+remains pending.
+
 ## Goal
 
 Graph > Offset Grouped Data in Layer changes the active layer's stack mode with a current-mode

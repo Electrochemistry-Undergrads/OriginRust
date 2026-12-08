@@ -2511,20 +2511,24 @@ Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:
   one behind the other along a Z axis whose ticks are labelled with the column names (B at the back, E at the
   front), the Y axis on the right; no legend and no colour scale.
 - **The colour runs from red at the low end through orange, yellow, green and cyan to blue at the high end**
-  (the reverse of Sheaf's blue-to-red ramp).
+  (the reverse of the generic blue-to-red ramp used by other Sheaf plot types).
 - Y mapping colours each curve along its length by its Y value on one scale for the layer (baselines red, the
   tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
 - Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
 
-**Differences from Sheaf's provisional rules below:** the ramp direction (Origin red low, blue high) and the
-oblique 3D-looking frame of Origin's waterfall template (Sheaf's waterfall is the flat 2D offset of 13.6).
+**Direction corrected 2026-12-08:** Sheaf's waterfall lines and auxiliary scale now use red at the low
+end and blue at the high end. Origin's oblique 3D-looking frame remains different (Sheaf keeps the
+flat 2D offset of 13.6). Exact intermediate colours/levels and interpolation remain open: reversing
+Sheaf's existing five-stop ramp does not reproduce the measured four-curve yellow/cyan palette exactly.
+The auxiliary scale below remains a Sheaf extension; the recorded Origin templates show no scale.
 
 Sheaf (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
 GUI Plot > Y-offset/Waterfall; CLI `sheaf plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** come from the shared ramp (`plots::map_color`: blue, cyan, green, yellow, red) also used by colour
-  mapped symbols, parallel plots and sunburst plots.
+- **Colours** use `plots::waterfall_color`: the existing five-stop ramp reversed to red, yellow, green,
+  cyan, blue. This direction applies only to waterfalls. The generic `plots::map_color` used by colour
+  mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
   colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
@@ -2535,8 +2539,10 @@ unchanged), the legend hidden, and:
 - **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
   layer. Z is the number in the long name of the curve's Y column; else the number in its comments; else the curve's
   place in the stack counted from 1 (`core::stack::waterfall_z`).
-- **Colour scale:** `hexbin::draw_color_bar` beside the layer's whole frame (the right end of the back curve),
-  titled Y or Z, ticks at nice values; an equal-valued scale puts one tick in the middle.
+- **Colour scale:** the shared `hexbin::draw_color_bar_with_ramp` geometry, supplied explicitly with the
+  waterfall ramp, beside the layer's whole frame (the right end of the back curve). It is titled Y or Z,
+  with ticks at nice values and blue at the top/red at the bottom; an equal-valued scale puts one tick
+  in the middle. Generic/manual colour scales retain their own ramp, even on a waterfall layer.
 - The mapping is stored in the layer (`waterfall_color`), so it round-trips in `.sheaf`. The `.opj` writer writes
   the curves in their plot colours, without a scale, and warns (the companion keeps the mapping).
 - A mapping on a layer that is not drawn as a waterfall (linked layers, other stack modes) is ignored.

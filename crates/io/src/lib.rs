@@ -4,6 +4,7 @@
 //! Importers return plain [`sheaf_core::Workbook`] values with placeholder
 //! identifiers; hand them to `Project::adopt_workbook` to give them real ones.
 
+pub mod abf;
 pub mod ascii;
 pub mod batch;
 pub mod bin2d;
@@ -16,6 +17,8 @@ pub mod excel;
 pub mod export;
 pub mod famos;
 pub mod graph_themes;
+pub mod hdf5;
+pub mod heka;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
@@ -23,6 +26,7 @@ pub mod isf;
 pub mod jcamp;
 pub mod kgraph;
 pub mod matlab;
+pub mod mdf;
 pub mod mzxml;
 pub mod netcdf;
 pub mod opj;
@@ -230,7 +234,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660) or `"kgraph"` (T661).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664) or `"hdf5"` (T665).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -632,6 +636,54 @@ pub fn import_file_with_excel(
             format: "kgraph",
             suggested_template: Template::Line,
             meta: vec![("Version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An ETAS INCA / ASAM MDF 3.x measurement file (T662), recognised by its ID block (MDF files end in .dat or .mdf).
+    if kind == ImportKind::Auto && mdf::looks_like_mdf(&bytes) {
+        let r = mdf::read_mdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mdf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Channels".to_string(), r.channels.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An Axon Binary Format file from pCLAMP (T663), recognised by "ABF " or "ABF2" (.abf, or .dat from older pCLAMP).
+    if kind == ImportKind::Auto && abf::looks_like_abf(&bytes) {
+        let r = abf::read_abf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "abf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Mode".to_string(), r.mode.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A HEKA PatchMaster bundle (T664), recognised by "DAT2".
+    if kind == ImportKind::Auto && heka::looks_like_heka(&bytes) {
+        let r = heka::read_heka(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "heka",
+            suggested_template: Template::Line,
+            meta: vec![("Pulse tree version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An HDF5 file (T665), recognised by its signature (also after a user block); NetCDF-4 (.nc) stays with netcdf.
+    if kind == ImportKind::Auto && hdf5::looks_like_hdf5(&bytes) {
+        let r = hdf5::read_hdf5(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "hdf5",
+            suggested_template: Template::Line,
+            meta: vec![("Datasets".to_string(), r.datasets.join(", "))],
             warnings: r.warnings,
         });
     }

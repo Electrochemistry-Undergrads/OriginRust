@@ -122,3 +122,38 @@ fn a_book_made_in_sheaf_has_no_reimport() {
     let menu = h.state().menu_context();
     assert!(crate::menus::resolve(&crate::menus::Cmd::Reimport(false), &menu).is_err());
 }
+
+#[test]
+fn books_of_the_other_importers_reimport_too() {
+    // A JCAMP-DX spectrum (one of the importers after T646): Re-Import Directly reads the changed file again.
+    let dir = std::env::temp_dir().join(format!("sheaf-reimport-jdx-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("spec.jdx");
+    let write = |y: [f64; 2]| {
+        let text = format!(
+            "##TITLE=spec\n##JCAMP-DX=4.24\n##DATA TYPE=INFRARED SPECTRUM\n##XUNITS=1/CM\n##YUNITS=ABSORBANCE\n\
+             ##NPOINTS=2\n##XYPOINTS=(XY..XY)\n1,{}\n2,{}\n##END=\n",
+            y[0], y[1]
+        );
+        std::fs::write(&path, text).unwrap();
+    };
+    write([0.5, 0.25]);
+    let mut h = start(vec![path.clone()]);
+    settle(&mut h);
+    let book = h.state().books.keys().next().copied().unwrap();
+    let wb = project(&h).workbook(book).unwrap();
+    assert_eq!(wb.source.as_ref().unwrap().importer, "jcamp");
+    let label = format!("{} - {}", wb.name, wb.long_name);
+    show_window(&mut h, &label);
+    let ys = |h: &Harness<'static, SheafApp>| {
+        project(h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap().to_vec()
+    };
+    assert_eq!(ys(&h), [0.5, 0.25]);
+    let menu = h.state().menu_context();
+    assert!(crate::menus::resolve(&crate::menus::Cmd::Reimport(false), &menu).is_ok(), "an imported spectrum");
+    write([0.75, 0.125]);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert_eq!(ys(&h), [0.75, 0.125]);
+}

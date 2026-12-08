@@ -1163,6 +1163,15 @@ pool without applying it to the object. Origin's current
 documents HTML input; this adapter and compact menu layout are Sheaf choices,
 with no new native 2016 measurement claimed.
 
+Formatting, strict App all-target Clippy, all 30 related object/colour tests
+(four new UI cases and three validation cases), inventory and diff checks pass.
+The checks cover existing presets/wells and target guards, HTML Enter/Cancel,
+invalid input and RGB recovery, no-op history, geometry and both project formats.
+The actual UI-produced project was reopened and exported to PNG/SVG. The PNG was
+inspected, independent SVG fill/stroke checks pass, and source/artifact hashes
+match the checked code. Full workspace checks and local-main integration remain
+pending.
+
 
 ---
 

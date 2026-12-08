@@ -628,3 +628,11 @@ passed while the HTML field was absent. The original check workflow was
 interrupted before Clippy produced a result; no tests had started. Scoped checks
 were restarted after recovery; full workspace verification and local-main
 integration remain pending.
+The first scoped run stopped on a test that unconditionally undid an already
+white legend choice; the test now checks the no-op revision and undoes changed
+choices only. The production code was unchanged for that correction. Formatting,
+strict App all-target Clippy, all 30 related object/colour tests (seven new cases),
+inventory and diff checks pass on the fresh run. The UI-produced project was
+reopened and exported to PNG/SVG; the PNG was inspected, independent SVG colour
+checks pass and source/artifact hashes match. All owned workers are terminal;
+full workspace checks and local-main integration are pending.

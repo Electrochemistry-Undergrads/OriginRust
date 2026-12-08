@@ -17,6 +17,7 @@ pub mod excel;
 pub mod export;
 pub mod famos;
 pub mod graph_themes;
+pub mod hdf5;
 pub mod heka;
 pub mod igor;
 pub mod image_import;
@@ -233,7 +234,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663) or `"heka"` (T664).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664) or `"hdf5"` (T665).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -671,6 +672,18 @@ pub fn import_file_with_excel(
             format: "heka",
             suggested_template: Template::Line,
             meta: vec![("Pulse tree version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An HDF5 file (T665), recognised by its signature (also after a user block); NetCDF-4 (.nc) stays with netcdf.
+    if kind == ImportKind::Auto && hdf5::looks_like_hdf5(&bytes) {
+        let r = hdf5::read_hdf5(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "hdf5",
+            suggested_template: Template::Line,
+            meta: vec![("Datasets".to_string(), r.datasets.join(", "))],
             warnings: r.warnings,
         });
     }

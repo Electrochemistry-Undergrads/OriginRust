@@ -21,6 +21,7 @@ pub mod image_import;
 pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
+pub mod kgraph;
 pub mod matlab;
 pub mod mzxml;
 pub mod netcdf;
@@ -226,7 +227,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657) or `"famos"` (T660).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660) or `"kgraph"` (T661).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -580,6 +581,18 @@ pub fn import_file_with_excel(
             format: "famos",
             suggested_template: Template::Line,
             meta: vec![("Channels".to_string(), r.channels.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A KaleidaGraph data file (T661), tried on its extensions (the file has no signature).
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "qda" | "qpc") {
+        let r = kgraph::read_kgraph(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "kgraph",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version.to_string())],
             warnings: r.warnings,
         });
     }

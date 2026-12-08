@@ -55,6 +55,26 @@ fn rgb(h: &mut Harness<'static, SheafApp>, fill: bool, values: [&str; 3]) {
 }
 
 #[test]
+fn html_fill_uses_the_captured_object_and_one_undo() {
+    let mut h = setup("object-html-fill");
+    let before = project(&h).clone();
+    let id = graph(&h).id;
+    open(&mut h, true);
+    channel(&mut h, true, "HTML", "#1f4db4");
+    seed(&h, true, ["31", "77", "180"]);
+    assert_eq!(project(&h), &before, "editing HTML remains a picker draft");
+    click(&mut h, "Apply Object fill color");
+    closed(&h, true);
+    let mut expected = before.clone();
+    expected.graph_mut(id).unwrap().layers[0].shapes[0].fill = Some(Color::rgb(31, 77, 180));
+    assert_eq!(project(&h), &expected);
+    let colors = rendered_colors(&h, ObjectKind::Shape(0), true);
+    assert!(!colors.is_empty() && colors.iter().all(|c| *c == Color::rgb(31, 77, 180)));
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn rgb_boundaries_reach_all_supported_objects_and_only_the_requested_property() {
     let mut h = setup("object-rgb-targets");
     let id = graph(&h).id;

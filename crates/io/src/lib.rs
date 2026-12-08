@@ -20,6 +20,7 @@ pub mod image_import;
 pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
+pub mod matlab;
 pub mod netcdf;
 pub mod opj;
 pub mod opju;
@@ -222,7 +223,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651) or `"igor"` (T652).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652) or `"matlab"` (T653).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -526,6 +527,18 @@ pub fn import_file_with_excel(
             format: "igor",
             suggested_template: Template::Line,
             meta: vec![("Waves".to_string(), r.waves.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
+    if kind == ImportKind::Auto && (ext == "mat" || matlab::looks_like_mat(&bytes)) {
+        let r = matlab::read_matlab(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "matlab",
+            suggested_template: Template::Line,
+            meta: vec![("Header".to_string(), r.header), ("Variables".to_string(), r.variables.join(", "))],
             warnings: r.warnings,
         });
     }

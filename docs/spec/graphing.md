@@ -1439,6 +1439,19 @@ and an unclosed block protects the remainder of that row. References outside a b
 expand through the ordinary legend rules. Literal handling for the entire body is Sheaf's
 reading of the documented example. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
 
+**Protected automatic axis titles (T58).** Authored `\h(...)` and `\v(...)` blocks also
+protect `%(?X...)` and `%(?Y...)` from automatic axis-title substitution, including
+inside surrounding style escapes. Parentheses balance inside the block; an unclosed
+block protects the remaining title. This last rule is Sheaf's incomplete-input policy.
+A doubled backslash escapes a block marker, so its following automatic tokens still
+expand. Tokens outside protected bodies retain their existing case and option rules.
+Inserted worksheet metadata is not rescanned for automatic tokens. Rendering leaves
+the saved title and worksheet metadata unchanged. This uses the documented literal
+escape semantics; no new Origin 2016 measurement is claimed. The display treatment
+of the literal blocks themselves and axis-title wrapping are unchanged.
+[Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/),
+[LabTalk substitution notation](https://docs.originlab.com/labtalk/guide/labtalk-substitution-notation/)
+
 **Conditional spaces (T58).** Current Origin documentation lists bare `\sc` for legend
 substitutions and `\sc(text)` in the text escape table. Both forms rendered literally
 in our Origin 2016 Arial label EMFs. A legend with the documented metadata pattern

@@ -150,10 +150,98 @@ pub fn decimate(x: &[f64], y: &[f64], options: &DecimateOptions) -> Result<(Vec<
     Ok((rows().map(|i| x[i]).collect(), ys))
 }
 
+/// [`decimate`] of the rows where X and Y both have a value, as Origin 2016's `decimate` does with missing values
+/// (T673, measured 2026-12-08): those rows are left out, the others decimated (and filtered), and a missing row is
+/// put back into the result at each left-out row's own index, the later rows moving down; an index past the
+/// result's end is reached with rows of 0 (60 points with row 50 missing, factor 2: 30 values, 19 zeros, a missing
+/// row).
+pub fn decimate_skipping_missing(
+    x: &[f64],
+    y: &[f64],
+    options: &DecimateOptions,
+) -> Result<(Vec<f64>, Vec<f64>), DecimateError> {
+    let n = y.len().min(x.len());
+    let gap = |i: usize| x[i].is_nan() || y[i].is_nan();
+    let missing: Vec<usize> = (0..n).filter(|&i| gap(i)).collect();
+    if missing.is_empty() {
+        return decimate(x, y, options);
+    }
+    let (cx, cy): (Vec<f64>, Vec<f64>) = (0..n).filter(|&i| !gap(i)).map(|i| (x[i], y[i])).unzip();
+    let (mut dx, mut dy) = decimate(&cx, &cy, options)?;
+    for &i in &missing {
+        if i > dx.len() {
+            dx.resize(i, 0.0);
+            dy.resize(i, 0.0);
+        }
+        dx.insert(i, f64::NAN);
+        dy.insert(i, f64::NAN);
+    }
+    Ok((dx, dy))
+}
+
 #[cfg(test)]
 #[allow(clippy::excessive_precision)] // the digits as Origin printed them
 mod tests {
     use super::*;
+
+    /// T673 probe p3 (re-workspace scratch): X = 1, 1.5, .. 30.5 and Y = 1, 11, .., 591, with cells set missing.
+    fn gappy(missing_x: &[usize], missing_y: &[usize]) -> (Vec<f64>, Vec<f64>) {
+        let mut x: Vec<f64> = (0..60).map(|i| 1.0 + 0.5 * i as f64).collect();
+        let mut y: Vec<f64> = (0..60).map(|i| 1.0 + 10.0 * i as f64).collect();
+        for &r in missing_x {
+            x[r - 1] = f64::NAN;
+        }
+        for &r in missing_y {
+            y[r - 1] = f64::NAN;
+        }
+        (x, y)
+    }
+
+    /// `v` with missing values as `None`, for comparing.
+    fn holes(v: &[f64]) -> Vec<Option<f64>> {
+        v.iter().map(|x| (!x.is_nan()).then_some(*x)).collect()
+    }
+
+    #[test]
+    fn missing_rows_are_left_out_and_put_back_as_origin_2016_does() {
+        let o = |factor, filter| DecimateOptions { factor, filter, order: 30 };
+        let n = None;
+        // Rows 5 and 9 missing, factor 2: the 58 others decimated, missing rows at indices 4 and 8.
+        let (x, y) = gappy(&[], &[5, 9]);
+        let (dx, dy) = decimate_skipping_missing(&x, &y, &o(2, DecimateFilter::None)).unwrap();
+        assert_eq!(dy.len(), 31);
+        let want = [Some(1.0), Some(21.0), Some(51.0), Some(71.0), n, Some(101.0), Some(121.0), Some(141.0), n];
+        assert_eq!(holes(&dy[..9]), want);
+        assert_eq!(holes(&dx[..6]), [Some(1.0), Some(2.0), Some(3.5), Some(4.5), n, Some(6.0)]);
+        let (_, dy) = decimate_skipping_missing(&x, &y, &o(2, DecimateFilter::MovingAverage)).unwrap();
+        close(&dy[..4], &[5.1111111111111107, 22.111111111111107, 47.666666666666657, 74.333333333333329]);
+        assert!(dy[4].is_nan());
+        close(&dy[5..6], &[99.888888888888872]);
+        close(&dy[30..], &[384.0]);
+        // X missing in row 4 and Y in row 7, factor 3: both rows left out.
+        let (x, y) = gappy(&[4], &[7]);
+        let (dx, dy) = decimate_skipping_missing(&x, &y, &o(3, DecimateFilter::None)).unwrap();
+        assert_eq!(dy.len(), 22);
+        let want = [Some(1.0), Some(41.0), Some(81.0), n, Some(111.0), Some(141.0), n, Some(171.0)];
+        assert_eq!(holes(&dy[..8]), want);
+        assert_eq!(holes(&dx[..5]), [Some(1.0), Some(3.0), Some(5.0), n, Some(6.5)]);
+        // Row 1 missing: everything moves down one row.
+        let (x, y) = gappy(&[], &[1]);
+        let (_, dy) = decimate_skipping_missing(&x, &y, &o(3, DecimateFilter::None)).unwrap();
+        assert_eq!(holes(&dy[..3]), [n, Some(11.0), Some(41.0)]);
+        assert_eq!(dy.len(), 21);
+        // Row 50 missing, factor 2: 30 values, rows of 0 up to index 49, which is missing.
+        let (x, y) = gappy(&[], &[50]);
+        let (dx, dy) = decimate_skipping_missing(&x, &y, &o(2, DecimateFilter::None)).unwrap();
+        assert_eq!(dy.len(), 50);
+        assert_eq!((dy[29], dx[29]), (591.0, 30.5));
+        assert!(dy[30..49].iter().chain(&dx[30..49]).all(|&v| v == 0.0));
+        assert!(dy[49].is_nan() && dx[49].is_nan());
+        // Without missing values it is plain decimation.
+        let (x, y) = gappy(&[], &[]);
+        let plain = o(2, DecimateFilter::None);
+        assert_eq!(decimate_skipping_missing(&x, &y, &plain), decimate(&x, &y, &plain));
+    }
 
     // Probe p11 (re-workspace scratch): 31 points at X = 1, 1.5, .. 16.
     const Y: [f64; 31] = [

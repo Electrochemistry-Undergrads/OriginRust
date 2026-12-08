@@ -1100,7 +1100,15 @@ Observed (Origin, `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`;
 Sheaf: `sheaf_calc::convolve`, `correlate`; `Tool::Convolution(ConvolutionSpec)` and
 `Tool::SignalCorrelation(SignalCorrelationSpec)`. The results go to a new sheet `Convolution<n>`
 or `Correlation<n>` with an X (the input's X name and unit, or "Lag") and a Y column per input.
-Trailing missing values are dropped; a missing value inside a signal is refused. The windows list
+Trailing missing values are dropped (in Sheaf they are the padding of a shorter column). A missing value inside
+a signal or response (measured in Origin 2016 on 2026-12-08, T673, `re-workspace/scratch/t673` p2 and p3, cells set
+with `cell(r,c) = NANUM`): **Convolution reads it as 0** (1, --, 3, --, 5 with 1, 0.5, 0.25 gives 1, 0.5, 3.25,
+1.5, 5.75, 2.5, 1.25; the same for a missing first value or one in the response, and circular too), **Correlation
+leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; three circular values; also in the
+second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
+the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
+also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. STFT,
+IFFT and the FFT filters still refuse missing values (not measured). The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
 Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
 [--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
@@ -1250,8 +1258,15 @@ fixture; earlier `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; 
   2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case. The
   oscillating kernel is not worked out, so Sheaf refuses FIR there (an error, no values) instead of
   returning the triangle; the dialog and command line show the same message.
-- Not measured: missing values inside the input (the probes could not make a blank cell through
-  LabTalk; Sheaf refuses them, as in section 13), and `plot`.
+- Missing values (T673, measured 2026-12-08, `re-workspace/scratch/t673` p2 and p3; `cell(r,c) = NANUM` makes
+  a missing cell, `col(B)[r] = NANUM` does not): a row whose X or Y is missing is left out, the other rows are
+  decimated and filtered as above, and a missing row is put back into the result at each left-out row's own
+  index, the rows after it moving down. 60 points with rows 5 and 9 missing, factor 2: 31 rows, rows 5 and 9 of
+  the result missing, the rest every 2nd of the 58 others (1, 21, 51, 71, --, 101, ...). An index past the end of
+  the result is reached with rows of 0: row 50 missing gives 30 values, 19 rows of 0 and a missing row 50. Sheaf
+  copies this (`decimate_skipping_missing`), except that a missing value in the last rows is taken as the padding
+  of a shorter column and dropped.
+- Not measured: `plot`.
 
 Sheaf: `sheaf_calc::decimate` (`DecimateOptions`, `DecimateFilter`, `DecimateError`),
 `Tool::Decimate(DecimateSpec)`. The result goes to a new sheet `Decimate<n>` with the kept X (the
@@ -1339,7 +1354,8 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 
 Sheaf: `sheaf_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
 per input (Amplitude in the input's unit, Phase in degrees). Trailing missing values are dropped, a
-missing value inside is refused. Command line: `sheaf analyze fft FILE --y B [--interval D]
+missing value inside is refused, as Origin 2016's `fft1` refuses it (no output; T673, 2026-12-08). Command line:
+`sheaf analyze fft FILE --y B [--interval D]
 [--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided] [--no-shift]
 [--no-unwrap] [--science] [--power msa|ssa|tisa]`. Not built: complex input, IFFT, 2D FFT, the
 graphs Origin makes with the result.

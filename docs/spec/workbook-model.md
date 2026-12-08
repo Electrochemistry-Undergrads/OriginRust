@@ -160,11 +160,21 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
     decimals and `E`, a sign and at least two exponent digits (`1.25E+02`, `5.0E-01`, `0E+00`,
     `1.0E+03` for 999 with 1); with Significant Digits= n it equals d = n - 1; with Default Decimal
     Digits up to 6 significant digits with trailing zeros dropped (`1E+02`, `1.2345E+04`, `3.14159E+00`).
-    Rounding is that of the exact binary value with ties away from zero: 125 with 2 digits is
-    `1.3E+02`, 12.5 is `13`, 1.5 with 1 is `2`, while 0.95 with 1 is `0.9` and 2.5E-7 `2E-07` (both stored
-    just below the tie). Sheaf's `NumberFormat::Significant` and `Scientific` copy this
-    (`format_significant`, `format_scientific`); not matched: 0.995, which Origin rounds up (`1.00` with
-    2 significant digits, `1.0E+00` in Scientific with 1 decimal) although it is stored below the tie.
+    Rounding (measured again on 2026-12-08 with 45 near-tie values, `re-workspace/scratch/sig-round`, local
+    only) is that of the C runtime: the value is first rounded to **17 significant digits**, then that decimal
+    is rounded with ties away from zero. So 125 with 2 digits is `1.3E+02`, 12.5 is `13`, 1.5 with 1 is `2`;
+    0.95 with 1 is `0.9`, 8.45 with 2 `8.4`, 2.675 with 3 `2.67` and 2.5E-7 `2E-07` (their 17-digit forms are
+    below the tie); but 0.995 with 2 is `1.00`, 1.45 with 2 `1.5` and 0.9995 with 3 `1.000` (0.99499999999999999556
+    is 0.99500000000000000 at 17 digits). Scientific with Set Decimal Places follows the same rule (2.675 with 2
+    decimals `2.67E+00`, 1.005 `1.00E+00`). **Set Decimal Places** on the plain display rounds differently: ties up
+    on the shortest decimal that gives the double back, so 2.675 with 2 decimals is `2.68`, 0.125 `0.13`, 1.005
+    `1.01`, 0.95 with 1 `1.0`, while 2.6749999999999994 is `2.67` and 0.12499999999999999 `0.12`. Sheaf's
+    `NumberFormat::Significant` and `Scientific` (`format_significant`, `format_scientific`) and `Decimal` /
+    `DecimalGrouped` (`fixed_shortest_half_up`) copy both rules. **Engineering** (measured 2026-12-08 with 42
+    cases) divides the value by the letter's power of ten and rounds that double the same two ways: Set Decimal
+    Places its shortest decimal (2675 with 2 decimals `2.68k`, 1.005 `1.01`, 0.95 `950.00m`), Significant Digits its
+    17-digit value (1.45 with 2 digits `1.5`, 0.995 `1.0E+03m`, but 2675 with 3 digits `2.67k` because 2675 / 1000 is
+    2.6749999999999998 at 17 digits, and 0.95 with 2 digits `9.5E+02m` from 949.99999999999989).
     Scientific with Default Decimal Digits is `NumberFormat::ScientificAuto` (T317), "Scientific (default digits)"
     in Column Properties.
   Sheaf: `NumberFormat::EngineeringSi(d)` (and the older `Engineering(d)`, which now means the same), `EngineeringSig(n)` and `EngineeringAuto`; the Display list of Sheaf's dialog folds Origin's two lists into one. The scaling power of ten is parsed from its decimal representation, rather than computed with `powi`, so a value such as `1e-24` normalizes to exactly `1` and keeps the requested significant digits (`1e-24` with one digit, `1.0e-24` with two).

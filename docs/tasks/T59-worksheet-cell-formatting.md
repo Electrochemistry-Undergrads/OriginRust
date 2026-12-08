@@ -358,3 +358,20 @@ released and the pre-existing instance identity is preserved. Local provenance:
 `target/t59-sort-edges/run-1796755211516176000/` in the measuring worktree.
 Earlier dated history is unchanged. Missing/masked rows, other style properties,
 conditional precedence and native storage remain open, as does broader tie-order parity.
+
+Missing-key manual-colour sort controls (codex:apple, 2026-12-08):
+four fresh Origin 2016 worksheets used A = 20, missing, 10, 30 and B = 201, 901, 101, 301,
+with separate manual fill/text controls for ascending and descending `wsort` over both columns.
+Ascending gives missing/901, 10/101, 20/201, 30/301; descending gives 30/301, 20/201, 10/101,
+missing/901. Manual colours follow each source row, including the blue missing-key row in both
+directions (GUI3). All 64 cell results/64 `ISNA` flags and eight original before/after PNGs were
+checked; all PNGs were inspected directly. The helper exited successfully, the verified fresh
+Origin closed after COM Exit without guard-forced termination, and the shared mutex was released.
+No Origin instances were present before or after this run. Local provenance:
+`target/t59-sort-missing-v2/run-1796764202715940700/` in the measuring worktree.
+The two prior startup failures remain excluded; the fresh run succeeds after COM recovery.
+No Rust, toolbar, chooser, model, rendering or sort-engine change is needed. Source hashes match
+the accepted T220 scoped pin (fmt, strict Core/App all-target Clippy, 1,174 Core tests and one UI
+test); this documentation slice's fmt/inventory/whitespace/history checks pass.
+Earlier dated histories are preserved; this slice does not change Custom HSL controls. Masked rows, other style properties,
+conditional precedence and native storage remain open; these controls do not infer a tie algorithm.

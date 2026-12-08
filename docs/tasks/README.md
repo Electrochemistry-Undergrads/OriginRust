@@ -138,7 +138,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T137](T137-label-order.md) | Text label Bring to the front / Push to the back (B2 slice) | S | done 2026-11-18 (graphing "Text label order"), not measured; left: order across object kinds |
 | [T138](T138-rise-time-gadget.md) | Gadgets > Rise Time (B9 slice) | S | done 2026-11-18 (graphing "Rise Time gadget"), not measured; left: settings dialog, output, measure |
 | [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18 (graphing "Intersect gadget"), not measured; left: settings, output, measure |
-| [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-11-18 (graphing "Quick Peaks gadget"), not measured; left: settings, output, measure |
+| [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-12-07 (graphing "Quick Peaks gadget"), measured against Origin; left: Preferences window, the other menu items |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18 (graphing "Quick Sigmoidal Fit gadget"), not measured; left: other sigmoids, output, measure |
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18 (graphing "FFT gadget"), not measured; left: preview window, output, measure |
 | [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18 (graphing "Statistics and Quick Fit gadgets"), not measured; left: other fit functions, output |

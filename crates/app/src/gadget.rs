@@ -16,9 +16,10 @@
 //! layer's other plots inside the range and writes each point's X and Y beside it
 //! (`sheaf_calc::curves::intersections`).
 //!
-//! The Quick Peaks gadget (T140, Gadgets > Quick Peaks, not measured) marks the positive peaks of the
-//! curve inside the range (`sheaf_calc::peaks::find_peaks` with Peak Analyzer's defaults: 2 neighbours on
-//! each side, peaks of at least 20 % of the largest magnitude) and writes each one's X above it.
+//! The Quick Peaks gadget (T140, Gadgets > Quick Peaks, measured) builds a 2nd derivative baseline (8
+//! anchors, lines) on the curve inside the range, finds the local maxima (5 points, both directions)
+//! whose height above it is at least 20 % of the largest, shades each peak's area, draws the baseline and
+//! writes each peak's X above it; "New Output" appends the peaks to the QkPeak workbook's Result sheet.
 //!
 //! The Quick Sigmoidal Fit gadget (T141, Gadgets > Quick Sigmoidal Fit, not measured) fits the built-in
 //! Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))` to the rows inside the range, draws the
@@ -397,6 +398,98 @@ pub struct Integrator {
     pub absolute: bool,
 }
 
+/// Anchor points of the Quick Peaks baseline (Origin's "Maximum Anchor Points" default).
+pub const QUICK_PEAKS_ANCHORS: usize = 8;
+
+/// One peak of the Quick Peaks gadget (the columns of its Result sheet).
+#[derive(Clone, Debug, PartialEq)]
+pub struct QuickPeak {
+    /// 1-based row of the plot's data.
+    pub row: usize,
+    pub x: f64,
+    /// The curve's value at the peak.
+    pub y: f64,
+    /// Height above the baseline.
+    pub height: f64,
+    /// Area between the curve and the baseline within the peak's limits.
+    pub area: f64,
+    pub fwhm: f64,
+    pub left_x: f64,
+    pub right_x: f64,
+}
+
+/// What the Quick Peaks gadget found in its range.
+#[derive(Clone, Debug, PartialEq)]
+pub struct QuickPeaksFound {
+    /// 1-based row of the first row inside the range.
+    pub first_row: usize,
+    pub peaks: Vec<QuickPeak>,
+    /// The baseline at each row inside the range.
+    pub baseline: Vec<f64>,
+}
+
+/// The long name of the workbook that collects the Quick Peaks gadget's results (as Origin's `QkPeak`).
+pub const QUICK_PEAKS_BOOK: &str = "QkPeak";
+/// The sheet of that workbook the results are appended to.
+pub const QUICK_PEAKS_SHEET: &str = "Result";
+/// The columns of the Quick Peaks Result sheet: the plot, then one row per peak.
+pub const QUICK_PEAKS_COLUMNS: [&str; 8] =
+    ["Dataset Identifier", "Peak ID", "Peak Row", "Peak X", "Peak Y", "Height", "Peak Area", "FWHM"];
+
+/// Appends the peaks of one plot to the Quick Peaks Result sheet (the workbook is made the first time),
+/// numbering them "Peak 1", "Peak 2", ... within each output. Returns the workbook.
+pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> WindowId {
+    use sheaf_core::{ColumnData, Designation};
+    let existing = p.workbooks().find(|b| b.long_name == QUICK_PEAKS_BOOK).map(|b| b.id);
+    let book = match existing {
+        Some(book) => book,
+        None => {
+            let book = p.add_workbook(QUICK_PEAKS_BOOK);
+            if let Some(b) = p.workbook_mut(book)
+                && let Some(s) = b.sheets.first_mut()
+            {
+                s.name = QUICK_PEAKS_SHEET.to_string();
+            }
+            for (k, name) in QUICK_PEAKS_COLUMNS.iter().enumerate() {
+                let data = if k < 2 { ColumnData::text(Vec::new()) } else { ColumnData::numeric(Vec::new()) };
+                if let Ok(id) = p.add_column(book, 0, if k == 0 { Designation::X } else { Designation::Y }, data)
+                    && let Some(c) = p.column_mut(id)
+                {
+                    c.long_name = (*name).to_string();
+                    if k == 5 {
+                        c.comments = "Peak Height from Baseline".to_string();
+                    }
+                }
+            }
+            book
+        }
+    };
+    let ids: Vec<sheaf_core::ColumnId> = p
+        .workbook(book)
+        .and_then(|b| b.sheets.first())
+        .map(|s| s.columns.iter().map(|c| c.id).collect())
+        .unwrap_or_default();
+    for (n, q) in peaks.iter().enumerate() {
+        let numbers = [q.row as f64, q.x, q.y, q.height, q.area, q.fwhm];
+        for (k, id) in ids.iter().enumerate() {
+            let Some(c) = p.column_mut(*id) else { continue };
+            match k {
+                0 | 1 => {
+                    let mut v = c.text().map(<[String]>::to_vec).unwrap_or_default();
+                    v.push(if k == 0 { plot.to_string() } else { format!("Peak {}", n + 1) });
+                    c.data = ColumnData::text(v);
+                }
+                _ => {
+                    let mut v = c.numeric().map(<[f64]>::to_vec).unwrap_or_default();
+                    v.push(numbers[k - 2]);
+                    c.data = ColumnData::numeric(v);
+                }
+            }
+        }
+    }
+    book
+}
+
 /// What the gadget asks the app to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GadgetOp {
@@ -637,15 +730,38 @@ impl Integrator {
         Some((r.frequency, r.amplitude))
     }
 
-    /// Quick Peaks gadget: the positive peaks of the curve among the rows inside the range, as (x, y).
-    pub fn peaks(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
-        let Some((a, b)) = rows_in(x, self.x0, self.x1) else { return Vec::new() };
-        let opts = sheaf_calc::peaks::PeakOptions {
-            direction: sheaf_calc::peaks::PeakDirection::Positive,
-            ..Default::default()
+    /// Quick Peaks gadget (T140, measured): Origin's defaults of its Preferences. The baseline is made
+    /// by the 2nd derivative method (at most 8 anchor points joined by lines) on the curve within the
+    /// range, the peaks are local maxima (5 points) of both directions whose height above the baseline
+    /// is at least 20 % of the largest, and every peak is integrated above the baseline.
+    pub fn quick_peaks(&self, x: &[f64], y: &[f64]) -> Option<QuickPeaksFound> {
+        use sheaf_calc::peakchain::{ChainBaseline, ChainOptions, FindOptions, LimitMode, analyze_peaks};
+        let (a, b) = rows_in(x, self.x0, self.x1)?;
+        let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
+        let opts = ChainOptions {
+            baseline: ChainBaseline::SecondDerivative {
+                points: QUICK_PEAKS_ANCHORS,
+                method: sheaf_calc::interp::InterpMethod::Linear,
+            },
+            find: FindOptions { direction: sheaf_calc::peaks::PeakDirection::Both, ..FindOptions::default() },
+            limits: LimitMode::Baseline,
         };
-        let found = sheaf_calc::peaks::find_peaks(&x[a - 1..b], &y[a - 1..b], &opts);
-        found.x.into_iter().zip(found.y).collect()
+        let r = analyze_peaks(xs, ys, &opts).ok()?;
+        let peaks = r
+            .peaks
+            .iter()
+            .map(|p| QuickPeak {
+                row: a + p.index,
+                x: p.center,
+                y: ys[p.index],
+                height: p.height,
+                area: p.area,
+                fwhm: p.fwhm,
+                left_x: p.left_x,
+                right_x: p.right_x,
+            })
+            .collect();
+        Some(QuickPeaksFound { first_row: a, peaks, baseline: r.baseline })
     }
 
     /// The rise or fall time over the range (Rise Time gadget).
@@ -715,7 +831,9 @@ impl Integrator {
         let result = if integrating { self.result(&x, &y) } else { None };
         let rise = if self.kind == GadgetKind::RiseTime { self.rise(&x, &y) } else { None };
         let crossings = if self.kind == GadgetKind::Intersect { self.crossings(project, graph) } else { Vec::new() };
-        let peaks = if self.kind == GadgetKind::QuickPeaks { self.peaks(&x, &y) } else { Vec::new() };
+        let quick = if self.kind == GadgetKind::QuickPeaks { self.quick_peaks(&x, &y) } else { None };
+        let peaks: Vec<(f64, f64)> =
+            quick.as_ref().map(|f| f.peaks.iter().map(|p| (p.x, p.y)).collect()).unwrap_or_default();
         let sigmoid = if self.kind == GadgetKind::Sigmoid { self.sigmoid(&x, &y) } else { None };
         let spectrum = if self.kind == GadgetKind::Fft { self.spectrum(&x, &y) } else { None };
         let stats = if self.kind == GadgetKind::Statistics { self.stats(&x, &y) } else { None };
@@ -795,20 +913,40 @@ impl Integrator {
                 .collect();
             painter.add(egui::Shape::line(pts, Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30))));
         }
+        if let Some(found) = &quick {
+            // Origin's Quick Peaks: each peak's area above the baseline in grey, the baseline in red.
+            let at = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
+            let rows = found.first_row - 1..found.first_row - 1 + found.baseline.len();
+            let (rx, ry) = (&x[rows.clone()], &y[rows]);
+            for q in &found.peaks {
+                let strip: Vec<usize> = (0..rx.len()).filter(|&i| rx[i] >= q.left_x && rx[i] <= q.right_x).collect();
+                for w in strip.windows(2) {
+                    let (i, j) = (w[0], w[1]);
+                    painter.add(egui::Shape::convex_polygon(
+                        vec![
+                            at(rx[i], ry[i]),
+                            at(rx[j], ry[j]),
+                            at(rx[j], found.baseline[j]),
+                            at(rx[i], found.baseline[i]),
+                        ],
+                        Color32::from_gray(190),
+                        Stroke::NONE,
+                    ));
+                }
+            }
+            let line: Vec<Pos2> = rx.iter().zip(&found.baseline).map(|(&xv, &bv)| at(xv, bv)).collect();
+            painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(230, 20, 20))));
+        }
         for &(px, py) in &peaks {
             let at = to_screen(geom.data_to_page(placement.x(px), placement.y(py)));
             let tip = at + egui::vec2(0.0, -4.0);
-            let red = Color32::from_rgb(200, 30, 30);
-            painter.add(egui::Shape::convex_polygon(
-                vec![tip, tip + egui::vec2(-5.0, -8.0), tip + egui::vec2(5.0, -8.0)],
-                red,
-                Stroke::NONE,
-            ));
+            let red = Color32::from_rgb(230, 20, 20);
+            painter.line_segment([tip, tip + egui::vec2(0.0, -8.0)], Stroke::new(1.0_f32, red));
             painter.text(
-                tip + egui::vec2(0.0, -10.0),
+                tip + egui::vec2(0.0, -9.0),
                 egui::Align2::CENTER_BOTTOM,
                 sheaf_core::format::format_general(px, 4),
-                egui::FontId::proportional(11.0),
+                egui::FontId::proportional(9.0),
                 Color32::from_rgb(120, 20, 20),
             );
         }
@@ -1024,11 +1162,7 @@ impl Integrator {
                 ),
                 None => "Sigmoidal fit failed in the range".to_string(),
             },
-            (GadgetKind::QuickPeaks, _, _) => match peaks.len() {
-                0 => "No peak in the range".to_string(),
-                1 => "1 peak".to_string(),
-                n => format!("{n} peaks"),
-            },
+            (GadgetKind::QuickPeaks, _, _) => format!("{} peak(s) found", peaks.len()),
             (GadgetKind::Intersect, _, _) => match crossings.len() {
                 0 => "No intersection in the range".to_string(),
                 1 => "1 intersection".to_string(),
@@ -1127,9 +1261,9 @@ impl Integrator {
         body.context_menu(|ui| {
             let menu = match self.kind {
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
+                GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
                 GadgetKind::RiseTime
                 | GadgetKind::Intersect
-                | GadgetKind::QuickPeaks
                 | GadgetKind::Sigmoid
                 | GadgetKind::Fft
                 | GadgetKind::Statistics

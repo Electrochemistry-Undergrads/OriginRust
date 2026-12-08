@@ -115,3 +115,14 @@ task-workflow checks pass.
 
 Do not change measured Auto/Constant/Individual/Waterfall placement (`places` is shared with the
 `.opj` writer), rebuild worksheet Stack Columns or stacked areas/bars, or add 3D Waterfall (B15).
+
+## Automatic legend overflow audit (2026-12-08)
+
+[Graphing §2.4](../spec/graphing.md#24-stock-legend-anchor-t21-measured-2026-11-15)
+records Origin 2016's ordinary Line, Scatter, Line + Symbol and Column legends
+retaining a fixed upper-left anchor as longer captions grow beyond the page.
+Stacked Histograms currently inherits that stock Automatic placement as the
+explicit policy in §13.16. This audit preserves the renderer/model contract;
+the histogram preset's exact anchor and text/box metrics still need their own
+reference. Observed overflow alone is not established as a preset parity defect.
+No new native measurement or executable-code change is claimed.

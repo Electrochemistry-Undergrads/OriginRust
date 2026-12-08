@@ -2535,8 +2535,11 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
 cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
-some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
-work; the preset correction above does not change shared text geometry or single-histogram axis rules.
+some legend names extending past the right page edge. The ordinary-template measurements in
+§2.4 explicitly retain the upper-left Automatic anchor when longer text grows beyond the page;
+overflow alone does not establish a histogram-specific placement difference. Exact histogram tick
+spacing, preset-specific legend anchors/text/box metrics and hatch spacing remain parity work;
+the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)

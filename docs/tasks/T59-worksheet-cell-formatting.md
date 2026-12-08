@@ -1,6 +1,22 @@
 # T59: Worksheet cell formatting
 
-**Status:** steps 1, 2 and 4 done 2026-11-15 (`cell-format`). Step 3 first toolbar slice adds selected cells/rows/columns/label targets to T58's shared dispatch: installed font, size, Bold/Italic, basic text colours, mixed-state summaries, stale-request protection and one-step Undo. Grid point sizes and derived row geometry are corrected, including print/image geometry. Basic Origin 2016 toolbar/font/row-growth measurements are in GUI 3; `codex/t59-format-toolbar` passes fmt, strict workspace/all-target Clippy, all 3,934 workspace tests (8 ignored), 17 toolbar regressions and the inventory check; the desktop rendering was inspected. Merged to main with the T74/Line Series integration; remaining work is listed below. Slice 2 (`codex/t59-worksheet-controls`) adds worksheet Underline, basic fill/None and contextual Ctrl+B/I/U after Origin measurements; fmt, strict workspace/all-target Clippy, all 3,971 workspace tests (8 ignored), 26 related toolbar regressions, the inventory check and an inspected isolated desktop capture pass. Slice 3 (`codex/t59-worksheet-dialog`; fmt, strict workspace/all-target Clippy, 4,051 workspace tests with 8 ignored, all 40 related UI regressions, the 338-item inventory and inspected desktop pass) measures the separate Worksheet Properties/category defaults and enables the measured Set Data Style > More... path to the existing Format Cells dialog. The fictitious Default placeholder is removed; Rich Text/Wrap Text/Float remain disabled under B5. Slice 4 (`codex/t59-custom-colors`) adds worksheet-only Custom... text/fill RGB choices after native chooser measurements (GUI 3), with explicit OK/Cancel, stale request and effective no-op guards, compact data/label targets and existing project/companion persistence. Fmt, strict workspace/all-target Clippy, all 4,146 workspace tests (8 ignored), all 47 related UI regressions, the 330-item inventory, eight Python tooling tests, unchanged source/goldens and inspected compact desktop choosers pass. Slice 5 (`codex/t59-classic-colors`) adds the other 16 native Classic presets for worksheet text/fill in a compact submenu, completing all 24 RGB choices (both native palettes measured; GUI 3). Five UI regressions cover every RGB pair, Undo/no-ops, menu closure, stale requests, compact columns/labels, persistence and graph/RGB compatibility. Fmt, strict workspace/all-target Clippy, all 4,157 workspace tests (8 ignored), all 52 related UI regressions, inventory 327, eight Python tooling tests, unchanged source/goldens and inspected desktop submenus pass on the combined T97 tree. Remaining: bulk/Standard/header font defaults, category colors/text controls, vertical alignment, persistent/sticky row heights, named colour lists/project palettes and remaining dialog/precedence measurements. Printing still omits empty label rows, including styled ones, under its existing T27 extent policy.
+**Current status (2026-12-08):** range formatting, toolbar controls, Format Cells,
+shared RGB wells, worksheet category fonts/colours and retained manual data-font
+row heights are implemented. The category defaults include Standard, Data,
+Column Labels, individual label rows and both headings; the follow-ups below
+record their measured scope and implementation policies.
+
+Remaining work includes named colour lists/project palettes, HSL/eyedropper,
+further dialog and native precedence/sort/storage measurements, and vertical
+alignment until a supported worksheet route is established. Rich Text and Float
+are implemented separately under [T208](T208-cell-rich-text.md) and
+[T214](T214-cell-float.md), with their own limits; Wrap Text remains disabled
+under B5. Empty-label printing retains T27's documented extent policy.
+See [GUI 3](../spec/gui-look.md) and [workbook model 13b](../spec/workbook-model.md).
+Older validation counts and then-open items below describe their dated slices;
+this status audit adds no runtime changes or new native measurements.
+
+**Initial implementation history:** steps 1, 2 and 4 done 2026-11-15 (`cell-format`). Step 3 first toolbar slice adds selected cells/rows/columns/label targets to T58's shared dispatch: installed font, size, Bold/Italic, basic text colours, mixed-state summaries, stale-request protection and one-step Undo. Grid point sizes and derived row geometry are corrected, including print/image geometry. Basic Origin 2016 toolbar/font/row-growth measurements are in GUI 3; `codex/t59-format-toolbar` passes fmt, strict workspace/all-target Clippy, all 3,934 workspace tests (8 ignored), 17 toolbar regressions and the inventory check; the desktop rendering was inspected. Merged to main with the T74/Line Series integration; remaining work is listed below. Slice 2 (`codex/t59-worksheet-controls`) adds worksheet Underline, basic fill/None and contextual Ctrl+B/I/U after Origin measurements; fmt, strict workspace/all-target Clippy, all 3,971 workspace tests (8 ignored), 26 related toolbar regressions, the inventory check and an inspected isolated desktop capture pass. Slice 3 (`codex/t59-worksheet-dialog`; fmt, strict workspace/all-target Clippy, 4,051 workspace tests with 8 ignored, all 40 related UI regressions, the 338-item inventory and inspected desktop pass) measures the separate Worksheet Properties/category defaults and enables the measured Set Data Style > More... path to the existing Format Cells dialog. The fictitious Default placeholder is removed; Rich Text/Wrap Text/Float remain disabled under B5. Slice 4 (`codex/t59-custom-colors`) adds worksheet-only Custom... text/fill RGB choices after native chooser measurements (GUI 3), with explicit OK/Cancel, stale request and effective no-op guards, compact data/label targets and existing project/companion persistence. Fmt, strict workspace/all-target Clippy, all 4,146 workspace tests (8 ignored), all 47 related UI regressions, the 330-item inventory, eight Python tooling tests, unchanged source/goldens and inspected compact desktop choosers pass. Slice 5 (`codex/t59-classic-colors`) adds the other 16 native Classic presets for worksheet text/fill in a compact submenu, completing all 24 RGB choices (both native palettes measured; GUI 3). Five UI regressions cover every RGB pair, Undo/no-ops, menu closure, stale requests, compact columns/labels, persistence and graph/RGB compatibility. Fmt, strict workspace/all-target Clippy, all 4,157 workspace tests (8 ignored), all 52 related UI regressions, inventory 327, eight Python tooling tests, unchanged source/goldens and inspected desktop submenus pass on the combined T97 tree. Remaining: bulk/Standard/header font defaults, category colors/text controls, vertical alignment, persistent/sticky row heights, named colour lists/project palettes and remaining dialog/precedence measurements. Printing still omits empty label rows, including styled ones, under its existing T27 extent policy.
 Excel export slice (`codex/t59-xlsx-formats`) combines existing resolved worksheet fonts,
 point sizes, style flags, text/fill RGB and horizontal alignment with column number/date/time
 formats. Label offsets, overlapping/reset ranges, blank cells and mixed data retain their
@@ -254,11 +270,17 @@ The X-Function index names `wcellformat`.
 underline and data-only whole-column underline; GUI 3 records the synthetic UI runs.
 **Measured 2026-11-15:** selected-cell Arial 9 pt default, Bold/Italic, Times New Roman, red text,
 mixed-size blank field, first-cell mixed Bold state and row growth. Size-step buttons were disabled.
-Reducing font size leaves Origin's enlarged height; Sheaf's current derived height can shrink.
+Reducing font size leaves Origin's enlarged height. Sheaf now retains manual
+data-font minimums as described in the follow-up above; explicit row heights and
+fitted dimensions take precedence. Label/category-only edits retain their
+separately documented geometry policy.
 **Not measured:** remaining Format Cells controls and mutation rules, remaining worksheet category-default
 family/manual-priority and unsupported-category rules, rich text inside a cell, precedence of manual/conditional colours, sort behaviour and
-`.opj` storage. Measure on Windows; label interim choices. The cloud draft proposed conditional
-colours overriding manual colours and styles following rows during sort; these are proposals.
+bare `.opj` storage. These native parity gaps do not mean the existing Sheaf
+rules are unimplemented: conditional colours override manual colours, and range
+formats follow their rows during sorting (workbook model 13b). Those are explicit
+Sheaf choices until native mutation measurements establish otherwise; project
+and OPJ-companion persistence retain the existing formatting state.
 
 ## Where
 

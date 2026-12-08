@@ -2011,8 +2011,12 @@ pub(crate) fn title_option_text(project: &Project, column: &sheaf_core::Column, 
 /// and `@L` the long name; `@LU` the units; `@LC` the comments; `@LS` and `@C` the short name; `@LA`
 /// the long name, else the short name; `@LN` the comments, else the long name, else the short name,
 /// then ` (units)`; `@D` `Book_Column`; `@W` the book's short name, `@WL` its long name, `@WS` the
-/// sheet's name; `@LP` (a parameter row Sheaf has not) nothing; any other option `###`.
+/// sheet's name; `@LP` (a system parameter row Sheaf has not) nothing; `@LD"name"` the exact
+/// named user row (empty if missing); any other option `###`.
 pub(crate) fn token_option_text(project: &Project, c: &sheaf_core::Column, option: &str) -> String {
+    if let Some(name) = named_user_parameter(option) {
+        return c.params.get(name).cloned().unwrap_or_default();
+    }
     let units = |name: &str| if c.units.is_empty() { name.to_string() } else { format!("{name} ({})", c.units) };
     let first = |names: &[&str]| names.iter().find(|n| !n.is_empty()).map(|n| n.to_string()).unwrap_or_default();
     let place = project.locate(c.id);
@@ -2031,6 +2035,23 @@ pub(crate) fn token_option_text(project: &Project, c: &sheaf_core::Column, optio
         "@LP" => String::new(),
         _ => "###".to_string(),
     }
+}
+
+/// Named user rows share the existing exact-key metadata map. Structural delimiters and
+/// escapes remain unsupported here, rather than changing the surrounding token grammar.
+fn named_user_parameter(option: &str) -> Option<&str> {
+    let option = option.trim();
+    if !option.get(..3)?.eq_ignore_ascii_case("@LD") {
+        return None;
+    }
+    let name = option.get(3..)?.strip_prefix('"')?.strip_suffix('"')?;
+    if name.is_empty()
+        || name.chars().count() > 256
+        || name.chars().any(|c| c.is_control() || matches!(c, '"' | '\\' | '(' | ')' | ','))
+    {
+        return None;
+    }
+    Some(name)
 }
 
 /// What `%(n)` or `%(n, option)` shows in a legend for plot `plot`, as Origin 2016 substitutes it in a

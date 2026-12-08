@@ -636,3 +636,25 @@ inventory and diff checks pass on the fresh run. The UI-produced project was
 reopened and exported to PNG/SVG; the PNG was inspected, independent SVG colour
 checks pass and source/artifact hashes match. All owned workers are terminal;
 full workspace checks and local-main integration are pending.
+
+## Named user-parameter scalars (2026-12-08)
+
+Titles and legends read the selected column's named label-row value through
+`@LD"name"`. Numeric, X/Y, automatic and qualified source selection and title
+colours retain their existing behavior. Metadata is not rescanned, and ordinary
+scalar fields, legend samples/fonts and the project remain unchanged. Graphing
+§7.4 records the documented notation and bounded Sheaf name/missing-value
+policies; ordinal/system rows and named fields inside metadata patterns remain
+open. No new native measurement is claimed. The baseline's long-name control
+passed while the named parameter rendered `###` instead of `scan-17`. The change
+uses the existing column metadata map; no Core/App/IO or reference-parser changes
+are needed. Full workspace verification and local-main integration are pending.
+
+Formatting, strict Plot all-target Clippy, all 905 Plot library tests (ten new
+scene cases), inventory and diff checks pass. A normal library build and public
+PNG/SVG export pass; the PNG was inspected, SVG captions and source/artifact
+hashes match. Independent checks preserve the original scalar branches and
+legend/title-wrapper bodies. The first private export harness selected a
+mismatched cached Core library; its diagnostic is retained, and the matching
+library export passes without product changes. All owned builders and export
+helpers are terminal; no full-workspace or local-main pass is claimed.

@@ -1066,6 +1066,33 @@ and a qualified automatic title with their expected text and source colours.
 Full workspace verification and local-main integration remain queued with the
 formatting batch.
 
+Named user-parameter scalars (2026-12-08): title and legend substitutions accept
+`@LD"name"`, for example `%(1,@LD"RunNo")`. The selected column's existing named
+label-row map supplies the value. Numeric/X/Y, automatic and layer-qualified
+title sources keep their existing selection and Follow Plot colour rules;
+legend samples and fonts are unchanged. Values are inserted once and are never
+rescanned for substitutions. The shared scalar decoder adds this lookup ahead
+of its existing branches; the legend decoder and bounded format-pattern grammar
+are unchanged. Rendering does not modify the project or its parameter rows.
+
+The `@LD` prefix ignores ASCII case; names use exact existing metadata keys.
+Missing named rows yield empty text. This bounded implementation accepts
+nonempty names up to 256 characters, including Unicode and spaces, excluding
+control characters, quotes, backslashes, parentheses and commas. These name
+and missing-value policies are Sheaf choices. Unsupported syntax keeps its
+existing fallback. Ordinal user rows, system-parameter rows and named fields
+inside `@(...)` format patterns remain separate work. The existing `@LP` blank
+fallback is retained. The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents named user-parameter options for plot substitutions. No new native
+2016 measurement is claimed.
+
+Scoped validation: formatting, strict Plot all-target Clippy, all 905 Plot library
+tests (ten new scene regressions), inventory and diff checks pass. A normal Plot
+library build and independent public PNG/SVG export also pass; the PNG was
+inspected, SVG captions and source/artifact hashes match. The existing scalar
+branches and legend/title-wrapper bodies were independently checked unchanged.
+Full workspace verification and local-main integration remain pending.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation

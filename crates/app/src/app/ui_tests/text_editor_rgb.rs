@@ -38,6 +38,39 @@ fn texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color
 }
 
 #[test]
+fn text_editor_html_updates_rgb_and_formats_the_original_unicode_selection() {
+    let mut h = start(vec![data_file("editor-html-selection")]);
+    let before = project(&h).clone();
+    menu(&mut h, "Graph", "Add Text...");
+    type_into_text_window(&mut h, "μA cm-2", false);
+    for _ in 0..2 {
+        h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::ArrowLeft);
+        settle(&mut h);
+    }
+    click(&mut h, "Superscript");
+    open_rgb(&mut h);
+    channel(&mut h, "HTML", "#2080e0");
+    for (name, expected) in [("Red", "32"), ("Green", "128"), ("Blue", "224")] {
+        assert_eq!(
+            h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).accesskit_node().value().as_deref(),
+            Some(expected)
+        );
+    }
+    click(&mut h, "Apply color");
+    assert_eq!(project(&h), &before);
+    assert!(h.query_by_label("Apply color").is_none());
+    type_into_text_window(&mut h, "-1", false);
+    assert!(h.query_by_label("Formatted text preview").is_some());
+    click(&mut h, "OK");
+    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
+    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(32, 128, 224))));
+    assert_eq!(labels(&h)[0].font.color, Color::BLACK);
+    ctrl(&mut h, egui::Key::Z);
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn text_editor_rgb_formats_one_paired_script_branch_without_changing_its_text() {
     let mut h = start(vec![data_file("editor-rgb-pair")]);
     let before = project(&h).clone();

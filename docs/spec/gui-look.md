@@ -662,7 +662,8 @@ Origin 2016 has Format Cells on the cell, column-header and row-number context m
 Format > Cell... and a separate Format > Worksheet... (F4). Ctrl+U underlines a selected column;
 the cell-format X-Function is `wcellformat`. The dialog/menu measurements below were taken on
 Windows, 2026-11-16, using only synthetic worksheet values. Effects of the worksheet-wide
-settings, manual versus conditional precedence, sort behaviour and `.opj` storage remain open.
+settings, native manual versus conditional precedence, sort behaviour and `.opj` storage remain open.
+The documented fill-priority rule below is separate from these native measurements.
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -694,10 +695,21 @@ Keyboard formatting belongs to worksheet selections when the grid has the keyboa
 editors, dialogs, popups and Project Explorer retain their keys. Graph Ctrl+I stays Zoom In.
 Each key press is one Undo step; multiple presses in a frame retain their order. Fill palettes
 capture their opening selection/revision and cannot follow a changed target. Manual fills keep
-the existing conditional-colour precedence (still unmeasured). The palette is the basic eight
+the existing conditional-colour precedence (fill documented below; text priority unmeasured). The palette is the basic eight
 colours plus None, with the custom RGB choice described below; native custom/system/recent
 system/recent palette storage is not implemented. Explicit reusable Custom wells
 use the separate profile policy below.
+
+**Conditional and manual fill priority (documentation audit, 2026-12-07).** Origin's current
+[Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
+documents matched conditional fill above manual Style-toolbar fill, with banded rows below both.
+Sheaf's existing resolver follows the first two levels: a matching rule supplies its fill without
+replacing the saved manual range. An unmatched cell or a removed rule reveals the manual fill.
+The grid, print/image tables and Excel snapshot all use that resolver. A Core integration regression
+covers both application orders, match/unmatch/rematch, rule removal, unaffected cells and unchanged
+saved ranges. This establishes the documented fill contract, not Native2016 precedence, text-colour
+priority, banded-row support or rule-overlap parity. Conditional text colours retain Sheaf's existing
+priority policy pending measurement; no rendering, format model or mutation rule changes.
 
 **Custom worksheet colours (Origin 2016, measured 2026-11-16).** Both Font Color and Fill Color
 palettes have custom slots. Double-clicking an empty slot opens Colors on its Custom tab, with

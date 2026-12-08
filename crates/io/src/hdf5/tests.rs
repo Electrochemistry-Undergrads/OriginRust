@@ -156,3 +156,72 @@ fn a_user_block_duplicate_names_and_refusals() {
     assert!(!looks_like_hdf5(b"not an hdf5 file at all"));
     assert!(read_hdf5(b"not an hdf5 file at all", "x.h5").is_err());
 }
+
+/// A compound datatype message: version 1 (names padded to 8, 4-byte offsets and the array fields) or 3 (names as
+/// they are, offsets of 1 byte).
+fn compound(version: u8, size: u32, members: &[(&str, u32, Vec<u8>)]) -> Vec<u8> {
+    let mut b = vec![(version << 4) | 6, members.len() as u8, 0, 0];
+    b.extend(size.to_le_bytes());
+    for (name, offset, t) in members {
+        let mut n = name.as_bytes().to_vec();
+        n.push(0);
+        if version == 1 {
+            n.resize(n.len().div_ceil(8) * 8, 0);
+            b.extend(n);
+            b.extend(offset.to_le_bytes());
+            b.extend([0u8; 28]);
+        } else {
+            b.extend(n);
+            b.push(*offset as u8);
+        }
+        b.extend(t);
+    }
+    b
+}
+
+#[test]
+fn compound_datasets_give_a_column_per_member() {
+    // Version 1: {t f64 @0, v i32 @8, name 4-byte string @12} x 3 records. Version 3: {a f32 @0, b {x i16 @0, y i16
+    // @2} @4} x 2, the nested members named "b->x" and "b->y" as Origin names them.
+    let mut w = W::new();
+    let t1 = compound(1, 16, &[("t", 0, T::F8.message()), ("v", 8, T::I4.message()), ("name", 12, T::S(4).message())]);
+    let mut raw = Vec::new();
+    for (t, v, n) in [(0.5f64, 7i32, "ab"), (1.0, -8, "cdef"), (1.5, 9, "")] {
+        raw.extend(t.to_le_bytes());
+        raw.extend(v.to_le_bytes());
+        let mut s = n.as_bytes().to_vec();
+        s.resize(4, 0);
+        raw.extend(s);
+    }
+    let at = w.alloc(&raw);
+    let mut layout = vec![3, 1];
+    layout.extend(u64s(&[at, raw.len() as u64]));
+    let table = w.ohdr(vec![(1, space(&[3])), (3, t1), (8, layout)]);
+    let inner = compound(3, 4, &[("x", 0, T::I2.message()), ("y", 2, T::I2.message())]);
+    let t3 = compound(3, 8, &[("a", 0, T::F4.message()), ("b", 4, inner)]);
+    let mut raw = Vec::new();
+    for (a, x, y) in [(1.25f32, 1i16, 2i16), (-2.5, 3, 4)] {
+        raw.extend(a.to_le_bytes());
+        raw.extend(x.to_le_bytes());
+        raw.extend(y.to_le_bytes());
+    }
+    let mut layout = vec![3, 0];
+    layout.extend((raw.len() as u16).to_le_bytes());
+    layout.extend(raw);
+    let nested = w.ohdr(vec![(1, space(&[2])), (3, t3), (8, layout)]);
+    let root = w.group(vec![("table", table), ("nested", nested)]);
+    let f = w.finish_v0(root);
+    let r = read_hdf5(&f, "records.h5").unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let names = |s: &str| -> Vec<String> {
+        r.workbook.sheets.iter().find(|x| x.name == s).unwrap().columns.iter().map(|c| c.long_name.clone()).collect()
+    };
+    assert_eq!(names("table"), ["t", "v", "name"]);
+    assert_eq!(col(&r, "table", 0).numeric().unwrap(), [0.5, 1.0, 1.5]);
+    assert_eq!(col(&r, "table", 1).numeric().unwrap(), [7.0, -8.0, 9.0]);
+    assert_eq!(col(&r, "table", 2).text().unwrap(), ["ab", "cdef", ""]);
+    assert_eq!(col(&r, "table", 0).comments, "Member of \"/table\"");
+    assert_eq!(names("nested"), ["a", "b->x", "b->y"]);
+    assert_eq!(col(&r, "nested", 0).numeric().unwrap(), [1.25, -2.5]);
+    assert_eq!(col(&r, "nested", 2).numeric().unwrap(), [2.0, 4.0]);
+}

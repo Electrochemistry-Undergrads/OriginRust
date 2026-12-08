@@ -31,6 +31,8 @@ pub enum Dtype {
     Text(usize),
     /// Variable-length strings (in the global heap).
     VarText,
+    /// A record of named members at byte offsets (nested records flattened as "parent->member").
+    Compound(Vec<(String, usize, Dtype)>),
     Other(u8),
 }
 
@@ -39,6 +41,8 @@ pub enum Dtype {
 pub enum Values {
     Numbers(Vec<f64>),
     Texts(Vec<String>),
+    /// A compound dataset: each member's values, in member order.
+    Records(Vec<(String, Values)>),
 }
 
 /// One dataset as found by the walk.
@@ -453,17 +457,69 @@ impl<'a> File<'a> {
     }
 
     fn dtype(d: &[u8]) -> Res<(Dtype, usize)> {
-        let class = d.first().ok_or("a datatype message is empty")? & 0x0F;
-        let bits = d.get(1).copied().unwrap_or(0);
-        let size = u32::from_le_bytes(d.get(4..8).ok_or("a datatype message ends early")?.try_into().unwrap()) as usize;
-        let t = match class {
-            0 => Dtype::Int { size, signed: bits & 8 != 0, big: bits & 1 != 0 },
-            1 => Dtype::Float { size, big: bits & 1 != 0 },
-            3 => Dtype::Text(size),
-            9 if bits & 0x0F == 1 => Dtype::VarText,
-            c => Dtype::Other(c),
-        };
+        let (t, size, _) = Self::dtype_at(d, 0)?;
         Ok((t, size))
+    }
+
+    /// A datatype message: the type, its size and the bytes the message takes (members of a compound are messages
+    /// within it).
+    fn dtype_at(d: &[u8], depth: usize) -> Res<(Dtype, usize, usize)> {
+        if depth > 8 {
+            return Err("compound types nest too deeply".into());
+        }
+        let head = d.get(..8).ok_or("a datatype message ends early")?;
+        let class = head[0] & 0x0F;
+        let version = head[0] >> 4;
+        let bits = u32::from(head[1]) | (u32::from(head[2]) << 8) | (u32::from(head[3]) << 16);
+        let size = u32::from_le_bytes(head[4..8].try_into().unwrap()) as usize;
+        let (t, props) = match class {
+            0 => (Dtype::Int { size, signed: bits & 8 != 0, big: bits & 1 != 0 }, 4),
+            1 => (Dtype::Float { size, big: bits & 1 != 0 }, 12),
+            3 => (Dtype::Text(size), 0),
+            9 if bits & 0x0F == 1 => (Dtype::VarText, 0),
+            6 => {
+                let count = (bits & 0xFFFF) as usize;
+                let mut p = 8;
+                let mut members = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let rest = d.get(p..).ok_or("a compound member runs past its datatype")?;
+                    let end = rest.iter().position(|&c| c == 0).ok_or("a compound member name is not ended")?;
+                    let name = String::from_utf8_lossy(&rest[..end]).into_owned();
+                    p += if version >= 3 { end + 1 } else { (end + 1).div_ceil(8) * 8 };
+                    let offset = if version >= 3 {
+                        let w = (1..=4).find(|&w| size < 1usize << (8 * w)).unwrap_or(4);
+                        let o = le(d.get(p..p + w).ok_or("a compound member ends early")?) as usize;
+                        p += w;
+                        o
+                    } else {
+                        let o = le(d.get(p..p + 4).ok_or("a compound member ends early")?) as usize;
+                        p += 4;
+                        if version == 1 {
+                            let rank = *d.get(p).ok_or("a compound member ends early")?;
+                            if rank != 0 {
+                                return Err(format!("compound member {name} is an array, which is not read"));
+                            }
+                            p += 28; // rank, reserved, permutation, reserved, four dimension sizes
+                        }
+                        o
+                    };
+                    let (mt, _, used) = Self::dtype_at(d.get(p..).ok_or("a compound member ends early")?, depth + 1)?;
+                    p += used;
+                    match mt {
+                        Dtype::Compound(inner) => {
+                            members.extend(inner.into_iter().map(|(n, o, t)| (format!("{name}->{n}"), offset + o, t)));
+                        }
+                        Dtype::Other(c) => {
+                            return Err(format!("compound member {name} has type class {c}, which is not read"));
+                        }
+                        t => members.push((name, offset, t)),
+                    }
+                }
+                return Ok((Dtype::Compound(members), size, p));
+            }
+            c => (Dtype::Other(c), 0),
+        };
+        Ok((t, size, 8 + props))
     }
 
     fn dims(&self, d: &[u8]) -> Res<Vec<usize>> {
@@ -478,6 +534,19 @@ impl<'a> File<'a> {
 
     /// Decodes `raw` bytes of `n` elements.
     fn decode(&self, raw: &[u8], t: &Dtype, n: usize) -> Res<Values> {
+        if let Dtype::Compound(members) = t {
+            let size = members.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0);
+            let stride = raw.len().checked_div(n).unwrap_or(size).max(size);
+            let mut out = Vec::with_capacity(members.len());
+            for (name, offset, mt) in members {
+                let w = self.element_size(mt);
+                let bytes: Vec<u8> = (0..n)
+                    .flat_map(|k| raw.get(k * stride + offset..k * stride + offset + w).unwrap_or(&[]).to_vec())
+                    .collect();
+                out.push((name.clone(), self.decode(&bytes, mt, n)?));
+            }
+            return Ok(Values::Records(out));
+        }
         Ok(match *t {
             Dtype::Int { size, signed, big } if matches!(size, 1 | 2 | 4 | 8) => Values::Numbers(
                 raw.chunks_exact(size)
@@ -654,9 +723,20 @@ impl<'a> File<'a> {
         let raw = &raw[..raw.len().min(n * if t == Dtype::VarText { 8 + self.os } else { size })];
         Ok(match self.decode(raw, &t, n)? {
             Values::Texts(v) => Some((name, v.join(", "))),
+            Values::Records(_) => None,
             Values::Numbers(v) if v.len() == 1 => Some((name, format!("{}", v[0]))),
             Values::Numbers(_) => None,
         })
+    }
+
+    /// The bytes one element of `t` takes in the file.
+    fn element_size(&self, t: &Dtype) -> usize {
+        match t {
+            Dtype::Int { size, .. } | Dtype::Float { size, .. } | Dtype::Text(size) => *size,
+            Dtype::VarText => 8 + self.os,
+            Dtype::Compound(m) => m.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0),
+            Dtype::Other(_) => 0,
+        }
     }
 
     /// A dataset from its object header messages; `None` for types that are not read.
@@ -665,7 +745,7 @@ impl<'a> File<'a> {
         let dims = self.dims(get(0x01).ok_or("no dataspace")?)?;
         let (dtype, size) = Self::dtype(get(0x03).ok_or("no datatype")?)?;
         if let Dtype::Other(c) = dtype {
-            return Err(format!("datatype class {c} (compound, enum, array, reference ...) is not read"));
+            return Err(format!("datatype class {c} (enum, array, reference ...) is not read"));
         }
         let n: usize = dims.iter().product();
         if n > MAX_VALUES {

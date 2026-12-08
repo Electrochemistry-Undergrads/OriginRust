@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T672](T672-hdf5-compound.md) | HDF5 compound (record) datasets as a column per member (Origin's naming) | S | done 2026-12-08 (import-hdf5.md) |
 | [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Sheaf; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
 | [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | done 2026-12-08 (import-cdf.md) |
 | [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat, uncompressed; Origin's reader, not measured) | S | done 2026-12-08 (import-sas.md) |

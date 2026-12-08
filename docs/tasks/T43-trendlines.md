@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor ready for workspace gate 2026-12-01 (`codex/t43-trend-curve-hits`), pending workspace gate/local merge. Left: grouped/direct Mini Toolbar controls, earlier-curve editor, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor merged 2026-12-02 as `254e611a`. Earlier-curve editing is in progress on `codex/t43-earlier-curve-edit`. Left: grouped/direct Mini Toolbar controls, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -47,9 +47,9 @@ Validation: scoped App/Plot formatting and strict all-target Clippy passed. Next
 selected tests (all Plot tests plus App trendline/alignment tests), including zoomed dragging of
 one label among several, one-step Undo/Redo and SVG restoration, Escape and deletion cancellation,
 stale move rejection, precise hit indices, and unclipped label drawing without curve changes.
-Inventory check passed (64 locations). Full workspace validation/local merge remains pending.
+Inventory check passed (64 locations). Included in local main `254e611a`; integrated validation is recorded below.
 
-## Single-plot Mini Toolbar entry (2026-12-01, ready for workspace gate)
+## Single-plot Mini Toolbar entry (2026-12-01, merged 2026-12-02)
 
 A normal Pointer click on a visible Cartesian Line, Scatter or Line + Symbol plot shows an
 Add Trendline... button in the graph window. It opens the existing trendline dialog for that
@@ -67,10 +67,9 @@ model or project-file change is involved.
 Validation: App formatting and strict all-target Clippy passed. All 35 selected App interaction
 tests passed, including 15 graph zoom tests, the existing trendline/context tests and the two new
 toolbar cases. Both toolbar cases passed again with an assertion that page/content rectangles
-remain unchanged. Inventory check passed (64 locations). Full workspace validation/local merge
-is pending with this session.
+remain unchanged. Inventory check passed (64 locations). Included in local main `254e611a`.
 
-## Fitted-curve picking and last-curve editor (2026-12-01, ready for workspace gate)
+## Fitted-curve picking and last-curve editor (2026-12-01, merged 2026-12-02)
 
 Fitted paths carry separate, transient hit metadata. Picking includes thick strokes and respects
 the data-frame clip. Within a layer the last drawn trendline wins over coincident data, while
@@ -90,7 +89,27 @@ tests passed (all Plot tests and 36 App interaction/selection tests), including 
 curve-hit regressions and moved-label curve editing. Inventory and whitespace checks passed.
 The combined T43/T80 integration (`c319b928`) also passed App/Plot formatting and strict
 all-target Clippy, all 14 scale-title/trendline App tests, and inventory checks.
-Full workspace validation and local merge remain pending.
+Work integrated this source in `254e611a` on 2026-12-02. Formatting, strict workspace Clippy,
+doctests and inventory passed; Nextest passed 5,780 of 5,781 tests, with the known MCP link load
+failure passing all 31 tests alone. Later main `6f13be3f`, which includes this source, passed all
+5,862 workspace tests and the scheduled complete checks on 2026-12-04.
+
+## Earlier-curve editor follow-up (2026-12-07, in progress)
+
+The Mini Toolbar should load and edit the clicked fitted curve even when later trendlines exist
+on the same plot. Cancel leaves the document unchanged; accepting a change replaces only that
+index in one Undo/Redo step, preserving the other curves, source plots and saved label offset.
+The plot context menu retains its existing last-trendline behavior.
+
+The toolbar's existing revision, source-column and full trendline checks remain in force. The
+specific edit action also checks the revision before opening the dialog. A document edit while
+the dialog is open cancels its draft, including when removal leaves a different curve at the same
+index. No fitting, drawing, model or file-format changes are involved.
+
+Origin's [Mini Toolbar guide](https://docs.originlab.com/origin-help/mini-toolbar/), checked
+2026-12-07, documents customization of the selected trendline. Sheaf's settings-dialog route and
+text-button layout remain its own choices; this is not a native interaction measurement.
+Implementation and validation are in progress.
 
 ## Where
 

@@ -5703,6 +5703,13 @@ Sheaf's choices (all unmeasured):
   offers Add only, since the current dialog edits the last trendline; it never silently edits a
   different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
   Per-curve direct style/label controls and editing earlier trendlines remain open.
+- Earlier-curve editor follow-up contract (2026-12-07, implementation in progress): Edit from a
+  clicked fitted curve should load that exact plot-local index, including earlier curves. It uses
+  the existing dialog and one-step history operation and preserves the saved label offset. The
+  specific action and dialog must reject a changed document revision, so a replacement curve at
+  the same index cannot receive an old draft. Plot context-menu Edit retains its last-curve route.
+  Origin's Mini Toolbar guide documents customization of a selected trendline; the dialog layout
+  remains a Sheaf choice. No fit, drawing, model or project-format change is planned.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the

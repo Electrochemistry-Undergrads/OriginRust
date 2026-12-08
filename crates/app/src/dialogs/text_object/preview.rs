@@ -188,6 +188,81 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sheaf_core::{ColumnData, Designation};
+
+    fn title_project() -> (Project, WindowId) {
+        let mut project = Project::new();
+        let book = project.add_workbook("preview");
+        let x = project.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        project.column_mut(x).unwrap().long_name = "Potential".into();
+        project.column_mut(x).unwrap().units = "V".into();
+        let graph_id = project.add_graph(Template::LineSymbol);
+        for (index, name) in ["First", "Second"].into_iter().enumerate() {
+            let y = project.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 3.0, 4.0])).unwrap();
+            project.column_mut(y).unwrap().long_name = name.into();
+            project.column_mut(y).unwrap().units = "mA".into();
+            if index == 1 {
+                let layer = project.graph(graph_id).unwrap().layers[0].clone();
+                project.graph_mut(graph_id).unwrap().layers.push(layer);
+            }
+            let layer = &mut project.graph_mut(graph_id).unwrap().layers[index];
+            layer.plots.clear();
+            project.add_plot(graph_id, index, y).unwrap();
+            let layer = &mut project.graph_mut(graph_id).unwrap().layers[index];
+            let color = if index == 0 { Color::RED } else { Color::BLUE };
+            layer.plots[0].line.color = color;
+            layer.plots[0].symbol.color = color;
+            layer.x_axis.title_color_follows_plot = true;
+            layer.y_axis.title_color_follows_plot = true;
+        }
+        (project, graph_id)
+    }
+
+    fn assert_title_preview(
+        project: &Project,
+        graph: WindowId,
+        layer: usize,
+        object: ObjectKind,
+        raw: &str,
+        expected: &str,
+        color: Color,
+    ) {
+        let doc = Document::new(project.clone());
+        let before = doc.project().clone();
+        let key = Key {
+            text: raw.into(),
+            font: Font::new("Arial", 18.0),
+            rotation: 0.0,
+            pixels_per_point: 1.0,
+            context: None,
+        };
+        let actual = render_object(&key, Context { doc: &doc, graph, layer, object }).unwrap();
+        let mut control = project.clone();
+        let target = &mut control.graph_mut(graph).unwrap().layers[layer];
+        let axis = if object == ObjectKind::XTitle { &mut target.x_axis } else { &mut target.y_axis };
+        axis.title_color_follows_plot = false;
+        let control = Document::new(control);
+        let mut literal = key;
+        literal.text = expected.into();
+        literal.font.color = color;
+        let expected_image = render_object(&literal, Context { doc: &control, graph, layer, object }).unwrap();
+        assert_eq!((actual.width, actual.height), (expected_image.width, expected_image.height), "{raw}");
+        assert!(actual.rgba == expected_image.rgba, "{raw}: preview must match literal text and its source colour");
+        assert_eq!(doc.project(), &before);
+        assert_eq!((doc.revision(), doc.dirty), (0, false));
+    }
+
+    #[test]
+    fn title_preview_keeps_other_layers_available_for_qualified_references() {
+        let (project, graph) = title_project();
+        assert_title_preview(&project, graph, 0, ObjectKind::YTitle, "%(2.1,@LL)", "Second", Color::BLUE);
+    }
+
+    #[test]
+    fn title_preview_keeps_local_references_relative_to_the_selected_layer() {
+        let (project, graph) = title_project();
+        assert_title_preview(&project, graph, 1, ObjectKind::YTitle, "%(1,@LL)", "Second", Color::BLUE);
+    }
 
     #[test]
     fn cropped_scene_preview_includes_objects_outside_the_graph_page() {

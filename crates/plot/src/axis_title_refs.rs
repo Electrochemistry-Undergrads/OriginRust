@@ -1,17 +1,22 @@
-//! Current-layer numeric plot references in axis titles. Inserted metadata is not rescanned.
+//! Numeric plot references in axis titles. Inserted metadata is not rescanned.
 use sheaf_core::Project;
-use sheaf_core::graph::{Layer, Plot};
+use sheaf_core::graph::{Graph, Layer, Plot};
 
 struct Reference<'a> {
     start: usize,
     end: usize,
     id: &'a str,
+    layer: Option<&'a str>,
     x: bool,
     option: &'a str,
 }
 
 impl Reference<'_> {
-    fn source<'a>(&self, project: &Project, layer: &'a Layer) -> Option<&'a Plot> {
+    fn source<'a>(&self, project: &Project, graph: &'a Graph, layer: &'a Layer) -> Option<&'a Plot> {
+        let layer = match self.layer {
+            Some(index) => graph.layers.get(index.parse::<usize>().ok()?.checked_sub(1)?)?,
+            None => layer,
+        };
         let index = self.id.parse::<usize>().ok()?.checked_sub(1)?;
         let plot = layer.plots.get(index)?;
         let column = if self.x { plot.x? } else { plot.y };
@@ -59,13 +64,15 @@ fn references(text: &str) -> impl Iterator<Item = Reference<'_>> {
                 at += close + 3;
                 let (id, option) = body[..close].split_once(',').unwrap_or((&body[..close], ""));
                 let (id, option) = (id.trim(), option.trim());
+                let (layer, id) = id.split_once('.').map_or((None, id), |(layer, id)| (Some(layer.trim()), id.trim()));
                 let (id, x) = match id.as_bytes().last() {
                     Some(b'X' | b'x') => (&id[..id.len() - 1], true),
                     Some(b'Y' | b'y') => (&id[..id.len() - 1], false),
                     _ => (id, false),
                 };
-                if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) && !option.contains(['(', ')', ',']) {
-                    return Some(Reference { start, end: at, id, x, option });
+                let numeric = |value: &str| !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
+                if numeric(id) && layer.is_none_or(numeric) && !option.contains(['(', ')', ',']) {
+                    return Some(Reference { start, end: at, id, layer, x, option });
                 }
                 // Consume the entire unsupported outer token; its nested references stay literal.
                 continue;
@@ -76,12 +83,13 @@ fn references(text: &str) -> impl Iterator<Item = Reference<'_>> {
     })
 }
 
-pub(crate) fn first_plot<'a>(project: &Project, layer: &'a Layer, text: &str) -> Option<&'a Plot> {
-    references(text).find_map(|reference| reference.source(project, layer))
+pub(crate) fn first_plot<'a>(project: &Project, graph: &'a Graph, layer: &'a Layer, text: &str) -> Option<&'a Plot> {
+    references(text).find_map(|reference| reference.source(project, graph, layer))
 }
 
 pub(crate) fn substitute(
     project: &Project,
+    graph: &Graph,
     layer: &Layer,
     text: &str,
     mut automatic: impl FnMut(&str) -> String,
@@ -89,7 +97,7 @@ pub(crate) fn substitute(
     let mut out = String::with_capacity(text.len());
     let mut from = 0;
     for reference in references(text) {
-        let Some(plot) = reference.source(project, layer) else { continue };
+        let Some(plot) = reference.source(project, graph, layer) else { continue };
         out.push_str(&automatic(&text[from..reference.start]));
         if reference.x {
             // Reuse the existing metadata/default decoder with this plot's X column. The

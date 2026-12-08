@@ -56,7 +56,7 @@ fn resolved_y_title(p: &Project, g: WindowId) -> String {
     let graph = p.graph(g).unwrap();
     let layer = &graph.layers[0];
     let drawn = data::collect_graph(p, graph);
-    layout::resolved_title(p, layer, &layer.y_axis, &drawn[0].plots, true)
+    layout::resolved_title(p, graph, layer, &layer.y_axis, &drawn[0].plots, true)
 }
 
 #[test]

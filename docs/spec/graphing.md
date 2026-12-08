@@ -963,7 +963,7 @@ documents indexed plot references in axis titles; the
 title substitution. This is documentation evidence, not a new native interaction measurement.
 Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
 numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
-`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Layer-qualified references,
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Layer-qualified automatic references,
 complex options and the page's automatic title-index controls remain open. Rendering
 keeps the original title strings, source data and model/file fields unchanged.
 Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
@@ -979,12 +979,29 @@ The same plot supplies Follow Plot colour. A missing X column leaves that refere
 literal and does not select its colour; subsequent valid references still apply.
 Hidden slots retain their numbers. Doubled backslashes escape literal block markers;
 real protected blocks and inserted metadata retain the existing no-rescan rules.
-Z designations, cross-layer forms and complex options remain unsupported. The
+Z designations, qualified automatic forms and complex options remain unsupported. The
 LabTalk guide above documents X/Y designations; case/incomplete-source handling are
 explicit Sheaf policies, without a new Origin 2016 measurement. The baseline failed
 with an unresolved X-designated token. Formatting, strict Plot all-target Clippy,
 all 865 Plot library tests (eight new scene cases), inventory and diff checks pass.
 Full workspace verification and local-main integration remain pending.
+
+Layer-qualified title follow-up (2026-12-08): Cartesian titles accept `%(layer.plot)`
+and `%(layer.plotX)` / `%(layer.plotY)`, with the existing metadata options. Both
+indices are one-based saved slots in the owning graph. An unqualified index remains
+relative to the title's own layer. Hidden plots retain their slots. Follow Plot
+colour uses the selected plot in the selected layer; fixed title RGB, axis lines
+and tick colours keep their existing rules. Paired and inward titles use the same
+graph context for text and colour. Invalid layers, plots or selected columns stay
+literal and do not choose a colour source; later valid references still apply.
+Protected bodies and inserted metadata retain their no-rescan rules. Whitespace
+around the layer separator follows Sheaf's existing token-trimming policy.
+The LabTalk substitution guide above documents these qualified numeric forms.
+Qualified automatic references such as `%(2.?Y)`, Z and complex options remain open.
+No new Origin 2016 measurement is claimed. Formatting, strict Plot all-target Clippy,
+all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
+Nextest recorded two leaky results; the workflow completed and the owned-target
+process audit was clear. Full workspace checks and local-main integration remain pending.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online

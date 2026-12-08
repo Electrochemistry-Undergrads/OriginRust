@@ -2458,7 +2458,8 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
-cover part of an upper bar. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
+cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
+some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
 work; the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 

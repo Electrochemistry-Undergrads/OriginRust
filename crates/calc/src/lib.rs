@@ -120,7 +120,7 @@ pub use curves::{
     average_curves, intersections, polygon_area,
 };
 pub use cwt::{CwtError, CwtWavelet};
-pub use decimate::{DecimateError, DecimateFilter, DecimateOptions, decimate};
+pub use decimate::{DecimateError, DecimateFilter, DecimateOptions, decimate, decimate_skipping_missing};
 pub use differentiate::{DiffOptions, differentiate};
 pub use discfreq::{Category, DiscSort, DiscreteFreq, DiscreteRow, discrete_frequency};
 pub use distfit::{

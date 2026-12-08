@@ -486,3 +486,16 @@ exports agree; undo/redo and `.sheaf` plus `.opj`/companion round trips preserve
 Do not rebuild in-place graph-page editing, worksheet styling (T59), or Origin's icons. Keep
 existing template goldens stable except where previously ignored formatting now appears. Do not
 make toolbar actions change raw worksheet values or silently drop formatting on save.
+
+## Protected automatic axis-title follow-up (2026-12-08)
+
+Scoped implementation: `\h(...)` and `\v(...)` protect automatic `%(?X...)` /
+`%(?Y...)` title tokens, including nested style wrappers. Escaped block markers keep
+ordinary substitution; unclosed blocks protect the remaining text by Sheaf policy.
+Inserted metadata is not rescanned, and rendering preserves the project. The escape
+table supports literal blocks; this slice claims no new native 2016 measurement.
+See graphing §7.11 for the bounded rules. Baseline scene regression failed with
+`Current 1` in place of the authored `%(?Y,@LL)`. Formatting, strict Plot all-target
+Clippy, all 845 Plot library tests (six new scene cases), inventory and diff checks
+pass. Full workspace verification and local-main integration remain pending.
+Indexed title references and followed colour remain a separate frozen slice.

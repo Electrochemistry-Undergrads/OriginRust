@@ -1972,27 +1972,57 @@ pub(crate) fn legend_name(project: &Project, plot: &sheaf_core::graph::Plot, opt
 /// Replaces each `%(?X...)` and `%(?Y...)` of `text` (letter case ignored) by `built(is_y, option)`,
 /// `option` being the text after the comma (empty without one); other text, and a `%(?` not followed
 /// by X or Y and a closing parenthesis, stay as they are.
+/// Literal `\h(...)` / `\v(...)` bodies are protected; doubled backslashes escape their markers.
 pub(crate) fn substitute_axis_tokens(text: &str, mut built: impl FnMut(bool, &str) -> String) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(at) = rest.find("%(?") {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 3..];
-        let which = after.chars().next().map(|c| c.to_ascii_uppercase());
-        match (which, after.find(')')) {
-            (Some(w @ ('X' | 'Y')), Some(close)) if after[1..close].is_empty() || after[1..close].starts_with(',') => {
+    let mut out = String::with_capacity(text.len());
+    let (mut from, mut at) = (0, 0);
+    while at < text.len() {
+        let rest = &text[at..];
+        if rest.starts_with(r"\\") {
+            at += 2;
+            continue;
+        }
+        if let Some(len) = axis_title_literal_len(rest) {
+            at += len;
+            continue;
+        }
+        if let Some(after) = rest.strip_prefix("%(?") {
+            let which = after.chars().next().map(|c| c.to_ascii_uppercase());
+            if let (Some(w @ ('X' | 'Y')), Some(close)) = (which, after.find(')'))
+                && (after[1..close].is_empty() || after[1..close].starts_with(','))
+            {
+                out.push_str(&text[from..at]);
                 let option = after[1..close].strip_prefix(',').unwrap_or("");
                 out.push_str(&built(w == 'Y', option));
-                rest = &after[close + 1..];
-            }
-            _ => {
-                out.push_str("%(?");
-                rest = after;
+                at += 4 + close;
+                from = at;
+                continue;
             }
         }
+        at += rest.chars().next().map_or(1, char::len_utf8);
     }
-    out.push_str(rest);
+    out.push_str(&text[from..]);
     out
+}
+
+/// Protected bodies use the same balanced-parenthesis rule as literal graph text. An
+/// unterminated body remains protected to the end rather than expanding a partial token.
+fn axis_title_literal_len(rest: &str) -> Option<usize> {
+    let body = rest.strip_prefix(r"\h(").or_else(|| rest.strip_prefix(r"\v("))?;
+    let mut depth = 1usize;
+    for (i, byte) in body.bytes().enumerate() {
+        match byte {
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i + 4);
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(rest.len())
 }
 
 pub(crate) fn first_title(project: &Project, axis: &Axis, pds: &[PlotData], y_axis: bool) -> String {

@@ -177,6 +177,14 @@ controls, atomic rejection, unaffected ordinary-layer edits, zoom geometry and f
 A representative three-layer PNG export changes only the ordinary child's panel when its
 endpoints change; the parent and zoom panel remain pixel-identical.
 
+Compatibility checkpoint (2026-12-08): after merging checked autoscale main
+`019ce0e6`, source `8e08da87` passes formatting, strict Plot/all-target Clippy
+and all 876 Plot tests across three binaries. Refreshed graph and worksheet
+PNG comparisons also pass: parent/zoom panels remain pixel-identical, and
+conditional-rule priority changes 7,718 red fill pixels to blue while keeping
+the worksheet data and canvas fixed. The exported results were inspected.
+This checkpoint adds no native measurements; the board tracks combined integration.
+
 **Branch:** `merge-graphs`. **Priority:** P0, wave 2, owner's stacked-figure priority.
 **Spec:** [graphing](../spec/graphing.md) 15 (add Merge Graph Windows and Layer Management
 subsections); ADR 0009. **Inventory:** 0 locations tagged `T60`.

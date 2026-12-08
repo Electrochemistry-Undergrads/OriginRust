@@ -29,6 +29,7 @@ pub mod matlab;
 pub mod mdf;
 pub mod mzxml;
 pub mod netcdf;
+mod netcdf4;
 pub mod opj;
 pub mod opju;
 pub mod opus;

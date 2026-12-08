@@ -615,6 +615,28 @@ legend colour and plot styles. Source/artifact hashes are recorded, and every
 owned worker is terminal. Full workspace checks and local-main integration are
 still pending.
 
+## Object fill/line HTML colour entry (2026-12-08)
+
+Fill and Line Color > Custom RGB accept six-digit HTML RGB, optional `#`, either
+case and outer whitespace. HTML and RGB synchronize, with the last edited form
+governing preview, Apply, Enter and Add to Custom. Invalid HTML cannot reuse old
+RGB; RGB editing recovers a valid draft. Existing captured target validation,
+Cancel, Classic/None choices, saved wells, history and project saves are reused.
+Graphing §7.4 records these bounded Sheaf policies and the public help reference,
+without claiming new native 2016 measurements. The baseline's Classic control
+passed while the HTML field was absent. The original check workflow was
+interrupted before Clippy produced a result; no tests had started. Scoped checks
+were restarted after recovery; full workspace verification and local-main
+integration remain pending.
+The first scoped run stopped on a test that unconditionally undid an already
+white legend choice; the test now checks the no-op revision and undoes changed
+choices only. The production code was unchanged for that correction. Formatting,
+strict App all-target Clippy, all 30 related object/colour tests (seven new cases),
+inventory and diff checks pass on the fresh run. The UI-produced project was
+reopened and exported to PNG/SVG; the PNG was inspected, independent SVG colour
+checks pass and source/artifact hashes match. All owned workers are terminal;
+full workspace checks and local-main integration are pending.
+
 ## Graph font HTML colour entry (2026-12-08)
 
 Font Color > Custom RGB... adds HTML hex entry for selected legend/title/label base fonts.

@@ -1145,6 +1145,33 @@ colours and Fill retains None; presets replace an unapplied RGB draft. Accepted 
 the same selection, history and native/companion save paths. Font/worksheet pickers, models,
 renderer/backends and the public basic-palette contract are unchanged.
 
+Object fill/line HTML entry (2026-12-08): the same Custom RGB submenus accept
+six ASCII hexadecimal digits, with optional `#`, either case and outer whitespace.
+Valid HTML updates the RGB channels; RGB edits update canonical `#RRGGBB` text.
+The last edited representation supplies the preview, Apply, unmodified Enter and
+Add to Custom. Invalid HTML disables both buttons and cannot apply an older RGB
+value via Enter. RGB edits can recover a valid draft; Cancel keeps the project
+and its history unchanged. Short CSS codes, alpha and colour names in this field
+remain unsupported. These are the same bounded Sheaf input policies as §7.9.
+
+Accepted colours use the existing captured object/revision/generation request,
+supported fill/line targets, unchanged/stale no-op rules and project save paths.
+Classic choices, None, saved wells and current-property seeding retain their
+existing behavior. Add to Custom saves the validated colour in the preference
+pool without applying it to the object. Origin's current
+[colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; this adapter and compact menu layout are Sheaf choices,
+with no new native 2016 measurement claimed.
+
+Formatting, strict App all-target Clippy, all 30 related object/colour tests
+(four new UI cases and three validation cases), inventory and diff checks pass.
+The checks cover existing presets/wells and target guards, HTML Enter/Cancel,
+invalid input and RGB recovery, no-op history, geometry and both project formats.
+The actual UI-produced project was reopened and exported to PNG/SVG. The PNG was
+inspected, independent SVG fill/stroke checks pass, and source/artifact hashes
+match the checked code. Full workspace checks and local-main integration remain
+pending.
+
 
 ---
 

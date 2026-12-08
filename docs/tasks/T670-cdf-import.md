@@ -13,9 +13,8 @@ path as the book's long name.
 
 ## Left
 
-- Compressed files and variables, multi-file sets, VAX encodings, CDF 2.x files and variables with dimensions (left
-  out with a warning; Origin's handling not measured).
+- Compressed files and variables, multi-file sets, VAX encodings and CDF 2.x files.
 
 ## Tests
 
-- `crates/io/src/cdf.rs` (3 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`), `crates/cli/tests/import_cdf.rs`.
+- `crates/io/src/cdf.rs` (4 tests on `crates/io/tests/fixtures/cdf_probe_*.cdf`), `crates/cli/tests/import_cdf.rs`.

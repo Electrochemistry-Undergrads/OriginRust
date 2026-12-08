@@ -31,9 +31,9 @@ def build(path, variables, attributes, rvars=False):
     gdr_off = off
     off += GDR
     vdr_offs, vxr_offs, vvr_offs = [], [], []
-    for name, t, values in variables:
+    for name, t, values, *dims in variables:
         vdr_offs.append(off)
-        off += VDR
+        off += VDR + 8 * len(dims[0] if dims else [])
         vxr_offs.append(off)
         off += VXR
         vvr_offs.append(off)
@@ -55,16 +55,22 @@ def build(path, variables, attributes, rvars=False):
     nz = 0 if rvars else len(variables)
     nr = len(variables) if rvars else 0
     head = vdr_offs[0] if variables else 0
+    variables = [v if len(v) == 4 else (*v, []) for v in variables]
     out += struct.pack(">qiqqqqiiiiiqiii", GDR, 2, head if rvars else 0, 0 if rvars else head,
                        adr_offs[0] if attributes else 0, eof, nr, len(attributes),
                        (max(len(v[2]) for v in variables) - 1) if rvars else -1, 0, nz, 0, 0, -1, -1)
-    for i, (name, t, values) in enumerate(variables):
+    for i, (name, t, values, dims) in enumerate(variables):
         nxt = vdr_offs[i + 1] if i + 1 < len(variables) else 0
-        out += struct.pack(">qiqiiqqiiiiiiiqi", VDR, vtype, nxt, t, len(values) - 1, vxr_offs[i], vxr_offs[i], 1, 0, 0,
-                           -1, -1, 1, i, -1, 0) + name256(name) + (b"" if rvars else struct.pack(">i", 0))
+        per = 1
+        for x in dims:
+            per *= x
+        nrec = len(values) // per
+        out += struct.pack(">qiqiiqqiiiiiiiqi", VDR + 8 * len(dims), vtype, nxt, t, nrec - 1, vxr_offs[i], vxr_offs[i], 1,
+                           0, 0, -1, -1, 1, i, -1, 0) + name256(name) + (b"" if rvars else struct.pack(">i", len(dims)))
+        out += b"".join(struct.pack(">i", x) for x in dims) + b"".join(struct.pack(">i", -1) for x in dims)
         if rvars:
             out += struct.pack(">i", 0)  # keep the record size the same; rNumDims is 0 so no DimVarys
-        out += struct.pack(">qiqiiiiq", VXR, 6, 0, 1, 1, 0, len(values) - 1, vvr_offs[i])
+        out += struct.pack(">qiqiiiiq", VXR, 6, 0, 1, 1, 0, nrec - 1, vvr_offs[i])
         data = struct.pack("<%d%s" % (len(values), FMT[t]), *values)
         out += struct.pack(">qi", 12 + len(data), 7) + data
     for a, (aname, entries) in enumerate(attributes):
@@ -88,5 +94,7 @@ def build(path, variables, attributes, rvars=False):
 build(d + "/a.cdf", [("time", CDF_DOUBLE, [0.0, 0.5, 1.0, 1.5]), ("volt", CDF_DOUBLE, [1.25, -2.5, 3.0, 4.75]),
                      ("count", CDF_INT4, [7, -3, 70000])],
       [("FIELDNAM", {1: "Voltage", 2: "Counts"}), ("UNITS", {0: "s", 1: "V"})])
+build(d + "/c.cdf", [("t", CDF_DOUBLE, [1.0, 2.0]), ("vec", CDF_DOUBLE, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [3])],
+      [("UNITS", {1: "nT"})])
 build(d + "/b.cdf", [("x", CDF_REAL4, [0.5, 1.5]), ("y", CDF_REAL8, [10.0, 20.0])], [])
 print("ok")

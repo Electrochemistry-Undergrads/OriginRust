@@ -10,8 +10,8 @@
 //!
 //! As Origin: one sheet, a column per variable in file order (rVariables, then zVariables) with the variable's name
 //! as long name and comment and its `UNITS` entry as units, the first column X and the others Y; the book's long
-//! name is the file's path and the sheet is named after the last variable. Text variables are text columns. A
-//! variable with dimensions is left out with a warning.
+//! name is the file's path and the sheet is named after the last variable. Text variables are text columns; a
+//! variable with dimensions gives one column of its values in stored order.
 
 use crate::error::IoError;
 use sheaf_core::ColumnId;
@@ -198,21 +198,21 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                 1
             };
             at = next;
-            if dims != 1 {
-                warnings.push(format!("variable {name} has {dims} values a record and is left out"));
-                continue;
-            }
+            // Origin 2016 puts a variable with dimensions in one column, its values in stored order (2 records
+            // of 3 gave 6 rows).
+            let per_record = usize::try_from(dims).unwrap_or(1).max(1);
             let text = kind == CDF_CHAR || kind == CDF_UCHAR;
             let Some(w) = width(kind) else {
                 warnings.push(format!("variable {name} has data type {kind}, which is not read"));
                 continue;
             };
             let records = if vflags & 1 == 0 { 1 } else { usize::try_from(max_rec + 1).unwrap_or(0) };
-            total += records;
+            total += records.saturating_mul(per_record);
             if total > MAX_VALUES {
                 return Err(fail(format!("more than {MAX_VALUES} values")));
             }
-            let size = if text { w * elems } else { w };
+            let item = if text { w * elems } else { w };
+            let size = item * per_record;
             let mut cells: Vec<Option<&[u8]>> = vec![None; records];
             // Walk the index records, nested ones too.
             let mut stack = vec![vxr];
@@ -250,9 +250,11 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                     _ => return Err(bad()),
                 }
             }
+            // Each record's bytes split into its values; a record no index covers is missing.
+            let items =
+                cells.iter().flat_map(|c| (0..per_record).map(move |k| c.map(|b| &b[k * item..(k + 1) * item])));
             let (values, texts) = if text {
-                let t = cells
-                    .iter()
+                let t = items
                     .map(|c| {
                         c.map(|b| {
                             let end = b.iter().position(|&x| x == 0).unwrap_or(b.len());
@@ -263,7 +265,7 @@ pub fn read_cdf(bytes: &[u8], source: &str) -> Result<CdfImport, IoError> {
                     .collect();
                 (None, Some(t))
             } else {
-                (Some(cells.iter().map(|c| c.map_or(f64::NAN, |b| number(kind, b, little))).collect()), None)
+                (Some(items.map(|c| c.map_or(f64::NAN, |b| number(kind, b, little))).collect()), None)
             };
             variables.push(Variable { name, kind, elems, records, values, texts, number: num, z });
         }
@@ -344,6 +346,7 @@ mod tests {
     // Hand-made files (crates/io/tests/fixtures/cdf_probe_make.py, from the published internal format) that Origin 2016 read.
     const A: &[u8] = include_bytes!("../tests/fixtures/cdf_probe_a.cdf");
     const B: &[u8] = include_bytes!("../tests/fixtures/cdf_probe_b.cdf");
+    const C: &[u8] = include_bytes!("../tests/fixtures/cdf_probe_c.cdf");
 
     fn numbers(c: &Column) -> Vec<f64> {
         c.numeric().unwrap().to_vec()
@@ -373,6 +376,17 @@ mod tests {
         let s = &r.workbook.sheets[0];
         assert_eq!(s.name, "y");
         assert_eq!((numbers(&s.columns[0]), numbers(&s.columns[1])), (vec![0.5, 1.5], vec![10.0, 20.0]));
+    }
+
+    #[test]
+    fn a_variable_with_dimensions_is_one_column_in_stored_order() {
+        // Origin 2016 (c.cdf): vec of 3 values a record over 2 records gave one column 1 to 6 next to t (1, 2).
+        let r = read_cdf(C, "c.cdf").unwrap();
+        let s = &r.workbook.sheets[0];
+        assert_eq!(s.name, "vec");
+        assert_eq!(numbers(&s.columns[0]), [1.0, 2.0]);
+        assert_eq!(numbers(&s.columns[1]), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        assert!(r.warnings.is_empty());
     }
 
     #[test]

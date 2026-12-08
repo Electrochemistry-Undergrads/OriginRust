@@ -308,10 +308,13 @@ pub fn format_engineering(v: f64, digits: EngineeringDigits) -> String {
     // gain an extra significant digit ("1.0e-24" instead of "1e-24").
     let scale: f64 = format!("1e{exp3}").parse().expect("decimal power of ten");
     let m = x / scale;
+    // The mantissa is the quotient as a double: Set Decimal Places rounds its shortest decimal and Significant
+    // Digits its 17-digit value, ties up (measured 2026-12-08: 2675 is 2.675 and shows `2.68k` with 2 decimals but
+    // `2.67k` with 3 digits, from 2.6749999999999998; 0.95 is 949.99999999999989 and shows `9.5E+02m` with 2 digits).
     let body = match digits {
-        EngineeringDigits::Decimals(d) => fixed_half_up(m, d),
+        EngineeringDigits::Decimals(d) => half_up_plain(&format!("{m}"), d),
         EngineeringDigits::Auto => trim_zeros(&fixed_half_up(m, 5)).to_string(),
-        EngineeringDigits::Significant(n) => significant_mantissa(m, n),
+        EngineeringDigits::Significant(n) => significant_mantissa(&plain_17(m), n),
     };
     let idx = exp3 / 3 + 6;
     if (0..SI_PREFIXES.len() as i32).contains(&idx) {
@@ -321,27 +324,30 @@ pub fn format_engineering(v: f64, digits: EngineeringDigits) -> String {
     }
 }
 
-/// A mantissa with `n` significant digits: plain with the decimals that leaves; when the integer
-/// part has more digits than `n` the form `1.2E+02`, except that a power of ten with one digit
-/// more than `n` stays plain (`100` with two digits). Origin's rule, measured.
-fn significant_mantissa(m: f64, n: usize) -> String {
-    let mut e0 = m.log10().floor() as i32;
-    // `log10` can land just below an exact power of ten.
-    if 10f64.powi(e0 + 1) <= m {
-        e0 += 1;
-    }
+/// A mantissa (plain decimal text, positive) with `n` significant digits: plain with the decimals that leaves; when
+/// the integer part has more digits than `n` the form `1.2E+02`, except that a power of ten with one digit more than
+/// `n` stays plain (`100` with two digits). Origin's rule, measured.
+fn significant_mantissa(m: &str, n: usize) -> String {
+    let (int, frac) = m.split_once('.').unwrap_or((m, ""));
+    let digits = format!("{int}{frac}");
+    let Some(first) = digits.bytes().position(|b| b != b'0') else {
+        return half_up_plain("0", n - 1);
+    };
+    // Base-10 exponent of the leading digit.
+    let e0 = int.len() as i32 - 1 - first as i32;
     let decimals = n as i32 - 1 - e0;
     if decimals >= 0 {
-        return fixed_half_up(m, decimals as usize);
+        return half_up_plain(m, decimals as usize);
     }
-    if decimals == -1 && m == 10f64.powi(e0) {
-        return fixed_half_up(m, 0);
+    let rest = &digits[first + 1..];
+    if decimals == -1 && digits.as_bytes()[first] == b'1' && rest.bytes().all(|b| b == b'0') {
+        return half_up_plain(m, 0);
     }
     // Scientific: n - 1 digits after the point, the exponent with a sign and two digits at least.
-    let mut text = fixed_half_up(m / 10f64.powi(e0), n - 1);
+    let mut text = half_up_plain(&format!("{}.{rest}", &digits[first..=first]), n - 1);
     let mut e = e0;
     if text.starts_with("10") {
-        text = fixed_half_up(1.0, n - 1);
+        text = half_up_plain("1", n - 1);
         e += 1;
     }
     format!("{text}E{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
@@ -490,6 +496,73 @@ fn trim_zeros(s: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engineering_rounds_near_ties_as_origin_2016() {
+        // Measured 2026-12-08 (re-workspace/scratch/sig-round p6): Origin 2016's Engineering display, Set Decimal Places
+        // and Significant Digits= on near-tie values.
+        let cases = [
+            (2.675, EngineeringDigits::Decimals(2), "2.68"),
+            (8.45, EngineeringDigits::Decimals(2), "8.45"),
+            (0.95, EngineeringDigits::Decimals(2), "950.00m"),
+            (1.005, EngineeringDigits::Decimals(2), "1.01"),
+            (1.45, EngineeringDigits::Decimals(2), "1.45"),
+            (0.995, EngineeringDigits::Decimals(2), "995.00m"),
+            (1.15, EngineeringDigits::Decimals(2), "1.15"),
+            (0.015, EngineeringDigits::Decimals(2), "15.00m"),
+            (2675.0, EngineeringDigits::Decimals(2), "2.68k"),
+            (0.002675, EngineeringDigits::Decimals(2), "2.68m"),
+            (12.5, EngineeringDigits::Decimals(2), "12.50"),
+            (0.125, EngineeringDigits::Decimals(2), "125.00m"),
+            (99.95, EngineeringDigits::Decimals(2), "99.95"),
+            (999.95, EngineeringDigits::Decimals(2), "999.95"),
+            (2.675, EngineeringDigits::Significant(2), "2.7"),
+            (8.45, EngineeringDigits::Significant(2), "8.4"),
+            (0.95, EngineeringDigits::Significant(2), "9.5E+02m"),
+            (1.005, EngineeringDigits::Significant(2), "1.0"),
+            (1.45, EngineeringDigits::Significant(2), "1.5"),
+            (0.995, EngineeringDigits::Significant(2), "1.0E+03m"),
+            (1.15, EngineeringDigits::Significant(2), "1.1"),
+            (0.015, EngineeringDigits::Significant(2), "15m"),
+            (2675.0, EngineeringDigits::Significant(2), "2.7k"),
+            (0.002675, EngineeringDigits::Significant(2), "2.7m"),
+            (12.5, EngineeringDigits::Significant(2), "13"),
+            (0.125, EngineeringDigits::Significant(2), "1.3E+02m"),
+            (99.95, EngineeringDigits::Significant(2), "100"),
+            (999.95, EngineeringDigits::Significant(2), "1.0E+03"),
+            (2.675, EngineeringDigits::Significant(3), "2.67"),
+            (8.45, EngineeringDigits::Significant(3), "8.45"),
+            (0.95, EngineeringDigits::Significant(3), "950m"),
+            (1.005, EngineeringDigits::Significant(3), "1.00"),
+            (1.45, EngineeringDigits::Significant(3), "1.45"),
+            (0.995, EngineeringDigits::Significant(3), "995m"),
+            (1.15, EngineeringDigits::Significant(3), "1.15"),
+            (0.015, EngineeringDigits::Significant(3), "15.0m"),
+            (2675.0, EngineeringDigits::Significant(3), "2.67k"),
+            (0.002675, EngineeringDigits::Significant(3), "2.67m"),
+            (12.5, EngineeringDigits::Significant(3), "12.5"),
+            (0.125, EngineeringDigits::Significant(3), "125m"),
+            (99.95, EngineeringDigits::Significant(3), "100.0"),
+            (999.95, EngineeringDigits::Significant(3), "1000"),
+        ];
+        let mut bad = Vec::new();
+        for (v, digits, want) in cases {
+            let got = format_engineering(v, digits);
+            if got != want {
+                bad.push(format!("{v} {digits:?}: got {got}, Origin {want}"));
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} differ:
+{}",
+            bad.len(),
+            bad.join(
+                "
+"
+            )
+        );
+    }
 
     #[test]
     fn rounding_as_origin_2016_displays_near_ties() {

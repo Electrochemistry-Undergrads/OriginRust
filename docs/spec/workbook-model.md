@@ -170,7 +170,11 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
     on the shortest decimal that gives the double back, so 2.675 with 2 decimals is `2.68`, 0.125 `0.13`, 1.005
     `1.01`, 0.95 with 1 `1.0`, while 2.6749999999999994 is `2.67` and 0.12499999999999999 `0.12`. Sheaf's
     `NumberFormat::Significant` and `Scientific` (`format_significant`, `format_scientific`) and `Decimal` /
-    `DecimalGrouped` (`fixed_shortest_half_up`) copy both rules; Engineering keeps its own (not measured here).
+    `DecimalGrouped` (`fixed_shortest_half_up`) copy both rules. **Engineering** (measured 2026-12-08 with 42
+    cases) divides the value by the letter's power of ten and rounds that double the same two ways: Set Decimal
+    Places its shortest decimal (2675 with 2 decimals `2.68k`, 1.005 `1.01`, 0.95 `950.00m`), Significant Digits its
+    17-digit value (1.45 with 2 digits `1.5`, 0.995 `1.0E+03m`, but 2675 with 3 digits `2.67k` because 2675 / 1000 is
+    2.6749999999999998 at 17 digits, and 0.95 with 2 digits `9.5E+02m` from 949.99999999999989).
     Scientific with Default Decimal Digits is `NumberFormat::ScientificAuto` (T317), "Scientific (default digits)"
     in Column Properties.
   Sheaf: `NumberFormat::EngineeringSi(d)` (and the older `Engineering(d)`, which now means the same), `EngineeringSig(n)` and `EngineeringAuto`; the Display list of Sheaf's dialog folds Origin's two lists into one. The scaling power of ten is parsed from its decimal representation, rather than computed with `powi`, so a value such as `1e-24` normalizes to exactly `1` and keeps the requested significant digits (`1e-24` with one digit, `1.0e-24` with two).

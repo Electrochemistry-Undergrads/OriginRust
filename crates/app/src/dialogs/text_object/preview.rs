@@ -121,15 +121,15 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
     }
     let mut project = context.doc.project().clone();
     let graph = project.graph_mut(context.graph).ok_or("The graph no longer exists.")?;
-    let layer_index = if matches!(context.object, ObjectKind::XTitle | ObjectKind::YTitle) {
-        // A single layer avoids shared-title suppression; its data and metadata stay intact.
-        let mut layer = graph.layers.get(context.layer).ok_or("The layer no longer exists.")?.clone();
-        layer.link = None;
-        graph.layers = vec![layer];
-        0
-    } else {
-        context.layer
-    };
+    let layer_index = context.layer;
+    if matches!(context.object, ObjectKind::XTitle | ObjectKind::YTitle) {
+        // Isolate the title without renumbering or removing any metadata sources.
+        // Independent layers also avoid shared-title suppression in linked panels.
+        for (index, layer) in graph.layers.iter_mut().enumerate() {
+            layer.link = None;
+            layer.display.hidden = index != layer_index;
+        }
+    }
     let layer = graph.layers.get_mut(layer_index).ok_or("The layer no longer exists.")?;
     layer.display = Default::default();
     match context.object {
@@ -262,6 +262,66 @@ mod tests {
     fn title_preview_keeps_local_references_relative_to_the_selected_layer() {
         let (project, graph) = title_project();
         assert_title_preview(&project, graph, 1, ObjectKind::YTitle, "%(1,@LL)", "Second", Color::BLUE);
+    }
+
+    #[test]
+    fn title_preview_keeps_the_selected_layers_original_saved_index() {
+        let (project, graph) = title_project();
+        assert_title_preview(&project, graph, 1, ObjectKind::YTitle, "%(1.1,@LL)", "First", Color::RED);
+        assert_title_preview(&project, graph, 1, ObjectKind::XTitle, "%(1.1X,@LL)", "Potential", Color::RED);
+    }
+
+    #[test]
+    fn title_preview_resolves_qualified_automatic_sources_and_metadata_patterns() {
+        let (project, graph) = title_project();
+        for (layer, object, raw, expected, color) in [
+            (0, ObjectKind::YTitle, "%(2.?Y,@(@LL<@LU>))", "Second<mA>", Color::BLUE),
+            (1, ObjectKind::XTitle, "%(1.?X,@(@LL<@LU>))", "Potential<V>", Color::RED),
+            (0, ObjectKind::XTitle, r"\b(%(2.1Y,@(@LL<@LU>)))", r"\b(Second<mA>)", Color::BLUE),
+            (1, ObjectKind::YTitle, "%(?Y,@LL)", "Second", Color::BLUE),
+        ] {
+            assert_title_preview(&project, graph, layer, object, raw, expected, color);
+        }
+    }
+
+    #[test]
+    fn title_preview_can_read_hidden_source_layers_and_saved_plot_slots() {
+        let (mut project, graph) = title_project();
+        let source = &mut project.graph_mut(graph).unwrap().layers[1];
+        source.display.hidden = true;
+        source.plots[0].visible = false;
+        assert_title_preview(&project, graph, 0, ObjectKind::YTitle, "%(2.1,@LL)", "Second", Color::BLUE);
+        project.graph_mut(graph).unwrap().layers[1].plots[0].visible = true;
+        assert_title_preview(&project, graph, 0, ObjectKind::YTitle, "%(2.?Y,@LL)", "Second", Color::BLUE);
+    }
+
+    #[test]
+    fn title_preview_isolates_shared_panel_titles_and_reveals_the_selected_title() {
+        use sheaf_core::graph::{Frame, LayerLink, ScaleLink};
+        let (mut project, graph) = title_project();
+        let layers = &mut project.graph_mut(graph).unwrap().layers;
+        for layer in layers.iter_mut() {
+            layer.y_axis.title = Some("%(2.1,@LL)".into());
+        }
+        layers[1].link = Some(LayerLink { parent: 0, x: ScaleLink::Straight, y: ScaleLink::None });
+        layers[1].frame = Frame { left: 0.0, top: 1.0, width: 1.0, height: 1.0 };
+        let scene = sheaf_plot::graph_scene(&project, graph).unwrap();
+        assert!(
+            scene.layers[1].objects.iter().all(|o| o.kind != ObjectKind::YTitle),
+            "the normal scene shares this title"
+        );
+        let selected = &mut project.graph_mut(graph).unwrap().layers[1];
+        selected.display.hidden = true;
+        selected.y_axis.side = AxisSide::Hidden;
+        selected.y_axis.show_title = false;
+        assert_title_preview(&project, graph, 1, ObjectKind::YTitle, "%(2.1,@LL)", "Second", Color::BLUE);
+    }
+
+    #[test]
+    fn title_preview_keeps_fixed_font_colour_when_metadata_comes_from_another_layer() {
+        let (mut project, graph) = title_project();
+        project.graph_mut(graph).unwrap().layers[0].x_axis.title_color_follows_plot = false;
+        assert_title_preview(&project, graph, 0, ObjectKind::XTitle, "%(2.1,@LL)", "Second", Color::BLACK);
     }
 
     #[test]

@@ -1049,6 +1049,23 @@ scene cases), inventory and diff checks pass. The shared scalar/legend decoder
 bodies match the prior checked source exactly. No owned workers remain; full
 workspace verification and local-main integration are pending.
 
+Qualified-title editor preview correction (2026-12-08): the disposable title
+preview keeps every saved layer slot and its metadata. It hides the other layers
+and removes links in the copy to prevent shared-panel title suppression, while
+the selected layer keeps its original index. Numeric and automatic qualified
+references, combined metadata and Follow Plot colour therefore use the same
+source rules as the graph scene. Local references stay relative to the selected
+layer; hidden source slots and fixed font colour retain their existing rules.
+The selected title is previewed even when its stored layer or axis is hidden.
+The document, revision and dirty state are unchanged. The raster baseline failed
+with an unresolved qualified token; no new Origin 2016 measurement is claimed.
+Formatting, strict App all-target Clippy, all 75 related editor/preview tests
+(seven new cases), inventory and diff checks pass. Three inspected rasters from
+the checked preview module show the qualified Y title, a second-layer X title
+and a qualified automatic title with their expected text and source colours.
+Full workspace verification and local-main integration remain queued with the
+formatting batch.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation

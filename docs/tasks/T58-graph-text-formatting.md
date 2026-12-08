@@ -576,3 +576,21 @@ Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven ne
 scene cases), inventory and diff checks pass. Shared scalar/legend decoder bodies
 match the checked source exactly, and all owned workers are terminal. Full workspace
 verification and local-main integration remain pending.
+
+## Qualified-title editor preview correction (2026-12-08)
+
+The title preview retains all saved layer slots and metadata, hiding other layers
+and removing links only in its disposable copy. It keeps the selected layer's
+original index, resolves qualified numeric/automatic references and metadata
+patterns, and retains local references, followed/fixed colours and hidden-source
+rules. Hidden or shared panel titles remain available in the editor preview.
+Raster controls compare the result with independently specified literal text and
+colour, and verify the source document, revision and dirty state are unchanged.
+The baseline ran four preview tests: three passed and the new cross-layer case
+failed with an unresolved token. This corrects Sheaf's preview context; no new
+native measurement is claimed. See graphing §7.4.
+Formatting, strict App all-target Clippy, all 75 related editor/preview tests
+(seven new cases), inventory and diff checks pass. Three inspected preview
+rasters show the expected qualified text, units and source colours; their source
+hash matches the checked module. Full workspace verification and local-main
+integration remain queued with the formatting batch.

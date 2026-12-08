@@ -551,6 +551,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
 | [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Sheaf; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
+| [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | done 2026-12-08 (import-cdf.md) |
 | [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat, uncompressed; Origin's reader, not measured) | S | done 2026-12-08 (import-sas.md) |
 | [T668](T668-jnb-import.md) | Import SigmaPlot notebook worksheets (Origin's reader, not measured) | S | done 2026-12-08 (import-jnb.md) |
 | [T667](T667-matlab73-import.md) | Import MATLAB 7.3 MAT-files through the HDF5 reader (T653's layout) | S | done 2026-12-08 (import-matlab.md 4) |

@@ -614,3 +614,17 @@ was reopened and exported to PNG/SVG; the inspected PNG retains the expected
 legend colour and plot styles. Source/artifact hashes are recorded, and every
 owned worker is terminal. Full workspace checks and local-main integration are
 still pending.
+
+## Object fill/line HTML colour entry (2026-12-08)
+
+Fill and Line Color > Custom RGB accept six-digit HTML RGB, optional `#`, either
+case and outer whitespace. HTML and RGB synchronize, with the last edited form
+governing preview, Apply, Enter and Add to Custom. Invalid HTML cannot reuse old
+RGB; RGB editing recovers a valid draft. Existing captured target validation,
+Cancel, Classic/None choices, saved wells, history and project saves are reused.
+Graphing §7.4 records these bounded Sheaf policies and the public help reference,
+without claiming new native 2016 measurements. The baseline's Classic control
+passed while the HTML field was absent. The original check workflow was
+interrupted before Clippy produced a result; no tests had started. Scoped checks
+were restarted after recovery; full workspace verification and local-main
+integration remain pending.

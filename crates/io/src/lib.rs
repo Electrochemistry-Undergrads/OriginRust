@@ -33,6 +33,7 @@ pub mod recovery;
 pub mod rpc3;
 pub mod save;
 pub mod spc;
+pub mod spe;
 mod text;
 pub mod themes;
 pub mod user_templates;
@@ -222,7 +223,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651) or `"igor"` (T652).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652) or `"spe"` (T654).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -526,6 +527,18 @@ pub fn import_file_with_excel(
             format: "igor",
             suggested_template: Template::Line,
             meta: vec![("Waves".to_string(), r.waves.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A Princeton Instruments / WinView spectrum or image (T654), tried on the extension Origin's filter lists.
+    if kind == ImportKind::Auto && ext == "spe" {
+        let r = spe::read_spe(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spe",
+            suggested_template: Template::Line,
+            meta: r.header,
             warnings: r.warnings,
         });
     }

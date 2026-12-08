@@ -48,13 +48,16 @@ pub(crate) fn export_target(path: &Path, overwrite: Overwrite) -> Option<PathBuf
     }
 }
 
-/// Writes every sheet of `book` in order under `path` as Origin's Sheets in Book does: the first to `path` (the save
-/// window has already asked about it), each further one to [`export_target`]. Returns the files written.
+/// Writes every sheet of `book` in order under `path` as Origin's Sheets in Book does: each sheet, the first too, to
+/// [`export_target`]. Returns the files written.
 pub(crate) fn write_book_images(book: &Workbook, path: &Path, overwrite: Overwrite) -> Result<Vec<PathBuf>, String> {
+    let mut path = path.to_path_buf();
+    if path.extension().is_none() {
+        path.set_extension("png");
+    }
     let mut written = Vec::new();
-    for (i, sheet) in book.sheets.iter().enumerate() {
-        let target = if i == 0 { Some(path.to_path_buf()) } else { export_target(path, overwrite) };
-        if let Some(target) = target {
+    for sheet in &book.sheets {
+        if let Some(target) = export_target(&path, overwrite) {
             written.push(write_worksheet_image(sheet, &target, None)?);
         }
     }
@@ -243,7 +246,7 @@ mod tests {
         assert_eq!(write_book_images(&b, &pic, Overwrite::Rename).unwrap().len(), 2);
         assert_eq!(names(&dir), ["pic.png", "pic1.png"]);
         write_book_images(&b, &pic, Overwrite::Rename).unwrap();
-        assert_eq!(names(&dir), ["pic.png", "pic1.png", "pic2.png"], "the first goes to the chosen file");
+        assert_eq!(names(&dir), ["pic.png", "pic1.png", "pic2.png", "pic3.png"], "a second run as Origin's");
         let dir = scratch("replace");
         let r = dir.join("r.png");
         assert_eq!(write_book_images(&b, &r, Overwrite::Replace).unwrap(), [r.clone(), r.clone()]);
@@ -251,6 +254,10 @@ mod tests {
         let dir = scratch("skip");
         let s = dir.join("s.png");
         assert_eq!(write_book_images(&b, &s, Overwrite::Skip).unwrap(), std::slice::from_ref(&s));
+        assert!(
+            write_book_images(&b, &s, Overwrite::Skip).unwrap().is_empty(),
+            "an existing first file is skipped too"
+        );
         assert_eq!(export_target(&dir.join("free.png"), Overwrite::Skip), Some(dir.join("free.png")));
     }
 }

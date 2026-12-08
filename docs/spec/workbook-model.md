@@ -1460,8 +1460,9 @@ default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[
 
 Sheaf: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
 Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
-the chosen file). The first sheet goes to the chosen file, each further sheet by the rule
-(`dialogs::worksheet_image::write_book_images`); Export Area applies to Current Sheet only (Sheets in Book writes
+the chosen file). Every sheet, the first too, goes by the rule
+(`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
+Origin's; Export Area applies to Current Sheet only (Sheets in Book writes
 whole sheets). Sheets in Folder, Project and Specified are not offered.
 
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)

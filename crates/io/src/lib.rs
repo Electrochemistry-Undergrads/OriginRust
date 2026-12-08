@@ -4,6 +4,7 @@
 //! Importers return plain [`sheaf_core::Workbook`] values with placeholder
 //! identifiers; hand them to `Project::adopt_workbook` to give them real ones.
 
+pub mod abf;
 pub mod ascii;
 pub mod batch;
 pub mod bin2d;
@@ -228,7 +229,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661) or `"mdf"` (T662).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662) or `"abf"` (T663).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -606,6 +607,18 @@ pub fn import_file_with_excel(
             format: "mdf",
             suggested_template: Template::Line,
             meta: vec![("Version".to_string(), r.version), ("Channels".to_string(), r.channels.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An Axon Binary Format file from pCLAMP (T663), recognised by "ABF " or "ABF2" (.abf, or .dat from older pCLAMP).
+    if kind == ImportKind::Auto && abf::looks_like_abf(&bytes) {
+        let r = abf::read_abf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "abf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Mode".to_string(), r.mode.to_string())],
             warnings: r.warnings,
         });
     }

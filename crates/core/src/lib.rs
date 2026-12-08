@@ -92,6 +92,8 @@ pub mod sheet_view;
 pub mod sheetops;
 pub mod slicer;
 pub mod stack;
+#[cfg(test)]
+mod stacked_hist_tests;
 pub mod sticky;
 pub mod stock;
 pub mod straight_line;

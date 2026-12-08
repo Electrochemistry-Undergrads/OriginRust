@@ -2427,25 +2427,39 @@ vertically.
   panel has the Y title "Count".
 - Every panel is drawn the same way: red outline and a red diagonal hatch on white, not the next colour of a
   list; each panel has its own legend at its top right (overlapping the panel above).
-
-**Differences from Sheaf's provisional rules below (to change in a code slice):** panel order (Sheaf puts the
-first column at the top), shared bins and linked X (Origin: per-panel bins and scales), colours (Origin: the
-same red hatch everywhere), page orientation and the gaps between panels.
+- The archived PNG also shows closed panel frames without top/right ticks and white legend backgrounds.
 
 Sheaf (`Project::plot_stacked_histograms`; GUI Plot > Statistics > Stacked Histograms; CLI
 `sheaf plot -t stacked-histograms`):
 
 - One panel per Y column that holds numbers (text columns are left out; no numbers at all is an error),
-  **top to bottom in selection order**. The panels reuse `PanelLayout::stack` (one column, no gap, X linked to
-  the first panel so all share one X scale and the inner panels show no X tick labels) with the order turned
-  top-down, and the shared panel helpers `plot_panels`/`panel_layers` of 15.
-- **Shared bins** (provisional): the bin width, first edge and last edge are the ones the histogram rule
-  (frequency-counts automatic bins, measured for single histograms) gives for the **union of the finite values
-  each panel's histogram uses**: the rows its sheet's row filter lets show, and not masked while Hide Masked Points
-  is on (`Project::shown_values`), so a hidden outlier does not widen the shared bins; they are stored explicitly on every plot (`hist`), so the panels have identical bin edges
-  and later editing one panel's bins does not touch the others. Each panel has its own count axis.
-- Each panel gets the next colour of the layer palette (starting at the Histogram template's red).
+  **bottom to top in selection order**, keeping the first column in layer 1. The page is upright, with
+  left/right margins of 25/5 percent, top/bottom margins of 10 percent, and vertical gaps of 5 percent.
+  For three panels this gives the measured 23.33-percent heights and 66.67/38.33/10-percent tops.
+  Existing shared panel helpers place the layers; their general Stack behavior is unchanged. For a panel
+  count whose fixed gaps leave no room, Sheaf retains the former zero-gap layout so the existing maximum
+  panel count remains available; this high-count fallback is not measured in Origin.
+- **Independent bins and axes:** each panel computes its own automatic bins with the existing single-histogram
+  frequency-count rule over that column's `shown_values` (worksheet row filters and Hide Masked Points apply).
+  The resulting bin width and bounds remain stored on that plot, preserving Sheaf's existing at-creation
+  bin policy. Editing one panel's bins does not alter the others. Every panel shows its X tick labels and
+  its own Count axis; only the bottom panel shows the X title. Empty numeric columns can retain empty panels
+  when at least one selected column has finite shown values; an entirely empty selection is rejected.
+- Every panel has a fixed red outline, white fill and red backward-diagonal hatch, including its legend
+  sample. The existing `FillStyle` supplies the hatch; its 0.5-point line width and 3-point spacing remain
+  Sheaf defaults, without a new native measurement of those dimensions. Panel frames are closed, with no
+  opposite ticks. Legends use a white background and the existing stock `Automatic` anchor above the panel
+  on the right; those anchor coordinates remain unmeasured for this preset. Plain Histogram/Box samples keep
+  their existing drawing. Separate-layer **Grouped Histogram** keeps its previous shared-bin, linked-X,
+  top-down layout through a separate helper (T271), so this preset correction does not change that command.
 - `--panels` and `--y2` (a right Y axis, also refused by `plot_columns_double_y`) are refused with this template; the legend of each panel names its column.
+
+Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/100 rows) reproduces the
+0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
+tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
+the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
+cover part of an upper bar. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
+work; the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)

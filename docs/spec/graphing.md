@@ -4207,6 +4207,10 @@ formula leaves the preview unchanged and keeps the draft for correction. Preview
 the restored link. These validation and draft rules are Sheaf policy, with no fresh Origin
 dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
 Align, the Units combo and the reposition-parent switch remain disabled.
+Custom endpoint editing is also disabled for zoom detail layers and selections that include
+them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
+draft for such a selection without changing the preview. This is a Sheaf guard for the
+existing zoom-range precedence, not a new Origin measurement.
 The documented [layer-linking route](https://docs.originlab.com/user-guide/customizing-graphs/)
 and [endpoint names](https://docs.originlab.com/labtalk/ref/layer-axis-obj/) describe the
 shared mathematical relationship.

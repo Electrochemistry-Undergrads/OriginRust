@@ -51,3 +51,120 @@ fn indexed_axis_titles_use_the_referenced_plot_text_and_colour() {
         }
     }
 }
+
+fn resolved_y_title(p: &Project, g: WindowId) -> String {
+    let graph = p.graph(g).unwrap();
+    let layer = &graph.layers[0];
+    let drawn = data::collect_graph(p, graph);
+    layout::resolved_title(p, layer, &layer.y_axis, &drawn[0].plots, true)
+}
+
+#[test]
+fn hidden_plots_do_not_renumber_indexed_title_sources() {
+    let (mut p, g) = indexed_titles();
+    p.graph_mut(g).unwrap().layers[0].plots[0].visible = false;
+    assert_eq!(resolved_y_title(&p, g), "Current 2 (mA)");
+    let items = title_items(&p, g, ObjectKind::YTitle);
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+}
+
+#[test]
+fn bare_indexed_title_uses_the_existing_plot_label_default() {
+    let (mut p, g) = indexed_titles();
+    p.graph_mut(g).unwrap().layers[0].y_axis.title = Some("Plot %(2)".into());
+    assert_eq!(resolved_y_title(&p, g), "Plot Scan 2");
+    let items = title_items(&p, g, ObjectKind::YTitle);
+    assert_eq!(items.iter().map(|item| item.text.as_str()).collect::<String>(), "Plot Scan 2");
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+}
+
+#[test]
+fn indexed_titles_keep_fixed_rgb_when_follow_plot_is_off() {
+    let (mut p, g) = indexed_titles();
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.x_axis.title_color_follows_plot = false;
+    layer.y_axis.title_color_follows_plot = false;
+    for kind in [ObjectKind::XTitle, ObjectKind::YTitle] {
+        let items = title_items(&p, g, kind);
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item.color == Color::rgb(17, 34, 51)));
+    }
+    assert_eq!(resolved_y_title(&p, g), "Current 2 (mA)");
+}
+
+#[test]
+fn protected_invalid_and_unsupported_title_references_keep_their_raw_text() {
+    let (mut p, g) = indexed_titles();
+    for raw in [
+        "%( 0 , @LL )",
+        "%(999,@LL)",
+        "%(184467440737095516160,@LL)",
+        "%(2.1,@LL)",
+        "%(2Y,@LL)",
+        "%(2,@(@LL))",
+        "%(99,%(2,@LL))",
+        "%(0,@(%(2,@LL)",
+        r"\v(%(2,@LL))",
+        r"\h(%(2,@LL))",
+        r"\ww(%(2,@LL))",
+    ] {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        assert_eq!(resolved_y_title(&p, g), raw, "{raw}");
+        let items = title_items(&p, g, ObjectKind::YTitle);
+        assert!(!items.is_empty(), "{raw}");
+        assert!(items.iter().all(|item| item.color == Color::RED), "{raw}: {items:?}");
+    }
+}
+
+#[test]
+fn inserted_title_metadata_is_not_substituted_again_or_used_as_a_colour_reference() {
+    let (mut p, g) = indexed_titles();
+    let plots = p.graph(g).unwrap().layers[0].plots.clone();
+    p.column_mut(plots[0].y).unwrap().long_name = "Raw %(2,@LL)".into();
+    p.column_mut(plots[1].y).unwrap().long_name = "Other %(1,@LL) %(?Y,@LL)".into();
+    for (raw, expected, color) in
+        [("%(?Y,@LL)", "Raw %(2,@LL)", Color::RED), ("%(2,@LL)", "Other %(1,@LL) %(?Y,@LL)", Color::BLUE)]
+    {
+        p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let before = p.clone();
+        assert_eq!(resolved_y_title(&p, g), expected);
+        let items = title_items(&p, g, ObjectKind::YTitle);
+        assert_eq!(items.iter().map(|item| item.text.as_str()).collect::<String>(), expected);
+        assert!(items.iter().all(|item| item.color == color));
+        assert_eq!(p, before, "drawing leaves raw titles and source metadata unchanged");
+    }
+}
+
+#[test]
+fn referenced_scatter_title_uses_its_symbol_colour() {
+    let (mut p, g) = indexed_titles();
+    let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[1];
+    plot.kind = sheaf_core::graph::PlotKind::Scatter;
+    plot.line.color = Color::RED;
+    plot.symbol.color = Color::BLUE;
+    let items = title_items(&p, g, ObjectKind::YTitle);
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+}
+
+#[test]
+fn indexed_title_colour_does_not_redirect_axis_or_tick_colours() {
+    let (p, g) = indexed_titles();
+    for kind in [ObjectKind::XAxis, ObjectKind::YAxis] {
+        let ticks = title_items(&p, g, kind);
+        assert!(!ticks.is_empty());
+        assert!(ticks.iter().all(|item| item.color == Color::RED));
+    }
+    assert!(title_items(&p, g, ObjectKind::YTitle).iter().all(|item| item.color == Color::BLUE));
+}
+
+#[test]
+fn automatic_tokens_mix_with_indexed_titles_and_the_first_valid_explicit_source_sets_colour() {
+    let (mut p, g) = indexed_titles();
+    p.graph_mut(g).unwrap().layers[0].y_axis.title = Some("%(?X,@LL) / %(999,@LL) / %(2,@LL) / %(1,@LL)".into());
+    assert_eq!(resolved_y_title(&p, g), "Potential / %(999,@LL) / Current 2 / Current 1");
+    let items = title_items(&p, g, ObjectKind::YTitle);
+    assert!(!items.is_empty());
+    assert!(items.iter().all(|item| item.color == Color::BLUE));
+}

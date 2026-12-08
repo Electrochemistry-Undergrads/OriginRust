@@ -433,6 +433,17 @@ The tests cover dynamic metadata, raw legend references, whole-project scope,
 Undo/Redo, no-op/stale selection and exact graph/SVG project/companion reopen.
 Full workspace checks and local main merge remain pending.
 
+Indexed title text/colour follow-up (2026-12-08; scoped checks passed): Cartesian X/Y titles
+resolve current-layer numeric `%(n,@option)` references with the existing metadata decoder.
+Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable
+when another plot is hidden. Fixed RGB, automatic titles, axis/tick colours and raw saved text stay
+unchanged. Protected/unsupported numeric references stay literal and inserted metadata is not rescanned.
+Graphing 7.4 records the documentation contract and Sheaf's multiple-reference priority policy.
+The baseline regression failed on unchanged production at the wrong red colour and literal token.
+Qualified references, X/Y suffixes, complex options and page title-index controls remain open.
+Formatting, strict Plot all-target Clippy, all 848 Plot library tests (nine title regressions),
+the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

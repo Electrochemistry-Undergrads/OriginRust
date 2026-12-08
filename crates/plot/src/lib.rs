@@ -11,6 +11,7 @@
 //! [`render_raster`] together with [`layout_geometry`].
 
 mod axis_offset;
+mod axis_title_refs;
 mod brackets;
 mod break_cut;
 mod dash;

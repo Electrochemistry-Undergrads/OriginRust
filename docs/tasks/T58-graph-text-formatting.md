@@ -433,6 +433,18 @@ The tests cover dynamic metadata, raw legend references, whole-project scope,
 Undo/Redo, no-op/stale selection and exact graph/SVG project/companion reopen.
 Full workspace checks and local main merge remain pending.
 
+Whitespace font-name follow-up (2026-12-07): fourteen fresh Origin 2016 controls verify Arial
+inside padded or whitespace-only font switches under Courier New and Times New Roman, with
+the enclosing family restored afterward. Padded Symbol keeps Latin text. The shared renderer
+uses that measured fallback while retaining nested styles and existing font lookup for valid
+names (graphing 7.6). Configurable modern default-font aliases remain open. The scoped
+regressions cover family/width restoration and SVG/EPS/EMF/raster agreement; integration
+validation is recorded on the board.
+
+Scoped formatting, strict Plot all-target Clippy, all 844 Plot tests, inventory and whitespace
+checks pass. Both new regressions fail on the unchanged renderer and pass with the fix.
+Full workspace validation and local main integration remain pending.
+
 Indexed title text/colour follow-up (2026-12-08; scoped checks passed): Cartesian X/Y titles
 resolve current-layer numeric `%(n,@option)` references with the existing metadata decoder.
 Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable
@@ -706,3 +718,19 @@ The first format check overlapped the formatter; its log is retained, and the
 fresh sequential check passes. All owned workers are terminal. This acceptance
 uses the main `019ce0e6` snapshot; current importer main `322c86a6` and the queued
 formatting batch still need the combined full-workspace gate/local-main merge.
+
+## Graph font HTML colour entry (2026-12-08)
+
+Font Color > Custom RGB... adds HTML hex entry for selected legend/title/label base fonts.
+The private draft synchronizes decimal channels and six-digit HTML input and feeds the existing
+preview, preference-only Add to Custom, Apply/Enter and captured request. Invalid input cannot
+apply a previous valid value; equivalent spellings preserve no-op history. Graphing7.12 records
+the documented chooser contract and Sheaf syntax policies, without a new Native2016 measurement.
+Raw text, inline colour precedence, model fields and the renderer retain their existing paths.
+
+Three App regressions cover rendered legend colour, complete project Undo/Redo, validation,
+RGB synchronization, Cancel/Enter/no-ops and title/label targets with explicit inline colours.
+The first failed at the missing HTML field before implementation. Formatting, strict App/all-target
+Clippy, all 16 graph-font/shared-well UI tests, the greyed inventory and diff checks pass.
+Full workspace validation and local-main integration remain pending. Other pickers, HSL,
+eyedropper, named palettes and earlier measurement leftovers remain open.

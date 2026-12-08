@@ -12,6 +12,8 @@ use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
 use sheaf_core::template::{STACK_AUTO_DEFAULT, Template};
 use sheaf_core::{Color, ColumnId, Project, WindowId};
 
+mod color_scale;
+
 /// Whether the axis colors follow the plots.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -151,6 +153,8 @@ pub struct PanelsSpec {
 pub struct PlotSpec {
     /// A template name; the file's suggested one when absent.
     pub template: Option<String>,
+    /// Ensure a colour scale on each eligible layer, keeping existing scales.
+    pub color_scale: bool,
     pub y: Vec<String>,
     pub y2: Vec<String>,
     pub book: Option<String>,
@@ -368,6 +372,18 @@ impl PlotSpec {
 /// Makes the graph a request asks for, or finds the existing one it names, and styles it.
 /// `suggested` is the template the data suggests, used when the request names none.
 pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> Result<WindowId> {
+    if !a.color_scale {
+        return build_graph_inner(project, a, suggested);
+    }
+    // Eligibility is known only after building the graph. An unsupported request or a later
+    // styling error must not leave a new graph, allocated IDs or partial scale changes behind.
+    let mut candidate = project.clone();
+    let graph = build_graph_inner(&mut candidate, a, suggested)?;
+    *project = candidate;
+    Ok(graph)
+}
+
+fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -> Result<WindowId> {
     a.validate()?;
     let graph = if let Some(name) = &a.graph {
         pick_graph(project, Some(name))?
@@ -571,6 +587,9 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
             project.plot_columns_double_y(template, &left, &right)?
         }
     };
+    if a.color_scale {
+        color_scale::ensure(project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?)?;
+    }
     apply_style(project, graph, &a.style, a.panels.is_some())?;
     sheaf_plot::place_zoom_regions(project, graph);
     Ok(graph)

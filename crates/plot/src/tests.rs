@@ -4436,39 +4436,73 @@ fn stacked_hist_project() -> (Project, Vec<sheaf_core::ColumnId>) {
 }
 
 #[test]
-fn stacked_histograms_make_one_panel_per_column_from_the_top_with_shared_bins_and_x() {
+fn stacked_histograms_make_native_bottom_first_panels_with_independent_bins_and_x() {
     let (mut p, ys) = stacked_hist_project();
     let g = p.plot_columns(Template::StackedHistograms, &ys).unwrap();
+    let singles: Vec<_> = ys.iter().map(|y| p.plot_columns(Template::Histogram, &[*y]).unwrap()).collect();
     let graph = p.graph(g).unwrap();
     assert_eq!(graph.layers.len(), 3);
-    // Top to bottom in selection order.
-    let tops: Vec<f64> = graph
-        .layers
-        .iter()
-        .map(|l| graph.page_frame(graph.layers.iter().position(|m| std::ptr::eq(m, l)).unwrap()).top)
-        .collect();
-    assert!(tops[0] < tops[1] && tops[1] < tops[2], "{tops:?}");
+    let tops: Vec<f64> = (0..3).map(|k| graph.page_frame(k).top).collect();
+    assert!(tops[0] > tops[1] && tops[1] > tops[2], "{tops:?}");
+    let geoms = fixed_geometry(&p, g);
     for (k, l) in graph.layers.iter().enumerate() {
         assert_eq!(l.plots.len(), 1);
         assert_eq!(l.plots[0].y, ys[k]);
         assert_eq!(l.plots[0].kind, sheaf_core::graph::PlotKind::Histogram);
-        assert_eq!(l.plots[0].hist, graph.layers[0].plots[0].hist, "the same bins in every panel");
+        assert!(l.plots[0].hist.bin_size.is_some());
+        assert!(l.link.is_none());
+        assert!(l.x_axis.show_tick_labels);
+        assert_eq!(l.x_axis.show_title, k == 0);
+        let actual = data::collect(&p, l).plots;
+        let standalone = data::collect(&p, &p.graph(singles[k]).unwrap().layers[0]).plots;
+        assert_eq!(actual[0].x, standalone[0].x, "same bin centres as that column alone");
+        assert_eq!(actual[0].y, standalone[0].y, "same counts as that column alone");
+        assert_eq!(actual[0].y.iter().sum::<f64>(), [30.0, 24.0, 18.0][k]);
+        let independent = fixed_geometry(&p, singles[k]);
+        assert_eq!((geoms[k].x.min, geoms[k].x.max), (independent[0].x.min, independent[0].x.max));
+        assert_eq!(crate::axis_title(&p, g, k, true).unwrap(), "Count");
     }
-    let hist = graph.layers[0].plots[0].hist;
-    assert!(hist.begin.is_some() && hist.end.is_some() && hist.bin_size.is_some());
-    // One shared X scale: the panels after the first are linked to it.
-    assert!(graph.layers[1..].iter().all(|l| l.link.as_ref().is_some_and(|k| k.parent == 0)));
-    // The bins cover all three columns (5 to 28), and the counts of a panel add up to its rows.
-    assert!(hist.begin.unwrap() <= 5.0 && hist.end.unwrap() >= 29.0, "{hist:?}");
-    let data: Vec<_> = graph.layers.iter().map(|l| data::collect(&p, l).plots).collect();
-    let centres: Vec<Vec<f64>> = data.iter().map(|d| d[0].x.as_ref().unwrap().to_vec()).collect();
-    assert_eq!(centres[0], centres[1]);
-    assert_eq!(centres[1], centres[2]);
-    for (d, n) in data.iter().zip([30.0, 24.0, 18.0]) {
-        assert_eq!(d[0].y.iter().sum::<f64>(), n);
+    assert_ne!((geoms[0].x.min, geoms[0].x.max), (geoms[1].x.min, geoms[1].x.max));
+    let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
+    for (model, layer) in graph.layers.iter().zip(&scene.layers) {
+        let frames: Vec<_> = layer
+            .overlay
+            .iter()
+            .filter_map(|item| match item {
+                scene::Item::Path { d, fill: None, stroke: Some(stroke) }
+                    if stroke.color == Color::BLACK
+                        && stroke.width == model.x_axis.line_width_pt
+                        && d.matches('M').count() == 1
+                        && d.matches('L').count() == 3
+                        && d.ends_with('Z') =>
+                {
+                    Some(d)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(frames.len(), 1, "one closed four-edge panel frame");
+        let corners: Vec<f64> = frames[0]
+            .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+            .filter_map(|value| value.parse().ok())
+            .collect();
+        let f = layer.clip;
+        let expected = [f.x, f.y, f.x + f.w, f.y, f.x + f.w, f.y + f.h, f.x, f.y + f.h];
+        assert_eq!(corners.len(), expected.len());
+        assert!(corners.iter().zip(expected).all(|(actual, expected)| (actual - expected).abs() < 0.001));
+        let legend = layer.objects.iter().find(|object| object.kind == scene::ObjectKind::Legend).unwrap();
+        assert!(legend.bounds.y < layer.clip.y, "legend above the panel");
+        assert!(legend.bounds.x > layer.clip.x + layer.clip.w / 2.0, "legend on the right");
+        for items in [&layer.plots, &layer.overlay] {
+            assert!(
+                items
+                    .iter()
+                    .any(|item| matches!(item, scene::Item::Path { fill: Some(color), .. } if *color == Color::WHITE))
+            );
+            assert!(items.iter().any(|item| matches!(item, scene::Item::Path { fill: None, stroke: Some(stroke), .. } if stroke.color == Color::RED)), "red hatch in plot and legend");
+            assert!(items.iter().any(|item| matches!(item, scene::Item::Rect { fill: None, stroke: Some(stroke), .. } if stroke.color == Color::RED)), "red outline in plot and legend");
+        }
     }
-    let geoms = fixed_geometry(&p, g);
-    assert!(geoms.iter().all(|m| (m.x.min, m.x.max) == (geoms[0].x.min, geoms[0].x.max)));
     assert!(svg_of(&p, g).contains("<svg"));
 }
 
@@ -4568,6 +4602,70 @@ fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
     let distinct: std::collections::BTreeSet<_> = colors.iter().map(|c| (c.r, c.g, c.b)).collect();
     assert!(distinct.len() > 10, "a gradient of many colours, got {}", distinct.len());
     assert!(texts(&doc(&svg_of(&p, g))).iter().any(|t| t == "Y"));
+}
+
+#[test]
+fn waterfall_native_y_ramp_runs_from_red_low_to_blue_high() {
+    let (mut p, g) = project(Template::Line, vec![0.0, 1.0, 2.0, 3.0], vec![vec![0.0, 0.0, 10.0, 10.0]]);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
+    layer.waterfall_color = sheaf_core::graph::WaterfallColor::Y;
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 255, 0), Color::rgb(0, 0, 255)]);
+}
+
+#[test]
+fn waterfall_native_z_ramp_assigns_red_low_and_blue_high() {
+    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Z);
+    // Curves paint back to front: ordinal Z=3, 2, 1.
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(0, 0, 255), Color::rgb(0, 255, 0), Color::rgb(255, 0, 0)]);
+}
+
+fn color_bar_strip_colors(items: &[scene::Item]) -> Vec<Color> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            scene::Item::Rect { fill: Some(color), stroke: None, .. } => Some(*color),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn waterfall_native_scale_has_blue_at_top_and_red_at_bottom() {
+    use sheaf_core::graph::WaterfallColor;
+    for mode in [WaterfallColor::Y, WaterfallColor::Z] {
+        let (p, g) = mapped_waterfall(mode);
+        let layer = &p.graph(g).unwrap().layers[0];
+        let data = data::collect(&p, layer);
+        let mut items = Vec::new();
+        stack::draw_scale(&mut items, layer, &data.plots, &fixed_geometry(&p, g)[0], &FixedMetrics);
+        let colors = color_bar_strip_colors(&items);
+        assert!(colors.len() > 10);
+        let top = colors.first().unwrap();
+        let bottom = colors.last().unwrap();
+        assert!(top.b > top.r && bottom.r > bottom.b, "{mode:?}: top={top:?}, bottom={bottom:?}");
+    }
+}
+
+#[test]
+fn generic_color_bar_retains_blue_low_and_red_high_on_waterfall_layers() {
+    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Y);
+    let layer = &p.graph(g).unwrap().layers[0];
+    let mut items = Vec::new();
+    hexbin::draw_color_bar(
+        &mut items,
+        layer,
+        &fixed_geometry(&p, g)[0],
+        &FixedMetrics,
+        "Control",
+        &[(0.0, "low".into()), (1.0, "high".into())],
+        (0.0, 0.0),
+    );
+    let colors = color_bar_strip_colors(&items);
+    assert!(colors.len() > 10);
+    let top = colors.first().unwrap();
+    let bottom = colors.last().unwrap();
+    assert!(top.r > top.b && bottom.b > bottom.r, "top={top:?}, bottom={bottom:?}");
 }
 
 // ----- waterfall Y mapping follows the plain line's geometry (graphing spec 13.17) -----------
@@ -4692,7 +4790,12 @@ fn stacked_histogram_bins_ignore_masked_and_filtered_outliers() {
     };
     let end_of = |p: &mut Project| {
         let g = p.plot_columns(Template::StackedHistograms, &ys).unwrap();
-        p.graph(g).unwrap().layers[0].plots[0].hist.end.unwrap()
+        p.graph(g)
+            .unwrap()
+            .layers
+            .iter()
+            .map(|layer| layer.plots[0].hist.end.unwrap())
+            .fold(f64::NEG_INFINITY, f64::max)
     };
     let normal = end_of(&mut p);
     set_last(&mut p, ys[0], 1000.0);

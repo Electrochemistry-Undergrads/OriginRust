@@ -550,12 +550,14 @@ fn escape_at(chars: &[char], pos: usize, st: &Style, options: &ParseOptions<'_>)
             if name.is_empty() || name.contains(['\\', ')']) {
                 return None;
             }
-            inner.greek = name.trim().eq_ignore_ascii_case("symbol");
-            if name.trim() == name {
-                let name = (options.expand_family)(&name).unwrap_or(name);
-                inner.greek = name.eq_ignore_ascii_case("symbol");
-                inner.family = Some(name);
-            }
+            let family = if name.trim() == name {
+                (options.expand_family)(&name).unwrap_or(name)
+            } else {
+                // Origin 2016 falls back to Arial for padded/blank names (graphing 7.6).
+                "Arial".to_owned()
+            };
+            inner.greek = family.eq_ignore_ascii_case("symbol");
+            inner.family = Some(family);
             Some((Escape::Styled(inner), open + 1))
         }
         // Plot references are one-based. Missing slots keep the enclosing style.

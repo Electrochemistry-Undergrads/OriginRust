@@ -1095,10 +1095,10 @@ SVG/EMF retain their requested family and PNG/PDF use the existing SVG font reso
 
 This slice supports full, nonempty names with no edge whitespace, up to the existing
 64-character bound. An empty name keeps the complete `\f:(...)` text literal, matching the
-accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names retain Sheaf's
-previous neutral-family behaviour and enclosed text. A whitespace Times name and missing or
-abbreviated names selected Arial in the native controls; those whitespace, short-name and
-alias/default-name behaviours are not claimed as matching Origin. Missing fonts retain the
+accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names use the measured
+Arial fallback described below. Missing or abbreviated names selected Arial in the initial
+native controls; short-name and alias/default-name parity remains limited as described below.
+Missing fonts retain the
 existing platform-dependent fallback. Nesting limits and other malformed/literal text rules
 remain unchanged.
 
@@ -1142,6 +1142,27 @@ vector output through the existing text layout. A prefix that resolves to Symbol
 same Greek mapping as the full name. Saved markup keeps the original spelling. This follows
 the documented abbreviation rule with Sheaf's matching policy. Origin 2016 abbreviation
 parity and the configurable 2022b defaults remain unverified.
+
+**Whitespace font-name correction (2026-12-07).** Fourteen fresh Origin 2016 controls set the
+parent to Courier New or Times New Roman, then export `Pfx\f:NAME(WMW)Sfx` (or `m` for Symbol).
+Selected-font EMF records confirm the parent for both surrounding spans and Arial for the
+body when Times New Roman has a leading space, trailing space or both, or the name contains
+only three spaces. Plain Times New Roman selects that face. Plain Symbol selects Symbol with
+U+F06D; a leading-space Symbol selects Arial with Latin `m`. All label faces have height -100
+at 24 pt in these exports. Fourteen EMFs, three inspected PNG controls, the all-successful
+command log and selected-font/hash receipts are local in this worktree's ignored
+`target/t58-font-aliases/native-whitespace/`. The fresh owned Origin process and its guarded
+helper exited; pre-existing processes were excluded from all commands and cleanup.
+
+Sheaf now requests Arial for a nonempty font name with edge whitespace, instead of keeping
+the enclosing family or treating padded Symbol as Greek. It restores the parent after that
+span and retains nested styles, color, scripts, anchors and rotation through the existing
+text path. This fixed Arial fallback matches the measured configuration; configurable modern
+default-font categories remain open. If Arial is unavailable, the existing platform font
+fallback still applies. Empty names retain their existing literal-text rule, and valid names,
+installed-family abbreviations, saved raw markup and global font settings are unchanged.
+Regressions cover both measured parents, whitespace-only names, Latin versus Greek mapping,
+family-sensitive widths and equivalent SVG/EPS/EMF/raster output with styles and rotation.
 
 Eight font regressions cover native family/style restoration, same-family coalescing,
 family-sensitive widths and decoration geometry, rotation, Greek/literal/Unicode behaviour,

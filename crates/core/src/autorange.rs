@@ -120,6 +120,17 @@ pub fn linear_range_edges(lo: f64, hi: f64, margin_pct: f64, free_low: bool, fre
     (from, to, step)
 }
 
+/// The automatic range of an axis whose tick labels come from a text column, for rows `lo..hi`: `(from, to, 1)`.
+/// Every row keeps its label, so the step is 1; the limits take the margin and are rounded out to half steps
+/// (measured in Origin 2016 on 2026-12-08: 3 rows give 0.5..3.5, 10 rows 0..11, 20 rows -1..22, 40 rows
+/// -2.5..43.5, always step 1).
+pub fn label_range(lo: f64, hi: f64, margin_pct: f64) -> (f64, f64, f64) {
+    let m = margin_pct.max(0.0) / 100.0 * (hi - lo);
+    let from = tidy(floor_tol((lo - m) / 0.5) * 0.5);
+    let to = tidy(ceil_tol((hi + m) / 0.5) * 0.5);
+    (from, to, 1.0)
+}
+
 /// The automatic range of a column plot's value axis for data `lo..hi` with bars standing on `base`: `(from, to,
 /// step)`. With every value below the base Origin 2016 takes the line rule ([`linear_range`], a margin on both sides)
 /// and raises the top to the base (measured 2026-12-08: -10..-1 gives -11..0 step 2, -4..-1 gives -4.5..0, -100..-3

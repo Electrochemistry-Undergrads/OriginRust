@@ -3,7 +3,7 @@
 //! Rescale Margins above 16 %, all-negative data, column plots with other margins and negative columns, and log
 //! axes with margins other than 8 %.
 
-use sheaf_core::autorange::{column_range, linear_range, log_range};
+use sheaf_core::autorange::{column_range, label_range, linear_range, log_range};
 
 fn near(a: f64, b: f64, scale: f64) -> bool {
     (a - b).abs() <= 1e-9 * scale.abs().max(1e-300)
@@ -135,4 +135,26 @@ fn log_axes_with_other_margins() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn text_label_axes_keep_every_row() {
+    // Origin 2016: a line graph over a text X column of n rows (positions 1..n): step 1, limits with the 8 % margin
+    // rounded out to half steps.
+    let cases = [
+        (3.0, 0.5, 3.5),
+        (4.0, 0.5, 4.5),
+        (5.0, 0.5, 5.5),
+        (7.0, 0.5, 7.5),
+        (10.0, 0.0, 11.0),
+        (12.0, 0.0, 13.0),
+        (15.0, -0.5, 16.5),
+        (20.0, -1.0, 22.0),
+        (25.0, -1.0, 27.0),
+        (30.0, -1.5, 32.5),
+        (40.0, -2.5, 43.5),
+    ];
+    for (n, from, to) in cases {
+        assert_eq!(label_range(1.0, n, 8.0), (from, to, 1.0), "{n} rows");
+    }
 }

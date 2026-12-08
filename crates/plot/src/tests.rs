@@ -1676,6 +1676,19 @@ fn a_text_x_column_gives_a_category_axis_with_one_label_per_row() {
 }
 
 #[test]
+fn a_long_text_x_column_takes_the_rescale_margin_as_origin() {
+    // Origin 2016 (graphing spec section 4, measured 2026-12-08): 10 text rows give 0..11 with step 1, 20 rows -1..22.
+    let ten = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    let (p, g) = names_project(Template::Line, &ten, vec![(1..=10).map(f64::from).collect()]);
+    let geom = &fixed_geometry(&p, g)[0];
+    assert_eq!((geom.x.min, geom.x.max, geom.x.step), (0.0, 11.0, 1.0));
+    let twenty: Vec<&str> = ten.iter().chain(ten.iter()).copied().collect();
+    let (p, g) = names_project(Template::Line, &twenty, vec![(1..=20).map(f64::from).collect()]);
+    let geom = &fixed_geometry(&p, g)[0];
+    assert_eq!((geom.x.min, geom.x.max, geom.x.step), (-1.0, 22.0, 1.0));
+}
+
+#[test]
 fn fixed_limits_and_steps_on_a_category_axis_label_only_whole_rows() {
     let (mut p, g) = names_project(Template::Line, &FIVE, vec![five_values()]);
     {

@@ -476,7 +476,7 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it follows the Rescale Margin only in the window of 2 once the padded span exceeds 40 (see "Measured 2026-12-08" below; 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
 - A script that sets `layer.y.from`/`to` leaves the increment where it was (it stayed 5 for all 23 ranges tried); Sheaf recomputes the step for fixed limits with its older rule (`nice_step(span / 5)`), which was kept.
 - Column plots (`plot:=203`): the base end gets no margin and the span runs from the base: data 1..4 give 0..4.5 with step 1, 1..4.5 give 0..5 with step 2, 1..10 give 0..12.5 with step 5, 1..100 give 0..125 with step 50. This is the rule above with the margin on one side and `E = 1.08 * span`. Data that cross zero follow the two-sided rule (-5..3 gives -6..4, step 2). All-negative columns mirror the positive ones only roughly (-1..-4 gives -4.5..0, step 1, but -1..-4.5 gives step 1 where the mirror would be 2, and -1..-40 gives -50..10): only the positive case is implemented, the negative one uses the mirror.
-- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label.
+- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label; a text X column's category axis takes the margin (measured, below).
 
 **Log axis** (`layer.y.type = 2; layer -a`; 137 cases). The margin is 8 % of the span in log10 units, taken on each side: `lo' = lo * 10^(-0.08 s)`, `hi' = hi * 10^(0.08 s)` with `s = log10(hi / lo)`. The limits are not whole decades (data 2.06..8 give 1.7778..9, 1.5..150 give 1..300). By `s`:
 - `s > 5` (5.079 and above; exactly 5.0 is in the next class): whole decades outside `lo'..hi'` (1..1e6 gives 0.1..1e7).
@@ -501,7 +501,12 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - Log axes at margins 4, 16 and 25 % follow the log rule above with the margin in log10 units (1..1000 gives
   0.7..2000, 0.3..4000, 0.1..6000; 2.06..8 gives 1.8889..8.5556, 1.5556..10, 1.4444..11.333).
 
-**Still not measured:** the X axis of line graphs with text labels.
+- An axis whose tick labels come from a text column (a line graph over a text X column of n rows at positions 1..n)
+  has step 1, so every row keeps its label, and limits with the margin rounded out to half steps: 3 rows give
+  0.5..3.5, 10 rows 0..11, 15 rows -0.5..16.5, 20 rows -1..22, 40 rows -2.5..43.5 (`autorange::label_range`, used by
+  the category axis: before, Sheaf gave every text X axis exactly half a step of room, 0.5..10.5 for 10 rows). A
+  label column chosen for a numeric X axis, and a category axis too long for a tick per row (over 200), keep the
+  previous rule (not measured).
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 

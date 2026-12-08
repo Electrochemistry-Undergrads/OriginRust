@@ -311,3 +311,27 @@ Task-workflow checks pass. Conditional and manual formats interact as documented
 
 Do not add merged cells, borders or rich text inside a cell here. Do not alter numeric display
 formats, allocate per-cell styles for a whole column, or allocate while drawing every cell.
+
+## Manual colours during ascending sorts (2026-12-08)
+
+Origin 2016 now supplies bounded native evidence for part of the earlier sort gap
+(GUI 3, **Manual colours during ascending sorts**). Three synthetic two-column controls
+used A = 30, 10, 20 and B = 300, 100, 200, with explicit per-cell colours from
+`wcellcolor` and `wsort` ascending by A over rows 1..3.
+
+- Sorting A:B moves both columns' manual fills with their values: red/blue/white becomes
+  blue/white/red as the rows become 10/100, 20/200, 30/300.
+- The separate text-colour control moves red/blue/green to blue/green/red with those rows.
+- Sorting only A moves its values and fills; B retains both its 300/100/200 values and
+  original red/blue/white fills.
+
+All 36 numeric readbacks and six before/after PNGs passed controls, and all six original
+images were inspected. The fresh instance/helper exited, the native mutex was released,
+and the existing instance's PID/start-time identity was preserved. Local provenance:
+`target/t59-native-sort-v2/run-1796746636543630500/` in the measuring worktree.
+
+This confirms the existing selected-column manual text/fill reordering behavior covered by
+`cellformat::sorting_moves_formats_with_their_rows`; no Rust/model/UI/IO change was needed.
+The earlier dated histories remain intact. Descending, tied, missing or masked rows,
+other formatting properties, conditional precedence and native storage remain separate
+measurements; these three controls do not close the full worksheet-formatting brief.

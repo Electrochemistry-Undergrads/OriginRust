@@ -662,7 +662,8 @@ Origin 2016 has Format Cells on the cell, column-header and row-number context m
 Format > Cell... and a separate Format > Worksheet... (F4). Ctrl+U underlines a selected column;
 the cell-format X-Function is `wcellformat`. The dialog/menu measurements below were taken on
 Windows, 2026-11-16, using only synthetic worksheet values. Effects of the worksheet-wide
-settings, manual versus conditional precedence, sort behaviour and `.opj` storage remain open.
+settings, manual versus conditional precedence, broader sort behaviour and `.opj` storage remain open;
+the bounded manual-colour ascending-sort cases below were measured on 2026-12-08.
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -754,6 +755,29 @@ menu levels close after a choice; the separate Custom... RGB chooser remains ava
 Fill/Line palettes and the T58 text editor keep their own controls; graph Font Color now shares
 these 24 presets (graphing 7.4). Other native colour lists and palette
 storage remain open.
+
+**Manual colours during ascending sorts (Origin 2016, measured 2026-12-08).**
+Three fresh synthetic worksheets used A = 30, 10, 20 and B = 300, 100, 200.
+[`wcellcolor`](https://docs.originlab.com/x-function/ref/wcellcolor/) assigned row-wise
+red, blue and white fills to both columns, then
+[`wsort`](https://docs.originlab.com/x-function/ref/wsort/) sorted rows 1..3 by A ascending
+with `c1:=1 c2:=2 r1:=1 r2:=3 descending:=0`. Both columns became 10/100, 20/200, 30/300;
+their fills followed the values, becoming blue, white, red. A separate text-colour control
+started with `color(red)`, `color(blue)`, `color(green)` on the three rows of both columns;
+those colours also followed the sorted values, becoming blue, green, red.
+
+In the third worksheet, fills initially covered both columns, but `c1:=1 c2:=1`
+sorted only A. A became 10, 20, 30 with blue, white, red fills. B stayed 300, 100, 200
+with its original red, blue, white fills. These controls confirm the selected-column
+manual text/fill portion of Sheaf's existing format-reordering policy
+(`cellformat::sorting_moves_formats_with_their_rows`); no runtime change was needed.
+
+All 36 before/after numeric readbacks and six original PNGs were checked; the PNGs were
+inspected directly. The verified fresh Origin and its helper exited, the shared native
+mutex was released, and the pre-existing instance's identity stayed unchanged. Raw logs,
+source/identity/cleanup receipts and images remain local in the measuring worktree's
+`target/t59-native-sort-v2/run-1796746636543630500/`. Descending, tied, missing or masked
+rows, other style properties and native storage still need their own measurements.
 
 Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing styles use the
 existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit

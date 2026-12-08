@@ -51,13 +51,29 @@ fn sheet(d: Dataset, name: String) -> Worksheet {
     let units =
         d.attrs.iter().find(|(k, _)| k.eq_ignore_ascii_case("units")).map(|(_, v)| v.clone()).unwrap_or_default();
     let comment = format!("Member of \"{}\"", d.path);
+    let mut sheet = Worksheet::new(name);
+    // A compound dataset: one column per member, named after it (as Origin; nested members "parent->member").
+    if let Values::Records(members) = &d.values {
+        for (j, (member, values)) in members.iter().enumerate() {
+            let data = match values {
+                Values::Numbers(v) => ColumnData::numeric(v.clone()),
+                Values::Texts(v) => ColumnData::text(v.clone()),
+                Values::Records(_) => continue,
+            };
+            let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), Designation::Y, data);
+            c.long_name = member.clone();
+            c.comments = comment.clone();
+            sheet.columns.push(c);
+        }
+        return sheet;
+    }
     // Columns: one for a scalar or 1-D dataset, else one per index of the last dimension.
     let width = if d.dims.len() >= 2 { d.dims[d.dims.len() - 1].max(1) } else { 1 };
-    let mut sheet = Worksheet::new(name);
     for j in 0..width {
         let data = match &d.values {
             Values::Numbers(v) => ColumnData::numeric(v.iter().skip(j).step_by(width).copied().collect()),
             Values::Texts(v) => ColumnData::text(v.iter().skip(j).step_by(width).cloned().collect()),
+            Values::Records(_) => ColumnData::numeric(Vec::new()),
         };
         let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), Designation::Y, data);
         c.long_name = if width == 1 { leaf.clone() } else { format!("{leaf} {}", j + 1) };
@@ -103,5 +119,7 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
     Ok(Hdf5Import { workbook, datasets: paths, warnings })
 }
 
+#[cfg(test)]
+pub(crate) mod test_writer;
 #[cfg(test)]
 mod tests;

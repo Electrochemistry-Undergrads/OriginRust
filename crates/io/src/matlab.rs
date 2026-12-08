@@ -12,7 +12,10 @@
 //! column named `<variable> <j>` (a scalar one column, a 1 x 3 row three columns of one row); character arrays give
 //! their character codes, complex arrays their real part; the first column of the sheet is X, the others Y. Cell
 //! arrays, structures, objects, sparse arrays and arrays of more than two dimensions are left out with a warning;
-//! MATLAB 7.3 files (HDF5 inside) and level 4 files are refused.
+//! level 4 files are refused. MATLAB 7.3 files (HDF5 after the 128-byte header and a user block) are read through
+//! [`crate::hdf5::format`] (T667): each dataset of the root group whose `MATLAB_class` is numeric, `logical` or
+//! `char` is a variable, its HDF5 dimensions reversed (a MATLAB r x c array is stored as c rows of r values), in name
+//! order, laid out as above.
 
 use crate::error::IoError;
 use sheaf_core::ColumnId;
@@ -158,7 +161,7 @@ pub fn read_matlab(bytes: &[u8], source: &str) -> Result<MatlabImport, IoError> 
         Path::new(source).file_name().map_or_else(|| source.to_string(), |s| s.to_string_lossy().into_owned());
     let fail = |detail: String| IoError::NoData { source_name: file_name.clone(), detail };
     if bytes.len() >= 520 && bytes.starts_with(b"MATLAB 7.3") && bytes[512..].starts_with(b"\x89HDF") {
-        return Err(fail("this is a MATLAB 7.3 file (HDF5 inside); levels 5 to 7.x are read".into()));
+        return read_matlab73(bytes, source, &fail);
     }
     if !looks_like_mat(bytes) {
         return Err(fail("this is not a level 5 MAT-file (no MATLAB header); level 4 files are not read".into()));
@@ -203,8 +206,20 @@ pub fn read_matlab(bytes: &[u8], source: &str) -> Result<MatlabImport, IoError> 
         }
         at = next;
     }
+    let sheet = sheet(&variables);
+    if sheet.columns.is_empty() {
+        return Err(fail("the file has no numeric or character arrays to import".into()));
+    }
+    let mut workbook = Workbook::new(WindowId(0), "Book1");
+    workbook.sheets = vec![sheet];
+    workbook.source = Some(ImportSource::new(source, "matlab"));
+    Ok(MatlabImport { workbook, variables: variables.into_iter().map(|v| v.0).collect(), header, warnings })
+}
+
+/// Lays out variables (name, columns) as Origin did for level 5 files: a column per matrix column, the first X.
+fn sheet(variables: &[(String, Vec<Vec<f64>>)]) -> Worksheet {
     let mut sheet = Worksheet::new("Sheet1");
-    for (name, columns) in &variables {
+    for (name, columns) in variables {
         for (j, values) in columns.iter().enumerate() {
             let at = sheet.columns.len();
             let designation = if at == 0 { Designation::X } else { Designation::Y };
@@ -218,8 +233,78 @@ pub fn read_matlab(bytes: &[u8], source: &str) -> Result<MatlabImport, IoError> 
             sheet.columns.push(col);
         }
     }
+    sheet
+}
+
+/// A MATLAB 7.3 file: the root group's datasets with a numeric, logical or char `MATLAB_class`.
+fn read_matlab73(bytes: &[u8], source: &str, fail: &dyn Fn(String) -> IoError) -> Result<MatlabImport, IoError> {
+    use crate::hdf5::format::{File, Values};
+    let header = String::from_utf8_lossy(&bytes[..116]).trim_end_matches(['\0', ' ']).to_string();
+    let (file, root) = File::open(bytes).map_err(|e| fail(format!("this MATLAB 7.3 file could not be read: {e}")))?;
+    let mut warnings = Vec::new();
+    let mut variables: Vec<(String, Vec<Vec<f64>>)> = Vec::new();
+    let mut links = file.group_links(root).map_err(fail)?;
+    links.sort_by(|a, b| a.name.cmp(&b.name));
+    for link in links.into_iter().filter(|l| !l.name.starts_with('#')) {
+        let name = link.name;
+        let d = match file.dataset_at(link.addr, &name) {
+            Ok(Some(d)) => d,
+            Ok(None) => {
+                warnings.push(format!("not imported: {name} is a structure or object"));
+                continue;
+            }
+            Err(e) => {
+                warnings.push(format!("not imported: {name}: {e}"));
+                continue;
+            }
+        };
+        let class = d.attrs.iter().find(|(k, _)| k == "MATLAB_class").map_or("", |(_, v)| v.as_str());
+        let numeric = matches!(
+            class,
+            "double"
+                | "single"
+                | "int8"
+                | "uint8"
+                | "int16"
+                | "uint16"
+                | "int32"
+                | "uint32"
+                | "int64"
+                | "uint64"
+                | "logical"
+                | "char"
+        );
+        if !numeric {
+            warnings.push(format!("not imported: {name} is a {} array", if class.is_empty() { "?" } else { class }));
+            continue;
+        }
+        if d.attrs.iter().any(|(k, _)| k == "MATLAB_empty") {
+            continue;
+        }
+        let Values::Numbers(v) = d.values else {
+            warnings.push(format!("not imported: {name} has values that are not numbers"));
+            continue;
+        };
+        // HDF5 [c, r] row-major is MATLAB's r x c column-major: column j is the j-th run of r values.
+        let (rows, cols) = match d.dims.as_slice() {
+            [] => (1, 1),
+            [r] => (*r, 1),
+            [c, r] => (*r, *c),
+            dims => {
+                let shown: Vec<String> = dims.iter().rev().map(usize::to_string).collect();
+                warnings.push(format!("not imported: {name} has {} dimensions ({})", dims.len(), shown.join(" x ")));
+                continue;
+            }
+        };
+        let columns: Vec<Vec<f64>> = (0..cols).map(|j| v[j * rows..((j + 1) * rows).min(v.len())].to_vec()).collect();
+        if columns.iter().any(|c| !c.is_empty()) {
+            variables.push((name, columns));
+        }
+    }
+    let sheet = sheet(&variables);
     if sheet.columns.is_empty() {
-        return Err(fail("the file has no numeric or character arrays to import".into()));
+        let why = warnings.first().cloned().unwrap_or_else(|| "the file has no numeric or character arrays".into());
+        return Err(fail(why));
     }
     let mut workbook = Workbook::new(WindowId(0), "Book1");
     workbook.sheets = vec![sheet];
@@ -376,10 +461,54 @@ mod tests {
         let mut v73 = b"MATLAB 7.3 MAT-file".to_vec();
         v73.resize(512, b' ');
         v73.extend(b"\x89HDF\r\n\x1a\n");
-        assert!(read_matlab(&v73, "new.mat").unwrap_err().to_string().contains("7.3"));
+        assert!(read_matlab(&v73, "new.mat").unwrap_err().to_string().contains("MATLAB 7.3"));
         assert!(read_matlab(&[0u8; 200], "v4.mat").unwrap_err().to_string().contains("level 4"));
         let mut b = header(false);
         b.extend(mat(1, 0, &[1, 1], "c", 9, &[]));
         assert!(read_matlab(&b, "cells.mat").unwrap_err().to_string().contains("no numeric"));
+    }
+}
+
+#[cfg(test)]
+mod tests73 {
+    use super::*;
+    use crate::hdf5::test_writer::{T, W};
+
+    /// A MATLAB 7.3 file: the 512-byte header and user block, then HDF5 with the given root datasets.
+    fn mat73(build: impl FnOnce(&mut W) -> Vec<(&'static str, u64)>) -> Vec<u8> {
+        let mut w = W::new();
+        let children = build(&mut w);
+        let root = w.group(children);
+        let mut f =
+            b"MATLAB 7.3 MAT-file, Platform: GLNXA64, Created on: Tue Dec  8 06:00:00 2026 HDF5 schema 1.00 .".to_vec();
+        f.resize(512, b' ');
+        f.extend(w.finish_v0(root));
+        f
+    }
+
+    #[test]
+    fn a_73_file_lays_out_as_level_5() {
+        // y = [1 2 3; 4 5 6] (2 x 3 double) is stored as HDF5 [3, 2]: 1 4 2 5 3 6; t = 1:3 (1 x 3) as [3, 1];
+        // s = 'hi' as uint16 codes; a cell array is left out.
+        let f = mat73(|w| {
+            let cls = |c: &str| W::attr_text("MATLAB_class", c);
+            let y = w.contiguous(T::F8, &[3, 2], &[1.0, 4.0, 2.0, 5.0, 3.0, 6.0], vec![cls("double")]);
+            let t = w.contiguous(T::F8, &[3, 1], &[1.0, 2.0, 3.0], vec![cls("double")]);
+            let s = w.contiguous(T::I2, &[2, 1], &[104.0, 105.0], vec![cls("char")]);
+            let c = w.contiguous(T::F8, &[1, 1], &[0.0], vec![cls("cell")]);
+            vec![("y", y), ("t", t), ("s", s), ("c", c)]
+        });
+        let r = read_matlab(&f, "new.mat").unwrap();
+        assert!(r.header.starts_with("MATLAB 7.3 MAT-file"));
+        assert_eq!(r.variables, ["s", "t", "y"]);
+        let cols = &r.workbook.sheets[0].columns;
+        let names: Vec<&str> = cols.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names, ["s 1", "s 2", "t 1", "t 2", "t 3", "y 1", "y 2", "y 3"]);
+        assert_eq!(cols[0].designation, Designation::X);
+        assert_eq!(cols[0].numeric().unwrap(), [104.0]);
+        assert_eq!(cols[4].numeric().unwrap(), [3.0]);
+        assert_eq!(cols[5].numeric().unwrap(), [1.0, 4.0]);
+        assert_eq!(cols[7].numeric().unwrap(), [3.0, 6.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("c is a cell array")), "{:?}", r.warnings);
     }
 }

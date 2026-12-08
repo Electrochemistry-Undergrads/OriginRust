@@ -7317,9 +7317,20 @@ Sheaf (this slice):
   Origin's title substitution strings, independent Show switch, position, rotation and font controls
   remain outside this editor.
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
+- CLI (2026-12-08, Sheaf choice; not an Origin measurement): `sheaf plot ... --color-scale`
+  ensures a colour scale on each layer with a visible colour-mapped symbol plot, including graphs
+  selected with `--graph`. Existing colour scales, their titles/positions and bubble scales are
+  preserved; repeating the command does not add duplicates. Unmapped layers and hidden plots are
+  skipped. A graph without an eligible layer gives an error before output or project saving;
+  the shared plot operation also leaves its input project unchanged on failure. For example,
+  `sheaf plot xyz.sheaf -t color-mapped --color-scale -o mapped.svg --save mapped.sheaf`
+  uses a workbook with X, Y and designated Z columns, and renders/saves the existing layer object.
+  `--no-legend` hides the ordinary legend independently.
+  Omitting the flag keeps existing template defaults. The MCP plot tool's `options.color_scale`
+  uses the same request. This adds no CLI bubble-scale control or colour-map settings.
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
-  own), a CLI flag, the real default colour map.
+  own), the real default colour map.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 

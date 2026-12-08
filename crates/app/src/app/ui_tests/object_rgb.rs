@@ -93,6 +93,7 @@ fn html_enter_targets_supported_fills_and_lines_and_reapplying_keeps_history_unc
     ] {
         select(&mut h, object);
         let before = project(&h).clone();
+        let before_revision = h.state().doc.revision();
         open(&mut h, fill);
         channel(&mut h, fill, "HTML", raw);
         assert_eq!(project(&h), &before);
@@ -114,6 +115,9 @@ fn html_enter_targets_supported_fills_and_lines_and_reapplying_keeps_history_unc
             _ => unreachable!(),
         }
         assert_eq!(project(&h), &expected);
+        if before == expected {
+            assert_eq!(h.state().doc.revision(), before_revision, "an already assigned HTML colour adds no history");
+        }
         let colors = rendered_colors(&h, object, fill);
         assert!(!colors.is_empty() && colors.iter().all(|c| *c == color), "{object:?}: {colors:?}");
         let revision = h.state().doc.revision();
@@ -121,8 +125,10 @@ fn html_enter_targets_supported_fills_and_lines_and_reapplying_keeps_history_unc
         assert_eq!(html_value(&h, fill), Some(format!("#{:02X}{:02X}{:02X}", color.r, color.g, color.b)));
         click(&mut h, &format!("Apply {}", prefix(fill)));
         assert_eq!(h.state().doc.revision(), revision);
-        menu(&mut h, "Edit", "Undo");
-        assert_eq!(project(&h), &before);
+        if before != expected {
+            menu(&mut h, "Edit", "Undo");
+            assert_eq!(project(&h), &before);
+        }
     }
 }
 

@@ -5,7 +5,7 @@
 //! sits exactly on the very last edge is not counted (as in Origin). When the bin range and
 //! size are left on automatic, the first bin starts below the smallest value and the last bin ends above
 //! the largest, with a margin of one tenth of a bin; the bin size is a round number. Origin's rule for
-//! the automatic size was reverse-engineered from 600 measured cases (see [`auto_bin_size`] and
+//! the automatic size was worked out from 600 measured cases (see [`auto_bin_size`] and
 //! `docs/spec/statistics.md`).
 
 /// How the bin size is chosen when the caller does not give the range as well.

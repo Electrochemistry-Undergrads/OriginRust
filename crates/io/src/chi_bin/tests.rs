@@ -513,7 +513,7 @@ fn the_current_can_be_inverted_like_in_the_text_importer() {
 
 /// The folders searched for local files: `$SHEAF_CHI_BIN_DIR`, the folders from this crate up to
 /// the main checkout (a work tree sits below it), and the scratch folders of the
-/// reverse-engineering workspace.
+/// local `re-workspace` folder.
 fn local_dirs() -> Vec<PathBuf> {
     let mut places: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::var_os("SHEAF_CHI_BIN_DIR") {

@@ -1,13 +1,10 @@
 # Build output
 target/
 
-# Separate clone with its own git history (reverse-engineering tool)
-rea/
-
 # Copy of the owner's Origin settings: never commit
 OriginLab/
 
-# Local-only reverse-engineering material (Ghidra projects, evidence, scratch)
+# Local-only scratch workspace (peer notes, Origin reference outputs)
 re-workspace/
 
 # OriginLab file formats: never commit OriginLab assets or the owner's projects
@@ -42,7 +39,10 @@ credentials.json
 service-account*.json
 *.log
 .claude/settings.local.json
-register-rea-desktop.mjs
+
+# Python bytecode
+__pycache__/
+*.pyc
 
 # Editor and OS noise
 .vscode/

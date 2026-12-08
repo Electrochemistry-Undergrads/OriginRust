@@ -1034,7 +1034,7 @@ backslashes escape these markers. Inserted metadata is appended once and never
 rescanned. Surrounding graph styles, title colour selection, fixed RGB and axis
 colours retain their rules. Row/Count text fallbacks retain their built text.
 
-Unknown fields, unsupported parameter rows, nested patterns and general `%()` /
+Unknown fields, unsupported ordinal/system parameter rows, nested patterns and general `%()` /
 `$()` expressions remain authored as whole tokens. Automatic-token scanning balances
 the outer compound and leaves unsupported or unclosed compounds intact, including
 nested substitutions. This is Sheaf's bounded, conservative policy. The shared
@@ -1072,16 +1072,17 @@ label-row map supplies the value. Numeric/X/Y, automatic and layer-qualified
 title sources keep their existing selection and Follow Plot colour rules;
 legend samples and fonts are unchanged. Values are inserted once and are never
 rescanned for substitutions. The shared scalar decoder adds this lookup ahead
-of its existing branches; the legend decoder and bounded format-pattern grammar
-are unchanged. Rendering does not modify the project or its parameter rows.
+of its existing branches; at this scalar checkpoint, the legend decoder and
+bounded format-pattern grammar are unchanged. Rendering does not modify the
+project or its parameter rows.
 
 The `@LD` prefix ignores ASCII case; names use exact existing metadata keys.
 Missing named rows yield empty text. This bounded implementation accepts
 nonempty names up to 256 characters, including Unicode and spaces, excluding
 control characters, quotes, backslashes, parentheses and commas. These name
 and missing-value policies are Sheaf choices. Unsupported syntax keeps its
-existing fallback. Ordinal user rows, system-parameter rows and named fields
-inside `@(...)` format patterns remain separate work. The existing `@LP` blank
+existing fallback. Ordinal user rows and system-parameter rows remain separate
+work; named fields inside `@(...)` patterns are described below. The existing `@LP` blank
 fallback is retained. The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
 documents named user-parameter options for plot substitutions. No new native
 2016 measurement is claimed.
@@ -1092,6 +1093,34 @@ library build and independent public PNG/SVG export also pass; the PNG was
 inspected, SVG captions and source/artifact hashes match. The existing scalar
 branches and legend/title-wrapper bodies were independently checked unchanged.
 Full workspace verification and local-main integration remain pending.
+
+Named title-pattern follow-up (2026-12-08): column-backed axis-title patterns
+also accept named fields, for example `%(?Y,@(Run @LD"RunNo" / @LL))`.
+The bounded parser consumes the complete quoted key before scanning other
+fields, so a key containing `@LU` stays one metadata name. Fields reuse the
+scalar decoder and its exact-key, missing-row and 256-character name policies.
+Numeric/designated, automatic and layer-qualified title sources keep their
+existing selection and Follow Plot colours. Protected bodies remain literal;
+styles and fixed RGB retain their normal behavior. Inserted values are never
+rescanned as fields, patterns or plot substitutions.
+
+An invalid named field rejects the whole pattern before any metadata lookup;
+the entire unsupported token remains authored. Ordinal/system fields, nested
+patterns and general expressions remain unsupported. The scalar decoder,
+legend decoder and reference parser bodies are unchanged; the extension only
+changes the title-pattern lexer and shares its existing named-key validator.
+The Title-tab and LabTalk guides linked above document combining column label
+rows and naming user-parameter rows; their combination here is a bounded Sheaf
+implementation. No new native 2016 measurement is claimed. The baseline's
+ordinary scalar-pattern control passes while the named pattern stays literal.
+Full workspace verification and local-main integration remain pending.
+
+Scoped validation passes formatting, strict Plot all-target Clippy, all 915
+Plot library tests (ten new cases), inventory and diff checks. A normal library
+build and public PNG/SVG export pass; the PNG was inspected, SVG captions and
+source/artifact hashes match. Independent source checks preserve the scalar,
+legend, title-wrapper, named-key-validator and reference-parser bodies. All owned
+builders and export helpers are terminal; no full-workspace pass is claimed.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online

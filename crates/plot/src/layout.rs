@@ -2039,7 +2039,7 @@ pub(crate) fn token_option_text(project: &Project, c: &sheaf_core::Column, optio
 
 /// Named user rows share the existing exact-key metadata map. Structural delimiters and
 /// escapes remain unsupported here, rather than changing the surrounding token grammar.
-fn named_user_parameter(option: &str) -> Option<&str> {
+pub(crate) fn named_user_parameter(option: &str) -> Option<&str> {
     let option = option.trim();
     if !option.get(..3)?.eq_ignore_ascii_case("@LD") {
         return None;

@@ -658,3 +658,25 @@ legend/title-wrapper bodies. The first private export harness selected a
 mismatched cached Core library; its diagnostic is retained, and the matching
 library export passes without product changes. All owned builders and export
 helpers are terminal; no full-workspace or local-main pass is claimed.
+
+## Named user-parameter fields in title patterns (2026-12-08)
+
+The bounded axis-title pattern lexer accepts complete `@LD"name"` fields and
+reuses the scalar decoder's key validation and lookup. Named keys containing
+field-like text remain one key; missing rows preserve authored punctuation.
+Numeric/X/Y, automatic and qualified titles keep their existing source and
+colour rules. Protected text and inserted metadata retain their literal and
+no-rescan behavior. Malformed fields reject the whole pattern before lookup.
+Scalar/legend decoders, reference parsers, Core, App and IO are unchanged;
+ordinal/system rows and general expression evaluation remain open.
+Graphing §7.4 records the bounded implementation and public documentation basis,
+without a new native measurement. The baseline ordinary-pattern control passes,
+while the named pattern stays literal instead of `Run scan-17 / Current 1`.
+Full workspace verification and local-main integration remain pending.
+
+Formatting, strict Plot all-target Clippy, all 915 Plot library tests (ten new
+cases), inventory and diff checks pass. A normal library build and public
+PNG/SVG export pass; the PNG was inspected, SVG captions and source/artifact
+hashes match. Independent checks preserve scalar, legend, title-wrapper,
+named-key-validator and reference-parser bodies. All owned builders and export
+helpers are terminal; no full-workspace or local-main pass is claimed.

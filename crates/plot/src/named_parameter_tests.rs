@@ -185,15 +185,11 @@ fn parameter_values_are_never_rescanned_and_rendering_does_not_mutate_metadata()
 }
 
 #[test]
-fn unsupported_parameter_forms_keep_their_previous_fallbacks_and_pattern_boundary() {
+fn unsupported_parameter_forms_keep_their_previous_scalar_fallbacks() {
     let (mut project, graph) = parameter_project();
     for raw in [r#"%(1,@LD"")"#, r#"%(1,@LD"RunNo)"#, r#"%(1,@LD1)"#, r#"%(1,@LD)"#, r#"%(1,@LD"a\b")"#] {
         project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.into());
         assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), "###", "{raw}");
-    }
-    for raw in [r#"%(1,@(@LD"RunNo"))"#, r#"%(?Y,@(@LD"RunNo"))"#] {
-        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.into());
-        assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), raw);
     }
     project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some("%(1,@LP) end".into());
     assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), " end");
@@ -217,5 +213,152 @@ fn bounded_names_and_public_exports_share_the_named_parameter_decoder() {
     assert!(svg.contains("scan-17") && svg.contains("scan-29"));
     let png = render_png(&project, graph, 72.0).unwrap();
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert_eq!(project, before);
+}
+
+#[test]
+fn named_patterns_use_numeric_designations_and_local_and_qualified_automatic_sources() {
+    let (mut project, graph) = parameter_project();
+    let layers = &mut project.graph_mut(graph).unwrap().layers;
+    let mut second = layers[0].clone();
+    second.plots.rotate_left(1);
+    second.x_axis.title = None;
+    second.y_axis.title = None;
+    second.display.hidden = true;
+    layers.push(second);
+    for (raw, expected, color) in [
+        (r#"%(2X,@(X @LD"RunNo"))"#, "X x-01", Color::BLUE),
+        (r#"%(1Y,@(Y @LD"RunNo"))"#, "Y scan-17", Color::RED),
+        (r#"%(?X,@(X @LD"RunNo"))"#, "X x-01", Color::RED),
+        (r#"%(?Y,@(Y @LD"RunNo"))"#, "Y scan-17", Color::RED),
+        (r#"%(2.1,@(Y @LD"RunNo"))"#, "Y scan-29", Color::BLUE),
+        (r#"%(2.?X,@(X @LD"RunNo"))"#, "X x-01", Color::BLUE),
+        (r#"%(2.?Y,@(Y @LD"RunNo"))"#, "Y scan-29", Color::BLUE),
+    ] {
+        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = object_text(&project, graph, 0, ObjectKind::YTitle);
+        assert_eq!(text(&items), expected, "{raw}");
+        assert!(!items.is_empty() && items.iter().all(|item| item.color == color));
+    }
+}
+
+#[test]
+fn named_pattern_hidden_plot_slots_and_drawable_automatic_source_remain_distinct() {
+    let (mut project, graph) = parameter_project();
+    let layer = &mut project.graph_mut(graph).unwrap().layers[0];
+    layer.plots[0].visible = false;
+    for (raw, expected, color) in
+        [(r#"%(1,@(@LD"RunNo"))"#, "scan-17", Color::RED), (r#"%(?Y,@(@LD"RunNo"))"#, "scan-29", Color::BLUE)]
+    {
+        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.into());
+        let items = object_text(&project, graph, 0, ObjectKind::YTitle);
+        assert_eq!(text(&items), expected);
+        assert!(items.iter().all(|item| item.color == color));
+    }
+}
+
+#[test]
+fn named_patterns_keep_exact_unicode_keys_missing_values_and_field_like_names() {
+    let (mut project, graph) = parameter_project();
+    let y = project.graph(graph).unwrap().layers[0].plots[0].y;
+    project.column_mut(y).unwrap().params.insert("slot @LU".into(), "literal-key".into());
+    for (raw, expected) in [
+        (r#"%(1,@(@lD"温度 / K" / @ld"RunNo"))"#, "298 K / scan-17"),
+        (r#"%(1,@([@LD"Missing"] [@LD"runno"]))"#, "[] []"),
+        (r#"%(1,@(@LD"slot @LU" / @LL))"#, "literal-key / Current 1"),
+    ] {
+        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.into());
+        assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), expected, "{raw}");
+    }
+}
+
+#[test]
+fn named_patterns_preserve_protected_bodies_styles_and_fixed_title_rgb() {
+    let (mut project, graph) = parameter_project();
+    project.graph_mut(graph).unwrap().layers[0].y_axis.title =
+        Some(r#"\b(%(2,@(\v(@LD"RunNo") / @LD"RunNo")))"#.into());
+    let items = object_text(&project, graph, 0, ObjectKind::YTitle);
+    assert_eq!(text(&items), r#"@LD"RunNo" / scan-29"#);
+    assert!(items.iter().all(|item| item.bold && item.color == Color::BLUE));
+    project.graph_mut(graph).unwrap().layers[0].y_axis.title_color_follows_plot = false;
+    let items = object_text(&project, graph, 0, ObjectKind::YTitle);
+    assert!(items.iter().all(|item| item.bold && item.color == Color::rgb(17, 34, 51)));
+}
+
+#[test]
+fn named_pattern_values_are_not_rescanned_as_fields_patterns_or_plot_references() {
+    let (mut project, graph) = parameter_project();
+    let y = project.graph(graph).unwrap().layers[0].plots[0].y;
+    let value = r#"Raw @LU @LD"RunNo" %(2,@LL) %(?Y,@LL)"#;
+    project.column_mut(y).unwrap().params.insert("RunNo".into(), value.into());
+    let raw = r#"%(1,@(Run @LD"RunNo"))"#;
+    project.graph_mut(graph).unwrap().layers[0].x_axis.title = Some(raw.into());
+    project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.replace("1,", "?Y,"));
+    let before = project.clone();
+    for kind in [ObjectKind::XTitle, ObjectKind::YTitle] {
+        let items = object_text(&project, graph, 0, kind);
+        assert_eq!(text(&items), format!("Run {value}"));
+        assert!(items.iter().all(|item| item.color == Color::RED));
+    }
+    assert_eq!(project, before);
+}
+
+#[test]
+fn malformed_named_pattern_fields_preserve_the_entire_token_without_partial_lookup() {
+    let (mut project, graph) = parameter_project();
+    for option in [
+        r#"@(@LL @LD"")"#,
+        r#"@(@LL @LD"RunNo)"#,
+        r#"@(@LL @LD1)"#,
+        r#"@(@LL @LD"a\b")"#,
+        r#"@(@LL @LD"a,b")"#,
+        r#"@(@LL @LD"a(b)")"#,
+        r#"@(@LL @LD"RunNo" @Unknown)"#,
+        r#"@(@LL @LD"RunNo" %(2,@LL))"#,
+        r#"@(@LL @LD"RunNo" $(1+2))"#,
+        r#"@(@LL @LD"RunNo" @(@LU))"#,
+    ] {
+        assert!(crate::axis_title_format::render(option, |_| panic!("partial lookup for {option}")).is_none());
+        let raw = format!("%(1,{option})");
+        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.clone());
+        // Backslashes retain the existing text-markup handling; compare raw substitution here.
+        let g = project.graph(graph).unwrap();
+        let data = crate::data::collect_graph(&project, g);
+        assert_eq!(
+            crate::layout::resolved_title(&project, g, &data, &g.layers[0], &g.layers[0].y_axis, &data[0].plots, true),
+            raw,
+            "{option}"
+        );
+    }
+}
+
+#[test]
+fn named_pattern_name_bounds_match_scalar_unicode_character_bounds() {
+    let (mut project, graph) = parameter_project();
+    let y = project.graph(graph).unwrap().layers[0].plots[0].y;
+    for length in [256, 257] {
+        let key = "温".repeat(length);
+        project.column_mut(y).unwrap().params.insert(key.clone(), "limit".into());
+        let raw = format!("%(1,@(Key @LD\"{key}\"))");
+        project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(raw.clone());
+        let expected = if length == 256 { "Key limit" } else { &raw };
+        assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), expected);
+    }
+}
+
+#[test]
+fn named_pattern_public_exports_preserve_legend_scalars_and_the_complete_project() {
+    let (mut project, graph) = parameter_project();
+    let layer = &mut project.graph_mut(graph).unwrap().layers[0];
+    layer.x_axis.title = Some(r#"%(?X,@(X @LD"RunNo"))"#.into());
+    layer.y_axis.title = Some(r#"%(2,@(Run @LD"RunNo"))"#.into());
+    layer.legend.text = Some(r#"\l(1) %(1,@LD"RunNo")"#.into());
+    let before = project.clone();
+    assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::Legend)), "scan-17");
+    let svg = render_svg(&project, graph).unwrap();
+    for expected in ["X x-01", "Run scan-29", "scan-17"] {
+        assert!(svg.contains(expected), "{expected}");
+    }
+    assert!(render_png(&project, graph, 72.0).unwrap().starts_with(b"\x89PNG\r\n\x1a\n"));
     assert_eq!(project, before);
 }

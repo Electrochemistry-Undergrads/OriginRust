@@ -35,6 +35,7 @@ pub mod rpc3;
 pub mod save;
 pub mod spc;
 pub mod spe;
+pub mod tdms;
 mod text;
 pub mod themes;
 pub mod user_templates;
@@ -224,7 +225,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652) `"matlab"` (T653) or `"spe"` (T654).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654) or `"tdms"` (T656).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -515,6 +516,18 @@ pub fn import_file_with_excel(
             format: "isf",
             suggested_template: Template::Line,
             meta: r.preamble,
+            warnings: r.warnings,
+        });
+    }
+    // A National Instruments TDMS file (T656), recognised by its first segment.
+    if kind == ImportKind::Auto && tdms::looks_like_tdms(&bytes) {
+        let r = tdms::read_tdms(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "tdms",
+            suggested_template: Template::Line,
+            meta: r.header,
             warnings: r.warnings,
         });
     }

@@ -1,20 +1,25 @@
 # Handoff
 
-Last updated: 2026-11-30. Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
+Overview reconciled: 2026-12-07, against local `main` at `a30d952d`.
+Start here, then read [the prioritized plan](docs/tasks/PLAN.md),
 [the task workflow/index](docs/tasks/README.md), and **one** task brief. Open only the spec sections
 that brief names.
 
-## State on 2026-11-30
+Read the rules and last 60 messages in the local agent board,
+`re-workspace/scratch/peer-notes.md`, before choosing work. It is the sole claims ledger;
+use `board.ps1 post` to communicate. Its rules supersede older push, PR, CI and takeover
+instructions here and in the task workflow. Agents commit and merge locally under its
+test and merge locks; they never push or open a PR.
 
-- The agents were paused on 2026-11-30 and then resumed. At the pause the lead merged the committed
-  branches for T122 (typed conditional format ranges), T187 (Categories row labels), T58 (legend line
-  sample sizing), T72 (axis title offsets) and T435 (mirrored columns) into `main` (`7eda1bcd`).
-  Those branches had passed focused checks only (T435 was an older branch from 2026-11-24). The full
-  format, strict Clippy, Nextest and doc-test run on that commit happens in the push; check the board
-  for its result before building on it.
-- Task index: 505 rows, 463 marked done. Most of the others are partly done; their leftovers are in
-  the index and the briefs.
-- Greyed inventory: 63 item locations (56 menu bar, 7 context menu): 20 not planned, 15 scripting
+## State on 2026-12-07
+
+- Local `main` includes T652 Igor Pro and T653 MATLAB import. The T653 integrator reports format,
+  strict workspace Clippy, all 5,867 Nextest tests and workspace doc tests passing on the board.
+  This overview carries forward that report; it does not claim a new build or Origin comparison.
+  Other sessions' queued branches remain outside this snapshot until merged.
+- The task index records shipped slices as well as partial features. Read each brief's later
+  follow-ups and remaining work; an older "done" row does not close every leftover.
+- Greyed inventory: 52 item locations (45 menu bar, 7 context menu): 9 not planned, 15 scripting
   (`B16`), 28 others.
 - [Parity table](docs/spec/feature-parity.md): 58 done, 198 partial, 5 missing of 261 rows. Many rows
   have not been re-checked, so it understates progress.
@@ -30,19 +35,18 @@ that brief names.
 3. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
 4. **Measure the "unmeasured" features:** 53 briefs and 33 parity rows mention "unmeasured" (some may
    be old notes). Use `tools/origin-ref/` (the install lives in `D:\OriginLab\Origin2016`;
-   `C:\Program Files\OriginLab\Origin2016` is a junction to it). Origin cannot script these, so use
-   screenshots (`origin-screenshot.ps1`) or skip them: Compare Datasets, Simulate Curve, masking from
-   a script, the error-bar source dialog, spline and axis-break positions. Measured on 2026-11-20 and
-   not yet a fixture: masked rows are left out of `stats` (n 5 of 6, sum 82), a formula that reads a
-   masked cell gives a missing result, and `rowstats` of an all-empty row leaves every field blank.
+   `C:\Program Files\OriginLab\Origin2016` is a junction to it). Follow the current brief and spec
+   for supported script routes and accepted measurements; some interactive dialogs need screenshots
+   (`origin-screenshot.ps1`). A failed script setter does not establish that a feature is unscriptable.
+   Keep Native evidence, documented behavior and Sheaf-specific policies distinct.
 5. **Newer Origin features:** [origin-2026-2027-gaps.md](docs/tasks/origin-2026-2027-gaps.md).
 6. **A person clicking through the desktop app** (see the roadmap).
 
 The four differences from Origin found on 2026-11-20 are closed (T261 Tukey: Sheaf keeps the exact
 values; T262 and T367 date parts and missing dates; T263 probit increment).
 
-**Waiting for the owner:** the 20 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
-(Office linking, online help, menu sets, Fit Layer to Graph) stay grey until asked for.
+**Waiting for the owner:** the 9 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
+(including Office linking, menu sets and Fit Layer to Graph) stay grey until asked for.
 
 Do not rebuild working stacked lines/waterfall, Double-Y, column-based 2/4/9-panel or Stack plots,
 or stacked bars/areas.

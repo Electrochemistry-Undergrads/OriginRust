@@ -17,6 +17,7 @@ pub mod excel;
 pub mod export;
 pub mod famos;
 pub mod graph_themes;
+pub mod heka;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
@@ -229,7 +230,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662) or `"abf"` (T663).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663) or `"heka"` (T664).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -619,6 +620,18 @@ pub fn import_file_with_excel(
             format: "abf",
             suggested_template: Template::Line,
             meta: vec![("Version".to_string(), r.version), ("Mode".to_string(), r.mode.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A HEKA PatchMaster bundle (T664), recognised by "DAT2".
+    if kind == ImportKind::Auto && heka::looks_like_heka(&bytes) {
+        let r = heka::read_heka(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "heka",
+            suggested_template: Template::Line,
+            meta: vec![("Pulse tree version".to_string(), r.version.to_string())],
             warnings: r.warnings,
         });
     }

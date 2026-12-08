@@ -1840,6 +1840,15 @@ fn signal_values_with(v: &[f64], name: &str, missing: Missing) -> Result<Vec<f64
     Ok(v)
 }
 
+/// `values` (one for each of the rows `kept`, in order) at those rows of `len` rows, the others missing.
+fn put_back(values: &[f64], kept: &[usize], len: usize) -> Vec<f64> {
+    let mut out = vec![f64::NAN; len];
+    for (&i, &v) in kept.iter().zip(values) {
+        out[i] = v;
+    }
+    out
+}
+
 /// The values of a signal for the other signal processing tools: trailing missing values dropped, a missing value
 /// inside refused (Sheaf's choice where Origin was not measured; Origin's FFT refuses them too, T673).
 fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
@@ -3615,8 +3624,21 @@ impl Project {
             }
             Tool::FftFilter(spec) => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
-                    let dt = spec.interval.unwrap_or_else(|| auto_interval(inp.xs()));
+                    // Origin 2016 (T674): rows with a missing X or Y are left out, the others filtered (the interval
+                    // from their X values), and the left-out rows stay missing in the result.
+                    let (ys, xs) = (inp.ys(), inp.xs());
+                    let end = ys.iter().rposition(|v| !v.is_nan()).map_or(0, |i| i + 1);
+                    let kept: Vec<usize> =
+                        (0..end).filter(|&i| !ys[i].is_nan() && !xs.get(i).is_some_and(|x| x.is_nan())).collect();
+                    let y: Vec<f64> = kept.iter().map(|&i| ys[i]).collect();
+                    let x: Vec<f64> = kept.iter().filter_map(|&i| xs.get(i).copied()).collect();
+                    if y.is_empty() {
+                        return Err(AnalysisError::TooFewPoints(inp.short.clone()));
+                    }
+                    if y.iter().chain(&x).any(|v| v.is_infinite()) {
+                        return Err(AnalysisError::BadOption(format!("column {} has infinite values", inp.short)));
+                    }
+                    let dt = spec.interval.unwrap_or_else(|| auto_interval(&x));
                     if !(dt.is_finite() && dt > 0.0) {
                         return Err(AnalysisError::BadOption(format!("{dt} is not a usable interval")));
                     }
@@ -3633,7 +3655,7 @@ impl Project {
                         long_name: format!("{} FFT filtered", inp.name),
                         units: inp.units.clone(),
                         comments: format!("FFT {word} filter of {}{}", inp.short, inp.range_note()),
-                        data: inp.aligned(&calc::fft_filter(&y, dt, &spec.options)),
+                        data: inp.aligned(&put_back(&calc::fft_filter(&y, dt, &spec.options), &kept, end)),
                     });
                 }
             }
@@ -5757,6 +5779,72 @@ mod tests {
         let (_, dy) = run(&mut p, 3);
         assert_eq!(dy.len(), 14);
         assert_eq!(&dy[..3], [0.0, 3.0, 7.0]);
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
+    fn an_fft_filter_leaves_out_rows_with_a_missing_value_as_origin_2016_does() {
+        // T674 probe p1: 32 points at X = 1..32, row 5 missing; low pass at 0.1. The 31 other rows are filtered with
+        // the interval 31 / 30 of their X values and row 5 stays missing; a missing X in row 5 gives the same.
+        let y = [
+            2.636, 5.092, 7.207, 8.86, 9.977, 10.546, 3.615, 3.286, 2.706, 2.047, 1.494, 1.216, 1.355, -4.995, -3.795,
+            -2.067, 0.109, 2.603, 5.251, 7.871, 3.285, 5.337, 6.913, 7.947, 8.436, 8.438, 8.061, 0.457, -0.198, -0.72,
+            -0.943, -0.732,
+        ];
+        let want = [
+            2.3592824281971034,
+            4.5030267740464494,
+            6.4208489209154447,
+            7.64035749585144,
+            f64::NAN,
+            7.8815716107797291,
+            7.117360835963721,
+            5.5592011545924853,
+            3.5778256620990985,
+            1.5883480354706492,
+            -0.061373486158273746,
+            -1.1647011527391817,
+            -1.6738731531449307,
+            -1.6639217628813294,
+            -1.2642825187931028,
+            -0.58932586202405679,
+            0.30343783081526532,
+            1.4121440957280795,
+            2.7499944684144393,
+            4.2861207481582184,
+            5.897412295673913,
+            7.3576242100747713,
+            8.3760048530782711,
+            8.6778877585227523,
+            8.1016122174359264,
+            6.6767419208053855,
+            4.65178219502045,
+            2.4548556896992428,
+            0.5930714747947502,
+            -0.48209076930193179,
+            -0.50284094984568817,
+            0.53389697875093545,
+        ];
+        for missing_x in [false, true] {
+            let mut p = Project::new();
+            let book = p.add_workbook("gaps");
+            let mut xs: Vec<f64> = (1..=32).map(f64::from).collect();
+            let mut ys = y.to_vec();
+            if missing_x {
+                xs[4] = f64::NAN;
+            } else {
+                ys[4] = f64::NAN;
+            }
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+            let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+            let options = FftFilterOptions { cutoff: Some(0.1), ..Default::default() };
+            let r = p.analyze(&request(&[c], Tool::FftFilter(FftFilterSpec { options, interval: None }))).unwrap();
+            let out = p.numeric(r.new_columns[0]).unwrap();
+            assert_eq!(out.len(), 32);
+            for (g, w) in out.iter().zip(want) {
+                assert!(if w.is_nan() { g.is_nan() } else { (g - w).abs() < 1e-9 }, "{out:?}");
+            }
+        }
     }
 
     #[test]

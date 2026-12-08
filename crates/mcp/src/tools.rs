@@ -1183,6 +1183,7 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
     };
     let mut spec = PlotSpec {
         template: a.template.clone(),
+        color_scale: false,
         y: a.y.clone(),
         y2: a.y2.clone(),
         book: book_name(s.project, a.book.as_deref())?,

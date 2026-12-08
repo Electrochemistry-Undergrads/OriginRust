@@ -2559,25 +2559,39 @@ vertically.
   panel has the Y title "Count".
 - Every panel is drawn the same way: red outline and a red diagonal hatch on white, not the next colour of a
   list; each panel has its own legend at its top right (overlapping the panel above).
-
-**Differences from Sheaf's provisional rules below (to change in a code slice):** panel order (Sheaf puts the
-first column at the top), shared bins and linked X (Origin: per-panel bins and scales), colours (Origin: the
-same red hatch everywhere), page orientation and the gaps between panels.
+- The archived PNG also shows closed panel frames without top/right ticks and white legend backgrounds.
 
 Sheaf (`Project::plot_stacked_histograms`; GUI Plot > Statistics > Stacked Histograms; CLI
 `sheaf plot -t stacked-histograms`):
 
 - One panel per Y column that holds numbers (text columns are left out; no numbers at all is an error),
-  **top to bottom in selection order**. The panels reuse `PanelLayout::stack` (one column, no gap, X linked to
-  the first panel so all share one X scale and the inner panels show no X tick labels) with the order turned
-  top-down, and the shared panel helpers `plot_panels`/`panel_layers` of 15.
-- **Shared bins** (provisional): the bin width, first edge and last edge are the ones the histogram rule
-  (frequency-counts automatic bins, measured for single histograms) gives for the **union of the finite values
-  each panel's histogram uses**: the rows its sheet's row filter lets show, and not masked while Hide Masked Points
-  is on (`Project::shown_values`), so a hidden outlier does not widen the shared bins; they are stored explicitly on every plot (`hist`), so the panels have identical bin edges
-  and later editing one panel's bins does not touch the others. Each panel has its own count axis.
-- Each panel gets the next colour of the layer palette (starting at the Histogram template's red).
+  **bottom to top in selection order**, keeping the first column in layer 1. The page is upright, with
+  left/right margins of 25/5 percent, top/bottom margins of 10 percent, and vertical gaps of 5 percent.
+  For three panels this gives the measured 23.33-percent heights and 66.67/38.33/10-percent tops.
+  Existing shared panel helpers place the layers; their general Stack behavior is unchanged. For a panel
+  count whose fixed gaps leave no room, Sheaf retains the former zero-gap layout so the existing maximum
+  panel count remains available; this high-count fallback is not measured in Origin.
+- **Independent bins and axes:** each panel computes its own automatic bins with the existing single-histogram
+  frequency-count rule over that column's `shown_values` (worksheet row filters and Hide Masked Points apply).
+  The resulting bin width and bounds remain stored on that plot, preserving Sheaf's existing at-creation
+  bin policy. Editing one panel's bins does not alter the others. Every panel shows its X tick labels and
+  its own Count axis; only the bottom panel shows the X title. Empty numeric columns can retain empty panels
+  when at least one selected column has finite shown values; an entirely empty selection is rejected.
+- Every panel has a fixed red outline, white fill and red backward-diagonal hatch, including its legend
+  sample. The existing `FillStyle` supplies the hatch; its 0.5-point line width and 3-point spacing remain
+  Sheaf defaults, without a new native measurement of those dimensions. Panel frames are closed, with no
+  opposite ticks. Legends use a white background and the existing stock `Automatic` anchor above the panel
+  on the right; those anchor coordinates remain unmeasured for this preset. Plain Histogram/Box samples keep
+  their existing drawing. Separate-layer **Grouped Histogram** keeps its previous shared-bin, linked-X,
+  top-down layout through a separate helper (T271), so this preset correction does not change that command.
 - `--panels` and `--y2` (a right Y axis, also refused by `plot_columns_double_y`) are refused with this template; the legend of each panel names its column.
+
+Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/100 rows) reproduces the
+0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
+tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
+the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
+cover part of an upper bar. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
+work; the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -2590,20 +2604,24 @@ Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:
   one behind the other along a Z axis whose ticks are labelled with the column names (B at the back, E at the
   front), the Y axis on the right; no legend and no colour scale.
 - **The colour runs from red at the low end through orange, yellow, green and cyan to blue at the high end**
-  (the reverse of Sheaf's blue-to-red ramp).
+  (the reverse of the generic blue-to-red ramp used by other Sheaf plot types).
 - Y mapping colours each curve along its length by its Y value on one scale for the layer (baselines red, the
   tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
 - Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
 
-**Differences from Sheaf's provisional rules below:** the ramp direction (Origin red low, blue high) and the
-oblique 3D-looking frame of Origin's waterfall template (Sheaf's waterfall is the flat 2D offset of 13.6).
+**Direction corrected 2026-12-08:** Sheaf's waterfall lines and auxiliary scale now use red at the low
+end and blue at the high end. Origin's oblique 3D-looking frame remains different (Sheaf keeps the
+flat 2D offset of 13.6). Exact intermediate colours/levels and interpolation remain open: reversing
+Sheaf's existing five-stop ramp does not reproduce the measured four-curve yellow/cyan palette exactly.
+The auxiliary scale below remains a Sheaf extension; the recorded Origin templates show no scale.
 
 Sheaf (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
 GUI Plot > Y-offset/Waterfall; CLI `sheaf plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** come from the shared ramp (`plots::map_color`: blue, cyan, green, yellow, red) also used by colour
-  mapped symbols, parallel plots and sunburst plots.
+- **Colours** use `plots::waterfall_color`: the existing five-stop ramp reversed to red, yellow, green,
+  cyan, blue. This direction applies only to waterfalls. The generic `plots::map_color` used by colour
+  mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
   colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
@@ -2614,8 +2632,10 @@ unchanged), the legend hidden, and:
 - **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
   layer. Z is the number in the long name of the curve's Y column; else the number in its comments; else the curve's
   place in the stack counted from 1 (`core::stack::waterfall_z`).
-- **Colour scale:** `hexbin::draw_color_bar` beside the layer's whole frame (the right end of the back curve),
-  titled Y or Z, ticks at nice values; an equal-valued scale puts one tick in the middle.
+- **Colour scale:** the shared `hexbin::draw_color_bar_with_ramp` geometry, supplied explicitly with the
+  waterfall ramp, beside the layer's whole frame (the right end of the back curve). It is titled Y or Z,
+  with ticks at nice values and blue at the top/red at the bottom; an equal-valued scale puts one tick
+  in the middle. Generic/manual colour scales retain their own ramp, even on a waterfall layer.
 - The mapping is stored in the layer (`waterfall_color`), so it round-trips in `.sheaf`. The `.opj` writer writes
   the curves in their plot colours, without a scale, and warns (the companion keeps the mapping).
 - A mapping on a layer that is not drawn as a waterfall (linked layers, other stack modes) is ignored.
@@ -7450,9 +7470,20 @@ Sheaf (this slice):
   Origin's title substitution strings, independent Show switch, position, rotation and font controls
   remain outside this editor.
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
+- CLI (2026-12-08, Sheaf choice; not an Origin measurement): `sheaf plot ... --color-scale`
+  ensures a colour scale on each layer with a visible colour-mapped symbol plot, including graphs
+  selected with `--graph`. Existing colour scales, their titles/positions and bubble scales are
+  preserved; repeating the command does not add duplicates. Unmapped layers and hidden plots are
+  skipped. A graph without an eligible layer gives an error before output or project saving;
+  the shared plot operation also leaves its input project unchanged on failure. For example,
+  `sheaf plot xyz.sheaf -t color-mapped --color-scale -o mapped.svg --save mapped.sheaf`
+  uses a workbook with X, Y and designated Z columns, and renders/saves the existing layer object.
+  `--no-legend` hides the ordinary legend independently.
+  Omitting the flag keeps existing template defaults. The MCP plot tool's `options.color_scale`
+  uses the same request. This adds no CLI bubble-scale control or colour-map settings.
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
-  own), a CLI flag, the real default colour map.
+  own), the real default colour map.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 

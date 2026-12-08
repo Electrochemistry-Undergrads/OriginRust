@@ -258,6 +258,11 @@ mod tests {
             write_book_images(&b, &s, Overwrite::Skip).unwrap().is_empty(),
             "an existing first file is skipped too"
         );
+        // A name without an extension is a PNG before the collision checks: noext.png, noext1.png.
+        let dir = scratch("noext");
+        write_book_images(&b, &dir.join("noext"), Overwrite::Rename).unwrap();
+        assert_eq!(names(&dir), ["noext.png", "noext1.png"]);
+        assert!(write_book_images(&b, &dir.join("noext"), Overwrite::Skip).unwrap().is_empty());
         assert_eq!(export_target(&dir.join("free.png"), Overwrite::Skip), Some(dir.join("free.png")));
     }
 }

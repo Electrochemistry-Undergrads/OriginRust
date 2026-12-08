@@ -289,3 +289,21 @@ Task-workflow checks pass. Conditional and manual formats interact as documented
 
 Do not add merged cells, borders or rich text inside a cell here. Do not alter numeric display
 formats, allocate per-cell styles for a whole column, or allocate while drawing every cell.
+
+## Worksheet HTML colour entry (2026-12-08)
+
+The worksheet toolbar's Font Color/Fill Color > Custom... chooser accepts opaque HTML RGB hex
+input alongside its existing decimal channels. This follows the current Origin custom-colour
+documentation, with no new Native2016 measurement. GUI3 records the six-digit syntax, synchronization
+and validation policies. The private chooser draft feeds preview, Add to Custom and OK/Enter;
+invalid input cannot commit a previous valid colour, and a saved well can recover the draft.
+Cancel, effective no-ops, captured-target guards and complete project Undo/Redo retain their
+existing behavior. The stored colour model and graph/Format Cells pickers are unchanged.
+
+Three new UI regressions cover both properties, complete Undo/Redo, cancellation, invalid input,
+RGB/HTML synchronization, equivalent spellings and preference-only saved wells. The first failed
+at the missing HTML field before implementation. Formatting, strict App/all-target Clippy,
+all 15 chooser/saved-well UI tests, the greyed inventory and diff checks pass. The input helper now
+explicitly clears selected text when testing an empty field. Full workspace validation and
+local-main integration remain pending.
+HSL, eyedropper, named lists and the earlier measurement leftovers remain open.

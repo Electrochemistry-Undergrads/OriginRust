@@ -60,7 +60,7 @@ facts** (what is already measured, with the source), **Where** (files and symbol
 
 ## Current priority briefs
 
-All six are **open** (T72, measured, joins them). The older index below retains implementation history and partial leftovers.
+These priority packages retain their individual brief statuses and explicit deferrals; T72 also joins them. The older index below retains implementation history and partial leftovers.
 
 | Brief | Wave | Size | Scope and dependency |
 |---|---|---|---|
@@ -69,7 +69,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T60](T60-merge-graphs-layer-management.md) | 2, P0 | L | Merge Graph Windows (dialog, CLI and MCP, manual/Auto preview, source filters and grouping, panel labels and letter/number/Roman enumeration, source graph names, extra grid layers, Common Scale), Layer Management (Arrange with Common Scale and extra grid layers, Size/Position, Link with editable Custom Formula endpoints, Axes with independent facing-edge controls, Display colors, border dimensions, page Drawing Order and Scale Elements), Fit Page to Layers |
 | [T61](T61-layers-and-multi-y.md) | 2, P0 | L | Nine Add Layer kinds, insets, Delete Layer, Layer Properties, displaced Y axes and Move to Layer, 3Ys/4Ys templates and Multiple Y Axes (graphing 21). Hide Layer and Hide Other Layers (21.13–14), New Layer (Axes) preset dialog (21.15), layer-icon switches (21.16) and Layer Management Add with scale selection and linked parent (21.17). User Defined, Auto Offset and Custom Formula endpoint links in New Layer (Axes) (21.15). Stock multi-Y legend spacing and membership (21.12). Custom Formula and Discrete scales in Layer Management Add (21.17). Done 2026-11-24 |
 | [T62](T62-stack-offset-leftovers.md) | 2, P0 | M | Offset Grouped Data/Cumulative, cumulative Integrate shading, Stacked Histograms and waterfall colour mapping. Measured histogram preset correction: bottom-first independent bins/X, portrait/gaps and red hatch (13.16; Core/Plot/CLI checks pass, GUI/workspace pending). Left: histogram tick/legend metrics, Incremental mode, native storage and waterfall parity |
-| [T63](T63-greyed-items-with-code-2.md) | 3, parallel | M | Existing-feature wiring. F/G/J wired, H, A, B, I and K wired 2026-11-19 (workbook-model 13c, graphing "Step and spline line plots"). Group E wired by T182, with Origin 2016 differences measured (graphing 9.7a). C referred to B8/T14, D to B14 |
+| [T63](T63-greyed-items-with-code-2.md) | 3, parallel | M | Existing-feature wiring. F/G/J wired, H, A, B, I and K wired 2026-11-19 (workbook-model 13c, graphing "Step and spline line plots"). Group E wired by T182, with Origin 2016 differences measured (graphing 9.7a). C referred to B8/T14 (implemented by T151), D inventory reassigned to B14 on 2026-12-08. Wire-ups/reassignments complete; Open Excel remains disabled pending Excel-window integration, separate from T30 import |
 | [T65](T65-graph-view-zoom-pan.md) | 4 (B1), P1 | M | Zoom In mode, Zoom Out, Whole Page and Zoom-Panning tool landed 2026-11-15; Standard toolbar zoom combo added 2026-11-18 (Scale In/Out and Zoom All: T69) |
 | [T66](T66-graph-view-modes.md) | 4 (B1), P1 | M | Done: four view modes, Show switches, the floating Data Info report and Full Screen (graphing 22) |
 | [T67](T67-add-straight-line.md) | 4 (B3), P1 | M | Add Straight Line (Origin's addline), dialog, CLI --vline/--hline; Moveable dragging with Undo added 2026-11-28 (graphing 17.7). Automatic label precision measured and implemented 2026-11-29. |

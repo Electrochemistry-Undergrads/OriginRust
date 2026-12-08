@@ -40,7 +40,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `T60` | 0 |
 | `T61` | 0 |
 | `T62` | 0 |
-| `T63` | 1 |
+| `T63` | 0 |
 | `T65` | 0 |
 | `T66` | 0 |
 | `T67` | 0 |
@@ -80,13 +80,13 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B11` | 0 |
 | `B12` | 0 |
 | `B13` | 2 |
-| `B14` | 5 |
+| `B14` | 6 |
 | `B15` | 1 |
 | `B16` | 15 |
 | `N` | 9 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 2 items, backlog packages (`B`) 41, not planned (`N`) 9.
+Briefs (`T`) hold 1 items, backlog packages (`B`) 42, not planned (`N`) 9.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -96,7 +96,7 @@ changes. The baseline labels remain open until implementation or a documented re
 
 ### File
 - `B14` New: Image · Excel
-- `T63` Open Excel...
+- `B14` Open Excel...
 - `N` Add Word Bookmarks to Analysis Template... [Workbook]
 
 ### Edit

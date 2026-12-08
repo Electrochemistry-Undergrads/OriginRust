@@ -8662,7 +8662,7 @@ impl SheafApp {
                     "Data files",
                     &[
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
-                        "bdf", "rec", "isf", "ibw", "pxp",
+                        "bdf", "rec", "isf", "ibw", "pxp", "mat",
                     ],
                 )
             };

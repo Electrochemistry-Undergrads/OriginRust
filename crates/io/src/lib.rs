@@ -14,16 +14,20 @@ pub mod edf;
 mod error;
 pub mod excel;
 pub mod export;
+pub mod famos;
 pub mod graph_themes;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
+pub mod kgraph;
 pub mod matlab;
+pub mod mzxml;
 pub mod netcdf;
 pub mod opj;
 pub mod opju;
+pub mod opus;
 pub mod pdf_tables;
 pub mod peak_themes;
 pub mod pptx;
@@ -226,7 +230,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"tdms"` (T656) or `"spss"` (T659).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660) or `"kgraph"` (T661).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -578,6 +582,56 @@ pub fn import_file_with_excel(
             format: "spe",
             suggested_template: Template::Line,
             meta: r.header,
+            warnings: r.warnings,
+        });
+    }
+    // Mass spectra in mzXML, mzML or mzData (T655), tried on their extensions and on files that start with their root.
+    if kind == ImportKind::Auto
+        && (matches!(ext.as_str(), "mzxml" | "mzml" | "mzdata" | "imzml") || mzxml::looks_like_mzxml(&bytes))
+    {
+        let r = mzxml::read_mzxml(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mzxml",
+            suggested_template: Template::Line,
+            meta: vec![("Format".to_string(), r.kind.to_string()), ("Scans".to_string(), r.scans.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A Bruker OPUS spectrum (T657), recognised by its first four bytes (OPUS files end in .0, .1 ...).
+    if kind == ImportKind::Auto && opus::looks_like_opus(&bytes) {
+        let r = opus::read_opus(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "opus",
+            suggested_template: Template::Line,
+            meta: vec![("Spectra".to_string(), r.spectra.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // An imc FAMOS file (T660), recognised by its first key (FAMOS files end in .dat or .raw).
+    if kind == ImportKind::Auto && famos::looks_like_famos(&bytes) {
+        let r = famos::read_famos(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "famos",
+            suggested_template: Template::Line,
+            meta: vec![("Channels".to_string(), r.channels.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A KaleidaGraph data file (T661), tried on its extensions (the file has no signature).
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "qda" | "qpc") {
+        let r = kgraph::read_kgraph(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "kgraph",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version.to_string())],
             warnings: r.warnings,
         });
     }

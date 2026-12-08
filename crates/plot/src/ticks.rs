@@ -594,7 +594,16 @@ pub const CATEGORY_TICKS_MAX: f64 = 200.0;
 /// of a drawn row (`None` without rows, read as row 1).
 pub(crate) fn resolve_category(axis: &Axis, rows: Option<(f64, f64)>) -> ResolvedAxis {
     let (lo, hi) = rows.unwrap_or((1.0, 1.0));
-    let (auto_min, auto_max) = (lo - 0.5, hi + 0.5);
+    // Half a step of room at each end at least; an automatic axis takes the Rescale Margin, rounded out to half
+    // steps, as Origin 2016 does for a text X column (`autorange::label_range`, measured 2026-12-08: 10 rows give
+    // 0..11, 40 rows -2.5..43.5).
+    // A long axis that falls back to a coarser step keeps half a step of room (not measured).
+    let (auto_min, auto_max) = match sheaf_core::autorange::label_range(lo, hi, axis.rescale_margin_pct) {
+        (from, to, _) if axis.auto_range == AutoRange::Nice && hi > lo && to - from <= CATEGORY_TICKS_MAX => {
+            (from.min(lo - 0.5), to.max(hi + 0.5))
+        }
+        _ => (lo - 0.5, hi + 0.5),
+    };
     let fixed = |v: Option<f64>| v.filter(|v| v.is_finite());
     let span = (fixed(axis.max).unwrap_or(auto_max) - fixed(axis.min).unwrap_or(auto_min)).abs();
     let step = axis

@@ -348,6 +348,23 @@ pub(crate) fn resolve_dim(
                     // A base at or beyond the data limit is the axis limit itself, without a margin.
                     free = (blo > lo, bhi < hi);
                     range = Some((lo.min(blo), hi.max(bhi)));
+                    // Every value below one common base: Origin 2016 takes the line rule and raises the top to the
+                    // base (`autorange::column_range`, measured 2026-12-08).
+                    let base_axis = drawn.as_ref().unwrap_or(axis);
+                    if blo == bhi
+                        && hi < bhi
+                        && lo < hi
+                        && base_axis.auto_range == sheaf_core::graph::AutoRange::Nice
+                        && base_axis.min.is_none()
+                        && base_axis.max.is_none()
+                        && base_axis.major_step.is_none()
+                        && !matches!(base_axis.tick_format, sheaf_core::graph::TickFormat::DateTime(_))
+                    {
+                        let (from, to, step) =
+                            sheaf_core::autorange::column_range(lo, hi, bhi, base_axis.rescale_margin_pct);
+                        drawn =
+                            Some(Axis { min: Some(from), max: Some(to), major_step: Some(step), ..base_axis.clone() });
+                    }
                     if bars.iter().any(|pd| pd.plot.kind.is_percent_stacked()) {
                         // Piles of 100: the axis ends exactly at 0 and 100.
                         range = Some((0.0, 100.0));

@@ -41,7 +41,7 @@ fn data_set() -> Vec<u8> {
     text.extend(b"dose");
     let mut names = vec![0xFF; 4];
     names.resize(28, 0);
-    names[14..16].copy_from_slice(&4u16.to_le_bytes());
+    names[16..18].copy_from_slice(&4u16.to_le_bytes()); // index 0, offset 0, length 4
     let mut attrs = vec![0xFC, 0xFF, 0xFF, 0xFF];
     attrs.resize(32, 0);
     attrs[16..20].copy_from_slice(&8u32.to_le_bytes());

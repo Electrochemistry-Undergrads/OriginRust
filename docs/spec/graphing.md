@@ -1153,6 +1153,21 @@ metadata decoder/reference bodies. This is a scoped compatibility result;
 full workspace checks and local-main integration remain pending behind the
 importer and formatting batches.
 
+Named-editor acceptance (2026-12-08): two preview raster regressions compare
+named scalars and compound patterns against literal captions and source colours,
+including qualified/automatic sources, hidden slots, Unicode keys, missing rows
+and values containing substitution text. A real editor regression authors X/Y
+titles and a legend, applies Bold selection, checks draft isolation, Apply/Cancel
+and whole-project Undo/Redo, then saves/reopens the complete project and exports
+PNG/SVG. All 43 selected App editor/helper tests (three new) pass, as do formatting,
+strict App all-target Clippy, inventory and diff checks. The UI-produced PNG was
+inspected; independent SVG caption/colour/bold checks and source/artifact hashes
+pass. App runtime, existing UI tests and the checked Plot source are unchanged.
+The initial format check overlapped the formatter and reported its earlier input;
+the completed formatter and fresh sequential check pass. All owned workers are
+terminal. These checks used the named stack's main `019ce0e6` snapshot; importer
+main `322c86a6` and the formatting batch still require the combined full gate.
+
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
 [Format toolbar help](https://docs.originlab.com/origin-help/format-toolbar/) [W] lists annotation

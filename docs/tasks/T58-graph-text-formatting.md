@@ -690,3 +690,19 @@ export retains identical inspected pixels and matching source/artifact hashes;
 decoder/reference bodies remain unchanged. All owned workers are terminal and
 no shared lock is held. Full workspace validation and local-main integration
 remain queued behind the active importer and frozen formatting batches.
+
+## Named metadata: editor acceptance (2026-12-08)
+
+Two preview regressions compare named scalars/patterns with literal raster
+controls for qualified/automatic sources, hidden slots, Unicode keys, missing
+rows and no-rescan values. One real editor case authors and styles both titles
+and a legend, checks draft isolation, Apply/Cancel and complete-project
+Undo/Redo, then saves/reopens the complete project and exports PNG/SVG.
+Formatting, strict App all-target Clippy, all 43 selected editor/helper tests
+(three new), inventory and diff checks pass. The UI-produced PNG was inspected;
+independent SVG caption/colour/bold checks and source/artifact hashes pass.
+App runtime, existing UI tests and the checked Plot source are unchanged.
+The first format check overlapped the formatter; its log is retained, and the
+fresh sequential check passes. All owned workers are terminal. This acceptance
+uses the main `019ce0e6` snapshot; current importer main `322c86a6` and the queued
+formatting batch still need the combined full-workspace gate/local-main merge.

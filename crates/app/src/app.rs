@@ -1649,10 +1649,20 @@ impl SheafApp {
         let placement =
             sheaf_plot::stack_places(project, graph, layer).ok().and_then(|p| p.get(plot).copied()).unwrap_or_default();
         // A Vertical Cursor (T144) is a thin band in the middle: its centre is the cursor.
-        let (u0, u1) = if kind == crate::gadget::GadgetKind::VerticalCursor { (0.49, 0.51) } else { (0.25, 0.75) };
+        // Quick Peaks (T140, measured) opens from 20 % to 70 % of the X axis.
+        let (u0, u1) = match kind {
+            crate::gadget::GadgetKind::VerticalCursor => (0.49, 0.51),
+            // Origin's Rise Time gadget starts at 20 % to 70 % of the axis (measured 2026-12-07).
+            crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
+            // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
+            crate::gadget::GadgetKind::Intersect => (0.2, 0.8),
+            crate::gadget::GadgetKind::QuickPeaks => (0.2, 0.7),
+            _ => (0.25, 0.75),
+        };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
-        // A Cluster (T146) is a rectangle over the middle half of both axes.
-        let (y0, y1) = (placement.source_y(geom.y.from_unit(0.25)), placement.source_y(geom.y.from_unit(0.75)));
+        // A Cluster (T146) is a rectangle over the middle half of both axes; Intersect's is `u0..u1`.
+        let (v0, v1) = if kind == crate::gadget::GadgetKind::Intersect { (u0, u1) } else { (0.25, 0.75) };
+        let (y0, y1) = (placement.source_y(geom.y.from_unit(v0)), placement.source_y(geom.y.from_unit(v1)));
         state.gadget = Some(crate::gadget::Integrator {
             kind,
             layer,
@@ -1693,6 +1703,26 @@ impl SheafApp {
                 let rect = [g.x0.min(g.x1), g.x0.max(g.x1), g.y0.min(g.y1), g.y0.max(g.y1)];
                 self.doc.apply("2D Integrate", |p| crate::gadget::write_volume(p, rect, &v));
                 self.say(format!("The volume was added to {}", crate::gadget::VOLUME_BOOK));
+            }
+            // Quick Peaks (T140): the peaks of the range are appended to the QkPeak Result sheet.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::QuickPeaks => {
+                let g = *g;
+                let project = self.doc.project();
+                let plot = project.graph(graph).and_then(|gr| gr.layers.get(g.layer)).and_then(|l| l.plots.get(g.plot));
+                let name = plot
+                    .and_then(|p| project.column(p.y))
+                    .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+                    .unwrap_or_default();
+                let found = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)
+                    .and_then(|(x, y)| g.quick_peaks(&x, &y))
+                    .map(|f| f.peaks)
+                    .unwrap_or_default();
+                if found.is_empty() {
+                    self.warn("No peak in the range".to_string());
+                    return;
+                }
+                self.doc.apply("Quick Peaks", |p| crate::gadget::write_quick_peaks(p, &name, &found));
+                self.say(format!("The peaks were added to {}", crate::gadget::QUICK_PEAKS_BOOK));
             }
             GadgetOp::NewOutput => {
                 let g = *g;
@@ -9331,9 +9361,14 @@ impl SheafApp {
             match dialog.show(ctx, &self.doc) {
                 ExportOutcome::Open | ExportOutcome::Applied(_) => {}
                 ExportOutcome::Closed => self.export_sheet_image = None,
-                ExportOutcome::Saved(path) | ExportOutcome::SavedWithNotes(path, _) => {
+                ExportOutcome::Saved(path) => {
                     self.export_sheet_image = None;
                     self.say(format!("Exported the sheet to {}", path.display()));
+                }
+                ExportOutcome::SavedWithNotes(path, notes) => {
+                    self.export_sheet_image = None;
+                    let folder = path.parent().map(|d| d.display().to_string()).unwrap_or_default();
+                    self.say(format!("Exported {} to {folder}", notes.join(", ")));
                 }
                 ExportOutcome::Failed(error) => self.message = Some(("Could not export the sheet".into(), error)),
             }

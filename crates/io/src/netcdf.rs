@@ -13,7 +13,7 @@
 //! there is none) and its comment the `long_name` attribute. A character variable is one text cell. Bytes read as
 //! unsigned (Origin gave -2 as 254), `_FillValue` cells are empty, `scale_factor` and `add_offset` are not applied.
 //! The sheet is named after the last column's variable. Variables of no or several dimensions are not imported.
-//! NetCDF-4 files (HDF5 inside) are refused.
+//! NetCDF-4 files (HDF5 inside) go to [`crate::netcdf4`] and get the same layout (T666).
 
 use crate::error::IoError;
 use sheaf_core::ColumnId;
@@ -192,7 +192,7 @@ pub fn read_netcdf(bytes: &[u8], source: &str) -> Result<NetcdfImport, IoError> 
         Path::new(source).file_name().map_or_else(|| source.to_string(), |s| s.to_string_lossy().into_owned());
     let fail = |detail: String| IoError::NoData { source_name: file_name.clone(), detail };
     if looks_like_hdf5(bytes) {
-        return Err(fail("this is a NetCDF-4 (HDF5) file; only classic NetCDF (CDF-1, CDF-2, CDF-5) is read".into()));
+        return crate::netcdf4::read_netcdf4(bytes, source, &fail);
     }
     if !looks_like_netcdf(bytes) {
         return Err(fail("this is not a classic NetCDF file (no CDF header)".into()));

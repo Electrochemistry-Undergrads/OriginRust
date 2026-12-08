@@ -8,6 +8,8 @@ pub mod abf;
 pub mod ascii;
 pub mod batch;
 pub mod bin2d;
+pub mod cdf;
+pub mod cfb;
 pub mod chi;
 pub mod chi_bin;
 pub mod docx;
@@ -24,11 +26,13 @@ pub mod image_import;
 pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
+pub mod jnb;
 pub mod kgraph;
 pub mod matlab;
 pub mod mdf;
 pub mod mzxml;
 pub mod netcdf;
+mod netcdf4;
 pub mod opj;
 pub mod opju;
 pub mod opus;
@@ -40,8 +44,10 @@ pub mod pzfx;
 pub mod recent;
 pub mod recovery;
 pub mod rpc3;
+pub mod sas;
 pub mod sav;
 pub mod save;
+pub mod sie;
 pub mod spc;
 pub mod spe;
 pub mod tdms;
@@ -234,7 +240,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664) or `"hdf5"` (T665).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670) or `"sie"` (T671).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -528,6 +534,18 @@ pub fn import_file_with_excel(
             warnings: r.warnings,
         });
     }
+    // A NASA CDF file (T670), recognised by its magic number.
+    if kind == ImportKind::Auto && cdf::looks_like_cdf(&bytes) {
+        let r = cdf::read_cdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "cdf",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     // A National Instruments TDMS file (T656), recognised by its first segment.
     if kind == ImportKind::Auto && tdms::looks_like_tdms(&bytes) {
         let r = tdms::read_tdms(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
@@ -684,6 +702,42 @@ pub fn import_file_with_excel(
             format: "hdf5",
             suggested_template: Template::Line,
             meta: vec![("Datasets".to_string(), r.datasets.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A SigmaPlot notebook (T668): a compound file holding JNBContents worksheet streams.
+    if kind == ImportKind::Auto && (ext == "jnb" || jnb::looks_like_jnb(&bytes)) {
+        let r = jnb::read_jnb(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "jnb",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
+            warnings: r.warnings,
+        });
+    }
+    // A SAS data set (T669), recognised by "SAS FILE" at 84.
+    if kind == ImportKind::Auto && sas::looks_like_sas(&bytes) {
+        let r = sas::read_sas(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "sas",
+            suggested_template: Template::Line,
+            meta: vec![("Rows".to_string(), r.rows.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An nCode / Somat SIE file (T671), recognised by its block magic.
+    if kind == ImportKind::Auto && sie::looks_like_sie(&bytes) {
+        let r = sie::read_sie(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "sie",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
             warnings: r.warnings,
         });
     }

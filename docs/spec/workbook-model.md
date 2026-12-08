@@ -1492,7 +1492,11 @@ use the reader defaults. Re-Import... starts its file picker at the recorded pat
 same settings to the chosen file. Origin documents reuse of saved options and an option-editing
 dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
 
-Both commands require an imported source. Re-Import... by changing options (T98, 2026-12-01, Origin's
+Both commands require an imported source: a book read from one data file by any importer (ASCII, CH
+Instruments, Excel, PDF tables and, since 2026-12-08, every other one: JCAMP-DX, WAV, SPC, NetCDF, EDF, ISF, Igor,
+MATLAB, SPE, mzXML, TDMS, OPUS, SPSS, FAMOS, KaleidaGraph, MDF, ABF, HEKA, HDF5, SigmaPlot, SAS, CDF, SIE, Prism,
+RPC III), read again by the automatic dispatch; a book taken from an Origin project (`.opj`, `.opju`) is not one
+file's data and has none. Re-Import... by changing options (T98, 2026-12-01, Origin's
 `dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
 (Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
 the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,

@@ -36,8 +36,19 @@ The import's header facts are the header text and the variables read.
 
 - Cell arrays, structures, objects, sparse arrays and arrays of more than two dimensions (left out with a warning;
   not measured in Origin).
-- MATLAB 7.3 files (HDF5 inside) and level 4 files (refused with that reason).
+- Level 4 files (refused with that reason).
+- MATLAB 7.3: sparse, complex (compound), cell and structure arrays (left out with a warning).
 - Origin's import options.
+
+## 4. MATLAB 7.3 files (T667)
+
+A MATLAB 7.3 file keeps the 128-byte text header (`MATLAB 7.3 MAT-file ...`) in a 512-byte user block before HDF5,
+read by `sheaf_io::hdf5::format` (T665). Each dataset of the root group is a variable whose `MATLAB_class` attribute
+names its class; numeric classes, `logical` and `char` (UTF-16 codes) are read and laid out as section 2, in name order
+(the order HDF5 keeps them). MATLAB stores an r x c array column by column as an HDF5 dataset of dimensions [c, r], so
+column j is the j-th run of r values. Arrays marked `MATLAB_empty`, the `#refs#` group and arrays of more than two
+dimensions are left out. Not measured in Origin (Origin 2016's Matlab filter predates 7.3; a hung Origin also blocked
+probes on 2026-12-08).
 
 ## Tests
 

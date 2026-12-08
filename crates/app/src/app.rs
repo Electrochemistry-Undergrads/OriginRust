@@ -8693,7 +8693,7 @@ impl SheafApp {
                     &[
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
-                        "1", "raw", "qda", "qpc", "mdf", "abf", "h5", "hdf5", "he5",
+                        "1", "raw", "qda", "qpc", "cdf", "mdf", "abf", "h5", "hdf5", "he5", "jnb", "sas7bdat", "sie",
                     ],
                 )
             };
@@ -10824,8 +10824,11 @@ pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::Imp
     match book.source.as_ref()?.importer.as_str() {
         "ascii" => Some(sheaf_io::ImportKind::Ascii),
         "chi" => Some(sheaf_io::ImportKind::Chi),
-        "excel" | "pdf" => Some(sheaf_io::ImportKind::Auto),
-        _ => None,
+        // A book taken from an Origin project is not one file's data.
+        "opj" | "opju" | "" => None,
+        // Every other importer (Excel, PDF, JCAMP-DX, WAV ... SIE) reads one file that the automatic dispatch
+        // recognises again by its content or extension.
+        _ => Some(sheaf_io::ImportKind::Auto),
     }
 }
 

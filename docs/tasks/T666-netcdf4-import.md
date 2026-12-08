@@ -1,0 +1,19 @@
+# T666: Import NetCDF-4 files
+
+**Status:** done 2026-12-08 (Claude Windows "claude:work", `docs/spec/import-netcdf.md` section 4); not measured (a hung
+Origin blocked probes). Parity gap "no NetCDF-4".
+**Size:** S.
+
+## What it does
+
+A `.nc` file holding HDF5 goes through the T665 reader: the root group's datasets in creation order are the variables,
+dimension scales and `DIMENSION_LIST` references give each variable its dimension, and the classic NetCDF layout of
+T649 follows. Dense link storage (fractal heap and version 2 B-tree name index) is read for groups of many variables.
+
+## Left
+
+- Variables in groups, dense attribute storage, user-defined types; measuring against Origin.
+
+## Tests
+
+- `crates/io/src/netcdf4/tests.rs` (3 tests), the classic tests in `crates/io/src/netcdf.rs`.

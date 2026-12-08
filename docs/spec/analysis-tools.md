@@ -1105,8 +1105,10 @@ a signal or response (measured in Origin 2016 on 2026-12-08, T673, `re-workspace
 with `cell(r,c) = NANUM`): **Convolution reads it as 0** (1, --, 3, --, 5 with 1, 0.5, 0.25 gives 1, 0.5, 3.25,
 1.5, 5.75, 2.5, 1.25; the same for a missing first value or one in the response, and circular too), **Correlation
 leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; three circular values; also in the
-second signal and with Normalize). Origin also counts a missing value set in a column's last cell (0 for `conv`),
-which Sheaf cannot tell from padding. The windows list
+second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
+the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
+also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. STFT,
+IFFT and the FFT filters still refuse missing values (not measured). The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
 Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
 [--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]

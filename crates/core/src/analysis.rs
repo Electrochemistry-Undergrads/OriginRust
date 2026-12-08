@@ -1817,7 +1817,7 @@ struct SheetColumn {
 /// shorter column).
 #[derive(Clone, Copy, PartialEq)]
 enum Missing {
-    /// Read as 0 (Origin 2016's `conv`, T673, measured 2026-12-08).
+    /// Read as 0 (Origin 2016's `conv`, `deconv` and `hilbert`, T673, measured 2026-12-08).
     Zero,
     /// Left out (Origin 2016's `corr1`, T673: 1, --, 3, --, 5 correlates as 1, 3, 5).
     Skip,
@@ -3509,10 +3509,14 @@ impl Project {
             Tool::Deconvolution(spec) => {
                 let (_, _, rcol) = self.locate(spec.response).ok_or(AnalysisError::NoSuchColumn(spec.response))?;
                 let rshort = rcol.short_name.clone();
-                let response =
-                    signal_values(rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rshort.clone()))?, &rshort)?;
+                // Origin 2016 (T673): a missing value in the signal or response is 0.
+                let response = signal_values_with(
+                    rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rshort.clone()))?,
+                    &rshort,
+                    Missing::Zero,
+                )?;
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
                     let step = match spec.interval {
                         Some(d) if d.is_finite() && d > 0.0 => d,
                         Some(d) => return Err(AnalysisError::BadOption(format!("{d} is not a usable interval"))),
@@ -3882,7 +3886,8 @@ impl Project {
             }
             Tool::Hilbert => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    // Origin 2016 (T673): a missing value is 0.
+                    let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
                     beside.push(NewColumn {
                         after: inp.id,
                         long_name: format!("Hilbert transform of {}", inp.name),
@@ -5577,6 +5582,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
     fn missing_values_in_signals_are_taken_as_origin_2016_does() {
         // T673 probe p3: A = 1, --, 3, --, 5 and B = 1, 0.5, 0.25. Convolution reads the gaps as 0, correlation
         // leaves them out (1, 3, 5: lags -2 to 2).
@@ -5608,6 +5614,23 @@ mod tests {
         // Only missing values: nothing to work with.
         let empty = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![n, n])).unwrap();
         assert!(p.analyze(&request(&[d], corr(empty, false))).is_err());
+        // Hilbert and Deconvolution read a missing value as 0 (probe p4): the same result as with a 0 there.
+        let y = |v: f64| vec![3.0, 1.0, 4.0, 1.0, v, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, 8.0, 9.0, 7.0, 9.0, 3.0];
+        let gap = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y(n))).unwrap();
+        let zero = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y(0.0))).unwrap();
+        let hilbert = |p: &mut Project, c| {
+            let r = p.analyze(&request(&[c], Tool::Hilbert)).unwrap();
+            p.numeric(r.new_columns[0]).unwrap().to_vec()
+        };
+        let h = hilbert(&mut p, gap);
+        assert_eq!(h, hilbert(&mut p, zero));
+        assert!((h[0] - 2.2211747275232945).abs() < 1e-12 && (h[4] + 5.9875821397142364).abs() < 1e-12, "{h:?}");
+        let s = vec![1.0, 2.5, n, 6.0, 7.75, 5.5, 3.25, 1.25];
+        let sig = p.add_column(book, 0, Designation::Y, ColumnData::numeric(s)).unwrap();
+        let spec = DeconvolutionSpec { response: b, normalize: false, circular: false, interval: Some(1.0) };
+        let v = run(&mut p, sig, Tool::Deconvolution(spec)).1;
+        let want = [1.0024719992675561, 2.0004882961516146, -1.2508621478926967, 6.1253089999084436];
+        assert!(v.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{v:?}");
     }
 
     #[test]

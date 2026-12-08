@@ -1,4 +1,4 @@
-# T673: Missing values inside signals for Decimation, Convolution and Correlation
+# T673: Missing values inside signals for Decimation, Convolution, Correlation, Hilbert and Deconvolution
 
 **Status:** done 2026-12-08 (Claude Windows "claude:gmail", `docs/spec/analysis-tools.md` 13 and 13.4). Measured in
 Origin 2016 (`re-workspace/scratch/t673`, local only).
@@ -12,7 +12,7 @@ Origin 2016:
 
 - `decimate` leaves out each row whose X or Y is missing, decimates and filters the others, and puts a missing row
   back at each left-out row's own index (rows of 0 reach an index past the end): `sheaf_calc::decimate_skipping_missing`.
-- `conv` reads a missing value in the signal or response as 0.
+- `conv`, `deconv` and `hilbert` read a missing value in the signal or response as 0 (`cohere` already did).
 - `corr1` leaves missing values out of both signals.
 - `fft1` refuses them, as Sheaf already did.
 
@@ -20,7 +20,7 @@ Origin 2016:
 
 - A missing value set in a column's last cell counts in Origin (0 for `conv`, a missing row for `decimate`); Sheaf
   drops trailing missing values as the padding of a shorter column.
-- The other signal tools (Hilbert, coherence, STFT, deconvolution, wavelets) still refuse missing values; not measured.
+- STFT, IFFT, the FFT filters and the wavelet tools still refuse missing values; not measured.
 
 ## Tests
 

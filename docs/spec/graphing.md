@@ -923,8 +923,8 @@ then adds no history. Other font edits retain the flag. The
 title colours and Text Color Follows Plot; the
 [`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
 plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
-Origin 2016 measurement. The existing renderer follows the first drawable plot;
-substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+Origin 2016 measurement. At this stage the renderer followed the first drawable plot;
+numeric title-reference selection is added in the follow-up below. Toolbar Auto remains legend-only.
 
 An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
 worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
@@ -943,7 +943,32 @@ states add no history. Project and OPJ companion saves retain the flag and fixed
 RGB backup. This route follows the current
 [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
 placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
-Rendering keeps the first-drawable-plot policy described above.
+Rendering uses the title-reference selection described below, with the first drawable plot as fallback.
+
+Indexed title references (2026-12-08): Cartesian X/Y titles substitute
+current-layer `%(n)` and `%(n,@option)` references using the existing plot-name/metadata decoder.
+Bare `%(n)` uses the existing plot label (first comment line, then long name, then short name);
+`@LG` requests the long/short name with units through the existing option decoder.
+The one-based number selects the layer's saved plot slot, including hidden plots. When the title's
+Follow Plot flag is set, its base text colour comes from the first valid explicit numeric reference;
+without one it retains the first-drawable-plot fallback. Multiple-reference priority is Sheaf policy.
+Axis lines and tick labels keep their existing colour source, and fixed title RGB remains available.
+Paired edges inherit their axis's title text and font settings, including with inward placement;
+facing-edge overrides do not store a separate title string. Separate opposed layers resolve their
+own title references and colours independently.
+
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents indexed plot references in axis titles; the
+[Title-tab reference](https://docs.originlab.com/origin-help/axesref-title/) ties followed colour to
+title substitution. This is documentation evidence, not a new native interaction measurement.
+Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
+numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Layer-qualified references, X/Y
+suffixes, complex options and the page's automatic title-index controls remain open. Rendering
+keeps the original title strings, source data and model/file fields unchanged.
+Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
+strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
+inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online

@@ -445,6 +445,20 @@ Scoped formatting, strict Plot all-target Clippy, all 844 Plot tests, inventory 
 checks pass. Both new regressions fail on the unchanged renderer and pass with the fix.
 Full workspace validation and local main integration remain pending.
 
+Indexed title text/colour follow-up (2026-12-08; scoped checks passed): Cartesian X/Y titles
+resolve current-layer numeric `%(n,@option)` references with the existing metadata decoder.
+Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable
+when another plot is hidden. Fixed RGB, automatic titles, axis/tick colours and raw saved text stay
+unchanged. Protected/unsupported numeric references stay literal and inserted metadata is not rescanned.
+Graphing 7.4 records the documentation contract and Sheaf's multiple-reference priority policy.
+Review coverage includes inherited facing titles, hidden primary titles, inward placement and
+independent opposed layers with different indexed sources. Facing overrides do not store a
+separate title string; no new Core field or pairing semantics are introduced.
+The baseline regression failed on unchanged production at the wrong red colour and literal token.
+Qualified references, X/Y suffixes, complex options and page title-index controls remain open.
+Formatting, strict Plot all-target Clippy, all 851 Plot library tests (twelve title regressions),
+the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected

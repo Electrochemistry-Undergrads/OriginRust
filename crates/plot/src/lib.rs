@@ -11,6 +11,7 @@
 //! [`render_raster`] together with [`layout_geometry`].
 
 mod axis_offset;
+mod axis_title_refs;
 mod brackets;
 mod break_cut;
 mod dash;
@@ -177,6 +178,8 @@ mod text_prime_tests;
 mod text_rgb_tests;
 #[cfg(test)]
 mod text_script_pair_tests;
+#[cfg(test)]
+mod title_source_color_tests;
 #[cfg(test)]
 mod treemap_tests;
 #[cfg(test)]

@@ -779,6 +779,36 @@ source/identity/cleanup receipts and images remain local in the measuring worktr
 `target/t59-native-sort-v2/run-1796746636543630500/`. Descending, tied, missing or masked
 rows, other style properties and native storage still need their own measurements.
 
+**Manual colours during descending and tied sorts (Origin 2016, measured 2026-12-08).**
+Six further synthetic worksheets used `wsort bycol:=1 c1:=1 c2:=2 r1:=1 r2:=4`, with
+separate fill and text-colour controls for each case. Initial row fills were red, blue,
+white, yellow; initial text colours were red, blue, `color(green)`, black.
+
+- Descending distinct keys: A = 30, 10, 40, 20 and B = 301, 101, 401, 201 became
+  40/401, 30/301, 20/201, 10/101. Fills became white/red/yellow/blue and text became
+  green/red/black/blue, following the source rows.
+- Ascending ties: A = 20, 10, 20, 10 and B = 201, 101, 202, 102 became
+  10/102, 10/101, 20/202, 20/201. Equal-key rows reversed their initial order in this
+  fixture. Fills became yellow/blue/white/red and text became black/blue/green/red.
+- Descending ties on a fresh copy of that input became 20/201, 20/202, 10/101, 10/102.
+  Equal-key rows retained their initial order in this fixture. Fills became
+  red/white/blue/yellow and text became red/green/blue/black.
+
+The fills and text colours followed the observed row permutation in every case.
+Sheaf already moves manual formats with values and keeps equal-key rows stable in
+both directions (`Project::sort_range_in_rows` and `sort_nested_in_rows`). Its ascending
+tie order therefore differs from this native fixture. No general Origin tie algorithm
+or stable-sort guarantee follows from these examples, and no sort-engine change is made.
+Missing/masked rows, other style properties, conditional precedence and native storage
+remain unmeasured by these controls.
+
+All 96 numeric readbacks and twelve original before/after PNGs were checked and the
+PNGs inspected directly. The helper finished normally; after COM Exit the guard closed
+the verified owned instance through its retained process handle. Both are terminal,
+the native mutex is released, and the pre-existing instance's identity is unchanged.
+Local provenance: `target/t59-sort-edges/run-1796755211516176000/` in the measuring worktree.
+The earlier ascending-only subsection records the scope before this follow-up.
+
 Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing styles use the
 existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit
 point sizes convert by 4/3 for the grid. Row heights derive from font metrics, with a 16 px

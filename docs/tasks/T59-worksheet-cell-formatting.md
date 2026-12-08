@@ -335,3 +335,26 @@ This confirms the existing selected-column manual text/fill reordering behavior 
 The earlier dated histories remain intact. Descending, tied, missing or masked rows,
 other formatting properties, conditional precedence and native storage remain separate
 measurements; these three controls do not close the full worksheet-formatting brief.
+
+## Manual colours with descending keys and ties (2026-12-08)
+
+Six further fresh worksheets extend the earlier ascending-only measurement (GUI 3,
+**Manual colours during descending and tied sorts**). Separate fill and text-colour
+controls sort both columns over rows 1..4. With distinct keys, descending rows become
+40/401, 30/301, 20/201, 10/101 and both properties follow their values.
+
+For A = 20, 10, 20, 10 and B = 201, 101, 202, 102, native ascending output is
+10/102, 10/101, 20/202, 20/201; descending on a fresh copy is
+20/201, 20/202, 10/101, 10/102. Thus equal keys reverse their initial order in this
+ascending fixture and retain it in this descending fixture. Manual fills and text
+colours follow the actual permutation in all six cases. Sheaf's existing sort is
+stable in both directions, so the ascending tie order is an observed difference;
+no general native tie algorithm is inferred and no Rust behavior changes here.
+
+All 96 numeric readbacks and twelve directly inspected original PNGs pass controls.
+The helper exits normally; the ownership guard closes its verified native process
+through the retained handle after COM Exit. Both are terminal, the native mutex is
+released and the pre-existing instance identity is preserved. Local provenance:
+`target/t59-sort-edges/run-1796755211516176000/` in the measuring worktree.
+Earlier dated history is unchanged. Missing/masked rows, other style properties,
+conditional precedence and native storage remain open, as does broader tie-order parity.

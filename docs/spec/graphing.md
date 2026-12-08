@@ -7365,6 +7365,20 @@ and [plot metadata notation](https://docs.originlab.com/labtalk/ref/options-subs
 Blank or `<auto>` uses the measured defaults for these windows (`Graph<n>` and `<graph> - Copy`).
 Sheaf applies its short-name rules and adds a number to resolve case-insensitive collisions.
 
+**Auxiliary data references in batch copies (2026-12-08).** Sheet copies use the existing
+column match for colour, bubble size, base, data-label and axis tick-label columns as well as
+X/Y and errors. Plot offsets and their follows, slope annotations and rug plot choices also
+follow the matched columns through `Graph::remap_columns`. A copy's labels and automatic
+scale titles therefore read its replacement data. The source graph and worksheet data stay fixed.
+
+Column copies use their existing first-Y/associated-X mapping for these references too;
+independent data sources retain their columns. Unmatched columns retain the existing source
+fallback. The same one-step batch history and project persistence apply. These are Sheaf
+data-consistency rules extending the existing replacement operation, with no fresh Origin
+2016 measurement or change to matching choices. Whole-book batching remains open.
+The existing default-width layout can overlap and clip long colour/bubble-scale titles in
+both the source and copy; this data-reference correction retains that geometry.
+
 ## 29. Graph themes: Save Format as Theme and Theme Organizer (T102, measured 2026-11-16, Origin 2016)
 
 Measured with screenshots (`re-workspace/scratch/t102`, local only):

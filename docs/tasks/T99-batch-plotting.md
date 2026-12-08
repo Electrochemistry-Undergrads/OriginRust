@@ -22,3 +22,17 @@ copy plots and how it is named, what the page menu's Duplicate does.
 
 The items are enabled and behave as measured (fixtures), one undo step, fmt/clippy/tests pass, inventory
 and spec updated.
+
+## Auxiliary column references (2026-12-08)
+
+Existing sheet/column copies use the shared graph column remapper instead of a separate X/Y/error
+list. Matched colour, size, base, data-label and axis tick-label columns follow replacement data,
+as do plot-keyed offsets/follows, slope annotations and rug choices. Column copies retain their
+existing first-Y/associated-X scope. Unmatched columns and independent data sources keep the
+existing fallback; the source graph and worksheet data stay unchanged. Graphing 28 distinguishes
+these Sheaf consistency rules from the earlier Native measurements. Whole-book batching remains open.
+
+Regressions cover the three matching modes, auxiliary references, annotation links, unmatched and
+external negative controls, the actual sheet-choice dialog, target labels/scale titles in export,
+saved-project SVG/PNG agreement and whole-project Undo/Redo. The default-width source and copy
+can both overlap/clip long scale titles; scale geometry is unchanged. No fresh Origin measurement is claimed.

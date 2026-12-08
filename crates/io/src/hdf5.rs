@@ -104,4 +104,6 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
 }
 
 #[cfg(test)]
+pub(crate) mod test_writer;
+#[cfg(test)]
 mod tests;

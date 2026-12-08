@@ -126,3 +126,17 @@ explicit policy in §13.16. This audit preserves the renderer/model contract;
 the histogram preset's exact anchor and text/box metrics still need their own
 reference. Observed overflow alone is not established as a preset parity defect.
 No new native measurement or executable-code change is claimed.
+
+## Tick interval reference audit (2026-12-08)
+
+A fresh 1600-pixel Sheaf export on the archived deterministic inputs reproduces
+X intervals 1/2/0.5, versus the archived Origin 2016 image's 2/2/0.2. Independent
+X extents and all three Count extents/intervals agree; graphing 13.16 records the
+comparison. The middle panel's crowded Count labels occur in both images, so
+that crowding alone does not warrant changing shared label geometry.
+
+An explicit-interval preview is limited to this fixture. No general histogram
+interval rule is inferred or installed. Bounded fresh Native attempts did not
+reach this preset's axis readbacks; they establish no new parity facts. Their
+owned helpers/processes are terminal. Automatic interval selection and the
+remaining preset text/box/hatch measurements stay open; executable code is unchanged.

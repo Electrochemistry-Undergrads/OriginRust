@@ -3,6 +3,7 @@
 //! renamed, moved up or down, or removed. Double-click the range to type a replacement.
 //! Edit Rule opens the window that made the rule. Each change is one undo step.
 
+mod drag;
 mod range;
 
 use super::cond_format::{range_text, rule_text};
@@ -74,6 +75,7 @@ impl CondManagerDialog {
         let mut rename: Option<(usize, String)> = None;
         let mut set_range: Option<(usize, CondRange)> = None;
         let mut swap: Option<(usize, usize)> = None;
+        let mut move_row: Option<(drag::RowDrag, usize)> = None;
         let mut remove: Option<usize> = None;
         egui::Window::new("Conditional Format Manager")
             .id(egui::Id::new("cond_manager"))
@@ -84,15 +86,24 @@ impl CondManagerDialog {
                 if count == 0 {
                     ui.label("This worksheet has no conditional formats.");
                 }
-                egui::Grid::new("cond_manager_list").striped(true).num_columns(3).show(ui, |ui| {
+                egui::Grid::new("cond_manager_list").striped(true).num_columns(4).show(ui, |ui| {
+                    ui.label("");
                     ui.strong("Name");
                     ui.strong("Range");
                     ui.strong("Rule");
                     ui.end_row();
                     for (i, (name, range, rule)) in rows.iter().enumerate() {
+                        let drag_enabled = count > 1 && self.renaming.is_none() && self.range_edit.is_none();
+                        let context = drag::RowDrag { book, sheet: sheet_index, revision, from: i };
+                        let handle = drag::source(ui, name, context, drag_enabled);
+                        if handle.drag_started() {
+                            self.selected = Some(i);
+                        }
+                        let mut row_rect = handle.rect;
                         match &mut self.renaming {
                             Some((r, text, focused)) if *r == i => {
                                 let edit = ui.add(egui::TextEdit::singleline(text).desired_width(140.0));
+                                row_rect = row_rect.union(edit.rect);
                                 // Focus once: asking every frame would keep it through Enter.
                                 if !*focused {
                                     edit.request_focus();
@@ -111,6 +122,7 @@ impl CondManagerDialog {
                             }
                             _ => {
                                 let row = ui.selectable_label(self.selected == Some(i), name);
+                                row_rect = row_rect.union(row.rect);
                                 if row.clicked() {
                                     self.selected = Some(i);
                                 }
@@ -123,6 +135,7 @@ impl CondManagerDialog {
                         }
                         if let Some(edit) = self.range_edit.as_mut().filter(|edit| edit.index == i) {
                             let input = ui.add(egui::TextEdit::singleline(&mut edit.text).desired_width(170.0));
+                            row_rect = row_rect.union(input.rect);
                             ui.ctx().accesskit_node_builder(input.id, |node| {
                                 node.set_label("Conditional format range");
                             });
@@ -153,6 +166,7 @@ impl CondManagerDialog {
                             }
                         } else {
                             let cell = ui.add(egui::Label::new(range).sense(egui::Sense::click()));
+                            row_rect = row_rect.union(cell.rect);
                             if cell.clicked() {
                                 self.selected = Some(i);
                             }
@@ -167,7 +181,10 @@ impl CondManagerDialog {
                                 });
                             }
                         }
-                        ui.label(rule);
+                        row_rect = row_rect.union(ui.label(rule).rect);
+                        if let Some(from) = drag::target(ui, &handle, row_rect, context, count, drag_enabled) {
+                            move_row = Some((from, i));
+                        }
                         ui.end_row();
                     }
                 });
@@ -203,7 +220,7 @@ impl CondManagerDialog {
                     }
                     ui.weak("Use A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
                 } else {
-                    ui.weak("The upper format wins where ranges overlap. Double-click a name or range to edit it.");
+                    ui.weak("The upper format wins. Drag a left-hand grip to reorder; double-click a name or range to edit it.");
                 }
             });
         if let Some((i, name)) = rename {
@@ -230,6 +247,20 @@ impl CondManagerDialog {
                 }
             });
             self.selected = Some(b);
+        }
+        if let Some((from, to)) = move_row
+            && doc.revision() == from.revision
+        {
+            doc.apply("Move conditional format", |p| {
+                if let Some(formats) = formats_of(p, book, sheet_index)
+                    && from.from < formats.len()
+                    && to < formats.len()
+                {
+                    let format = formats.remove(from.from);
+                    formats.insert(to, format);
+                }
+            });
+            self.selected = Some(to);
         }
         if let Some(i) = remove {
             doc.apply("Remove conditional format", |p| {

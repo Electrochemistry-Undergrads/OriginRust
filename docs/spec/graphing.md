@@ -7930,25 +7930,38 @@ toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the
 `integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
 passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
 
-## Rise Time gadget: Gadgets > Rise Time... (T138, 2026-11-18, **not measured**)
+## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07)
 
-Origin 2016's Gadgets menu has Rise Time.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured in Origin (the gadget's X-Function with its dialog opened and read control by control, and the
+graph it draws exported as a picture) on synthetic ramps. It reuses the Integrate gadget's range.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. Origin first shows a settings window; Sheaf has none.
-- **Moving the range:** its edges and body drag as the Integrate gadget's do.
-- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of
-  rows whose X lies in it):
-  - The amplitude runs from the smallest to the largest Y.
-  - The levels are 10 % and 90 % of the amplitude above the smallest Y.
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers. Origin first
+  shows a settings window; Sheaf has none. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave
+  0.6 to 4.6). The range is shaded light yellow.
+- **Origin's settings (dialog, tabs ROI Box, Rise Range, Quantities, Output To, Display on Graph, Advanced):**
+  Tool Rise Time or Fall Time; Method Linear Search (others: Histogram, Largest Triangle); high and low state
+  level, each Auto (default) or typed; rise range From 10 % to 90 % of the step height; the quantities VMin,
+  VMax, dV, VrefMin, VrefMax, dVref, T1, T2, dT, Velocity, MaxVelocity, noise levels; output to the Script
+  Window, Results Log or the worksheet; on the graph the State Level, Rise Time and Rise Range indicators;
+  Advanced: Low and High Level Determine (Average or Maximal Mean), smoothing points 50, tolerance 0.03 %.
+  Sheaf keeps the defaults (10 %, 90 %, Linear Search, Auto levels) and none of these are editable.
+- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of rows
+  whose X lies in it):
+  - The state levels are the plateaus, not the extremes: on a curve with a plateau of 12 after an overshoot to
+    14 and a base of 2, Origin reported levels 2 and 12 (rise range 8). Sheaf takes the mean of the fullest of
+    100 equal Y bins in the lower half and in the upper half of the range (Origin's exact rule, "Average", is
+    not known).
+  - The reference levels are 10 % and 90 % of the step height above the low state.
   - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - The time is the X distance from the first crossing of the first level (10 % for a rise, 90 % for a
-    fall) to the next crossing of the other. Crossings are interpolated between neighbouring points.
-- **What it draws:** blue lines at the two levels across the range, and red circles at the two crossings.
-  The label at the top reads "Rise Time = t" or "Fall Time = t" (six significant digits), or
-  "Rise Time: no step in the range".
+  - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
+    2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.
+- **What it draws:** red lines at the two state levels across the range (Origin draws the state levels; Sheaf
+  also draws the reference levels), red filled squares at the two crossings, and the labels "Rise Time=1.6"
+  and "Rise Range=8" (six significant digits) above the range, or "Rise Time: no step in the range".
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not measured:** Fall Time on a falling curve through Origin, the Histogram and Largest Triangle methods,
+  Maximal Mean, typed state levels, the output sheet columns and Results Log text (they cannot be read through
+  automation; the Origin session shared with other runs made GUI pictures unreliable).
 
 ## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, **not measured**)
 

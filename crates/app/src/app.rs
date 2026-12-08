@@ -3404,6 +3404,11 @@ impl SheafApp {
             Action::Trendline { graph, layer, plot, edit } => {
                 self.trendline = TrendlineDialog::new(&self.doc, graph, layer, plot, edit);
             }
+            Action::EditTrendline { graph, layer, plot, trendline, revision } => {
+                if self.doc.revision() == revision {
+                    self.trendline = TrendlineDialog::edit_at(&self.doc, graph, layer, plot, trendline);
+                }
+            }
             Action::Refresh(active) => self.refresh(active),
             Action::RowFilterDialog { book, column } => {
                 self.row_filter = RowFilterDialog::new(&self.doc, book, column);
@@ -8688,7 +8693,7 @@ impl SheafApp {
                     &[
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
-                        "1", "raw", "qda", "qpc",
+                        "1", "raw", "qda", "qpc", "mdf", "abf", "h5", "hdf5", "he5",
                     ],
                 )
             };
@@ -9361,9 +9366,14 @@ impl SheafApp {
             match dialog.show(ctx, &self.doc) {
                 ExportOutcome::Open | ExportOutcome::Applied(_) => {}
                 ExportOutcome::Closed => self.export_sheet_image = None,
-                ExportOutcome::Saved(path) | ExportOutcome::SavedWithNotes(path, _) => {
+                ExportOutcome::Saved(path) => {
                     self.export_sheet_image = None;
                     self.say(format!("Exported the sheet to {}", path.display()));
+                }
+                ExportOutcome::SavedWithNotes(path, notes) => {
+                    self.export_sheet_image = None;
+                    let folder = path.parent().map(|d| d.display().to_string()).unwrap_or_default();
+                    self.say(format!("Exported {} to {folder}", notes.join(", ")));
                 }
                 ExportOutcome::Failed(error) => self.message = Some(("Could not export the sheet".into(), error)),
             }

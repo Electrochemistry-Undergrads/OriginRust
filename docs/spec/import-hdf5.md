@@ -1,0 +1,52 @@
+# Importing HDF5 files
+
+T665. Origin 2016 has an HDF5 filter (`Filters/HDF5.oif`, X-Function `impHDF5`, `*.h5; *.he5; *.hdf5`, "file version up
+to 1.8.2"; its Origin C in `OriginC/OriginLab/HDF5MANAGER.H`, on the HDF5 library). Sheaf reads HDF5 files through the
+ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.h5`, `.hdf5` and `.he5`, drag and drop;
+`sheaf_io::hdf5`), recognised by the HDF5 signature at 0 or after a user block (512, 1024 ... bytes). The reading
+follows the HDF5 file format specification (no HDF5 library). The layout follows Origin's source; it was **not
+measured**: on 2026-12-08 a hung Origin (pid 9212, left for the owner) blocked every Origin session. The hand-written
+test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
+
+## 1. File
+
+- **Superblock** 0 or 1 (sizes of offsets and lengths, base address, the root group's symbol table entry) or 2 and 3
+  (the root object header address).
+- **Object headers** version 1 and 2 (`OHDR`), with continuation blocks (`OCHK` for version 2); checksums are not
+  checked.
+- **Groups**: symbol tables (a version 1 B-tree of `SNOD` nodes and a local heap of names) or link messages (hard
+  links; soft and external links are skipped). Groups whose links sit in a fractal heap (dense storage) are refused with
+  a warning.
+- **Datasets**: dataspace versions 1 and 2 (scalar, simple); datatypes integer (1, 2, 4, 8 bytes, signed or not, either
+  byte order), float (4, 8 bytes), fixed-length and variable-length (global heap) strings; data layout versions 1 to 4:
+  compact, contiguous, chunked with a version 1 B-tree (layouts 1 to 3), a single chunk, implicit or non-paged fixed
+  array index (layout 4); the deflate, shuffle and Fletcher-32 filters.
+- **Attributes** versions 1 to 3 whose value is text or one number.
+
+## 2. Workbook
+
+| | Origin 2016 (from its source) | Sheaf |
+|---|---|---|
+| Datasets read | all | the same |
+| Order | datasets of 2 or more dimensions first; within each group its own datasets, then its subgroups, in name order | the same |
+| Books | a book per dataset, in a project folder named after the file (subfolders per group) | one book, long name the file name, a sheet per dataset named after it (a number added to repeated names) |
+| 1-D and scalar | one column, long name the dataset's name, comment `Member of "/g1/x"` | the same |
+| Units | none (attributes only in the sheet's information tree) | the `units` attribute |
+| 2-D and more, numeric | a matrix (rows the next-to-last dimension, columns the last; a matrix object per index of the leading dimensions) | a column per index of the last dimension ("m 1", "m 2" ...), rows the other dimensions in order |
+| Strings | a text column (a scalar string goes to a Note window) | a text column |
+| Compound, enum, reference, array types | columns per member, `value:name`, paths, text | left out with a warning |
+
+## 3. Not done
+
+- Dense (fractal heap) groups and attributes, extensible-array and version 2 B-tree chunk indexes, paged fixed arrays,
+  filters other than deflate, shuffle and Fletcher-32 (szip, n-bit, scale-offset).
+- Compound and other datatypes, matrices for 2-D datasets, images (`CLASS="IMAGE"`), NetCDF-4 and MATLAB 7.3 files
+  (both are HDF5; the NetCDF and MATLAB importers still refuse them).
+
+## Tests
+
+- `crates/io/src/hdf5/tests.rs`: an "earliest" file (superblock 0, symbol-table groups, contiguous, compact and chunked
+  data with shuffle and deflate, fixed strings, a text attribute); a "latest" file (superblock 2, version 2 object
+  headers, link messages, a layout 4 single filtered chunk, a variable-length string attribute); a user block, repeated
+  names, refusals.
+- `crates/cli/tests/import_hdf5.rs`: `sheaf import` of an HDF5 file.

@@ -585,6 +585,12 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 - **Overlap.** Later ranges win property by property. A transparent colour means "no fill" or
   "default text colour", an empty font name "default font", size 0 "default size" and alignment
   Auto "left for text, right for numbers"; each lets a later range undo an earlier one.
+- **Conditional fill.** Matched conditional fill takes priority over manual fill, as documented in
+  Origin's [Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
+  (checked 2026-12-07; GUI 3). Both application orders use the same existing resolver. Conditional
+  evaluation leaves the manual ranges intact, so losing the match or removing the rule reveals the
+  manual fill. Grid, print/image and Excel snapshots share this resolution. Text-colour priority and
+  Native2016 precedence remain unmeasured; no banded-row or rule-overlap parity is established here.
 - **Applying.** Appends a range, merging into the last one when it has the same target, or the
   same style on the same rows of other columns or on touching row spans of the same columns.
   Earlier ranges wholly inside the new one lose the properties it sets.
@@ -1448,6 +1454,22 @@ vector formats. Origin documents Whole, Selection and Visible. Sheaf's selection
 the existing worksheet print metrics. Visible area and the effect of Origin's
 Begin/End settings remain open.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
+
+### 13k.4 Sheets in Book and Overwrite Existing (T97, measured 2026-12-08, Origin 2016)
+
+Measured with `expWks` from LabTalk (`re-workspace/scratch/t97b`, local only) on a book with two sheets. Select
+Sheet(s) **Sheets in Book** (`export:=book`) writes every sheet of the book in order under the one File Name; a name
+that is already taken is handled by **Overwrite Existing**: Auto Rename (`overwrite:=rename`) appends the first free
+number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; with no name `.png`, `1.png`),
+Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
+default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
+
+Sheaf: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
+Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
+the chosen file). Every sheet, the first too, goes by the rule
+(`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
+Origin's; Export Area applies to Current Sheet only (Sheets in Book writes
+whole sheets). Sheets in Folder, Project and Specified are not offered.
 
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 

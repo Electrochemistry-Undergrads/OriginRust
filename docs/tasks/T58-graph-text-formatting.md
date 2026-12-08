@@ -433,6 +433,18 @@ The tests cover dynamic metadata, raw legend references, whole-project scope,
 Undo/Redo, no-op/stale selection and exact graph/SVG project/companion reopen.
 Full workspace checks and local main merge remain pending.
 
+Whitespace font-name follow-up (2026-12-07): fourteen fresh Origin 2016 controls verify Arial
+inside padded or whitespace-only font switches under Courier New and Times New Roman, with
+the enclosing family restored afterward. Padded Symbol keeps Latin text. The shared renderer
+uses that measured fallback while retaining nested styles and existing font lookup for valid
+names (graphing 7.6). Configurable modern default-font aliases remain open. The scoped
+regressions cover family/width restoration and SVG/EPS/EMF/raster agreement; integration
+validation is recorded on the board.
+
+Scoped formatting, strict Plot all-target Clippy, all 844 Plot tests, inventory and whitespace
+checks pass. Both new regressions fail on the unchanged renderer and pass with the fix.
+Full workspace validation and local main integration remain pending.
+
 Indexed title text/colour follow-up (2026-12-08; scoped checks passed): Cartesian X/Y titles
 resolve current-layer numeric `%(n,@option)` references with the existing metadata decoder.
 Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable

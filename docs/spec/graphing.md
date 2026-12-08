@@ -473,10 +473,10 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - The minor tick count is 1 in every case, so `h = step / 2` is the minor spacing.
 - Limits: `from = floor((lo - 0.08 span) / h) * h`, `to = ceil((hi + 0.08 span) / h) * h`. So the limits need not be multiples of the major step: 0..19.2 gives -2..21 with step 2. Ticks are at multiples of the step (0, 5, 10 for 0..10), the limits are minor ticks.
 - Major step: let `E = 1.16 * span` and bring `E` into `[1.05, 10.5)` by powers of ten (`b` the power, `x = E / b`). Then the step is `0.5 b` for `x < 2.25`, `b` for `x < 4.5`, `2 b` otherwise. In terms of the span in one decade: 0.2 up to 0.9052, then 0.5 up to 1.94, 1 up to 3.88, 2 up to 9.05, 5 up to 10.34 (all times powers of ten). **One exception, measured but not understood:** for `E` from 12 to 40 (span 10.35 to 34.48) the step is 2, in that decade only (the same scaled spans in the decades 100 and 1000 or 1 and 0.1 follow the rule). All 464 cases match, including the 56 of the first probe.
-- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it does not follow the Rescale Margin either: data 0..10 give step 5 at margins 2, 4, 8, 12, 16 and 20 (the only deviation: 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
+- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it follows the Rescale Margin only in the window of 2 once the padded span exceeds 40 (see "Measured 2026-12-08" below; 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
 - A script that sets `layer.y.from`/`to` leaves the increment where it was (it stayed 5 for all 23 ranges tried); Sheaf recomputes the step for fixed limits with its older rule (`nice_step(span / 5)`), which was kept.
 - Column plots (`plot:=203`): the base end gets no margin and the span runs from the base: data 1..4 give 0..4.5 with step 1, 1..4.5 give 0..5 with step 2, 1..10 give 0..12.5 with step 5, 1..100 give 0..125 with step 50. This is the rule above with the margin on one side and `E = 1.08 * span`. Data that cross zero follow the two-sided rule (-5..3 gives -6..4, step 2). All-negative columns mirror the positive ones only roughly (-1..-4 gives -4.5..0, step 1, but -1..-4.5 gives step 1 where the mirror would be 2, and -1..-40 gives -50..10): only the positive case is implemented, the negative one uses the mirror.
-- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label.
+- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label; a text X column's category axis takes the margin (measured, below).
 
 **Log axis** (`layer.y.type = 2; layer -a`; 137 cases). The margin is 8 % of the span in log10 units, taken on each side: `lo' = lo * 10^(-0.08 s)`, `hi' = hi * 10^(0.08 s)` with `s = log10(hi / lo)`. The limits are not whole decades (data 2.06..8 give 1.7778..9, 1.5..150 give 1..300). By `s`:
 - `s > 5` (5.079 and above; exactly 5.0 is in the next class): whole decades outside `lo'..hi'` (1..1e6 gives 0.1..1e7).
@@ -484,7 +484,29 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - `s < 0.92`: linear ticks. The limits are `floor(lo' / g) * g` and `ceil(hi' / g) * g` with `g = inc / 9` (`inc` the major step, `minorticks = 8` so `g` is the minor spacing), and `inc` is taken from `E = hi' - lo'`: the table of the linear axis (without the exception) for `E < 1.45`; 1 up to `E = 20.4`; above that `0.5 b` for `x < 4.6`, `b` for `x < 9.3`, `2 b` beyond (`b` the power of ten of `E`, `x = E / b`). Origin labels the multiples of `inc` inside the range (2..9 for data 2.06..8; 20, 30, ..., 60 for 20..60; 1, 1.2, 1.4 for 1..1.5), no minor tick labels. The table matches every narrow case of the fixture; between `E` 1.45 and 20.4 the step stays 1 where the linear table would give 2 or 5, and the boundary between 4.5 and 4.6 and between 9.0 and 9.3 are narrow intervals, not pinned.
 - Fixed limits with less than a decade (`log10(max / min) <= 1`, the `@TL` rule of section 3.3) get linear ticks in Sheaf too, with `inc` from the same table for `E = max - min`; Origin's choice there was not measured.
 
-**Still not measured:** the margin rule on log axes with a margin other than 8, all-negative columns, the step of a linear axis for margins above 16 %, `layer.y.rescaleMargin` on column plots, and the X axis of line graphs with text labels.
+**Measured 2026-12-08** (`plotxy` + `layer -a`, 83 cases, `re-workspace/scratch/autorange-more`, local only; fixture
+`crates/core/tests/origin_axis_range_more.rs`):
+- Margins above 16 %: the limits follow the margin as above and the step keeps the table, except in the window of 2
+  (scaled spans 12 to 40): its step of 2 holds while the span padded by the margins, `span * (1 + 2 m)`, is at most
+  40; beyond, the step is half the table's step for the padded span. 0..30 gives step 2 up to 16 %, 5 (-7.5..37.5) at
+  18, 20 and 22 %, 10 from 25 % (-10..40, then -15..45 at 40 and 50 %); 0..25 keeps 2 up to 30 % and gives 10 at
+  50 % (-15..40); 0..15 and 0..20 keep 2 up to 50 %; 0..10 and 0..3 keep 5 and 1 at every margin.
+- All-negative data on line plots follow the same rule as positive data (-10..-1 gives -11..0 step 2, -100..-3 gives
+  -125..25 step 50).
+- Column plots keep the bound base at margins 2, 16 and 25 % (1..4 gives 0..4.5, then 0..5; 1..10 gives 0..12.5;
+  1..100 gives 0..125). With every value below the base, Origin takes the line rule with a margin on both sides and
+  raises the top to the base (`autorange::column_range`): -10..-1 gives -11..0 step 2, -4..-1 gives -4.5..0, -12..-2
+  gives -15..0 step 5, -30..-5 gives -32..0, -100..-3 gives -125..25. Data across the base follow the line rule (-3..2
+  gives -4..3 step 2).
+- Log axes at margins 4, 16 and 25 % follow the log rule above with the margin in log10 units (1..1000 gives
+  0.7..2000, 0.3..4000, 0.1..6000; 2.06..8 gives 1.8889..8.5556, 1.5556..10, 1.4444..11.333).
+
+- An axis whose tick labels come from a text column (a line graph over a text X column of n rows at positions 1..n)
+  has step 1, so every row keeps its label, and limits with the margin rounded out to half steps: 3 rows give
+  0.5..3.5, 10 rows 0..11, 15 rows -0.5..16.5, 20 rows -1..22, 40 rows -2.5..43.5 (`autorange::label_range`, used by
+  the category axis: before, Sheaf gave every text X axis exactly half a step of room, 0.5..10.5 for 10 rows). A
+  label column chosen for a numeric X axis, and a category axis too long for a tick per row (over 200), keep the
+  previous rule (not measured).
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 
@@ -1243,10 +1265,10 @@ SVG/EMF retain their requested family and PNG/PDF use the existing SVG font reso
 
 This slice supports full, nonempty names with no edge whitespace, up to the existing
 64-character bound. An empty name keeps the complete `\f:(...)` text literal, matching the
-accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names retain Sheaf's
-previous neutral-family behaviour and enclosed text. A whitespace Times name and missing or
-abbreviated names selected Arial in the native controls; those whitespace, short-name and
-alias/default-name behaviours are not claimed as matching Origin. Missing fonts retain the
+accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names use the measured
+Arial fallback described below. Missing or abbreviated names selected Arial in the initial
+native controls; short-name and alias/default-name parity remains limited as described below.
+Missing fonts retain the
 existing platform-dependent fallback. Nesting limits and other malformed/literal text rules
 remain unchanged.
 
@@ -1290,6 +1312,27 @@ vector output through the existing text layout. A prefix that resolves to Symbol
 same Greek mapping as the full name. Saved markup keeps the original spelling. This follows
 the documented abbreviation rule with Sheaf's matching policy. Origin 2016 abbreviation
 parity and the configurable 2022b defaults remain unverified.
+
+**Whitespace font-name correction (2026-12-07).** Fourteen fresh Origin 2016 controls set the
+parent to Courier New or Times New Roman, then export `Pfx\f:NAME(WMW)Sfx` (or `m` for Symbol).
+Selected-font EMF records confirm the parent for both surrounding spans and Arial for the
+body when Times New Roman has a leading space, trailing space or both, or the name contains
+only three spaces. Plain Times New Roman selects that face. Plain Symbol selects Symbol with
+U+F06D; a leading-space Symbol selects Arial with Latin `m`. All label faces have height -100
+at 24 pt in these exports. Fourteen EMFs, three inspected PNG controls, the all-successful
+command log and selected-font/hash receipts are local in this worktree's ignored
+`target/t58-font-aliases/native-whitespace/`. The fresh owned Origin process and its guarded
+helper exited; pre-existing processes were excluded from all commands and cleanup.
+
+Sheaf now requests Arial for a nonempty font name with edge whitespace, instead of keeping
+the enclosing family or treating padded Symbol as Greek. It restores the parent after that
+span and retains nested styles, color, scripts, anchors and rotation through the existing
+text path. This fixed Arial fallback matches the measured configuration; configurable modern
+default-font categories remain open. If Arial is unavailable, the existing platform font
+fallback still applies. Empty names retain their existing literal-text rule, and valid names,
+installed-family abbreviations, saved raw markup and global font settings are unchanged.
+Regressions cover both measured parents, whitespace-only names, Latin versus Greek mapping,
+family-sensitive widths and equivalent SVG/EPS/EMF/raster output with styles and rotation.
 
 Eight font regressions cover native family/style restoration, same-family coalescing,
 family-sensitive widths and decoration geometry, rotation, Greek/literal/Unicode behaviour,
@@ -2643,7 +2686,8 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
-cover part of an upper bar. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
+cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
+some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
 work; the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 
@@ -4433,6 +4477,10 @@ formula leaves the preview unchanged and keeps the draft for correction. Preview
 the restored link. These validation and draft rules are Sheaf policy, with no fresh Origin
 dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
 Align, the Units combo and the reposition-parent switch remain disabled.
+Custom endpoint editing is also disabled for zoom detail layers and selections that include
+them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
+draft for such a selection without changing the preview. This is a Sheaf guard for the
+existing zoom-range precedence, not a new Origin measurement.
 The documented [layer-linking route](https://docs.originlab.com/user-guide/customizing-graphs/)
 and [endpoint names](https://docs.originlab.com/labtalk/ref/layer-axis-obj/) describe the
 shared mathematical relationship.
@@ -5923,12 +5971,17 @@ Sheaf's choices (all unmeasured):
 - Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
   including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
   tried before its source data; higher-layer data keeps its existing priority over lower curves.
-  Selection, properties and context menus still belong to the source plot. Clicking that plot's
-  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
-  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
-  offers Add only, since the current dialog edits the last trendline; it never silently edits a
-  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
-  Per-curve direct style/label controls and editing earlier trendlines remain open.
+  Selection, properties and context menus still belong to the source plot. Clicking a trendline
+  adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog and one-step
+  history operation. Editing preserves a dragged label's offset. Toolbar targets and label-drag
+  starts reject an outdated cached scene revision. Per-curve direct style/label controls remain open.
+- Earlier-curve editor (2026-12-07): Edit from a clicked fitted curve loads that exact plot-local
+  index, including earlier curves. It uses
+  the existing dialog and one-step history operation and preserves the saved label offset. The
+  specific action and dialog reject a changed document revision, so a replacement curve at
+  the same index cannot receive an old draft. Plot context-menu Edit retains its last-curve route.
+  Origin's Mini Toolbar guide documents customization of a selected trendline; the dialog layout
+  remains a Sheaf choice. No fit, drawing, model or project-format change is involved.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5937,7 +5990,7 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+- Not done: grouped Mini Toolbars and direct type/style/label controls,
   native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
   Pearson's R for linear, confidence bands, fit parameters to a sheet.
 

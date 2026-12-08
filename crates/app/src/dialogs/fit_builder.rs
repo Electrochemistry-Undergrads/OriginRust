@@ -76,6 +76,28 @@ impl FitBuilder {
         Ok(text)
     }
 
+    /// The expression fields shared by the Builder and Organizer's new-function draft.
+    pub(super) fn fields(&mut self, ui: &mut egui::Ui) {
+        egui::Grid::new("fit_builder_grid").num_columns(2).show(ui, |ui| {
+            ui.label("Function Name");
+            ui.text_edit_singleline(&mut self.name);
+            ui.end_row();
+            ui.label("Brief Description");
+            ui.text_edit_singleline(&mut self.description);
+            ui.end_row();
+            ui.label("Parameters");
+            ui.text_edit_singleline(&mut self.params);
+            ui.end_row();
+            ui.label("y =");
+            ui.text_edit_singleline(&mut self.formula);
+            ui.end_row();
+        });
+        ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
+        if let Some(p) = &self.problem {
+            ui.colored_label(egui::Color32::from_rgb(180, 30, 30), p);
+        }
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) -> BuilderOutcome {
         let mut open = true;
         let mut outcome = BuilderOutcome::Open;
@@ -85,24 +107,7 @@ impl FitBuilder {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                egui::Grid::new("fit_builder_grid").num_columns(2).show(ui, |ui| {
-                    ui.label("Function Name");
-                    ui.text_edit_singleline(&mut self.name);
-                    ui.end_row();
-                    ui.label("Brief Description");
-                    ui.text_edit_singleline(&mut self.description);
-                    ui.end_row();
-                    ui.label("Parameters");
-                    ui.text_edit_singleline(&mut self.params);
-                    ui.end_row();
-                    ui.label("y =");
-                    ui.text_edit_singleline(&mut self.formula);
-                    ui.end_row();
-                });
-                ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
-                if let Some(p) = &self.problem {
-                    ui.colored_label(egui::Color32::from_rgb(180, 30, 30), p);
-                }
+                self.fields(ui);
                 ui.horizontal(|ui| {
                     if ui.button("Save").clicked() {
                         match self.build() {

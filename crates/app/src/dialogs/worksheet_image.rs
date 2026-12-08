@@ -1,4 +1,6 @@
-//! File > Export > Worksheet as Image (T97).
+//! File > Export > Worksheet as Image (T97). Select Sheet(s) and Overwrite Existing follow Origin 2016's `expWks`
+//! (measured 2026-12-08, `docs/spec/workbook-model.md` 13k.4): every sheet of the book is written under the one file
+//! name, and a name already taken is renamed (`pic1.png`, `pic2.png`, ...), replaced or skipped.
 
 use super::export::ExportOutcome;
 use crate::grid::BookUi;
@@ -14,6 +16,49 @@ pub struct WorksheetImageDialog {
     folder: Option<PathBuf>,
     selection: Option<SheetImageSelection>,
     selected_only: bool,
+    /// Select Sheet(s): every sheet of the book instead of the current one.
+    pub(crate) all_sheets: bool,
+    /// Overwrite Existing for a file name that is already taken.
+    pub(crate) overwrite: Overwrite,
+}
+
+/// Origin's Overwrite Existing choices that need no question (its Ask is the save window's own question).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Overwrite {
+    /// The first free name with a number after the stem: `pic1.png`, `pic2.png`, ...
+    Rename,
+    Replace,
+    Skip,
+}
+
+/// Where a picture goes when `path` may be taken: the path itself while it is free, else by `overwrite`; `None` is
+/// skipped.
+pub(crate) fn export_target(path: &Path, overwrite: Overwrite) -> Option<PathBuf> {
+    if !path.exists() {
+        return Some(path.to_path_buf());
+    }
+    match overwrite {
+        Overwrite::Replace => Some(path.to_path_buf()),
+        Overwrite::Skip => None,
+        Overwrite::Rename => {
+            let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+            (1..).map(|n| path.with_file_name(format!("{stem}{n}{ext}"))).find(|p| !p.exists())
+        }
+    }
+}
+
+/// Writes every sheet of `book` in order under `path` as Origin's Sheets in Book does: the first to `path` (the save
+/// window has already asked about it), each further one to [`export_target`]. Returns the files written.
+pub(crate) fn write_book_images(book: &Workbook, path: &Path, overwrite: Overwrite) -> Result<Vec<PathBuf>, String> {
+    let mut written = Vec::new();
+    for (i, sheet) in book.sheets.iter().enumerate() {
+        let target = if i == 0 { Some(path.to_path_buf()) } else { export_target(path, overwrite) };
+        if let Some(target) = target {
+            written.push(write_worksheet_image(sheet, &target, None)?);
+        }
+    }
+    Ok(written)
 }
 
 impl WorksheetImageDialog {
@@ -39,6 +84,8 @@ impl WorksheetImageDialog {
             folder,
             selection,
             selected_only: false,
+            all_sheets: false,
+            overwrite: Overwrite::Rename,
         }
     }
 
@@ -58,21 +105,42 @@ impl WorksheetImageDialog {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label(format!("Sheet: {}", sheet.name));
                 ui.horizontal(|ui| {
-                    ui.label("Export Area");
-                    ui.radio_value(&mut self.selected_only, false, "Whole");
-                    ui.add_enabled_ui(self.selection.is_some(), |ui| {
-                        ui.radio_value(&mut self.selected_only, true, "Selection")
-                            .on_disabled_hover_text("Select cells, rows or columns in the sheet first");
+                    ui.label("Select Sheet(s)");
+                    ui.radio_value(&mut self.all_sheets, false, format!("Current Sheet ({})", sheet.name));
+                    ui.radio_value(&mut self.all_sheets, true, format!("Sheets in Book ({})", book.sheets.len()));
+                });
+                ui.add_enabled_ui(!self.all_sheets, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Export Area");
+                        ui.radio_value(&mut self.selected_only, false, "Whole");
+                        ui.add_enabled_ui(self.selection.is_some(), |ui| {
+                            ui.radio_value(&mut self.selected_only, true, "Selection")
+                                .on_disabled_hover_text("Select cells, rows or columns in the sheet first");
+                        });
+                    });
+                });
+                ui.add_enabled_ui(self.all_sheets, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Overwrite Existing");
+                        ui.radio_value(&mut self.overwrite, Overwrite::Rename, "Auto Rename");
+                        ui.radio_value(&mut self.overwrite, Overwrite::Replace, "Replace");
+                        ui.radio_value(&mut self.overwrite, Overwrite::Skip, "Skip");
                     });
                 });
                 ui.horizontal(|ui| {
                     if ui.button("Save as...").clicked()
                         && let Some(path) = self.save_path(book, sheet)
                     {
-                        outcome = match self.write(sheet, &path) {
-                            Ok(path) => ExportOutcome::Saved(path),
+                        let written = if self.all_sheets {
+                            write_book_images(book, &path, self.overwrite)
+                                .map(|files| (files.len(), files.into_iter().next().unwrap_or(path)))
+                        } else {
+                            self.write(sheet, &path).map(|p| (1, p))
+                        };
+                        outcome = match written {
+                            Ok((1, path)) => ExportOutcome::Saved(path),
+                            Ok((n, path)) => ExportOutcome::SavedWithNotes(path, vec![format!("{n} sheets")]),
                             Err(error) => ExportOutcome::Failed(error),
                         };
                     }
@@ -132,4 +200,57 @@ pub(crate) fn write_worksheet_image(
     .map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sheaf-wks-image-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn book() -> Workbook {
+        let mut p = sheaf_core::Project::new();
+        let id = p.add_workbook("Assay");
+        for (k, v) in [(0, 1.0), (1, 4.0)] {
+            if k > 0 {
+                p.workbook_mut(id).unwrap().sheets.push(Worksheet::new("Second"));
+            }
+            let c = sheaf_core::ColumnData::numeric(vec![v, v + 1.0, v + 2.0]);
+            p.add_column(id, k, sheaf_core::Designation::Y, c).unwrap();
+        }
+        p.workbook(id).unwrap().clone()
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut v: Vec<String> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn sheets_in_book_rename_replace_and_skip_as_origin() {
+        // Origin 2016 expWks export:=book filename:="pic": pic.png and pic1.png, again pic2.png and pic3.png;
+        // replace leaves the last sheet's picture, skip the first's.
+        let b = book();
+        let dir = scratch("rename");
+        let pic = dir.join("pic.png");
+        assert_eq!(write_book_images(&b, &pic, Overwrite::Rename).unwrap().len(), 2);
+        assert_eq!(names(&dir), ["pic.png", "pic1.png"]);
+        write_book_images(&b, &pic, Overwrite::Rename).unwrap();
+        assert_eq!(names(&dir), ["pic.png", "pic1.png", "pic2.png"], "the first goes to the chosen file");
+        let dir = scratch("replace");
+        let r = dir.join("r.png");
+        assert_eq!(write_book_images(&b, &r, Overwrite::Replace).unwrap(), [r.clone(), r.clone()]);
+        assert_eq!(names(&dir), ["r.png"]);
+        let dir = scratch("skip");
+        let s = dir.join("s.png");
+        assert_eq!(write_book_images(&b, &s, Overwrite::Skip).unwrap(), std::slice::from_ref(&s));
+        assert_eq!(export_target(&dir.join("free.png"), Overwrite::Skip), Some(dir.join("free.png")));
+    }
 }

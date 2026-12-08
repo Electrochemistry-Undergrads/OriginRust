@@ -1449,6 +1449,21 @@ the existing worksheet print metrics. Visible area and the effect of Origin's
 Begin/End settings remain open.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
 
+### 13k.4 Sheets in Book and Overwrite Existing (T97, measured 2026-12-08, Origin 2016)
+
+Measured with `expWks` from LabTalk (`re-workspace/scratch/t97b`, local only) on a book with two sheets. Select
+Sheet(s) **Sheets in Book** (`export:=book`) writes every sheet of the book in order under the one File Name; a name
+that is already taken is handled by **Overwrite Existing**: Auto Rename (`overwrite:=rename`) appends the first free
+number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; with no name `.png`, `1.png`),
+Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
+default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
+
+Sheaf: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
+Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
+the chosen file). The first sheet goes to the chosen file, each further sheet by the rule
+(`dialogs::worksheet_image::write_book_images`); Export Area applies to Current Sheet only (Sheets in Book writes
+whole sheets). Sheets in Folder, Project and Specified are not offered.
+
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 
 File > Import > Re-Import Directly (Ctrl+4) and Re-Import... (workbook File menu; a graph's has none) are

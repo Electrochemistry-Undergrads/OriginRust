@@ -9331,9 +9331,14 @@ impl SheafApp {
             match dialog.show(ctx, &self.doc) {
                 ExportOutcome::Open | ExportOutcome::Applied(_) => {}
                 ExportOutcome::Closed => self.export_sheet_image = None,
-                ExportOutcome::Saved(path) | ExportOutcome::SavedWithNotes(path, _) => {
+                ExportOutcome::Saved(path) => {
                     self.export_sheet_image = None;
                     self.say(format!("Exported the sheet to {}", path.display()));
+                }
+                ExportOutcome::SavedWithNotes(path, notes) => {
+                    self.export_sheet_image = None;
+                    let folder = path.parent().map(|d| d.display().to_string()).unwrap_or_default();
+                    self.say(format!("Exported {} to {folder}", notes.join(", ")));
                 }
                 ExportOutcome::Failed(error) => self.message = Some(("Could not export the sheet".into(), error)),
             }

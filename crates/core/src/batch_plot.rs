@@ -10,7 +10,6 @@
 //!   following.
 //! - Origin then asks whether to rescale the axes to the new data (Yes by default); the copies rescale.
 
-use crate::graph::Graph;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
 
@@ -53,7 +52,7 @@ impl Project {
     ) -> Option<WindowId> {
         let Window::Graph(mut g) = self.window(graph)?.clone() else { return None };
         let title = if g.long_name.is_empty() { g.name.clone() } else { g.long_name.clone() };
-        remap_graph(&mut g, map);
+        g.remap_columns(&|column| map(column).unwrap_or(column));
         for l in &mut g.layers {
             for a in [&mut l.x_axis, &mut l.y_axis] {
                 a.min = None;
@@ -131,23 +130,6 @@ impl Project {
     }
 }
 
-/// Points the plots of a graph at other columns.
-fn remap_graph(g: &mut Graph, map: &dyn Fn(ColumnId) -> Option<ColumnId>) {
-    let swap = |c: &mut ColumnId| {
-        if let Some(n) = map(*c) {
-            *c = n;
-        }
-    };
-    for l in &mut g.layers {
-        for p in &mut l.plots {
-            swap(&mut p.y);
-            for c in [&mut p.x, &mut p.y_error, &mut p.x_error].into_iter().flatten() {
-                swap(c);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,5 +186,105 @@ mod tests {
         assert_eq!((plot.x, plot.y), (Some(ids[0]), ids[2]), "C against A");
         let by_name = p.batch_plot_sheets(g, &[(p.graph_source_sheet(g).unwrap().0, 1)], MatchBy::ShortName).unwrap();
         assert_eq!(p.graph(by_name[0]).unwrap().layers[0].plots[0].y, ids[4]);
+    }
+
+    #[test]
+    fn batch_sheets_replace_auxiliary_columns_with_the_target_sheet() {
+        use crate::graph::{LabelForm, TickLabelSource};
+        for by in MatchBy::ALL {
+            let (mut p, b, g, ids) = project();
+            for sheet in &mut p.workbook_mut(b).unwrap().sheets {
+                for (i, column) in sheet.columns.iter_mut().enumerate() {
+                    column.long_name = format!("Signal {i}");
+                }
+            }
+            let layer = &mut p.graph_mut(g).unwrap().layers[0];
+            let plot = &mut layer.plots[0];
+            plot.y_base = Some(ids[2]);
+            plot.size_from = Some(ids[2]);
+            plot.color_from = Some(ids[2]);
+            plot.decor.labels.form = LabelForm::Column { column: ids[2] };
+            layer.x_axis.tick_label_source = TickLabelSource::Column { column: ids[2] };
+            let source = p.graph(g).unwrap().clone();
+            let book = p.workbook(b).unwrap().clone();
+            let made = p.batch_plot_sheets(g, &[(b, 1)], by).unwrap();
+            let layer = &p.graph(made[0]).unwrap().layers[0];
+            let plot = &layer.plots[0];
+            assert_eq!(plot.color_from, Some(ids[5]), "{by:?}: colour data must follow the new sheet");
+            assert_eq!(plot.size_from, Some(ids[5]), "{by:?}: bubble size must follow the new sheet");
+            assert_eq!(plot.y_base, Some(ids[5]));
+            assert_eq!(plot.decor.labels.form, LabelForm::Column { column: ids[5] });
+            assert_eq!(layer.x_axis.tick_label_source, TickLabelSource::Column { column: ids[5] });
+            assert_eq!(p.graph(g).unwrap(), &source);
+            assert_eq!(p.workbook(b).unwrap(), &book);
+        }
+    }
+
+    #[test]
+    fn batch_sheets_retarget_plot_annotations_and_offsets() {
+        use crate::graph::{PlotOffset, SlopeAnnotation};
+        let (mut p, b, g, ids) = project();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        let mut offset = PlotOffset::new(ids[1]);
+        offset.follows = Some(ids[2]);
+        offset.x = 7.0;
+        layer.plot_offsets.push(offset);
+        let mut slope = SlopeAnnotation::new(ids[1], 0, 2);
+        slope.x = Some(ids[0]);
+        layer.slopes.push(slope);
+        layer.x_axis.rug.plot = Some(ids[1]);
+        layer.y_axis.rug_opposite.plot = Some(ids[1]);
+        let made = p.batch_plot_sheets(g, &[(b, 1)], MatchBy::ColumnIndex).unwrap();
+        let layer = &p.graph(made[0]).unwrap().layers[0];
+        assert_eq!(layer.plot_offsets[0].column, ids[4]);
+        assert_eq!(layer.plot_offsets[0].follows, Some(ids[5]));
+        assert_eq!(layer.plot_offsets[0].x, 7.0);
+        assert_eq!(layer.slopes[0].plot, ids[4]);
+        assert_eq!(layer.slopes[0].x, Some(ids[3]));
+        assert_eq!((layer.slopes[0].row_a, layer.slopes[0].row_b), (0, 2));
+        assert_eq!(layer.x_axis.rug.plot, Some(ids[4]));
+        assert_eq!(layer.y_axis.rug_opposite.plot, Some(ids[4]));
+    }
+
+    #[test]
+    fn batch_columns_retarget_shared_y_references_and_keep_external_data() {
+        use crate::graph::{LabelForm, TickLabelSource};
+        let (mut p, _, g, ids) = project();
+        let external = p.add_workbook("External");
+        let external = p.add_column(external, 0, Designation::Y, ColumnData::numeric(vec![9.0; 4])).unwrap();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        let plot = &mut layer.plots[0];
+        plot.color_from = Some(ids[1]);
+        plot.size_from = Some(external);
+        plot.decor.labels.form = LabelForm::Column { column: ids[1] };
+        layer.x_axis.tick_label_source = TickLabelSource::Column { column: ids[1] };
+        let source = p.graph(g).unwrap().clone();
+        let made = p.batch_plot_columns(g, &[ids[2]], false).unwrap();
+        let layer = &p.graph(made[0]).unwrap().layers[0];
+        assert_eq!(layer.plots[0].color_from, Some(ids[2]));
+        assert_eq!(layer.plots[0].size_from, Some(external), "unrelated source stays external");
+        assert_eq!(layer.plots[0].x, Some(ids[0]), "associated X is off");
+        assert_eq!(layer.plots[0].decor.labels.form, LabelForm::Column { column: ids[2] });
+        assert_eq!(layer.x_axis.tick_label_source, TickLabelSource::Column { column: ids[2] });
+        assert_eq!(p.graph(g).unwrap(), &source);
+    }
+
+    #[test]
+    fn batch_sheets_keep_unmatched_and_external_auxiliary_references() {
+        use crate::graph::LabelForm;
+        let (mut p, b, g, ids) = project();
+        p.workbook_mut(b).unwrap().sheets[1].columns[2].short_name = "Different".into();
+        let external = p.add_workbook("External");
+        let external = p.add_column(external, 0, Designation::Y, ColumnData::numeric(vec![9.0; 4])).unwrap();
+        let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
+        plot.color_from = Some(ids[2]);
+        plot.size_from = Some(external);
+        plot.decor.labels.form = LabelForm::Column { column: ids[2] };
+        let made = p.batch_plot_sheets(g, &[(b, 1)], MatchBy::ShortName).unwrap();
+        let plot = &p.graph(made[0]).unwrap().layers[0].plots[0];
+        assert_eq!(plot.y, ids[4]);
+        assert_eq!(plot.color_from, Some(ids[2]), "unmatched source retains existing fallback");
+        assert_eq!(plot.size_from, Some(external));
+        assert_eq!(plot.decor.labels.form, LabelForm::Column { column: ids[2] });
     }
 }

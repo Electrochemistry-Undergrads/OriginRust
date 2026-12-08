@@ -89,6 +89,8 @@ mod axis_title_designation_tests;
 #[cfg(test)]
 mod axis_title_literal_tests;
 #[cfg(test)]
+mod axis_title_qualified_tests;
+#[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
 mod dash_tests;

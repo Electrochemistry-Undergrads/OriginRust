@@ -52,6 +52,22 @@ fn numeric_titles_read_the_named_user_parameter_of_the_selected_column() {
 }
 
 #[test]
+fn named_pattern_baseline_numeric_title_reads_the_user_row_inside_literals() {
+    let (mut project, graph) = parameter_project();
+    project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some(r#"%(1,@(Run @LD"RunNo" / @LL))"#.into());
+    let items = object_text(&project, graph, 0, ObjectKind::YTitle);
+    assert_eq!(text(&items), "Run scan-17 / Current 1");
+    assert!(!items.is_empty() && items.iter().all(|item| item.color == Color::RED));
+}
+
+#[test]
+fn named_pattern_baseline_existing_scalar_pattern_keeps_its_caption() {
+    let (mut project, graph) = parameter_project();
+    project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some("%(1,@(Run @LL))".into());
+    assert_eq!(text(&object_text(&project, graph, 0, ObjectKind::YTitle)), "Run Current 1");
+}
+
+#[test]
 fn existing_scalar_options_keep_their_text_when_user_parameters_are_present() {
     let (mut project, graph) = parameter_project();
     project.graph_mut(graph).unwrap().layers[0].y_axis.title = Some("%(1,@LL)".into());

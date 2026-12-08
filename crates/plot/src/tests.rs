@@ -1914,6 +1914,20 @@ fn column_plots_reach_down_to_zero_or_to_the_bottom_of_a_log_axis() {
 }
 
 #[test]
+fn all_negative_columns_take_the_line_rule_with_the_top_raised_to_the_base() {
+    // Origin 2016 (graphing spec section 4, measured 2026-12-08): columns of -10..-1 give -11..0 with step 2 and
+    // -4..-1 give -4.5..0; a line of -10..-1 also gives -11..0.
+    let (mut p, g) = project(Template::Line, vec![1.0, 2.0], vec![vec![-10.0, -1.0]]);
+    p.graph_mut(g).unwrap().layers[0].plots[0].kind = PlotKind::Column;
+    let geom = &fixed_geometry(&p, g)[0];
+    assert_eq!((geom.y.min, geom.y.max), (-11.0, 0.0));
+    let (mut p, g) = project(Template::Line, vec![1.0, 2.0], vec![vec![-4.0, -1.0]]);
+    p.graph_mut(g).unwrap().layers[0].plots[0].kind = PlotKind::Column;
+    let geom = &fixed_geometry(&p, g)[0];
+    assert_eq!((geom.y.min, geom.y.max), (-4.5, 0.0));
+}
+
+#[test]
 fn column_plots_over_numeric_x_use_the_mean_spacing_and_get_room_at_both_ends() {
     let (mut p, g) = project(Template::Line, vec![1.0, 2.0, 4.0, 8.0, 9.0], vec![vec![1.0, 2.0, 3.0, 4.0, 5.0]]);
     p.graph_mut(g).unwrap().layers[0].plots[0].kind = PlotKind::Column;

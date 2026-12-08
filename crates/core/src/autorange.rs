@@ -61,6 +61,14 @@ fn step_for_scaled(e: f64) -> f64 {
     if (12.0..40.0).contains(&e) {
         return 2.0;
     }
+    table_step(e)
+}
+
+/// The step table of [`step_for_scaled`] without its window of 2.
+fn table_step(e: f64) -> f64 {
+    if !(e.is_finite() && e > 0.0) {
+        return 1.0;
+    }
     let (b, x) = normalise(e);
     tidy(if x < 2.25 {
         0.5 * b
@@ -96,12 +104,33 @@ pub fn linear_range(lo: f64, hi: f64, margin_pct: f64) -> (f64, f64, f64) {
 pub fn linear_range_edges(lo: f64, hi: f64, margin_pct: f64, free_low: bool, free_high: bool) -> (f64, f64, f64) {
     let span = hi - lo;
     let sides = f64::from(u8::from(free_low) + u8::from(free_high));
-    let step = step_for_scaled(span * (1.0 + sides * 0.08));
+    let scaled = span * (1.0 + sides * 0.08);
+    let mut step = step_for_scaled(scaled);
+    // The window's step of 2 holds while the span padded by the margins is at most 40; beyond, the step is half the
+    // table's for the padded span (measured 2026-12-08: 0..30 gives 2 up to 16 %, 5 at 18 to 22 % and 10 from 25 %;
+    // 0..25 gives 10 at 50 %; 0..15 and 0..20 keep 2 up to 50 %).
+    let padded = span * (1.0 + sides * margin_pct.max(0.0) / 100.0);
+    if (12.0..40.0).contains(&scaled) && padded > 40.0 + 1e-9 {
+        step = tidy(table_step(padded) / 2.0);
+    }
     let m = margin_pct.max(0.0) / 100.0 * span;
     let h = step / 2.0;
     let from = if free_low && m > 0.0 { tidy(floor_tol((lo - m) / h) * h) } else { lo };
     let to = if free_high && m > 0.0 { tidy(ceil_tol((hi + m) / h) * h) } else { hi };
     (from, to, step)
+}
+
+/// The automatic range of a column plot's value axis for data `lo..hi` with bars standing on `base`: `(from, to,
+/// step)`. With every value below the base Origin 2016 takes the line rule ([`linear_range`], a margin on both sides)
+/// and raises the top to the base (measured 2026-12-08: -10..-1 gives -11..0 step 2, -4..-1 gives -4.5..0, -100..-3
+/// gives -125..25); otherwise the base end is bound ([`linear_range_edges`]).
+pub fn column_range(lo: f64, hi: f64, base: f64, margin_pct: f64) -> (f64, f64, f64) {
+    if hi < base && lo < hi {
+        let (f, t, s) = linear_range(lo, hi, margin_pct);
+        (f, t.max(base), s)
+    } else {
+        linear_range_edges(lo.min(base), hi.max(base), margin_pct, base > lo, base < hi)
+    }
 }
 
 /// How the ticks of an automatic log axis are laid out.

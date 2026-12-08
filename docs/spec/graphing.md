@@ -473,7 +473,7 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - The minor tick count is 1 in every case, so `h = step / 2` is the minor spacing.
 - Limits: `from = floor((lo - 0.08 span) / h) * h`, `to = ceil((hi + 0.08 span) / h) * h`. So the limits need not be multiples of the major step: 0..19.2 gives -2..21 with step 2. Ticks are at multiples of the step (0, 5, 10 for 0..10), the limits are minor ticks.
 - Major step: let `E = 1.16 * span` and bring `E` into `[1.05, 10.5)` by powers of ten (`b` the power, `x = E / b`). Then the step is `0.5 b` for `x < 2.25`, `b` for `x < 4.5`, `2 b` otherwise. In terms of the span in one decade: 0.2 up to 0.9052, then 0.5 up to 1.94, 1 up to 3.88, 2 up to 9.05, 5 up to 10.34 (all times powers of ten). **One exception, measured but not understood:** for `E` from 12 to 40 (span 10.35 to 34.48) the step is 2, in that decade only (the same scaled spans in the decades 100 and 1000 or 1 and 0.1 follow the rule). All 464 cases match, including the 56 of the first probe.
-- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it does not follow the Rescale Margin either: data 0..10 give step 5 at margins 2, 4, 8, 12, 16 and 20 (the only deviation: 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
+- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it follows the Rescale Margin only in the window of 2 once the padded span exceeds 40 (see "Measured 2026-12-08" below; 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
 - A script that sets `layer.y.from`/`to` leaves the increment where it was (it stayed 5 for all 23 ranges tried); Sheaf recomputes the step for fixed limits with its older rule (`nice_step(span / 5)`), which was kept.
 - Column plots (`plot:=203`): the base end gets no margin and the span runs from the base: data 1..4 give 0..4.5 with step 1, 1..4.5 give 0..5 with step 2, 1..10 give 0..12.5 with step 5, 1..100 give 0..125 with step 50. This is the rule above with the margin on one side and `E = 1.08 * span`. Data that cross zero follow the two-sided rule (-5..3 gives -6..4, step 2). All-negative columns mirror the positive ones only roughly (-1..-4 gives -4.5..0, step 1, but -1..-4.5 gives step 1 where the mirror would be 2, and -1..-40 gives -50..10): only the positive case is implemented, the negative one uses the mirror.
 - Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label.
@@ -484,7 +484,24 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - `s < 0.92`: linear ticks. The limits are `floor(lo' / g) * g` and `ceil(hi' / g) * g` with `g = inc / 9` (`inc` the major step, `minorticks = 8` so `g` is the minor spacing), and `inc` is taken from `E = hi' - lo'`: the table of the linear axis (without the exception) for `E < 1.45`; 1 up to `E = 20.4`; above that `0.5 b` for `x < 4.6`, `b` for `x < 9.3`, `2 b` beyond (`b` the power of ten of `E`, `x = E / b`). Origin labels the multiples of `inc` inside the range (2..9 for data 2.06..8; 20, 30, ..., 60 for 20..60; 1, 1.2, 1.4 for 1..1.5), no minor tick labels. The table matches every narrow case of the fixture; between `E` 1.45 and 20.4 the step stays 1 where the linear table would give 2 or 5, and the boundary between 4.5 and 4.6 and between 9.0 and 9.3 are narrow intervals, not pinned.
 - Fixed limits with less than a decade (`log10(max / min) <= 1`, the `@TL` rule of section 3.3) get linear ticks in Sheaf too, with `inc` from the same table for `E = max - min`; Origin's choice there was not measured.
 
-**Still not measured:** the margin rule on log axes with a margin other than 8, all-negative columns, the step of a linear axis for margins above 16 %, `layer.y.rescaleMargin` on column plots, and the X axis of line graphs with text labels.
+**Measured 2026-12-08** (`plotxy` + `layer -a`, 83 cases, `re-workspace/scratch/autorange-more`, local only; fixture
+`crates/core/tests/origin_axis_range_more.rs`):
+- Margins above 16 %: the limits follow the margin as above and the step keeps the table, except in the window of 2
+  (scaled spans 12 to 40): its step of 2 holds while the span padded by the margins, `span * (1 + 2 m)`, is at most
+  40; beyond, the step is half the table's step for the padded span. 0..30 gives step 2 up to 16 %, 5 (-7.5..37.5) at
+  18, 20 and 22 %, 10 from 25 % (-10..40, then -15..45 at 40 and 50 %); 0..25 keeps 2 up to 30 % and gives 10 at
+  50 % (-15..40); 0..15 and 0..20 keep 2 up to 50 %; 0..10 and 0..3 keep 5 and 1 at every margin.
+- All-negative data on line plots follow the same rule as positive data (-10..-1 gives -11..0 step 2, -100..-3 gives
+  -125..25 step 50).
+- Column plots keep the bound base at margins 2, 16 and 25 % (1..4 gives 0..4.5, then 0..5; 1..10 gives 0..12.5;
+  1..100 gives 0..125). With every value below the base, Origin takes the line rule with a margin on both sides and
+  raises the top to the base (`autorange::column_range`): -10..-1 gives -11..0 step 2, -4..-1 gives -4.5..0, -12..-2
+  gives -15..0 step 5, -30..-5 gives -32..0, -100..-3 gives -125..25. Data across the base follow the line rule (-3..2
+  gives -4..3 step 2).
+- Log axes at margins 4, 16 and 25 % follow the log rule above with the margin in log10 units (1..1000 gives
+  0.7..2000, 0.3..4000, 0.1..6000; 2.06..8 gives 1.8889..8.5556, 1.5556..10, 1.4444..11.333).
+
+**Still not measured:** the X axis of line graphs with text labels.
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 

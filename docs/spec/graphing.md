@@ -963,12 +963,28 @@ documents indexed plot references in axis titles; the
 title substitution. This is documentation evidence, not a new native interaction measurement.
 Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
 numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
-`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Layer-qualified references, X/Y
-suffixes, complex options and the page's automatic title-index controls remain open. Rendering
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Layer-qualified references,
+complex options and the page's automatic title-index controls remain open. Rendering
 keeps the original title strings, source data and model/file fields unchanged.
 Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
 strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
 inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
+
+X/Y designation follow-up (2026-12-08): `%(nX)` and `%(nY)` select the named plot's
+X or Y column, independently of which axis owns the title. Metadata options use that
+column; bare forms retain the plot's label override before its selected column's
+existing defaults. ASCII designation letters are
+case-insensitive, with surrounding token whitespace accepted as for plain indices.
+The same plot supplies Follow Plot colour. A missing X column leaves that reference
+literal and does not select its colour; subsequent valid references still apply.
+Hidden slots retain their numbers. Doubled backslashes escape literal block markers;
+real protected blocks and inserted metadata retain the existing no-rescan rules.
+Z designations, cross-layer forms and complex options remain unsupported. The
+LabTalk guide above documents X/Y designations; case/incomplete-source handling are
+explicit Sheaf policies, without a new Origin 2016 measurement. The baseline failed
+with an unresolved X-designated token. Formatting, strict Plot all-target Clippy,
+all 865 Plot library tests (eight new scene cases), inventory and diff checks pass.
+Full workspace verification and local-main integration remain pending.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online

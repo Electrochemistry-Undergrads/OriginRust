@@ -15,8 +15,11 @@ workflow rules, and reflects merged worksheet defaults/heights and layer Display
 Queued branches, remaining measurements and the Linux desktop acceptance step stay open.
 This is a documentation reconciliation, with no new Native measurement or Rust change.
 Validation: format check, tagged-inventory check, parity recount on a private copy, relative
-links and `git diff --check` pass. Strict workspace Clippy, Nextest and doc tests remain
-pending the locked integration gate; no changed-crate run applies to this docs-only slice.
+links and `git diff --check` pass. The locked format and strict workspace/all-target Clippy
+checks passed on 2026-12-08 at `a685c9e3`. A usage pause interrupted Nextest while compiling
+test binaries; full Nextest and doc tests remain pending integration. The final historical
+reference restoration changes only HANDOFF and this brief; Rust, tools, fixtures and Cargo
+inputs match the checked commit. No changed-crate run applies to this docs-only slice.
 
 1. `docs/spec/feature-parity.md` section 7 says peak results lack area percent and FWHM; both exist
    (`crates/core/src/analysis.rs`, search "FWHM"). Another line of the same section already says FWHM

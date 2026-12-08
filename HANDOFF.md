@@ -45,6 +45,11 @@ test and merge locks; they never push or open a PR.
 The four differences from Origin found on 2026-11-20 are closed (T261 Tukey: Sheaf keeps the exact
 values; T262 and T367 date parts and missing dates; T263 probit increment).
 
+Earlier Native findings (2026-11-20): masked rows were left out of `stats` (n 5 of 6,
+sum 82), a formula reading a masked cell returned missing, and `rowstats` on an all-empty
+row left every field blank. These are historical reference results; check the current
+specs and fixtures before treating them as new work.
+
 **Waiting for the owner:** the 9 `N` items in [greyed-items.md](docs/tasks/greyed-items.md)
 (including Office linking, menu sets and Fit Layer to Graph) stay grey until asked for.
 

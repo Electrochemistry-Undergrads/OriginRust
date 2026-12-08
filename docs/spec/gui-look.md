@@ -738,6 +738,23 @@ not measured Native2016 layout or file formats. Category defaults/families, mode
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
+**Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
+Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
+describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016
+measurement. Sheaf's worksheet toolbar Font Color/Fill Color > Custom... choosers add an HTML
+field. The bounded syntax is six RGB hex digits, with an optional `#`, either letter case and
+optional surrounding whitespace. Three-digit shorthand, alpha bytes and colour names are rejected;
+these syntax limits are Sheaf policy for the existing opaque RGB chooser.
+
+Valid HTML updates the RGB draft; editing RGB or choosing a saved well updates HTML. Opening or
+choosing a well displays uppercase `#RRGGBB`; typing retains the entered spelling. Invalid HTML
+disables OK, Enter and Add to Custom, while Cancel and saved-colour recovery remain available.
+An invalid RGB channel also prevents applying an older valid HTML value. Preview, Add, OK and
+Enter all use the same validated draft. Add remains preference-only, Cancel discards formatting,
+and an equivalent hex spelling makes no history entry. Existing captured-target guards, one-step
+Undo and project/companion colour storage remain unchanged. This slice does not add HTML to the
+separate Format Cells or graph/text-editor pickers; HSL, eyedropper and named lists remain open.
+
 **Classic worksheet presets (Origin 2016, measured 2026-11-16).** Both worksheet palettes
 show the original 24 Classic colours above the additional colour lists. All 24 swatch-centre
 RGB triples were measured from each palette and agree with the published [Classic list](https://docs.originlab.com/labtalk/ref/list-of-colors/).

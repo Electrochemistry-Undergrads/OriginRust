@@ -29,7 +29,7 @@ impl Reference<'_> {
     }
 }
 
-fn closing_parenthesis(body: &str) -> Option<usize> {
+pub(crate) fn closing_parenthesis(body: &str) -> Option<usize> {
     let mut depth = 1usize;
     for (i, byte) in body.bytes().enumerate() {
         match byte {
@@ -77,7 +77,10 @@ fn references(text: &str) -> impl Iterator<Item = Reference<'_>> {
                     _ => (id, false),
                 };
                 let numeric = |value: &str| !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
-                if (numeric(id) || automatic) && layer.is_none_or(numeric) && !option.contains(['(', ')', ',']) {
+                if (numeric(id) || automatic)
+                    && layer.is_none_or(numeric)
+                    && (!option.contains(['(', ')', ',']) || crate::axis_title_format::supported(option))
+                {
                     return Some(Reference { start, end: at, id, layer, automatic, x, option });
                 }
                 // Consume the entire unsupported outer token; its nested references stay literal.
@@ -131,9 +134,9 @@ pub(crate) fn substitute(
                 // transient copy keeps row/options context and never changes the saved plot.
                 let mut selected = plot.clone();
                 selected.y = plot.x.expect("validated reference X column");
-                crate::layout::legend_name(project, &selected, reference.option)
+                reference_text(project, &selected, reference.option)
             } else {
-                crate::layout::legend_name(project, plot, reference.option)
+                reference_text(project, plot, reference.option)
             }
         };
         out.push_str(&automatic(&text[from..reference.start]));
@@ -142,4 +145,14 @@ pub(crate) fn substitute(
     }
     out.push_str(&automatic(&text[from..]));
     out
+}
+
+fn reference_text(project: &Project, plot: &Plot, option: &str) -> String {
+    if crate::axis_title_format::supported(option)
+        && let Some(column) = project.column(plot.y)
+    {
+        crate::layout::title_option_text(project, column, option)
+    } else {
+        crate::layout::legend_name(project, plot, option)
+    }
 }

@@ -109,7 +109,7 @@ fn malformed_and_unsupported_designations_stay_literal() {
         "%(2.1X,@LL)",
         "%(0X,@LL)",
         "%(999Y,@LL)",
-        "%(2X,@(@LL))",
+        "%(2X,@(@UNKNOWN))",
         "%(99,%(2X,@LL))",
     ] {
         p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());

@@ -106,7 +106,7 @@ fn invalid_layers_plots_and_unsupported_qualified_forms_remain_literal() {
         "%(2.1.1,@LL)",
         "%(3.?Y,@LL)",
         "%(2.1Z,@LL)",
-        "%(2.1,@(@LL))",
+        "%(2.1,@(@UNKNOWN))",
         "%(99,%(2.1,@LL))",
     ] {
         p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());

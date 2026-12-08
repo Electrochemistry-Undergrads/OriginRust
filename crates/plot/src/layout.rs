@@ -1982,7 +1982,7 @@ pub(crate) fn resolved_title(
             text,
             |fragment| {
                 substitute_axis_tokens(fragment, |y, option| match title_source(project, axis, pds, y) {
-                    TitleSource::Column(c) => token_option_text(project, c, option),
+                    TitleSource::Column(c) => title_option_text(project, c, option),
                     TitleSource::Text(s) => s,
                 })
             },
@@ -1991,12 +1991,18 @@ pub(crate) fn resolved_title(
                 let layer = g.layers.get(target)?;
                 let axis = if y { &layer.y_axis } else { &layer.x_axis };
                 Some(match title_source(project, axis, data, y) {
-                    TitleSource::Column(c) => token_option_text(project, c, option),
+                    TitleSource::Column(c) => title_option_text(project, c, option),
                     TitleSource::Text(s) => s,
                 })
             },
         ),
     }
+}
+
+/// Title-specific patterns reuse scalar metadata without extending the shared legend decoder.
+pub(crate) fn title_option_text(project: &Project, column: &sheaf_core::Column, option: &str) -> String {
+    crate::axis_title_format::render(option, |code| token_option_text(project, column, code))
+        .unwrap_or_else(|| token_option_text(project, column, option))
 }
 
 /// What `%(?X,option)` / `%(?Y,option)` shows for the column that names the axis, as Origin 2016
@@ -2071,18 +2077,28 @@ pub(crate) fn substitute_axis_tokens(text: &str, mut built: impl FnMut(bool, &st
             at += len;
             continue;
         }
-        if let Some(after) = rest.strip_prefix("%(?") {
-            let which = after.chars().next().map(|c| c.to_ascii_uppercase());
-            if let (Some(w @ ('X' | 'Y')), Some(close)) = (which, after.find(')'))
-                && (after[1..close].is_empty() || after[1..close].starts_with(','))
-            {
-                out.push_str(&text[from..at]);
-                let option = after[1..close].strip_prefix(',').unwrap_or("");
-                out.push_str(&built(w == 'Y', option));
-                at += 4 + close;
-                from = at;
-                continue;
+        if let Some(body) = rest.strip_prefix("%(") {
+            let Some(close) = crate::axis_title_refs::closing_parenthesis(body) else { break };
+            let len = close + 3;
+            if let Some(after) = body[..close].strip_prefix('?') {
+                let which = after.chars().next().map(|c| c.to_ascii_uppercase());
+                if let Some(w @ ('X' | 'Y')) = which {
+                    let suffix = &after[1..];
+                    if suffix.is_empty() || suffix.starts_with(',') {
+                        let option = suffix.strip_prefix(',').unwrap_or("");
+                        if !option.trim_start().starts_with("@(") || crate::axis_title_format::supported(option) {
+                            out.push_str(&text[from..at]);
+                            out.push_str(&built(w == 'Y', option));
+                            at += len;
+                            from = at;
+                            continue;
+                        }
+                    }
+                }
             }
+            // An unsupported compound is literal as a whole; do not expand nested tokens.
+            at += len;
+            continue;
         }
         at += rest.chars().next().map_or(1, char::len_utf8);
     }

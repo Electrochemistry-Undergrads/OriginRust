@@ -90,7 +90,7 @@ fn invalid_qualified_automatic_forms_remain_literal() {
         "%(2.?XY)",
         "%(2.?Z)",
         "%(2.? y)",
-        "%(2.?Y,@(@LL))",
+        "%(2.?Y,@(@UNKNOWN))",
         "%(999,%(2.?Y))",
     ] {
         p.graph_mut(g).unwrap().layers[0].y_axis.title = Some(raw.into());

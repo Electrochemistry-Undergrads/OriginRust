@@ -136,7 +136,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T135](T135-analysis-markers.md) | Graph Data > Analysis Markers (B3 slice) | S | done 2026-11-18 (graphing "Analysis markers"), not measured; left: Lock Position, measure and match |
 | [T136](T136-graph-table.md) | Graph > New Table (B3 slice) | S | done 2026-11-18 (graphing "Tables"), window measured by T395; left: table styles, cell formats, links |
 | [T137](T137-label-order.md) | Text label Bring to the front / Push to the back (B2 slice) | S | done 2026-11-18 (graphing "Text label order"), not measured; left: order across object kinds |
-| [T138](T138-rise-time-gadget.md) | Gadgets > Rise Time (B9 slice) | S | done 2026-11-18 (graphing "Rise Time gadget"), not measured; left: settings dialog, output, measure |
+| [T138](T138-rise-time-gadget.md) | Gadgets > Rise Time (B9 slice) | S | done 2026-11-18, measured 2026-12-07 (graphing "Rise Time gadget"); left: settings dialog, output sheet, Fall/Histogram methods |
 | [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18 (graphing "Intersect gadget"), not measured; left: settings, output, measure |
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-11-18 (graphing "Quick Peaks gadget"), not measured; left: settings, output, measure |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18 (graphing "Quick Sigmoidal Fit gadget"), not measured; left: other sigmoids, output, measure |

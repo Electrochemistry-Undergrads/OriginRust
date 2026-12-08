@@ -8,9 +8,10 @@
 //! Sheaf starts the gadget at once on the active plot over the middle half of the X axis, where
 //! Origin first shows a settings dialog; the settings are in the right-click menu instead.
 //!
-//! The Rise Time gadget (T138, Gadgets > Rise Time, not measured) uses the same range: it draws the 10 %
-//! and 90 % levels of the curve's amplitude inside the range, marks where the curve crosses them and shows
-//! the rise time (or fall time) between the crossings (`sheaf_calc::risetime`).
+//! The Rise Time gadget (T138, Gadgets > Rise Time) uses the same range (opening at 20 % to 70 % of the
+//! axis): it draws the 10 % and 90 % levels between the curve's state levels (its low and high plateaus)
+//! inside the range, marks where the curve crosses them and shows the rise time (or fall time) and the rise
+//! range (`sheaf_calc::risetime`).
 //!
 //! The Intersect gadget (T139, Gadgets > Intersect, not measured) marks where its plot crosses the
 //! layer's other plots inside the range and writes each point's X and Y beside it
@@ -827,14 +828,18 @@ impl Integrator {
         if let Some(r) = &rise {
             // The two levels across the range and the two crossings.
             let level = |v: f64| to_screen(geom.data_to_page(placement.x(self.x0), placement.y(v))).y;
-            let line = Stroke::new(1.0_f32, Color32::from_rgb(60, 60, 200));
+            let line = Stroke::new(1.0_f32, Color32::from_rgb(255, 0, 0));
             for v in [r.level_lo, r.level_hi] {
                 painter.line_segment([Pos2::new(range.left(), level(v)), Pos2::new(range.right(), level(v))], line);
             }
             let (first, second) = if r.rising { (r.level_lo, r.level_hi) } else { (r.level_hi, r.level_lo) };
             for (xv, yv) in [(r.x_start, first), (r.x_end, second)] {
                 let p = to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
-                painter.circle_stroke(p, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
+                painter.rect_filled(
+                    egui::Rect::from_center_size(p, egui::vec2(8.0, 8.0)),
+                    0.0,
+                    Color32::from_rgb(255, 0, 0),
+                );
             }
         }
         if let (Some(r), Some((a, b))) = (&result, rows_in(&x, self.x0, self.x1)) {
@@ -899,9 +904,11 @@ impl Integrator {
             (GadgetKind::Integrate, Some(r), _) => format!("Area = {}", sheaf_core::format::format_general(r.area, 6)),
             (GadgetKind::Integrate, None, _) => "Area: too few points".to_string(),
             (GadgetKind::RiseTime, _, Some(r)) => format!(
-                "{} = {}",
+                "{}={}
+Rise Range={}",
                 if r.rising { "Rise Time" } else { "Fall Time" },
-                sheaf_core::format::format_general(r.time, 6)
+                sheaf_core::format::format_general(r.time, 6),
+                sheaf_core::format::format_general(r.level_hi - r.level_lo, 6)
             ),
             (GadgetKind::RiseTime, _, None) => "Rise Time: no step in the range".to_string(),
             (GadgetKind::Cluster, _, _) => {

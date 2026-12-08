@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor merged 2026-12-02 as `254e611a`. Earlier-curve editing is in progress on `codex/t43-earlier-curve-edit`. Left: grouped/direct Mini Toolbar controls, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor merged 2026-12-02 as `254e611a`. Earlier-curve editing is ready for the workspace gate on `codex/t43-earlier-curve-edit`. Left: grouped/direct Mini Toolbar controls, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -94,9 +94,9 @@ doctests and inventory passed; Nextest passed 5,780 of 5,781 tests, with the kno
 failure passing all 31 tests alone. Later main `6f13be3f`, which includes this source, passed all
 5,862 workspace tests and the scheduled complete checks on 2026-12-04.
 
-## Earlier-curve editor follow-up (2026-12-07, in progress)
+## Earlier-curve editor follow-up (2026-12-07, ready for workspace gate)
 
-The Mini Toolbar should load and edit the clicked fitted curve even when later trendlines exist
+The Mini Toolbar loads and edits the clicked fitted curve even when later trendlines exist
 on the same plot. Cancel leaves the document unchanged; accepting a change replaces only that
 index in one Undo/Redo step, preserving the other curves, source plots and saved label offset.
 The plot context menu retains its existing last-trendline behavior.
@@ -109,7 +109,12 @@ index. No fitting, drawing, model or file-format changes are involved.
 Origin's [Mini Toolbar guide](https://docs.originlab.com/origin-help/mini-toolbar/), checked
 2026-12-07, documents customization of the selected trendline. Sheaf's settings-dialog route and
 text-button layout remain its own choices; this is not a native interaction measurement.
-Implementation and validation are in progress.
+Validation: the earlier-curve UI regression failed on unchanged production at the missing Edit
+entry. With the indexed editor, App formatting and strict all-target Clippy pass, and all nine
+trendline UI tests pass. Coverage includes correct type loading, Cancel, exact-index changes,
+preserved label offsets/other curves, Undo/Redo with SVG restoration, cancellation after an index
+is replaced, Add-draft cancellation, and rejection of stale or invalid-index actions.
+Full workspace validation and local main merge remain pending for this follow-up.
 
 ## Where
 

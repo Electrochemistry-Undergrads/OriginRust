@@ -317,3 +317,52 @@ fn an_earlier_fitted_curve_edits_only_its_own_settings_with_cancel_and_undo() {
     assert_eq!(*graph(&h), expected);
     assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
 }
+
+#[test]
+fn document_changes_cancel_specific_and_add_trendline_drafts() {
+    let mut h = earlier_curve_editor();
+    open_earlier_curve(&mut h);
+    edit_graph(&mut h, |g| {
+        g.layers[0].plots[0].decor.trendlines.remove(0);
+    });
+    let replacement = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    settle(&mut h);
+    assert!(h.state().trendline.is_none(), "the remaining polynomial cannot receive the removed linear curve's draft");
+    assert_eq!(*graph(&h), replacement);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"));
+
+    show_plot_toolbar(&mut h, 1);
+    click(&mut h, "Add Trendline...");
+    assert!(h.state().trendline.is_some());
+    edit_graph(&mut h, |g| g.layers[0].legend.visible = true);
+    let changed = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    settle(&mut h);
+    assert!(h.state().trendline.is_none(), "a document edit also cancels an Add draft");
+    assert_eq!(*graph(&h), changed);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(trends(&h, 1).len(), 1, "no stale addition");
+}
+
+#[test]
+fn stale_or_invalid_specific_curve_actions_do_not_open_another_editor() {
+    let mut h = earlier_curve_editor();
+    let old_revision = h.state().doc.revision();
+    edit_graph(&mut h, |g| g.layers[0].plots[0].decor.trendlines.swap(0, 1));
+    let changed = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    let ctx = egui::Context::default();
+    h.state_mut().apply(
+        Action::EditTrendline { graph: changed.id, layer: 0, plot: 0, trendline: 0, revision: old_revision },
+        &ctx,
+    );
+    assert!(h.state().trendline.is_none(), "an old toolbar action cannot follow a reordered index");
+    h.state_mut()
+        .apply(Action::EditTrendline { graph: changed.id, layer: 0, plot: 0, trendline: usize::MAX, revision }, &ctx);
+    assert!(h.state().trendline.is_none(), "an invalid index never falls back to the last curve");
+    assert_eq!(*graph(&h), changed);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"));
+}

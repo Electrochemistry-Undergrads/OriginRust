@@ -1108,8 +1108,8 @@ leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; thre
 second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
 the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
 also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. IFFT
-and STFT refuse missing values, as Origin 2016's `ifft1` (a missing real or imaginary part; T674) and `stft` (T674
-follow-up, `re-workspace/scratch/t676`) give no result. The windows list
+and STFT refuse missing values, as Origin 2016's `ifft1` (a missing real or imaginary part; T674) and `stft` (T676,
+`re-workspace/scratch/t676`) give no result. The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
 Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
 [--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
@@ -1869,10 +1869,19 @@ data` on Denoise and Smooth, `You must have numeric data to run this analysis` o
 The Decompose label reads `Wavelet Type && Order` (two ampersands, as in the file). The menu itself was not opened; the item order
 is the inventory's (greyed-items.md).
 
+### 19.7a Missing values (T676, measured 2026-12-08)
+
+With a cell set missing (`cell(r,c) = NANUM`; `re-workspace/scratch/t678` p1 and p2, 16 values, row 6 missing):
+Decompose (`dwt`) and Reconstruct (`idwt`, a missing approximation coefficient) read it as 0, the same result as with a
+0 there. Denoise (`wtdenoise`) and Smooth (`wtsmooth`) leave the row out, work on the 15 others (the same values as
+for those 15 rows alone) and keep the row missing in the X and Y of the result. Sheaf does the same (it refused
+missing values before); a missing detail coefficient in Reconstruct is read as 0 like the approximation one (not
+measured separately). Continuous Wavelet still refuses them.
+
 ### 19.8 Not measured
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
-lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
+lines, the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth

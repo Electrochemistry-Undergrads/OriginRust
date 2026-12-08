@@ -12,7 +12,7 @@ Origin 2016 (`re-workspace/scratch/t674`, local only). Follows T673.
 
 ## Left
 
-- Nothing: STFT refuses missing values as Origin 2016 does (measured 2026-12-08, `re-workspace/scratch/t676`).
+- Nothing: STFT refuses missing values as Origin 2016 does (T676).
 
 ## Tests
 

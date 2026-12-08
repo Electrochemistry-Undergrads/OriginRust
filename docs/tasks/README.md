@@ -137,7 +137,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T136](T136-graph-table.md) | Graph > New Table (B3 slice) | S | done 2026-11-18 (graphing "Tables"), window measured by T395; left: table styles, cell formats, links |
 | [T137](T137-label-order.md) | Text label Bring to the front / Push to the back (B2 slice) | S | done 2026-11-18 (graphing "Text label order"), not measured; left: order across object kinds |
 | [T138](T138-rise-time-gadget.md) | Gadgets > Rise Time (B9 slice) | S | done 2026-11-18, measured 2026-12-07 (graphing "Rise Time gadget"); left: settings dialog, output sheet, Fall/Histogram methods |
-| [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18 (graphing "Intersect gadget"), not measured; left: settings, output, measure |
+| [T139](T139-intersect-gadget.md) | Gadgets > Intersect (B9 slice) | S | done 2026-11-18, measured in part 2026-12-07 (graphing "Intersect gadget"): dialog, defaults and ROI rectangle matched; left: crossing values and result sheet (Origin's COM failed), settings dialog, result sheet |
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-11-18 (graphing "Quick Peaks gadget"), not measured; left: settings, output, measure |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18 (graphing "Quick Sigmoidal Fit gadget"), not measured; left: other sigmoids, output, measure |
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18 (graphing "FFT gadget"), not measured; left: preview window, output, measure |

@@ -1,8 +1,10 @@
 # T139: Gadgets > Intersect
 
-**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Intersect gadget"), **not measured**
-(Origin COM unregistered on the test machine). Left: Origin's settings dialog, its output sheet, touching
-points and stacked (offset) plots; measure and match.
+**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Intersect gadget"); measured in part
+2026-12-07: Origin's settings dialog (ROI Box, Options, Output To), its default rectangle and output sheet name
+were read and Sheaf's rectangle ROI and label size follow them. Left: the crossing values, touching points,
+stacked plots and the result sheet's cells (Origin's COM server stopped starting during the run), the settings
+dialog and `[Intersect]Result` output in Sheaf.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Intersect...).
 **Spec:** `docs/spec/graphing.md` ("Intersect gadget").
 

@@ -1653,11 +1653,14 @@ impl SheafApp {
             crate::gadget::GadgetKind::VerticalCursor => (0.49, 0.51),
             // Origin's Rise Time gadget starts at 20 % to 70 % of the axis (measured 2026-12-07).
             crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
+            // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
+            crate::gadget::GadgetKind::Intersect => (0.2, 0.8),
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
-        // A Cluster (T146) is a rectangle over the middle half of both axes.
-        let (y0, y1) = (placement.source_y(geom.y.from_unit(0.25)), placement.source_y(geom.y.from_unit(0.75)));
+        // A Cluster (T146) is a rectangle over the middle half of both axes; Intersect's is `u0..u1`.
+        let (v0, v1) = if kind == crate::gadget::GadgetKind::Intersect { (u0, u1) } else { (0.25, 0.75) };
+        let (y0, y1) = (placement.source_y(geom.y.from_unit(v0)), placement.source_y(geom.y.from_unit(v1)));
         state.gadget = Some(crate::gadget::Integrator {
             kind,
             layer,

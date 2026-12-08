@@ -13,8 +13,8 @@
 //! inside the range, marks where the curve crosses them and shows the rise time (or fall time) and the rise
 //! range (`sheaf_calc::risetime`).
 //!
-//! The Intersect gadget (T139, Gadgets > Intersect, not measured) marks where its plot crosses the
-//! layer's other plots inside the range and writes each point's X and Y beside it
+//! The Intersect gadget (T139, Gadgets > Intersect) marks where its plot crosses the
+//! layer's other plots inside its rectangle (X and Y ends, opening over the middle 60 % of both axes) and writes each point's X and Y beside it
 //! (`sheaf_calc::curves::intersections`).
 //!
 //! The Quick Peaks gadget (T140, Gadgets > Quick Peaks, not measured) marks the positive peaks of the
@@ -487,11 +487,12 @@ impl Integrator {
                 .is_some_and(|p| p.visible)
         };
         let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
+        let (ylo, yhi) = (self.y0.min(self.y1), self.y0.max(self.y1));
         let mut out: Vec<sheaf_calc::curves::Intersection> = (0..count)
             .filter(|&i| i != self.plot && visible(i))
             .filter_map(|i| gadget_xy(project, graph, self.layer, i))
             .flat_map(|(bx, by)| sheaf_calc::curves::intersections(&ax, &ay, &bx, &by, false))
-            .filter(|p| p.x >= lo && p.x <= hi)
+            .filter(|p| p.x >= lo && p.x <= hi && p.y >= ylo && p.y <= yhi)
             .collect();
         out.sort_by(|a, b| a.x.total_cmp(&b.x));
         out
@@ -698,7 +699,7 @@ impl Integrator {
         let frame_top = to_screen((f.x, f.y)).y;
         let frame_bottom = to_screen((f.x, f.y + f.h)).y;
         // Cluster and 2D Integrate take a rectangle, the others a band over the whole frame height.
-        let cluster = matches!(self.kind, GadgetKind::Cluster | GadgetKind::Integrate2d);
+        let cluster = matches!(self.kind, GadgetKind::Cluster | GadgetKind::Integrate2d | GadgetKind::Intersect);
         let x_at = placement.x(self.x0);
         let screen_y = |v: f64| to_screen(geom.data_to_page(x_at, placement.y(v))).y;
         let (top, bottom) = if cluster {
@@ -821,7 +822,7 @@ impl Integrator {
                 at + egui::vec2(6.0, -6.0),
                 egui::Align2::LEFT_BOTTOM,
                 format!("({}, {})", g(p.x), g(p.y)),
-                egui::FontId::proportional(11.0),
+                egui::FontId::proportional(10.0),
                 Color32::from_rgb(120, 20, 20),
             );
         }
@@ -1036,11 +1037,8 @@ Rise Range={}",
                 1 => "1 peak".to_string(),
                 n => format!("{n} peaks"),
             },
-            (GadgetKind::Intersect, _, _) => match crossings.len() {
-                0 => "No intersection in the range".to_string(),
-                1 => "1 intersection".to_string(),
-                n => format!("{n} intersections"),
-            },
+            // Origin's tool name label is off by default, and it shows no count.
+            (GadgetKind::Intersect, _, _) => String::new(),
         };
         painter.text(
             range.center_top() + egui::vec2(0.0, 3.0),

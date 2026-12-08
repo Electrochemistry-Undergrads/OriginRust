@@ -290,6 +290,19 @@ pub(crate) fn draw_color_bar(
     ticks: &[(f64, String)],
     shift: (f64, f64),
 ) {
+    draw_color_bar_with_ramp(out, layer, geom, m, (title, ticks), shift, crate::plots::map_color);
+}
+
+/// The same scale geometry with an explicit ramp, for waterfall's reversed colours.
+pub(crate) fn draw_color_bar_with_ramp(
+    out: &mut Vec<Item>,
+    layer: &Layer,
+    geom: &LayerGeometry,
+    m: &dyn TextMeasurer,
+    (title, ticks): (&str, &[(f64, String)]),
+    shift: (f64, f64),
+    ramp: fn(f64) -> sheaf_core::Color,
+) {
     let f = Rect { x: geom.frame.x + shift.0, y: geom.frame.y + shift.1, ..geom.frame };
     let ya = &layer.y_axis;
     let size = ya.tick_font.size_pt;
@@ -304,7 +317,7 @@ pub(crate) fn draw_color_bar(
         let t = 1.0 - (i as f64 + 0.5) / BAR_STRIPS as f64;
         // Slightly taller strips so that no seam shows.
         let rect = Rect { x: bar.x, y: bar.y + i as f64 * strip, w: bar.w, h: strip + 0.3 };
-        out.push(Item::Rect { rect, fill: Some(crate::plots::map_color(t)), stroke: None });
+        out.push(Item::Rect { rect, fill: Some(ramp(t)), stroke: None });
     }
     let line = ya.tick_font.color;
     out.push(Item::Rect { rect: bar, fill: None, stroke: Some(Stroke::solid(line, 0.5)) });

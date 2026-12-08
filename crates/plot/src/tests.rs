@@ -4577,6 +4577,70 @@ fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
     assert!(texts(&doc(&svg_of(&p, g))).iter().any(|t| t == "Y"));
 }
 
+#[test]
+fn waterfall_native_y_ramp_runs_from_red_low_to_blue_high() {
+    let (mut p, g) = project(Template::Line, vec![0.0, 1.0, 2.0, 3.0], vec![vec![0.0, 0.0, 10.0, 10.0]]);
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
+    layer.waterfall_color = sheaf_core::graph::WaterfallColor::Y;
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 255, 0), Color::rgb(0, 0, 255)]);
+}
+
+#[test]
+fn waterfall_native_z_ramp_assigns_red_low_and_blue_high() {
+    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Z);
+    // Curves paint back to front: ordinal Z=3, 2, 1.
+    assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(0, 0, 255), Color::rgb(0, 255, 0), Color::rgb(255, 0, 0)]);
+}
+
+fn color_bar_strip_colors(items: &[scene::Item]) -> Vec<Color> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            scene::Item::Rect { fill: Some(color), stroke: None, .. } => Some(*color),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn waterfall_native_scale_has_blue_at_top_and_red_at_bottom() {
+    use sheaf_core::graph::WaterfallColor;
+    for mode in [WaterfallColor::Y, WaterfallColor::Z] {
+        let (p, g) = mapped_waterfall(mode);
+        let layer = &p.graph(g).unwrap().layers[0];
+        let data = data::collect(&p, layer);
+        let mut items = Vec::new();
+        stack::draw_scale(&mut items, layer, &data.plots, &fixed_geometry(&p, g)[0], &FixedMetrics);
+        let colors = color_bar_strip_colors(&items);
+        assert!(colors.len() > 10);
+        let top = colors.first().unwrap();
+        let bottom = colors.last().unwrap();
+        assert!(top.b > top.r && bottom.r > bottom.b, "{mode:?}: top={top:?}, bottom={bottom:?}");
+    }
+}
+
+#[test]
+fn generic_color_bar_retains_blue_low_and_red_high_on_waterfall_layers() {
+    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Y);
+    let layer = &p.graph(g).unwrap().layers[0];
+    let mut items = Vec::new();
+    hexbin::draw_color_bar(
+        &mut items,
+        layer,
+        &fixed_geometry(&p, g)[0],
+        &FixedMetrics,
+        "Control",
+        &[(0.0, "low".into()), (1.0, "high".into())],
+        (0.0, 0.0),
+    );
+    let colors = color_bar_strip_colors(&items);
+    assert!(colors.len() > 10);
+    let top = colors.first().unwrap();
+    let bottom = colors.last().unwrap();
+    assert!(top.r > top.b && bottom.b > bottom.r, "top={top:?}, bottom={bottom:?}");
+}
+
 // ----- waterfall Y mapping follows the plain line's geometry (graphing spec 13.17) -----------
 
 /// The stroked line pieces of the first layer, with pieces that continue each other (as the colour runs of a

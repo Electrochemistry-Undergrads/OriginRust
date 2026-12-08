@@ -923,8 +923,8 @@ then adds no history. Other font edits retain the flag. The
 title colours and Text Color Follows Plot; the
 [`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
 plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
-Origin 2016 measurement. The existing renderer follows the first drawable plot;
-substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+Origin 2016 measurement. At this stage the renderer followed the first drawable plot;
+numeric title-reference selection is added in the follow-up below. Toolbar Auto remains legend-only.
 
 An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
 worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
@@ -943,7 +943,111 @@ states add no history. Project and OPJ companion saves retain the flag and fixed
 RGB backup. This route follows the current
 [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
 placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
-Rendering keeps the first-drawable-plot policy described above.
+Rendering uses the title-reference selection described below, with the first drawable plot as fallback.
+
+Indexed title references (2026-12-08): Cartesian X/Y titles substitute
+current-layer `%(n)` and `%(n,@option)` references using the existing plot-name/metadata decoder.
+Bare `%(n)` uses the existing plot label (first comment line, then long name, then short name);
+`@LG` requests the long/short name with units through the existing option decoder.
+The one-based number selects the layer's saved plot slot, including hidden plots. When the title's
+Follow Plot flag is set, its base text colour comes from the first valid explicit numeric reference;
+without one it retains the first-drawable-plot fallback. Multiple-reference priority is Sheaf policy.
+Axis lines and tick labels keep their existing colour source, and fixed title RGB remains available.
+Paired edges inherit their axis's title text and font settings, including with inward placement;
+facing-edge overrides do not store a separate title string. Separate opposed layers resolve their
+own title references and colours independently.
+
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents indexed plot references in axis titles; the
+[Title-tab reference](https://docs.originlab.com/origin-help/axesref-title/) ties followed colour to
+title substitution. This is documentation evidence, not a new native interaction measurement.
+Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
+numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Broader complex options and
+the page's automatic title-index controls remain open. Rendering
+keeps the original title strings, source data and model/file fields unchanged.
+Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
+strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
+inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
+
+X/Y designation follow-up (2026-12-08): `%(nX)` and `%(nY)` select the named plot's
+X or Y column, independently of which axis owns the title. Metadata options use that
+column; bare forms retain the plot's label override before its selected column's
+existing defaults. ASCII designation letters are
+case-insensitive, with surrounding token whitespace accepted as for plain indices.
+The same plot supplies Follow Plot colour. A missing X column leaves that reference
+literal and does not select its colour; subsequent valid references still apply.
+Hidden slots retain their numbers. Doubled backslashes escape literal block markers;
+real protected blocks and inserted metadata retain the existing no-rescan rules.
+Z designations and complex options beyond the scalar patterns below remain unsupported. The
+LabTalk guide above documents X/Y designations; case/incomplete-source handling are
+explicit Sheaf policies, without a new Origin 2016 measurement. The baseline failed
+with an unresolved X-designated token. Formatting, strict Plot all-target Clippy,
+all 865 Plot library tests (eight new scene cases), inventory and diff checks pass.
+Full workspace verification and local-main integration remain pending.
+
+Layer-qualified title follow-up (2026-12-08): Cartesian titles accept `%(layer.plot)`
+and `%(layer.plotX)` / `%(layer.plotY)`, with the existing metadata options. Both
+indices are one-based saved slots in the owning graph. An unqualified index remains
+relative to the title's own layer. Hidden plots retain their slots. Follow Plot
+colour uses the selected plot in the selected layer; fixed title RGB, axis lines
+and tick colours keep their existing rules. Paired and inward titles use the same
+graph context for text and colour. Invalid layers, plots or selected columns stay
+literal and do not choose a colour source; later valid references still apply.
+Protected bodies and inserted metadata retain their no-rescan rules. Whitespace
+around the layer separator follows Sheaf's existing token-trimming policy.
+The LabTalk substitution guide above documents these qualified numeric forms.
+Z and broader complex options remain open; qualified automatic forms are described below.
+No new Origin 2016 measurement is claimed. Formatting, strict Plot all-target Clippy,
+all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
+Nextest recorded two leaky results; the workflow completed and the owned-target
+process audit was clear. Full workspace checks and local-main integration remain pending.
+
+Qualified automatic title follow-up (2026-12-08): `%(layer.?X)` and `%(layer.?Y)`
+use the selected layer's existing automatic-title decoder and metadata options.
+The source is its first drawable plot under Sheaf's current automatic-index policy;
+hidden, missing-Y and nonnumeric-Y plots follow the existing data collection rules.
+Histogram Count/data titles and missing-X Row/label/sampling fallbacks use the same
+decoder as local automatic titles. A valid empty layer uses its existing blank or
+facing-title fallback; an invalid layer remains literal. Follow Plot colour uses
+the selected layer's first drawable plot when available. The existing first-valid
+explicit-reference priority, fixed RGB, tick colours and no-rescan rules remain.
+The scene's already-collected layer data supplies both lookups; rendering does not
+collect the graph again per reference. The LabTalk guide above documents qualified
+automatic notation. The first-drawable policy remains Sheaf's existing choice;
+page automatic-index controls, Z and broader complex options stay open. No new Origin 2016
+measurement is claimed. The scene baseline failed with an unresolved qualified
+automatic token. Formatting, strict Plot all-target Clippy, all 884 Plot library
+tests (ten new scene cases), inventory and diff checks pass. The workflow completed
+with no surviving owned target processes or helpers. Full workspace verification
+and local-main integration remain pending.
+
+Bounded title metadata patterns (2026-12-08): column-backed Cartesian title
+references accept an `@(...)` option, for example `%(?Y,@(@LL<@LU>))`. Literal text
+and balanced parentheses surround case-insensitive scalar fields. Supported fields
+are `@LG`, `@U`, `@LL`, `@L`, `@LU`, `@LC`, `@LS`, `@C`, `@LA`, `@LN`, `@D`, `@W`,
+`@WL`, `@WS` and `@LP`, using the existing column decoder. Field names consume
+ASCII letters/digits; punctuation, spaces and Unicode text separate them. Empty
+fields retain authored punctuation; an empty pattern produces empty text.
+Real `\h(...)` and `\v(...)` bodies keep their field text literal, while doubled
+backslashes escape these markers. Inserted metadata is appended once and never
+rescanned. Surrounding graph styles, title colour selection, fixed RGB and axis
+colours retain their rules. Row/Count text fallbacks retain their built text.
+
+Unknown fields, unsupported parameter rows, nested patterns and general `%()` /
+`$()` expressions remain authored as whole tokens. Automatic-token scanning balances
+the outer compound and leaves unsupported or unclosed compounds intact, including
+nested substitutions. This is Sheaf's bounded, conservative policy. The shared
+scalar and legend decoders are unchanged; this extension applies to title paths.
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents the name/unit pattern, and the [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/)
+documents combined metadata options. No new Origin 2016 measurement is claimed.
+Broader expression evaluation, additional parameter fields, Z and automatic title-index
+controls remain open. The baseline failed with an unresolved numeric title pattern.
+Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven new
+scene cases), inventory and diff checks pass. The shared scalar/legend decoder
+bodies match the prior checked source exactly. No owned workers remain; full
+workspace verification and local-main integration are pending.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1392,6 +1496,19 @@ plot symbol and name references within the block. Parentheses balance within a r
 and an unclosed block protects the remainder of that row. References outside a block
 expand through the ordinary legend rules. Literal handling for the entire body is Sheaf's
 reading of the documented example. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+**Protected automatic axis titles (T58).** Authored `\h(...)` and `\v(...)` blocks also
+protect `%(?X...)` and `%(?Y...)` from automatic axis-title substitution, including
+inside surrounding style escapes. Parentheses balance inside the block; an unclosed
+block protects the remaining title. This last rule is Sheaf's incomplete-input policy.
+A doubled backslash escapes a block marker, so its following automatic tokens still
+expand. Tokens outside protected bodies retain their existing case and option rules.
+Inserted worksheet metadata is not rescanned for automatic tokens. Rendering leaves
+the saved title and worksheet metadata unchanged. This uses the documented literal
+escape semantics; no new Origin 2016 measurement is claimed. The display treatment
+of the literal blocks themselves and axis-title wrapping are unchanged.
+[Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/),
+[LabTalk substitution notation](https://docs.originlab.com/labtalk/guide/labtalk-substitution-notation/)
 
 **Conditional spaces (T58).** Current Origin documentation lists bare `\sc` for legend
 substitutions and `\sc(text)` in the text escape table. Both forms rendered literally

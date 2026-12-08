@@ -11,6 +11,8 @@
 //! [`render_raster`] together with [`layout_geometry`].
 
 mod axis_offset;
+mod axis_title_format;
+mod axis_title_refs;
 mod brackets;
 mod break_cut;
 mod dash;
@@ -83,6 +85,16 @@ mod vector_plot;
 mod violin;
 mod wind_rose;
 
+#[cfg(test)]
+mod axis_title_designation_tests;
+#[cfg(test)]
+mod axis_title_format_tests;
+#[cfg(test)]
+mod axis_title_literal_tests;
+#[cfg(test)]
+mod axis_title_qualified_auto_tests;
+#[cfg(test)]
+mod axis_title_qualified_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
@@ -177,6 +189,8 @@ mod text_prime_tests;
 mod text_rgb_tests;
 #[cfg(test)]
 mod text_script_pair_tests;
+#[cfg(test)]
+mod title_source_color_tests;
 #[cfg(test)]
 mod treemap_tests;
 #[cfg(test)]

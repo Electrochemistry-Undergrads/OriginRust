@@ -433,6 +433,21 @@ The tests cover dynamic metadata, raw legend references, whole-project scope,
 Undo/Redo, no-op/stale selection and exact graph/SVG project/companion reopen.
 Full workspace checks and local main merge remain pending.
 
+Indexed title text/colour follow-up (2026-12-08; scoped checks passed): Cartesian X/Y titles
+resolve current-layer numeric `%(n,@option)` references with the existing metadata decoder.
+Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable
+when another plot is hidden. Fixed RGB, automatic titles, axis/tick colours and raw saved text stay
+unchanged. Protected/unsupported numeric references stay literal and inserted metadata is not rescanned.
+Graphing 7.4 records the documentation contract and Sheaf's multiple-reference priority policy.
+Review coverage includes inherited facing titles, hidden primary titles, inward placement and
+independent opposed layers with different indexed sources. Facing overrides do not store a
+separate title string; no new Core field or pairing semantics are introduced.
+The baseline regression failed on unchanged production at the wrong red colour and literal token.
+Broader complex options and page title-index controls remain open; the X/Y
+designation follow-up is recorded below.
+Formatting, strict Plot all-target Clippy, all 851 Plot library tests (twelve title regressions),
+the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
+
 ## Origin facts
 
 Recorded in gui-look 1/4 and the command map: the font box says "Default: Arial", the selected
@@ -486,6 +501,81 @@ exports agree; undo/redo and `.sheaf` plus `.opj`/companion round trips preserve
 Do not rebuild in-place graph-page editing, worksheet styling (T59), or Origin's icons. Keep
 existing template goldens stable except where previously ignored formatting now appears. Do not
 make toolbar actions change raw worksheet values or silently drop formatting on save.
+
+## Protected automatic axis-title follow-up (2026-12-08)
+
+Scoped implementation: `\h(...)` and `\v(...)` protect automatic `%(?X...)` /
+`%(?Y...)` title tokens, including nested style wrappers. Escaped block markers keep
+ordinary substitution; unclosed blocks protect the remaining text by Sheaf policy.
+Inserted metadata is not rescanned, and rendering preserves the project. The escape
+table supports literal blocks; this slice claims no new native 2016 measurement.
+See graphing §7.11 for the bounded rules. Baseline scene regression failed with
+`Current 1` in place of the authored `%(?Y,@LL)`. Formatting, strict Plot all-target
+Clippy, all 845 Plot library tests (six new scene cases), inventory and diff checks
+pass. Full workspace verification and local-main integration remain pending.
+Indexed title references and followed colour remain a separate frozen slice.
+
+## Numeric X/Y title-designation follow-up (2026-12-08)
+
+Scoped implementation: `%(nX)` / `%(nY)` and their metadata options read the selected
+column while Follow Plot uses the referenced plot's style. Hidden slots retain their
+numbers, fixed RGB remains available, missing X sources stay literal, and rendering
+preserves saved titles and data. Literal/escaped blocks and inserted metadata keep
+their substitution rules. The LabTalk guide documents these designations; lowercase
+handling and incomplete-source behavior are Sheaf policy. No new native measurement
+is claimed. Z and broader complex forms stay open. See graphing §7.4.
+The baseline failed with literal `%(2X,@LL)` instead of `Current 1`. Formatting,
+strict Plot all-target Clippy, all 865 Plot library tests (eight new scene cases),
+inventory and diff checks pass. Full workspace/local-main integration is pending.
+
+## Layer-qualified numeric title follow-up (2026-12-08)
+
+Scoped implementation: `%(layer.plot)` and X/Y-designated variants select the
+owning graph's saved layer and plot slots. Unqualified indices stay local to the
+title's layer. Text and followed colour share this context in ordinary, paired
+and inward titles; hidden slots, fixed RGB, tick colours and no-rescan rules are
+preserved. Invalid sources remain literal. The LabTalk guide documents qualified
+numeric forms; whitespace and incomplete-source handling remain Sheaf policy.
+No new native 2016 measurement is claimed. Z and broader complex
+forms stay open. See graphing §7.4. The scene baseline failed with literal
+`%(2.1X,@LL)` instead of `Current 1`. Formatting, strict Plot all-target Clippy,
+all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
+Nextest recorded two leaky results; the workflow completed and the owned-target
+process audit was clear.
+Full workspace verification and local-main integration are outside Johan's current
+frozen batch and remain pending.
+
+## Qualified automatic title follow-up (2026-12-08)
+
+Scoped implementation: `%(layer.?X)` / `%(layer.?Y)` reuse the target layer's existing
+automatic-title rules and options. The already-collected plot data supplies the
+first drawable source for text and followed colour. Histogram Count/data titles,
+missing-X and empty-layer fallbacks, local tokens, literals, metadata, fixed RGB,
+tick colours and paired/inward titles retain their existing rules. The LabTalk
+guide documents this notation; the current first-drawable index remains Sheaf
+policy. Page title-index controls, Z and broader complex forms stay open. No new native
+measurement is claimed. The scene baseline failed with literal `%(2.?Y)` instead
+of `Current 2 (mA)`. Formatting, strict Plot all-target Clippy, all 884 Plot library
+tests (ten new scene cases), inventory and diff checks pass; all owned workers
+are terminal. Full workspace checks and
+local-main integration remain queued outside Johan's frozen batch.
+
+## Bounded title metadata-pattern follow-up (2026-12-08)
+
+Scoped implementation: column-backed title references combine existing scalar
+metadata with literal text in `@(...)`, including `@(@LL<@LU>)`. Local/numeric,
+X/Y-designated and layer-qualified title routes share the bounded formatter.
+Unknown fields, unsupported parameter rows, nested formats and `%()` / `$()`
+expressions stay literal as whole compounds. Unicode, punctuation, styles,
+protected fields, metadata no-rescan, source colours and fixed RGB are preserved;
+non-column Row/Count fallbacks keep their existing text. The shared scalar and
+legend decoders are unchanged. Graphing §7.4 records the documented syntax and
+explicit Sheaf lexical/fallback policies, without a new native measurement.
+The baseline failed with literal `%(2,@(@LL<@LU>))` instead of `Current 2<mA>`.
+Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven new
+scene cases), inventory and diff checks pass. Shared scalar/legend decoder bodies
+match the checked source exactly, and all owned workers are terminal. Full workspace
+verification and local-main integration remain pending.
 
 ## Graph font HTML colour entry (2026-12-08)
 

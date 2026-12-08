@@ -23,6 +23,7 @@ pub mod isf;
 pub mod jcamp;
 pub mod kgraph;
 pub mod matlab;
+pub mod mdf;
 pub mod mzxml;
 pub mod netcdf;
 pub mod opj;
@@ -227,7 +228,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660) or `"kgraph"` (T661).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"mzxml"` (T655), `"opus"` (T657), `"famos"` (T660), `"kgraph"` (T661) or `"mdf"` (T662).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -593,6 +594,18 @@ pub fn import_file_with_excel(
             format: "kgraph",
             suggested_template: Template::Line,
             meta: vec![("Version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An ETAS INCA / ASAM MDF 3.x measurement file (T662), recognised by its ID block (MDF files end in .dat or .mdf).
+    if kind == ImportKind::Auto && mdf::looks_like_mdf(&bytes) {
+        let r = mdf::read_mdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mdf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Channels".to_string(), r.channels.to_string())],
             warnings: r.warnings,
         });
     }

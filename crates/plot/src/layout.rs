@@ -2610,7 +2610,15 @@ fn draw_legend(
                         }
                     }
                     out.extend(front_line);
-                    if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {
+                    if plot.kind == PlotKind::Histogram && !plot.decor.fill.is_plain() {
+                        fill::fill_rect(
+                            out,
+                            Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
+                            plot.symbol.color,
+                            &plot.decor.fill,
+                            Some(Stroke::solid(plot.line.color, plot.line.width_pt.max(0.5))),
+                        );
+                    } else if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {
                         // An outlined box in the plot's colour, without a fill.
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },

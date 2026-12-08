@@ -1167,7 +1167,8 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let histogram = plot.kind == PlotKind::Histogram;
     // A histogram's bars are outlined in the plot's colour and not filled (Origin hatches them).
     let stroke = if histogram {
-        Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5)))
+        let color = if plot.decor.fill.is_plain() { plot.symbol.color } else { plot.line.color };
+        Some(Stroke::solid(color, plot.line.width_pt.max(0.5)))
     } else {
         (plot.line.width_pt > 0.0).then(|| Stroke::solid(plot.line.color, plot.line.width_pt))
     };

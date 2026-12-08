@@ -8658,7 +8658,7 @@ impl SheafApp {
                     &[
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
-                        "1", "raw", "qda", "qpc", "mdf", "abf", "h5", "hdf5", "he5", "jnb",
+                        "1", "raw", "qda", "qpc", "mdf", "abf", "h5", "hdf5", "he5", "jnb", "sas7bdat",
                     ],
                 )
             };

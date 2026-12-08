@@ -3,8 +3,9 @@
 **Status:** implemented for the active worksheet. The original PNG, PDF and SVG
 exports are joined by JPEG, TIFF, BMP, GIF, TGA, PCX and PSD (13k.1), and by EPS
 and EMF (13k.2). Export Area gained Whole and Selection on 2026-11-29 (13k.3).
-Remaining work covers Visible area, AI, CGM, DXF and WMF, multiple sheets, size
-and overwrite controls, and the effect of Begin/End on Origin exports.
+Select Sheet(s) Sheets in Book with Overwrite Existing (Auto Rename, Replace, Skip) was measured and
+added on 2026-12-08 (13k.4). Remaining work covers Visible area, AI, CGM, DXF and WMF, sheets in folder
+or project, size controls, and the effect of Begin/End on Origin exports.
 **Size:** S. **Source:** greyed inventory package B12 (File > Export > Worksheet as Image... with a workbook
 active).
 **Spec:** `docs/spec/workbook-model.md` (a new section).

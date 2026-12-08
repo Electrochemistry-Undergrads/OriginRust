@@ -439,9 +439,12 @@ Follow Plot uses the first valid explicit numeric source's colour; original plot
 when another plot is hidden. Fixed RGB, automatic titles, axis/tick colours and raw saved text stay
 unchanged. Protected/unsupported numeric references stay literal and inserted metadata is not rescanned.
 Graphing 7.4 records the documentation contract and Sheaf's multiple-reference priority policy.
+Review coverage includes inherited facing titles, hidden primary titles, inward placement and
+independent opposed layers with different indexed sources. Facing overrides do not store a
+separate title string; no new Core field or pairing semantics are introduced.
 The baseline regression failed on unchanged production at the wrong red colour and literal token.
 Qualified references, X/Y suffixes, complex options and page title-index controls remain open.
-Formatting, strict Plot all-target Clippy, all 848 Plot library tests (nine title regressions),
+Formatting, strict Plot all-target Clippy, all 851 Plot library tests (twelve title regressions),
 the inventory check and whitespace checks pass. Full workspace verification and local main merge remain pending.
 
 ## Origin facts

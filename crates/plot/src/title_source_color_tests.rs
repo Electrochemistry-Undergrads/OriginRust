@@ -168,3 +168,91 @@ fn automatic_tokens_mix_with_indexed_titles_and_the_first_valid_explicit_source_
     assert!(!items.is_empty());
     assert!(items.iter().all(|item| item.color == Color::BLUE));
 }
+
+fn title_groups(p: &Project, g: WindowId, layer: usize, kind: ObjectKind) -> Vec<Vec<TextItem>> {
+    let scene = graph_scene(p, g).unwrap();
+    let layer = &scene.layers[layer];
+    layer
+        .objects
+        .iter()
+        .filter(|object| object.kind == kind)
+        .map(|object| {
+            layer.overlay[object.items.clone()]
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        })
+        .filter(|items| !items.is_empty())
+        .collect()
+}
+
+#[test]
+fn paired_and_inward_titles_inherit_the_same_indexed_source_and_colour() {
+    for inward in [false, true] {
+        let (mut p, g) = indexed_titles();
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+            axis.show_opposite = true;
+            axis.opposite_ticks = true;
+            axis.opposite_offset_pct = Some(5.0);
+            axis.opposite_style.show_title = Some(true);
+            axis.opposite_style.show_tick_labels = Some(true);
+            axis.offset_pct = if inward { -25.0 } else { 0.0 };
+        }
+        for (kind, expected, primary_angle, facing_angle) in [
+            (ObjectKind::XTitle, "Current 2", if inward { 90.0 } else { 0.0 }, 0.0),
+            (ObjectKind::YTitle, "Current 2 (mA)", if inward { 0.0 } else { 90.0 }, 90.0),
+        ] {
+            let groups = title_groups(&p, g, 0, kind);
+            assert_eq!(groups.len(), 2, "both supported edges draw a title");
+            for (items, angle) in groups.iter().zip([primary_angle, facing_angle]) {
+                assert_eq!(items.iter().map(|item| item.text.as_str()).collect::<String>(), expected);
+                assert!(items.iter().all(|item| item.color == Color::BLUE));
+                assert!(items.iter().all(|item| (item.rotate_ccw - angle).abs() < 1e-8));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_facing_title_keeps_its_source_when_the_primary_title_is_hidden() {
+    let (mut p, g) = indexed_titles();
+    let layer = &mut p.graph_mut(g).unwrap().layers[0];
+    for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+        axis.show_title = false;
+        axis.show_opposite = true;
+        axis.opposite_offset_pct = Some(5.0);
+        axis.opposite_style.show_title = Some(true);
+    }
+    for (kind, expected) in [(ObjectKind::XTitle, "Current 2"), (ObjectKind::YTitle, "Current 2 (mA)")] {
+        let groups = title_groups(&p, g, 0, kind);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].iter().map(|item| item.text.as_str()).collect::<String>(), expected);
+        assert!(groups[0].iter().all(|item| item.color == Color::BLUE));
+    }
+}
+
+#[test]
+fn separate_opposed_layers_resolve_their_own_different_title_sources() {
+    let (mut p, g) = indexed_titles();
+    let mut facing = p.graph(g).unwrap().layers[0].clone();
+    facing.x_axis.side = sheaf_core::graph::AxisSide::Opposite;
+    facing.y_axis.side = sheaf_core::graph::AxisSide::Opposite;
+    facing.x_axis.title = Some("%(1,@LL)".into());
+    facing.y_axis.title = Some("%(1,@LG)".into());
+    p.graph_mut(g).unwrap().layers.push(facing);
+    for (layer, kind, expected, color) in [
+        (0, ObjectKind::XTitle, "Current 2", Color::BLUE),
+        (0, ObjectKind::YTitle, "Current 2 (mA)", Color::BLUE),
+        (1, ObjectKind::XTitle, "Current 1", Color::RED),
+        (1, ObjectKind::YTitle, "Current 1 (mA)", Color::RED),
+    ] {
+        let groups = title_groups(&p, g, layer, kind);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].iter().map(|item| item.text.as_str()).collect::<String>(), expected);
+        assert!(groups[0].iter().all(|item| item.color == color));
+    }
+}

@@ -953,6 +953,9 @@ The one-based number selects the layer's saved plot slot, including hidden plots
 Follow Plot flag is set, its base text colour comes from the first valid explicit numeric reference;
 without one it retains the first-drawable-plot fallback. Multiple-reference priority is Sheaf policy.
 Axis lines and tick labels keep their existing colour source, and fixed title RGB remains available.
+Paired edges inherit their axis's title text and font settings, including with inward placement;
+facing-edge overrides do not store a separate title string. Separate opposed layers resolve their
+own title references and colours independently.
 
 The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
 documents indexed plot references in axis titles; the
@@ -964,7 +967,7 @@ numeric forms intact. Inserted metadata is not rescanned for further substitutio
 suffixes, complex options and the page's automatic title-index controls remain open. Rendering
 keeps the original title strings, source data and model/file fields unchanged.
 Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
-strict Plot all-target Clippy, all 848 Plot library tests (including nine title regressions),
+strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
 inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same

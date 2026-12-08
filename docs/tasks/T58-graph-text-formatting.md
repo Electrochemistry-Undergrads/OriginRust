@@ -486,3 +486,19 @@ exports agree; undo/redo and `.sheaf` plus `.opj`/companion round trips preserve
 Do not rebuild in-place graph-page editing, worksheet styling (T59), or Origin's icons. Keep
 existing template goldens stable except where previously ignored formatting now appears. Do not
 make toolbar actions change raw worksheet values or silently drop formatting on save.
+
+## Graph font HTML colour entry (2026-12-08)
+
+Font Color > Custom RGB... adds HTML hex entry for selected legend/title/label base fonts.
+The private draft synchronizes decimal channels and six-digit HTML input and feeds the existing
+preview, preference-only Add to Custom, Apply/Enter and captured request. Invalid input cannot
+apply a previous valid value; equivalent spellings preserve no-op history. Graphing7.12 records
+the documented chooser contract and Sheaf syntax policies, without a new Native2016 measurement.
+Raw text, inline colour precedence, model fields and the renderer retain their existing paths.
+
+Three App regressions cover rendered legend colour, complete project Undo/Redo, validation,
+RGB synchronization, Cancel/Enter/no-ops and title/label targets with explicit inline colours.
+The first failed at the missing HTML field before implementation. Formatting, strict App/all-target
+Clippy, all 16 graph-font/shared-well UI tests, the greyed inventory and diff checks pass.
+Full workspace validation and local-main integration remain pending. Other pickers, HSL,
+eyedropper, named palettes and earlier measurement leftovers remain open.

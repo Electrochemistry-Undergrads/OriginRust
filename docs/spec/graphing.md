@@ -1558,6 +1558,25 @@ import/export, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
+**Graph font HTML entry (T58, documented contract, 2026-12-08).**
+Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
+describes HTML input alongside RGB and HSL; this is not a fresh Native2016 measurement.
+The graph Format toolbar's Font Color > Custom RGB... picker adds an HTML field for the
+selected legend, X/Y title or label's base font. Sheaf accepts six RGB hex digits, an optional
+`#`, either letter case and surrounding whitespace. Shorthand, alpha bytes and colour names
+are outside this opaque chooser's bounded syntax; these limits are Sheaf policies.
+
+Valid HTML updates the decimal channels, and editing a channel updates HTML. Opening/reopening
+uses uppercase `#RRGGBB`; typing preserves the draft spelling. The active input representation
+supplies one validated colour for preview, Add to Custom, Apply font color and Enter. Invalid
+HTML or RGB disables applying and adding, including when the other representation previously
+held a valid value. Cancel discards formatting; Add remains preference-only. Existing captured
+selection/revision/generation guards, effective no-ops and one-step Undo remain in force.
+Only the base font colour changes: raw text, font styles and explicit inline colour overrides
+remain intact and the normal scene/export paths receive the colour. The separate object-colour
+and inline-text pickers retain their existing numeric controls. HSL, eyedropper and named-list
+work remain open.
+
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
 | Group | Plots | Priority |

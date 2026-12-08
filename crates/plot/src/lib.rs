@@ -87,6 +87,8 @@ mod wind_rose;
 #[cfg(test)]
 mod axis_title_designation_tests;
 #[cfg(test)]
+mod axis_title_format_tests;
+#[cfg(test)]
 mod axis_title_literal_tests;
 #[cfg(test)]
 mod axis_title_qualified_auto_tests;

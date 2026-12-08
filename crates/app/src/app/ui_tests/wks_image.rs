@@ -60,3 +60,25 @@ fn worksheet_image_can_export_the_selected_cells_instead_of_the_whole_sheet() {
     assert!(h.state().export_sheet_image.is_none());
     assert_eq!(h.state().doc.revision(), revision);
 }
+
+#[test]
+fn sheets_in_book_offers_overwrite_existing_and_turns_off_the_export_area() {
+    // T97, workbook-model 13k.4: Select Sheet(s) Current Sheet / Sheets in Book; Overwrite Existing only for the book.
+    let mut h = start(vec![data_file("wks-image-book")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::ExportWorksheetImage(book), &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label_contains("Current Sheet").is_some());
+    assert!(is_disabled(&h, "Auto Rename") && !is_disabled(&h, "Whole"), "one sheet: no overwrite choice");
+    h.get_by_label_contains("Sheets in Book").click();
+    settle(&mut h);
+    assert!(h.state().export_sheet_image.as_ref().unwrap().all_sheets);
+    assert!(!is_disabled(&h, "Auto Rename") && is_disabled(&h, "Whole"), "the book: whole sheets, overwrite choice");
+    click(&mut h, "Skip");
+    use crate::dialogs::worksheet_image::Overwrite;
+    assert_eq!(h.state().export_sheet_image.as_ref().unwrap().overwrite, Overwrite::Skip);
+    click(&mut h, "Cancel");
+    assert!(h.state().export_sheet_image.is_none());
+}

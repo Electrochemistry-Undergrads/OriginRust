@@ -2477,6 +2477,35 @@ pub fn integrate_gadget_menu(end_point_baseline: bool) -> Vec<Entry> {
     ]
 }
 
+/// The Quick Peaks gadget's menu (T140): Origin's list; New Output works, the rest is not done yet.
+pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
+    vec![
+        item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
+        grey("New Output for Entire Curve"),
+        grey("New Output for All Curves (N)"),
+        grey("New Output for All Layers (L)"),
+        grey("Subtract Baseline"),
+        sep(),
+        grey("Tag Peaks"),
+        sub("Fit Peaks", vec![grey("Gaussian"), grey("Lorentzian")]),
+        sep(),
+        grey("Switch to Peak Analyzer..."),
+        sep(),
+        grey("Update Output"),
+        grey("Go to Report Worksheet"),
+        sep(),
+        sub("Change Data", vec![grey("Pick a plot")]),
+        grey("Expand to Full Plot(s) Range"),
+        grey("Fix ROI Position"),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        grey("Preferences..."),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
 fn tools_menu() -> Vec<Entry> {
     vec![
         // Origin shows Ctrl+U here; Sheaf leaves it to Underline in worksheets and text (gui-look "Options").

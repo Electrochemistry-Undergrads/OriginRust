@@ -21,6 +21,7 @@ pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
 pub mod matlab;
+pub mod mzxml;
 pub mod netcdf;
 pub mod opj;
 pub mod opju;
@@ -223,7 +224,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652) or `"matlab"` (T653).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653) or `"mzxml"` (T655).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -539,6 +540,20 @@ pub fn import_file_with_excel(
             format: "matlab",
             suggested_template: Template::Line,
             meta: vec![("Header".to_string(), r.header), ("Variables".to_string(), r.variables.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // Mass spectra in mzXML, mzML or mzData (T655), tried on their extensions and on files that start with their root.
+    if kind == ImportKind::Auto
+        && (matches!(ext.as_str(), "mzxml" | "mzml" | "mzdata" | "imzml") || mzxml::looks_like_mzxml(&bytes))
+    {
+        let r = mzxml::read_mzxml(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mzxml",
+            suggested_template: Template::Line,
+            meta: vec![("Format".to_string(), r.kind.to_string()), ("Scans".to_string(), r.scans.to_string())],
             warnings: r.warnings,
         });
     }

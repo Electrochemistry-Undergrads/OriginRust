@@ -19,33 +19,33 @@ use sheaf_core::{WindowId, Workbook, Worksheet};
 
 /// An XML element: its name, attributes and children (elements and text).
 #[derive(Debug, Clone, PartialEq, Default)]
-struct Element {
-    name: String,
-    attrs: Vec<(String, String)>,
-    children: Vec<Node>,
+pub(crate) struct Element {
+    pub(crate) name: String,
+    pub(crate) attrs: Vec<(String, String)>,
+    pub(crate) children: Vec<Node>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-enum Node {
+pub(crate) enum Node {
     Element(Element),
     Text(String),
 }
 
 impl Element {
-    fn attr(&self, name: &str) -> Option<&str> {
+    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
         self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
     }
 
-    fn elements(&self) -> impl Iterator<Item = &Element> {
+    pub(crate) fn elements(&self) -> impl Iterator<Item = &Element> {
         self.children.iter().filter_map(|n| if let Node::Element(e) = n { Some(e) } else { None })
     }
 
-    fn child(&self, name: &str) -> Option<&Element> {
+    pub(crate) fn child(&self, name: &str) -> Option<&Element> {
         self.elements().find(|e| e.name == name)
     }
 
     /// The text of the element and its descendants.
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         let mut out = String::new();
         for n in &self.children {
             match n {
@@ -98,7 +98,7 @@ fn unescape(s: &str) -> String {
 
 /// A small XML reader for Prism's files: elements, attributes, text, comments, processing instructions, CDATA and a
 /// DOCTYPE; no namespaces or external entities.
-fn parse_xml(text: &str) -> Result<Element, String> {
+pub(crate) fn parse_xml(text: &str) -> Result<Element, String> {
     let mut stack: Vec<Element> = vec![Element { name: String::new(), ..Default::default() }];
     let mut i = 0;
     let b = text.as_bytes();

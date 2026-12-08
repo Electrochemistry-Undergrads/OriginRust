@@ -550,6 +550,13 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T661](T661-kgraph-import.md) | Import KaleidaGraph data files (Origin's layout) | S | done 2026-12-08 (import-kgraph.md) |
+| [T660](T660-famos-import.md) | Import imc FAMOS files (Origin's layout) | S | done 2026-12-08 (import-famos.md) |
+| [T659](T659-spss-import.md) | Import SPSS system files (Origin's layout) | S | done 2026-12-08 (import-spss.md) |
+| [T657](T657-opus-import.md) | Import Bruker OPUS spectra (Origin's layout) | S | done 2026-12-07 (import-opus.md) |
+| [T656](T656-tdms-import.md) | Import National Instruments TDMS files (Origin's layout) | S | done 2026-12-07 (import-tdms.md) |
+| [T655](T655-mzxml-import.md) | Import mzXML, mzML and mzData mass spectra (Origin's layout) | S | done 2026-12-07 (import-mzxml.md) |
+| [T654](T654-spe-import.md) | Import Princeton Instruments / WinView SPE files (Origin's layout) | S | done 2026-12-07 (import-spe.md) |
 | [T653](T653-matlab-import.md) | Import MATLAB MAT-files (level 5, plain or compressed; Origin's layout) | S | done 2026-12-04 (import-matlab.md) |
 | [T652](T652-igor-import.md) | Import Igor Pro binary waves and packed experiments (Origin's layout) | S | done 2026-12-04 (import-igor.md) |
 | [T651](T651-isf-import.md) | Import Tektronix ISF waveforms (Origin's layout, the preamble's values) | S | done 2026-12-04 (import-isf.md) |

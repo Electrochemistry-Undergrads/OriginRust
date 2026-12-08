@@ -174,6 +174,8 @@ Sheaf range precedence and adds no native measurement (graphing 15.7d).
 Scoped validation passes: formatting, strict App/all-target Clippy, all 36 Layer Management
 UI tests (one new), inventory 52 and whitespace checks. The new regression checks disabled
 controls, atomic rejection, unaffected ordinary-layer edits, zoom geometry and full Undo.
+A representative three-layer PNG export changes only the ordinary child's panel when its
+endpoints change; the parent and zoom panel remain pixel-identical.
 
 **Branch:** `merge-graphs`. **Priority:** P0, wave 2, owner's stacked-figure priority.
 **Spec:** [graphing](../spec/graphing.md) 15 (add Merge Graph Windows and Layer Management

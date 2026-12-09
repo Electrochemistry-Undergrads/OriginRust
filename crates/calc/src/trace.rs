@@ -21,7 +21,10 @@ pub enum TraceMethod {
 const TOLERANCE: f64 = 1e-8;
 
 /// One merging pass: runs of consecutive points whose value in `column` differs from the previous
-/// point by at most `TOLERANCE` times the range of that column become one point at their mean.
+/// point by at most `TOLERANCE` times the range of that column become one point. Its value in `column` is that of
+/// the run's middle row (row `(n - 1) / 2` of `n`, rounded down) and its other value the mean (measured in Origin
+/// 2016 on 2026-12-08, T675: X 0, 5e-8, 1e-7, 1.5e-7 in a range of 9, each 5e-8 from the previous, merge to X 5e-8
+/// and the mean Y; X 2e-8, 8e-8, 0, 6e-8, 3e-8, 9e-8 to X 0).
 fn merge_runs(pts: &[(f64, f64)], column: usize) -> Vec<(f64, f64)> {
     let get = |p: &(f64, f64)| if column == 0 { p.0 } else { p.1 };
     let lo = pts.iter().map(get).fold(f64::INFINITY, f64::min);
@@ -36,7 +39,12 @@ fn merge_runs(pts: &[(f64, f64)], column: usize) -> Vec<(f64, f64)> {
         }
         let n = (j - i + 1) as f64;
         let (sx, sy) = pts[i..=j].iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
-        out.push(if j == i { pts[i] } else { (sx / n, sy / n) });
+        let middle = pts[i + (j - i) / 2];
+        out.push(match (j == i, column) {
+            (true, _) => pts[i],
+            (false, 0) => (middle.0, sy / n),
+            (false, _) => (sx / n, middle.1),
+        });
         i = j + 1;
     }
     out
@@ -326,6 +334,39 @@ mod tests {
         // a merge by X can make an equal Y that the Y pass then merges
         let p = trace_points(&[0.0, 1.0, 2.0, 2.0], &[3.0, 1.0, 0.0, 2.0]);
         assert_eq!(p, vec![(0.0, 3.0), (1.5, 1.0)]);
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
+    fn a_merged_run_keeps_its_middle_row_value_as_origin_2016_does() {
+        // T675 probes p1 to p3 (re-workspace scratch): the run's points then (5, 5) and (9, 9); X ranges over 9, so
+        // values within 9e-8 of the previous one merge (a chain: 1.5e-7 from the first still merges).
+        let first = |xs: &[f64], ys: &[f64]| {
+            let (mut x, mut y) = (xs.to_vec(), ys.to_vec());
+            x.extend([5.0, 9.0]);
+            y.extend([5.0, 9.0]);
+            trace_points(&x, &y)[0]
+        };
+        let rows = |n: usize| (0..n).map(|i| i as f64).collect::<Vec<_>>();
+        assert_eq!(first(&[0.0, 5e-8, 1e-7, 1.5e-7], &rows(4)), (5e-8, 1.5));
+        assert_eq!(first(&[0.0, 5e-8, 1e-7], &rows(3)), (5e-8, 1.0));
+        assert_eq!(first(&[1.5e-7, 1e-7, 5e-8, 0.0], &rows(4)), (1e-7, 1.5));
+        assert_eq!(first(&[2e-8, 8e-8, 0.0, 6e-8, 3e-8, 9e-8], &rows(6)), (0.0, 2.5));
+        assert_eq!(first(&[0.0, 1e-8, 5e-8, 9e-8, 1.2e-7], &rows(5)), (5e-8, 2.0));
+        assert_eq!(first(&[0.0, 5e-8], &rows(2)), (0.0, 0.5));
+        assert_eq!(first(&[0.0, 2e-8, 4e-8, 6e-8], &rows(4)), (2e-8, 1.5));
+        assert_eq!(first(&[1e-8, 0.0, 3e-8, 7e-8], &rows(4)), (0.0, 1.5));
+        // The whole trace, three points (Origin's printed values).
+        let (x, y) =
+            trace_interp(&[0.0, 5e-8, 1e-7, 1.5e-7, 5.0, 9.0], &[0.0, 1.0, 2.0, 3.0, 5.0, 9.0], TraceMethod::Linear, 3)
+                .unwrap();
+        assert_eq!((x[0], y[0]), (5e-8, 1.5));
+        assert!((x[1] - 4.8171378028338516).abs() < 1e-12 && (y[1] - 4.8719964607036612).abs() < 1e-12, "{x:?} {y:?}");
+        // The same by Y: the middle row's Y and the mean X.
+        let p = trace_points(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 9.0], &[2e-8, 8e-8, 0.0, 6e-8, 3e-8, 9e-8, 9.0]);
+        assert_eq!(p[0], (2.5, 0.0));
+        let p = trace_points(&[0.0, 1.0, 2.0, 3.0, 9.0], &[1e-8, 0.0, 3e-8, 7e-8, 9.0]);
+        assert_eq!(p[0], (1.5, 0.0));
     }
 
     #[test]

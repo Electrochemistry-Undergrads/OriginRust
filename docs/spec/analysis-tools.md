@@ -1108,7 +1108,8 @@ leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; thre
 second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
 the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
 also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. STFT,
-IFFT and the FFT filters still refuse missing values (not measured). The windows list
+IFFT refuses missing values, as Origin 2016's `ifft1` does (no output, a missing real or imaginary part; T674);
+STFT still refuses them (not measured). The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
 Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
 [--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
@@ -1417,6 +1418,11 @@ high pass, band pass and band block). Observed (`re-workspace/scratch/fftfilt/ff
   freq2, stop = three quarters; threshold = a tenth of the largest `|X|`, zero frequency included
   (designed spectra: largest 100 removed up to 9 and kept 10; largest 50 removed up to 4).
 
+- Missing values (T674, measured 2026-12-08, `re-workspace/scratch/t674` p1): a row whose X or Y is missing is
+  left out, the other rows are filtered with the interval of their own X values (32 points at X 1 to 32 with row 5
+  missing: 31 points, interval 31 / 30, the result the same as for the 31 rows alone), and the left-out row is
+  missing in the result, at its own row. Origin's X output is then evenly spaced from the first to the last X.
+
 Sheaf: `sheaf_calc::fft_filter`, `Tool::FftFilter(FftFilterSpec)`, a new column beside each input
 (or a new sheet or existing columns, the Output node). Command line: `sheaf analyze fft-filter FILE
 --y B [--type low-pass|high-pass|band-pass|band-block|threshold|parabolic] [--cutoff F] [--freq1 F
@@ -1450,8 +1456,14 @@ Origin's printed numbers):
   points. Cubic Spline with two points is the line, with three it is the natural spline. A
   non-integer `npts` (5.7) is cut to 5.
 - A constant-X (vertical) curve fails in Origin too (measured 2026-11-21, T326); Sheaf merges it to one
-  point and refuses it. Not measured: whether the tolerance compares with the previous point or the
-  first of a run; and an X range given with a row range.
+  point and refuses it.
+- The tolerance compares each point with the previous one, so a run can chain beyond it (measured 2026-12-08,
+  T675, `re-workspace/scratch/t675`: X 0, 5e-8, 1e-7, 1.5e-7 in a range of 9 merge to one point). The merged
+  point is not the mean of both: the equal coordinate is that of the run's middle row (row `(n - 1) / 2` of `n`,
+  rounded down) and the other the mean. X 0, 5e-8, 1e-7, 1.5e-7 with Y 0 to 3 give (5e-8, 1.5), the same run
+  reversed (1e-7, 1.5), X 2e-8, 8e-8, 0, 6e-8, 3e-8, 9e-8 give X 0, two points the first one's X; a run by Y the
+  middle row's Y and the mean X. With exactly equal values this is the mean, as before.
+- Not measured: an X range given with a row range.
 - Output (measured 2026-11-21, T326, `re-workspace/scratch/t326`): `InterpolatedX1` (X) and
   `InterpolatedY1` (Y, comment "Linear trace interp of B"; "Spline" and "B-Spline" for the other
   methods) at the end of the input sheet; each run goes on with 2, 3, ...

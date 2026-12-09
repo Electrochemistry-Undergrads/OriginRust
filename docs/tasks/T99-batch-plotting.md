@@ -36,3 +36,17 @@ Regressions cover the three matching modes, auxiliary references, annotation lin
 external negative controls, the actual sheet-choice dialog, target labels/scale titles in export,
 saved-project SVG/PNG agreement and whole-project Undo/Redo. The default-width source and copy
 can both overlap/clip long scale titles; scale geometry is unchanged. No fresh Origin measurement is claimed.
+
+## Combined private compatibility (2026-12-08)
+
+Named metadata and the auxiliary-column corrections were checked together with
+frozen J1/C8 and local main `b55d3a94` on source `88b37be1`. Formatting, strict
+Core/Plot/App all-target Clippy, all 1,182 Core tests (one existing skip), all
+923 Plot library tests, all 47 selected App title/helper/batch/dependency tests,
+inventory and diff checks pass. All 1,326 tracked crate files match the frozen
+source manifest. Newly generated saved-project PNG/SVG exports were checked
+independently for named captions/colours/bold and replacement labels/scale names;
+both PNGs were inspected and artifact hashes match. The existing batch-scale
+title overlap/clipping is retained as documented. All owned builders/helpers
+are terminal. This is scoped compatibility; full-workspace verification and
+local-main integration remain pending. J1 custody remains with Lab.

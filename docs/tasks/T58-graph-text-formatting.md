@@ -505,3 +505,23 @@ all-target Clippy, all 35 related Custom-well/parser tests, inventory and scope/
 pass with source hashes fixed. The three new UI cases pass without fixture correction. Independent
 inspection of three fresh physical profiles confirms the ordered three-colour import, two-colour
 retry and unchanged 64-colour capacity case. The full workspace gate remains pending.
+
+
+## JASC-PAL export from Custom wells (2026-12-08, codex:apple)
+
+A bounded inline file panel exports the current preference wells in order as public JASC-PAL/0100
+text, reusing the unchanged atomic byte-write body extracted from the existing JSON saver.
+Export/Cancel/error retry leave the document, colour draft, history and preference file alone;
+empty pools cannot export, and the active preference file is refused as a destination. The
+import child and T120 parser remain unchanged. The UI and destination policies are Sheaf
+choices, not new Origin2016 workflow or palette-file parity; named lists, OTH/other palette
+formats and project palettes remain open (graphing7.12).
+
+Three UI regressions cover exact CRLF colour order, existing-file replacement/reader round-trip,
+no document/Undo/SVG/preference mutation, Cancel, failed-write cleanup/retry, empty wells and
+preference-file protection. The unchanged production baseline fails at the missing export control
+while the existing atomic-file control passes (166 seconds in this baseline run). Fmt, strict App
+all-target Clippy, all 38 related Custom-well/parser cases, inventory and scope/history checks
+pass with source hashes fixed. Independent inspection of four fresh case directories confirms two
+exact CRLF palette outputs, unchanged preference colours, Cancel's absent output and the preserved
+blocked-destination file, with no temporary files left. The full workspace gate remains pending.

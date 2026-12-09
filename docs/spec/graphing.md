@@ -1554,7 +1554,7 @@ next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
 profile-only and are not embedded as a project palette. Named lists, OTH and other palette
-formats, palette export, incremental plot lists and Color Manager remain deferred.
+formats, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
@@ -1576,6 +1576,22 @@ apply if preference persistence fails. File names do not create named colour lis
 The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
 workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
 memory-only behaviour above remain unchanged.
+
+**JASC-PAL export (T58, 2026-12-08).** Custom RGB controls also offer Export JASC-PAL...
+when the preference pool is nonempty. Choose or enter a destination, then Export colors to save
+the current wells in insertion order. The text file uses the public JASC-PAL/0100 header, RGB
+triplets and CRLF line endings described above. Existing destination files are replaced using
+the same complete, same-directory atomic byte writer as profile saves. A failed write leaves
+the previous destination intact, reports the error and removes its temporary file. Cancel
+palette export writes nothing; a later retry can use a different path. The active preference
+file cannot be selected as the export destination.
+
+Exporting does not apply the colour draft, change the wells or rewrite preferences. It does
+not edit the document or its Undo history. Empty pools cannot export. Import and export file controls share a bounded scroll region;
+the captured parent request stays open, and choosing a well retains its usual Apply/Undo rules.
+These controls and destination policies are Sheaf choices, without fresh Origin2016 export
+workflow/file parity. The original import reader, preference schema and persistence behaviour
+remain unchanged. Named lists, OTH/other palette formats and project palettes remain open.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 

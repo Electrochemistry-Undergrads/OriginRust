@@ -144,6 +144,8 @@ mod multi_y_tests;
 #[cfg(test)]
 mod multipage_tests;
 #[cfg(test)]
+mod named_parameter_tests;
+#[cfg(test)]
 mod offset_axis_tests;
 #[cfg(test)]
 mod offset_multiplier_tests;

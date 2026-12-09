@@ -90,4 +90,94 @@ mod tests {
         assert_eq!(p.plotted_books(g), vec![b1]);
         assert!(p.plotted_books(b1).is_empty());
     }
+
+    fn auxiliary_fixture() -> (Project, WindowId, WindowId, WindowId, ColumnId) {
+        let mut p = Project::new();
+        let main = p.add_workbook("Main");
+        p.add_column(main, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(main, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
+        let graph = p.plot_columns(Template::Line, &[y]).unwrap();
+        let auxiliary = p.add_workbook("Auxiliary");
+        let column = p.add_column(auxiliary, 0, Designation::Y, ColumnData::numeric(vec![10.0, 20.0])).unwrap();
+        (p, main, graph, auxiliary, column)
+    }
+
+    #[test]
+    fn auxiliary_plot_columns_make_dependency_links() {
+        for role in ["y_error", "x_error", "base", "size", "colour", "parallel", "treemap", "order", "sunburst"] {
+            let (mut p, main, graph, auxiliary, column) = auxiliary_fixture();
+            let unrelated = p.add_workbook("Unrelated");
+            p.add_column(unrelated, 0, Designation::Y, ColumnData::numeric(vec![10.0, 20.0])).unwrap();
+            let plot = &mut p.graph_mut(graph).unwrap().layers[0].plots[0];
+            match role {
+                "y_error" => plot.y_error = Some(column),
+                "x_error" => plot.x_error = Some(column),
+                "base" => plot.y_base = Some(column),
+                "size" => plot.size_from = Some(column),
+                "colour" => plot.color_from = Some(column),
+                "parallel" => plot.parallel.color = Some(column),
+                "treemap" => plot.treemap.categories.push(column),
+                "order" => plot.treemap.order_column = Some(column),
+                "sunburst" => plot.sunburst.categories.push(column),
+                _ => unreachable!(),
+            }
+            assert_eq!(p.dependents(auxiliary), vec![graph], "{role}: the referenced workbook supplies graph data");
+            assert_eq!(p.plotted_books(graph), vec![main, auxiliary], "{role}: project order is retained");
+            assert!(p.dependents(unrelated).is_empty(), "{role}: equal values do not create a dependency");
+        }
+    }
+
+    #[test]
+    fn auxiliary_slicer_columns_are_referenced_without_becoming_plot_ordinates() {
+        let (mut p, main, graph, auxiliary, _) = auxiliary_fixture();
+        let first = p.add_column(main, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let second = p.add_column(main, 0, Designation::Y, ColumnData::numeric(vec![3.0, 4.0])).unwrap();
+        let plotted = p.graph(graph).unwrap().layers[0].plots[0].y;
+        p.set_graph_slicer_columns(graph, vec![(first, vec!["1".into()]), (second, vec!["3".into()])]).unwrap();
+        let g = p.graph(graph).unwrap();
+        assert!(g.slicer_filter_for(&p, plotted).is_some());
+        let columns = g.referenced_columns();
+        assert!(columns.contains(&first), "the first slicer is a data reference");
+        assert!(columns.contains(&second), "every further slicer is a data reference");
+        assert_eq!(g.layers[0].plots[0].y, plotted);
+        assert_eq!(p.plotted_books(graph), vec![main]);
+        assert!(p.dependents(auxiliary).is_empty());
+    }
+
+    #[test]
+    fn auxiliary_self_references_do_not_duplicate_existing_plot_columns() {
+        let (mut p, _, graph, _, _) = auxiliary_fixture();
+        let existing = p.graph(graph).unwrap().referenced_columns();
+        let plot = &mut p.graph_mut(graph).unwrap().layers[0].plots[0];
+        let (x, y) = (plot.x.unwrap(), plot.y);
+        plot.x_error = Some(y);
+        plot.y_base = Some(y);
+        plot.size_from = Some(y);
+        plot.color_from = Some(y);
+        plot.parallel.color = Some(y);
+        plot.treemap.categories.push(y);
+        plot.treemap.order_column = Some(y);
+        plot.sunburst.categories.push(y);
+        p.set_graph_slicer_columns(graph, vec![(y, vec!["2".into()]), (x, vec!["1".into()])]).unwrap();
+        assert_eq!(p.graph(graph).unwrap().referenced_columns(), existing);
+    }
+
+    #[test]
+    fn auxiliary_references_follow_the_legacy_order_and_are_added_only_once() {
+        let (mut p, main, _, auxiliary, column) = auxiliary_fixture();
+        let y = p.workbook(main).unwrap().sheets[0].columns[1].id;
+        let y2 = p.add_column(main, 0, Designation::Y, ColumnData::numeric(vec![5.0, 6.0])).unwrap();
+        let graph = p.plot_columns(Template::Line, &[y, y2]).unwrap();
+        let existing = p.graph(graph).unwrap().referenced_columns();
+        assert_eq!(existing[0], existing[2], "the old list retains shared-X occurrences");
+        let other = p.add_column(auxiliary, 0, Designation::Y, ColumnData::numeric(vec![7.0, 8.0])).unwrap();
+        let layer = &mut p.graph_mut(graph).unwrap().layers[0];
+        layer.plots[0].color_from = Some(column);
+        layer.plots[0].size_from = Some(column);
+        layer.plots[1].x_error = Some(other);
+        layer.plots[1].size_from = Some(column);
+        let columns = p.graph(graph).unwrap().referenced_columns();
+        assert_eq!(&columns[..existing.len()], existing.as_slice());
+        assert_eq!(&columns[existing.len()..], &[column, other]);
+    }
 }

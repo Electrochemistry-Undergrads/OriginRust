@@ -16,11 +16,19 @@ impl Project {
     /// (they plot the same, now empty, columns). Removed: every value (a column keeps its
     /// storage kind), masks, cell notes, cell formats, conditional formats, the row filter,
     /// analysis marks and links (they would recalculate data back), and the comparison source
-    /// of a report sheet.
+    /// of a report sheet. Matrix sheets retain dimensions, coordinate maps, labels and identifiers;
+    /// their numeric cells become missing values.
     pub fn without_data(&self) -> Project {
         let mut copy = self.clone();
         for w in &mut copy.windows {
-            let Window::Workbook(book) = w else { continue };
+            let Window::Workbook(book) = w else {
+                if let Window::Matrix(book) = w {
+                    for sheet in &mut book.sheets {
+                        sheet.values_mut().fill(f64::NAN);
+                    }
+                }
+                continue;
+            };
             for sheet in &mut book.sheets {
                 sheet.filter = None;
                 sheet.cond_formats.clear();
@@ -92,5 +100,96 @@ mod tests {
         let _ = p.without_data();
         assert_eq!(p, before);
         assert_eq!(p.column(y).unwrap().len(), 3);
+    }
+
+    fn add_matrix_fixture(p: &mut Project) -> crate::ids::WindowId {
+        use crate::matrix::MatrixSheet;
+        let mut first = MatrixSheet::from_values(
+            "MapA",
+            0,
+            2,
+            3,
+            vec![11.0, 12.0, f64::NAN, 21.0, 22.0, 23.0],
+            (-2.0, 5.0),
+            (10.0, -10.0),
+        )
+        .unwrap();
+        first.x.long_name = "Potential".into();
+        first.x.units = "V".into();
+        first.y.long_name = "Time".into();
+        first.y.units = "s".into();
+        first.z.long_name = "Current".into();
+        first.z.units = "mA".into();
+        first.z.comments = "Keep these coordinate labels".into();
+        let second =
+            MatrixSheet::from_values("MapB", 0, 3, 1, vec![-1.0, 0.0, f64::INFINITY], (2.0, 2.0), (4.0, 8.0)).unwrap();
+        let empty = MatrixSheet::new("Empty", 0, 0, 4);
+        let id = p.adopt_matrix_book("Keep matrix metadata", vec![first, second, empty]);
+        p.matrix_book_mut(id).unwrap().active_sheet = 1;
+        id
+    }
+
+    fn matrix_bits(p: &Project) -> Vec<Vec<u64>> {
+        p.matrix_books().flat_map(|b| &b.sheets).map(|s| s.values().iter().map(|v| v.to_bits()).collect()).collect()
+    }
+
+    #[test]
+    fn matrix_values_go_but_sheet_shapes_and_metadata_stay() {
+        let (mut p, _, y) = sample();
+        let id = add_matrix_fixture(&mut p);
+        let metadata = serde_json::to_value(p.matrix_book(id).unwrap()).unwrap();
+        let original = matrix_bits(&p);
+        let copy = p.without_data();
+        assert_eq!(
+            matrix_bits(&p),
+            original,
+            "source numeric buffers, including missing/infinite cells, stay unchanged"
+        );
+        assert!(copy.column(y).unwrap().is_empty(), "the existing workbook clearing still applies");
+        let book = copy.matrix_book(id).unwrap();
+        assert_eq!(
+            serde_json::to_value(book).unwrap(),
+            metadata,
+            "IDs, names, dimensions, ranges, labels and active sheet stay"
+        );
+        for sheet in &book.sheets {
+            assert_eq!(sheet.values().len(), sheet.rows * sheet.cols);
+            assert!(sheet.values().iter().all(|v| v.is_nan()), "{} still holds matrix data", sheet.name);
+        }
+    }
+
+    #[test]
+    fn matrix_only_projects_are_copied_without_numeric_values() {
+        let mut p = Project::new();
+        let id = add_matrix_fixture(&mut p);
+        assert_eq!(p.workbooks().count(), 0);
+        let copy = p.without_data();
+        assert_eq!(copy.windows.len(), 1);
+        assert_eq!(copy.matrix_book(id).unwrap().id, id);
+        assert!(copy.matrix_books().flat_map(|b| &b.sheets).flat_map(|s| s.values()).all(|v| v.is_nan()));
+    }
+
+    #[test]
+    fn matrix_source_buffers_are_independent_of_the_copy() {
+        let mut p = Project::new();
+        let id = add_matrix_fixture(&mut p);
+        let original = matrix_bits(&p);
+        let mut copy = p.without_data();
+        copy.matrix_book_mut(id).unwrap().sheets[0].set_value(0, 0, 999.0).unwrap();
+        assert_eq!(matrix_bits(&p), original, "editing a copied cell cannot change its source");
+        assert_eq!(p.matrix_book(id).unwrap().sheets[0].value(0, 0), 11.0);
+    }
+
+    #[test]
+    fn matrix_blank_sheets_keep_their_dimensions_and_identifiers() {
+        let mut p = Project::new();
+        let id = p.add_matrix_book("Already blank");
+        let metadata = serde_json::to_value(p.matrix_book(id).unwrap()).unwrap();
+        let before = matrix_bits(&p);
+        let copy = p.without_data();
+        assert_eq!(matrix_bits(&p), before);
+        assert_eq!(matrix_bits(&copy), before);
+        assert_eq!(serde_json::to_value(copy.matrix_book(id).unwrap()).unwrap(), metadata);
+        assert_eq!(matrix_bits(&copy.without_data()), before, "clearing again leaves the blank matrix unchanged");
     }
 }

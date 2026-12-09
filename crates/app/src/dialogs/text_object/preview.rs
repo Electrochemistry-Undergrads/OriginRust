@@ -324,6 +324,55 @@ mod tests {
         assert_title_preview(&project, graph, 0, ObjectKind::XTitle, "%(2.1,@LL)", "Second", Color::BLACK);
     }
 
+    fn named_title_project() -> (Project, WindowId) {
+        let (mut project, graph) = title_project();
+        let sources: Vec<_> =
+            project.graph(graph).unwrap().layers.iter().map(|l| (l.plots[0].x.unwrap(), l.plots[0].y)).collect();
+        for (index, (x, y)) in sources.into_iter().enumerate() {
+            project.column_mut(x).unwrap().params.insert("RunNo".into(), "Time sweep".into());
+            project.column_mut(y).unwrap().params.insert("RunNo".into(), format!("scan-{}", 17 + index * 12));
+            project.column_mut(y).unwrap().params.insert("温度 / K".into(), format!("{} K", 298 + index));
+        }
+        (project, graph)
+    }
+
+    #[test]
+    fn title_preview_named_metadata_matches_numeric_automatic_and_qualified_literal_controls() {
+        let (project, graph) = named_title_project();
+        for (layer, object, raw, expected, color) in [
+            (0, ObjectKind::YTitle, r#"%(2.1,@LD"RunNo")"#, "scan-29", Color::BLUE),
+            (1, ObjectKind::YTitle, r#"%(1.1,@LD"RunNo")"#, "scan-17", Color::RED),
+            (0, ObjectKind::XTitle, r#"%(?X,@LD"RunNo")"#, "Time sweep", Color::RED),
+            (1, ObjectKind::YTitle, r#"%(?Y,@LD"RunNo")"#, "scan-29", Color::BLUE),
+            (0, ObjectKind::YTitle, r#"%(2.?Y,@(Run @LD"RunNo"))"#, "Run scan-29", Color::BLUE),
+            (1, ObjectKind::XTitle, r#"%(1.?X,@(Time: @LD"RunNo"))"#, "Time: Time sweep", Color::RED),
+        ] {
+            assert_title_preview(&project, graph, layer, object, raw, expected, color);
+        }
+    }
+
+    #[test]
+    fn title_preview_named_metadata_preserves_hidden_slots_unicode_and_no_rescan_values() {
+        let (mut project, graph) = named_title_project();
+        let source = &mut project.graph_mut(graph).unwrap().layers[1];
+        source.display.hidden = true;
+        source.plots[0].visible = false;
+        let y = source.plots[0].y;
+        for (raw, expected) in [(r#"%(2.1,@LD"温度 / K")"#, "299 K"), (r#"%(2.1,@([@LD"Missing"]))"#, "[]")] {
+            assert_title_preview(&project, graph, 0, ObjectKind::YTitle, raw, expected, Color::BLUE);
+        }
+        project.column_mut(y).unwrap().params.insert("RunNo".into(), r"Raw %(1,@LL) @LU".into());
+        assert_title_preview(
+            &project,
+            graph,
+            0,
+            ObjectKind::YTitle,
+            r#"%(2.1,@(Run @LD"RunNo"))"#,
+            r"\v(Run Raw %(1,@LL) @LU)",
+            Color::BLUE,
+        );
+    }
+
     #[test]
     fn cropped_scene_preview_includes_objects_outside_the_graph_page() {
         let region = sheaf_plot::Rect { x: -45.0, y: -35.0, w: 30.0, h: 20.0 };

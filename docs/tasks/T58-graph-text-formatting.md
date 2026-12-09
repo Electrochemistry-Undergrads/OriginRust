@@ -649,6 +649,76 @@ reopened and exported to PNG/SVG; the PNG was inspected, independent SVG colour
 checks pass and source/artifact hashes match. All owned workers are terminal;
 full workspace checks and local-main integration are pending.
 
+## Named user-parameter scalars (2026-12-08)
+
+Titles and legends read the selected column's named label-row value through
+`@LD"name"`. Numeric, X/Y, automatic and qualified source selection and title
+colours retain their existing behavior. Metadata is not rescanned, and ordinary
+scalar fields, legend samples/fonts and the project remain unchanged. Graphing
+§7.4 records the documented notation and bounded Sheaf name/missing-value
+policies; ordinal/system rows and named fields inside metadata patterns remain
+open. No new native measurement is claimed. The baseline's long-name control
+passed while the named parameter rendered `###` instead of `scan-17`. The change
+uses the existing column metadata map; no Core/App/IO or reference-parser changes
+are needed. Full workspace verification and local-main integration are pending.
+
+Formatting, strict Plot all-target Clippy, all 905 Plot library tests (ten new
+scene cases), inventory and diff checks pass. A normal library build and public
+PNG/SVG export pass; the PNG was inspected, SVG captions and source/artifact
+hashes match. Independent checks preserve the original scalar branches and
+legend/title-wrapper bodies. The first private export harness selected a
+mismatched cached Core library; its diagnostic is retained, and the matching
+library export passes without product changes. All owned builders and export
+helpers are terminal; no full-workspace or local-main pass is claimed.
+
+## Named user-parameter fields in title patterns (2026-12-08)
+
+The bounded axis-title pattern lexer accepts complete `@LD"name"` fields and
+reuses the scalar decoder's key validation and lookup. Named keys containing
+field-like text remain one key; missing rows preserve authored punctuation.
+Numeric/X/Y, automatic and qualified titles keep their existing source and
+colour rules. Protected text and inserted metadata retain their literal and
+no-rescan behavior. Malformed fields reject the whole pattern before lookup.
+Scalar/legend decoders, reference parsers, Core, App and IO are unchanged;
+ordinal/system rows and general expression evaluation remain open.
+Graphing §7.4 records the bounded implementation and public documentation basis,
+without a new native measurement. The baseline ordinary-pattern control passes,
+while the named pattern stays literal instead of `Run scan-17 / Current 1`.
+Full workspace verification and local-main integration remain pending.
+
+Formatting, strict Plot all-target Clippy, all 915 Plot library tests (ten new
+cases), inventory and diff checks pass. A normal library build and public
+PNG/SVG export pass; the PNG was inspected, SVG captions and source/artifact
+hashes match. Independent checks preserve scalar, legend, title-wrapper,
+named-key-validator and reference-parser bodies. All owned builders and export
+helpers are terminal; no full-workspace or local-main pass is claimed.
+
+## Named metadata: local-main compatibility checkpoint (2026-12-08)
+
+The frozen scalar/pattern stack merged cleanly with local main `019ce0e6` on
+its own integration branch. Formatting, strict Plot all-target Clippy, all 917
+Plot library tests, inventory and diff checks pass. A rebuilt public PNG/SVG
+export retains identical inspected pixels and matching source/artifact hashes;
+decoder/reference bodies remain unchanged. All owned workers are terminal and
+no shared lock is held. Full workspace validation and local-main integration
+remain queued behind the active importer and frozen formatting batches.
+
+## Named metadata: editor acceptance (2026-12-08)
+
+Two preview regressions compare named scalars/patterns with literal raster
+controls for qualified/automatic sources, hidden slots, Unicode keys, missing
+rows and no-rescan values. One real editor case authors and styles both titles
+and a legend, checks draft isolation, Apply/Cancel and complete-project
+Undo/Redo, then saves/reopens the complete project and exports PNG/SVG.
+Formatting, strict App all-target Clippy, all 43 selected editor/helper tests
+(three new), inventory and diff checks pass. The UI-produced PNG was inspected;
+independent SVG caption/colour/bold checks and source/artifact hashes pass.
+App runtime, existing UI tests and the checked Plot source are unchanged.
+The first format check overlapped the formatter; its log is retained, and the
+fresh sequential check passes. All owned workers are terminal. This acceptance
+uses the main `019ce0e6` snapshot; current importer main `322c86a6` and the queued
+formatting batch still need the combined full-workspace gate/local-main merge.
+
 ## Graph font HTML colour entry (2026-12-08)
 
 Font Color > Custom RGB... adds HTML hex entry for selected legend/title/label base fonts.
@@ -664,3 +734,165 @@ The first failed at the missing HTML field before implementation. Formatting, st
 Clippy, all 16 graph-font/shared-well UI tests, the greyed inventory and diff checks pass.
 Full workspace validation and local-main integration remain pending. Other pickers, HSL,
 eyedropper, named palettes and earlier measurement leftovers remain open.
+
+## Combined private compatibility (2026-12-08)
+
+Named metadata and the auxiliary-column corrections were checked together with
+frozen J1/C8 and local main `b55d3a94` on source `88b37be1`. Formatting, strict
+Core/Plot/App all-target Clippy, all 1,182 Core tests (one existing skip), all
+923 Plot library tests, all 47 selected App title/helper/batch/dependency tests,
+inventory and diff checks pass. All 1,326 tracked crate files match the frozen
+source manifest. Newly generated saved-project PNG/SVG exports were checked
+independently for named captions/colours/bold and replacement labels/scale names;
+both PNGs were inspected and artifact hashes match. The existing batch-scale
+title overlap/clipping is retained as documented. All owned builders/helpers
+are terminal. This is scoped compatibility; full-workspace verification and
+local-main integration remain pending. J1 custody remains with Lab.
+
+## Graph font HSL drafts (2026-12-08)
+
+Font Color > Custom RGB... adds byte-scale Hue/Saturation/Luminance alongside the
+existing RGB and HTML forms. The last edited form governs validity, preview,
+preference-only Add to Custom and Apply/Enter. Valid edits synchronize the other
+forms without quantizing an untouched RGB seed. Existing captured font requests,
+Cancel, no-op history, stale selection/revision/generation rejection and rendered
+font scope are reused. Saved colours remain RGB; no renderer/model/IO, worksheet
+chooser, inline editor or HTML-parser changes are included.
+
+Graphing §7.4 separates the three archived worksheet RGB/HSL display tuples from
+the explicit Sheaf conversion, input and layout policies. No new Native2016 HSL
+mutation or graph-picker measurement is claimed. The pre-implementation baseline
+has one expected missing-Hue failure and one passing RGB/HTML preservation control.
+Formatting, strict App/all-target Clippy, all 23 related colour tests, the
+52-location inventory and diff checks pass. Four new UI cases cover all four
+font targets, rendered colours, exact RGB/no-op history, mixed invalid forms,
+Enter/Cancel/Undo and stale requests; three copied math cases retain the archived
+display tuples and conversion boundaries. Private PNG/SVG exports match an
+independently specified RGB0/170/0 graph on all four fonts, preserve inline red
+and leave the source unchanged; both before/after PNGs were inspected. Source
+hashes and scoped receipts are frozen. Full workspace verification and local-main
+integration remain pending; no full-suite pass or native mutation is claimed.
+
+## Graph and worksheet HSL integration (codex:gmail, 2026-12-08)
+
+Accepted GRAPH-HSL-JG2 0a6d55d4 is reconciled with the RGB/HTML/HSL worksheet
+chooser at 3bec531a. Both import the same checked conversion helper; its only
+change from the worksheet version is crate visibility. The duplicate module and
+three duplicate math tests are removed. The worksheet controller otherwise stays
+unchanged, and both HTML parsers, every prior UI registry and earlier histories
+are retained. The accepted graph picker and its four UI cases match 0a6d55d4.
+
+Formatting, strict App all-target Clippy, all 52 selected graph/worksheet
+colour/UI/math tests, inventory and whitespace checks pass on frozen App sources.
+This includes the mixed RGB/HTML/HSL worksheet guards added at 3bec531a and the
+graph font target/render/history/stale-request controls. Core/Plot are unchanged
+from the checked 88b37be1 checkpoint (1,182 Core and 923 Plot library tests).
+These scoped receipts do not establish a full-workspace pass or new native HSL
+facts. Local-main integration remains queued after Lab's separate J1/C8 gate.
+
+## Object fill and line HSL (codex:gmail, 2026-12-08)
+
+Fill Color/Line Color > Custom RGB... offers Hue/Saturation/Luminance with the
+existing RGB and HTML forms. It reuses the checked shared byte-scale conversion;
+an unedited exact RGB seed is preserved. Invalid active input disables Apply,
+Enter and Add, and valid edits in another form recover the draft. Saved colours,
+presets, None, captured targets, cancellation and one-step history retain their
+existing paths. Graphing 7.4 separates these Sheaf policies from the archived
+worksheet display evidence; no new native object-HSL measurement is claimed.
+
+The unchanged-production baseline has one expected missing-Hue failure and one
+passing exact-RGB/HTML control. Formatting, strict App all-target Clippy, all
+33 selected object-colour/UI/math tests, inventory and whitespace checks pass
+with source hashes frozen. Five new UI cases cover all eight supported fill/line
+routes and rendered colours, exact seeds/no-ops, mixed invalid forms and recovery,
+stale selection/revision/generation, preference-only Add, saved resets, None and
+project/companion round trips. The actual UI-produced green-fill/blue-line project
+was exported to PNG/SVG; its PNG was inspected. Independent SVG/source/copy hashes
+match, and Undo/Redo preserves the project and preference bytes. The HTML parser,
+outer request path, shared math and other pickers remain unchanged. These are
+scoped receipts; full-workspace/local-main integration remains pending after J1.
+
+## Selected-text HSL drafts (2026-12-08)
+
+Text color > Custom RGB... adds Hue/Saturation/Luminance using the checked shared
+eight-bit conversion, alongside the existing RGB and HTML draft. The last edited
+form controls validity; named and saved choices reset all forms. Displaying rounded
+HSL coordinates preserves an untouched exact RGB seed. Choosing a colour reuses
+the selected-text/caret command and typing focus; editor Apply/OK, Cancel, automatic
+references, base fonts, history and project/companion persistence remain unchanged.
+Add stores only RGB preferences. No HTML-parser, text-encoding, selection/apply,
+renderer, preview, worksheet or model changes are included. Graphing §7.9 records
+the bounded Sheaf policies and archived display evidence, with no new native HSL
+mutation or editor-picker measurement.
+
+The genuine baseline has one expected missing-Hue failure and one passing exact
+RGB/HTML control. A preceding test-helper type error ran no cases and is excluded.
+Six UI regressions cover Unicode/script selection and focus, mixed-form validation,
+exact RGB/no-op history, saved/named resets and preference-only Add, title/legend
+scope/references, generation rejection and project round trips. Formatting, strict
+App/all-target Clippy, all 24 related editor-colour tests, the 52-location
+inventory and diff checks pass. The actual UI-produced Unicode/script project
+was saved and reopened in both formats, exported to PNG/SVG and preserved by
+rendering; its PNG was inspected. Frozen source/artifact hashes and receipts
+are retained. Full workspace verification and local-main integration remain
+pending; no full-suite result or native HSL mutation is claimed.
+
+## Editor HSL and matrix-copy compatibility (codex:gmail, 2026-12-08)
+
+Accepted editor HSL 3c2fe7e9 and data-free matrix correction c0fea709 were checked
+on combined source 316b07c7 with the previously checked graph/worksheet/object
+choosers and named metadata. The accepted runtime and UI deltas match their pins;
+existing text encoding, HTML parser, other pickers, shared math and registry lines
+are retained. Formatting, strict Core/App all-target Clippy, all 1,186 Core tests
+(one existing skip), all 27 selected editor/no-data App tests, inventory and
+whitespace checks pass. All 1,331 tracked crate files match the
+frozen manifest. Plot sources are unchanged from the checked 923-test checkpoint.
+
+The fresh UI-produced Unicode/script project was reopened in both formats and
+exported to PNG/SVG. Its PNG was inspected; independent SVG checks retain the green,
+smaller superscript and unchanged surrounding content. Source and copied artifact
+hashes agree. Both fresh matrix archive payloads contain ten missing values, with
+structure/source/history preserved by the UI controls. These are scoped receipts,
+not a new native HSL measurement or a full-workspace/local-main result. The fixed
+batch still awaits its accepted Format Cells/PAL deltas and the shared full gate.
+
+
+## JASC-PAL import into Custom wells (2026-12-08, codex:apple)
+
+The shared Custom RGB controls can import JASC-PAL colours into the existing preference
+pool without applying a document draft. This reuses the unchanged T120 bounded file reader;
+complete-file validation, unique append order, duplicate no-op and atomic 64-colour capacity
+checks preserve existing wells. The existing profile save/session-fallback policy is retained.
+The UI and merge policy are Sheaf choices, not measured Origin2016 workflow parity. Named lists,
+OTH/other palette formats, palette export and project palettes remain open (graphing7.12).
+
+Three UI regressions exercise actual import controls, generated CRLF/BOM files, malformed-file
+and capacity rejection, no-op persistence, Cancel/retry/restart, document/undo/SVG preservation
+and applying an imported well through existing history. The unchanged production baseline
+fails at the missing import control while the existing capacity control passes. Fmt, strict App
+all-target Clippy, all 35 related Custom-well/parser tests, inventory and scope/history checks
+pass with source hashes fixed. The three new UI cases pass without fixture correction. Independent
+inspection of three fresh physical profiles confirms the ordered three-colour import, two-colour
+retry and unchanged 64-colour capacity case. The full workspace gate remains pending.
+
+## Fixed formatting-batch integration (codex:gmail, 2026-12-09)
+
+Accepted Format Cells RGB/HSL 5264181e and custom-well import fc80e114 coexist
+with the checked named metadata, worksheet/graph/object/editor colour controls and
+matrix-copy correction on source 4f54ad95. The imported runtime and UI files match
+their pins. All shared math, prior picker/store/Properties code and UI registry
+lines are retained; the shared Add control adds only the palette-import child.
+Both task histories and all dated specification sections are preserved.
+
+Formatting, strict App all-target Clippy, all 63 selected Format Cells/custom
+colour/palette tests, inventory and whitespace checks pass. All 1,335
+tracked crate files match the frozen source manifest. Core/Plot are unchanged
+from the checked checkpoints: 1,186 Core tests (one existing skip) and 923 Plot
+library tests. The earlier selected editor/no-data App group passed all 27 cases.
+The fresh UI-produced worksheet project was reopened in both formats and exported
+to PNG/SVG; its PNG was inspected and independent SVG/style/source/copy hashes
+match. Three fresh physical palette profiles independently retain the ordered
+three-colour import, two-colour retry and unchanged 64-colour capacity result.
+No new native colour-workflow measurement is claimed. These are scoped checks;
+fresh full-workspace/doc tests and local-main integration remain pending. Later
+Properties-HSL and palette-export pins are outside this fixed batch.

@@ -37,7 +37,8 @@ use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 pub struct KmeansOptions {
     /// Number of clusters (at least 2, at most the number of cases).
     pub clusters: usize,
-    /// Upper limit of the passes of single-case moves (a pass looks at every case once).
+    /// Upper limit of the passes of single-case moves (a pass looks at every case once). At least 2: Origin 2016's
+    /// `iter` refuses 0 and 1 and gave the same result for 2, 3, 10 and 100 (T684).
     pub max_passes: usize,
 }
 
@@ -62,6 +63,8 @@ pub enum KmeansError {
     NotFinite,
     /// Two of the initial centres are the same row values, so a cluster stays empty.
     EmptyCluster,
+    /// An iteration limit below 2 (Origin 2016 refuses it, T684).
+    TooFewIterations,
 }
 
 impl std::fmt::Display for KmeansError {
@@ -73,6 +76,7 @@ impl std::fmt::Display for KmeansError {
                 write!(f, "{clusters} clusters cannot be made from {rows} rows with numbers")
             }
             KmeansError::NotFinite => write!(f, "a number is infinite"),
+            KmeansError::TooFewIterations => write!(f, "the iteration limit must be at least 2"),
             KmeansError::EmptyCluster => {
                 write!(f, "the rows chosen as initial centres include identical ones, so a cluster would be empty")
             }
@@ -169,6 +173,9 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
     let k = options.clusters;
     if k < 2 {
         return Err(KmeansError::TooFewClusters);
+    }
+    if options.max_passes < 2 {
+        return Err(KmeansError::TooFewIterations);
     }
     let len = columns.iter().map(Vec::len).max().unwrap_or(0);
     let value = |j: usize, i: usize| columns[j].get(i).copied().unwrap_or(f64::NAN);
@@ -344,6 +351,7 @@ mod tests {
         assert_eq!(r.count, vec![4, 4]);
         assert_eq!(r.missing, vec![1, 0]);
         assert_eq!(kmeans(&x, &KmeansOptions { clusters: 1, max_passes: 10 }), Err(KmeansError::TooFewClusters));
+        assert_eq!(kmeans(&x, &KmeansOptions { clusters: 2, max_passes: 1 }), Err(KmeansError::TooFewIterations));
         assert!(matches!(
             kmeans(&x, &KmeansOptions { clusters: 5, max_passes: 10 }),
             Err(KmeansError::TooManyClusters { .. })

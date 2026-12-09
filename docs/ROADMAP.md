@@ -1,7 +1,8 @@
 # Roadmap
 
-Last reconciled: 2026-11-13, against `main` at `d0c5dc4` and the merged task briefs.
-This update carries forward the verification recorded in those briefs and specs; it does not
+Execution overview reconciled: 2026-12-07, against local `main` at `a30d952d` and the merged task briefs.
+The historical milestones below were last globally reconciled on 2026-11-13 at `d0c5dc4`.
+This overview carries forward the verification recorded in those briefs and specs; it does not
 claim a new app run or a new comparison with Origin. Work that exists only on an unmerged branch
 is still open here. See [task status and remaining work](tasks/README.md) for the detailed checklist.
 
@@ -9,7 +10,7 @@ A box is ticked only after the task was verified (tests pass, or the output was 
 Priorities: P0 is the owner's daily workflow (CH Instruments files, CSV, overlay plots, integration,
 publication figures), P1 is common Origin use, P2 is later.
 
-## Current execution order (2026-11-15)
+## Current execution order (overview updated 2026-12-07)
 
 The owner's immediate priorities override the historical milestone order below. Follow
 [PLAN](tasks/PLAN.md) for agent ownership, dependencies and later waves; all entries here remain
@@ -21,12 +22,15 @@ open until implemented and verified. The underlying milestones were not globally
   T58 whole-object graph font/size/Bold/Italic/all 24 Classic and custom RGB colour controls and shared dispatch are implemented;
   its shared label/title/legend editor offers installed-family and paired-script insertion plus all 24 Classic/custom RGB text colours.
   T59 adds selected worksheet font/size/Bold/Italic/Underline, all 24 Classic and custom RGB text/fill colours and Ctrl+B/I/U,
-  installed faces and derived row geometry; Set Data Style > More opens Format Cells. Worksheet defaults, vertical alignment,
-  sticky heights, full palettes and remaining measurements stay open (GUI 3).
+  installed faces and derived row geometry; Set Data Style > More opens Format Cells. Worksheet Properties now includes
+  Standard/category/header fonts and colours, View switches, Size controls and Miscellaneous settings; manual data-font
+  edits retain enlarged row heights. Supported per-range vertical alignment, named/project palettes and remaining
+  measurements stay open (GUI 3). Consult the later follow-ups in T59 before taking a leftover.
 - [ ] **P0 stacked figures, wave 2:** [T60](tasks/T60-merge-graphs-layer-management.md), merge
-  existing graphs/Layer Management (base done 2026-11-15; captured folder/recursive merge sources
-  and Display Background Color added;
-  border fill/outline measured and disabled pending separate geometry/storage, graphing 15.7d); [T61](tasks/T61-layers-and-multi-y.md), layers/insets/multi-Y and reversible Hide Layer and Hide Other Layers (graphing 21.13-21.14);
+  existing graphs/Layer Management (base done 2026-11-15; later follow-ups add source filters,
+  preview, panel labels, Common Scale, extra grid layers, Display background and expanded borders,
+  Drawing Order, Scale Elements and editable Custom Formula links; graphing 15.7c–d);
+  [T61](tasks/T61-layers-and-multi-y.md), layers/insets/multi-Y and reversible Hide Layer and Hide Other Layers (graphing 21.13-21.14);
   [T62](tasks/T62-stack-offset-leftovers.md), remaining offsets/Cumulative/stacked histograms/
   waterfall colour mapping. Reuse working column-built panels, Double-Y and stacked bars/areas.
 - [ ] **Wave 3, independent groups:** [T63](tasks/T63-greyed-items-with-code-2.md), verify and wire
@@ -35,7 +39,8 @@ open until implemented and verified. The underlying milestones were not globally
   new windows, then 3D and scripting, as assigned in PLAN.
 
 The [tagged inventory](tasks/greyed-items.md) and `python3 tools/greyed-count.py --check` track
-listed disabled locations separately from parity rows. Claims live only in HANDOFF; existing
+listed disabled locations separately from parity rows. Claims live only on the local agent board,
+`re-workspace/scratch/peer-notes.md`, whose rules override older workflow instructions; existing
 owners finish their claimed work without waiting for these waves.
 
 ## Milestone 1: inventory and foundations

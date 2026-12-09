@@ -7828,7 +7828,7 @@ fn multi_panel_items_make_one_panel_per_selected_column() {
 }
 
 #[test]
-fn stacked_histograms_item_makes_one_shared_bin_panel_per_selected_column() {
+fn stacked_histograms_item_makes_independent_panels_from_the_bottom() {
     let mut h = start(vec![data_file("stackhist")]);
     let (b, c) = select_b_and_c(&mut h);
     // The bar has a Statistics menu of its own further right; the submenu of Plot is the leftmost.
@@ -7846,11 +7846,11 @@ fn stacked_histograms_item_makes_one_shared_bin_panel_per_selected_column() {
     assert_eq!(project(&h).graphs().count(), 2);
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers.len(), 2);
-    assert_eq!(g.layers[0].plots[0].y, b, "the first column is the top panel");
+    assert_eq!(g.layers[0].plots[0].y, b, "the first column is the bottom panel");
     assert_eq!(g.layers[1].plots[0].y, c);
-    assert_eq!(g.layers[0].plots[0].hist, g.layers[1].plots[0].hist);
-    assert!(g.layers[0].plots[0].hist.bin_size.is_some());
-    assert!(g.page_frame(0).top < g.page_frame(1).top);
+    assert!(g.layers.iter().all(|layer| layer.link.is_none() && layer.plots[0].hist.bin_size.is_some()));
+    assert!(g.layers.iter().all(|layer| layer.x_axis.show_tick_labels));
+    assert!(g.page_frame(0).top > g.page_frame(1).top);
 }
 
 #[test]

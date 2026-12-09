@@ -2047,6 +2047,34 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     }
 
     #[test]
+    fn blank_lines_and_trailing_delimiters_keep_every_row() {
+        // Origin 2016 started the data after the last blank line and made a column of a trailing comma (T681, import-
+        // ascii 4.1); Sheaf keeps every row and drops the empty column.
+        let imp = parse(
+            "x,y
+1,2
+3,4
+
+
+5,6
+7,8
+9,10
+",
+        );
+        let c = &imp.workbook.sheets[0].columns;
+        assert_eq!((c[0].long_name.as_str(), c[0].len()), ("x", 5));
+        let imp = parse(
+            "x,y
+1,2,
+3,4,
+5,6,
+7,8,
+",
+        );
+        assert_eq!(imp.workbook.sheets[0].columns.len(), 2);
+    }
+
+    #[test]
     fn icp_oes_export_is_detected_without_any_option() {
         // Origin 2016 (T681, the same file through impasc): one header line; the Wavelength row fits the columns
         // (text, numbers) and starts the data, and the Units row stays a data row.

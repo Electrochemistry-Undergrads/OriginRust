@@ -8177,21 +8177,62 @@ this follows Origin's documented behaviour. It reuses the Integrate gadget's ran
 - **Not done:** Origin shows its spectrum in a preview graph window and can output it to a sheet; Sheaf has
   neither yet.
 
-## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18, **not measured**)
+## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18; measured 2026-12-08)
 
-Origin 2016's Gadgets menu starts with Statistics... and Quick Fit.... They could not be probed (Origin's
-COM class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate
-gadget's range, which opens on the active plot over the middle half of the X axis and drags as before.
-They work on the points with numbers among the rows inside the range.
+**Measured (2026-12-08):** Origin's gadgets started with `addtool_curve_stats` and `addtool_quickfit` on graphs of data
+made here (a line `y = 2 + 3x` and a parabola `y = x^2` on x = 0 to 10 step 0.1, x = 0 to 20 step 0.5, and x = 0 to 20 step 1);
+the dialogs (`-d`) read with `origin-dialog.ps1` tab by tab, the graph exported as a picture, the gadget's menu and
+New Output clicked in the Origin window. Raw files stay local in `re-workspace/scratch/t143`. Both reuse the
+Integrate gadget's range, drawn in yellow over the full height of the layer, and open at once with no settings window.
 
-- **Statistics:** the label reads "N = n, Mean = m, SD = s" and, on a second line, "Min = a, Max = b" (five
-  significant digits; SD is the sample standard deviation), or "No points in the range".
-- **Quick Fit:** a straight line fitted by least squares, drawn across the range in red, 2 pt. The label
-  reads "y = a + b x" and "R² = r", or "Quick Fit: too few points in the range" (fewer than two points or no
-  spread in X).
-- **Right-click menu:** Delete (Esc) closes either gadget.
-- **Not done:** Origin's Quick Fit offers other functions and both gadgets can write their results to a
-  sheet; Sheaf's do not yet.
+- **Default range:** 20 % to 70 % of the X axis (axis -2.5 to 12.5: 0.5 to 8; axis -2 to 22: 2.8 to 14.8), as Quick Peaks.
+- **Statistics (`addtool_curve_stats`):**
+  - Label at the top centre of the range, two lines, six significant digits: "N = 74 Mean = 14.75" and
+    "SD = 6.45174" (the line `2 + 3x`, rows 0.6 to 7.9). SD is the sample standard deviation.
+  - Drawn: a blue line across the range at the mean, 0.5 pt, with "Mean" and its value on two lines at the right end
+    inside the range. A close button and a menu arrow sit at the top right of the range.
+  - **Which rows:** rows strictly inside the range: with x = 0 to 20 step 1 and the range typed as 5 to 15 the gadget
+    counted 9 rows (6 to 14), mean 10, SD 2.73861. Sheaf leaves out a row exactly on an end.
+  - Settings (dialog "Statistics", tabs ROI Box, Show on Center-Top of ROI Box, Output To, Quantities): X Scale From and To
+    (shown as typed, 0.5 and 8), Fixed (off), Show Tool Name (off; "Gadget Curve Stats"), Fill Color Auto, Show Mean Line (on;
+    style Solid, width 0.5, color Blue), Show Standard Deviation Lines (off; multiple of SD 1), Line Length (Within ROI Box,
+    Span to Layer, Custom) and Line Label Position (Inner Right; None, Inner Left, Outer Left, Outer Right). On the label: N,
+    Mean and SD on; Minimum and Maximum off. Output To: Script Window on, Result Log on, Append to Worksheet off.
+    Quantities: Dataset Identifier (Plot Legend), Input Range Index, N, Sum, Mean, Median, SD, Minimum, Maximum, all on.
+  - **Menu** (arrow or right-click): New Output (O), Go to Report Worksheet (grey until an output exists), Tag Lines,
+    Change Data, Expand to Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Load Theme,
+    Preferences....
+  - **New Output** with these defaults makes no sheet; it prints a table to the Script Window and the Results Log: Dataset
+    Identifier B, Input Range Index [7:80], N 74, Sum 1091.5, Mean 14.75, Median 14.75, SD 6.45174, Minimum 3.8, Maximum 25.7.
+- **Quick Fit (`addtool_quickfit`):**
+  - **Default function:** Polynomial Fit, Linear. The function list is Linear, Quadratic, Cubic, 4th to 7th Order, more;
+    Nonlinear Curve Fit offers Boltzmann (default there), DoseResp, ExpDecay1, ExpGrow1, Gauss, Hill, Hyperbl, Logistic, Lorentz,
+    Sine, Voigt, more. The settings also hold Apparent Fit (on) and a dialog theme (Linear, Quadratic, Cubic, Peak - Gauss,
+    Peak - Lorentz, Sigmoidal - Boltzmann, Sigmoidal - Logistic, ExpDecay with Offset, Last used).
+  - **Label** at the top centre, two lines, six significant digits: "Intercept = 2, Slope = 3" and "X Intercept = -0.66667"
+    (the line); the parabola over 0.6 to 7.9 gave "Intercept = -13.5, Slope = 8.5" and "X Intercept = 1.58824". R-square,
+    Reduced Chi-Sqr and Pearson's r are available but off on the graph.
+  - **Drawn:** the fitted curve in blue, thin, over the rows used (its default range is the input data range, margin 0 %,
+    1000 points).
+  - **Rows:** inside the range; at its ends the picture showed a range of 0.500684 to 8.00068 once using rows 0.6 to 7.9 and
+    once 0.5 to 8.0 (the range edges move by a pixel), so the end rule is not pinned down; Sheaf includes rows on an end.
+    A range of 2.80109 to 14.8011 over x = 0 to 20 step 0.5 used rows 3 to 14.5.
+  - Settings (dialog "Quick Fit", tabs Settings, ROI Box, Label Box, Report, Fit Curve): ROI Box: X Scale From, To, Fixed, Show
+    Tool Name (off), Show Rectangle after Fit (off), Significant Digits (System), Center-Top items Reduced Chi-Sqr, R-Square,
+    Pearson's r (off), Parameter List Intercept, Slope, X Intercept (on), Fill Color Auto, Fit Curve Color Auto (blue). Report:
+    Output To Result Log. Fit Curve: X Data Type Use Source Graph Scale Type, Number Points 1000, Range Use Input Data Range +
+    Margin, Output Fit Curve To Source Sheet.
+  - **Menu:** New Output (O), New Output for All Curves (N), New Output for All Layers (L), Update Last Output and Go to
+    Report Worksheet (grey at first), Change Data, Change Function, Expand to Full Plot(s) Range, Fix ROI Position,
+    Switch to Linear Fit... (shown for a nonlinear function), Find X/Y..., Save Theme..., Save as <default>, Load Theme,
+    Preferences....
+- **In Sheaf:** the Statistics gadget shows the two label lines and the blue mean line with its label; Quick Fit fits the
+  straight line only and shows Intercept, Slope and X Intercept, with the blue line over the rows used. Sheaf's label
+  reads "No points in the range" or "Quick Fit: too few points in the range" when there is nothing to show. Right-click menu:
+  Delete (Esc).
+- **Not done / not measured:** the settings dialogs, the other Quick Fit functions, the menus above, New Output and the
+  Results Log text for Quick Fit (the run that was to read it hung and was stopped), Quick Fit's end-row rule, the
+  standard deviation lines and the other label positions.
 
 ## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18, **not measured**)
 

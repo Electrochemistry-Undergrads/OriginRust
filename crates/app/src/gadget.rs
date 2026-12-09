@@ -32,10 +32,10 @@
 //! that sampling interval), draws it as a small chart at the top of the range and names the strongest
 //! frequency above zero.
 //!
-//! The Statistics gadget (T143, Gadgets > Statistics, not measured) shows the count, mean, standard
-//! deviation, minimum and maximum of the Y values inside the range; the Quick Fit gadget (T143, Gadgets >
-//! Quick Fit, linear only) fits a straight line to them by least squares, draws it over the range and
-//! shows its equation and R².
+//! The Statistics gadget (T143, Gadgets > Statistics, measured 2026-12-08) shows the count, mean and
+//! standard deviation of the Y values strictly inside the range and draws the mean line; the Quick Fit
+//! gadget (T143, Gadgets > Quick Fit, linear only) fits a straight line to them by least squares, draws it
+//! over the rows used and shows intercept, slope and X intercept.
 
 use crate::actions::Action;
 use crate::menus::{self, MenuContext};
@@ -695,6 +695,16 @@ pub fn rows_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
     Some((start + 1, start + len))
 }
 
+/// Like [`rows_in`] but a row exactly on an end of the range is left out (Origin's Statistics gadget,
+/// measured: x = 0 to 20 step 1 with the range 5 to 15 counts 9 rows, 6 to 14).
+pub fn rows_strictly_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
+    let (lo, hi) = (x0.min(x1), x0.max(x1));
+    let inside = |v: f64| v > lo && v < hi;
+    let start = x.iter().position(|v| inside(*v))?;
+    let len = x[start..].iter().take_while(|v| inside(**v)).count();
+    Some((start + 1, start + len))
+}
+
 impl Integrator {
     /// Intersect gadget: where the gadget's plot crosses each other visible plot of numbers of its layer,
     /// with X inside the range, sorted by X.
@@ -830,7 +840,8 @@ impl Integrator {
 
     /// Statistics gadget: the Y values inside the range; `None` without any.
     pub fn stats(&self, x: &[f64], y: &[f64]) -> Option<RangeStats> {
-        let ys: Vec<f64> = points_in(x, y, self.x0, self.x1).into_iter().map(|p| p.1).collect();
+        let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
+        let ys: Vec<f64> = y[a - 1..b].iter().copied().filter(|v| v.is_finite()).collect();
         let n = ys.len();
         if n == 0 {
             return None;
@@ -1012,9 +1023,34 @@ impl Integrator {
             }
         }
         if let Some(l) = &line {
-            let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
+            // Origin draws the fit curve over the rows used (its default range is the input data range).
+            let used = points_in(&x, &y, self.x0, self.x1);
+            let lo = used.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+            let hi = used.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
             let at = |xv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(l.intercept + l.slope * xv)));
-            painter.line_segment([at(lo), at(hi)], Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30)));
+            painter.line_segment([at(lo), at(hi)], Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255)));
+        }
+        // Origin's Statistics gadget draws the mean across the range in blue, labelled "Mean" and its value
+        // at the right end.
+        if let Some(st) = &stats {
+            let ym = to_screen(geom.data_to_page(placement.x(self.x0), placement.y(st.mean))).y;
+            if ym >= range.top() && ym <= range.bottom() {
+                painter.line_segment(
+                    [Pos2::new(range.left(), ym), Pos2::new(range.right(), ym)],
+                    Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255)),
+                );
+                painter.text(
+                    Pos2::new(range.right() - 1.0, ym),
+                    egui::Align2::RIGHT_CENTER,
+                    format!(
+                        "Mean
+{}",
+                        sheaf_core::format::format_general(st.mean, 6)
+                    ),
+                    egui::FontId::proportional(12.0),
+                    Color32::BLACK,
+                );
+            }
         }
         // The strongest frequency above zero.
         let strongest = spectrum.as_ref().and_then(|(f, a)| {
@@ -1289,24 +1325,30 @@ Rise Range={}",
             (GadgetKind::VerticalCursor, _, _) => {
                 format!("x = {}", sheaf_core::format::format_general(self.cursor_x(), 6))
             }
+            // Origin's default quantities: N, Mean and SD, six significant digits (measured).
             (GadgetKind::Statistics, _, _) => match &stats {
                 Some(s) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 5);
+                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
                     format!(
-                        "N = {}, Mean = {}, SD = {}\nMin = {}, Max = {}",
+                        "N = {} Mean = {}
+SD = {}",
                         s.n,
                         g(s.mean),
-                        g(s.sd),
-                        g(s.min),
-                        g(s.max)
+                        g(s.sd)
                     )
                 }
                 None => "No points in the range".to_string(),
             },
             (GadgetKind::QuickFit, _, _) => match &line {
                 Some(l) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 5);
-                    format!("y = {} + {} x\nR² = {}", g(l.intercept), g(l.slope), g(l.r2))
+                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
+                    format!(
+                        "Intercept = {}, Slope = {}
+X Intercept = {}",
+                        g(l.intercept),
+                        g(l.slope),
+                        g(-l.intercept / l.slope)
+                    )
                 }
                 None => "Quick Fit: too few points in the range".to_string(),
             },

@@ -1656,8 +1656,11 @@ impl SheafApp {
             crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
             // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
             crate::gadget::GadgetKind::Intersect => (0.2, 0.8),
-            // Quick Sigmoidal Fit (T141, measured 2026-12-08): 20 % to 70 % as well.
-            crate::gadget::GadgetKind::QuickPeaks | crate::gadget::GadgetKind::Sigmoid => (0.2, 0.7),
+            // Quick Sigmoidal Fit (T141), Statistics and Quick Fit (T143), measured: 20 % to 70 % as well.
+            crate::gadget::GadgetKind::QuickPeaks
+            | crate::gadget::GadgetKind::Sigmoid
+            | crate::gadget::GadgetKind::Statistics
+            | crate::gadget::GadgetKind::QuickFit => (0.2, 0.7),
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));

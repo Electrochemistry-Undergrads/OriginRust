@@ -2766,9 +2766,26 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
-cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
-some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
-work; the preset correction above does not change shared text geometry or single-histogram axis rules.
+cover part of an upper bar. Both the archived Origin PNG and the Sheaf export show crowded
+Count labels in the B panel; crowding alone is not an established rendering difference.
+Sheaf export review also finds some legend names extending past the right page edge. The ordinary-template measurements in
+§2.4 explicitly retain the upper-left Automatic anchor when longer text grows beyond the page;
+overflow alone does not establish a histogram-specific placement difference. Exact histogram tick
+spacing, preset-specific legend anchors/text/box metrics and hatch spacing remain parity work;
+the preset correction above does not change shared text geometry or single-histogram axis rules.
+
+An exact-input export audit on 2026-12-08 confirms the remaining X interval differences:
+
+| Column | X limits, both renderers | Origin 2016 X interval | Sheaf automatic X interval | Count limits / interval, both |
+|---|---|---|---|---|
+| A, 200 rows | -2.5..2.5 | 2 | 1 | 0..60 / 20 |
+| B, 150 rows | -2..5 | 2 | 2 | 0..34 / 2 |
+| C, 100 rows | -1.6..-0.4 | 0.2 | 0.5 | 0..23 / 2 |
+
+The reference remains the archived 2016 image above, not a fresh Native measurement. A private
+in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible correction for this
+fixture only; it does not establish a general automatic interval rule. Shared tick selection,
+stored preset axis settings and other histogram commands remain unchanged.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)

@@ -736,8 +736,28 @@ Cancel, Escape and the close box discard the draft. Starting from the current ma
 choice changes only the captured range and property, preserving other styles and data, with
 one Undo for an effective change. Selection, project-generation or revision changes invalidate
 the request. Text and fill survive native project and `.opj` companion reopen through the
-existing fields. Named lists/project palettes, HSL and eyedropper controls remain open; graph Format controls and the
+existing fields. Named lists/project palettes and eyedropper controls remain open; graph Format controls and the
 separate T58 text editor retain their own behaviour.
+
+**Worksheet Custom HSL input (2026-12-08).** The archived, unobscured Colors captures and
+visible-control dumps above show RGB 17/34/51 with HSL 149/128/34, RGB 32/128/224 with
+149/193/128, and the empty slot's RGB 64/192/192 with 128/129/128. These three tuples match
+standard sRGB HSL scaled to 0..255; the scale is inferred from those displayed values,
+not a fresh Native field-bound or HSL-edit measurement. The conversion follows the
+[HSL/sRGB mathematical model](https://www.w3.org/TR/css-color-4/#hsl-to-rgb).
+
+The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
+HTML fields and add Hue, Saturation and Luminance fields. Sheaf accepts whole numbers
+0..255, rounds the conversion to opaque RGB bytes, wraps hue 255 to hue 0 and seeds hue
+0 from gray RGB. These input bounds, rounding, achromatic choice and compact layout are
+explicit Sheaf policies; exact Native HSL mutation and edge behaviour remain unmeasured.
+The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
+draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
+colour recovers the draft. A saved colour resets all three forms. Merely displaying
+rounded HSL values does not replace an exact RGB or HTML seed. Existing selected-range,
+stale-request, Enter/Cancel, well-storage, one-step history and project/companion paths
+are reused. Format Cells, Worksheet Properties, graph choosers and the shared text editor retain their existing
+controls; HSL there and the Native edge measurements remain separate work.
 
 **Reusable worksheet Custom wells (T59, documented contract, 2026-11-17).**
 [FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/) includes
@@ -768,14 +788,16 @@ field. The bounded syntax is six RGB hex digits, with an optional `#`, either le
 optional surrounding whitespace. Three-digit shorthand, alpha bytes and colour names are rejected;
 these syntax limits are Sheaf policy for the existing opaque RGB chooser.
 
-Valid HTML updates the RGB draft; editing RGB or choosing a saved well updates HTML. Opening or
-choosing a well displays uppercase `#RRGGBB`; typing retains the entered spelling. Invalid HTML
-disables OK, Enter and Add to Custom, while Cancel and saved-colour recovery remain available.
+Valid HTML updates RGB and the rounded HSL display; valid RGB or HSL edits and saved-well
+choices update HTML. Opening or choosing a well displays uppercase `#RRGGBB`; typing retains
+the entered spelling. Invalid HTML disables OK, Enter and Add to Custom, while Cancel and
+saved-colour recovery remain available.
 An invalid RGB channel also prevents applying an older valid HTML value. Preview, Add, OK and
 Enter all use the same validated draft. Add remains preference-only, Cancel discards formatting,
 and an equivalent hex spelling makes no history entry. Existing captured-target guards, one-step
 Undo and project/companion colour storage remain unchanged. This slice does not add HTML to the
-separate Format Cells or graph/text-editor pickers; HSL, eyedropper and named lists remain open.
+separate Format Cells or graph/text-editor pickers. Worksheet Custom HSL is described above;
+eyedropper and named lists remain open.
 
 **Classic worksheet presets (Origin 2016, measured 2026-11-16).** Both worksheet palettes
 show the original 24 Classic colours above the additional colour lists. All 24 swatch-centre

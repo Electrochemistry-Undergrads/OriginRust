@@ -1593,6 +1593,29 @@ These controls and destination policies are Sheaf choices, without fresh Origin2
 workflow/file parity. The original import reader, preference schema and persistence behaviour
 remain unchanged. Named lists, OTH/other palette formats and project palettes remain open.
 
+**Adobe ACT import (T58/T120, 2026-12-09).** Import Adobe ACT... shares the
+existing Custom file panel, and Browse includes `.act` alongside JASC `.pal` files.
+The separate Conditional Heatmap entry is Select Palette > Load Adobe ACT Palette.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+places ACT support in Origin 2021 and later; this is not Native 2016 parity.
+
+The shared bounded reader dispatches case-insensitive `.act` extensions to the
+[public Adobe Color Table format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/):
+768 bytes contain 256 packed RGB triplets; 772-byte files add a big-endian active
+colour count and transparency index. Sheaf accepts explicit counts 1–256, ignores
+unused trailing table entries and imports RGB swatches as opaque colours, irrespective
+of image transparency metadata. Zero counts and counts above 256, truncated/trailing bytes and
+files over 64 KiB are rejected before mutation. Binary data renamed `.pal` does not
+bypass the JASC parser. Strict counts, extension dispatch and RGB-only swatches are
+explicit Sheaf policies; no native ACT workflow or file fixture was measured.
+
+Existing complete-file validation, unique append order, 64-well atomic capacity,
+duplicate no-write, Cancel/retry and preference/session behaviour remain. A heatmap
+rule embeds the selected filename and RGB values independently of the source file.
+JASC parsing/export, document drafts, Apply/history, pool schema and numeric/HTML/HSL
+controls are unchanged. Other file formats, OTH/project palettes and native accent
+measurements remain open.
+
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
 | Group | Plots | Priority |

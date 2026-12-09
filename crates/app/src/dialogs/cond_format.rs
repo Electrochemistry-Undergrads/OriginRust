@@ -349,6 +349,16 @@ impl HeatEdit {
                             self.load_palette(&path);
                         }
                     }
+                    if ui.button("Load Adobe ACT Palette...").clicked() {
+                        ui.close();
+                        if let Some(path) = rfd::FileDialog::new()
+                            .set_title("Load Adobe ACT Palette")
+                            .add_filter("Adobe Color Table", &["act", "ACT"])
+                            .pick_file()
+                        {
+                            self.load_palette(&path);
+                        }
+                    }
                 });
                 ui.label(self.palette.list.as_deref().unwrap_or("Custom"));
             });

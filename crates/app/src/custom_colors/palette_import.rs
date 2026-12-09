@@ -1,4 +1,4 @@
-//! JASC-PAL import for preference wells; the existing bounded parser owns file validation.
+//! JASC-PAL and Adobe ACT import for preference wells; the existing bounded parser owns file validation.
 use super::*;
 
 fn import(path: &Path) -> Result<usize, String> {
@@ -37,7 +37,12 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import JASC-PAL..."))
     });
-    if response.clicked() {
+    let jasc_clicked = response.clicked();
+    let response = ui.button("Import Adobe ACT...");
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import Adobe ACT..."))
+    });
+    if jasc_clicked || response.clicked() {
         draft.open = !draft.open;
         draft.message = None;
     }
@@ -53,7 +58,8 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Browse palette"))
         });
         if browse.clicked()
-            && let Some(path) = rfd::FileDialog::new().add_filter("JASC-PAL palette", &["pal"]).pick_file()
+            && let Some(path) =
+                rfd::FileDialog::new().add_filter("JASC-PAL or Adobe ACT palette", &["pal", "act"]).pick_file()
         {
             draft.path = path.to_string_lossy().into_owned();
             draft.message = None;

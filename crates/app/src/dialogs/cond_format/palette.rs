@@ -6,18 +6,26 @@ use sheaf_core::graph::{Palette, PaletteMode};
 use std::io::Read;
 use std::path::Path;
 
+#[path = "palette_act.rs"]
+mod act;
+
 const MAX_FILE_BYTES: u64 = 64 * 1024;
 
 /// Read the colors into the rule; reopening the workbook never needs the original file.
 pub(crate) fn load(path: &Path) -> Result<Palette, String> {
-    let mut text = String::new();
+    let mut bytes = Vec::new();
     std::fs::File::open(path)
-        .and_then(|file| file.take(MAX_FILE_BYTES + 1).read_to_string(&mut text))
+        .and_then(|file| file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes))
         .map_err(|error| format!("Could not read palette: {error}"))?;
-    if text.len() as u64 > MAX_FILE_BYTES {
+    if bytes.len() as u64 > MAX_FILE_BYTES {
         return Err("Palette files must be no larger than 64 KiB.".into());
     }
-    let colors = parse(&text)?;
+    let colors = if path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("act")) {
+        act::parse(&bytes)?
+    } else {
+        let text = std::str::from_utf8(&bytes).map_err(|error| format!("Could not read palette: {error}"))?;
+        parse(text)?
+    };
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned());
     Ok(Palette { colors, mode: PaletteMode::Spread, list: name })
 }
@@ -119,3 +127,7 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+#[cfg(test)]
+#[path = "palette_act_tests.rs"]
+mod act_tests;

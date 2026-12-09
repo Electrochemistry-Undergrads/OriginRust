@@ -513,6 +513,16 @@ Sheaf's choices, all **unmeasured**:
   values, so deleting or changing the source file does not change the worksheet or Edit Rule.
   The direct import route and its bounds are Sheaf policy, with no new native measurement.
   Other palette-file formats and complementary mixing remain open.
+- **Adobe ACT files (2026-12-09).** Select Palette > Load Adobe ACT Palette loads
+  a `.act` RGB table through the shared bounded reader described in graphing7.12.
+  Exactly 768 bytes give 256 colours; 772 bytes use the big-endian count 1–256.
+  RGB order is retained; transparency metadata does not make a swatch translucent.
+  Invalid lengths/counts keep the prior palette and report an error; a valid retry
+  clears the error. Filename and RGB values remain embedded after source deletion.
+  [Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+  dates ACT support to 2021; this is public-format support without Native 2016 parity.
+  Existing JASC, built-in lists, heatmap interpolation/Flip, Apply/history and other
+  conditional-format controls are unchanged. Other palette formats remain open.
 - **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
   whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
   leaves the fill.

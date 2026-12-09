@@ -19,6 +19,7 @@ mod color_scale;
 mod comparison_plot;
 mod cond_format;
 mod custom_color_palette;
+mod custom_color_palette_act;
 mod custom_color_palette_export;
 mod custom_color_wells;
 mod data_range_row_statistics;

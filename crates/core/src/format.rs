@@ -104,7 +104,7 @@ impl NumberFormat {
         }
         match *self {
             NumberFormat::General => format_general(v, 9),
-            NumberFormat::Decimal(d) => format!("{:.*}", usize::from(d), v),
+            NumberFormat::Decimal(d) => fixed_shortest_half_up(v, usize::from(d)),
             NumberFormat::Scientific(d) => format_scientific(v, usize::from(d)),
             NumberFormat::ScientificAuto => format_scientific_auto(v),
             NumberFormat::Significant(d) => format_significant(v, usize::from(d.max(1))),
@@ -115,7 +115,7 @@ impl NumberFormat {
                 format_engineering(v, EngineeringDigits::Significant(usize::from(n.max(1))))
             }
             NumberFormat::EngineeringAuto => format_engineering(v, EngineeringDigits::Auto),
-            NumberFormat::DecimalGrouped(d) => group_thousands(&format!("{:.*}", usize::from(d), v)),
+            NumberFormat::DecimalGrouped(d) => group_thousands(&fixed_shortest_half_up(v, usize::from(d))),
             // Origin's measured rule: the whole part counts, 1 is January and 13 is January again;
             // zero, negative numbers and numbers beyond a 32-bit integer show nothing.
             NumberFormat::Month(style) => match whole_part(v) {
@@ -216,6 +216,71 @@ fn fixed_half_up(x: f64, decimals: usize) -> String {
     text
 }
 
+/// Plain decimal text with `decimals` digits after the point, rounding ties up, of the plain decimal text `plain`
+/// (digits with an optional point, no sign).
+fn half_up_plain(plain: &str, decimals: usize) -> String {
+    let (int, frac) = plain.split_once('.').unwrap_or((plain, ""));
+    let frac_digits: Vec<u8> = frac.bytes().map(|b| b - b'0').collect();
+    let mut digits: Vec<u8> = int.bytes().map(|b| b - b'0').collect();
+    digits.extend((0..decimals).map(|i| frac_digits.get(i).copied().unwrap_or(0)));
+    if frac_digits.get(decimals).is_some_and(|&d| d >= 5) {
+        let mut i = digits.len();
+        loop {
+            if i == 0 {
+                digits.insert(0, 1);
+                break;
+            }
+            i -= 1;
+            if digits[i] == 9 {
+                digits[i] = 0;
+            } else {
+                digits[i] += 1;
+                break;
+            }
+        }
+    }
+    let int_len = digits.len() - decimals;
+    let mut text: String = digits[..int_len].iter().map(|d| char::from(b'0' + d)).collect();
+    if text.is_empty() {
+        text.push('0');
+    }
+    if decimals > 0 {
+        text.push('.');
+        text.extend(digits[int_len..].iter().map(|d| char::from(b'0' + d)));
+    }
+    text
+}
+
+/// `x` (finite, not negative) as plain decimal text of its value rounded to 17 significant digits, the first step
+/// of the C runtime's conversion that Origin 2016's Significant and Scientific displays round from (measured
+/// 2026-12-08: 0.995 with 2 significant digits shows `1.00` because 0.99499999999999999556 is 0.99500000000000000 at
+/// 17 digits, while 0.95 with 1 digit shows `0.9`).
+fn plain_17(x: f64) -> String {
+    if x == 0.0 {
+        return "0".to_string();
+    }
+    let sci = format!("{x:.16e}");
+    let (m, e) = sci.split_once('e').expect("exponent form");
+    let e: i32 = e.parse().expect("integer exponent");
+    let digits: String = m.chars().filter(char::is_ascii_digit).collect();
+    if e >= 16 {
+        format!("{digits}{}", "0".repeat((e - 16) as usize))
+    } else if e >= 0 {
+        let (a, b) = digits.split_at(e as usize + 1);
+        format!("{a}.{b}")
+    } else {
+        format!("0.{}{digits}", "0".repeat((-e - 1) as usize))
+    }
+}
+
+/// Origin 2016's Set Decimal Places display: `v` with `decimals` digits after the point, rounding ties up on the
+/// shortest decimal that gives the same double back (measured 2026-12-08: 2.675 with 2 decimals is `2.68`, 0.125 is
+/// `0.13`, 1.005 is `1.01`, while 2.6749999999999994 is `2.67`).
+pub fn fixed_shortest_half_up(v: f64, decimals: usize) -> String {
+    let text = half_up_plain(&format!("{}", v.abs()), decimals);
+    if v.is_sign_negative() && v != 0.0 { format!("-{text}") } else { text }
+}
+
 /// Base-10 exponent of `x` (finite, positive) after rounding it to `sig` significant digits.
 fn exponent_rounded(x: f64, sig: usize) -> i32 {
     let sci = format!("{:.*e}", sig - 1, x);
@@ -243,10 +308,13 @@ pub fn format_engineering(v: f64, digits: EngineeringDigits) -> String {
     // gain an extra significant digit ("1.0e-24" instead of "1e-24").
     let scale: f64 = format!("1e{exp3}").parse().expect("decimal power of ten");
     let m = x / scale;
+    // The mantissa is the quotient as a double: Set Decimal Places rounds its shortest decimal and Significant
+    // Digits its 17-digit value, ties up (measured 2026-12-08: 2675 is 2.675 and shows `2.68k` with 2 decimals but
+    // `2.67k` with 3 digits, from 2.6749999999999998; 0.95 is 949.99999999999989 and shows `9.5E+02m` with 2 digits).
     let body = match digits {
-        EngineeringDigits::Decimals(d) => fixed_half_up(m, d),
+        EngineeringDigits::Decimals(d) => half_up_plain(&format!("{m}"), d),
         EngineeringDigits::Auto => trim_zeros(&fixed_half_up(m, 5)).to_string(),
-        EngineeringDigits::Significant(n) => significant_mantissa(m, n),
+        EngineeringDigits::Significant(n) => significant_mantissa(&plain_17(m), n),
     };
     let idx = exp3 / 3 + 6;
     if (0..SI_PREFIXES.len() as i32).contains(&idx) {
@@ -256,27 +324,30 @@ pub fn format_engineering(v: f64, digits: EngineeringDigits) -> String {
     }
 }
 
-/// A mantissa with `n` significant digits: plain with the decimals that leaves; when the integer
-/// part has more digits than `n` the form `1.2E+02`, except that a power of ten with one digit
-/// more than `n` stays plain (`100` with two digits). Origin's rule, measured.
-fn significant_mantissa(m: f64, n: usize) -> String {
-    let mut e0 = m.log10().floor() as i32;
-    // `log10` can land just below an exact power of ten.
-    if 10f64.powi(e0 + 1) <= m {
-        e0 += 1;
-    }
+/// A mantissa (plain decimal text, positive) with `n` significant digits: plain with the decimals that leaves; when
+/// the integer part has more digits than `n` the form `1.2E+02`, except that a power of ten with one digit more than
+/// `n` stays plain (`100` with two digits). Origin's rule, measured.
+fn significant_mantissa(m: &str, n: usize) -> String {
+    let (int, frac) = m.split_once('.').unwrap_or((m, ""));
+    let digits = format!("{int}{frac}");
+    let Some(first) = digits.bytes().position(|b| b != b'0') else {
+        return half_up_plain("0", n - 1);
+    };
+    // Base-10 exponent of the leading digit.
+    let e0 = int.len() as i32 - 1 - first as i32;
     let decimals = n as i32 - 1 - e0;
     if decimals >= 0 {
-        return fixed_half_up(m, decimals as usize);
+        return half_up_plain(m, decimals as usize);
     }
-    if decimals == -1 && m == 10f64.powi(e0) {
-        return fixed_half_up(m, 0);
+    let rest = &digits[first + 1..];
+    if decimals == -1 && digits.as_bytes()[first] == b'1' && rest.bytes().all(|b| b == b'0') {
+        return half_up_plain(m, 0);
     }
     // Scientific: n - 1 digits after the point, the exponent with a sign and two digits at least.
-    let mut text = fixed_half_up(m / 10f64.powi(e0), n - 1);
+    let mut text = half_up_plain(&format!("{}.{rest}", &digits[first..=first]), n - 1);
     let mut e = e0;
     if text.starts_with("10") {
-        text = fixed_half_up(1.0, n - 1);
+        text = half_up_plain("1", n - 1);
         e += 1;
     }
     format!("{text}E{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
@@ -340,7 +411,8 @@ pub fn format_full_precision(v: f64) -> String {
 /// Scientific notation with `digits` decimals, written like `1.50E-5`.
 /// Origin's Scientific display (measured in Origin 2016, T314): the mantissa with `digits` digits
 /// after the point and the exponent with a sign and at least two digits (`1.23E+02`, `5.0E-01`,
-/// `0E+00`), rounding the exact value with ties away from zero (125 with one decimal is `1.3E+02`).
+/// `0E+00`), rounding the value at 17 significant digits with ties away from zero (125 with one decimal is
+/// `1.3E+02`, 0.995 with one decimal `1.0E+00`, 2.675 with two `2.67E+00`).
 pub fn format_scientific(v: f64, digits: usize) -> String {
     let sign = if v.is_sign_negative() && v != 0.0 { "-" } else { "" };
     let x = v.abs();
@@ -361,11 +433,10 @@ pub fn format_scientific_auto(v: f64) -> String {
     format!("{}E{exponent}", trim_zeros(mantissa))
 }
 
-/// The first `n` significant digits of `x` (finite, positive) and its base-10 exponent, rounding
-/// the exact binary value with ties away from zero (T314).
+/// The first `n` significant digits of `x` (finite, positive) and its base-10 exponent, rounding with ties away
+/// from zero the value already rounded to 17 significant digits ([`plain_17`]; T314, measured again 2026-12-08).
 fn round_significant(x: f64, n: usize) -> (String, i32) {
-    // Ninety digits after the point show every double that matters here exactly enough that a tie is a tie.
-    let exact = format!("{x:.90e}");
+    let exact = format!("{x:.16e}");
     let (m, e) = exact.split_once('e').expect("exponent form");
     let mut exp: i32 = e.parse().expect("exponent");
     let mut digits: Vec<u8> = m.bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect();
@@ -396,22 +467,23 @@ fn round_significant(x: f64, n: usize) -> (String, i32) {
 /// the exponent of the value, plain text with `n - 1 - e` decimals (zeros kept: 15 with 3 digits is
 /// `15.0`, 0.0999 with 1 is `0.10`) while `-3 <= e < n`; a power of ten with `e == n` stays plain
 /// (100 with 2 digits is `100`); otherwise the Scientific form with `n` significant digits
-/// (`1.10E+03`, `1.23E-04`). Rounding is that of [`format_scientific`].
+/// (`1.10E+03`, `1.23E-04`). Rounding is that of [`format_scientific`], from the 17-digit value
+/// ([`plain_17`]).
 pub fn format_significant(v: f64, n: usize) -> String {
     let n = n.max(1);
     let sign = if v.is_sign_negative() && v != 0.0 { "-" } else { "" };
     let x = v.abs();
     if x == 0.0 {
-        return fixed_half_up(0.0, n - 1);
+        return half_up_plain("0", n - 1);
     }
     let shortest = format!("{x:e}");
     let e: i32 = shortest.split_once('e').and_then(|(_, e)| e.parse().ok()).expect("exponent form");
     let decimals = n as i32 - 1 - e;
     let power_of_ten = shortest.starts_with("1e");
     if e >= -3 && decimals >= 0 {
-        format!("{sign}{}", fixed_half_up(x, decimals as usize))
+        format!("{sign}{}", half_up_plain(&plain_17(x), decimals as usize))
     } else if decimals == -1 && power_of_ten {
-        format!("{sign}{}", fixed_half_up(x, 0))
+        format!("{sign}{}", half_up_plain(&plain_17(x), 0))
     } else {
         format_scientific(v, n - 1)
     }
@@ -424,6 +496,122 @@ fn trim_zeros(s: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engineering_rounds_near_ties_as_origin_2016() {
+        // Measured 2026-12-08 (re-workspace/scratch/sig-round p6): Origin 2016's Engineering display, Set Decimal Places
+        // and Significant Digits= on near-tie values.
+        let cases = [
+            (2.675, EngineeringDigits::Decimals(2), "2.68"),
+            (8.45, EngineeringDigits::Decimals(2), "8.45"),
+            (0.95, EngineeringDigits::Decimals(2), "950.00m"),
+            (1.005, EngineeringDigits::Decimals(2), "1.01"),
+            (1.45, EngineeringDigits::Decimals(2), "1.45"),
+            (0.995, EngineeringDigits::Decimals(2), "995.00m"),
+            (1.15, EngineeringDigits::Decimals(2), "1.15"),
+            (0.015, EngineeringDigits::Decimals(2), "15.00m"),
+            (2675.0, EngineeringDigits::Decimals(2), "2.68k"),
+            (0.002675, EngineeringDigits::Decimals(2), "2.68m"),
+            (12.5, EngineeringDigits::Decimals(2), "12.50"),
+            (0.125, EngineeringDigits::Decimals(2), "125.00m"),
+            (99.95, EngineeringDigits::Decimals(2), "99.95"),
+            (999.95, EngineeringDigits::Decimals(2), "999.95"),
+            (2.675, EngineeringDigits::Significant(2), "2.7"),
+            (8.45, EngineeringDigits::Significant(2), "8.4"),
+            (0.95, EngineeringDigits::Significant(2), "9.5E+02m"),
+            (1.005, EngineeringDigits::Significant(2), "1.0"),
+            (1.45, EngineeringDigits::Significant(2), "1.5"),
+            (0.995, EngineeringDigits::Significant(2), "1.0E+03m"),
+            (1.15, EngineeringDigits::Significant(2), "1.1"),
+            (0.015, EngineeringDigits::Significant(2), "15m"),
+            (2675.0, EngineeringDigits::Significant(2), "2.7k"),
+            (0.002675, EngineeringDigits::Significant(2), "2.7m"),
+            (12.5, EngineeringDigits::Significant(2), "13"),
+            (0.125, EngineeringDigits::Significant(2), "1.3E+02m"),
+            (99.95, EngineeringDigits::Significant(2), "100"),
+            (999.95, EngineeringDigits::Significant(2), "1.0E+03"),
+            (2.675, EngineeringDigits::Significant(3), "2.67"),
+            (8.45, EngineeringDigits::Significant(3), "8.45"),
+            (0.95, EngineeringDigits::Significant(3), "950m"),
+            (1.005, EngineeringDigits::Significant(3), "1.00"),
+            (1.45, EngineeringDigits::Significant(3), "1.45"),
+            (0.995, EngineeringDigits::Significant(3), "995m"),
+            (1.15, EngineeringDigits::Significant(3), "1.15"),
+            (0.015, EngineeringDigits::Significant(3), "15.0m"),
+            (2675.0, EngineeringDigits::Significant(3), "2.67k"),
+            (0.002675, EngineeringDigits::Significant(3), "2.67m"),
+            (12.5, EngineeringDigits::Significant(3), "12.5"),
+            (0.125, EngineeringDigits::Significant(3), "125m"),
+            (99.95, EngineeringDigits::Significant(3), "100.0"),
+            (999.95, EngineeringDigits::Significant(3), "1000"),
+        ];
+        let mut bad = Vec::new();
+        for (v, digits, want) in cases {
+            let got = format_engineering(v, digits);
+            if got != want {
+                bad.push(format!("{v} {digits:?}: got {got}, Origin {want}"));
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} differ:
+{}",
+            bad.len(),
+            bad.join(
+                "
+"
+            )
+        );
+    }
+
+    #[test]
+    fn rounding_as_origin_2016_displays_near_ties() {
+        // Measured 2026-12-08 (re-workspace/scratch/sig-round): Significant Digits and Scientific round the value at 17
+        // significant digits; Set Decimal Places rounds its shortest decimal; ties go up.
+        let sig = [
+            (0.995, 2, "1.00"),
+            (0.95, 1, "0.9"),
+            (1.45, 2, "1.5"),
+            (8.45, 2, "8.4"),
+            (2.675, 3, "2.67"),
+            (0.4445, 3, "0.445"),
+            (0.9995, 3, "1.000"),
+            (0.85, 1, "0.8"),
+            (0.015, 1, "0.01"),
+            (1.15, 2, "1.1"),
+            (0.0615, 2, "0.061"),
+            (0.125, 2, "0.13"),
+            (2.5e-7, 1, "2E-07"),
+            (6.75, 2, "6.8"),
+        ];
+        for (v, n, want) in sig {
+            assert_eq!(format_significant(v, n), want, "{v} with {n} significant digits");
+        }
+        let sci = [(2.675, 2, "2.67E+00"), (1.005, 2, "1.00E+00"), (0.995, 1, "1.0E+00"), (1.45, 1, "1.5E+00")];
+        for (v, d, want) in sci {
+            assert_eq!(format_scientific(v, d), want, "{v} with {d} decimals");
+        }
+        let dec = [
+            (0.995, 2, "1.00"),
+            (1.45, 1, "1.5"),
+            (2.675, 2, "2.68"),
+            (0.125, 2, "0.13"),
+            (8.45, 1, "8.5"),
+            (1.005, 2, "1.01"),
+            (0.95, 1, "1.0"),
+            (0.015, 2, "0.02"),
+            (1.15, 1, "1.2"),
+            (2.6749999999999994, 2, "2.67"),
+            (0.12499999999999999, 2, "0.12"),
+            (-2.675, 2, "-2.68"),
+            (-0.001, 2, "-0.00"),
+            (1234.5, 0, "1235"),
+        ];
+        for (v, d, want) in dec {
+            assert_eq!(NumberFormat::Decimal(d).format(v), want, "{v} with {d} decimals");
+        }
+        assert_eq!(NumberFormat::DecimalGrouped(2).format(1234.565), "1,234.57");
+    }
 
     #[test]
     fn huge_values_in_a_date_format_show_as_plain_numbers() {

@@ -896,3 +896,26 @@ three-colour import, two-colour retry and unchanged 64-colour capacity result.
 No new native colour-workflow measurement is claimed. These are scoped checks;
 fresh full-workspace/doc tests and local-main integration remain pending. Later
 Properties-HSL and palette-export pins are outside this fixed batch.
+
+
+## Bounded legend metadata patterns (codex:gmail, 2026-12-09)
+
+Authored legends and free-label plot references combine supported column fields
+and named user rows with literal text, using the existing title-pattern grammar.
+Plain plot-name substitutions balance the same compounds. Validation rejects an
+unsupported whole compound before any lookup or nested reference/keyword expansion;
+inserted metadata is never rescanned. Existing samples, source numbering, page
+translation modes, scalar options and title semantics remain unchanged (graphing7.4).
+This uses documented syntax with explicit bounded Sheaf policies; no new native
+Origin 2016 measurement is claimed.
+
+The unchanged production baseline fails the combined caption (`###)`) while the
+scalar control passes. Formatting, strict Plot all-target Clippy, all 933 Plot
+library tests (ten new cases), inventory and whitespace checks pass. Public
+PNG/SVG exports were inspected with both complete bold captions and red/blue
+samples/traces; only the standalone fixture uses an inside-frame legend position
+after preserving the first clipped default-position image. All 1,336 crate source
+hashes match the frozen manifest. Independent guards preserve the scalar decoder,
+title lexer/reference parser, translation modes and sample controls; Core/App and
+all other crates are unchanged. Full workspace/doc tests and local-main merge
+remain pending; this new branch is separate from frozen formatting offer95f860c9.

@@ -6,7 +6,7 @@ row heights are implemented. The category defaults include Standard, Data,
 Column Labels, individual label rows and both headings; the follow-ups below
 record their measured scope and implementation policies.
 
-Remaining work includes named colour lists/project palettes, HSL/eyedropper,
+Remaining work includes named colour lists/project palettes, HSL in other choosers/eyedropper,
 further dialog and native precedence/sort/storage measurements, and vertical
 alignment until a supported worksheet route is established. Rich Text and Float
 are implemented separately under [T208](T208-cell-rich-text.md) and
@@ -14,7 +14,23 @@ are implemented separately under [T208](T208-cell-rich-text.md) and
 under B5. Empty-label printing retains T27's documented extent policy.
 See [GUI 3](../spec/gui-look.md) and [workbook model 13b](../spec/workbook-model.md).
 Older validation counts and then-open items below describe their dated slices;
-this status audit adds no runtime changes or new native measurements.
+the earlier status audit added no runtime changes or new native measurements.
+
+## Worksheet Custom HSL input (2026-12-08)
+
+The worksheet Font Color and Fill Color Custom... dialogs add Hue, Saturation and
+Luminance alongside RGB. The existing captured range, history, validation, cancellation,
+saved wells and RGB project storage are reused; other choosers are unchanged. Three
+archived Origin 2016 control tuples support the inferred byte-scale display convention.
+GUI 3 distinguishes that evidence from explicit Sheaf input bounds/rounding/gray-hue
+policies and the still-unmeasured Native HSL edits and boundaries. The exact RGB seed
+survives opening/accepting without an HSL edit, avoiding quantization-only history.
+Formatting, strict App all-target Clippy, all 26 related worksheet-colour tests
+(including six new UI and three conversion/reference tests), inventory 52 and
+whitespace checks pass. The original missing-Hue baseline fails on the unchanged
+chooser; the RGB no-op control passes. An initial exact-roundtrip colour was
+replaced with an independently verified lossy fixture before the passing suite.
+Full-workspace/local-main integration remains pending.
 
 **Initial implementation history:** steps 1, 2 and 4 done 2026-11-15 (`cell-format`). Step 3 first toolbar slice adds selected cells/rows/columns/label targets to T58's shared dispatch: installed font, size, Bold/Italic, basic text colours, mixed-state summaries, stale-request protection and one-step Undo. Grid point sizes and derived row geometry are corrected, including print/image geometry. Basic Origin 2016 toolbar/font/row-growth measurements are in GUI 3; `codex/t59-format-toolbar` passes fmt, strict workspace/all-target Clippy, all 3,934 workspace tests (8 ignored), 17 toolbar regressions and the inventory check; the desktop rendering was inspected. Merged to main with the T74/Line Series integration; remaining work is listed below. Slice 2 (`codex/t59-worksheet-controls`) adds worksheet Underline, basic fill/None and contextual Ctrl+B/I/U after Origin measurements; fmt, strict workspace/all-target Clippy, all 3,971 workspace tests (8 ignored), 26 related toolbar regressions, the inventory check and an inspected isolated desktop capture pass. Slice 3 (`codex/t59-worksheet-dialog`; fmt, strict workspace/all-target Clippy, 4,051 workspace tests with 8 ignored, all 40 related UI regressions, the 338-item inventory and inspected desktop pass) measures the separate Worksheet Properties/category defaults and enables the measured Set Data Style > More... path to the existing Format Cells dialog. The fictitious Default placeholder is removed; Rich Text/Wrap Text/Float remain disabled under B5. Slice 4 (`codex/t59-custom-colors`) adds worksheet-only Custom... text/fill RGB choices after native chooser measurements (GUI 3), with explicit OK/Cancel, stale request and effective no-op guards, compact data/label targets and existing project/companion persistence. Fmt, strict workspace/all-target Clippy, all 4,146 workspace tests (8 ignored), all 47 related UI regressions, the 330-item inventory, eight Python tooling tests, unchanged source/goldens and inspected compact desktop choosers pass. Slice 5 (`codex/t59-classic-colors`) adds the other 16 native Classic presets for worksheet text/fill in a compact submenu, completing all 24 RGB choices (both native palettes measured; GUI 3). Five UI regressions cover every RGB pair, Undo/no-ops, menu closure, stale requests, compact columns/labels, persistence and graph/RGB compatibility. Fmt, strict workspace/all-target Clippy, all 4,157 workspace tests (8 ignored), all 52 related UI regressions, inventory 327, eight Python tooling tests, unchanged source/goldens and inspected desktop submenus pass on the combined T97 tree. Remaining: bulk/Standard/header font defaults, category colors/text controls, vertical alignment, persistent/sticky row heights, named colour lists/project palettes and remaining dialog/precedence measurements. Printing still omits empty label rows, including styled ones, under its existing T27 extent policy.
 Excel export slice (`codex/t59-xlsx-formats`) combines existing resolved worksheet fonts,
@@ -234,6 +250,16 @@ heights, Undo/Redo, complete worksheet saves and reopening, compact whole-column
 state, row insertion/deletion, print and selected-image geometry, explicit-size
 precedence and the bare OPJ loss warning.
 
+Conditional fill priority audit (2026-12-07; scoped checks passed 2026-12-08). The current OriginLab
+manual explicitly places matched conditional fill above manual toolbar fill (GUI 3 and workbook
+model 13b). The existing resolver follows this order. A Core integration regression covers both
+application orders, match changes and rule removal restoring the saved manual fill, unaffected
+cells and unchanged saved ranges. No format model, evaluator or output behavior changes.
+Native2016 precedence and text-colour priority remain unmeasured; this closes only the documented
+fill-priority gap. Formatting, strict Core all-target Clippy, all 27 cell-format tests,
+the inventory check and whitespace checks pass. Full workspace validation and local main
+integration remain pending.
+
 **Size:** L. **Branch:** `cell-format` (model/dialog), `codex/t59-format-toolbar` (toolbar/font geometry), `codex/t59-worksheet-controls` (underline/fill/keys), `codex/t59-worksheet-dialog` (dialog measurements/More entry), `codex/t59-custom-colors` (one-off RGB chooser), `codex/t59-classic-colors` (24 Classic worksheet presets), `codex/t59-xlsx-formats` (Excel cell styles). **Priority:** P0, wave 1.
 **Spec:** [workbook model](../spec/workbook-model.md), new Cell formats section;
 [GUI](../spec/gui-look.md) 3. **Inventory:** the worksheet-wide `T59` menu location now opens the bounded Data-font dialog; the three unsupported text-control choices are B5.
@@ -312,6 +338,24 @@ Task-workflow checks pass. Conditional and manual formats interact as documented
 Do not add merged cells, borders or rich text inside a cell here. Do not alter numeric display
 formats, allocate per-cell styles for a whole column, or allocate while drawing every cell.
 
+## Worksheet HTML colour entry (2026-12-08)
+
+The worksheet toolbar's Font Color/Fill Color > Custom... chooser accepts opaque HTML RGB hex
+input alongside its existing decimal channels. This follows the current Origin custom-colour
+documentation, with no new Native2016 measurement. GUI3 records the six-digit syntax, synchronization
+and validation policies. The private chooser draft feeds preview, Add to Custom and OK/Enter;
+invalid input cannot commit a previous valid colour, and a saved well can recover the draft.
+Cancel, effective no-ops, captured-target guards and complete project Undo/Redo retain their
+existing behavior. The stored colour model and graph/Format Cells pickers are unchanged.
+
+Three new UI regressions cover both properties, complete Undo/Redo, cancellation, invalid input,
+RGB/HTML synchronization, equivalent spellings and preference-only saved wells. The first failed
+at the missing HTML field before implementation. Formatting, strict App/all-target Clippy,
+all 15 chooser/saved-well UI tests, the greyed inventory and diff checks pass. The input helper now
+explicitly clears selected text when testing an empty field. Full workspace validation and
+local-main integration remain pending.
+HSL, eyedropper, named lists and the earlier measurement leftovers remain open.
+
 ## Manual colours during ascending sorts (2026-12-08)
 
 Origin 2016 now supplies bounded native evidence for part of the earlier sort gap
@@ -375,3 +419,66 @@ the accepted T220 scoped pin (fmt, strict Core/App all-target Clippy, 1,174 Core
 test); this documentation slice's fmt/inventory/whitespace/history checks pass.
 Earlier dated histories are preserved; this slice does not change Custom HSL controls. Masked rows, other style properties,
 conditional precedence and native storage remain open; these controls do not infer a tie algorithm.
+
+## RGB/HTML/HSL integration (codex:gmail, 2026-12-08)
+
+The accepted HSL-JG1 e03db4f5 worksheet changes coexist with the previously accepted
+HTML chooser. The active RGB, HTML or HSL form supplies Preview, Add, OK and Enter;
+invalid input cannot reuse an older valid colour. Valid edits in another form and
+saved wells recover the draft. An unedited rounded HSL display preserves exact RGB
+and HTML colours, including the lossy 32/128/224 reference. Existing captured-target,
+revision/generation, cancellation, history and persistence paths remain unchanged.
+
+Formatting, strict App all-target Clippy, all 32 selected worksheet colour/UI/math
+tests, inventory and whitespace checks pass on the frozen reconciled App sources.
+Three additional UI cases exercise HTML seed/no-op preservation, invalid-form recovery
+in both directions, Enter from HTML and exact RGB recovery after an invalid HTML edit.
+The accepted HSL conversion helper is unchanged from e03db4f5 and the HTML parser
+from fa7ab6b2 (matching Git blobs, with Windows checkout line endings). Core/Plot are unchanged from the separately checked combined 88b37be1
+checkpoint (1,182 Core tests and 923 Plot library tests). These are scoped receipts;
+full-workspace/local-main integration remains pending. Existing native evidence and
+the distinction between observed controls and Sheaf input policies are retained.
+
+## Format Cells numeric RGB/HSL drafts (2026-12-08)
+
+Text and fill controls add a separate RGB / HSL... numeric chooser using the checked
+shared conversion. The last edited numeric group controls validity; displaying HSL
+preserves exact RGB and numeric edits retain the existing opacity. Use/Enter chooses
+only the local optional colour, and the outer Apply/OK retains the captured range,
+changed-property masks and history. Both Cancel boundaries, None, Clear Formats,
+existing RGBA swatches and saved wells keep their paths. Add from the numeric draft
+stores only a valid opaque preference without choosing it or formatting the sheet.
+Two private draft slots live only within their Format Cells window.
+
+The shared optional-colour widget, Worksheet Properties, worksheet toolbar chooser,
+parent edit/apply/clear engine, pool, model, renderer and IO remain unchanged. GUI3
+records these bounded Sheaf UI policies and refers to graphing7.4 for the shared
+math and archived display evidence. No new native HSL mutation, input-bound or
+Format Cells picker geometry measurement is claimed.
+
+The baseline has one expected missing numeric-entry failure and one passing existing
+None/opacity/history control. Six UI cases cover both draft boundaries, invalid active
+groups and Enter, exact RGB/opacity, captured-cell scope/history, compact columns and
+independent labels, preferences, save/reopen and rendered output. Formatting, strict
+App/all-target Clippy, all 20 related Format Cells tests, the 52-location inventory
+and diff checks pass. The actual UI-produced worksheet was saved and reopened in
+both project formats and exported to PNG/SVG; the PNG was inspected. Rendering
+preserves the project, and one Undo restores both the whole project and exact
+worksheet PNG bytes. Shared optional-colour, parent engine, Properties, RGBA and
+math/source hashes are checked and frozen. Full workspace verification and
+local-main integration remain pending; no full-suite or native mutation is claimed.
+
+## Combined Format Cells/import compatibility (codex:gmail, 2026-12-09)
+
+The exact 5264181e numeric chooser is integrated with the existing RGB/HTML/HSL
+worksheet chooser and the fc80e114 shared-well import child on source 4f54ad95.
+All 63 selected Format Cells/custom-colour/palette tests, formatting, strict
+App all-target Clippy, inventory, whitespace and source-hash checks pass. The
+shared optional-colour widget, Properties, parent edit/apply/clear/history,
+None/RGBA controls, other pickers and math remain unchanged. The accepted six UI
+cases exercise captured-cell scope, compact columns, independent labels, exact
+RGB/source opacity, both draft boundaries, invalid input, preferences and saves.
+The fresh worksheet PNG was inspected: only the captured cell receives green
+text and gray fill. Its SVG/source/artifact hashes and both format reopens pass;
+Undo restores the project and original worksheet-image bytes. These are scoped
+receipts, not a full-workspace/local-main result or a new native HSL measurement.

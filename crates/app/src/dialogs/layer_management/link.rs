@@ -72,7 +72,7 @@ impl LayerManagementDialog {
 }
 
 fn supports_formula(layer: &Layer, x: bool) -> bool {
-    layer.coords.ternary().is_none() && (!x || layer.coords.polar().is_none())
+    layer.zoom.is_none() && layer.coords.ternary().is_none() && (!x || layer.coords.polar().is_none())
 }
 
 /// Resolve the proposed graph, since changing Straight to Custom can change automatic parent limits.
@@ -96,12 +96,15 @@ fn validate_formulas(project: &Project, candidate: &Graph, selection: &[usize]) 
         for (axis, value, scale, x) in
             [("X", &link.x, child.x_axis.scale, true), ("Y", &link.y, child.y_axis.scale, false)]
         {
+            if !matches!(value, ScaleLink::Custom { .. }) {
+                continue;
+            }
+            if !supports_formula(child, x) || !supports_formula(parent, x) {
+                return Err(format!("Layer {}: {axis} limits are controlled by coordinates or a zoom region.", i + 1));
+            }
             let resolved = if x { &geometry[i].x } else { &geometry[i].y };
-            if matches!(value, ScaleLink::Custom { .. })
-                && (!supports_formula(child, x)
-                    || !supports_formula(parent, x)
-                    || value.formula_limits(limits.x.endpoints(), limits.y.endpoints(), scale).is_none()
-                    || (scale == ScaleKind::CustomFormula && resolved.formula.is_none()))
+            if value.formula_limits(limits.x.endpoints(), limits.y.endpoints(), scale).is_none()
+                || (scale == ScaleKind::CustomFormula && resolved.formula.is_none())
             {
                 return Err(format!(
                     "Layer {}: enter {axis} formulas that give two different finite limits on the {axis} scale.",
@@ -129,7 +132,9 @@ fn scale_combo(ui: &mut egui::Ui, axis: &str, value: &mut ScaleLink, linked: boo
                 let custom = matches!(value, ScaleLink::Custom { .. });
                 if ui
                     .add_enabled(can_formula, egui::Button::selectable(custom, "Custom Formula"))
-                    .on_disabled_hover_text("This axis has fixed coordinate limits.")
+                    .on_disabled_hover_text(
+                        "Custom formulas are unavailable for fixed coordinate axes and zoom detail layers.",
+                    )
                     .clicked()
                     && !custom
                 {

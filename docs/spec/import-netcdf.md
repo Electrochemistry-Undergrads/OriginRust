@@ -3,7 +3,7 @@
 T649. Origin 2016 has a NetCDF filter (`Filters/NetCDF.oif`, X-Function `ImpNetCDF`, `*.nc`). Sheaf reads classic
 NetCDF files (CDF-1, the 64-bit-offset CDF-2 and the 64-bit-data CDF-5), recognised by their `CDF` header (any
 extension), through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.nc` among the data
-files, drag and drop; `sheaf_io::netcdf`). A NetCDF-4 file (HDF5 inside) named `.nc` is refused with that reason. The
+files, drag and drop; `sheaf_io::netcdf`). A NetCDF-4 file (HDF5 inside) named `.nc` is read as section 4 says. The
 reading follows the public classic format; the workbook is the one Origin 2016 gave nine hand-made files (2026-12-04,
 written with scipy's `netcdf_file`, read in hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`,
 `impNetCDF fname:=...`).
@@ -39,11 +39,29 @@ The import's header facts are the global attributes and the variables not import
 
 - Variables of no or several dimensions (Origin's default import leaves them out too; a matrix of a 2-D variable
   would be Sheaf's own).
-- NetCDF-4 / HDF5 files.
+- NetCDF-4: variables in groups, attributes in dense storage, user-defined types.
 - Origin's import options (choosing variables, partial import).
+
+## 4. NetCDF-4 files (T666)
+
+A NetCDF-4 file is HDF5 (read by `sheaf_io::hdf5::format`, T665). Its root group's datasets, in link creation order
+(the definition order), are the variables. A dimension is a dataset marked `CLASS = "DIMENSION_SCALE"` with its id in
+`_Netcdf4Dimid`; a dimension without a variable of its name has a `NAME` starting "This is a netCDF dimension but not a
+netCDF variable" and is not a variable. A variable names its dimensions in `DIMENSION_LIST` (references to the dimension
+scales, in the global heap); a coordinate variable is its own dimension scale. Links held densely (a fractal heap with a
+version 2 B-tree name index, as the library stores more than 8 links) are read.
+
+The workbook is the classic one of section 2 (Origin reads both kinds through the same netCDF library): the
+one-dimensional variables grouped by dimension, the last-defined first, in definition order within one; coordinate
+variables X; long name, `units` (or `None`), `long_name` as comment, `_FillValue` empty; the sheet named after the last
+variable; the global attributes (those not starting with `_`) as header facts. Not measured in Origin (a hung Origin
+blocked probes on 2026-12-08). Variables in groups are not imported (a warning names the groups).
 
 ## Tests
 
 - `crates/io/src/netcdf.rs`: a coordinate and a data variable, records with dimensions, text and a skipped 3-D
   variable, unsigned bytes and fill values, the 64-bit forms with definition order, refused files.
 - `crates/cli/tests/import_netcdf.rs`: `sheaf import` of a two-variable file.
+- `crates/io/src/netcdf4/tests.rs`: NetCDF-4 files with compact creation-ordered links and with dense links in a
+  fractal heap (coordinate, a dimension without a variable, fill values, units and long names), groups and 2-D
+  variables left out, a broken file.

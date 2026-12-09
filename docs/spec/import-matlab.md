@@ -1,0 +1,57 @@
+# Importing MATLAB MAT-files
+
+T653. Origin 2016 has a Matlab filter (`Filters/Matlab.oif`, X-Function `ImpMatlab`, `*.mat`). Sheaf reads level 5
+MAT-files (MATLAB 5 to 7.x, plain or compressed) through the ordinary import (`sheaf import FILE`, File > Import,
+whose chooser lists `.mat` among the data files, drag and drop; `sheaf_io::matlab`), tried on `.mat` files and on
+any file with the level 5 header. The reading follows MathWorks' public MAT-file format; the workbook is the one
+Origin 2016 gave files written by scipy's `savemat` (2026-12-04, hidden Origin through
+`tools/origin-ref/run-labtalk-lines.ps1`, `impMatlab fname:=...`).
+
+## 1. File
+
+A 128-byte header: text starting `MATLAB` (116 bytes), a subsystem offset (8), version 0x0100 and `IM`
+(little-endian) or `MI` (big-endian). Then data elements: a tag of type and byte count (or a small element of up to 4
+bytes packed into the tag's upper half) and the data, padded to 8 bytes. A `miCOMPRESSED` (15) element is a zlib
+stream holding one element; a `miMATRIX` (14) element holds the array flags (class in the low byte, 0x800 complex,
+0x200 logical), the dimensions, the name and the real part, then the imaginary part when complex, column by column.
+Numeric classes: double, single, int8 to uint64; char arrays hold UTF-8 or 16-bit codes.
+
+## 2. Workbook
+
+| | Origin 2016 (measured) | Sheaf |
+|---|---|---|
+| Book | a new book with the default name and no long name | the same |
+| Sheet | one, named Sheet1 | the same |
+| Variables | in file order; each matrix column a worksheet column named `<variable> <j>` (t 1 x 3 gave t 1, t 2, t 3 of one row; y 3 x 1 gave y 1 of three rows) | the same |
+| Scalars | one column (s 1) | the same |
+| Character arrays | the character codes ('abc' gave 97, 98, 99 in name 1..3) | the same |
+| Complex | the real part (1+2i, 3-1i gave 1, 3) | the same |
+| Integers | as numbers (int16, uint8) | the same |
+| Designation | the first column of the sheet X, the others Y | the same |
+| Compressed elements | read (b.mat was compressed) | the same |
+
+The import's header facts are the header text and the variables read.
+
+## 3. Not done
+
+- Cell arrays, structures, objects, sparse arrays and arrays of more than two dimensions (left out with a warning;
+  not measured in Origin).
+- Level 4 files (refused with that reason).
+- MATLAB 7.3: sparse, complex (compound), cell and structure arrays (left out with a warning).
+- Origin's import options.
+
+## 4. MATLAB 7.3 files (T667)
+
+A MATLAB 7.3 file keeps the 128-byte text header (`MATLAB 7.3 MAT-file ...`) in a 512-byte user block before HDF5,
+read by `sheaf_io::hdf5::format` (T665). Each dataset of the root group is a variable whose `MATLAB_class` attribute
+names its class; numeric classes, `logical` and `char` (UTF-16 codes) are read and laid out as section 2, in name order
+(the order HDF5 keeps them). MATLAB stores an r x c array column by column as an HDF5 dataset of dimensions [c, r], so
+column j is the j-th run of r values. Arrays marked `MATLAB_empty`, the `#refs#` group and arrays of more than two
+dimensions are left out. Not measured in Origin (Origin 2016's Matlab filter predates 7.3; a hung Origin also blocked
+probes on 2026-12-08).
+
+## Tests
+
+- `crates/io/src/matlab.rs`: a row and a column as Origin laid them out, compressed integers, scalars, text and
+  complex, big-endian with small elements, variables left out, refused files.
+- `crates/cli/tests/import_matlab.rs`: `sheaf import` of a 2 x 2 matrix.

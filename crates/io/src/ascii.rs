@@ -777,9 +777,36 @@ pub(crate) struct Analysis {
     ns: NumStyle,
 }
 
+/// Consecutive lines with one structure that make Origin adopt it (its `MinTestLns`, 4).
+const MIN_TEST_LINES: usize = 4;
+
+/// True when the sample ends in at least [`MIN_TEST_LINES`] lines that `cand` splits into the same number of
+/// fields (more than one), none of them two numbers apart by blanks (`1,5 2,5` is decimal commas between blanks,
+/// not three comma fields).
+fn ends_in_run(sample: &[&str], cand: &Delimiter) -> bool {
+    let counts: Vec<usize> = sample.iter().map(|l| split_fields(l, cand).len()).collect();
+    let Some(&last) = counts.last() else { return false };
+    let run = counts.iter().rev().take_while(|&&n| n == last).count();
+    let two_numbers = |f: &str| {
+        let parts: Vec<&str> = f.split_whitespace().collect();
+        parts.len() > 1 && parts.iter().all(|t| t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+')))
+    };
+    last > 1
+        && run >= MIN_TEST_LINES
+        && sample[sample.len() - run..].iter().all(|l| !split_fields(l, cand).iter().any(|f| two_numbers(f)))
+}
+
 fn auto_delimiter(lines: &[&str], skip_comma: bool) -> Delimiter {
     let sample: Vec<&str> =
         lines.iter().copied().filter(|l| !l.trim().is_empty()).take(DELIMITER_SAMPLE_LINES).collect();
+    // A tab, comma or semicolon that splits the last lines (the data) the same way wins over blanks, which header
+    // lines of words also split (T681, measured in Origin 2016: `Header text` above tab-separated `x y` and data,
+    // and `File: run1` above comma-separated `0.1, 1e-6` rows, keep the tab and the comma).
+    for cand in [Delimiter::Tab, Delimiter::Comma, Delimiter::Semicolon] {
+        if !(skip_comma && cand == Delimiter::Comma) && ends_in_run(&sample, &cand) {
+            return cand;
+        }
+    }
     let mut best: Option<(usize, Delimiter)> = None;
     for cand in [Delimiter::Tab, Delimiter::Comma, Delimiter::Semicolon, Delimiter::Whitespace] {
         if skip_comma && cand == Delimiter::Comma {
@@ -800,8 +827,41 @@ fn auto_delimiter(lines: &[&str], skip_comma: bool) -> Delimiter {
     best.map_or(Delimiter::Tab, |(_, d)| d)
 }
 
-/// Index (into `rows`) of the first row of the data block.
+/// Index (into `rows`) of the first row of the data block: the block found by [`data_block_start`], moved up to the
+/// first row whose cells fit its columns (Origin 2016, T681: `1,2` above `a,b` and numbers is data from the first
+/// line; `A,B`, `1,2`, `units,u`, numbers start at `1,2` and keep `units,u` as a data row; a row with text in a number
+/// column, as `Date: 2020, 1, 1` above `x,y,z` and numbers, stays a header line).
 fn find_data_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize> {
+    let start = data_block_start(rows, ns)?;
+    let width = rows[start].1.len();
+    let block: Vec<&Vec<String>> = rows[start..].iter().take(50).map(|(_, f)| f).filter(|f| f.len() == width).collect();
+    // A column holds numbers when they outnumber its text cells in the block.
+    let numeric: Vec<bool> = (0..width)
+        .map(|j| {
+            let (mut num, mut text) = (0usize, 0usize);
+            for f in &block {
+                match classify(&f[j], ns) {
+                    Cell::Number | Cell::Date | Cell::Marker => num += 1,
+                    Cell::Text => text += 1,
+                    Cell::Empty => {}
+                }
+            }
+            num > text
+        })
+        .collect();
+    let fits = |f: &[String]| {
+        f.len() == width
+            && f.iter().zip(&numeric).any(|(v, n)| *n && matches!(classify(v, ns), Cell::Number | Cell::Date))
+            && f.iter().zip(&numeric).all(|(v, n)| match classify(v, ns) {
+                Cell::Number | Cell::Date | Cell::Marker | Cell::Empty => true,
+                Cell::Text => !n,
+            })
+    };
+    Some((0..start).find(|&i| fits(&rows[i].1)).unwrap_or(start))
+}
+
+/// Index (into `rows`) of the first row of the data block.
+fn data_block_start(rows: &[(usize, Vec<String>)], ns: NumStyle) -> Option<usize> {
     let run_ok = |i: usize, need: usize| {
         let n = rows[i].1.len();
         rows[i..i + need].iter().all(|(_, f)| f.len() == n && is_numeric_row(f, ns))
@@ -1949,12 +2009,81 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     }
 
     #[test]
+    fn headers_and_data_start_as_origin_2016_detects_them() {
+        // T681 (re-workspace/scratch/t681, each file through Origin 2016's impasc with the automatic settings):
+        // (file, rows, long names, first row).
+        let cases: [(&str, usize, [&str; 2], [&str; 2]); 7] = [
+            // A header line of words above tab-separated data keeps the tab.
+            ("Header text\nx\ty\n1\t2\n3\t4\n5\t6\n", 3, ["x", "y"], ["1", "2"]),
+            // Five two-word lines above tab-separated data likewise.
+            ("Run 1\nRun 2\nRun 3\nRun 4\nRun 5\nx\ty\n1\t2\n3\t4\n5\t6\n7\t8\n9\t10\n", 5, ["x", "y"], ["1", "2"]),
+            // Comma and blank between numbers: the comma (the name keeps Sheaf's name/unit split).
+            (
+                "File: run1\nPotential/V, Current/A\n\n0.1, 1e-6\n0.2, 2e-6\n0.3, 3e-6\n0.4, 4e-6\n0.5, 5e-6\n",
+                5,
+                ["Potential", "Current"],
+                ["0.1", "1E-6"],
+            ),
+            // A first line of numbers is data, and a text row below it stays a data row.
+            ("1,2\na,b\n3,4\n5,6\n7,8\n9,10\n11,12\n", 7, ["", ""], ["1", "2"]),
+            ("A,B\n1,2\nunits,u\n3,4\n5,6\n7,8\n9,10\n11,12\n", 7, ["A", "B"], ["1", "2"]),
+            ("x\ty\n1\t2\n3\t4\nnote\there\n5\t6\n7\t8\n9\t10\n11\t12\n", 7, ["x", "y"], ["1", "2"]),
+            // Text in a number column keeps a line in the header.
+            ("Name,A,B\nalpha,1,2\nbeta,3,4\ngamma,5,6\ndelta,7,8\n", 4, ["A", "B"], ["1", "2"]),
+        ];
+        for (text, rows, names, first) in cases {
+            let imp = parse(text);
+            let c = &imp.workbook.sheets[0].columns;
+            let (a, b) = if c.len() == 3 { (&c[1], &c[2]) } else { (&c[0], &c[1]) };
+            assert_eq!(a.len(), rows, "{text:?}");
+            assert_eq!([a.long_name.as_str(), b.long_name.as_str()], names, "{text:?}");
+            assert_eq!([a.cell_text(0), b.cell_text(0)], first, "{text:?}");
+        }
+        // A semicolon file whose names hold blanks keeps the semicolon (Origin 2016 read it as one column).
+        let imp = parse("First Name; Last Name\n1;2\n3;4\n5;6\n7;8\n");
+        assert_eq!(imp.workbook.sheets[0].columns.len(), 2);
+        // Decimal commas between blanks are not three comma fields.
+        assert_eq!(parse("x y\n1,5 2,5\n3,5 4,5\n5,5 6,5\n7,5 8,5\n").detected.delimiter, Delimiter::Whitespace);
+    }
+
+    #[test]
+    fn blank_lines_and_trailing_delimiters_keep_every_row() {
+        // Origin 2016 started the data after the last blank line and made a column of a trailing comma (T681, import-
+        // ascii 4.1); Sheaf keeps every row and drops the empty column.
+        let imp = parse(
+            "x,y
+1,2
+3,4
+
+
+5,6
+7,8
+9,10
+",
+        );
+        let c = &imp.workbook.sheets[0].columns;
+        assert_eq!((c[0].long_name.as_str(), c[0].len()), ("x", 5));
+        let imp = parse(
+            "x,y
+1,2,
+3,4,
+5,6,
+7,8,
+",
+        );
+        assert_eq!(imp.workbook.sheets[0].columns.len(), 2);
+    }
+
+    #[test]
     fn icp_oes_export_is_detected_without_any_option() {
+        // Origin 2016 (T681, the same file through impasc): one header line; the Wavelength row fits the columns
+        // (text, numbers) and starts the data, and the Units row stays a data row.
         let imp = parse(ICP_RUN);
         let sheet = &imp.workbook.sheets[0];
-        assert_eq!(imp.detected.header_lines, 3);
-        assert_eq!(sheet.columns[0].text().unwrap().len(), 4);
-        assert_eq!(sheet.columns[1].numeric().unwrap().len(), 4);
+        assert_eq!(imp.detected.header_lines, 1);
+        assert_eq!(sheet.columns[0].cell_text(0), "Wavelength (nm)");
+        assert_eq!(sheet.columns[0].len(), 6);
+        assert_eq!(sheet.columns[1].long_name, "Fe 238.204");
     }
 
     #[test]

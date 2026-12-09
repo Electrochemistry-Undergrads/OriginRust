@@ -1813,8 +1813,45 @@ struct SheetColumn {
 }
 
 /// The data one input column contributes to a tool run.
-/// The values of a signal for Convolution and Correlation: trailing missing values dropped, a
-/// missing value inside refused.
+/// How the missing values inside a signal are taken (trailing ones are always dropped: they are the padding of a
+/// shorter column).
+#[derive(Clone, Copy, PartialEq)]
+enum Missing {
+    /// Read as 0 (Origin 2016's `conv`, `deconv` and `hilbert`, T673, and `dwt` and `idwt`, T676; measured
+    /// 2026-12-08).
+    Zero,
+    /// Left out (Origin 2016's `corr1`, T673: 1, --, 3, --, 5 correlates as 1, 3, 5).
+    Skip,
+}
+
+/// The values of a signal with its missing values taken as `missing` says ([`signal_values`] refuses them).
+fn signal_values_with(v: &[f64], name: &str, missing: Missing) -> Result<Vec<f64>, AnalysisError> {
+    let end = v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
+    let v = &v[..end];
+    if v.iter().any(|x| x.is_infinite()) {
+        return Err(AnalysisError::BadOption(format!("column {name} has infinite values")));
+    }
+    let v: Vec<f64> = match missing {
+        Missing::Zero => v.iter().map(|x| if x.is_nan() { 0.0 } else { *x }).collect(),
+        Missing::Skip => v.iter().copied().filter(|x| !x.is_nan()).collect(),
+    };
+    if v.is_empty() {
+        return Err(AnalysisError::TooFewPoints(name.to_string()));
+    }
+    Ok(v)
+}
+
+/// `values` (one for each of the rows `kept`, in order) at those rows of `len` rows, the others missing.
+fn put_back(values: &[f64], kept: &[usize], len: usize) -> Vec<f64> {
+    let mut out = vec![f64::NAN; len];
+    for (&i, &v) in kept.iter().zip(values) {
+        out[i] = v;
+    }
+    out
+}
+
+/// The values of a signal for the other signal processing tools: trailing missing values dropped, a missing value
+/// inside refused (Sheaf's choice where Origin was not measured; Origin's FFT refuses them too, T673).
 fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
     let end = v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
     let v = &v[..end];
@@ -3425,12 +3462,17 @@ impl Project {
             Tool::Convolution(ConvolutionSpec { response: other, circular, normalize, interval: _ })
             | Tool::SignalCorrelation(SignalCorrelationSpec { other, circular, normalize, interval: _ }) => {
                 let conv = matches!(request.tool, Tool::Convolution(_));
+                // Origin 2016 (T673): conv reads a missing value as 0, corr1 leaves it out.
+                let missing = if conv { Missing::Zero } else { Missing::Skip };
                 let (_, _, ocol) = self.locate(*other).ok_or(AnalysisError::NoSuchColumn(*other))?;
                 let oshort = ocol.short_name.clone();
-                let ovalues =
-                    signal_values(ocol.numeric().ok_or_else(|| AnalysisError::NotNumeric(oshort.clone()))?, &oshort)?;
+                let ovalues = signal_values_with(
+                    ocol.numeric().ok_or_else(|| AnalysisError::NotNumeric(oshort.clone()))?,
+                    &oshort,
+                    missing,
+                )?;
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let y = signal_values_with(inp.ys(), &inp.short, missing)?;
                     let (x, v, x_name, what) = if conv {
                         let Tool::Convolution(spec) = &request.tool else { unreachable!() };
                         let step = match spec.interval {
@@ -3477,10 +3519,14 @@ impl Project {
             Tool::Deconvolution(spec) => {
                 let (_, _, rcol) = self.locate(spec.response).ok_or(AnalysisError::NoSuchColumn(spec.response))?;
                 let rshort = rcol.short_name.clone();
-                let response =
-                    signal_values(rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rshort.clone()))?, &rshort)?;
+                // Origin 2016 (T673): a missing value in the signal or response is 0.
+                let response = signal_values_with(
+                    rcol.numeric().ok_or_else(|| AnalysisError::NotNumeric(rshort.clone()))?,
+                    &rshort,
+                    Missing::Zero,
+                )?;
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
                     let step = match spec.interval {
                         Some(d) if d.is_finite() && d > 0.0 => d,
                         Some(d) => return Err(AnalysisError::BadOption(format!("{d} is not a usable interval"))),
@@ -3579,8 +3625,21 @@ impl Project {
             }
             Tool::FftFilter(spec) => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
-                    let dt = spec.interval.unwrap_or_else(|| auto_interval(inp.xs()));
+                    // Origin 2016 (T674): rows with a missing X or Y are left out, the others filtered (the interval
+                    // from their X values), and the left-out rows stay missing in the result.
+                    let (ys, xs) = (inp.ys(), inp.xs());
+                    let end = ys.iter().rposition(|v| !v.is_nan()).map_or(0, |i| i + 1);
+                    let kept: Vec<usize> =
+                        (0..end).filter(|&i| !ys[i].is_nan() && !xs.get(i).is_some_and(|x| x.is_nan())).collect();
+                    let y: Vec<f64> = kept.iter().map(|&i| ys[i]).collect();
+                    let x: Vec<f64> = kept.iter().filter_map(|&i| xs.get(i).copied()).collect();
+                    if y.is_empty() {
+                        return Err(AnalysisError::TooFewPoints(inp.short.clone()));
+                    }
+                    if y.iter().chain(&x).any(|v| v.is_infinite()) {
+                        return Err(AnalysisError::BadOption(format!("column {} has infinite values", inp.short)));
+                    }
+                    let dt = spec.interval.unwrap_or_else(|| auto_interval(&x));
                     if !(dt.is_finite() && dt > 0.0) {
                         return Err(AnalysisError::BadOption(format!("{dt} is not a usable interval")));
                     }
@@ -3597,7 +3656,7 @@ impl Project {
                         long_name: format!("{} FFT filtered", inp.name),
                         units: inp.units.clone(),
                         comments: format!("FFT {word} filter of {}{}", inp.short, inp.range_note()),
-                        data: inp.aligned(&calc::fft_filter(&y, dt, &spec.options)),
+                        data: inp.aligned(&put_back(&calc::fft_filter(&y, dt, &spec.options), &kept, end)),
                     });
                 }
             }
@@ -3679,12 +3738,18 @@ impl Project {
             }
             Tool::Decimate(spec) => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
-                    let x = &inp.xs()[..y.len()];
-                    if x.iter().step_by(spec.options.factor.max(1)).any(|v| !v.is_finite()) {
-                        return Err(AnalysisError::BadOption(format!("column {}: X has missing values", inp.short)));
+                    // Origin 2016 (T673): rows with a missing X or Y are left out and put back as missing rows.
+                    let ys = inp.ys();
+                    let end = ys.iter().rposition(|v| !v.is_nan()).map_or(0, |i| i + 1);
+                    let y = &ys[..end];
+                    let x = &inp.xs()[..end];
+                    if y.iter().chain(x).any(|v| v.is_infinite()) {
+                        return Err(AnalysisError::BadOption(format!("column {} has infinite values", inp.short)));
                     }
-                    let (dx, dy) = calc::decimate(x, &y, &spec.options)
+                    if y.iter().zip(x).all(|(a, b)| a.is_nan() || b.is_nan()) {
+                        return Err(AnalysisError::TooFewPoints(inp.short.clone()));
+                    }
+                    let (dx, dy) = calc::decimate_skipping_missing(x, y, &spec.options)
                         .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
                     let o = &spec.options;
                     let how = match o.filter {
@@ -3844,7 +3909,8 @@ impl Project {
             }
             Tool::Hilbert => {
                 for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
+                    // Origin 2016 (T673): a missing value is 0.
+                    let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
                     beside.push(NewColumn {
                         after: inp.id,
                         long_name: format!("Hilbert transform of {}", inp.name),
@@ -5536,15 +5602,58 @@ mod tests {
         // Lag 0: the dot product of 0..10 with 2.
         assert_eq!(rs.columns[1].numeric().unwrap()[10], 110.0);
         assert_eq!(r.message.split(':').next(), Some("Signal correlation"));
-        // A missing value inside a signal is refused.
-        let mut holes = vec![1.0; 5];
-        holes[2] = f64::NAN;
-        let gappy = p.add_column(book, 0, Designation::Y, ColumnData::numeric(holes)).unwrap();
-        let spec = SignalCorrelationSpec { other: gappy, circular: true, normalize: true, interval: 1.0 };
-        assert!(matches!(
-            p.analyze(&request(&[ramp], Tool::SignalCorrelation(spec))),
-            Err(AnalysisError::BadOption(_))
-        ));
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
+    fn missing_values_in_signals_are_taken_as_origin_2016_does() {
+        // T673 probe p3: A = 1, --, 3, --, 5 and B = 1, 0.5, 0.25. Convolution reads the gaps as 0, correlation
+        // leaves them out (1, 3, 5: lags -2 to 2).
+        let (mut p, book, _, _) = sample();
+        let n = f64::NAN;
+        let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, n, 3.0, n, 5.0])).unwrap();
+        let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 0.5, 0.25])).unwrap();
+        let run = |p: &mut Project, input: ColumnId, tool: Tool| {
+            let r = p.analyze(&request(&[input], tool)).unwrap();
+            let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+            (rs.columns[0].numeric().unwrap().to_vec(), rs.columns[1].numeric().unwrap().to_vec())
+        };
+        let conv = |response, circular| {
+            Tool::Convolution(ConvolutionSpec { response, circular, normalize: false, interval: Some(1.0) })
+        };
+        let corr = |other, circular| {
+            Tool::SignalCorrelation(SignalCorrelationSpec { other, circular, normalize: false, interval: 1.0 })
+        };
+        assert_eq!(run(&mut p, a, conv(b, false)).1, [1.0, 0.5, 3.25, 1.5, 5.75, 2.5, 1.25]);
+        assert_eq!(run(&mut p, a, conv(b, true)).1, [3.5, 1.75, 3.25, 1.5, 5.75]);
+        let (lags, v) = run(&mut p, a, corr(b, false));
+        assert_eq!((lags, v), (vec![-2.0, -1.0, 0.0, 1.0, 2.0], vec![0.25, 1.25, 3.75, 5.5, 5.0]));
+        assert_eq!(run(&mut p, a, corr(b, true)).1, [6.25, 5.75, 3.75]);
+        // A missing value in the response or second signal: C = 1, --, 0.25 with D = 1..5.
+        let d = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
+        let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, n, 0.25])).unwrap();
+        assert_eq!(run(&mut p, d, conv(c, false)).1, [1.0, 2.0, 3.25, 4.5, 5.75, 1.0, 1.25]);
+        assert_eq!(run(&mut p, d, corr(c, false)).1, [0.0, 0.0, 0.0, 0.25, 1.5, 2.75, 4.0, 5.25, 5.0]);
+        // Only missing values: nothing to work with.
+        let empty = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![n, n])).unwrap();
+        assert!(p.analyze(&request(&[d], corr(empty, false))).is_err());
+        // Hilbert and Deconvolution read a missing value as 0 (probe p4): the same result as with a 0 there.
+        let y = |v: f64| vec![3.0, 1.0, 4.0, 1.0, v, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, 8.0, 9.0, 7.0, 9.0, 3.0];
+        let gap = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y(n))).unwrap();
+        let zero = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y(0.0))).unwrap();
+        let hilbert = |p: &mut Project, c| {
+            let r = p.analyze(&request(&[c], Tool::Hilbert)).unwrap();
+            p.numeric(r.new_columns[0]).unwrap().to_vec()
+        };
+        let h = hilbert(&mut p, gap);
+        assert_eq!(h, hilbert(&mut p, zero));
+        assert!((h[0] - 2.2211747275232945).abs() < 1e-12 && (h[4] + 5.9875821397142364).abs() < 1e-12, "{h:?}");
+        let s = vec![1.0, 2.5, n, 6.0, 7.75, 5.5, 3.25, 1.25];
+        let sig = p.add_column(book, 0, Designation::Y, ColumnData::numeric(s)).unwrap();
+        let spec = DeconvolutionSpec { response: b, normalize: false, circular: false, interval: Some(1.0) };
+        let v = run(&mut p, sig, Tool::Deconvolution(spec)).1;
+        let want = [1.0024719992675561, 2.0004882961516146, -1.2508621478926967, 6.1253089999084436];
+        assert!(v.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12), "{v:?}");
     }
 
     #[test]
@@ -5648,20 +5757,95 @@ mod tests {
     }
 
     #[test]
-    fn decimation_refuses_a_missing_x_in_a_kept_row_only() {
+    fn decimation_leaves_out_a_missing_x_and_puts_it_back_as_origin_2016_does() {
         let mut p = Project::new();
         let book = p.add_workbook("gaps");
         let mut x: Vec<f64> = (0..40).map(f64::from).collect();
         x[4] = f64::NAN;
         p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
-        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0; 40])).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric((0..40).map(f64::from).collect())).unwrap();
         let run = |p: &mut Project, factor| {
             let options = DecimateOptions { factor, ..Default::default() };
-            p.analyze(&request(&[y], Tool::Decimate(DecimateSpec { options })))
+            let r = p.analyze(&request(&[y], Tool::Decimate(DecimateSpec { options }))).unwrap();
+            let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+            (rs.columns[0].numeric().unwrap().to_vec(), rs.columns[1].numeric().unwrap().to_vec())
         };
-        // Row 4 is kept by a factor of 2 but skipped by a factor of 3.
-        assert!(matches!(run(&mut p, 2), Err(AnalysisError::BadOption(_))));
-        assert!(run(&mut p, 3).is_ok());
+        // T673: row 5 (X missing) is left out of the 40, the 39 others decimated, and a missing row put back at
+        // index 4.
+        let (dx, dy) = run(&mut p, 2);
+        assert_eq!(dy.len(), 21);
+        assert_eq!((&dy[..4], &dx[..4]), (&[0.0, 2.0, 5.0, 7.0][..], &[0.0, 2.0, 5.0, 7.0][..]));
+        assert!(dx[4].is_nan() && dy[4].is_nan());
+        assert_eq!(dy[5], 9.0);
+        let (_, dy) = run(&mut p, 3);
+        assert_eq!(dy.len(), 14);
+        assert_eq!(&dy[..3], [0.0, 3.0, 7.0]);
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
+    fn an_fft_filter_leaves_out_rows_with_a_missing_value_as_origin_2016_does() {
+        // T674 probe p1: 32 points at X = 1..32, row 5 missing; low pass at 0.1. The 31 other rows are filtered with
+        // the interval 31 / 30 of their X values and row 5 stays missing; a missing X in row 5 gives the same.
+        let y = [
+            2.636, 5.092, 7.207, 8.86, 9.977, 10.546, 3.615, 3.286, 2.706, 2.047, 1.494, 1.216, 1.355, -4.995, -3.795,
+            -2.067, 0.109, 2.603, 5.251, 7.871, 3.285, 5.337, 6.913, 7.947, 8.436, 8.438, 8.061, 0.457, -0.198, -0.72,
+            -0.943, -0.732,
+        ];
+        let want = [
+            2.3592824281971034,
+            4.5030267740464494,
+            6.4208489209154447,
+            7.64035749585144,
+            f64::NAN,
+            7.8815716107797291,
+            7.117360835963721,
+            5.5592011545924853,
+            3.5778256620990985,
+            1.5883480354706492,
+            -0.061373486158273746,
+            -1.1647011527391817,
+            -1.6738731531449307,
+            -1.6639217628813294,
+            -1.2642825187931028,
+            -0.58932586202405679,
+            0.30343783081526532,
+            1.4121440957280795,
+            2.7499944684144393,
+            4.2861207481582184,
+            5.897412295673913,
+            7.3576242100747713,
+            8.3760048530782711,
+            8.6778877585227523,
+            8.1016122174359264,
+            6.6767419208053855,
+            4.65178219502045,
+            2.4548556896992428,
+            0.5930714747947502,
+            -0.48209076930193179,
+            -0.50284094984568817,
+            0.53389697875093545,
+        ];
+        for missing_x in [false, true] {
+            let mut p = Project::new();
+            let book = p.add_workbook("gaps");
+            let mut xs: Vec<f64> = (1..=32).map(f64::from).collect();
+            let mut ys = y.to_vec();
+            if missing_x {
+                xs[4] = f64::NAN;
+            } else {
+                ys[4] = f64::NAN;
+            }
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(xs)).unwrap();
+            let c = p.add_column(book, 0, Designation::Y, ColumnData::numeric(ys)).unwrap();
+            let options = FftFilterOptions { cutoff: Some(0.1), ..Default::default() };
+            let r = p.analyze(&request(&[c], Tool::FftFilter(FftFilterSpec { options, interval: None }))).unwrap();
+            let out = p.numeric(r.new_columns[0]).unwrap();
+            assert_eq!(out.len(), 32);
+            for (g, w) in out.iter().zip(want) {
+                assert!(if w.is_nan() { g.is_nan() } else { (g - w).abs() < 1e-9 }, "{out:?}");
+            }
+        }
     }
 
     #[test]

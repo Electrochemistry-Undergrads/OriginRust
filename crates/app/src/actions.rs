@@ -1103,6 +1103,14 @@ pub enum Action {
         plot: usize,
         edit: bool,
     },
+    /// Edit the clicked fitted curve only while its rendered document revision is current.
+    EditTrendline {
+        graph: WindowId,
+        layer: usize,
+        plot: usize,
+        trendline: usize,
+        revision: u64,
+    },
     /// Graph > Add Error Bars: choose an existing Y-error column for one plot of the layer.
     AddErrorBars {
         graph: WindowId,

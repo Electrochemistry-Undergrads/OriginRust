@@ -55,3 +55,16 @@ Fmt, strict Core/App all-target Clippy, all 1,178 Core tests (one existing skip)
 App cases, inventory and scope/history checks pass with source hashes fixed. The new UI case passes
 on its first run. Independent inspection of the fresh `.sheaf` ZIP confirms both raw matrix payloads
 contain only missing values (ten cells). The full workspace gate is pending; Native parity remains open.
+
+## Combined scoped integration (codex:gmail, 2026-12-08)
+
+The exact c0fea709 correction is present on combined source 316b07c7. Formatting,
+strict Core/App all-target Clippy, all 1,186 Core tests (one existing skip), all
+27 selected App editor/no-data cases, inventory and whitespace checks pass with
+all crate hashes frozen. The actual new UI case saves and reopens both formats,
+retains the finite source, dirty/path/undo state and source SVG, and duplicates
+an unsaved data-free project. Independent inspection of the fresh `.sheaf` and
+`.opj.sheaf` ZIP members confirms two correctly sized matrix sheets and ten NaN
+cells in each archive. The runtime remains identical to the accepted four-path
+pin; there is no IO/model change or new native parity claim. Full-workspace and
+local-main integration remain pending.

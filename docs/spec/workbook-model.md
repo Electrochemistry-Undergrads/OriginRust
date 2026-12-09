@@ -160,11 +160,21 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
     decimals and `E`, a sign and at least two exponent digits (`1.25E+02`, `5.0E-01`, `0E+00`,
     `1.0E+03` for 999 with 1); with Significant Digits= n it equals d = n - 1; with Default Decimal
     Digits up to 6 significant digits with trailing zeros dropped (`1E+02`, `1.2345E+04`, `3.14159E+00`).
-    Rounding is that of the exact binary value with ties away from zero: 125 with 2 digits is
-    `1.3E+02`, 12.5 is `13`, 1.5 with 1 is `2`, while 0.95 with 1 is `0.9` and 2.5E-7 `2E-07` (both stored
-    just below the tie). Sheaf's `NumberFormat::Significant` and `Scientific` copy this
-    (`format_significant`, `format_scientific`); not matched: 0.995, which Origin rounds up (`1.00` with
-    2 significant digits, `1.0E+00` in Scientific with 1 decimal) although it is stored below the tie.
+    Rounding (measured again on 2026-12-08 with 45 near-tie values, `re-workspace/scratch/sig-round`, local
+    only) is that of the C runtime: the value is first rounded to **17 significant digits**, then that decimal
+    is rounded with ties away from zero. So 125 with 2 digits is `1.3E+02`, 12.5 is `13`, 1.5 with 1 is `2`;
+    0.95 with 1 is `0.9`, 8.45 with 2 `8.4`, 2.675 with 3 `2.67` and 2.5E-7 `2E-07` (their 17-digit forms are
+    below the tie); but 0.995 with 2 is `1.00`, 1.45 with 2 `1.5` and 0.9995 with 3 `1.000` (0.99499999999999999556
+    is 0.99500000000000000 at 17 digits). Scientific with Set Decimal Places follows the same rule (2.675 with 2
+    decimals `2.67E+00`, 1.005 `1.00E+00`). **Set Decimal Places** on the plain display rounds differently: ties up
+    on the shortest decimal that gives the double back, so 2.675 with 2 decimals is `2.68`, 0.125 `0.13`, 1.005
+    `1.01`, 0.95 with 1 `1.0`, while 2.6749999999999994 is `2.67` and 0.12499999999999999 `0.12`. Sheaf's
+    `NumberFormat::Significant` and `Scientific` (`format_significant`, `format_scientific`) and `Decimal` /
+    `DecimalGrouped` (`fixed_shortest_half_up`) copy both rules. **Engineering** (measured 2026-12-08 with 42
+    cases) divides the value by the letter's power of ten and rounds that double the same two ways: Set Decimal
+    Places its shortest decimal (2675 with 2 decimals `2.68k`, 1.005 `1.01`, 0.95 `950.00m`), Significant Digits its
+    17-digit value (1.45 with 2 digits `1.5`, 0.995 `1.0E+03m`, but 2675 with 3 digits `2.67k` because 2675 / 1000 is
+    2.6749999999999998 at 17 digits, and 0.95 with 2 digits `9.5E+02m` from 949.99999999999989).
     Scientific with Default Decimal Digits is `NumberFormat::ScientificAuto` (T317), "Scientific (default digits)"
     in Column Properties.
   Sheaf: `NumberFormat::EngineeringSi(d)` (and the older `Engineering(d)`, which now means the same), `EngineeringSig(n)` and `EngineeringAuto`; the Display list of Sheaf's dialog folds Origin's two lists into one. The scaling power of ten is parsed from its decimal representation, rather than computed with `powi`, so a value such as `1e-24` normalizes to exactly `1` and keeps the requested significant digits (`1e-24` with one digit, `1.0e-24` with two).
@@ -585,6 +595,12 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 - **Overlap.** Later ranges win property by property. A transparent colour means "no fill" or
   "default text colour", an empty font name "default font", size 0 "default size" and alignment
   Auto "left for text, right for numbers"; each lets a later range undo an earlier one.
+- **Conditional fill.** Matched conditional fill takes priority over manual fill, as documented in
+  Origin's [Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
+  (checked 2026-12-07; GUI 3). Both application orders use the same existing resolver. Conditional
+  evaluation leaves the manual ranges intact, so losing the match or removing the rule reveals the
+  manual fill. Grid, print/image and Excel snapshots share this resolution. Text-colour priority and
+  Native2016 precedence remain unmeasured; no banded-row or rule-overlap parity is established here.
 - **Applying.** Appends a range, merging into the last one when it has the same target, or the
   same style on the same rows of other columns or on touching row spans of the same columns.
   Earlier ranges wholly inside the new one lose the properties it sets.
@@ -1449,6 +1465,22 @@ the existing worksheet print metrics. Visible area and the effect of Origin's
 Begin/End settings remain open.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
 
+### 13k.4 Sheets in Book and Overwrite Existing (T97, measured 2026-12-08, Origin 2016)
+
+Measured with `expWks` from LabTalk (`re-workspace/scratch/t97b`, local only) on a book with two sheets. Select
+Sheet(s) **Sheets in Book** (`export:=book`) writes every sheet of the book in order under the one File Name; a name
+that is already taken is handled by **Overwrite Existing**: Auto Rename (`overwrite:=rename`) appends the first free
+number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; with no name `.png`, `1.png`),
+Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
+default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
+
+Sheaf: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
+Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
+the chosen file). Every sheet, the first too, goes by the rule
+(`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
+Origin's; Export Area applies to Current Sheet only (Sheets in Book writes
+whole sheets). Sheets in Folder, Project and Specified are not offered.
+
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 
 File > Import > Re-Import Directly (Ctrl+4) and Re-Import... (workbook File menu; a graph's has none) are
@@ -1470,7 +1502,11 @@ use the reader defaults. Re-Import... starts its file picker at the recorded pat
 same settings to the chosen file. Origin documents reuse of saved options and an option-editing
 dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
 
-Both commands require an imported source. Re-Import... by changing options (T98, 2026-12-01, Origin's
+Both commands require an imported source: a book read from one data file by any importer (ASCII, CH
+Instruments, Excel, PDF tables and, since 2026-12-08, every other one: JCAMP-DX, WAV, SPC, NetCDF, EDF, ISF, Igor,
+MATLAB, SPE, mzXML, TDMS, OPUS, SPSS, FAMOS, KaleidaGraph, MDF, ABF, HEKA, HDF5, SigmaPlot, SAS, CDF, SIE, Prism,
+RPC III), read again by the automatic dispatch; a book taken from an Origin project (`.opj`, `.opju`) is not one
+file's data and has none. Re-Import... by changing options (T98, 2026-12-01, Origin's
 `dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
 (Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
 the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,

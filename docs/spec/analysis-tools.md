@@ -1100,7 +1100,16 @@ Observed (Origin, `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`;
 Sheaf: `sheaf_calc::convolve`, `correlate`; `Tool::Convolution(ConvolutionSpec)` and
 `Tool::SignalCorrelation(SignalCorrelationSpec)`. The results go to a new sheet `Convolution<n>`
 or `Correlation<n>` with an X (the input's X name and unit, or "Lag") and a Y column per input.
-Trailing missing values are dropped; a missing value inside a signal is refused. The windows list
+Trailing missing values are dropped (in Sheaf they are the padding of a shorter column). A missing value inside
+a signal or response (measured in Origin 2016 on 2026-12-08, T673, `re-workspace/scratch/t673` p2 and p3, cells set
+with `cell(r,c) = NANUM`): **Convolution reads it as 0** (1, --, 3, --, 5 with 1, 0.5, 0.25 gives 1, 0.5, 3.25,
+1.5, 5.75, 2.5, 1.25; the same for a missing first value or one in the response, and circular too), **Correlation
+leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; three circular values; also in the
+second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
+the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
+also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. IFFT
+and STFT refuse missing values, as Origin 2016's `ifft1` (a missing real or imaginary part; T674) and `stft` (T676,
+`re-workspace/scratch/t676`) give no result. The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
 Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
 [--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
@@ -1250,8 +1259,15 @@ fixture; earlier `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; 
   2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case. The
   oscillating kernel is not worked out, so Sheaf refuses FIR there (an error, no values) instead of
   returning the triangle; the dialog and command line show the same message.
-- Not measured: missing values inside the input (the probes could not make a blank cell through
-  LabTalk; Sheaf refuses them, as in section 13), and `plot`.
+- Missing values (T673, measured 2026-12-08, `re-workspace/scratch/t673` p2 and p3; `cell(r,c) = NANUM` makes
+  a missing cell, `col(B)[r] = NANUM` does not): a row whose X or Y is missing is left out, the other rows are
+  decimated and filtered as above, and a missing row is put back into the result at each left-out row's own
+  index, the rows after it moving down. 60 points with rows 5 and 9 missing, factor 2: 31 rows, rows 5 and 9 of
+  the result missing, the rest every 2nd of the 58 others (1, 21, 51, 71, --, 101, ...). An index past the end of
+  the result is reached with rows of 0: row 50 missing gives 30 values, 19 rows of 0 and a missing row 50. Sheaf
+  copies this (`decimate_skipping_missing`), except that a missing value in the last rows is taken as the padding
+  of a shorter column and dropped.
+- Not measured: `plot`.
 
 Sheaf: `sheaf_calc::decimate` (`DecimateOptions`, `DecimateFilter`, `DecimateError`),
 `Tool::Decimate(DecimateSpec)`. The result goes to a new sheet `Decimate<n>` with the kept X (the
@@ -1339,7 +1355,8 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 
 Sheaf: `sheaf_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
 per input (Amplitude in the input's unit, Phase in degrees). Trailing missing values are dropped, a
-missing value inside is refused. Command line: `sheaf analyze fft FILE --y B [--interval D]
+missing value inside is refused, as Origin 2016's `fft1` refuses it (no output; T673, 2026-12-08). Command line:
+`sheaf analyze fft FILE --y B [--interval D]
 [--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided] [--no-shift]
 [--no-unwrap] [--science] [--power msa|ssa|tisa]`. Not built: complex input, IFFT, 2D FFT, the
 graphs Origin makes with the result.
@@ -1401,6 +1418,11 @@ high pass, band pass and band block). Observed (`re-workspace/scratch/fftfilt/ff
   freq2, stop = three quarters; threshold = a tenth of the largest `|X|`, zero frequency included
   (designed spectra: largest 100 removed up to 9 and kept 10; largest 50 removed up to 4).
 
+- Missing values (T674, measured 2026-12-08, `re-workspace/scratch/t674` p1): a row whose X or Y is missing is
+  left out, the other rows are filtered with the interval of their own X values (32 points at X 1 to 32 with row 5
+  missing: 31 points, interval 31 / 30, the result the same as for the 31 rows alone), and the left-out row is
+  missing in the result, at its own row. Origin's X output is then evenly spaced from the first to the last X.
+
 Sheaf: `sheaf_calc::fft_filter`, `Tool::FftFilter(FftFilterSpec)`, a new column beside each input
 (or a new sheet or existing columns, the Output node). Command line: `sheaf analyze fft-filter FILE
 --y B [--type low-pass|high-pass|band-pass|band-block|threshold|parabolic] [--cutoff F] [--freq1 F
@@ -1434,8 +1456,14 @@ Origin's printed numbers):
   points. Cubic Spline with two points is the line, with three it is the natural spline. A
   non-integer `npts` (5.7) is cut to 5.
 - A constant-X (vertical) curve fails in Origin too (measured 2026-11-21, T326); Sheaf merges it to one
-  point and refuses it. Not measured: whether the tolerance compares with the previous point or the
-  first of a run; and an X range given with a row range.
+  point and refuses it.
+- The tolerance compares each point with the previous one, so a run can chain beyond it (measured 2026-12-08,
+  T675, `re-workspace/scratch/t675`: X 0, 5e-8, 1e-7, 1.5e-7 in a range of 9 merge to one point). The merged
+  point is not the mean of both: the equal coordinate is that of the run's middle row (row `(n - 1) / 2` of `n`,
+  rounded down) and the other the mean. X 0, 5e-8, 1e-7, 1.5e-7 with Y 0 to 3 give (5e-8, 1.5), the same run
+  reversed (1e-7, 1.5), X 2e-8, 8e-8, 0, 6e-8, 3e-8, 9e-8 give X 0, two points the first one's X; a run by Y the
+  middle row's Y and the mean X. With exactly equal values this is the mean, as before.
+- Not measured: an X range given with a row range.
 - Output (measured 2026-11-21, T326, `re-workspace/scratch/t326`): `InterpolatedX1` (X) and
   `InterpolatedY1` (Y, comment "Linear trace interp of B"; "Spline" and "B-Spline" for the other
   methods) at the end of the input sheet; each run goes on with 2, 3, ...
@@ -1841,10 +1869,20 @@ data` on Denoise and Smooth, `You must have numeric data to run this analysis` o
 The Decompose label reads `Wavelet Type && Order` (two ampersands, as in the file). The menu itself was not opened; the item order
 is the inventory's (greyed-items.md).
 
+### 19.7a Missing values (T676, measured 2026-12-08)
+
+With a cell set missing (`cell(r,c) = NANUM`; `re-workspace/scratch/t678` p1 and p2, 16 values, row 6 missing):
+Decompose (`dwt`) and Reconstruct (`idwt`, a missing approximation coefficient) read it as 0, the same result as with a
+0 there. Denoise (`wtdenoise`) and Smooth (`wtsmooth`) leave the row out, work on the 15 others (the same values as
+for those 15 rows alone) and keep the row missing in the X and Y of the result. Sheaf does the same (it refused
+missing values before); a missing detail coefficient in Reconstruct is read as 0 like the approximation one (not
+measured separately). Continuous Wavelet refuses them, as Origin 2016's `cwt` gives no result for a missing
+value in the signal or in the scales (`re-workspace/scratch/t679`).
+
 ### 19.8 Not measured
 
 The comment spelling for Haar in Decompose, what `Recalculate` does for these five, the preview pane's drawing, the Results Log
-lines, missing values in the input (a blank cell in Denoise: the call succeeded, the output was not read), the menu itself, the
+lines, the menu itself, the
 image plot and the coefficient matrix of `cwt` (no script route; the window's "Coefficient Matrix" check and the plot made after
 OK), the pseudo-frequency output, `mdwt`, `dwt2`, `idwt2`, missing values in the `cwt` signal, several signal columns in one `cwt` call, and the open
 coverage gaps of 19.4 (additional denoise lengths, wavelets, boundaries and depth limits) and additional Zero-padded Smooth

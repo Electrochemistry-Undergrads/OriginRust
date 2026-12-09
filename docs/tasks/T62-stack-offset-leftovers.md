@@ -1,6 +1,6 @@
 # T62: Remaining stack and offset commands
 
-**Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI checks; GUI and full-workspace integration remain pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
+**Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI/App checks; full-workspace integration remains pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
 
 **Initial status (historical):** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Sheaf's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.
 **Branch:** `stack-leftovers`. **Priority:** P0, wave 2.
@@ -37,12 +37,12 @@ The old maximum panel count remains available with a zero-gap fallback when fixe
 gaps would leave no room; this high-count extension is unmeasured. Separate-layer
 Grouped Histogram retains its shared-bin, linked-X layout through a separate helper.
 The three new baseline regressions fail on unchanged production; the grouped
-control passes. Formatting, inventory (52 locations), strict Core/Plot/CLI
-all-target Clippy, 20 focused Core tests, all 839 Plot library tests and nine CLI
-histogram/stack integration tests pass. Only the stacked-histogram SVG golden is
+control passes. Formatting, inventory (52 locations), strict Core/Plot/CLI/App
+all-target Clippy, 20 focused Core tests, all 839 Plot library tests, nine CLI
+histogram/stack integration tests and two App histogram/panel UI tests pass. Only the stacked-histogram SVG golden is
 updated; the other goldens stay unchanged. The existing GUI test's assertions
-follow the independent bottom-first panels; GUI validation and full-workspace/local-main
-integration are pending.
+follow the independent bottom-first panels; full-workspace/local-main
+integration remains pending.
 Full-page 1600-pixel previews were inspected, including the archived deterministic
 200/150/100-row inputs: bin widths and independent X extents agree with the reference.
 Existing automatic X tick intervals, legend text/box metrics and hatch spacing retain
@@ -78,8 +78,9 @@ mapped waterfall curves with a colour scale.
 
 Graphing 13.14 records None, Cumulative, Incremental, Constant, Auto (Gap 8% when chosen) and
 further controls. Cumulative sums prior plots' Y values pointwise (graphing 13).
-**Not measured:** menu prompts/defaults, cumulative treatment of differing X/missing rows, shared
-versus per-panel histogram bins/order/gaps/labels, waterfall Y/Z mapping and palettes/levels/scale.
+**Not measured:** remaining menu prompts/defaults, cumulative treatment of differing X/missing rows,
+and remaining waterfall palette/level/scale controls. Histogram layout/bin observations and Waterfall
+Y/Z colour mapping are recorded in graphing 13.16-13.17.
 Measure on Windows and export fixtures; mark provisional rules as Sheaf choices.
 
 ## Where
@@ -114,3 +115,28 @@ task-workflow checks pass.
 
 Do not change measured Auto/Constant/Individual/Waterfall placement (`places` is shared with the
 `.opj` writer), rebuild worksheet Stack Columns or stacked areas/bars, or add 3D Waterfall (B15).
+
+## Automatic legend overflow audit (2026-12-08)
+
+[Graphing §2.4](../spec/graphing.md#24-stock-legend-anchor-t21-measured-2026-11-15)
+records Origin 2016's ordinary Line, Scatter, Line + Symbol and Column legends
+retaining a fixed upper-left anchor as longer captions grow beyond the page.
+Stacked Histograms currently inherits that stock Automatic placement as the
+explicit policy in §13.16. This audit preserves the renderer/model contract;
+the histogram preset's exact anchor and text/box metrics still need their own
+reference. Observed overflow alone is not established as a preset parity defect.
+No new native measurement or executable-code change is claimed.
+
+## Tick interval reference audit (2026-12-08)
+
+A fresh 1600-pixel Sheaf export on the archived deterministic inputs reproduces
+X intervals 1/2/0.5, versus the archived Origin 2016 image's 2/2/0.2. Independent
+X extents and all three Count extents/intervals agree; graphing 13.16 records the
+comparison. The middle panel's crowded Count labels occur in both images, so
+that crowding alone does not warrant changing shared label geometry.
+
+An explicit-interval preview is limited to this fixture. No general histogram
+interval rule is inferred or installed. Bounded fresh Native attempts did not
+reach this preset's axis readbacks; they establish no new parity facts. Their
+owned helpers/processes are terminal. Automatic interval selection and the
+remaining preset text/box/hatch measurements stay open; executable code is unchanged.

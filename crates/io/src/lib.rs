@@ -4,9 +4,12 @@
 //! Importers return plain [`sheaf_core::Workbook`] values with placeholder
 //! identifiers; hand them to `Project::adopt_workbook` to give them real ones.
 
+pub mod abf;
 pub mod ascii;
 pub mod batch;
 pub mod bin2d;
+pub mod cdf;
+pub mod cfb;
 pub mod chi;
 pub mod chi_bin;
 pub mod docx;
@@ -14,15 +17,25 @@ pub mod edf;
 mod error;
 pub mod excel;
 pub mod export;
+pub mod famos;
 pub mod graph_themes;
+pub mod hdf5;
+pub mod heka;
 pub mod igor;
 pub mod image_import;
 pub mod import_filters;
 pub mod isf;
 pub mod jcamp;
+pub mod jnb;
+pub mod kgraph;
+pub mod matlab;
+pub mod mdf;
+pub mod mzxml;
 pub mod netcdf;
+mod netcdf4;
 pub mod opj;
 pub mod opju;
+pub mod opus;
 pub mod pdf_tables;
 pub mod peak_themes;
 pub mod pptx;
@@ -31,8 +44,13 @@ pub mod pzfx;
 pub mod recent;
 pub mod recovery;
 pub mod rpc3;
+pub mod sas;
+pub mod sav;
 pub mod save;
+pub mod sie;
 pub mod spc;
+pub mod spe;
+pub mod tdms;
 mod text;
 pub mod themes;
 pub mod user_templates;
@@ -222,7 +240,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651) or `"igor"` (T652).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670) or `"sie"` (T671).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -516,6 +534,30 @@ pub fn import_file_with_excel(
             warnings: r.warnings,
         });
     }
+    // A NASA CDF file (T670), recognised by its magic number.
+    if kind == ImportKind::Auto && cdf::looks_like_cdf(&bytes) {
+        let r = cdf::read_cdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "cdf",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
+    // A National Instruments TDMS file (T656), recognised by its first segment.
+    if kind == ImportKind::Auto && tdms::looks_like_tdms(&bytes) {
+        let r = tdms::read_tdms(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "tdms",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     // An Igor Pro binary wave or packed experiment (T652), tried on the extensions Origin's filter lists.
     let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     if kind == ImportKind::Auto && matches!(ext.as_str(), "ibw" | "bwav" | "pxp") {
@@ -526,6 +568,176 @@ pub fn import_file_with_excel(
             format: "igor",
             suggested_template: Template::Line,
             meta: vec![("Waves".to_string(), r.waves.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A MATLAB MAT-file (T653), tried on .mat files (and any file with the level 5 header).
+    // An SPSS system file (T659), recognised by its header.
+    if kind == ImportKind::Auto && (sav::looks_like_sav(&bytes) || (ext == "sav" && bytes.starts_with(b"$FL3"))) {
+        let r = sav::read_sav(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spss",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
+    if kind == ImportKind::Auto && (ext == "mat" || matlab::looks_like_mat(&bytes)) {
+        let r = matlab::read_matlab(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "matlab",
+            suggested_template: Template::Line,
+            meta: vec![("Header".to_string(), r.header), ("Variables".to_string(), r.variables.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A Princeton Instruments / WinView spectrum or image (T654), tried on the extension Origin's filter lists.
+    if kind == ImportKind::Auto && ext == "spe" {
+        let r = spe::read_spe(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "spe",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
+    // Mass spectra in mzXML, mzML or mzData (T655), tried on their extensions and on files that start with their root.
+    if kind == ImportKind::Auto
+        && (matches!(ext.as_str(), "mzxml" | "mzml" | "mzdata" | "imzml") || mzxml::looks_like_mzxml(&bytes))
+    {
+        let r = mzxml::read_mzxml(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mzxml",
+            suggested_template: Template::Line,
+            meta: vec![("Format".to_string(), r.kind.to_string()), ("Scans".to_string(), r.scans.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A Bruker OPUS spectrum (T657), recognised by its first four bytes (OPUS files end in .0, .1 ...).
+    if kind == ImportKind::Auto && opus::looks_like_opus(&bytes) {
+        let r = opus::read_opus(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "opus",
+            suggested_template: Template::Line,
+            meta: vec![("Spectra".to_string(), r.spectra.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // An imc FAMOS file (T660), recognised by its first key (FAMOS files end in .dat or .raw).
+    if kind == ImportKind::Auto && famos::looks_like_famos(&bytes) {
+        let r = famos::read_famos(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "famos",
+            suggested_template: Template::Line,
+            meta: vec![("Channels".to_string(), r.channels.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A KaleidaGraph data file (T661), tried on its extensions (the file has no signature).
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "qda" | "qpc") {
+        let r = kgraph::read_kgraph(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "kgraph",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An ETAS INCA / ASAM MDF 3.x measurement file (T662), recognised by its ID block (MDF files end in .dat or .mdf).
+    if kind == ImportKind::Auto && mdf::looks_like_mdf(&bytes) {
+        let r = mdf::read_mdf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "mdf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Channels".to_string(), r.channels.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An Axon Binary Format file from pCLAMP (T663), recognised by "ABF " or "ABF2" (.abf, or .dat from older pCLAMP).
+    if kind == ImportKind::Auto && abf::looks_like_abf(&bytes) {
+        let r = abf::read_abf(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "abf",
+            suggested_template: Template::Line,
+            meta: vec![("Version".to_string(), r.version), ("Mode".to_string(), r.mode.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // A HEKA PatchMaster bundle (T664), recognised by "DAT2".
+    if kind == ImportKind::Auto && heka::looks_like_heka(&bytes) {
+        let r = heka::read_heka(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "heka",
+            suggested_template: Template::Line,
+            meta: vec![("Pulse tree version".to_string(), r.version.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An HDF5 file (T665), recognised by its signature (also after a user block); NetCDF-4 (.nc) stays with netcdf.
+    if kind == ImportKind::Auto && hdf5::looks_like_hdf5(&bytes) {
+        let r = hdf5::read_hdf5(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "hdf5",
+            suggested_template: Template::Line,
+            meta: vec![("Datasets".to_string(), r.datasets.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // A SigmaPlot notebook (T668): a compound file holding JNBContents worksheet streams.
+    if kind == ImportKind::Auto && (ext == "jnb" || jnb::looks_like_jnb(&bytes)) {
+        let r = jnb::read_jnb(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "jnb",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
+            warnings: r.warnings,
+        });
+    }
+    // A SAS data set (T669), recognised by "SAS FILE" at 84.
+    if kind == ImportKind::Auto && sas::looks_like_sas(&bytes) {
+        let r = sas::read_sas(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "sas",
+            suggested_template: Template::Line,
+            meta: vec![("Rows".to_string(), r.rows.to_string())],
+            warnings: r.warnings,
+        });
+    }
+    // An nCode / Somat SIE file (T671), recognised by its block magic.
+    if kind == ImportKind::Auto && sie::looks_like_sie(&bytes) {
+        let r = sie::read_sie(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "sie",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
             warnings: r.warnings,
         });
     }

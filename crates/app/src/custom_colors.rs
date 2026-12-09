@@ -1,4 +1,5 @@
 //! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
+pub(crate) mod hsl;
 mod palette_export;
 mod palette_import;
 

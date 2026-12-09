@@ -534,6 +534,69 @@ fn preview_undo_with_no_selected_layer_clears_old_formula_fields() {
 }
 
 #[test]
+fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() {
+    use sheaf_core::shape::{Shape, ShapeKind};
+
+    let mut h = with_layers("lm-custom-link-zoom", 3);
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Prepare zoom region", |p| {
+        let graph = p.graph_mut(id).unwrap();
+        let parent = &mut graph.layers[0];
+        for axis in [&mut parent.x_axis, &mut parent.y_axis] {
+            axis.min = Some(0.0);
+            axis.max = Some(10.0);
+        }
+        let region = parent.shapes.len();
+        parent.shapes.push(Shape::new(ShapeKind::Rectangle, (0.25, 0.25), (0.75, 0.75)));
+        assert!(graph.set_link(1, Some(0)));
+        let ordinary = graph.layers[1].link.as_mut().unwrap();
+        ordinary.x = ScaleLink::Custom { from: "X1+1".into(), to: "X2-1".into() };
+        ordinary.y = ScaleLink::Custom { from: "Y1+1".into(), to: "Y2-1".into() };
+        assert!(graph.set_link(2, Some(0)));
+        graph.layers[2].zoom = Some(region);
+    });
+    settle(&mut h);
+    let before = project(&h).clone();
+    let initial = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    assert_eq!(initial[2].x.endpoints(), (2.5, 7.5));
+    assert_eq!(initial[2].y.endpoints(), (2.5, 7.5));
+
+    open_link(&mut h);
+    click(&mut h, "Layer3");
+    for axis in ["X", "Y"] {
+        assert!(
+            h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{axis} From Formula"))
+                .accesskit_node()
+                .is_disabled()
+        );
+        click(&mut h, &format!("{axis} Axis Link"));
+        assert!(h.get_by_label("Custom Formula").accesskit_node().is_disabled());
+        click(&mut h, &format!("{axis} Axis Link"));
+    }
+    click(&mut h, "Apply");
+    assert!(h.query_by_label_contains("zoom region").is_some());
+    assert!(h.get_by_label("Undo").accesskit_node().is_disabled());
+    assert_eq!(project(&h), &before);
+
+    click(&mut h, "Layer3");
+    for axis in ["X", "Y"] {
+        link_text(&mut h, &format!("{axis} From Formula"), &format!("{axis}1+2"));
+        link_text(&mut h, &format!("{axis} To Formula"), &format!("{axis}2-2"));
+    }
+    click(&mut h, "Apply");
+    click(&mut h, "OK");
+    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    assert_eq!(geometry[1].x.endpoints(), (2.0, 8.0));
+    assert_eq!(geometry[1].y.endpoints(), (2.0, 8.0));
+    assert_eq!(geometry[2].x.endpoints(), initial[2].x.endpoints());
+    assert_eq!(geometry[2].y.endpoints(), initial[2].y.endpoints());
+    assert_eq!(graph(&h).layers[2], before.graph(id).unwrap().layers[2]);
+    assert_eq!(graph(&h).layers[0].shapes, before.graph(id).unwrap().layers[0].shapes);
+    menu(&mut h, "Edit", "Undo Layer Management");
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn axes_apply_only_the_changed_settings_to_selected_layers() {
     let mut h = with_layers("lm-axes", 3);
     let id = graph(&h).id;

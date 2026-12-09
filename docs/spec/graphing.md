@@ -473,10 +473,10 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - The minor tick count is 1 in every case, so `h = step / 2` is the minor spacing.
 - Limits: `from = floor((lo - 0.08 span) / h) * h`, `to = ceil((hi + 0.08 span) / h) * h`. So the limits need not be multiples of the major step: 0..19.2 gives -2..21 with step 2. Ticks are at multiples of the step (0, 5, 10 for 0..10), the limits are minor ticks.
 - Major step: let `E = 1.16 * span` and bring `E` into `[1.05, 10.5)` by powers of ten (`b` the power, `x = E / b`). Then the step is `0.5 b` for `x < 2.25`, `b` for `x < 4.5`, `2 b` otherwise. In terms of the span in one decade: 0.2 up to 0.9052, then 0.5 up to 1.94, 1 up to 3.88, 2 up to 9.05, 5 up to 10.34 (all times powers of ten). **One exception, measured but not understood:** for `E` from 12 to 40 (span 10.35 to 34.48) the step is 2, in that decade only (the same scaled spans in the decades 100 and 1000 or 1 and 0.1 follow the rule). All 464 cases match, including the 56 of the first probe.
-- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it does not follow the Rescale Margin either: data 0..10 give step 5 at margins 2, 4, 8, 12, 16 and 20 (the only deviation: 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
+- The step does not depend on the data offset (100..102.5 and 0..2.5 agree), only on the span; it follows the Rescale Margin only in the window of 2 once the padded span exceeds 40 (see "Measured 2026-12-08" below; 0..30 at 20 % gives 5 instead of 2). Margin 0 gives the data limits exactly (0..10, step 5), no rounding to `h`. Margins above 0 round as above (margin 4 on 0..30: -2..32).
 - A script that sets `layer.y.from`/`to` leaves the increment where it was (it stayed 5 for all 23 ranges tried); Sheaf recomputes the step for fixed limits with its older rule (`nice_step(span / 5)`), which was kept.
 - Column plots (`plot:=203`): the base end gets no margin and the span runs from the base: data 1..4 give 0..4.5 with step 1, 1..4.5 give 0..5 with step 2, 1..10 give 0..12.5 with step 5, 1..100 give 0..125 with step 50. This is the rule above with the margin on one side and `E = 1.08 * span`. Data that cross zero follow the two-sided rule (-5..3 gives -6..4, step 2). All-negative columns mirror the positive ones only roughly (-1..-4 gives -4.5..0, step 1, but -1..-4.5 gives step 1 where the mirror would be 2, and -1..-40 gives -50..10): only the positive case is implemented, the negative one uses the mirror.
-- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label.
+- Date axes and axes with a fixed major step keep the older rule (round times; limits rounded to the step with no margin). Axes with text tick labels from a column keep the older step so that every row has a label; a text X column's category axis takes the margin (measured, below).
 
 **Log axis** (`layer.y.type = 2; layer -a`; 137 cases). The margin is 8 % of the span in log10 units, taken on each side: `lo' = lo * 10^(-0.08 s)`, `hi' = hi * 10^(0.08 s)` with `s = log10(hi / lo)`. The limits are not whole decades (data 2.06..8 give 1.7778..9, 1.5..150 give 1..300). By `s`:
 - `s > 5` (5.079 and above; exactly 5.0 is in the next class): whole decades outside `lo'..hi'` (1..1e6 gives 0.1..1e7).
@@ -484,7 +484,29 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
 - `s < 0.92`: linear ticks. The limits are `floor(lo' / g) * g` and `ceil(hi' / g) * g` with `g = inc / 9` (`inc` the major step, `minorticks = 8` so `g` is the minor spacing), and `inc` is taken from `E = hi' - lo'`: the table of the linear axis (without the exception) for `E < 1.45`; 1 up to `E = 20.4`; above that `0.5 b` for `x < 4.6`, `b` for `x < 9.3`, `2 b` beyond (`b` the power of ten of `E`, `x = E / b`). Origin labels the multiples of `inc` inside the range (2..9 for data 2.06..8; 20, 30, ..., 60 for 20..60; 1, 1.2, 1.4 for 1..1.5), no minor tick labels. The table matches every narrow case of the fixture; between `E` 1.45 and 20.4 the step stays 1 where the linear table would give 2 or 5, and the boundary between 4.5 and 4.6 and between 9.0 and 9.3 are narrow intervals, not pinned.
 - Fixed limits with less than a decade (`log10(max / min) <= 1`, the `@TL` rule of section 3.3) get linear ticks in Sheaf too, with `inc` from the same table for `E = max - min`; Origin's choice there was not measured.
 
-**Still not measured:** the margin rule on log axes with a margin other than 8, all-negative columns, the step of a linear axis for margins above 16 %, `layer.y.rescaleMargin` on column plots, and the X axis of line graphs with text labels.
+**Measured 2026-12-08** (`plotxy` + `layer -a`, 83 cases, `re-workspace/scratch/autorange-more`, local only; fixture
+`crates/core/tests/origin_axis_range_more.rs`):
+- Margins above 16 %: the limits follow the margin as above and the step keeps the table, except in the window of 2
+  (scaled spans 12 to 40): its step of 2 holds while the span padded by the margins, `span * (1 + 2 m)`, is at most
+  40; beyond, the step is half the table's step for the padded span. 0..30 gives step 2 up to 16 %, 5 (-7.5..37.5) at
+  18, 20 and 22 %, 10 from 25 % (-10..40, then -15..45 at 40 and 50 %); 0..25 keeps 2 up to 30 % and gives 10 at
+  50 % (-15..40); 0..15 and 0..20 keep 2 up to 50 %; 0..10 and 0..3 keep 5 and 1 at every margin.
+- All-negative data on line plots follow the same rule as positive data (-10..-1 gives -11..0 step 2, -100..-3 gives
+  -125..25 step 50).
+- Column plots keep the bound base at margins 2, 16 and 25 % (1..4 gives 0..4.5, then 0..5; 1..10 gives 0..12.5;
+  1..100 gives 0..125). With every value below the base, Origin takes the line rule with a margin on both sides and
+  raises the top to the base (`autorange::column_range`): -10..-1 gives -11..0 step 2, -4..-1 gives -4.5..0, -12..-2
+  gives -15..0 step 5, -30..-5 gives -32..0, -100..-3 gives -125..25. Data across the base follow the line rule (-3..2
+  gives -4..3 step 2).
+- Log axes at margins 4, 16 and 25 % follow the log rule above with the margin in log10 units (1..1000 gives
+  0.7..2000, 0.3..4000, 0.1..6000; 2.06..8 gives 1.8889..8.5556, 1.5556..10, 1.4444..11.333).
+
+- An axis whose tick labels come from a text column (a line graph over a text X column of n rows at positions 1..n)
+  has step 1, so every row keeps its label, and limits with the margin rounded out to half steps: 3 rows give
+  0.5..3.5, 10 rows 0..11, 15 rows -0.5..16.5, 20 rows -1..22, 40 rows -2.5..43.5 (`autorange::label_range`, used by
+  the category axis: before, Sheaf gave every text X axis exactly half a step of room, 0.5..10.5 for 10 rows). A
+  label column chosen for a numeric X axis, and a category axis too long for a tick per row (over 200), keep the
+  previous rule (not measured).
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 
@@ -909,6 +931,28 @@ pilot used a malformed wait delimiter and is excluded. Both owned instances/help
 These property/pixel controls establish RGB application, not the native custom-picker geometry;
 the compact numeric submenu is Sheaf UI. Other colour lists, Auto and palette storage remain open.
 
+Graph-font HSL draft follow-up (2026-12-08): the same Custom RGB submenu adds
+Hue, Saturation and Luminance beside the decimal RGB fields, retaining six-digit
+HTML input. All six numeric fields accept whole numbers from 0 to 255. The last
+edited representation controls preview, Add to Custom, Apply and Enter; an invalid
+active representation cannot fall back to another valid form. Valid RGB or HTML
+edits refresh the displayed HSL coordinates; valid HSL edits refresh RGB and HTML.
+Merely opening or accepting the chooser preserves the exact RGB seed, since its
+rounded HSL display can lose precision (32/128/224 displays 149/193/128, whose
+reverse conversion is 32/127/224). Saved colours remain opaque RGB.
+
+The conversion reuses the checked eight-bit worksheet chooser mathematics. Three
+archived Origin 2016 worksheet controls (`scratch/t59-custom-colors/rgb/` and
+`slots/`) display RGB17/34/51 as HSL149/128/34, RGB32/128/224 as149/193/128 and
+RGB64/192/192 as128/129/128. These support the 255-scale inference; they do not
+measure graph-picker HSL mutations, accepted bounds or edge rounding. The compact
+layout, byte validation, nearest-byte conversion, hue255 wrapping to hue0 and
+achromatic RGB displaying hue0 are explicit Sheaf policies. There is no fresh
+native measurement in this slice. The existing captured target, revision,
+generation, history and inline-colour precedence paths remain unchanged. The
+worksheet chooser uses the same conversion helper and keeps its own captured draft;
+selected-text editor controls retain their separate implementation.
+
 `text_format::{Snapshot, Target, Change, Request}` separates widget changes from target application.
 T59 can add its cell target behind the same toolbar. Requests capture graph/layer/object plus
 document generation and revision. Dispatch rechecks active selection and dialog/cell editing state;
@@ -923,8 +967,8 @@ then adds no history. Other font edits retain the flag. The
 title colours and Text Color Follows Plot; the
 [`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
 plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
-Origin 2016 measurement. The existing renderer follows the first drawable plot;
-substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+Origin 2016 measurement. At this stage the renderer followed the first drawable plot;
+numeric title-reference selection is added in the follow-up below. Toolbar Auto remains legend-only.
 
 An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
 worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
@@ -943,7 +987,208 @@ states add no history. Project and OPJ companion saves retain the flag and fixed
 RGB backup. This route follows the current
 [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
 placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
-Rendering keeps the first-drawable-plot policy described above.
+Rendering uses the title-reference selection described below, with the first drawable plot as fallback.
+
+Indexed title references (2026-12-08): Cartesian X/Y titles substitute
+current-layer `%(n)` and `%(n,@option)` references using the existing plot-name/metadata decoder.
+Bare `%(n)` uses the existing plot label (first comment line, then long name, then short name);
+`@LG` requests the long/short name with units through the existing option decoder.
+The one-based number selects the layer's saved plot slot, including hidden plots. When the title's
+Follow Plot flag is set, its base text colour comes from the first valid explicit numeric reference;
+without one it retains the first-drawable-plot fallback. Multiple-reference priority is Sheaf policy.
+Axis lines and tick labels keep their existing colour source, and fixed title RGB remains available.
+Paired edges inherit their axis's title text and font settings, including with inward placement;
+facing-edge overrides do not store a separate title string. Separate opposed layers resolve their
+own title references and colours independently.
+
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents indexed plot references in axis titles; the
+[Title-tab reference](https://docs.originlab.com/origin-help/axesref-title/) ties followed colour to
+title substitution. This is documentation evidence, not a new native interaction measurement.
+Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
+numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Broader complex options and
+the page's automatic title-index controls remain open. Rendering
+keeps the original title strings, source data and model/file fields unchanged.
+Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
+strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
+inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
+
+X/Y designation follow-up (2026-12-08): `%(nX)` and `%(nY)` select the named plot's
+X or Y column, independently of which axis owns the title. Metadata options use that
+column; bare forms retain the plot's label override before its selected column's
+existing defaults. ASCII designation letters are
+case-insensitive, with surrounding token whitespace accepted as for plain indices.
+The same plot supplies Follow Plot colour. A missing X column leaves that reference
+literal and does not select its colour; subsequent valid references still apply.
+Hidden slots retain their numbers. Doubled backslashes escape literal block markers;
+real protected blocks and inserted metadata retain the existing no-rescan rules.
+Z designations and complex options beyond the scalar patterns below remain unsupported. The
+LabTalk guide above documents X/Y designations; case/incomplete-source handling are
+explicit Sheaf policies, without a new Origin 2016 measurement. The baseline failed
+with an unresolved X-designated token. Formatting, strict Plot all-target Clippy,
+all 865 Plot library tests (eight new scene cases), inventory and diff checks pass.
+Full workspace verification and local-main integration remain pending.
+
+Layer-qualified title follow-up (2026-12-08): Cartesian titles accept `%(layer.plot)`
+and `%(layer.plotX)` / `%(layer.plotY)`, with the existing metadata options. Both
+indices are one-based saved slots in the owning graph. An unqualified index remains
+relative to the title's own layer. Hidden plots retain their slots. Follow Plot
+colour uses the selected plot in the selected layer; fixed title RGB, axis lines
+and tick colours keep their existing rules. Paired and inward titles use the same
+graph context for text and colour. Invalid layers, plots or selected columns stay
+literal and do not choose a colour source; later valid references still apply.
+Protected bodies and inserted metadata retain their no-rescan rules. Whitespace
+around the layer separator follows Sheaf's existing token-trimming policy.
+The LabTalk substitution guide above documents these qualified numeric forms.
+Z and broader complex options remain open; qualified automatic forms are described below.
+No new Origin 2016 measurement is claimed. Formatting, strict Plot all-target Clippy,
+all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
+Nextest recorded two leaky results; the workflow completed and the owned-target
+process audit was clear. Full workspace checks and local-main integration remain pending.
+
+Qualified automatic title follow-up (2026-12-08): `%(layer.?X)` and `%(layer.?Y)`
+use the selected layer's existing automatic-title decoder and metadata options.
+The source is its first drawable plot under Sheaf's current automatic-index policy;
+hidden, missing-Y and nonnumeric-Y plots follow the existing data collection rules.
+Histogram Count/data titles and missing-X Row/label/sampling fallbacks use the same
+decoder as local automatic titles. A valid empty layer uses its existing blank or
+facing-title fallback; an invalid layer remains literal. Follow Plot colour uses
+the selected layer's first drawable plot when available. The existing first-valid
+explicit-reference priority, fixed RGB, tick colours and no-rescan rules remain.
+The scene's already-collected layer data supplies both lookups; rendering does not
+collect the graph again per reference. The LabTalk guide above documents qualified
+automatic notation. The first-drawable policy remains Sheaf's existing choice;
+page automatic-index controls, Z and broader complex options stay open. No new Origin 2016
+measurement is claimed. The scene baseline failed with an unresolved qualified
+automatic token. Formatting, strict Plot all-target Clippy, all 884 Plot library
+tests (ten new scene cases), inventory and diff checks pass. The workflow completed
+with no surviving owned target processes or helpers. Full workspace verification
+and local-main integration remain pending.
+
+Bounded title metadata patterns (2026-12-08): column-backed Cartesian title
+references accept an `@(...)` option, for example `%(?Y,@(@LL<@LU>))`. Literal text
+and balanced parentheses surround case-insensitive scalar fields. Supported fields
+are `@LG`, `@U`, `@LL`, `@L`, `@LU`, `@LC`, `@LS`, `@C`, `@LA`, `@LN`, `@D`, `@W`,
+`@WL`, `@WS` and `@LP`, using the existing column decoder. Field names consume
+ASCII letters/digits; punctuation, spaces and Unicode text separate them. Empty
+fields retain authored punctuation; an empty pattern produces empty text.
+Real `\h(...)` and `\v(...)` bodies keep their field text literal, while doubled
+backslashes escape these markers. Inserted metadata is appended once and never
+rescanned. Surrounding graph styles, title colour selection, fixed RGB and axis
+colours retain their rules. Row/Count text fallbacks retain their built text.
+
+Unknown fields, unsupported ordinal/system parameter rows, nested patterns and general `%()` /
+`$()` expressions remain authored as whole tokens. Automatic-token scanning balances
+the outer compound and leaves unsupported or unclosed compounds intact, including
+nested substitutions. This is Sheaf's bounded, conservative policy. The shared
+scalar and legend decoders are unchanged; this extension applies to title paths.
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents the name/unit pattern, and the [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/)
+documents combined metadata options. No new Origin 2016 measurement is claimed.
+Broader expression evaluation, additional parameter fields, Z and automatic title-index
+controls remain open. The baseline failed with an unresolved numeric title pattern.
+Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven new
+scene cases), inventory and diff checks pass. The shared scalar/legend decoder
+bodies match the prior checked source exactly. No owned workers remain; full
+workspace verification and local-main integration are pending.
+
+Qualified-title editor preview correction (2026-12-08): the disposable title
+preview keeps every saved layer slot and its metadata. It hides the other layers
+and removes links in the copy to prevent shared-panel title suppression, while
+the selected layer keeps its original index. Numeric and automatic qualified
+references, combined metadata and Follow Plot colour therefore use the same
+source rules as the graph scene. Local references stay relative to the selected
+layer; hidden source slots and fixed font colour retain their existing rules.
+The selected title is previewed even when its stored layer or axis is hidden.
+The document, revision and dirty state are unchanged. The raster baseline failed
+with an unresolved qualified token; no new Origin 2016 measurement is claimed.
+Formatting, strict App all-target Clippy, all 75 related editor/preview tests
+(seven new cases), inventory and diff checks pass. Three inspected rasters from
+the checked preview module show the qualified Y title, a second-layer X title
+and a qualified automatic title with their expected text and source colours.
+Full workspace verification and local-main integration remain queued with the
+formatting batch.
+
+Named user-parameter scalars (2026-12-08): title and legend substitutions accept
+`@LD"name"`, for example `%(1,@LD"RunNo")`. The selected column's existing named
+label-row map supplies the value. Numeric/X/Y, automatic and layer-qualified
+title sources keep their existing selection and Follow Plot colour rules;
+legend samples and fonts are unchanged. Values are inserted once and are never
+rescanned for substitutions. The shared scalar decoder adds this lookup ahead
+of its existing branches; at this scalar checkpoint, the legend decoder and
+bounded format-pattern grammar are unchanged. Rendering does not modify the
+project or its parameter rows.
+
+The `@LD` prefix ignores ASCII case; names use exact existing metadata keys.
+Missing named rows yield empty text. This bounded implementation accepts
+nonempty names up to 256 characters, including Unicode and spaces, excluding
+control characters, quotes, backslashes, parentheses and commas. These name
+and missing-value policies are Sheaf choices. Unsupported syntax keeps its
+existing fallback. Ordinal user rows and system-parameter rows remain separate
+work; named fields inside `@(...)` patterns are described below. The existing `@LP` blank
+fallback is retained. The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents named user-parameter options for plot substitutions. No new native
+2016 measurement is claimed.
+
+Scoped validation: formatting, strict Plot all-target Clippy, all 905 Plot library
+tests (ten new scene regressions), inventory and diff checks pass. A normal Plot
+library build and independent public PNG/SVG export also pass; the PNG was
+inspected, SVG captions and source/artifact hashes match. The existing scalar
+branches and legend/title-wrapper bodies were independently checked unchanged.
+Full workspace verification and local-main integration remain pending.
+
+Named title-pattern follow-up (2026-12-08): column-backed axis-title patterns
+also accept named fields, for example `%(?Y,@(Run @LD"RunNo" / @LL))`.
+The bounded parser consumes the complete quoted key before scanning other
+fields, so a key containing `@LU` stays one metadata name. Fields reuse the
+scalar decoder and its exact-key, missing-row and 256-character name policies.
+Numeric/designated, automatic and layer-qualified title sources keep their
+existing selection and Follow Plot colours. Protected bodies remain literal;
+styles and fixed RGB retain their normal behavior. Inserted values are never
+rescanned as fields, patterns or plot substitutions.
+
+An invalid named field rejects the whole pattern before any metadata lookup;
+the entire unsupported token remains authored. Ordinal/system fields, nested
+patterns and general expressions remain unsupported. The scalar decoder,
+legend decoder and reference parser bodies are unchanged; the extension only
+changes the title-pattern lexer and shares its existing named-key validator.
+The Title-tab and LabTalk guides linked above document combining column label
+rows and naming user-parameter rows; their combination here is a bounded Sheaf
+implementation. No new native 2016 measurement is claimed. The baseline's
+ordinary scalar-pattern control passes while the named pattern stays literal.
+Full workspace verification and local-main integration remain pending.
+
+Scoped validation passes formatting, strict Plot all-target Clippy, all 915
+Plot library tests (ten new cases), inventory and diff checks. A normal library
+build and public PNG/SVG export pass; the PNG was inspected, SVG captions and
+source/artifact hashes match. Independent source checks preserve the scalar,
+legend, title-wrapper, named-key-validator and reference-parser bodies. All owned
+builders and export helpers are terminal; no full-workspace pass is claimed.
+
+Local-main compatibility checkpoint (2026-12-08): the named scalar/pattern stack
+merged cleanly with local main `019ce0e6` in its own integration branch.
+Formatting, strict Plot all-target Clippy, all 917 Plot library tests, inventory
+and diff checks pass. The rebuilt public PNG/SVG export preserves the inspected
+pattern image exactly, with matching source/artifact hashes and unchanged
+metadata decoder/reference bodies. This is a scoped compatibility result;
+full workspace checks and local-main integration remain pending behind the
+importer and formatting batches.
+
+Named-editor acceptance (2026-12-08): two preview raster regressions compare
+named scalars and compound patterns against literal captions and source colours,
+including qualified/automatic sources, hidden slots, Unicode keys, missing rows
+and values containing substitution text. A real editor regression authors X/Y
+titles and a legend, applies Bold selection, checks draft isolation, Apply/Cancel
+and whole-project Undo/Redo, then saves/reopens the complete project and exports
+PNG/SVG. All 43 selected App editor/helper tests (three new) pass, as do formatting,
+strict App all-target Clippy, inventory and diff checks. The UI-produced PNG was
+inspected; independent SVG caption/colour/bold checks and source/artifact hashes
+pass. App runtime, existing UI tests and the checked Plot source are unchanged.
+The initial format check overlapped the formatter and reported its earlier input;
+the completed formatter and fresh sequential check pass. All owned workers are
+terminal. These checks used the named stack's main `019ce0e6` snapshot; importer
+main `322c86a6` and the formatting batch still require the combined full gate.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1024,6 +1269,49 @@ colours and Fill retains None; presets replace an unapplied RGB draft. Accepted 
 the same selection, history and native/companion save paths. Font/worksheet pickers, models,
 renderer/backends and the public basic-palette contract are unchanged.
 
+Object fill/line HTML entry (2026-12-08): the same Custom RGB submenus accept
+six ASCII hexadecimal digits, with optional `#`, either case and outer whitespace.
+Valid HTML updates the RGB channels; RGB edits update canonical `#RRGGBB` text.
+The last edited representation supplies the preview, Apply, unmodified Enter and
+Add to Custom. Invalid HTML disables both buttons and cannot apply an older RGB
+value via Enter. RGB edits can recover a valid draft; Cancel keeps the project
+and its history unchanged. Short CSS codes, alpha and colour names in this field
+remain unsupported. These are the same bounded Sheaf input policies as §7.9.
+
+Accepted colours use the existing captured object/revision/generation request,
+supported fill/line targets, unchanged/stale no-op rules and project save paths.
+Classic choices, None, saved wells and current-property seeding retain their
+existing behavior. Add to Custom saves the validated colour in the preference
+pool without applying it to the object. Origin's current
+[colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; this adapter and compact menu layout are Sheaf choices,
+with no new native 2016 measurement claimed.
+
+Formatting, strict App all-target Clippy, all 30 related object/colour tests
+(four new UI cases and three validation cases), inventory and diff checks pass.
+The checks cover existing presets/wells and target guards, HTML Enter/Cancel,
+invalid input and RGB recovery, no-op history, geometry and both project formats.
+The actual UI-produced project was reopened and exported to PNG/SVG. The PNG was
+inspected, independent SVG fill/stroke checks pass, and source/artifact hashes
+match the checked code. Full workspace checks and local-main integration remain
+pending.
+
+
+Object fill/line HSL entry (2026-12-08): the same Custom RGB submenus add Hue,
+Saturation and Luminance using the shared byte-scale conversion described above.
+All numeric fields accept whole numbers from 0 to 255. The last edited RGB, HTML
+or HSL form supplies Preview, Apply, Enter and Add to Custom; invalid active input
+cannot reuse an older valid colour. Valid edits synchronize the other forms.
+Displaying rounded HSL coordinates does not replace an unedited exact RGB or HTML
+seed. Choosing a saved colour or preset seeds a new picker from the applied RGB.
+
+The input bounds, byte rounding, hue wrap and achromatic display remain explicit
+Sheaf policies supported by the archived worksheet display tuples, not new native
+object-picker mutation or edge measurements. The HTML syntax/parser and the outer
+captured-object request path are unchanged. Existing fill/line target restrictions,
+None, cancellation, revision/generation guards, no-op history and RGB project and
+preference storage retain their behavior. No model, IO, renderer, parent palette,
+worksheet, font or selected-text editor code changes are included.
 
 ---
 
@@ -1095,10 +1383,10 @@ SVG/EMF retain their requested family and PNG/PDF use the existing SVG font reso
 
 This slice supports full, nonempty names with no edge whitespace, up to the existing
 64-character bound. An empty name keeps the complete `\f:(...)` text literal, matching the
-accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names retain Sheaf's
-previous neutral-family behaviour and enclosed text. A whitespace Times name and missing or
-abbreviated names selected Arial in the native controls; those whitespace, short-name and
-alias/default-name behaviours are not claimed as matching Origin. Missing fonts retain the
+accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names use the measured
+Arial fallback described below. Missing or abbreviated names selected Arial in the initial
+native controls; short-name and alias/default-name parity remains limited as described below.
+Missing fonts retain the
 existing platform-dependent fallback. Nesting limits and other malformed/literal text rules
 remain unchanged.
 
@@ -1142,6 +1430,27 @@ vector output through the existing text layout. A prefix that resolves to Symbol
 same Greek mapping as the full name. Saved markup keeps the original spelling. This follows
 the documented abbreviation rule with Sheaf's matching policy. Origin 2016 abbreviation
 parity and the configurable 2022b defaults remain unverified.
+
+**Whitespace font-name correction (2026-12-07).** Fourteen fresh Origin 2016 controls set the
+parent to Courier New or Times New Roman, then export `Pfx\f:NAME(WMW)Sfx` (or `m` for Symbol).
+Selected-font EMF records confirm the parent for both surrounding spans and Arial for the
+body when Times New Roman has a leading space, trailing space or both, or the name contains
+only three spaces. Plain Times New Roman selects that face. Plain Symbol selects Symbol with
+U+F06D; a leading-space Symbol selects Arial with Latin `m`. All label faces have height -100
+at 24 pt in these exports. Fourteen EMFs, three inspected PNG controls, the all-successful
+command log and selected-font/hash receipts are local in this worktree's ignored
+`target/t58-font-aliases/native-whitespace/`. The fresh owned Origin process and its guarded
+helper exited; pre-existing processes were excluded from all commands and cleanup.
+
+Sheaf now requests Arial for a nonempty font name with edge whitespace, instead of keeping
+the enclosing family or treating padded Symbol as Greek. It restores the parent after that
+span and retains nested styles, color, scripts, anchors and rotation through the existing
+text path. This fixed Arial fallback matches the measured configuration; configurable modern
+default-font categories remain open. If Arial is unavailable, the existing platform font
+fallback still applies. Empty names retain their existing literal-text rule, and valid names,
+installed-family abbreviations, saved raw markup and global font settings are unchanged.
+Regressions cover both measured parents, whitespace-only names, Latin versus Greek mapping,
+family-sensitive widths and equivalent SVG/EPS/EMF/raster output with styles and rotation.
 
 Eight font regressions cover native family/style restoration, same-family coalescing,
 family-sensitive widths and decoration geometry, rotation, Greek/literal/Unicode behaviour,
@@ -1256,6 +1565,51 @@ font-colour selection, formatting and preview; this compact numeric submenu, val
 policy and explicit draft choice are Sheaf UI choices, not a newly measured Origin layout.
 The 24 named Classic colours from 7.8 remain available. Other editor insertion controls and
 persistent native palette lists remain separate work.
+
+HTML text-colour entry follow-up (2026-12-08): the same Custom RGB submenu has an
+HTML field for six ASCII hexadecimal digits, with an optional leading `#` and
+outer whitespace. Case is ignored. Editing valid HTML updates the RGB fields;
+editing RGB updates canonical `#RRGGBB` text. The last edited representation
+controls validation, so invalid HTML cannot apply or save an older RGB value.
+Invalid input disables both Apply color and Add to Custom. Named and saved
+choices seed both representations. Short CSS codes, alpha and colour names in
+this field remain unsupported; these lexical rules are Sheaf choices.
+
+Choosing an HTML colour uses the existing inline colour encoding, selection,
+caret, draft, focus, history and save paths. Add to Custom saves that colour in
+the existing preference pool without formatting the text draft. Opening, editing
+or dismissing the picker alone does not make automatic text explicit or change
+the project. Origin's current [colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; its [2021 release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=20212ORG-22146)
+describes the worksheet popup addition. This editor adapter and compact layout
+are Sheaf choices, with no new native 2016 measurement claimed.
+Formatting, strict App all-target Clippy, all 82 related editor tests (four new UI
+cases and three draft-validation cases), inventory and diff checks pass. The UI
+tests cover Unicode/script selection and focus, invalid input/recovery/dismissal,
+custom-well persistence, title/legend colours, idempotent history and both project
+formats. The actual UI-produced project was reopened and exported to PNG/SVG;
+the inspected PNG shows the expected legend colour and preserved plot styles.
+Source and artifact hashes were recorded. Full workspace checks and local-main
+integration remain pending.
+
+Selected-text HSL draft follow-up (2026-12-08): Custom RGB also offers byte-scale
+Hue, Saturation and Luminance beside the decimal channels. The last edited RGB,
+HTML or HSL form controls preview, Apply color and Add to Custom. Invalid active
+input cannot reuse a valid inactive form. Valid edits synchronize the other forms;
+opening or accepting an unedited picker preserves its exact RGB value rather than
+round-tripping the rounded HSL display. Named and saved choices reset all forms,
+including an invalid HSL draft. Saved wells and inline colour codes remain RGB.
+
+The shared conversion and its explicit Sheaf byte-validation, nearest-byte,
+hue-wrap and achromatic policies are documented in §7.4. Its archived worksheet
+RGB/HSL display tuples support the scale inference, not native selected-text HSL
+mutation, bounds or rounding parity. This slice adds no new native measurement.
+Editing any picker field changes only the colour draft. Apply color uses the
+existing selected-text/caret command and restores typing focus; the editor's
+Apply/OK, Cancel, history, automatic references and project saves keep their
+existing boundaries. Add to Custom stores a preference without formatting text.
+The HTML parser, text encoding, base fonts, selection/apply engine, preview and
+renderer are unchanged. Other chooser adapters retain their separate controls.
 
 ### 7.10 Paired subscript and superscript columns (T58 renderer)
 
@@ -1392,6 +1746,19 @@ plot symbol and name references within the block. Parentheses balance within a r
 and an unclosed block protects the remainder of that row. References outside a block
 expand through the ordinary legend rules. Literal handling for the entire body is Sheaf's
 reading of the documented example. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+**Protected automatic axis titles (T58).** Authored `\h(...)` and `\v(...)` blocks also
+protect `%(?X...)` and `%(?Y...)` from automatic axis-title substitution, including
+inside surrounding style escapes. Parentheses balance inside the block; an unclosed
+block protects the remaining title. This last rule is Sheaf's incomplete-input policy.
+A doubled backslash escapes a block marker, so its following automatic tokens still
+expand. Tokens outside protected bodies retain their existing case and option rules.
+Inserted worksheet metadata is not rescanned for automatic tokens. Rendering leaves
+the saved title and worksheet metadata unchanged. This uses the documented literal
+escape semantics; no new Origin 2016 measurement is claimed. The display treatment
+of the literal blocks themselves and axis-title wrapping are unchanged.
+[Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/),
+[LabTalk substitution notation](https://docs.originlab.com/labtalk/guide/labtalk-substitution-notation/)
 
 **Conditional spaces (T58).** Current Origin documentation lists bare `\sc` for legend
 substitutions and `\sc(text)` in the text escape table. Both forms rendered literally
@@ -1557,6 +1924,25 @@ profile-only and are not embedded as a project palette. Named lists, OTH and oth
 formats, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
+
+**Graph font HTML entry (T58, documented contract, 2026-12-08).**
+Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
+describes HTML input alongside RGB and HSL; this is not a fresh Native2016 measurement.
+The graph Format toolbar's Font Color > Custom RGB... picker adds an HTML field for the
+selected legend, X/Y title or label's base font. Sheaf accepts six RGB hex digits, an optional
+`#`, either letter case and surrounding whitespace. Shorthand, alpha bytes and colour names
+are outside this opaque chooser's bounded syntax; these limits are Sheaf policies.
+
+Valid HTML updates the decimal channels, and editing a channel updates HTML. Opening/reopening
+uses uppercase `#RRGGBB`; typing preserves the draft spelling. The active input representation
+supplies one validated colour for preview, Add to Custom, Apply font color and Enter. Invalid
+HTML or RGB disables applying and adding, including when the other representation previously
+held a valid value. Cancel discards formatting; Add remains preference-only. Existing captured
+selection/revision/generation guards, effective no-ops and one-step Undo remain in force.
+Only the base font colour changes: raw text, font styles and explicit inline colour overrides
+remain intact and the normal scene/export paths receive the colour. The separate object-colour
+and inline-text pickers retain their existing numeric controls. HSL, eyedropper and named-list
+work remain open.
 
 **JASC-PAL import (T58, 2026-12-08).** Custom RGB pickers offer Import JASC-PAL...
 beside Add to Custom. Choose or enter a palette file, then Import colors to append its
@@ -2522,8 +2908,26 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
-cover part of an upper bar. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
-work; the preset correction above does not change shared text geometry or single-histogram axis rules.
+cover part of an upper bar. Both the archived Origin PNG and the Sheaf export show crowded
+Count labels in the B panel; crowding alone is not an established rendering difference.
+Sheaf export review also finds some legend names extending past the right page edge. The ordinary-template measurements in
+§2.4 explicitly retain the upper-left Automatic anchor when longer text grows beyond the page;
+overflow alone does not establish a histogram-specific placement difference. Exact histogram tick
+spacing, preset-specific legend anchors/text/box metrics and hatch spacing remain parity work;
+the preset correction above does not change shared text geometry or single-histogram axis rules.
+
+An exact-input export audit on 2026-12-08 confirms the remaining X interval differences:
+
+| Column | X limits, both renderers | Origin 2016 X interval | Sheaf automatic X interval | Count limits / interval, both |
+|---|---|---|---|---|
+| A, 200 rows | -2.5..2.5 | 2 | 1 | 0..60 / 20 |
+| B, 150 rows | -2..5 | 2 | 2 | 0..34 / 2 |
+| C, 100 rows | -1.6..-0.4 | 0.2 | 0.5 | 0..23 / 2 |
+
+The reference remains the archived 2016 image above, not a fresh Native measurement. A private
+in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible correction for this
+fixture only; it does not establish a general automatic interval rule. Shared tick selection,
+stored preset axis settings and other histogram commands remain unchanged.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -4312,6 +4716,10 @@ formula leaves the preview unchanged and keeps the draft for correction. Preview
 the restored link. These validation and draft rules are Sheaf policy, with no fresh Origin
 dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
 Align, the Units combo and the reposition-parent switch remain disabled.
+Custom endpoint editing is also disabled for zoom detail layers and selections that include
+them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
+draft for such a selection without changing the preview. This is a Sheaf guard for the
+existing zoom-range precedence, not a new Origin measurement.
 The documented [layer-linking route](https://docs.originlab.com/user-guide/customizing-graphs/)
 and [endpoint names](https://docs.originlab.com/labtalk/ref/layer-axis-obj/) describe the
 shared mathematical relationship.
@@ -5802,12 +6210,17 @@ Sheaf's choices (all unmeasured):
 - Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
   including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
   tried before its source data; higher-layer data keeps its existing priority over lower curves.
-  Selection, properties and context menus still belong to the source plot. Clicking that plot's
-  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
-  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
-  offers Add only, since the current dialog edits the last trendline; it never silently edits a
-  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
-  Per-curve direct style/label controls and editing earlier trendlines remain open.
+  Selection, properties and context menus still belong to the source plot. Clicking a trendline
+  adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog and one-step
+  history operation. Editing preserves a dragged label's offset. Toolbar targets and label-drag
+  starts reject an outdated cached scene revision. Per-curve direct style/label controls remain open.
+- Earlier-curve editor (2026-12-07): Edit from a clicked fitted curve loads that exact plot-local
+  index, including earlier curves. It uses
+  the existing dialog and one-step history operation and preserves the saved label offset. The
+  specific action and dialog reject a changed document revision, so a replacement curve at
+  the same index cannot receive an old draft. Plot context-menu Edit retains its last-curve route.
+  Origin's Mini Toolbar guide documents customization of a selected trendline; the dialog layout
+  remains a Sheaf choice. No fit, drawing, model or project-format change is involved.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5816,7 +6229,7 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+- Not done: grouped Mini Toolbars and direct type/style/label controls,
   native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
   Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
@@ -8060,55 +8473,136 @@ toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the
 `integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
 passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
 
-## Rise Time gadget: Gadgets > Rise Time... (T138, 2026-11-18, **not measured**)
+## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07)
 
-Origin 2016's Gadgets menu has Rise Time.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured in Origin (the gadget's X-Function with its dialog opened and read control by control, and the
+graph it draws exported as a picture) on synthetic ramps. It reuses the Integrate gadget's range.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. Origin first shows a settings window; Sheaf has none.
-- **Moving the range:** its edges and body drag as the Integrate gadget's do.
-- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of
-  rows whose X lies in it):
-  - The amplitude runs from the smallest to the largest Y.
-  - The levels are 10 % and 90 % of the amplitude above the smallest Y.
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers. Origin first
+  shows a settings window; Sheaf has none. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave
+  0.6 to 4.6). The range is shaded light yellow.
+- **Origin's settings (dialog, tabs ROI Box, Rise Range, Quantities, Output To, Display on Graph, Advanced):**
+  Tool Rise Time or Fall Time; Method Linear Search (others: Histogram, Largest Triangle); high and low state
+  level, each Auto (default) or typed; rise range From 10 % to 90 % of the step height; the quantities VMin,
+  VMax, dV, VrefMin, VrefMax, dVref, T1, T2, dT, Velocity, MaxVelocity, noise levels; output to the Script
+  Window, Results Log or the worksheet; on the graph the State Level, Rise Time and Rise Range indicators;
+  Advanced: Low and High Level Determine (Average or Maximal Mean), smoothing points 50, tolerance 0.03 %.
+  Sheaf keeps the defaults (10 %, 90 %, Linear Search, Auto levels) and none of these are editable.
+- **What it measures** (`sheaf_calc::risetime::rise_time`), inside the range (the first unbroken run of rows
+  whose X lies in it):
+  - The state levels are the plateaus, not the extremes: on a curve with a plateau of 12 after an overshoot to
+    14 and a base of 2, Origin reported levels 2 and 12 (rise range 8). Sheaf takes the mean of the fullest of
+    100 equal Y bins in the lower half and in the upper half of the range (Origin's exact rule, "Average", is
+    not known).
+  - The reference levels are 10 % and 90 % of the step height above the low state.
   - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - The time is the X distance from the first crossing of the first level (10 % for a rise, 90 % for a
-    fall) to the next crossing of the other. Crossings are interpolated between neighbouring points.
-- **What it draws:** blue lines at the two levels across the range, and red circles at the two crossings.
-  The label at the top reads "Rise Time = t" or "Fall Time = t" (six significant digits), or
-  "Rise Time: no step in the range".
+  - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
+    2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.
+- **What it draws:** red lines at the two state levels across the range (Origin draws the state levels; Sheaf
+  also draws the reference levels), red filled squares at the two crossings, and the labels "Rise Time=1.6"
+  and "Rise Range=8" (six significant digits) above the range, or "Rise Time: no step in the range".
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not measured:** Fall Time on a falling curve through Origin, the Histogram and Largest Triangle methods,
+  Maximal Mean, typed state levels, the output sheet columns and Results Log text (they cannot be read through
+  automation; the Origin session shared with other runs made GUI pictures unreliable).
 
-## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, **not measured**)
+## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, measured in part 2026-12-07)
 
-Origin 2016's Gadgets menu has Intersect.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+Measured 2026-12-07 on Origin (graph of three curves made from generated data: a line, its mirror line and a
+parabola touching the first line). Method: `tools/origin-ref/origin-screenshot.ps1` clicked Gadgets > Intersect
+and took pictures of the dialog; `origin-dialog.ps1` listed the dialog's controls (raw files stay local in
+`re-workspace/scratch/t139/`). Origin's COM server then stopped starting (CO_E_SERVER_EXEC_FAILURE), so the
+crossing values, the result sheet's cells and the offset case below were **not measured**.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer,
-  with X inside the range. Crossings are computed by `sheaf_calc::curves::intersections`, with both curves
-  taken as polylines in row order; points where the curves only touch are left out.
-- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits). The
-  label at the top reads "N intersections", "1 intersection" or "No intersection in the range".
+- **What Origin shows:** the menu item runs the X-Function `addtool_curve_intersect` with a settings dialog titled
+  "Intersect" ("Place a rectangle on two plots to perform intersection."), tabs ROI Box, Options and Output To.
+  - ROI Box: Shape Position X1, X2, Y1, Y2 (a rectangle, so the range has a Y extent as well), Show Tool Name
+    (off; the name would be "Gadget Intersect"), Fill Color (Auto, yellow).
+  - Options, Intersection Display: marker color, fill color, symbol, size (10; list 10, 15, 20, 25, 30);
+    label color, size (10), type (list X, Y, (X,Y); default (X,Y)) and rotation (list 0 to 315 in steps of 45; 90).
+  - Options, Interpolation Settings: method Linear (list Linear, Cubic Spline, Cubic B-Spline), sampling
+    points 1000.
+  - Output To: Script Window (on), Result Worksheet Name `[Intersect]Result`.
+- **Default rectangle (measured):** on a graph whose X axis ran from -2.5 to 12.5 and whose data span was 0 to 10,
+  X1 = 0.5 and X2 = 9.5; Y1 = -31.5 and Y2 = 1.5, centred on the Y axis. Sheaf opens the rectangle over the middle
+  60 % of both axes (0.2 to 0.8 of each scale), which gives the same X numbers; the Y fraction is inferred from the
+  one picture.
+- **Opening in Sheaf:** the gadget opens on the selected plot of the active layer, or its first visible plot of
+  numbers, with that rectangle. It drags as the Cluster gadget's rectangle does (edges and body, both axes).
+- **What it finds:** where the gadget's plot crosses each other visible plot of numbers of the same layer, with
+  X and Y inside the rectangle. Crossings come from `sheaf_calc::curves::intersections`, with both curves taken as
+  polylines in row order; points where the curves only touch are left out (Origin's treatment of touching points
+  and of which two plots a rectangle over three picks: not measured).
+- **What it draws:** a red circle at each crossing with "(x, y)" beside it (four significant digits, size 10,
+  Origin's default label type). No count label (Origin's tool name is off by default).
 - **Right-click menu:** Delete (Esc) closes the gadget.
+- **Not done:** the settings dialog (marker and label options, interpolation method, sampling points) and the
+  `[Intersect]Result` sheet output; the label is not rotated by 90 degrees.
 - **Limits:** the points are found in the plots' own values. On stacked (offset) plots they are drawn with
   the gadget plot's offset.
 
-## Quick Peaks gadget: Gadgets > Quick Peaks... (T140, 2026-11-18, **not measured**)
+## Quick Peaks gadget: Gadgets > Quick Peaks... (T140, 2026-11-18; measured 2026-12-07)
 
-Origin 2016's Gadgets menu has Quick Peaks.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-07, Origin's gadget started with its `addtool_quickpeaks` command on graphs of data made
+here, then its menu, Preferences pages and New Output clicked with `origin-dialog.ps1`; the Result sheet read
+cell by cell; raw outputs in `re-workspace/scratch/t140`, local only).** On a plot of `x = 0 to 20 step 0.1` with a
+sloping baseline and Gaussian peaks:
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it finds:** the positive peaks among the rows inside the range (the first unbroken run of rows
-  whose X lies in it). It uses `sheaf_calc::peaks::find_peaks` with Peak Analyzer's defaults: a peak is
-  higher than its 2 neighbours on each side, and it keeps peaks of at least 20 % of the largest magnitude.
-- **What it draws:** a red triangle above each peak with its X value (four significant digits). The label
-  at the top reads "N peaks", "1 peak" or "No peak in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings window; the gadget opens at once over 20 % to 70 % of the X axis (axis -2 to 22: 2.80109
+  to 14.8011; axis -75 to 75: -44.9932 to 30.0068), not Integrate's middle half. Its label reads "N peak(s) found"
+  at the top centre of the range ("3 peak(s) found"), with a close button and a menu arrow beside it.
+- **What it draws:** the curve's area above the baseline under each found peak in grey, the baseline in red, a small
+  red marker above each peak with its X value in a tiny label, all inside the yellow range. The graph legend gains
+  "Peak for Preview" (the markers); after New Output also "Peak Centers of B".
+- **Settings (Preferences, six pages):**
+  - ROI Box: X From, To (as typed numbers), Fixed (off), Show Tool Name (off), Show Number of Peaks on Center-Top
+    (on), Fill Color Auto (yellow).
+  - Baseline: Mode "2nd Derivative", Range "Curve Within ROI" (or Full Plot Range), Smoothing Method Adjacent-Averaging
+    (or Savitzky-Golay), Window Size 1, Threshold 0.05, Maximum Anchor Points 8, Connect Method Line.
+  - Find Peak: Direction Both, Method Local Maximum with Local Points 5 (a point larger than 2 neighbours on each
+    side), Peak Filtering By Height with Threshold Height 20 % (Auto), Peak Marker on (red).
+  - Area: Integration from Baseline, Show Integrated Area on.
+  - Output to: Script Window off, Result Log off, Append to Worksheet on, Result Worksheet `[QkPeak]Result`, Tag Info
+    Worksheet `[QkPeak]Tag`, Output Baseline to Worksheet off.
+  - Quantities: Dataset Identifier (Plot Legend), Peak ID, Peak Row, Peak X, Peak Y, Height, Peak Area, FWHM on;
+    Centroid and more off.
+- **Menu (the menu arrow and right-click):** New Output (O), New Output for Entire Curve, New Output for All Curves
+  (N), New Output for All Layers (L), Subtract Baseline, Tag Peaks, Fit Peaks (submenu), Switch to Peak Analyzer...,
+  Update Output, Go to Report Worksheet (the last two grey until an output exists), Change Data (submenu), Expand to
+  Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Preferences....
+- **Which peaks:** the baseline is made on the curve within the range, the peaks are local maxima of both
+  directions on the baseline-corrected curve, kept when their height above the baseline is at least 20 % of the
+  largest (probe: heights 10, 1.5, 2.5, 4 above a baseline of 5: the 1.5 peak dropped, the others kept; a peak of
+  height 3 outside the range is ignored). Only rows inside the range count (first row of probe 1: x = 2.9).
+- **New Output:** a workbook `QkPeak` with sheet `Result` (and a `Tag` sheet with row, X and Y of each peak).
+  Result columns (long names): Dataset Identifier (the plot's legend text, "B"), Peak ID ("Peak 1", ...), Peak Row
+  (row of the plot's data), Peak X, Peak Y (the curve's value), Height (comment "Peak Height from Baseline",
+  measured above the baseline), Peak Area (above the baseline between the peak's limits), FWHM, and in row 1 a text
+  column that holds the baseline's settings and data. Probe 1 (peaks 4, 9, 14 of heights 10, 6, 3 and sigma 0.4, 0.5,
+  0.6 on 0.5 + 0.05 x): row 41, 91, 141; Y 10.7, 6.95, 4.2; height 9.96476, 5.97919, 2.07474; area 9.90208, 7.39390,
+  2.28461; FWHM 0.940917, 1.174985, 1.122604 (the last peak is cut by the range's right end). A flat baseline probe
+  (peaks 1 at -20 and 2 at 10, sigma 3): height 0.999583 and 1.998623, area 7.47745 and 14.97345, FWHM 7.0643 and 7.0629.
+  Origin's baseline anchors there: 8, at data points, the first at the range's first row (but 0.6996 against the
+  data's 0.873 in probe 1, not explained) and the others on flat stretches 0.5 apart (6.0, 6.5, 7.0, 10.6, 11.1, 11.6,
+  14.8).
+- **Not measurable / not measured:** the Fit Peaks submenu, Tag Peaks results, the pages of Preferences below the
+  first screen of Find Peak and Quantities (the dialog did not scroll), what a second output does to the Peak IDs,
+  noisy data.
+
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/quick_peaks.rs`.
+
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over 20 % to 70 % of
+  the X axis. The range drags as the Integrate gadget's does.
+- **What it finds:** `Integrator::quick_peaks` runs `sheaf_calc::peakchain::analyze_peaks` on the rows inside the
+  range (the first unbroken run of rows whose X lies in it) with the 2nd derivative baseline (8 anchors, lines),
+  local maximum with 2 neighbours on each side, both directions and the 20 % height filter. Heights, areas and FWHM
+  agree with Origin within 3 % (peak 2 of probe 1 to 1e-5); the anchors differ a little from Origin's near the range
+  ends, which is the whole difference.
+- **What it draws:** the grey peak areas, the red baseline, a red tick above each peak with its X (four significant
+  digits), and the label "N peak(s) found".
+- **Menu:** Origin's list; New Output (O) appends the peaks to workbook `QkPeak`, sheet `Result`, with Origin's
+  columns (one undo step "Quick Peaks"); Delete closes the gadget. The other items are grey.
+- **Not done:** the Preferences window, the grey menu items, the Tag sheet and the legend entries.
 
 ## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18, **not measured**)
 

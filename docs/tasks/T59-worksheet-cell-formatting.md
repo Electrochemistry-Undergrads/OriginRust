@@ -438,3 +438,32 @@ from fa7ab6b2 (matching Git blobs, with Windows checkout line endings). Core/Plo
 checkpoint (1,182 Core tests and 923 Plot library tests). These are scoped receipts;
 full-workspace/local-main integration remains pending. Existing native evidence and
 the distinction between observed controls and Sheaf input policies are retained.
+
+## Format Cells numeric RGB/HSL drafts (2026-12-08)
+
+Text and fill controls add a separate RGB / HSL... numeric chooser using the checked
+shared conversion. The last edited numeric group controls validity; displaying HSL
+preserves exact RGB and numeric edits retain the existing opacity. Use/Enter chooses
+only the local optional colour, and the outer Apply/OK retains the captured range,
+changed-property masks and history. Both Cancel boundaries, None, Clear Formats,
+existing RGBA swatches and saved wells keep their paths. Add from the numeric draft
+stores only a valid opaque preference without choosing it or formatting the sheet.
+Two private draft slots live only within their Format Cells window.
+
+The shared optional-colour widget, Worksheet Properties, worksheet toolbar chooser,
+parent edit/apply/clear engine, pool, model, renderer and IO remain unchanged. GUI3
+records these bounded Sheaf UI policies and refers to graphing7.4 for the shared
+math and archived display evidence. No new native HSL mutation, input-bound or
+Format Cells picker geometry measurement is claimed.
+
+The baseline has one expected missing numeric-entry failure and one passing existing
+None/opacity/history control. Six UI cases cover both draft boundaries, invalid active
+groups and Enter, exact RGB/opacity, captured-cell scope/history, compact columns and
+independent labels, preferences, save/reopen and rendered output. Formatting, strict
+App/all-target Clippy, all 20 related Format Cells tests, the 52-location inventory
+and diff checks pass. The actual UI-produced worksheet was saved and reopened in
+both project formats and exported to PNG/SVG; the PNG was inspected. Rendering
+preserves the project, and one Undo restores both the whole project and exact
+worksheet PNG bytes. Shared optional-colour, parent engine, Properties, RGBA and
+math/source hashes are checked and frozen. Full workspace verification and
+local-main integration remain pending; no full-suite or native mutation is claimed.

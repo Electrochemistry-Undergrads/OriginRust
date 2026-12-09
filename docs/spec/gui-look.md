@@ -782,6 +782,29 @@ not measured Native2016 layout or file formats. Category defaults/families, mode
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
+**Format Cells numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+The two optional text/fill controls add a separate RGB / HSL... entry. Six numeric
+fields accept whole numbers from 0 to 255; the last edited RGB or HSL group controls
+preview, Use, Enter and the draft's Add to Custom. Valid edits synchronize the
+other group, while an untouched RGB seed stays exact despite rounded HSL display.
+Conversion, byte rounding and the archived worksheet display evidence follow
+graphing §7.4; the archived worksheet display tuples do not establish native Format Cells
+HSL mutation, input bounds or edge rounding. No fresh native measurement is claimed.
+
+Use or a valid Enter changes only the optional colour in the Format Cells draft,
+enabling that property when it was None. The existing outer Apply/OK commits changed
+properties to the captured range. Cancel/dismissal of the numeric picker changes
+no optional value; cancelling Format Cells discards its unapplied changes. Each
+window owns its two numeric drafts, and closing a picker resets it to the current
+optional value on reopening. Existing swatches, checkboxes, saved-well controls,
+changed-property masks, history and Clear Formats keep their behavior. Numeric
+edits retain the source opacity; the existing RGBA swatch still changes opacity.
+The draft Add stores only valid opaque colours in the existing preference pool,
+without choosing a colour or changing the document. Nonopaque drafts retain the
+pool's existing rejection rule. Worksheet Properties' shared optional-colour widget
+and the separate worksheet toolbar chooser are unchanged. HTML entry, native picker
+geometry, eyedropper and named/project palettes remain separate work.
+
 **Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
 Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
 describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016

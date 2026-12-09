@@ -847,6 +847,33 @@ the native mutex is released, and the pre-existing instance's identity is unchan
 Local provenance: `target/t59-sort-edges/run-1796755211516176000/` in the measuring worktree.
 The earlier ascending-only subsection records the scope before this follow-up.
 
+**Manual colours with missing sort keys (Origin 2016, measured 2026-12-08).**
+Four fresh worksheets used A = 20, missing, 10, 30 and B = 201, 901, 101, 301.
+The missing key was assigned with `col(A)[2]=0/0` and verified with `ISNA` before
+and after sorting. Each worksheet used `wsort bycol:=1 c1:=1 c2:=2 r1:=1 r2:=4`,
+with separate fill and text-colour controls for ascending and descending sorts.
+Both columns initially had red/blue/white/yellow fills, or red/blue/green/black text.
+
+- Ascending (`descending:=0`) produced missing/901, 10/101, 20/201, 30/301.
+  Fills became blue/white/red/yellow; text became blue/green/red/black.
+- Descending (`descending:=1`) produced 30/301, 20/201, 10/101, missing/901.
+  Fills became yellow/red/white/blue; text became black/red/green/blue.
+
+The missing-key row kept its blue manual fill/text and its B = 901 identity in both
+directions. The other rows' colours also followed their values in both columns.
+These controls extend the measured manual-colour policy to numeric missing keys;
+Sheaf already moves manual formats with the row permutation, so no runtime change
+was needed. Masked rows, other style properties, conditional precedence and native
+storage remain outside these controls. Earlier sort paragraphs retain their dated scope.
+
+All 64 cell results and 64 `ISNA` flags were checked (eight missing cells, 56 finite
+readbacks); all eight original before/after PNGs were inspected directly. The helper
+finished successfully and the verified fresh Origin closed after COM Exit without
+guard-forced termination. The shared native mutex was released; no Origin instances
+were present before or after the run. Local provenance:
+`target/t59-sort-missing-v2/run-1796764202715940700/` in the measuring worktree.
+The two earlier activation failures supplied no measurement facts and remain excluded.
+
 Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing styles use the
 existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit
 point sizes convert by 4/3 for the grid. Row heights derive from font metrics, with a 16 px

@@ -811,3 +811,28 @@ was exported to PNG/SVG; its PNG was inspected. Independent SVG/source/copy hash
 match, and Undo/Redo preserves the project and preference bytes. The HTML parser,
 outer request path, shared math and other pickers remain unchanged. These are
 scoped receipts; full-workspace/local-main integration remains pending after J1.
+
+## Selected-text HSL drafts (2026-12-08)
+
+Text color > Custom RGB... adds Hue/Saturation/Luminance using the checked shared
+eight-bit conversion, alongside the existing RGB and HTML draft. The last edited
+form controls validity; named and saved choices reset all forms. Displaying rounded
+HSL coordinates preserves an untouched exact RGB seed. Choosing a colour reuses
+the selected-text/caret command and typing focus; editor Apply/OK, Cancel, automatic
+references, base fonts, history and project/companion persistence remain unchanged.
+Add stores only RGB preferences. No HTML-parser, text-encoding, selection/apply,
+renderer, preview, worksheet or model changes are included. Graphing §7.9 records
+the bounded Sheaf policies and archived display evidence, with no new native HSL
+mutation or editor-picker measurement.
+
+The genuine baseline has one expected missing-Hue failure and one passing exact
+RGB/HTML control. A preceding test-helper type error ran no cases and is excluded.
+Six UI regressions cover Unicode/script selection and focus, mixed-form validation,
+exact RGB/no-op history, saved/named resets and preference-only Add, title/legend
+scope/references, generation rejection and project round trips. Formatting, strict
+App/all-target Clippy, all 24 related editor-colour tests, the 52-location
+inventory and diff checks pass. The actual UI-produced Unicode/script project
+was saved and reopened in both formats, exported to PNG/SVG and preserved by
+rendering; its PNG was inspected. Frozen source/artifact hashes and receipts
+are retained. Full workspace verification and local-main integration remain
+pending; no full-suite result or native HSL mutation is claimed.

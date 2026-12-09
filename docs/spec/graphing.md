@@ -1592,6 +1592,25 @@ the inspected PNG shows the expected legend colour and preserved plot styles.
 Source and artifact hashes were recorded. Full workspace checks and local-main
 integration remain pending.
 
+Selected-text HSL draft follow-up (2026-12-08): Custom RGB also offers byte-scale
+Hue, Saturation and Luminance beside the decimal channels. The last edited RGB,
+HTML or HSL form controls preview, Apply color and Add to Custom. Invalid active
+input cannot reuse a valid inactive form. Valid edits synchronize the other forms;
+opening or accepting an unedited picker preserves its exact RGB value rather than
+round-tripping the rounded HSL display. Named and saved choices reset all forms,
+including an invalid HSL draft. Saved wells and inline colour codes remain RGB.
+
+The shared conversion and its explicit Sheaf byte-validation, nearest-byte,
+hue-wrap and achromatic policies are documented in §7.4. Its archived worksheet
+RGB/HSL display tuples support the scale inference, not native selected-text HSL
+mutation, bounds or rounding parity. This slice adds no new native measurement.
+Editing any picker field changes only the colour draft. Apply color uses the
+existing selected-text/caret command and restores typing focus; the editor's
+Apply/OK, Cancel, history, automatic references and project saves keep their
+existing boundaries. Add to Custom stores a preference without formatting text.
+The HTML parser, text encoding, base fonts, selection/apply engine, preview and
+renderer are unchanged. Other chooser adapters retain their separate controls.
+
 ### 7.10 Paired subscript and superscript columns (T58 renderer)
 
 Origin's [escape-sequence reference](https://docs.originlab.com/origin-help/escape-sequences/)

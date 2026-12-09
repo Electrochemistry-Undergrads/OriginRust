@@ -836,3 +836,22 @@ was saved and reopened in both formats, exported to PNG/SVG and preserved by
 rendering; its PNG was inspected. Frozen source/artifact hashes and receipts
 are retained. Full workspace verification and local-main integration remain
 pending; no full-suite result or native HSL mutation is claimed.
+
+## Editor HSL and matrix-copy compatibility (codex:gmail, 2026-12-08)
+
+Accepted editor HSL 3c2fe7e9 and data-free matrix correction c0fea709 were checked
+on combined source 316b07c7 with the previously checked graph/worksheet/object
+choosers and named metadata. The accepted runtime and UI deltas match their pins;
+existing text encoding, HTML parser, other pickers, shared math and registry lines
+are retained. Formatting, strict Core/App all-target Clippy, all 1,186 Core tests
+(one existing skip), all 27 selected editor/no-data App tests, inventory and
+whitespace checks pass. All 1,331 tracked crate files match the
+frozen manifest. Plot sources are unchanged from the checked 923-test checkpoint.
+
+The fresh UI-produced Unicode/script project was reopened in both formats and
+exported to PNG/SVG. Its PNG was inspected; independent SVG checks retain the green,
+smaller superscript and unchanged surrounding content. Source and copied artifact
+hashes agree. Both fresh matrix archive payloads contain ten missing values, with
+structure/source/history preserved by the UI controls. These are scoped receipts,
+not a new native HSL measurement or a full-workspace/local-main result. The fixed
+batch still awaits its accepted Format Cells/PAL deltas and the shared full gate.

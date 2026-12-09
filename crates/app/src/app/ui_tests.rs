@@ -80,6 +80,7 @@ mod text_editor;
 mod text_editor_classic;
 mod text_editor_colors;
 mod text_editor_family;
+mod text_editor_hsl;
 mod text_editor_pairs;
 mod text_editor_rgb;
 mod text_editor_wells;

@@ -96,6 +96,7 @@ mod worksheet_controls;
 mod worksheet_custom_colors;
 mod worksheet_fonts;
 mod worksheet_format_toolbar;
+mod worksheet_hsl;
 mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.

@@ -400,7 +400,11 @@ Name limits apply after derivation (book short name max 13 chars of letters/digi
 
 ## 11. Encoding and misc (P1)
 
-- Encoding: no encoding option exists in the 2016 import tree. **[W]** Behavior with UTF-8/UTF-16 files is **[?]**. Plan: detect BOM (UTF-8, UTF-16 LE/BE), else try UTF-8, else fall back to Windows-1252.
+- Encoding: no encoding option exists in the 2016 import tree. **[W]** Measured in Origin 2016 (T681, `n01`..`n04`, a
+  tab file whose first name is `Größe µm`): UTF-8 with a byte-order mark, UTF-16 LE with one and Windows-1252 give the
+  8-character name; UTF-8 without a mark is read as the ANSI code page, so the name becomes 11 characters of
+  mojibake. Sheaf (`decode_text`): a mark decides (UTF-8, UTF-16 LE or BE), else valid UTF-8 is UTF-8, else
+  Windows-1252, so UTF-8 without a mark keeps its characters (Sheaf's choice over Origin's mojibake).
 - `SaveFileInfo` (default 1) stores file name, size, date and the header lines in the workbook so the user can re-import. `reimport` is a related feature (P2). [W][F]
 - `Script after each import / after all imports`: hooks for scripting, default none. P2.
 - Drag and drop: graph or workbook as per `ASCII.oif` DragAndDrop flags. P2.
@@ -511,11 +515,11 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 ## Unknowns that need a check against running Origin
 
 1. Exact auto-detect rules for data start and delimiter choice (section 4; measured in part, 4.1).
-2. Whether consecutive spaces collapse when Delimiter is space or tab/space.
+2. Whether consecutive spaces collapse when Delimiter is space or tab/space (with the automatic delimiter they do: `  x   y` aligned columns gave two columns, T681 `d07`).
 3. Default behavior and effect of Qualifier/RemoveQuotes in `impCSV`, and which character it assumes.
 4. Which strings (NaN, NA, "--", empty) become missing in numeric columns (measured, section 7: only `--` and empty).
 5. Whether ISO date strings are auto-recognised as Date without a custom pattern.
-6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252).
+6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252) (measured, section 11).
 7. How the Comments range is joined when it spans several lines.
 8. Behavior on ragged lines (fewer or more cells than the structure) and blank lines (measured, 4.1).
 9. Discrepancy: CSV filter file has book renaming off and header lines 0, the documentation says otherwise.

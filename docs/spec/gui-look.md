@@ -783,6 +783,28 @@ pool's existing rejection rule. Worksheet Properties' shared optional-colour wid
 and the separate worksheet toolbar chooser are unchanged. HTML entry, native picker
 geometry, eyedropper and named/project palettes remain separate work.
 
+**Worksheet Properties numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+The nine Format categories reuse the Format Cells numeric chooser above, alongside
+their existing optional RGBA swatches and saved wells. Each category's stored text
+and fill seed the fields independently; an absent colour uses the existing black
+or pale-yellow fallback. Untouched RGB and source opacity remain exact. Valid Use
+or Enter changes only the local category colour; outer Apply/OK commits all changed
+category drafts together through the existing worksheet-default path. Manual ranges,
+specific-over-bulk precedence, fonts, views, geometry and project storage keep their
+existing rules. Add from a numeric draft remains an opaque preference-only action.
+
+Two local picker slots are bound to the current Format category and tab. Switching
+either discards an unfinished numeric choice while retaining colours already chosen
+in the per-category Properties draft. Numeric Cancel/dismissal and outer Cancel keep
+their separate boundaries. Existing project-generation, revision and sheet guards
+still close stale Properties windows. The original swatches and None checkboxes,
+parent Escape handling, validation/apply engine and the numeric chooser body/math
+are unchanged. The compact adapter, byte input and context-reset policies are Sheaf
+choices; the archived worksheet display tuples support the shared scale inference,
+not new native Properties HSL mutation, bounds or rounding evidence. No fresh native
+measurement is claimed. HTML input, eyedropper and named/project palettes remain
+separate work.
+
 **Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
 Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
 describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016

@@ -415,3 +415,26 @@ preserves the project, and one Undo restores both the whole project and exact
 worksheet PNG bytes. Shared optional-colour, parent engine, Properties, RGBA and
 math/source hashes are checked and frozen. Full workspace verification and
 local-main integration remain pending; no full-suite or native mutation is claimed.
+
+## Worksheet Properties numeric RGB/HSL drafts (2026-12-08)
+
+All nine Format categories offer the checked numeric chooser beside the existing
+text/fill swatches and saved wells. Only shared-helper visibility changes; the
+chooser body, RGB/HSL math, opacity/None/pool semantics and Format Cells behavior
+are retained. Local picker state is bound to category and tab, discarding unfinished
+numeric choices on a switch while keeping colours already chosen in category drafts.
+Outer Apply/OK, captured sheet/revision/generation guards, manual/default precedence,
+fonts, views, sizing, model and persistence use the existing parent engine. GUI3
+records these bounded Sheaf policies, without a new native mutation or bounds claim.
+
+The baseline has one expected missing Properties numeric-entry failure and one
+passing legacy None/opacity/tab/history control. Six UI cases cover nine distinct
+category pairs, exact RGB/opacity, invalid active groups and Enter, both draft and
+context-switch boundaries, preferences and stale contexts. Independent Python
+colorsys agrees with all nine primary/gray fixtures. Formatting, strict App/all-target
+Clippy, all 38 related Properties tests, the 52-location inventory and diff
+checks pass. The actual UI-produced worksheet was saved/reopened in both formats
+and exported to PNG/SVG; its PNG was inspected. One Undo restores the whole
+project and exact worksheet PNG bytes. Chooser bodies, parent engines, math,
+pool and source/artifact hashes are checked and frozen. Full workspace verification
+and local-main integration remain pending; no full-suite or native mutation is claimed.

@@ -3,7 +3,7 @@ use crate::custom_colors::hsl;
 use eframe::egui;
 use sheaf_core::Color;
 
-pub(super) struct Picker {
+pub(in crate::dialogs) struct Picker {
     channels: [String; 3],
     hsl_channels: [String; 3],
     hsl_active: bool,
@@ -112,7 +112,7 @@ impl Picker {
     }
 }
 
-pub(super) fn optional_color(
+pub(in crate::dialogs) fn optional_color(
     ui: &mut egui::Ui,
     value: &mut Option<Color>,
     state: &mut Option<Picker>,

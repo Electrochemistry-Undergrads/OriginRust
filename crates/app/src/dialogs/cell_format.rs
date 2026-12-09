@@ -7,7 +7,7 @@
 //! changed, so a mixed selection keeps what it had. OK and Apply are one undo step each; Cancel
 //! and the close box change nothing. "Clear Formats" removes the formats of the selection.
 
-mod custom;
+pub(super) mod custom;
 
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;

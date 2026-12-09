@@ -2506,6 +2506,43 @@ pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
     ]
 }
 
+/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output and Change Function work,
+/// the rest is not done yet. `current` is the function in use (ticked).
+pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
+    let functions = crate::gadget::SIGMOID_FUNCTIONS
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            if sheaf_fit::library::get(name).is_none() {
+                return grey(name);
+            }
+            let label = if *name == current { format!("\u{2713} {name}") } else { (*name).to_string() };
+            item(&label, Cmd::Gadget(GadgetOp::SigmoidFunction(i)))
+        })
+        .collect();
+    vec![
+        item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
+        grey("Update Last Output"),
+        grey("Go to Report Worksheet"),
+        sep(),
+        sub("Change Data", vec![grey("Pick a plot")]),
+        sub("Change Function", functions),
+        grey("Expand to Full Plot(s) Range"),
+        grey("Fix ROI Position"),
+        grey("\u{2713} Show Asymptote"),
+        sep(),
+        grey("Switch to NLFit..."),
+        grey("Find X/Y..."),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("(none)")]),
+        grey("Preferences..."),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
 fn tools_menu() -> Vec<Entry> {
     vec![
         // Origin shows Ctrl+U here; Sheaf leaves it to Underline in worksheets and text (gui-look "Options").

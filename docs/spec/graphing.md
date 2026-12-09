@@ -8083,19 +8083,78 @@ sloping baseline and Gaussian peaks:
   columns (one undo step "Quick Peaks"); Delete closes the gadget. The other items are grey.
 - **Not done:** the Preferences window, the grey menu items, the Tag sheet and the legend entries.
 
-## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18, **not measured**)
+## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18; measured 2026-12-08)
 
-Origin 2016's Gadgets menu has Quick Sigmoidal Fit.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-08, Origin's gadget started with its `addtool_sigmoidal_fit` command on graphs of generated
+data; the graph exported as a picture, the right-click menu, Preferences pages and New Output clicked with
+`origin-dialog.ps1`, the output sheet read cell by cell; raw files in `re-workspace/scratch/t141`, local only).**
+Data: `x = 0 to 20 step 0.2`, a Boltzmann curve (A1 1, A2 8, x0 9, dx 1.5) plus `0.05 sin(7.3 x)`, and a Hill
+curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it fits:** the built-in Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))`, fitted to
-  the rows inside the range (the first unbroken run of rows whose X lies in it). It uses Nonlinear Curve
-  Fit with its default options and guessed starting values. At least five points are needed.
-- **What it draws:** the fitted curve across the range in red, 2 pt. The label at the top reads
-  "x0 = …, dx = …", or "Sigmoidal fit failed in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings window; the gadget opens at once over 20 % to 70 % of the X axis (Preferences: From
+  2.8, To 14.8), as Quick Peaks does. Function Boltzmann.
+- **What it draws:** the fit curve in blue over the range, the asymptotes as red horizontal lines across the range
+  (at A1 and A2; for Hill at Vmax), and a label of black text at the top centre above the range, three or more
+  lines: "Function = Boltzmann", then every fitted parameter and then every derived quantity, two to a line,
+  `name = value` separated by ", ". The legend does not change until New Output (then "Boltzmann Fit of B").
+  - Numbers have at most five decimals with trailing zeros dropped (`0.99802`, `8.001`, `8074.06417`); from one
+    million up scientific, mantissa trimmed the same way (`8.38753E6`, `1.005E9`, `1.2042E11`).
+  - Boltzmann: "A1 = 0.99802, A2 = 7.99585", "x0 = 8.99641, dx = 1.49927", "span = 6.99782, EC50 = 8074.06417"
+    (EC50 is `exp(x0)`, span `|A1 - A2|`). On the Hill curve Boltzmann gave A1 -4.24086, A2 9.50511, x0 4.21568,
+    dx 2.51225, span 13.74597, EC50 67.74033.
+  - DoseResp (same data): A1 1.00263, A2 8.001, LOGx0 9.00217, p 0.28966, span 6.99837, EC20 8.38753E6, EC50
+    1.005E9, EC80 1.2042E11 (five lines). Logistic: A1 1.20772, A2 8.38204, x0 9.20689, p 5.78188, EC20 7.24409,
+    EC50 9.20689, EC80 11.7015 (no span). Hill (Hill curve): Vmax 10.00254, k 6.00108, n 2.99807, nothing derived.
+- **Which rows:** the rows whose X lies in the range, weighting none, default fit options. At opening the
+  rows at 2.8 and 14.8 themselves were left out (the data were 0.2 apart: the fit used 3.0 to 14.6; reduced
+  Chi-Sqr 0.00132; the unrounded range misses them by float rounding). After Change Function, and for the
+  fit curve of New Output, the fit covers 2.8 to 14.8 including both end rows (the range as Preferences prints
+  it, six significant digits): DoseResp, Logistic and Hill below, and the output curve's values (1.11268 at
+  2.8, 7.85758 at 14.8), match a least-squares fit of those 61 rows, not of the 59.
+- **Menu (the arrow beside the close button, and right-click):** New Output (O), Update Last Output and Go to
+  Report Worksheet (grey until an output exists), Change Data (submenu), Change Function (submenu, below), Expand
+  to Full Plot(s) Range, Fix ROI Position, Show Asymptote (ticked), Switch to NLFit..., Find X/Y..., Save Theme...,
+  Save as <default>, Load Theme (submenu), Preferences....
+- **Change Function list (the tick marks the current one):** BiDoseResp, BiHill, BoltzIV, Boltzmann,
+  DoubleBoltzmann, DoseResp, Hill, Hill1, Logistic, Logistic5, MichaelisMenten, SGompertz, Slogistic1,
+  Slogistic2, Slogistic3, SRichards1, SRichards2, SWeibull1, SWeibull2, BiPhasic, OneSiteBind, OneSiteComp,
+  TwoSiteBind, TwoSiteComp (the picture cut the list there; more entries below are possible).
+- **Preferences (six pages):** ROI Box (X Scale From, To, Fixed off; Show Tool Name off, name "Gadget Sigmoidal
+  Fit"; Show Rectangle after Fit off; Significant Digits System; Show on Center-Top of ROI Box: Function on,
+  Reduced Chi-Sqr off, Adj. R-Square off; Parameter List: every parameter and derived quantity on; Asymptote:
+  Show on, line colour red; Fill Color Auto yellow; Fit Curve Color Auto blue), Label Box (Add Label Box to Graph
+  on, Function on, Input, Range and Output None, Equation with Names, Parameter Table All Parameters, errors,
+  Reduced Chi-Sqr and Adj. R-Square on), Report (Output To Result Log, Input and Output Plot Legend, Range
+  Indices, the same table options), Fit Curve (X Data Type Use Source Graph Scale Type, Number Points 1000,
+  Range Use Input Data Range + Margin, Margin 0 %, Output Fit Curve To Source Sheet), Parameters (the fitted
+  values, each with a Fixed tick), Fit Control (Weighting off, No Weighting).
+- **New Output (O):** three things.
+  - The fit curve goes to the plot's own sheet as two new columns, long names "SigmoidalFit X1" and
+    "SigmoidalFit Y1" (comment of the Y column "Boltzmann Fit of B"): 1000 evenly spaced rows from the range's
+    start to its end (2.8 to 14.8; first value 1.11268, last 7.85758: a refit over the 61 rows, see above).
+  - The Results Log gets the report: equation, "Weighting: No Weighting", a table of Value and Error for every
+    parameter and derived quantity (Boltzmann: A1 0.99802 +/- 0.01612, A2 7.99585 +/- 0.01781, x0 8.99641 +/-
+    0.0129, dx 1.49927 +/- 0.01369, span 6.99782 +/- 0.02908, EC50 8074.06417 +/- 104.17011), Reduced Chi-Sqr
+    0.00132, Adj. R-Square 0.99979.
+  - The graph gains a text box with the same report and the legend entry "Boltzmann Fit of B".
+- **Not measured:** the other functions' labels beyond the four above, the label when the fit fails or with too few
+  points, what New Output does the second time or for All Curves, Update Last Output, Switch to NLFit, Fix ROI,
+  Show Asymptote off, the Preferences pages' effect, the minimum number of points.
+
+**Sheaf** follows this; each item is pinned by a test in `crates/app/src/app/ui_tests/sigmoid_gadget.rs`.
+
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over 20 % to 70 %
+  of the X axis. The range drags as the Integrate gadget's does.
+- **What it fits:** Boltzmann by default, or the function chosen under Change Function, with Nonlinear Curve Fit's
+  default options and the library's starting values (agrees with Origin to 5 digits on the probes). At least five
+  points are needed. The functions the fitting library lacks (Slogistic1 to 3, BiPhasic) are grey.
+- **What it draws:** the blue fit curve, the red asymptote lines (A1, A2 or Vmax) and the label above, as measured.
+  The label reads "Sigmoidal fit failed in the range" when there is no fit.
+- **Menu:** Origin's list; New Output (O) and Change Function work (the current function ticked), the rest is grey.
+  New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
+  "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
+- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
+  Asymptote off, the Parameters, Fit Control and Fit Curve options.
 
 ## FFT gadget: Gadgets > FFT... (T142, 2026-11-18, **not measured**)
 

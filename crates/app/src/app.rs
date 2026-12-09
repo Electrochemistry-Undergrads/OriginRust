@@ -1660,6 +1660,8 @@ impl SheafApp {
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
+        // The FFT gadget's ROI opens over X 0 to 10 whatever the axis (Origin's FFT Preferences, measured).
+        let (x0, x1) = if kind == crate::gadget::GadgetKind::Fft { (0.0, 10.0) } else { (x0, x1) };
         // A Cluster (T146) is a rectangle over the middle half of both axes; Intersect's is `u0..u1`.
         let (v0, v1) = if kind == crate::gadget::GadgetKind::Intersect { (u0, u1) } else { (0.25, 0.75) };
         let (y0, y1) = (placement.source_y(geom.y.from_unit(v0)), placement.source_y(geom.y.from_unit(v1)));
@@ -1692,6 +1694,19 @@ impl SheafApp {
                     Some(GadgetPrefs { graph, from, to, baseline: g.end_point_baseline, absolute: g.absolute });
             }
             GadgetOp::SetRegion(circle) => g.circle = circle,
+            // FFT (T142): every row of the plot, 4 % of the X extent to spare at each end.
+            GadgetOp::ExpandRange => {
+                let (layer, plot) = (g.layer, g.plot);
+                let span = crate::gadget::gadget_xy(self.doc.project(), graph, layer, plot).and_then(|(x, _)| {
+                    let finite = x.iter().copied().filter(|v| v.is_finite());
+                    let (lo, hi) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+                    (lo <= hi).then_some((lo, hi))
+                });
+                if let (Some((lo, hi)), Some(g)) = (span, state.gadget.as_mut()) {
+                    let pad = 0.04 * (hi - lo);
+                    (g.x0, g.x1) = (lo - pad, hi + pad);
+                }
+            }
             GadgetOp::Close => state.gadget = None,
             // 2D Integrate (T198): a row of the results table.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Integrate2d => {
@@ -7503,10 +7518,13 @@ impl SheafApp {
     /// The Integrate gadget's Preferences window (T357): X From and To, the baseline and the area type; OK applies
     /// them to the gadget (a view setting, not an undo step).
     fn gadget_prefs_frame(&mut self, ctx: &egui::Context) {
+        let fft = self.gadget_prefs.is_some_and(|p| {
+            self.graphs.get(&p.graph).and_then(|s| s.gadget).is_some_and(|g| g.kind == crate::gadget::GadgetKind::Fft)
+        });
         let Some(p) = &mut self.gadget_prefs else { return };
         let mut open = true;
         let mut done = None;
-        egui::Window::new("Integrate Gadget Preferences")
+        egui::Window::new(if fft { "FFT Preferences" } else { "Integrate Gadget Preferences" })
             .id(egui::Id::new("integrate_gadget_prefs"))
             .open(&mut open)
             .collapsible(false)
@@ -7519,18 +7537,20 @@ impl SheafApp {
                     ui.label("X To");
                     ui.add(egui::DragValue::new(&mut p.to).speed(0.01));
                     ui.end_row();
-                    ui.label("Baseline");
-                    ui.vertical(|ui| {
-                        ui.radio_value(&mut p.baseline, false, "Zero (Y = 0)");
-                        ui.radio_value(&mut p.baseline, true, "Straight line through the end points");
-                    });
-                    ui.end_row();
-                    ui.label("Area Type");
-                    ui.vertical(|ui| {
-                        ui.radio_value(&mut p.absolute, false, "Mathematical Area");
-                        ui.radio_value(&mut p.absolute, true, "Absolute Area");
-                    });
-                    ui.end_row();
+                    if !fft {
+                        ui.label("Baseline");
+                        ui.vertical(|ui| {
+                            ui.radio_value(&mut p.baseline, false, "Zero (Y = 0)");
+                            ui.radio_value(&mut p.baseline, true, "Straight line through the end points");
+                        });
+                        ui.end_row();
+                        ui.label("Area Type");
+                        ui.vertical(|ui| {
+                            ui.radio_value(&mut p.absolute, false, "Mathematical Area");
+                            ui.radio_value(&mut p.absolute, true, "Absolute Area");
+                        });
+                        ui.end_row();
+                    }
                 });
                 ui.add_space(6.0);
                 done = crate::dialogs::frame::button_row(ui, false);

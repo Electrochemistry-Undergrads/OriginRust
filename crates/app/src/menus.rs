@@ -2447,6 +2447,22 @@ pub fn rise_time_gadget_menu() -> Vec<Entry> {
     vec![keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close))]
 }
 
+/// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
+pub fn fft_gadget_menu() -> Vec<Entry> {
+    vec![
+        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        grey("Fix ROI Position"),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
 /// The 2D Integrate gadget's right-click menu (T198).
 pub fn integrate_2d_gadget_menu(circle: bool, plane: bool) -> Vec<Entry> {
     let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };

@@ -1,4 +1,6 @@
 //! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
+mod palette_import;
+
 use eframe::egui;
 use sheaf_core::Color;
 use std::cell::RefCell;
@@ -148,6 +150,7 @@ pub fn add_button(ui: &mut egui::Ui, color: Option<Color>, prefix: &str) {
     {
         add(color);
     }
+    palette_import::show(ui, prefix);
     error(ui);
 }
 

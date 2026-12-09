@@ -1553,10 +1553,29 @@ Other running instances do not refresh; the last successful writer supplies the
 next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
-profile-only and are not embedded as a project palette. Named lists, OTH/PAL
-import/export, incremental plot lists and Color Manager remain deferred.
+profile-only and are not embedded as a project palette. Named lists, OTH and other palette
+formats, palette export, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
+
+**JASC-PAL import (T58, 2026-12-08).** Custom RGB pickers offer Import JASC-PAL...
+beside Add to Custom. Choose or enter a palette file, then Import colors to append its
+opaque RGB entries to the preference wells. This does not apply a colour to the document
+or change the current colour draft. Cancel palette import discards the pending file choice;
+the parent colour Cancel keeps successfully imported preferences, as with Add to Custom.
+Choosing an imported well uses the existing captured Apply/history rules.
+
+This reuses the unchanged Conditional Heatmap JASC-PAL reader: a text JASC-PAL/0100 header,
+1-256 RGB triplets, a 64KiB file limit, and validation of the complete file before any mutation.
+The format follows [GIMP's public palette description](https://developer.gimp.org/core/standards/#palette-file-formats).
+LF and UTF-8 BOM input are also accepted. Existing wells retain their order; new unique colours
+are appended in file order. Duplicate-only imports do not rewrite preferences. If the combined
+unique pool would exceed 64 colours, the entire import is refused. Invalid files leave both
+preferences and the document unchanged. The existing session fallback and visible save error
+apply if preference persistence fails. File names do not create named colour lists.
+The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
+workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
+memory-only behaviour above remain unchanged.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 

@@ -18,6 +18,7 @@ mod cell_notes;
 mod color_scale;
 mod comparison_plot;
 mod cond_format;
+mod custom_color_palette;
 mod custom_color_wells;
 mod data_range_row_statistics;
 mod data_range_statistics;

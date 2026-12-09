@@ -486,3 +486,22 @@ exports agree; undo/redo and `.sheaf` plus `.opj`/companion round trips preserve
 Do not rebuild in-place graph-page editing, worksheet styling (T59), or Origin's icons. Keep
 existing template goldens stable except where previously ignored formatting now appears. Do not
 make toolbar actions change raw worksheet values or silently drop formatting on save.
+
+
+## JASC-PAL import into Custom wells (2026-12-08, codex:apple)
+
+The shared Custom RGB controls can import JASC-PAL colours into the existing preference
+pool without applying a document draft. This reuses the unchanged T120 bounded file reader;
+complete-file validation, unique append order, duplicate no-op and atomic 64-colour capacity
+checks preserve existing wells. The existing profile save/session-fallback policy is retained.
+The UI and merge policy are Sheaf choices, not measured Origin2016 workflow parity. Named lists,
+OTH/other palette formats, palette export and project palettes remain open (graphing7.12).
+
+Three UI regressions exercise actual import controls, generated CRLF/BOM files, malformed-file
+and capacity rejection, no-op persistence, Cancel/retry/restart, document/undo/SVG preservation
+and applying an imported well through existing history. The unchanged production baseline
+fails at the missing import control while the existing capacity control passes. Fmt, strict App
+all-target Clippy, all 35 related Custom-well/parser tests, inventory and scope/history checks
+pass with source hashes fixed. The three new UI cases pass without fixture correction. Independent
+inspection of three fresh physical profiles confirms the ordered three-colour import, two-colour
+retry and unchanged 64-colour capacity case. The full workspace gate remains pending.

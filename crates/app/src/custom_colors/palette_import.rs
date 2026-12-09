@@ -42,7 +42,12 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import Adobe ACT..."))
     });
-    if jasc_clicked || response.clicked() {
+    let act_clicked = response.clicked();
+    let response = ui.button("Import Microsoft PAL...");
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import Microsoft PAL..."))
+    });
+    if jasc_clicked || act_clicked || response.clicked() {
         draft.open = !draft.open;
         draft.message = None;
     }
@@ -59,7 +64,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
         });
         if browse.clicked()
             && let Some(path) =
-                rfd::FileDialog::new().add_filter("JASC-PAL or Adobe ACT palette", &["pal", "act"]).pick_file()
+                rfd::FileDialog::new().add_filter("JASC-PAL, Microsoft PAL or Adobe ACT", &["pal", "act"]).pick_file()
         {
             draft.path = path.to_string_lossy().into_owned();
             draft.message = None;

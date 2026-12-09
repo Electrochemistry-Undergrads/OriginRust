@@ -548,3 +548,28 @@ correction. The initial Clippy iteration-API failure is retained and excluded; i
 production-only correction does not change format semantics. Independent inspection
 of three fresh profiles verifies ordered RGB wells, capacity rejection and exact ACT
 input bytes. Full workspace validation and local main merge remain pending.
+
+
+## Microsoft RIFF PAL import (2026-12-09, codex:apple)
+
+Custom wells and Conditional Heatmap can import simple Microsoft RGB RIFF PAL files.
+The shared reader validates the complete RIFF/chunk/padding/data/count structure and
+GDI RGB usage flags before mutation, preserving existing ordered atomic well imports,
+preferences and embedded heatmap palettes. Extended/YUV/XYZ/system-index palettes
+remain unsupported. Graphing 7.12 and the Conditional Heatmap spec distinguish the
+public format and documented earlier Origin support from explicit Sheaf validation
+policies, without a fresh Native 2016 file/workflow measurement. JASC logic, ACT,
+export/math/model/parent Apply/history remain unchanged; one unknown-header diagnostic
+is updated. Other palette formats and the remaining brief work stay open.
+
+Seven new regressions cover 256-entry order/flags, metadata padding and complete
+late-chunk validation, malformed headers/lengths/counts/versions/system indices and
+extended formats, preserved heatmap error/retry/embedded values, actual Custom import,
+restart/capacity/Cancel and whole-document/Undo/SVG preservation. The unchanged baseline
+rejects RIFF bytes as UTF-8 and lacks the Microsoft PAL entry; ACT and JASC controls pass.
+After excluding the interrupted first baseline build without test credit, fmt, strict
+App all-target Clippy, all 27 related palette/heatmap cases, inventory and scope/history
+checks pass with source hashes fixed. All seven new cases pass without test or fixture
+correction. Independent inspection of three fresh preference profiles verifies ordered
+RGB wells, capacity rejection and exact RIFF PAL input bytes. Full workspace validation
+and local main merge remain pending.

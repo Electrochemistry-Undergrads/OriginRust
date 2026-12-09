@@ -1616,6 +1616,33 @@ JASC parsing/export, document drafts, Apply/history, pool schema and numeric/HTM
 controls are unchanged. Other file formats, OTH/project palettes and native accent
 measurements remain open.
 
+**Microsoft RIFF PAL import (T58/T120, 2026-12-09).** Import Microsoft PAL...
+shares the existing Custom file panel. Conditional Heatmap adds Select Palette >
+Load Microsoft PAL Palette. Both use the same bounded reader and existing atomic
+well merge or embedded heatmap palette. Existing JASC and ACT entries stay available.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+documents Microsoft binary PAL for 2020b and earlier; no fresh Native 2016 file or
+workflow measurement is claimed here.
+
+The decoder follows the simple RGB PAL form in IBM/Microsoft's
+[Multimedia Programming Interface and Data Specifications 1.0, pp.3-18–3-19](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=52):
+little-endian RIFF size, `PAL ` form, one `data` chunk and LOGPALETTE version 0x0300,
+with 1–256 ordered RGB-plus-usage entries. Sheaf checks the complete file size, each
+chunk boundary and required padding and exact data count before mutation. Unknown metadata
+chunks are skipped; duplicate/missing data, trailing/truncated bytes, invalid counts
+or versions and files above the existing 64 KiB limit are refused. Extended `plth`,
+YUV and XYZ palettes remain unsupported.
+
+These are GDI logical-palette entries, not Direct3D alpha values:
+[PALETTEENTRY](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-paletteentry).
+Zero, Reserved and NoCollapse usage bits retain opaque RGB; Explicit hardware-palette
+indices and unknown flag bits are refused rather than interpreted as colours.
+Strict bounds, RGB usage-bit handling and rejection of extended formats are explicit
+Sheaf policies. No system palette is read or changed. JASC decoding logic, ACT,
+export/preferences/math, document drafts/Apply/history and parent controls remain
+unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
+and remaining palette/native measurements stay open.
+
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
 | Group | Plots | Priority |

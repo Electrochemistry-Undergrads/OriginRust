@@ -523,6 +523,13 @@ Sheaf's choices, all **unmeasured**:
   dates ACT support to 2021; this is public-format support without Native 2016 parity.
   Existing JASC, built-in lists, heatmap interpolation/Flip, Apply/history and other
   conditional-format controls are unchanged. Other palette formats remain open.
+- **Microsoft RIFF PAL files (2026-12-09).** Select Palette > Load Microsoft PAL
+  Palette loads simple RGB `.pal` files under the public-format contract in graphing 7.12.
+  Complete RIFF/chunk/count/usage validation precedes changing the palette; errors keep
+  the prior draft and a valid retry clears the error. RGB values remain embedded in
+  the saved rule. Existing interpolation, Flip, Apply/history, JASC and ACT are unchanged.
+  Extended/YUV/XYZ/system-index palettes remain unsupported. No new Native 2016 parity
+  is claimed.
 - **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
   whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
   leaves the fill.

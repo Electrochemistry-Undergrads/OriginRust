@@ -8,6 +8,8 @@ use std::path::Path;
 
 #[path = "palette_act.rs"]
 mod act;
+#[path = "palette_riff.rs"]
+mod riff;
 
 const MAX_FILE_BYTES: u64 = 64 * 1024;
 
@@ -22,6 +24,8 @@ pub(crate) fn load(path: &Path) -> Result<Palette, String> {
     }
     let colors = if path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("act")) {
         act::parse(&bytes)?
+    } else if bytes.starts_with(b"RIFF") {
+        riff::parse(&bytes)?
     } else {
         let text = std::str::from_utf8(&bytes).map_err(|error| format!("Could not read palette: {error}"))?;
         parse(text)?
@@ -33,7 +37,7 @@ pub(crate) fn load(path: &Path) -> Result<Palette, String> {
 fn parse(text: &str) -> Result<Vec<Color>, String> {
     let mut lines = text.trim_start_matches('\u{feff}').lines().map(str::trim);
     if lines.next() != Some("JASC-PAL") {
-        return Err("Choose a JASC-PAL palette file; other .pal formats are not supported.".into());
+        return Err("This file does not have a JASC-PAL palette header.".into());
     }
     if lines.next() != Some("0100") {
         return Err("The palette must use JASC-PAL version 0100.".into());
@@ -131,3 +135,7 @@ mod tests {
 #[cfg(test)]
 #[path = "palette_act_tests.rs"]
 mod act_tests;
+
+#[cfg(test)]
+#[path = "palette_riff_tests.rs"]
+mod riff_tests;

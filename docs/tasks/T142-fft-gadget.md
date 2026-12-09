@@ -1,12 +1,13 @@
 # T142: Gadgets > FFT
 
-**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "FFT gadget"), **not measured** (Origin
-COM unregistered on the test machine). Left: Origin's preview graph window, window functions and output;
-measure and match.
+**Status:** done 2026-11-18 (graphing "FFT gadget"); measured against Origin and matched 2026-12-08: the range opens
+over X 0 to 10 and takes the rows strictly inside, the spectrum is shown in a floating FFTPREVIEW window (Rescale, Log
+Scale, Keep DC Offset), and the menu is Origin's list (Expand to Full Plot(s) Range and Preferences work). Left: the
+QkFFT workbook and sheet, Fix ROI Position, Change Data, themes.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > FFT...).
 **Spec:** `docs/spec/graphing.md` ("FFT gadget").
 
 ## Done when
 
-The menu item opens the gadget, it shows the spectrum of the rows inside its range and the strongest
-frequency live, the inventory no longer lists the item, and fmt, strict Clippy and the full tests pass.
+The menu item opens the gadget, it shows the spectrum of the rows inside its range live, the inventory no longer
+lists the item, and fmt, strict Clippy and the tests pass.

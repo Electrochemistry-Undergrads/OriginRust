@@ -8156,26 +8156,54 @@ curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
 - **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
   Asymptote off, the Parameters, Fit Control and Fit Curve options.
 
-## FFT gadget: Gadgets > FFT... (T142, 2026-11-18, **not measured**)
+## FFT gadget: Gadgets > FFT... (T142, 2026-11-18; measured 2026-12-08)
 
-Origin 2016's Gadgets menu has FFT.... It could not be probed (Origin's COM class was unregistered), so
-this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-08, Origin's gadget started with its `addtool_curve_fft` command on graphs of data made here,
+then its menu and Preferences clicked and the preview window and the sheet it fills read; raw outputs in
+`re-workspace/scratch/t142`, local only).** Data: sums of sines with a known step, for example `x = 0 to 99.75 step
+0.25` of `0.5 + 2 sin(2 pi 0.5 x) + sin(2 pi 1.2 x)`; `x = 0 to 9.99 step 0.01` of `0.5 + 3 sin(2 pi 5 x) + 1.5 sin(2 pi
+12 x)`.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it computes:** the one-sided amplitude spectrum of the rows inside the range (at least four, all
-  with numbers).
-  - It uses `sheaf_calc::fft::fft_spectrum` with Analysis > FFT's defaults (rectangle window, amplitude
-    correction).
-  - The sampling interval is the mean X step of those rows.
-- **What it draws:**
-  - A small chart in the top third of the range: frequency across, amplitude up, both scaled to their
-    largest values.
-  - The label at the top reads "Strongest frequency = f" (the largest amplitude above zero frequency), or
-    "FFT: too few points in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
-- **Not done:** Origin shows its spectrum in a preview graph window and can output it to a sheet; Sheaf has
-  neither yet.
+- **Opening:** no settings window. The gadget opens over X 0 to 10 whatever the axis (axis -20 to 120, 0 to 1200 and
+  auto all gave about 0 to 10; on data from 100 to 200 the range was still 0 to 10, outside the data, and no
+  spectrum came). Origin's FFT Preferences state it: X Scale From 0, To 10, "Fixed (Prevent moving by ROI)" off, Show
+  Tool Name off, Fill Color Auto (yellow). Its status bar showed the range a pixel off the typed values (0.0114 to
+  10.0023). The range shows only a close button and a menu arrow.
+- **Which rows:** the rows whose X lies strictly between From and To (no row on an end): step 0.25 with 0 to 10 gave 39
+  rows (0.25 to 9.75, not 0 or 10), step 0.1 gave 99, step 1 gave 9, step 0.01 gave 999; typed 5 to 15 gave the same 39
+  rows 5.25 to 14.75.
+- **What it computes:** Analysis > FFT's one-sided amplitude spectrum (rectangle window, amplitude correction) of
+  those rows at their X step: `n` rows give `n / 2 + 1` rows (rounded down) of frequency `k / (n * step)`. Pinned
+  numbers (step 0.25, 39 rows, relative 1e-9): DC 0.49999999999999617, 0.0238741597 at 0.10256 Hz, 1.9574181956 at
+  0.51282 Hz, 0.9366845522 at 1.23077 Hz. Two rows (X 3.4 and 6.8) gave two rows, three rows two, one row (X 6) one
+  row (DC only, half of the value; not copied).
+- **Preview window:** a graph window FFTPREVIEW (`QkFFT` workbook, sheet `Result`, columns Frequency and Amplitude, both
+  commented "FFT of [Book]Sheet!Col") opens at once. It plots amplitude (line, black) against frequency on a yellow
+  ground, Y logarithmic. Its three options, all ticked at first: Rescale, Log Scale, Keep DC Offset. Axes: X 0 to 56 for
+  frequencies to 50 (0 to about 2.1 for 1.95); Y on the log scale 6E-5 to 7 for amplitudes 1.4E-4 to 3.0 (each end 2.35
+  times beyond the data), on the linear scale 0 to 4 for a largest amplitude of 1.96. Without Keep DC Offset the zero
+  frequency's amplitude is 0 in the sheet (the other rows do not change); Log Scale off and Rescale off changed no value.
+- **Menu (the arrow beside the close button):** Change Data (a submenu: Plot(1) and All Plots ticked, Select...), Expand
+  to Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Load Theme (a submenu), Preferences.... There
+  is no New Output: the sheet is the preview's. Expand to Full Plot(s) Range moved the range to -3.99179 to 103.752 for
+  data 0 to 99.75 (4 % of the extent beyond each end) and gave all 400 rows (201 rows, step 0.01).
+- **Not measured:** Fix ROI Position and Change Data's effect, Save Theme and Load Theme, the Preferences' "Fixed" and
+  fill colour, a second plot, noisy data, the preview's grid and exact tick choice.
+
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/fft_gadget.rs`.
+
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over X 0 to 10. The range
+  drags as the Integrate gadget's does and shows no label.
+- **What it computes:** `Integrator::spectrum`: the rows strictly inside the range (`rows_strictly_in`), at least two, at
+  their mean X step, through `sheaf_calc::fft::fft_spectrum` with its defaults; it agrees with Origin's numbers above to
+  1e-9.
+- **Preview:** a floating window FFTPREVIEW with Rescale, Log Scale and Keep DC Offset (all on), amplitude against
+  frequency on a yellow ground, Y logarithmic with Origin's 2.35 margin (`gadget::fft_plot`); without Keep DC Offset the
+  zero frequency's amplitude is plotted as 0.
+- **Menu:** Origin's list; Expand to Full Plot(s) Range (4 % beyond each end) and Preferences... (X From and To in a
+  window titled FFT Preferences) work, Delete (Esc) closes the gadget; the rest is grey.
+- **Not done:** the QkFFT workbook and sheet (the spectrum is not written to the project), Fix ROI Position, Change Data,
+  themes, the preview's rescale-off behaviour, a single row.
 
 ## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18; measured 2026-12-08)
 

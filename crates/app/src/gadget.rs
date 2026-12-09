@@ -27,10 +27,10 @@
 //! A1 and A2 in red, and labels the function, parameters and derived quantities; "New Output" appends the
 //! fit curve to the source sheet and the report to the Results Log.
 //!
-//! The FFT gadget (T142, Gadgets > FFT, not measured) takes the rows inside the range at their mean X step,
-//! computes the one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`, Origin's FFT defaults with
-//! that sampling interval), draws it as a small chart at the top of the range and names the strongest
-//! frequency above zero.
+//! The FFT gadget (T142, Gadgets > FFT, measured) opens over X 0 to 10 (not a part of the axis) and takes the rows
+//! strictly inside the range at their mean X step; their one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`,
+//! Analysis > FFT's defaults) is shown in a floating FFTPREVIEW window with Origin's options Rescale, Log Scale and
+//! Keep DC Offset. The range itself shows no label.
 //!
 //! The Statistics gadget (T143, Gadgets > Statistics, measured 2026-12-08) shows the count, mean and
 //! standard deviation of the Y values strictly inside the range and draws the mean line; the Quick Fit
@@ -323,6 +323,154 @@ fn mini_chart(painter: &egui::Painter, range: Rect, pts: &[(f64, f64)]) {
     painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(200, 30, 30))));
 }
 
+/// The options of the FFT gadget's preview window, all on when it opens (measured: Rescale, Log Scale and
+/// Keep DC Offset).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FftView {
+    pub rescale: bool,
+    pub log: bool,
+    pub keep_dc: bool,
+}
+
+impl Default for FftView {
+    fn default() -> Self {
+        FftView { rescale: true, log: true, keep_dc: true }
+    }
+}
+
+/// What the preview plots (frequency across, amplitude up) and the axis ranges it shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FftPlot {
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    /// X axis from 0 to the largest frequency plus a tenth.
+    pub x_axis: (f64, f64),
+    /// Y axis: with Log Scale the smallest and largest positive amplitude each widened by a factor of 2.35,
+    /// else from 0 to twice the largest amplitude rounded up to one significant digit (1.957 gave 4).
+    pub y_axis: (f64, f64),
+}
+
+/// Origin's preview of the spectrum: without Keep DC Offset the zero frequency's amplitude is set to 0 (in
+/// the preview's sheet too), with Log Scale rows of 0 are not drawn and do not count for the Y axis.
+pub fn fft_plot(frequency: &[f64], amplitude: &[f64], view: FftView) -> Option<FftPlot> {
+    let mut y = amplitude.to_vec();
+    if !view.keep_dc
+        && let Some(first) = y.first_mut()
+    {
+        *first = 0.0;
+    }
+    let x = frequency.to_vec();
+    let fmax = x.iter().copied().fold(0.0, f64::max);
+    let drawn = y.iter().copied().filter(|v| v.is_finite() && (*v > 0.0 || !view.log));
+    let (lo, hi) = drawn.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+    if !(fmax > 0.0 && hi.is_finite() && hi > 0.0) {
+        return None;
+    }
+    let y_axis = if view.log { (lo / FFT_LOG_PAD, hi * FFT_LOG_PAD) } else { (0.0, round_up_one_digit(2.0 * hi)) };
+    Some(FftPlot { x, y, x_axis: (0.0, fmax * 1.1), y_axis })
+}
+
+/// `v` rounded up to one significant digit (3.91 to 4, 5.97 to 6, 0.032 to 0.04).
+fn round_up_one_digit(v: f64) -> f64 {
+    let p = 10f64.powi(v.log10().floor() as i32);
+    ((v / p) * (1.0 - 1e-12)).ceil() * p
+}
+
+/// The factor the preview widens a logarithmic Y axis by (measured: 6E-5 to 7 around 1.4E-4 to 3.0).
+pub const FFT_LOG_PAD: f64 = 2.35;
+
+/// The floating FFTPREVIEW window (Origin shows the spectrum in its own graph window): the amplitude against
+/// the frequency of the range's rows on a yellow ground, with the three options in its corner.
+fn fft_preview(ctx: &egui::Context, graph: WindowId, spectrum: Option<&(Vec<f64>, Vec<f64>)>) {
+    let key = egui::Id::new(("fft_preview_view", graph.0));
+    let mut view = ctx.data_mut(|d| d.get_temp::<FftView>(key)).unwrap_or_default();
+    egui::Window::new("FFTPREVIEW")
+        .id(egui::Id::new(("fft_preview", graph.0)))
+        .default_size([520.0, 260.0])
+        .default_pos([60.0, 80.0])
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut view.rescale, "Rescale");
+                ui.checkbox(&mut view.log, "Log Scale");
+                ui.checkbox(&mut view.keep_dc, "Keep DC Offset");
+            });
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(500.0, 200.0), Sense::hover());
+            let painter = ui.painter_at(rect);
+            let ground = rect.shrink2(egui::vec2(46.0, 14.0));
+            painter.rect_filled(ground, 0.0, Color32::from_rgb(255, 255, 153));
+            painter.rect_stroke(ground, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
+            let plot = spectrum.and_then(|(f, a)| fft_plot(f, a, view));
+            let Some(p) = plot else {
+                painter.text(
+                    ground.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Too few points in the range",
+                    egui::FontId::proportional(12.0),
+                    Color32::DARK_GRAY,
+                );
+                return;
+            };
+            let (ya, yb) = if view.log { (p.y_axis.0.log10(), p.y_axis.1.log10()) } else { p.y_axis };
+            let px = |xv: f64| ground.left() + ((xv - p.x_axis.0) / (p.x_axis.1 - p.x_axis.0)) as f32 * ground.width();
+            let py = |yv: f64| {
+                let v = if view.log { yv.log10() } else { yv };
+                ground.bottom() - ((v - ya) / (yb - ya)) as f32 * ground.height()
+            };
+            let font = egui::FontId::proportional(10.0);
+            let step = sheaf_plot::ticks::nice_step(p.x_axis.1 / 5.0);
+            let mut t = 0.0;
+            while t <= p.x_axis.1 {
+                painter.text(
+                    Pos2::new(px(t), ground.bottom() + 2.0),
+                    egui::Align2::CENTER_TOP,
+                    sheaf_core::format::format_general(t, 4),
+                    font.clone(),
+                    Color32::BLACK,
+                );
+                t += step;
+            }
+            if view.log {
+                for k in (ya.ceil() as i32)..=(yb.floor() as i32) {
+                    painter.text(
+                        Pos2::new(ground.left() - 3.0, py(10f64.powi(k))),
+                        egui::Align2::RIGHT_CENTER,
+                        sheaf_core::format::format_general(10f64.powi(k), 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                }
+            } else {
+                let ystep = sheaf_plot::ticks::nice_step(p.y_axis.1 / 4.0);
+                let mut t = 0.0;
+                while t <= p.y_axis.1 {
+                    painter.text(
+                        Pos2::new(ground.left() - 3.0, py(t)),
+                        egui::Align2::RIGHT_CENTER,
+                        sheaf_core::format::format_general(t, 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                    t += ystep;
+                }
+            }
+            painter.text(
+                Pos2::new(ground.center().x, rect.bottom()),
+                egui::Align2::CENTER_BOTTOM,
+                "Frequency",
+                egui::FontId::proportional(11.0),
+                Color32::BLACK,
+            );
+            let pts: Vec<Pos2> =
+                p.x.iter()
+                    .zip(&p.y)
+                    .filter(|(_, yv)| yv.is_finite() && (**yv > 0.0 || !view.log))
+                    .map(|(xv, yv)| Pos2::new(px(*xv), py(*yv).clamp(ground.top(), ground.bottom())))
+                    .collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::BLACK)));
+        });
+    ctx.data_mut(|d| d.insert_temp(key, view));
+}
+
 /// The Y of a polyline at `xv`: straight interpolation on the first segment that spans it.
 pub fn y_at(x: &[f64], y: &[f64], xv: f64) -> Option<f64> {
     (0..x.len().min(y.len()).saturating_sub(1)).find_map(|i| {
@@ -498,6 +646,9 @@ pub struct Integrator {
 /// Anchor points of the Quick Peaks baseline (Origin's "Maximum Anchor Points" default).
 pub const QUICK_PEAKS_ANCHORS: usize = 8;
 
+/// The fewest rows the FFT gadget transforms (Origin made a spectrum from 2 and from 3 rows).
+pub const FFT_MIN_POINTS: usize = 2;
+
 /// One peak of the Quick Peaks gadget (the columns of its Result sheet).
 #[derive(Clone, Debug, PartialEq)]
 pub struct QuickPeak {
@@ -631,6 +782,9 @@ pub enum GadgetOp {
     Preferences,
     /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
     SigmoidFunction(usize),
+    /// FFT only (T142): widen the range to take in every row of the plot, with 4 % of the X extent to spare at
+    /// each end.
+    ExpandRange,
     Close,
 }
 
@@ -695,8 +849,8 @@ pub fn rows_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
     Some((start + 1, start + len))
 }
 
-/// Like [`rows_in`] but a row exactly on an end of the range is left out (Origin's Statistics gadget,
-/// measured: x = 0 to 20 step 1 with the range 5 to 15 counts 9 rows, 6 to 14).
+/// Like [`rows_in`] but a row exactly on an end of the range is left out (measured in Origin: the Statistics
+/// gadget counts 9 rows, 6 to 14, for x = 0 to 20 step 1 and the range 5 to 15; the FFT gadget uses no point on an end).
 pub fn rows_strictly_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
     let (lo, hi) = (x0.min(x1), x0.max(x1));
     let inside = |v: f64| v > lo && v < hi;
@@ -874,12 +1028,13 @@ impl Integrator {
         Some(LineFit { intercept, slope, r2 })
     }
 
-    /// FFT gadget: the frequencies and amplitudes of the rows inside the range (at least four, with a
-    /// positive mean X step).
+    /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,
+    /// with a positive mean X step), the one-sided amplitude spectrum of Analysis > FFT's defaults at
+    /// the mean X step.
     pub fn spectrum(&self, x: &[f64], y: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
-        let (a, b) = rows_in(x, self.x0, self.x1)?;
+        let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
-        if xs.len() < 4 || ys.iter().any(|v| !v.is_finite()) {
+        if xs.len() < FFT_MIN_POINTS || ys.iter().any(|v| !v.is_finite()) {
             return None;
         }
         let interval = (xs[xs.len() - 1] - xs[0]).abs() / (xs.len() - 1) as f64;
@@ -1052,40 +1207,9 @@ impl Integrator {
                 );
             }
         }
-        // The strongest frequency above zero.
-        let strongest = spectrum.as_ref().and_then(|(f, a)| {
-            f.iter()
-                .zip(a)
-                .filter(|(fv, av)| **fv > 0.0 && av.is_finite())
-                .max_by(|p, q| p.1.total_cmp(q.1))
-                .map(|(fv, _)| *fv)
-        });
-        if let Some((f, a)) = &spectrum {
-            // A small chart in the top third of the range: frequency across, amplitude up.
-            let chart = Rect::from_min_max(
-                range.left_top() + egui::vec2(4.0, 20.0),
-                Pos2::new(range.right() - 4.0, range.top() + 20.0 + range.height() / 3.0),
-            );
-            if chart.width() > 20.0 && chart.height() > 20.0 {
-                painter.rect_filled(chart, 0.0, Color32::from_rgba_unmultiplied(255, 255, 255, 220));
-                painter.rect_stroke(chart, 0.0, Stroke::new(1.0_f32, Color32::GRAY), egui::StrokeKind::Inside);
-                let fmax = f.iter().copied().fold(0.0, f64::max);
-                let amax = a.iter().copied().filter(|v| v.is_finite()).fold(0.0, f64::max);
-                if fmax > 0.0 && amax > 0.0 {
-                    let pts: Vec<Pos2> = f
-                        .iter()
-                        .zip(a)
-                        .filter(|(_, av)| av.is_finite())
-                        .map(|(fv, av)| {
-                            Pos2::new(
-                                chart.left() + (fv / fmax) as f32 * chart.width(),
-                                chart.bottom() - (av / amax) as f32 * chart.height(),
-                            )
-                        })
-                        .collect();
-                    painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgb(200, 30, 30))));
-                }
-            }
+        // The FFT gadget's spectrum is shown in a preview window, as Origin's FFTPREVIEW graph.
+        if self.kind == GadgetKind::Fft {
+            fft_preview(ui.ctx(), graph, spectrum.as_ref());
         }
         if let Some(s) = &sigmoid {
             // Origin: the asymptotes (A1 and A2) as red lines across the range, and the fit curve in blue over
@@ -1352,10 +1476,8 @@ X Intercept = {}",
                 }
                 None => "Quick Fit: too few points in the range".to_string(),
             },
-            (GadgetKind::Fft, _, _) => match strongest {
-                Some(fv) => format!("Strongest frequency = {}", sheaf_core::format::format_general(fv, 6)),
-                None => "FFT: too few points in the range".to_string(),
-            },
+            // Origin's tool name label is off by default, and it shows nothing else.
+            (GadgetKind::Fft, _, _) => String::new(),
             (GadgetKind::Sigmoid, _, _) => match &sigmoid {
                 Some(s) => s.label_lines().join("\n"),
                 None => "Sigmoidal fit failed in the range".to_string(),
@@ -1458,9 +1580,9 @@ X Intercept = {}",
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
                 GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
                 GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function()),
+                GadgetKind::Fft => menus::fft_gadget_menu(),
                 GadgetKind::RiseTime
                 | GadgetKind::Intersect
-                | GadgetKind::Fft
                 | GadgetKind::Statistics
                 | GadgetKind::QuickFit
                 | GadgetKind::VerticalCursor

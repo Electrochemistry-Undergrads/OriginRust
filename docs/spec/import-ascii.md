@@ -165,6 +165,16 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
   Origin 2016 (Sheaf splits name and unit, section 14); a single `a b c` line above three tab fields became the first
   long name in Origin (Sheaf: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
   Sheaf: text).
+- **Label lines of other widths** (T682, `s01`..`s07`, `c01`..`c03`): Origin's sub-header block starts at the first
+  header line with more than one field and runs down to the data whatever the field counts (`x y` above three data
+  columns names the first two; `title`, `x y z`, `u1 u2` give names x, y, z and units u1, u2; `Comment only` names
+  the first two); with no such line every header line is a label (`title` is the first long name, `t1`, `t2` the
+  first long name and unit). Sheaf (`detect_labels`) takes the run of lines with more than one field just above the
+  data (on a blank-separated file not wider than the data), or every header line when none has more than one field.
+  Where Origin starts the block further up (`a,b`, `single`, `x,y` gave names a, b, unit `single`, comments x, y)
+  Sheaf keeps only `x,y`: Origin's rule would make the comma-split date line of a CH Instruments header the long
+  names (Origin 2016 read such a file, `c01`, as 20 data rows with no names). Excel sheets keep the run of rows with
+  one cell per column.
 - **Blank and ragged lines** (`r01`..`r03`): with a blank line inside the data Origin started the data after the last
   blank line, so the rows above it became header lines (`x,y`, `1,2`, `3,4`, two blank lines, `5,6`.. gave names x, y,
   units 1, 2 and comments 3, 4; a tab file with a short and a long row above a blank line kept only the rows below

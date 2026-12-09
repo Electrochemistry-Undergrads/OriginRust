@@ -874,3 +874,25 @@ all-target Clippy, all 35 related Custom-well/parser tests, inventory and scope/
 pass with source hashes fixed. The three new UI cases pass without fixture correction. Independent
 inspection of three fresh physical profiles confirms the ordered three-colour import, two-colour
 retry and unchanged 64-colour capacity case. The full workspace gate remains pending.
+
+## Fixed formatting-batch integration (codex:gmail, 2026-12-09)
+
+Accepted Format Cells RGB/HSL 5264181e and custom-well import fc80e114 coexist
+with the checked named metadata, worksheet/graph/object/editor colour controls and
+matrix-copy correction on source 4f54ad95. The imported runtime and UI files match
+their pins. All shared math, prior picker/store/Properties code and UI registry
+lines are retained; the shared Add control adds only the palette-import child.
+Both task histories and all dated specification sections are preserved.
+
+Formatting, strict App all-target Clippy, all 63 selected Format Cells/custom
+colour/palette tests, inventory and whitespace checks pass. All 1,335
+tracked crate files match the frozen source manifest. Core/Plot are unchanged
+from the checked checkpoints: 1,186 Core tests (one existing skip) and 923 Plot
+library tests. The earlier selected editor/no-data App group passed all 27 cases.
+The fresh UI-produced worksheet project was reopened in both formats and exported
+to PNG/SVG; its PNG was inspected and independent SVG/style/source/copy hashes
+match. Three fresh physical palette profiles independently retain the ordered
+three-colour import, two-colour retry and unchanged 64-colour capacity result.
+No new native colour-workflow measurement is claimed. These are scoped checks;
+fresh full-workspace/doc tests and local-main integration remain pending. Later
+Properties-HSL and palette-export pins are outside this fixed batch.

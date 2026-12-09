@@ -467,3 +467,18 @@ preserves the project, and one Undo restores both the whole project and exact
 worksheet PNG bytes. Shared optional-colour, parent engine, Properties, RGBA and
 math/source hashes are checked and frozen. Full workspace verification and
 local-main integration remain pending; no full-suite or native mutation is claimed.
+
+## Combined Format Cells/import compatibility (codex:gmail, 2026-12-09)
+
+The exact 5264181e numeric chooser is integrated with the existing RGB/HTML/HSL
+worksheet chooser and the fc80e114 shared-well import child on source 4f54ad95.
+All 63 selected Format Cells/custom-colour/palette tests, formatting, strict
+App all-target Clippy, inventory, whitespace and source-hash checks pass. The
+shared optional-colour widget, Properties, parent edit/apply/clear/history,
+None/RGBA controls, other pickers and math remain unchanged. The accepted six UI
+cases exercise captured-cell scope, compact columns, independent labels, exact
+RGB/source opacity, both draft boundaries, invalid input, preferences and saves.
+The fresh worksheet PNG was inspected: only the captured cell receives green
+text and gray fill. Its SVG/source/artifact hashes and both format reopens pass;
+Undo restores the project and original worksheet-image bytes. These are scoped
+receipts, not a full-workspace/local-main result or a new native HSL measurement.

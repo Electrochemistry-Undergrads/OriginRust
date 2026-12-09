@@ -758,8 +758,9 @@ rounded HSL values does not replace an exact RGB or HTML seed. Existing selected
 stale-request, Enter/Cancel, well-storage, one-step history and project/companion paths
 are reused. Graph-font Custom RGB uses the same conversion helper and its own captured
 font draft (graphing 7.4). Graph fill/line HSL uses the same helper with its own captured
-object draft. Format Cells, Worksheet Properties and the selected-text editor retain
-their separate controls; HSL there and the Native edge measurements remain separate work.
+object draft. The selected-text editor also offers HSL in its own colour draft (graphing
+7.9). Format Cells numeric RGB/HSL drafts are described below. Worksheet Properties HSL
+and the Native edge measurements remain separate work.
 
 **Reusable worksheet Custom wells (T59, documented contract, 2026-11-17).**
 [FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/) includes

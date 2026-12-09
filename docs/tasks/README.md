@@ -141,7 +141,7 @@ All six are **open** (T72, measured, joins them). The older index below retains 
 | [T140](T140-quick-peaks-gadget.md) | Gadgets > Quick Peaks (B9 slice) | S | done 2026-12-07 (graphing "Quick Peaks gadget"), measured against Origin; left: Preferences window, the other menu items |
 | [T141](T141-sigmoid-gadget.md) | Gadgets > Quick Sigmoidal Fit (B9 slice) | S | done 2026-11-18 (graphing "Quick Sigmoidal Fit gadget"), not measured; left: other sigmoids, output, measure |
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18 (graphing "FFT gadget"), not measured; left: preview window, output, measure |
-| [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18 (graphing "Statistics and Quick Fit gadgets"), not measured; left: other fit functions, output |
+| [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output |
 | [T144](T144-vertical-cursor.md) | Gadgets > Vertical Cursor (B9 slice) | S | done 2026-11-18 (graphing "Vertical Cursor gadget"), not measured; left: settings, output |
 | [T145](T145-differentiate-interpolate-gadgets.md) | Gadgets > Differentiate, Interpolate (B9 slice) | S | done 2026-11-18 (graphing "Differentiate and Interpolate gadgets"), not measured; left: settings, previews, output |
 | [T146](T146-cluster-gadget.md) | Gadgets > Cluster (B9 slice) | S | done 2026-11-19 (graphing "Cluster gadget"), not measured; left: settings, masking, output |

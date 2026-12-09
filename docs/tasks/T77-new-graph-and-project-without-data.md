@@ -36,3 +36,22 @@ The two project items make a copy of the project with every cell value taken out
 ## Don't
 
 B6's sheet-tab Duplicate Without Data, Re-Import, Worksheet as Image, View Windows, folders, sample projects.
+
+## Matrix cells in data-free copies (2026-12-08, codex:apple)
+
+The copy helper previously cleared only workbooks, leaving matrix numeric cells in Save/Duplicate
+Project without Data. It now replaces every matrix sheet's cells with the existing missing-value
+representation while retaining dimensions, coordinate maps, labels, IDs, names and active sheet.
+The source matrix buffers are unchanged; matrix-only and already blank projects are supported.
+This is a correction to Sheaf's explicit all-values clearing policy, not a fresh Origin measurement.
+The original Native2016 questions remain open. New Graph, menus, model and IO rules are unchanged.
+
+Four Core regressions cover mixed/matrix-only copies, source-buffer independence and blank-matrix
+shape/identity/idempotence. The clean baseline has two expected failures and two passing controls
+on unchanged production. A new App regression saves/reloads `.sheaf` and `.opj` matrix copies, checks
+source/undo/dirty/path/SVG preservation, then checks the unsaved Duplicate result. The `.opj` reopen
+uses the existing companion-aware loader; the normal `.opj.sheaf` companion is retained.
+Fmt, strict Core/App all-target Clippy, all 1,178 Core tests (one existing skip), all seven no-data
+App cases, inventory and scope/history checks pass with source hashes fixed. The new UI case passes
+on its first run. Independent inspection of the fresh `.sheaf` ZIP confirms both raw matrix payloads
+contain only missing values (ten cells). The full workspace gate is pending; Native parity remains open.

@@ -550,6 +550,8 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T681](T681-ascii-detection.md) | ASCII import: data start and delimiter detected as Origin 2016 (35 files compared) | S | done 2026-12-08 (import-ascii 4.1) |
+| [T676](T676-wavelet-missing-values.md) | Missing values in the wavelet tools (as Origin 2016) and STFT (refused) | S | done 2026-12-08 (analysis-tools 19.7a) |
 | [T675](T675-trace-merge-middle-row.md) | Trace Interpolation: near-equal runs chain and keep the middle row's value, as Origin 2016 | S | done 2026-12-08 (analysis-tools 16) |
 | [T674](T674-fft-filter-missing-values.md) | Missing values in FFT Filters (left out, as Origin 2016) and IFFT (refused) | S | done 2026-12-08 (analysis-tools 15.2) |
 | [T673](T673-signal-missing-values.md) | Missing values inside signals: Decimation, Convolution and Correlation as Origin 2016 | S | done 2026-12-08 (analysis-tools 13, 13.4) |

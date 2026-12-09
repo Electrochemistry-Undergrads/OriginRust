@@ -1876,7 +1876,8 @@ Decompose (`dwt`) and Reconstruct (`idwt`, a missing approximation coefficient) 
 0 there. Denoise (`wtdenoise`) and Smooth (`wtsmooth`) leave the row out, work on the 15 others (the same values as
 for those 15 rows alone) and keep the row missing in the X and Y of the result. Sheaf does the same (it refused
 missing values before); a missing detail coefficient in Reconstruct is read as 0 like the approximation one (not
-measured separately). Continuous Wavelet still refuses them.
+measured separately). Continuous Wavelet refuses them, as Origin 2016's `cwt` gives no result for a missing
+value in the signal or in the scales (`re-workspace/scratch/t679`).
 
 ### 19.8 Not measured
 

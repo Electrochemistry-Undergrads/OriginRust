@@ -198,7 +198,12 @@ The CSV import is expected to handle quoted fields natively; the CSV filter file
 
 Missing values:
 - An empty cell (two adjacent delimiters, or a missing trailing cell) imports as a blank cell. In modern versions blank cells stay blank (not filled with the special missing value); see the workbook spec. **[W]**
-- The words "NaN", "NA", "--" and similar strings as numeric values are **[?]**. Safe rule: treat as missing in numeric columns.
+- The words "NaN", "NA", "--" and similar strings as numeric values: measured in Origin 2016 (T681, `m01.txt`, a tab
+  file `x y` and rows `1 NaN` .. `20 NAN` above four rows of numbers): only `--` (and an empty cell) is a missing value;
+  `NaN`, `nan`, `NAN`, `NA`, `N/A`, `#N/A`, `-`, `---`, `inf`, `Inf`, `-inf`, `1.#INF`, `1e999`, `<LOD`, `n.d.`,
+  `null`, `.` and `?` stay text cells of a Text & Numeric column. For the data start they count as text too: the rows
+  `1 NaN` to `4 N/A` at the top became header lines and the data began at `5 --`. Sheaf keeps its wider list of
+  no-value markers (rule 1 below), so such rows are data rows in Sheaf.
 - A text cell in a column typed numeric, with NonNum=1, converts the column to the mixed text-and-numeric format.
 
 **Measured in Origin 2016 (T312, 2026-11-21; `re-workspace/scratch/import-nonnum/`).** `impasc` with
@@ -226,7 +231,7 @@ Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the mea
 
 1. No-value markers. These are not numbers: `NA`, `N/A`, `#N/A`, `n.a.`, `n.d.`, `nd`, `bdl`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NUM!` (any letter case), any string made only of dashes (`-`, `--`, `----`, en and em dashes), and any string that starts with `<` followed by something (`<LOD`, `<0.05`). `NaN` and `inf` are real numbers. Since the measurement in section 15 a marker is a text cell like any other non-number: it stays in the cell as text (shown as typed) and the numeric views see it as missing. A column that holds only markers is a text column.
 2. Column type (changed, see section 15): a column with at least one number is a Text & Numeric column (`ColumnData::Mixed`); every cell that is not a number stays a text cell. There is no ratio. A column without any number is a text column. A text column is designated Label, except the first column when "first column is X" is on (the default): Origin designates the columns of a text file by position, so sample names in the first column are the X column and the Y columns are drawn against them (graphing.md section 14.6).
-3. Data start. Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
+3. Data start (see also 4.1: since T681 the start then moves up to the first line that fits the columns). Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
 4. Quoted fields may contain line breaks. The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record). If a quote is still open at the end of the file, the file is cut into plain lines instead. Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
 
 Not decided (but see section 15, where Sheaf keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
@@ -503,7 +508,7 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 1. Exact auto-detect rules for data start and delimiter choice (section 4; measured in part, 4.1).
 2. Whether consecutive spaces collapse when Delimiter is space or tab/space.
 3. Default behavior and effect of Qualifier/RemoveQuotes in `impCSV`, and which character it assumes.
-4. Which strings (NaN, NA, "--", empty) become missing in numeric columns.
+4. Which strings (NaN, NA, "--", empty) become missing in numeric columns (measured, section 7: only `--` and empty).
 5. Whether ISO date strings are auto-recognised as Date without a custom pattern.
 6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252).
 7. How the Comments range is joined when it spans several lines.

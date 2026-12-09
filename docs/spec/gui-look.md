@@ -756,8 +756,10 @@ draft disables OK, Enter and Add to Custom; a valid edit in another form or a sa
 colour recovers the draft. A saved colour resets all three forms. Merely displaying
 rounded HSL values does not replace an exact RGB or HTML seed. Existing selected-range,
 stale-request, Enter/Cancel, well-storage, one-step history and project/companion paths
-are reused. Format Cells, Worksheet Properties, graph choosers and the shared text editor retain their existing
-controls; HSL there and the Native edge measurements remain separate work.
+are reused. Graph-font Custom RGB uses the same conversion helper and its own captured
+font draft (graphing 7.4). Format Cells, Worksheet Properties, graph fill/line choosers
+and the selected-text editor retain their separate controls; HSL there and the Native
+edge measurements remain separate work.
 
 **Reusable worksheet Custom wells (T59, documented contract, 2026-11-17).**
 [FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/) includes

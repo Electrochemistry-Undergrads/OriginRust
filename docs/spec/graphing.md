@@ -931,6 +931,28 @@ pilot used a malformed wait delimiter and is excluded. Both owned instances/help
 These property/pixel controls establish RGB application, not the native custom-picker geometry;
 the compact numeric submenu is Sheaf UI. Other colour lists, Auto and palette storage remain open.
 
+Graph-font HSL draft follow-up (2026-12-08): the same Custom RGB submenu adds
+Hue, Saturation and Luminance beside the decimal RGB fields, retaining six-digit
+HTML input. All six numeric fields accept whole numbers from 0 to 255. The last
+edited representation controls preview, Add to Custom, Apply and Enter; an invalid
+active representation cannot fall back to another valid form. Valid RGB or HTML
+edits refresh the displayed HSL coordinates; valid HSL edits refresh RGB and HTML.
+Merely opening or accepting the chooser preserves the exact RGB seed, since its
+rounded HSL display can lose precision (32/128/224 displays 149/193/128, whose
+reverse conversion is 32/127/224). Saved colours remain opaque RGB.
+
+The conversion reuses the checked eight-bit worksheet chooser mathematics. Three
+archived Origin 2016 worksheet controls (`scratch/t59-custom-colors/rgb/` and
+`slots/`) display RGB17/34/51 as HSL149/128/34, RGB32/128/224 as149/193/128 and
+RGB64/192/192 as128/129/128. These support the 255-scale inference; they do not
+measure graph-picker HSL mutations, accepted bounds or edge rounding. The compact
+layout, byte validation, nearest-byte conversion, hue255 wrapping to hue0 and
+achromatic RGB displaying hue0 are explicit Sheaf policies. There is no fresh
+native measurement in this slice. The existing captured target, revision,
+generation, history and inline-colour precedence paths remain unchanged. The
+worksheet chooser uses the same conversion helper and keeps its own captured draft;
+selected-text editor controls retain their separate implementation.
+
 `text_format::{Snapshot, Target, Change, Request}` separates widget changes from target application.
 T59 can add its cell target behind the same toolbar. Requests capture graph/layer/object plus
 document generation and revision. Dispatch rechecks active selection and dialog/cell editing state;

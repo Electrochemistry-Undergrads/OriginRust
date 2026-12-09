@@ -5,7 +5,7 @@ fn byte(value: f64) -> u8 {
     (value * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
-pub(super) fn from_rgb(color: Color) -> [u8; 3] {
+pub(crate) fn from_rgb(color: Color) -> [u8; 3] {
     let [r, g, b] = [color.r, color.g, color.b].map(|v| f64::from(v) / 255.0);
     let hi = r.max(g).max(b);
     let lo = r.min(g).min(b);
@@ -25,7 +25,7 @@ pub(super) fn from_rgb(color: Color) -> [u8; 3] {
     [byte(hue), byte(saturation), byte(light)]
 }
 
-pub(super) fn to_rgb([hue, saturation, luminance]: [u8; 3]) -> Color {
+pub(crate) fn to_rgb([hue, saturation, luminance]: [u8; 3]) -> Color {
     let h = (f64::from(hue) / 255.0).rem_euclid(1.0) * 6.0;
     let s = f64::from(saturation) / 255.0;
     let l = f64::from(luminance) / 255.0;

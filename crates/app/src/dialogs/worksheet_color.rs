@@ -1,6 +1,6 @@
 //! An opaque RGB/HTML/HSL chooser for a captured worksheet Format-toolbar target.
 
-mod hsl;
+use crate::custom_colors::hsl;
 mod html;
 
 use crate::text_format::{Change, Request, Snapshot};

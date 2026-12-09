@@ -33,6 +33,7 @@ mod format_clip_persistence;
 mod frozen_panes;
 mod graph_classic_colors;
 mod graph_data_tools;
+mod graph_font_hsl;
 mod graph_font_rgb;
 mod graph_scale;
 mod graph_zoom;

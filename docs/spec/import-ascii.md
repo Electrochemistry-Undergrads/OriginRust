@@ -139,6 +139,33 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
 5. If the file has no numeric rows at all, treat as all-text; allowed only if AllowAllText is on.
 6. If delimiter is auto: try candidate delimiters on the test lines and pick the one giving the highest count of lines with the same (greater than 1) cell count. **[I]**
 
+### 4.1 Measured in Origin 2016 (T681, 2026-12-08)
+
+35 crafted files through `impasc` with the automatic settings (`re-workspace/scratch/t681`, local only: `h01`..`h22`,
+`d01`..`d10`, `e01`..`e03`; Sheaf's tests `headers_and_data_start_as_origin_2016_detects_them` and
+`icp_oes_export_is_detected_without_any_option` in `crates/io/src/ascii.rs`):
+
+- **Data start**: the first line whose cells fit the data columns starts the data, and every line after it is data,
+  even a line of text (`1,2` above `a,b` and numbers: 7 data rows from line 1, no names; `A,B`, `1,2`, `units,u`,
+  numbers: names A, B and `units,u` a data row; `note here` between numbers stays a data row). A line fits when it has
+  the data's field count, a number in a number column and no text in one; a text column takes anything (`Wavelength
+  (nm),238.204,...` above `Blank,...` rows of an ICP-OES export is the first data row, so only `Sample Name,...` is a
+  header line). A line with text in a number column stays a header line (`Date: 2020, 1, 1` above `x,y,z`: long names
+  `Date: 2020`, `1`, `1` and units x, y, z; `Wavelength,500,600,700` above `T,a,b,c` likewise). Sheaf: after its own
+  search for the data block (three numeric lines, `find_data_start`) the start moves up to the first line that fits.
+- **Delimiter**: header lines of words do not decide it. `Header text` above tab-separated `x y` and data, five `Run
+  k` lines above tab data, and `File: run1` above `Potential/V, Current/A` and `0.1, 1e-6` rows keep the tab or the
+  comma (Sheaf voted for blanks, which split the header lines too). Sheaf now takes a tab, comma or semicolon when the
+  file ends in at least four lines it splits alike into more than one field (Origin's `MinTestLns`), unless a field
+  there is two numbers apart by a blank (`1,5 2,5`: decimal commas between blanks); otherwise the old vote.
+- **Where Sheaf keeps its own result** (Origin's is worse or not general): `Date: Dec 8, 2026` above blank-separated
+  data made Origin split on the comma and read `7 8` as 78 (Sheaf: blanks, names x, y); `First Name; Last Name` above
+  `1;2` rows gave Origin one column (Sheaf: two); four `a b` lines above only three tab lines gave Origin seven data
+  rows with the words in them (Sheaf: the words as names, units and comments); `Potential/V` stays one long name in
+  Origin 2016 (Sheaf splits name and unit, section 14); a single `a b c` line above three tab fields became the first
+  long name in Origin (Sheaf: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
+  Sheaf: text).
+
 Edge cases to decide: a data row with fewer cells than the data structure (pad with missing); a trailing delimiter at the end of a line (CH Instruments files do not have one, but many CSVs do; an extra empty trailing column should be dropped **[I]**); blank lines within data (skipped or an empty row **[?]**).
 
 ## 5. Numeric separators (P0)
@@ -473,7 +500,7 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 
 ## Unknowns that need a check against running Origin
 
-1. Exact auto-detect rules for data start and delimiter choice (section 4).
+1. Exact auto-detect rules for data start and delimiter choice (section 4; measured in part, 4.1).
 2. Whether consecutive spaces collapse when Delimiter is space or tab/space.
 3. Default behavior and effect of Qualifier/RemoveQuotes in `impCSV`, and which character it assumes.
 4. Which strings (NaN, NA, "--", empty) become missing in numeric columns.

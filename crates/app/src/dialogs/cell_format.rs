@@ -70,6 +70,8 @@ pub struct CellFormatDialog {
     pub book: WindowId,
     sheet: usize,
     target: FormatTarget,
+    generation: u64,
+    revision: u64,
     shown: Edit,
     /// What the sheet had when the window opened or Apply was last pressed.
     base: Edit,
@@ -107,6 +109,8 @@ impl CellFormatDialog {
             book,
             sheet,
             target,
+            generation: doc.generation(),
+            revision: doc.revision(),
             base: shown.clone(),
             shown,
             fonts: installed_fonts(),
@@ -127,6 +131,7 @@ impl CellFormatDialog {
             }
         });
         self.base = self.shown.clone();
+        self.revision = doc.revision();
     }
 
     fn clear(&self, doc: &mut Document) {
@@ -144,7 +149,10 @@ impl CellFormatDialog {
 
     /// Draws the window; false when it closed.
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> bool {
-        if doc.project().workbook(self.book).and_then(|b| b.sheets.get(self.sheet)).is_none() {
+        if self.generation != doc.generation()
+            || self.revision != doc.revision()
+            || doc.project().workbook(self.book).and_then(|b| b.sheets.get(self.sheet)).is_none()
+        {
             return false;
         }
         let mut open = true;

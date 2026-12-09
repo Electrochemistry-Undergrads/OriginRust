@@ -760,6 +760,23 @@ not measured Native2016 layout or file formats. Category defaults/families, mode
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
+**Format Cells draft lifetime (T59, Sheaf policy, 2026-12-09).**
+The dialog captures the document generation and revision with its existing cell or
+label target. An external edit, Undo/Redo, view adjustment that changes the document
+revision, or whole-project replacement closes the old dialog without applying its
+draft or creating a history step. A replacement retaining the same workbook IDs is
+still a new document generation. This conservative snapshot policy follows the
+existing Worksheet Properties lifecycle; it is not a new native measurement.
+
+The dialog refreshes its captured revision after its own successful Apply. Further
+Apply/OK actions remain usable and retain separate undo steps, changed-property
+masks and effective no-op behavior. Moving the live cell selection alone keeps the
+original captured target because that selection is app state, outside the document.
+Existing optional colours, numeric RGB/HTML/HSL drafts, None, Clear Formats and
+format calculations keep their behavior. Closing a stale window retains formats
+already applied and discards only its remaining local draft; existing history and
+preference storage are unchanged. No model, Core, IO or project-file fields are added.
+
 **Format Cells numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
 The two optional text/fill controls add a separate RGB / HSL... entry. Six numeric
 fields accept whole numbers from 0 to 255; the last edited RGB or HSL group controls

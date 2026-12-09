@@ -16,6 +16,7 @@ mod axis_style_format;
 mod cell_format;
 mod cell_format_hsl;
 mod cell_format_html;
+mod cell_format_lifetime;
 mod cell_notes;
 mod color_scale;
 mod comparison_plot;

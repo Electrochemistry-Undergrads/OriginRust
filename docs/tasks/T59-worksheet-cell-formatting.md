@@ -467,3 +467,29 @@ One Undo restores each entire project and exact original worksheet PNG bytes.
 Source/artifact hashes and unchanged parent dialogs/wrapper/math/pool are checked
 and frozen. Full workspace verification and local-main integration remain pending;
 no full-suite or native syntax/opacity parity is claimed.
+
+Format Cells stale-draft follow-up (codex/johan-t59-cell-lifetime, 2026-12-09):
+the prior presence-only target check allowed an old Format Cells draft to remain
+open after external revisions and whole-project replacement with reused IDs.
+The dialog now captures document generation/revision and closes stale drafts, using
+the existing Properties snapshot policy. Its own Apply refreshes the revision so
+repeated Apply and unchanged OK remain usable. GUI3 records this conservative Sheaf
+lifecycle rule; no new native measurement or native interaction parity is claimed.
+
+Only two snapshot fields/constructor values, the early show guard and post-Apply
+revision refresh change in runtime. Edit masks, calculations, target construction,
+numeric chooser bodies, Properties, shared math/pool, history and files stay fixed.
+The unchanged-runtime baseline has one stale-draft failure and one repeated-Apply
+control pass. An initial inconclusive 0/2 baseline is archived: its font-style
+control omitted existing retained row heights. The corrected control uses two
+colour changes while retaining full-project/captured-target/two-step Undo assertions;
+runtime stays unchanged. Four UI cases cover external edit/replacement, Undo/Redo, numeric drafts
+after Apply, no-op OK, changed live selection, exact captured targets and whole-project
+history preservation. Numeric stale-close coverage also verifies exact export pixels.
+Formatting, strict App/all-target Clippy, all 33 related Format Cells/Properties
+tests, the 52-location inventory and whitespace checks pass. Four new UI cases
+verify the captured-target/repeated-Apply control, stale edit/replacement, external
+Undo/Redo, numeric draft lifetime and exact stale-close export pixels. Snapshot-only
+runtime scope and source hashes are checked and frozen. Full workspace verification
+and local-main integration remain pending; no full-suite or native interaction parity
+is claimed.

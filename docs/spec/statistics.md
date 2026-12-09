@@ -1185,9 +1185,17 @@ would stay empty) are refused.
 `F` to 1e-9, sizes and initial centres exact. Hand-worked tests in `kmeans.rs`; the table order and titles of the
 result sheet in `multivariate.rs`.
 
+### 18.3a Missing values and too many clusters (T683, measured 2026-12-09)
+
+`re-workspace/scratch/t683` p1: the twelve cases of suite 1 with B missing in case 3 gave exactly the clusters,
+centres and ANOVA of the eleven other cases; the report's N is 11 for both variables, the missing count 0 for A and 1
+for B (each variable's own blank cells), and case 3 has an empty row in the membership sheet. Sheaf matches (it
+reported N as each variable's own count, 12 for A). Four clusters on six cases with three distinct values: Origin
+refuses (no report), as Sheaf does (an empty cluster).
+
 ### 18.4 Not measured
 
-- Missing values, the iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a
+- The iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a
   user-chosen set of initial centres (Origin's dialog offers other initial-centre choices that were not run), a case
   that ties between two centres at the first assignment other than the ones in the runs, k-medians, the graph that
   Origin draws (`plot`, `iy`: not run, the call needs a range of plot variables), the Input Data and Notes tables

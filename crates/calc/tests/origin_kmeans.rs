@@ -173,3 +173,28 @@ fn two_variables_fifteen_cases() {
         &[4, 4, 2, 2, 3],
     );
 }
+
+#[test]
+fn a_case_with_a_missing_number_is_left_out() {
+    // T683 (re-workspace/scratch/t683 p1): the twelve cases with B missing in case 3 give the same clusters as the
+    // eleven others; A reports N 11 and no missing, B N 11 and one missing, and case 3 has no cluster.
+    let mut gap = twelve();
+    gap[1][2] = f64::NAN;
+    let r = run(&gap, 2);
+    let mut eleven = twelve();
+    eleven[0].remove(2);
+    eleven[1].remove(2);
+    let s = run(&eleven, 2);
+    assert_eq!((r.count.clone(), r.missing.clone()), (vec![11, 11], vec![0, 1]));
+    close(r.mean[0], 5.1363636363636367, 1e-12, "mean A");
+    close(r.sd[1], 2.5725827135743993, 1e-12, "SD B");
+    for (a, b) in r.clusters.iter().zip(&s.clusters) {
+        assert_eq!(a.count, b.count);
+        close(a.centre[0], b.centre[0], 1e-12, "centre");
+    }
+    assert!(r.membership[2].is_none());
+    assert_eq!(r.membership.iter().flatten().count(), 11);
+    // Four clusters on three distinct cases: Origin refuses (no report).
+    let same = vec![vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0], vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0]];
+    assert!(kmeans(&same, &KmeansOptions { clusters: 4, max_passes: 100 }).is_err());
+}

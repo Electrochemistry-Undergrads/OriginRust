@@ -23,8 +23,12 @@
 //!   by cluster (`k - 1` and `n - k` degrees of freedom, mean squares, `F` and its probability).
 //! - Per case the cluster number and the distance to its centre.
 //!
-//! Not measured: missing values (a row with a missing number in any column is left out here), the meaning of the
-//! iteration-limit option (the run with the limit set to 1 gave the same centres as the default).
+//! - Missing values (measured, T683): a case with a missing number in any variable is left out of everything; each
+//!   variable's N is the number of cases used and its missing count its own blank cells, and the case has no
+//!   cluster. More clusters than distinct cases is refused.
+//!
+//! Not measured: the meaning of the iteration-limit option (the run with the limit set to 1 gave the same centres as
+//! the default).
 
 use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 
@@ -106,7 +110,8 @@ pub struct VariableAnova {
 /// The result of a k-means cluster analysis.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kmeans {
-    /// Per variable: cases with a number, cases without, mean and sample standard deviation of the cases used.
+    /// Per variable: cases used (those with a number in every variable, Origin 2016's N, T683), its own cases without
+    /// a number, mean and sample standard deviation of the cases used.
     pub count: Vec<usize>,
     pub missing: Vec<usize>,
     pub mean: Vec<f64>,
@@ -254,8 +259,8 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
     let sd: Vec<f64> = (0..p)
         .map(|j| (rows.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / (nf - 1.0).max(1.0)).sqrt())
         .collect();
-    let count: Vec<usize> = (0..p).map(|j| (0..len).filter(|&i| !value(j, i).is_nan()).count()).collect();
-    let missing: Vec<usize> = count.iter().map(|&c| len - c).collect();
+    let count = vec![n; p];
+    let missing: Vec<usize> = (0..p).map(|j| (0..len).filter(|&i| value(j, i).is_nan()).count()).collect();
     let mut clusters: Vec<Cluster> = (0..k)
         .map(|q| Cluster {
             initial: initial[q].clone(),
@@ -335,7 +340,8 @@ mod tests {
         let x = vec![vec![1.0, f64::NAN, 2.0, 9.0, 10.0], vec![1.0, 5.0, 2.0, 9.0, 11.0]];
         let r = kmeans(&x, &KmeansOptions { clusters: 2, max_passes: 10 }).unwrap();
         assert_eq!(r.membership[1], None);
-        assert_eq!(r.count, vec![4, 5]);
+        // Origin 2016 (T683): N is the cases used for every variable, missing the variable's own blanks.
+        assert_eq!(r.count, vec![4, 4]);
         assert_eq!(r.missing, vec![1, 0]);
         assert_eq!(kmeans(&x, &KmeansOptions { clusters: 1, max_passes: 10 }), Err(KmeansError::TooFewClusters));
         assert!(matches!(

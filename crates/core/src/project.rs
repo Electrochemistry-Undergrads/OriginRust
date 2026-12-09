@@ -2468,11 +2468,70 @@ impl Project {
         Ok(graph)
     }
 
-    /// Stacked Histograms (graphing spec 13.16): one histogram panel for each Y column that holds numbers, from the
-    /// top in the order of `ys`, linked to share one X scale, and drawn with the same bins in every panel: the
-    /// bins the usual rule gives for all the values together (Sheaf's choice, not measured in Origin). Each
-    /// panel has its own count axis. Columns without numbers are left out; with none left it is an error.
+    /// Origin's Stacked Histograms preset (graphing 13.16): bottom-first panels with
+    /// independent bins and axes, five-percent gaps and red hatching on white.
     pub fn plot_stacked_histograms(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
+        use crate::Color;
+        use crate::graph::{FillPattern, FillStyle, HistogramStyle, LegendPosition};
+        let columns: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_some()).collect();
+        let opts = sheaf_calc::freq::FreqOptions {
+            min: None,
+            max: None,
+            size: sheaf_calc::freq::BinSize::Auto,
+            below: false,
+            above: false,
+        };
+        let styles: Vec<Option<HistogramStyle>> = columns
+            .iter()
+            .map(|y| {
+                sheaf_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
+                    let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
+                    HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) }
+                })
+            })
+            .collect();
+        if styles.iter().all(Option::is_none) {
+            return Err(ProjectError::StackedHistogramsNeedNumbers);
+        }
+        let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
+        let mut layout = PanelLayout::stack(groups.len());
+        layout.margin_left = 25.0;
+        layout.margin_right = 5.0;
+        layout.v_gap = 5.0;
+        layout.link_x = false;
+        // Retain the former large-panel capacity when fixed gaps would consume the page.
+        if layout.frames().is_err() {
+            layout.v_gap = 0.0;
+        }
+        let graph = self.plot_panels(Template::StackedHistograms, &groups, &layout)?;
+        if let Some(g) = self.graph_mut(graph) {
+            for (k, (layer, style)) in g.layers.iter_mut().zip(styles).enumerate() {
+                layer.x_axis.show_title = k == 0;
+                for axis in [&mut layer.x_axis, &mut layer.y_axis] {
+                    axis.show_opposite = true;
+                    axis.opposite_ticks = false;
+                }
+                layer.legend.visible = true;
+                layer.legend.position = LegendPosition::Automatic;
+                layer.legend.background = Some(Color::WHITE);
+                for plot in &mut layer.plots {
+                    plot.hist = style.unwrap_or_default();
+                    plot.line.color = Color::RED;
+                    plot.symbol.color = Color::WHITE;
+                    plot.auto_color = false;
+                    plot.decor.fill = FillStyle {
+                        pattern: FillPattern::BackwardDiagonal,
+                        pattern_color: Color::RED,
+                        ..FillStyle::default()
+                    };
+                }
+            }
+        }
+        Ok(graph)
+    }
+
+    /// Separate-layer Grouped Histograms retain their shared-bin, linked-X layout.
+    pub(crate) fn plot_shared_histogram_panels(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
         use crate::graph::HistogramStyle;
         use crate::panels::{PanelLayout, PanelOrder};
         let columns: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_some()).collect();

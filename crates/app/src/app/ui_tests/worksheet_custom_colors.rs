@@ -10,7 +10,11 @@ fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
 fn channel(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
     click(h, &format!("Worksheet color: {label}"));
     ctrl(h, egui::Key::A);
-    h.event(egui::Event::Text(value.into()));
+    if value.is_empty() {
+        h.key_press(egui::Key::Backspace);
+    } else {
+        h.event(egui::Event::Text(value.into()));
+    }
     settle(h);
 }
 
@@ -237,4 +241,118 @@ fn enter_accepts_valid_rgb_and_unchanged_default_color_has_no_undo() {
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     assert!(h.state().worksheet_color.is_none());
+}
+
+#[test]
+fn html_text_and_fill_drafts_apply_to_the_captured_cell_with_one_undo_step() {
+    let mut h = start_sheet("worksheet-html-colors");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    for (fill, html, color) in [
+        (false, "#1f4db4", sheaf_core::Color::rgb(31, 77, 180)),
+        (true, "A0b0C0", sheaf_core::Color::rgb(160, 176, 192)),
+    ] {
+        let before = project(&h).clone();
+        let revision = h.state().doc.revision();
+        custom(&mut h, fill);
+        assert!(h.query_by_label("Worksheet color: HTML").is_some(), "worksheet custom colors need HTML entry");
+        channel(&mut h, "HTML", html);
+        assert_eq!(project(&h), &before, "HTML input only edits the chooser draft");
+        assert_eq!(h.state().doc.revision(), revision);
+        click(&mut h, "OK");
+        let style = sheet(&h).cell_format_at(b, 1);
+        assert_eq!(if fill { style.fill } else { style.text_color }, Some(color));
+        assert_eq!(h.state().doc.revision(), revision + 1);
+        assert_eq!(h.state().doc.undo_label(), Some("Format cells"));
+        assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, None);
+        assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
+        let after = project(&h).clone();
+        h.state_mut().doc.undo();
+        settle(&mut h);
+        assert_eq!(project(&h), &before);
+        h.state_mut().doc.redo();
+        settle(&mut h);
+        assert_eq!(project(&h), &after);
+    }
+    assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
+}
+
+#[test]
+fn html_validation_rgb_recovery_cancel_enter_and_noops_keep_history_intact() {
+    let mut h = start_sheet("worksheet-html-validation");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    let before = project(&h).clone();
+    let revision = h.state().doc.revision();
+    custom(&mut h, true);
+    for invalid in ["", "#123", "#12345678", "GG0000", "+12345", "１２３４５６"] {
+        channel(&mut h, "HTML", invalid);
+        assert!(h.get_by_label("OK").accesskit_node().is_disabled(), "invalid HTML {invalid:?}");
+        assert!(
+            h.get_by_label("Worksheet color: Add to Custom").accesskit_node().is_disabled(),
+            "invalid HTML {invalid:?}"
+        );
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+        assert!(h.state().worksheet_color.is_some());
+        assert_eq!(project(&h), &before);
+        assert_eq!(h.state().doc.revision(), revision);
+    }
+    rgb(&mut h, [17, 34, 51]);
+    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#112233"));
+    channel(&mut h, "HTML", "#010203");
+    for (name, expected) in [("Red", "1"), ("Green", "2"), ("Blue", "3")] {
+        assert_eq!(
+            h.get_by_label(&format!("Worksheet color: {name}")).accesskit_node().value().as_deref(),
+            Some(expected)
+        );
+    }
+    click(&mut h, "Cancel");
+    assert_eq!(project(&h), &before);
+    assert_eq!(h.state().doc.revision(), revision);
+    custom(&mut h, true);
+    channel(&mut h, "HTML", "  #abcdef  ");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(h.state().worksheet_color.is_none());
+    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(sheaf_core::Color::rgb(171, 205, 239)));
+    let applied = project(&h).clone();
+    let revision = h.state().doc.revision();
+    custom(&mut h, true);
+    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#ABCDEF"));
+    channel(&mut h, "HTML", "abcdef");
+    click(&mut h, "OK");
+    assert_eq!(project(&h), &applied);
+    assert_eq!(h.state().doc.revision(), revision, "a different HTML spelling is not a format edit");
+}
+
+#[test]
+fn html_saved_wells_are_preference_only_and_recover_an_invalid_draft() {
+    let mut h = start_sheet("worksheet-html-well");
+    let file = save_dir("worksheet-html-well").join("custom-colors.json");
+    crate::custom_colors::initialize(Some(file.clone()));
+    let before = project(&h).clone();
+    let revision = h.state().doc.revision();
+    custom(&mut h, false);
+    channel(&mut h, "HTML", "#1F4DB4");
+    click(&mut h, "Worksheet color: Add to Custom");
+    let saved = std::fs::read(&file).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+    assert_eq!(json["colors"], serde_json::json!([sheaf_core::Color::rgb(31, 77, 180)]));
+    assert_eq!(project(&h), &before);
+    click(&mut h, "Cancel");
+    assert_eq!(h.state().doc.revision(), revision);
+    custom(&mut h, false);
+    channel(&mut h, "HTML", "not a color");
+    assert!(h.get_by_label("Worksheet color: Add to Custom").accesskit_node().is_disabled());
+    click(&mut h, "Worksheet color: Custom colors");
+    click(&mut h, "Worksheet color: Custom 31,77,180");
+    assert_eq!(h.get_by_label("Worksheet color: HTML").accesskit_node().value().as_deref(), Some("#1F4DB4"));
+    assert_eq!(project(&h), &before);
+    click(&mut h, "OK");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(31, 77, 180)));
+    assert_eq!(std::fs::read(file).unwrap(), saved);
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(project(&h), &before);
+    crate::custom_colors::initialize(None);
 }

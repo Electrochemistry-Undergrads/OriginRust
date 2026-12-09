@@ -55,6 +55,156 @@ fn rgb(h: &mut Harness<'static, SheafApp>, fill: bool, values: [&str; 3]) {
 }
 
 #[test]
+fn html_fill_uses_the_captured_object_and_one_undo() {
+    let mut h = setup("object-html-fill");
+    let before = project(&h).clone();
+    let id = graph(&h).id;
+    open(&mut h, true);
+    channel(&mut h, true, "HTML", "#1f4db4");
+    seed(&h, true, ["31", "77", "180"]);
+    assert_eq!(project(&h), &before, "editing HTML remains a picker draft");
+    click(&mut h, "Apply Object fill color");
+    closed(&h, true);
+    let mut expected = before.clone();
+    expected.graph_mut(id).unwrap().layers[0].shapes[0].fill = Some(Color::rgb(31, 77, 180));
+    assert_eq!(project(&h), &expected);
+    let colors = rendered_colors(&h, ObjectKind::Shape(0), true);
+    assert!(!colors.is_empty() && colors.iter().all(|c| *c == Color::rgb(31, 77, 180)));
+    menu(&mut h, "Edit", "Undo");
+    assert_eq!(project(&h), &before);
+}
+
+fn html_value(h: &Harness<'static, SheafApp>, fill: bool) -> Option<String> {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: HTML", prefix(fill)))
+        .accesskit_node()
+        .value()
+        .map(|s| s.to_string())
+}
+
+#[test]
+fn html_enter_targets_supported_fills_and_lines_and_reapplying_keeps_history_unchanged() {
+    let mut h = setup("object-html-enter");
+    let id = graph(&h).id;
+    for (fill, object, raw, color) in [
+        (true, ObjectKind::Legend, "ffffff", Color::WHITE),
+        (true, ObjectKind::Shape(1), "000000", Color::BLACK),
+        (false, ObjectKind::Shape(3), "1f4Db4", Color::rgb(31, 77, 180)),
+        (false, ObjectKind::StraightLine(0), "#2080e0", Color::rgb(32, 128, 224)),
+    ] {
+        select(&mut h, object);
+        let before = project(&h).clone();
+        let before_revision = h.state().doc.revision();
+        open(&mut h, fill);
+        channel(&mut h, fill, "HTML", raw);
+        assert_eq!(project(&h), &before);
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+        closed(&h, fill);
+        let mut expected = before.clone();
+        let layer = &mut expected.graph_mut(id).unwrap().layers[0];
+        match object {
+            ObjectKind::Legend => layer.legend.background = Some(color),
+            ObjectKind::Shape(i) => {
+                if fill {
+                    layer.shapes[i].fill = Some(color)
+                } else {
+                    layer.shapes[i].color = color
+                }
+            }
+            ObjectKind::StraightLine(i) => layer.straight_lines[i].color = color,
+            _ => unreachable!(),
+        }
+        assert_eq!(project(&h), &expected);
+        if before == expected {
+            assert_eq!(h.state().doc.revision(), before_revision, "an already assigned HTML colour adds no history");
+        }
+        let colors = rendered_colors(&h, object, fill);
+        assert!(!colors.is_empty() && colors.iter().all(|c| *c == color), "{object:?}: {colors:?}");
+        let revision = h.state().doc.revision();
+        open(&mut h, fill);
+        assert_eq!(html_value(&h, fill), Some(format!("#{:02X}{:02X}{:02X}", color.r, color.g, color.b)));
+        click(&mut h, &format!("Apply {}", prefix(fill)));
+        assert_eq!(h.state().doc.revision(), revision);
+        if before != expected {
+            menu(&mut h, "Edit", "Undo");
+            assert_eq!(project(&h), &before);
+        }
+    }
+}
+
+#[test]
+fn html_invalid_input_never_applies_via_enter_or_custom_wells_and_rgb_recovers() {
+    for fill in [true, false] {
+        let mut h = setup(&format!("object-html-invalid-{fill}"));
+        let before = project(&h).clone();
+        let revision = h.state().doc.revision();
+        open(&mut h, fill);
+        for raw in ["", "#12345678", "#12GG56", "é12345"] {
+            channel(&mut h, fill, "HTML", raw);
+            assert!(h.get_by_label(&format!("Apply {}", prefix(fill))).accesskit_node().is_disabled());
+            assert!(h.get_by_label(&format!("{}: Add to Custom", prefix(fill))).accesskit_node().is_disabled());
+            assert!(h.query_by_label("Enter six hexadecimal digits, for example #1F4DB4.").is_some());
+            h.key_press(egui::Key::Enter);
+            settle(&mut h);
+            assert!(h.query_by_label(&format!("Apply {}", prefix(fill))).is_some());
+            assert_eq!(project(&h), &before);
+            assert_eq!(h.state().doc.revision(), revision);
+        }
+        for (name, value) in [("Red", "17"), ("Green", "131"), ("Blue", "213")] {
+            channel(&mut h, fill, name, value);
+        }
+        assert_eq!(html_value(&h, fill).as_deref(), Some("#1183D5"));
+        assert!(!h.get_by_label(&format!("Apply {}", prefix(fill))).accesskit_node().is_disabled());
+        click(&mut h, &format!("Cancel {}", prefix(fill)));
+        closed(&h, fill);
+        assert_eq!(project(&h), &before);
+        assert_eq!(h.state().doc.revision(), revision);
+    }
+}
+
+#[test]
+fn html_fill_and_line_keep_styles_wells_and_project_roundtrips() {
+    let mut h = setup("object-html-save");
+    let before = project(&h).clone();
+    let id = graph(&h).id;
+    let dir = save_dir("object-html-save");
+    let wells = dir.join("html-wells.json");
+    crate::custom_colors::initialize(Some(wells.clone()));
+    open(&mut h, true);
+    channel(&mut h, true, "HTML", "#1F4DB4");
+    click(&mut h, "Object fill color: Add to Custom");
+    assert_eq!(project(&h), &before);
+    let stored: serde_json::Value = serde_json::from_slice(&std::fs::read(&wells).unwrap()).unwrap();
+    let colors: Vec<Color> = serde_json::from_value(stored["colors"].clone()).unwrap();
+    assert_eq!(colors, [Color::rgb(31, 77, 180)]);
+    click(&mut h, "Apply Object fill color");
+    select(&mut h, ObjectKind::Shape(3));
+    open(&mut h, false);
+    channel(&mut h, false, "HTML", "C82864");
+    click(&mut h, "Apply Object line color");
+    let mut expected = before.clone();
+    let layer = &mut expected.graph_mut(id).unwrap().layers[0];
+    layer.shapes[0].fill = Some(Color::rgb(31, 77, 180));
+    layer.shapes[3].color = Color::rgb(200, 40, 100);
+    assert_eq!(project(&h), &expected);
+    let layer = &expected.graph(id).unwrap().layers[0];
+    for extension in ["sheaf", "opj"] {
+        let path = dir.join(format!("colored.{extension}"));
+        sheaf_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = sheaf_io::open_project(&path).unwrap();
+        let got = &reopened.project.graphs().next().unwrap().layers[0];
+        assert_eq!(got.shapes, layer.shapes);
+        assert_eq!(got.labels, layer.labels);
+        assert_eq!(got.legend, layer.legend);
+        assert_eq!(got.straight_lines, layer.straight_lines);
+    }
+    for _ in 0..2 {
+        menu(&mut h, "Edit", "Undo");
+    }
+    assert_eq!(project(&h), &before);
+}
+
+#[test]
 fn rgb_boundaries_reach_all_supported_objects_and_only_the_requested_property() {
     let mut h = setup("object-rgb-targets");
     let id = graph(&h).id;

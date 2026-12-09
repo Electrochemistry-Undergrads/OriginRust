@@ -945,8 +945,8 @@ then adds no history. Other font edits retain the flag. The
 title colours and Text Color Follows Plot; the
 [`axis -tt` reference](https://docs.originlab.com/labtalk/ref/axis-cmd/) ties the followed
 plot to title substitution. This toolbar switch is Sheaf policy, without a fresh
-Origin 2016 measurement. The existing renderer follows the first drawable plot;
-substitution-specific plot selection remains open. Toolbar Auto remains legend-only.
+Origin 2016 measurement. At this stage the renderer followed the first drawable plot;
+numeric title-reference selection is added in the follow-up below. Toolbar Auto remains legend-only.
 
 An owned Origin 2016 property control in the private `codex-t58-plot-color-points`
 worktree's `target/t58-title-fixed-color/native-recheck-1796128731331526600/` sets `xb.color=2`
@@ -965,7 +965,128 @@ states add no history. Project and OPJ companion saves retain the flag and fixed
 RGB backup. This route follows the current
 [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/); its menu
 placement is Sheaf UI, without a fresh Origin 2016 context-menu measurement.
-Rendering keeps the first-drawable-plot policy described above.
+Rendering uses the title-reference selection described below, with the first drawable plot as fallback.
+
+Indexed title references (2026-12-08): Cartesian X/Y titles substitute
+current-layer `%(n)` and `%(n,@option)` references using the existing plot-name/metadata decoder.
+Bare `%(n)` uses the existing plot label (first comment line, then long name, then short name);
+`@LG` requests the long/short name with units through the existing option decoder.
+The one-based number selects the layer's saved plot slot, including hidden plots. When the title's
+Follow Plot flag is set, its base text colour comes from the first valid explicit numeric reference;
+without one it retains the first-drawable-plot fallback. Multiple-reference priority is Sheaf policy.
+Axis lines and tick labels keep their existing colour source, and fixed title RGB remains available.
+Paired edges inherit their axis's title text and font settings, including with inward placement;
+facing-edge overrides do not store a separate title string. Separate opposed layers resolve their
+own title references and colours independently.
+
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents indexed plot references in axis titles; the
+[Title-tab reference](https://docs.originlab.com/origin-help/axesref-title/) ties followed colour to
+title substitution. This is documentation evidence, not a new native interaction measurement.
+Numeric substitution leaves protected `\h`, `\v` and `\ww` bodies and invalid or unsupported
+numeric forms intact. Inserted metadata is not rescanned for further substitutions or colour references. Automatic
+`%(?X)`/`%(?Y)` rules and surrounding markup remain unchanged. Broader complex options and
+the page's automatic title-index controls remain open. Rendering
+keeps the original title strings, source data and model/file fields unchanged.
+Validation: the baseline failed at the wrong red colour and literal indexed token. Formatting,
+strict Plot all-target Clippy, all 851 Plot library tests (including twelve title regressions),
+inventory and whitespace checks pass. Full workspace validation and local main merge remain pending.
+
+X/Y designation follow-up (2026-12-08): `%(nX)` and `%(nY)` select the named plot's
+X or Y column, independently of which axis owns the title. Metadata options use that
+column; bare forms retain the plot's label override before its selected column's
+existing defaults. ASCII designation letters are
+case-insensitive, with surrounding token whitespace accepted as for plain indices.
+The same plot supplies Follow Plot colour. A missing X column leaves that reference
+literal and does not select its colour; subsequent valid references still apply.
+Hidden slots retain their numbers. Doubled backslashes escape literal block markers;
+real protected blocks and inserted metadata retain the existing no-rescan rules.
+Z designations and complex options beyond the scalar patterns below remain unsupported. The
+LabTalk guide above documents X/Y designations; case/incomplete-source handling are
+explicit Sheaf policies, without a new Origin 2016 measurement. The baseline failed
+with an unresolved X-designated token. Formatting, strict Plot all-target Clippy,
+all 865 Plot library tests (eight new scene cases), inventory and diff checks pass.
+Full workspace verification and local-main integration remain pending.
+
+Layer-qualified title follow-up (2026-12-08): Cartesian titles accept `%(layer.plot)`
+and `%(layer.plotX)` / `%(layer.plotY)`, with the existing metadata options. Both
+indices are one-based saved slots in the owning graph. An unqualified index remains
+relative to the title's own layer. Hidden plots retain their slots. Follow Plot
+colour uses the selected plot in the selected layer; fixed title RGB, axis lines
+and tick colours keep their existing rules. Paired and inward titles use the same
+graph context for text and colour. Invalid layers, plots or selected columns stay
+literal and do not choose a colour source; later valid references still apply.
+Protected bodies and inserted metadata retain their no-rescan rules. Whitespace
+around the layer separator follows Sheaf's existing token-trimming policy.
+The LabTalk substitution guide above documents these qualified numeric forms.
+Z and broader complex options remain open; qualified automatic forms are described below.
+No new Origin 2016 measurement is claimed. Formatting, strict Plot all-target Clippy,
+all 874 Plot library tests (nine new scene cases), inventory and diff checks pass.
+Nextest recorded two leaky results; the workflow completed and the owned-target
+process audit was clear. Full workspace checks and local-main integration remain pending.
+
+Qualified automatic title follow-up (2026-12-08): `%(layer.?X)` and `%(layer.?Y)`
+use the selected layer's existing automatic-title decoder and metadata options.
+The source is its first drawable plot under Sheaf's current automatic-index policy;
+hidden, missing-Y and nonnumeric-Y plots follow the existing data collection rules.
+Histogram Count/data titles and missing-X Row/label/sampling fallbacks use the same
+decoder as local automatic titles. A valid empty layer uses its existing blank or
+facing-title fallback; an invalid layer remains literal. Follow Plot colour uses
+the selected layer's first drawable plot when available. The existing first-valid
+explicit-reference priority, fixed RGB, tick colours and no-rescan rules remain.
+The scene's already-collected layer data supplies both lookups; rendering does not
+collect the graph again per reference. The LabTalk guide above documents qualified
+automatic notation. The first-drawable policy remains Sheaf's existing choice;
+page automatic-index controls, Z and broader complex options stay open. No new Origin 2016
+measurement is claimed. The scene baseline failed with an unresolved qualified
+automatic token. Formatting, strict Plot all-target Clippy, all 884 Plot library
+tests (ten new scene cases), inventory and diff checks pass. The workflow completed
+with no surviving owned target processes or helpers. Full workspace verification
+and local-main integration remain pending.
+
+Bounded title metadata patterns (2026-12-08): column-backed Cartesian title
+references accept an `@(...)` option, for example `%(?Y,@(@LL<@LU>))`. Literal text
+and balanced parentheses surround case-insensitive scalar fields. Supported fields
+are `@LG`, `@U`, `@LL`, `@L`, `@LU`, `@LC`, `@LS`, `@C`, `@LA`, `@LN`, `@D`, `@W`,
+`@WL`, `@WS` and `@LP`, using the existing column decoder. Field names consume
+ASCII letters/digits; punctuation, spaces and Unicode text separate them. Empty
+fields retain authored punctuation; an empty pattern produces empty text.
+Real `\h(...)` and `\v(...)` bodies keep their field text literal, while doubled
+backslashes escape these markers. Inserted metadata is appended once and never
+rescanned. Surrounding graph styles, title colour selection, fixed RGB and axis
+colours retain their rules. Row/Count text fallbacks retain their built text.
+
+Unknown fields, unsupported parameter rows, nested patterns and general `%()` /
+`$()` expressions remain authored as whole tokens. Automatic-token scanning balances
+the outer compound and leaves unsupported or unclosed compounds intact, including
+nested substitutions. This is Sheaf's bounded, conservative policy. The shared
+scalar and legend decoders are unchanged; this extension applies to title paths.
+The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents the name/unit pattern, and the [Title-tab help](https://docs.originlab.com/origin-help/axesref-title/)
+documents combined metadata options. No new Origin 2016 measurement is claimed.
+Broader expression evaluation, additional parameter fields, Z and automatic title-index
+controls remain open. The baseline failed with an unresolved numeric title pattern.
+Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven new
+scene cases), inventory and diff checks pass. The shared scalar/legend decoder
+bodies match the prior checked source exactly. No owned workers remain; full
+workspace verification and local-main integration are pending.
+
+Qualified-title editor preview correction (2026-12-08): the disposable title
+preview keeps every saved layer slot and its metadata. It hides the other layers
+and removes links in the copy to prevent shared-panel title suppression, while
+the selected layer keeps its original index. Numeric and automatic qualified
+references, combined metadata and Follow Plot colour therefore use the same
+source rules as the graph scene. Local references stay relative to the selected
+layer; hidden source slots and fixed font colour retain their existing rules.
+The selected title is previewed even when its stored layer or axis is hidden.
+The document, revision and dirty state are unchanged. The raster baseline failed
+with an unresolved qualified token; no new Origin 2016 measurement is claimed.
+Formatting, strict App all-target Clippy, all 75 related editor/preview tests
+(seven new cases), inventory and diff checks pass. Three inspected rasters from
+the checked preview module show the qualified Y title, a second-layer X title
+and a qualified automatic title with their expected text and source colours.
+Full workspace verification and local-main integration remain queued with the
+formatting batch.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1046,6 +1167,33 @@ colours and Fill retains None; presets replace an unapplied RGB draft. Accepted 
 the same selection, history and native/companion save paths. Font/worksheet pickers, models,
 renderer/backends and the public basic-palette contract are unchanged.
 
+Object fill/line HTML entry (2026-12-08): the same Custom RGB submenus accept
+six ASCII hexadecimal digits, with optional `#`, either case and outer whitespace.
+Valid HTML updates the RGB channels; RGB edits update canonical `#RRGGBB` text.
+The last edited representation supplies the preview, Apply, unmodified Enter and
+Add to Custom. Invalid HTML disables both buttons and cannot apply an older RGB
+value via Enter. RGB edits can recover a valid draft; Cancel keeps the project
+and its history unchanged. Short CSS codes, alpha and colour names in this field
+remain unsupported. These are the same bounded Sheaf input policies as §7.9.
+
+Accepted colours use the existing captured object/revision/generation request,
+supported fill/line targets, unchanged/stale no-op rules and project save paths.
+Classic choices, None, saved wells and current-property seeding retain their
+existing behavior. Add to Custom saves the validated colour in the preference
+pool without applying it to the object. Origin's current
+[colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; this adapter and compact menu layout are Sheaf choices,
+with no new native 2016 measurement claimed.
+
+Formatting, strict App all-target Clippy, all 30 related object/colour tests
+(four new UI cases and three validation cases), inventory and diff checks pass.
+The checks cover existing presets/wells and target guards, HTML Enter/Cancel,
+invalid input and RGB recovery, no-op history, geometry and both project formats.
+The actual UI-produced project was reopened and exported to PNG/SVG. The PNG was
+inspected, independent SVG fill/stroke checks pass, and source/artifact hashes
+match the checked code. Full workspace checks and local-main integration remain
+pending.
+
 
 ---
 
@@ -1117,10 +1265,10 @@ SVG/EMF retain their requested family and PNG/PDF use the existing SVG font reso
 
 This slice supports full, nonempty names with no edge whitespace, up to the existing
 64-character bound. An empty name keeps the complete `\f:(...)` text literal, matching the
-accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names retain Sheaf's
-previous neutral-family behaviour and enclosed text. A whitespace Times name and missing or
-abbreviated names selected Arial in the native controls; those whitespace, short-name and
-alias/default-name behaviours are not claimed as matching Origin. Missing fonts retain the
+accepted Origin 2016 N6 control (correction 2026-11-16). Edge-whitespace names use the measured
+Arial fallback described below. Missing or abbreviated names selected Arial in the initial
+native controls; short-name and alias/default-name parity remains limited as described below.
+Missing fonts retain the
 existing platform-dependent fallback. Nesting limits and other malformed/literal text rules
 remain unchanged.
 
@@ -1164,6 +1312,27 @@ vector output through the existing text layout. A prefix that resolves to Symbol
 same Greek mapping as the full name. Saved markup keeps the original spelling. This follows
 the documented abbreviation rule with Sheaf's matching policy. Origin 2016 abbreviation
 parity and the configurable 2022b defaults remain unverified.
+
+**Whitespace font-name correction (2026-12-07).** Fourteen fresh Origin 2016 controls set the
+parent to Courier New or Times New Roman, then export `Pfx\f:NAME(WMW)Sfx` (or `m` for Symbol).
+Selected-font EMF records confirm the parent for both surrounding spans and Arial for the
+body when Times New Roman has a leading space, trailing space or both, or the name contains
+only three spaces. Plain Times New Roman selects that face. Plain Symbol selects Symbol with
+U+F06D; a leading-space Symbol selects Arial with Latin `m`. All label faces have height -100
+at 24 pt in these exports. Fourteen EMFs, three inspected PNG controls, the all-successful
+command log and selected-font/hash receipts are local in this worktree's ignored
+`target/t58-font-aliases/native-whitespace/`. The fresh owned Origin process and its guarded
+helper exited; pre-existing processes were excluded from all commands and cleanup.
+
+Sheaf now requests Arial for a nonempty font name with edge whitespace, instead of keeping
+the enclosing family or treating padded Symbol as Greek. It restores the parent after that
+span and retains nested styles, color, scripts, anchors and rotation through the existing
+text path. This fixed Arial fallback matches the measured configuration; configurable modern
+default-font categories remain open. If Arial is unavailable, the existing platform font
+fallback still applies. Empty names retain their existing literal-text rule, and valid names,
+installed-family abbreviations, saved raw markup and global font settings are unchanged.
+Regressions cover both measured parents, whitespace-only names, Latin versus Greek mapping,
+family-sensitive widths and equivalent SVG/EPS/EMF/raster output with styles and rotation.
 
 Eight font regressions cover native family/style restoration, same-family coalescing,
 family-sensitive widths and decoration geometry, rotation, Greek/literal/Unicode behaviour,
@@ -1278,6 +1447,32 @@ font-colour selection, formatting and preview; this compact numeric submenu, val
 policy and explicit draft choice are Sheaf UI choices, not a newly measured Origin layout.
 The 24 named Classic colours from 7.8 remain available. Other editor insertion controls and
 persistent native palette lists remain separate work.
+
+HTML text-colour entry follow-up (2026-12-08): the same Custom RGB submenu has an
+HTML field for six ASCII hexadecimal digits, with an optional leading `#` and
+outer whitespace. Case is ignored. Editing valid HTML updates the RGB fields;
+editing RGB updates canonical `#RRGGBB` text. The last edited representation
+controls validation, so invalid HTML cannot apply or save an older RGB value.
+Invalid input disables both Apply color and Add to Custom. Named and saved
+choices seed both representations. Short CSS codes, alpha and colour names in
+this field remain unsupported; these lexical rules are Sheaf choices.
+
+Choosing an HTML colour uses the existing inline colour encoding, selection,
+caret, draft, focus, history and save paths. Add to Custom saves that colour in
+the existing preference pool without formatting the text draft. Opening, editing
+or dismissing the picker alone does not make automatic text explicit or change
+the project. Origin's current [colour-chooser help](https://docs.originlab.com/origin-help/customize-plotcolor/)
+documents HTML input; its [2021 release note](https://www.originlab.com/ReleaseNotes/detail.aspx?id=20212ORG-22146)
+describes the worksheet popup addition. This editor adapter and compact layout
+are Sheaf choices, with no new native 2016 measurement claimed.
+Formatting, strict App all-target Clippy, all 82 related editor tests (four new UI
+cases and three draft-validation cases), inventory and diff checks pass. The UI
+tests cover Unicode/script selection and focus, invalid input/recovery/dismissal,
+custom-well persistence, title/legend colours, idempotent history and both project
+formats. The actual UI-produced project was reopened and exported to PNG/SVG;
+the inspected PNG shows the expected legend colour and preserved plot styles.
+Source and artifact hashes were recorded. Full workspace checks and local-main
+integration remain pending.
 
 ### 7.10 Paired subscript and superscript columns (T58 renderer)
 
@@ -1414,6 +1609,19 @@ plot symbol and name references within the block. Parentheses balance within a r
 and an unclosed block protects the remainder of that row. References outside a block
 expand through the ordinary legend rules. Literal handling for the entire body is Sheaf's
 reading of the documented example. [Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/)
+
+**Protected automatic axis titles (T58).** Authored `\h(...)` and `\v(...)` blocks also
+protect `%(?X...)` and `%(?Y...)` from automatic axis-title substitution, including
+inside surrounding style escapes. Parentheses balance inside the block; an unclosed
+block protects the remaining title. This last rule is Sheaf's incomplete-input policy.
+A doubled backslash escapes a block marker, so its following automatic tokens still
+expand. Tokens outside protected bodies retain their existing case and option rules.
+Inserted worksheet metadata is not rescanned for automatic tokens. Rendering leaves
+the saved title and worksheet metadata unchanged. This uses the documented literal
+escape semantics; no new Origin 2016 measurement is claimed. The display treatment
+of the literal blocks themselves and axis-title wrapping are unchanged.
+[Origin escape sequences](https://docs.originlab.com/origin-help/escape-sequences/),
+[LabTalk substitution notation](https://docs.originlab.com/labtalk/guide/labtalk-substitution-notation/)
 
 **Conditional spaces (T58).** Current Origin documentation lists bare `\sc` for legend
 substitutions and `\sc(text)` in the text escape table. Both forms rendered literally
@@ -1579,6 +1787,25 @@ profile-only and are not embedded as a project palette. Named lists, OTH/PAL
 import/export, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
+
+**Graph font HTML entry (T58, documented contract, 2026-12-08).**
+Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
+describes HTML input alongside RGB and HSL; this is not a fresh Native2016 measurement.
+The graph Format toolbar's Font Color > Custom RGB... picker adds an HTML field for the
+selected legend, X/Y title or label's base font. Sheaf accepts six RGB hex digits, an optional
+`#`, either letter case and surrounding whitespace. Shorthand, alpha bytes and colour names
+are outside this opaque chooser's bounded syntax; these limits are Sheaf policies.
+
+Valid HTML updates the decimal channels, and editing a channel updates HTML. Opening/reopening
+uses uppercase `#RRGGBB`; typing preserves the draft spelling. The active input representation
+supplies one validated colour for preview, Add to Custom, Apply font color and Enter. Invalid
+HTML or RGB disables applying and adding, including when the other representation previously
+held a valid value. Cancel discards formatting; Add remains preference-only. Existing captured
+selection/revision/generation guards, effective no-ops and one-step Undo remain in force.
+Only the base font colour changes: raw text, font styles and explicit inline colour overrides
+remain intact and the normal scene/export paths receive the colour. The separate object-colour
+and inline-text pickers retain their existing numeric controls. HSL, eyedropper and named-list
+work remain open.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
@@ -2428,25 +2655,40 @@ vertically.
   panel has the Y title "Count".
 - Every panel is drawn the same way: red outline and a red diagonal hatch on white, not the next colour of a
   list; each panel has its own legend at its top right (overlapping the panel above).
-
-**Differences from Sheaf's provisional rules below (to change in a code slice):** panel order (Sheaf puts the
-first column at the top), shared bins and linked X (Origin: per-panel bins and scales), colours (Origin: the
-same red hatch everywhere), page orientation and the gaps between panels.
+- The archived PNG also shows closed panel frames without top/right ticks and white legend backgrounds.
 
 Sheaf (`Project::plot_stacked_histograms`; GUI Plot > Statistics > Stacked Histograms; CLI
 `sheaf plot -t stacked-histograms`):
 
 - One panel per Y column that holds numbers (text columns are left out; no numbers at all is an error),
-  **top to bottom in selection order**. The panels reuse `PanelLayout::stack` (one column, no gap, X linked to
-  the first panel so all share one X scale and the inner panels show no X tick labels) with the order turned
-  top-down, and the shared panel helpers `plot_panels`/`panel_layers` of 15.
-- **Shared bins** (provisional): the bin width, first edge and last edge are the ones the histogram rule
-  (frequency-counts automatic bins, measured for single histograms) gives for the **union of the finite values
-  each panel's histogram uses**: the rows its sheet's row filter lets show, and not masked while Hide Masked Points
-  is on (`Project::shown_values`), so a hidden outlier does not widen the shared bins; they are stored explicitly on every plot (`hist`), so the panels have identical bin edges
-  and later editing one panel's bins does not touch the others. Each panel has its own count axis.
-- Each panel gets the next colour of the layer palette (starting at the Histogram template's red).
+  **bottom to top in selection order**, keeping the first column in layer 1. The page is upright, with
+  left/right margins of 25/5 percent, top/bottom margins of 10 percent, and vertical gaps of 5 percent.
+  For three panels this gives the measured 23.33-percent heights and 66.67/38.33/10-percent tops.
+  Existing shared panel helpers place the layers; their general Stack behavior is unchanged. For a panel
+  count whose fixed gaps leave no room, Sheaf retains the former zero-gap layout so the existing maximum
+  panel count remains available; this high-count fallback is not measured in Origin.
+- **Independent bins and axes:** each panel computes its own automatic bins with the existing single-histogram
+  frequency-count rule over that column's `shown_values` (worksheet row filters and Hide Masked Points apply).
+  The resulting bin width and bounds remain stored on that plot, preserving Sheaf's existing at-creation
+  bin policy. Editing one panel's bins does not alter the others. Every panel shows its X tick labels and
+  its own Count axis; only the bottom panel shows the X title. Empty numeric columns can retain empty panels
+  when at least one selected column has finite shown values; an entirely empty selection is rejected.
+- Every panel has a fixed red outline, white fill and red backward-diagonal hatch, including its legend
+  sample. The existing `FillStyle` supplies the hatch; its 0.5-point line width and 3-point spacing remain
+  Sheaf defaults, without a new native measurement of those dimensions. Panel frames are closed, with no
+  opposite ticks. Legends use a white background and the existing stock `Automatic` anchor above the panel
+  on the right; those anchor coordinates remain unmeasured for this preset. Plain Histogram/Box samples keep
+  their existing drawing. Separate-layer **Grouped Histogram** keeps its previous shared-bin, linked-X,
+  top-down layout through a separate helper (T271), so this preset correction does not change that command.
 - `--panels` and `--y2` (a right Y axis, also refused by `plot_columns_double_y`) are refused with this template; the legend of each panel names its column.
+
+Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/100 rows) reproduces the
+0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
+tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
+the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
+cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
+some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
+work; the preset correction above does not change shared text geometry or single-histogram axis rules.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -2459,20 +2701,24 @@ Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:
   one behind the other along a Z axis whose ticks are labelled with the column names (B at the back, E at the
   front), the Y axis on the right; no legend and no colour scale.
 - **The colour runs from red at the low end through orange, yellow, green and cyan to blue at the high end**
-  (the reverse of Sheaf's blue-to-red ramp).
+  (the reverse of the generic blue-to-red ramp used by other Sheaf plot types).
 - Y mapping colours each curve along its length by its Y value on one scale for the layer (baselines red, the
   tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
 - Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
 
-**Differences from Sheaf's provisional rules below:** the ramp direction (Origin red low, blue high) and the
-oblique 3D-looking frame of Origin's waterfall template (Sheaf's waterfall is the flat 2D offset of 13.6).
+**Direction corrected 2026-12-08:** Sheaf's waterfall lines and auxiliary scale now use red at the low
+end and blue at the high end. Origin's oblique 3D-looking frame remains different (Sheaf keeps the
+flat 2D offset of 13.6). Exact intermediate colours/levels and interpolation remain open: reversing
+Sheaf's existing five-stop ramp does not reproduce the measured four-curve yellow/cyan palette exactly.
+The auxiliary scale below remains a Sheaf extension; the recorded Origin templates show no scale.
 
 Sheaf (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
 GUI Plot > Y-offset/Waterfall; CLI `sheaf plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** come from the shared ramp (`plots::map_color`: blue, cyan, green, yellow, red) also used by colour
-  mapped symbols, parallel plots and sunburst plots.
+- **Colours** use `plots::waterfall_color`: the existing five-stop ramp reversed to red, yellow, green,
+  cyan, blue. This direction applies only to waterfalls. The generic `plots::map_color` used by colour
+  mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
   colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
@@ -2483,8 +2729,10 @@ unchanged), the legend hidden, and:
 - **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
   layer. Z is the number in the long name of the curve's Y column; else the number in its comments; else the curve's
   place in the stack counted from 1 (`core::stack::waterfall_z`).
-- **Colour scale:** `hexbin::draw_color_bar` beside the layer's whole frame (the right end of the back curve),
-  titled Y or Z, ticks at nice values; an equal-valued scale puts one tick in the middle.
+- **Colour scale:** the shared `hexbin::draw_color_bar_with_ramp` geometry, supplied explicitly with the
+  waterfall ramp, beside the layer's whole frame (the right end of the back curve). It is titled Y or Z,
+  with ticks at nice values and blue at the top/red at the bottom; an equal-valued scale puts one tick
+  in the middle. Generic/manual colour scales retain their own ramp, even on a waterfall layer.
 - The mapping is stored in the layer (`waterfall_color`), so it round-trips in `.sheaf`. The `.opj` writer writes
   the curves in their plot colours, without a scale, and warns (the companion keeps the mapping).
 - A mapping on a layer that is not drawn as a waterfall (linked layers, other stack modes) is ignored.
@@ -4229,6 +4477,10 @@ formula leaves the preview unchanged and keeps the draft for correction. Preview
 the restored link. These validation and draft rules are Sheaf policy, with no fresh Origin
 dialog measurement. The existing 2016 endpoint fixture in 21.15 applies to the shared model;
 Align, the Units combo and the reposition-parent switch remain disabled.
+Custom endpoint editing is also disabled for zoom detail layers and selections that include
+them: the zoom rectangle controls their displayed limits. Apply refuses a cached custom
+draft for such a selection without changing the preview. This is a Sheaf guard for the
+existing zoom-range precedence, not a new Origin measurement.
 The documented [layer-linking route](https://docs.originlab.com/user-guide/customizing-graphs/)
 and [endpoint names](https://docs.originlab.com/labtalk/ref/layer-axis-obj/) describe the
 shared mathematical relationship.
@@ -5719,12 +5971,17 @@ Sheaf's choices (all unmeasured):
 - Fitted-curve picking and editing (2026-12-01): drawn trendline paths have separate hit metadata,
   including stroke width and the data-frame clip. Within a layer the last painted fitted curve is
   tried before its source data; higher-layer data keeps its existing priority over lower curves.
-  Selection, properties and context menus still belong to the source plot. Clicking that plot's
-  last trendline adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog
-  and one-step history operation. Editing preserves a dragged label's offset. An earlier trendline
-  offers Add only, since the current dialog edits the last trendline; it never silently edits a
-  different curve. Toolbar targets and label-drag starts reject an outdated cached scene revision.
-  Per-curve direct style/label controls and editing earlier trendlines remain open.
+  Selection, properties and context menus still belong to the source plot. Clicking a trendline
+  adds Edit Trendline... beside Add in the Mini Toolbar, opening the existing dialog and one-step
+  history operation. Editing preserves a dragged label's offset. Toolbar targets and label-drag
+  starts reject an outdated cached scene revision. Per-curve direct style/label controls remain open.
+- Earlier-curve editor (2026-12-07): Edit from a clicked fitted curve loads that exact plot-local
+  index, including earlier curves. It uses
+  the existing dialog and one-step history operation and preserves the saved label offset. The
+  specific action and dialog reject a changed document revision, so a replacement curve at
+  the same index cannot receive an old draft. Plot context-menu Edit retains its last-curve route.
+  Origin's Mini Toolbar guide documents customization of a selected trendline; the dialog layout
+  remains a Sheaf choice. No fit, drawing, model or project-format change is involved.
 - CLI and MCP: `sheaf plot ... --trendline linear|poly:N|power|log|exp|ma:N` (repeatable; also `poly` = order
   2 and `ma` = window 2) and `--no-trendline-label`; MCP `style.trendline` (array of the same strings) and
   `style.no_trendline_label`. The option replaces the trendlines of every curve it styles (so repeating the
@@ -5733,7 +5990,7 @@ Sheaf's choices (all unmeasured):
 - `.opj` save: trendlines are not written; a save warning names them, the companion file keeps them.
 - Reference values: the calc tests compare with numpy 2.5.4 (`np.polyfit`, with the transformed data for
   power, exponential and logarithmic).
-- Not done: grouped Mini Toolbars, direct type/style/label controls and editing earlier trendlines,
+- Not done: grouped Mini Toolbars and direct type/style/label controls,
   native default label placement and Panel/Layer positioning controls, a trendline per group of plots,
   Pearson's R for linear, confidence bands, fit parameters to a sheet.
 
@@ -7319,9 +7576,20 @@ Sheaf (this slice):
   Origin's title substitution strings, independent Show switch, position, rotation and font controls
   remain outside this editor.
 - Files: `.sheaf` keeps scales; `.opj` writer leaves them out and the save warns (the companion keeps them).
+- CLI (2026-12-08, Sheaf choice; not an Origin measurement): `sheaf plot ... --color-scale`
+  ensures a colour scale on each layer with a visible colour-mapped symbol plot, including graphs
+  selected with `--graph`. Existing colour scales, their titles/positions and bubble scales are
+  preserved; repeating the command does not add duplicates. Unmapped layers and hidden plots are
+  skipped. A graph without an eligible layer gives an error before output or project saving;
+  the shared plot operation also leaves its input project unchanged on failure. For example,
+  `sheaf plot xyz.sheaf -t color-mapped --color-scale -o mapped.svg --save mapped.sheaf`
+  uses a workbook with X, Y and designated Z columns, and renders/saves the existing layer object.
+  `--no-legend` hides the ordinary legend independently.
+  Omitting the flag keeps existing template defaults. The MCP plot tool's `options.color_scale`
+  uses the same request. This adds no CLI bubble-scale control or colour-map settings.
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
-  own), a CLI flag, the real default colour map.
+  own), the real default colour map.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 

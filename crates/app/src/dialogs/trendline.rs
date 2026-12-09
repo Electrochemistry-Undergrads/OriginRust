@@ -1,7 +1,8 @@
 //! Add Trendline / Edit Trendline: the small window opened from a plot's right-click menu
 //! (graphing spec 18.11). OK commits one undo step; Cancel changes nothing.
 //!
-//! A plot can hold several trendlines. Add appends one; Edit and Remove act on the last one.
+//! A plot can hold several trendlines. The plot menu edits the last one; its Mini Toolbar can
+//! edit any clicked curve. A changed document revision cancels the draft.
 
 use super::graph_props::{color_button, dash_ui};
 use eframe::egui;
@@ -37,8 +38,9 @@ pub struct TrendlineDialog {
     graph: WindowId,
     layer: usize,
     plot: usize,
-    /// True when editing the plot's last trendline, false when adding one.
-    edit: bool,
+    revision: u64,
+    /// The exact plot-local index, or None when adding a new trendline.
+    edit: Option<usize>,
     ty: Type,
     order: u8,
     window: u8,
@@ -55,8 +57,26 @@ impl TrendlineDialog {
     /// `None` when the plot does not exist. With `edit`, the plot's last trendline is loaded
     /// (`None` when it has none).
     pub fn new(doc: &Document, graph: WindowId, layer: usize, plot: usize, edit: bool) -> Option<Self> {
+        let index = if edit {
+            let p = doc.project().graph(graph)?.layers.get(layer)?.plots.get(plot)?;
+            Some(p.decor.trendlines.len().checked_sub(1)?)
+        } else {
+            None
+        };
+        Self::for_index(doc, graph, layer, plot, index)
+    }
+
+    /// Loads the clicked curve; an invalid index never falls back to another trendline.
+    pub fn edit_at(doc: &Document, graph: WindowId, layer: usize, plot: usize, trendline: usize) -> Option<Self> {
+        Self::for_index(doc, graph, layer, plot, Some(trendline))
+    }
+
+    fn for_index(doc: &Document, graph: WindowId, layer: usize, plot: usize, edit: Option<usize>) -> Option<Self> {
         let p = doc.project().graph(graph)?.layers.get(layer)?.plots.get(plot)?;
-        let t = if edit { p.decor.trendlines.last()?.clone() } else { Trendline::new(TrendKind::Linear) };
+        let t = match edit {
+            Some(index) => p.decor.trendlines.get(index)?.clone(),
+            None => Trendline::new(TrendKind::Linear),
+        };
         let (ty, order, window) = match t.kind {
             TrendKind::Linear => (Type::Linear, 2, 2),
             TrendKind::Polynomial { order } => (Type::Polynomial, order, 2),
@@ -69,6 +89,7 @@ impl TrendlineDialog {
             graph,
             layer,
             plot,
+            revision: doc.revision(),
             edit,
             ty,
             order,
@@ -107,18 +128,19 @@ impl TrendlineDialog {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
-        let exists = doc
-            .project()
-            .graph(self.graph)
-            .and_then(|g| g.layers.get(self.layer))
-            .and_then(|l| l.plots.get(self.plot))
-            .is_some_and(|p| !self.edit || !p.decor.trendlines.is_empty());
+        let exists = doc.revision() == self.revision
+            && doc
+                .project()
+                .graph(self.graph)
+                .and_then(|g| g.layers.get(self.layer))
+                .and_then(|l| l.plots.get(self.plot))
+                .is_some_and(|p| self.edit.is_none_or(|index| p.decor.trendlines.get(index).is_some()));
         if !exists || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             return Outcome::Closed;
         }
         let mut open = true;
         let mut outcome = Outcome::Open;
-        let title = if self.edit { "Edit Trendline" } else { "Add Trendline" };
+        let title = if self.edit.is_some() { "Edit Trendline" } else { "Add Trendline" };
         egui::Window::new(title)
             .id(egui::Id::new("trendline_dialog"))
             .open(&mut open)
@@ -191,6 +213,9 @@ impl TrendlineDialog {
     }
 
     fn apply(&self, doc: &mut Document) {
+        if doc.revision() != self.revision {
+            return;
+        }
         let new = self.trendline();
         let current = doc
             .project()
@@ -199,15 +224,13 @@ impl TrendlineDialog {
             .and_then(|l| l.plots.get(self.plot))
             .map(|p| p.decor.trendlines.clone());
         let Some(mut lines) = current else { return };
-        if self.edit {
-            match lines.last_mut() {
-                Some(last) => *last = new,
-                None => return,
-            }
+        if let Some(index) = self.edit {
+            let Some(current) = lines.get_mut(index) else { return };
+            *current = new;
         } else {
             lines.push(new);
         }
-        let label = if self.edit { "Edit trendline" } else { "Add trendline" };
+        let label = if self.edit.is_some() { "Edit trendline" } else { "Add trendline" };
         doc.apply(label, |project| {
             project.graph_mut(self.graph).unwrap().layers[self.layer].plots[self.plot].decor.trendlines = lines;
         });

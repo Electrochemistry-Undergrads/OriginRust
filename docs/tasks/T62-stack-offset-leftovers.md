@@ -1,6 +1,8 @@
 # T62: Remaining stack and offset commands
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Sheaf's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.
+**Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI/App checks; full-workspace integration remains pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
+
+**Initial status (historical):** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Sheaf's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.
 **Branch:** `stack-leftovers`. **Priority:** P0, wave 2.
 **Spec:** [graphing](../spec/graphing.md) 13 (especially measured Stack tab 13.14), 14.12;
 ADR 0010. **Inventory:** 8 locations tagged `T62`.
@@ -16,9 +18,55 @@ their original offset indices. The displayed area and New Output retain the
 source-data calculation, and other stack modes use their existing placements.
 Graphing 13.15 records this Sheaf policy without a new native gadget measurement.
 Both initial painted-coordinate regressions fail on unchanged production code;
-an earlier test-helper compilation pilot is excluded. Scoped checks and full
-workspace integration are pending. Incremental mode, native cumulative storage
+an earlier test-helper compilation pilot is excluded. Merged in 351beda4 after
+formatting, strict workspace Clippy, all 5,801 workspace tests and doc-tests passed.
+Incremental mode, native cumulative storage
 and the other measured/rendering leftovers remain open.
+
+## Measured Stacked Histograms preset follow-up (2026-12-07)
+
+The preset now uses the recorded Origin 2016 bottom-first order, independent
+per-column bins and axes, portrait layout, 25/5-percent side margins and 5-percent
+vertical gaps. Every panel shows X tick labels and Count on Y; the first/bottom
+panel alone shows the X title. Red outlines and backward-diagonal red hatching on
+white use existing style fields in plots and legend samples. Hatch width/spacing
+remain existing Sheaf defaults, without new native dimensional measurements.
+Frames are closed without opposite ticks; white legends use the existing stock
+anchor above each panel on the right, without claiming exact native anchor coordinates.
+The old maximum panel count remains available with a zero-gap fallback when fixed
+gaps would leave no room; this high-count extension is unmeasured. Separate-layer
+Grouped Histogram retains its shared-bin, linked-X layout through a separate helper.
+The three new baseline regressions fail on unchanged production; the grouped
+control passes. Formatting, inventory (52 locations), strict Core/Plot/CLI/App
+all-target Clippy, 20 focused Core tests, all 839 Plot library tests, nine CLI
+histogram/stack integration tests and two App histogram/panel UI tests pass. Only the stacked-histogram SVG golden is
+updated; the other goldens stay unchanged. The existing GUI test's assertions
+follow the independent bottom-first panels; full-workspace/local-main
+integration remains pending.
+Full-page 1600-pixel previews were inspected, including the archived deterministic
+200/150/100-row inputs: bin widths and independent X extents agree with the reference.
+Existing automatic X tick intervals, legend text/box metrics and hatch spacing retain
+the remaining differences recorded in graphing 13.16; shared axis/text rules stay fixed.
+
+## Measured waterfall colour direction follow-up (2026-12-08)
+
+The archived Origin 2016 `waterY.png`/`waterZ.png` measurements in graphing 13.17
+establish red-low/blue-high endpoints. Waterfall Y segments and Z curves now use
+that direction, and the existing auxiliary scale agrees with them. Other plot
+types and generic/manual colour scales retain their blue-low/red-high ramp.
+Stack placement, source-value normalization, line geometry and stored mapping
+are unchanged. Four regressions check Y endpoints, Z assignment in paint order,
+the waterfall scale and the independent generic-scale control; the first three
+fail on the previous renderer while the generic control passes.
+
+This is a direction correction only. Origin's oblique frame, absent colour scale,
+exact intermediate/discrete colours, and native mapping storage remain open.
+The flat 2D offset, auxiliary bar, segment interpolation and existing five-stop
+palette remain explicit Sheaf choices. Formatting, inventory (52 locations),
+strict Plot all-target Clippy and all 846 Plot tests across three binaries pass.
+Both corrected 1600-pixel previews were inspected using the archived Gaussian
+inputs; no SVG golden changes are needed. Full-workspace/local-main integration
+remains pending.
 
 ## Goal
 
@@ -30,8 +78,9 @@ mapped waterfall curves with a colour scale.
 
 Graphing 13.14 records None, Cumulative, Incremental, Constant, Auto (Gap 8% when chosen) and
 further controls. Cumulative sums prior plots' Y values pointwise (graphing 13).
-**Not measured:** menu prompts/defaults, cumulative treatment of differing X/missing rows, shared
-versus per-panel histogram bins/order/gaps/labels, waterfall Y/Z mapping and palettes/levels/scale.
+**Not measured:** remaining menu prompts/defaults, cumulative treatment of differing X/missing rows,
+and remaining waterfall palette/level/scale controls. Histogram layout/bin observations and Waterfall
+Y/Z colour mapping are recorded in graphing 13.16-13.17.
 Measure on Windows and export fixtures; mark provisional rules as Sheaf choices.
 
 ## Where

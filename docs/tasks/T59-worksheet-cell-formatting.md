@@ -438,3 +438,32 @@ and exported to PNG/SVG; its PNG was inspected. One Undo restores the whole
 project and exact worksheet PNG bytes. Chooser bodies, parent engines, math,
 pool and source/artifact hashes are checked and frozen. Full workspace verification
 and local-main integration remain pending; no full-suite or native mutation is claimed.
+
+Format Cells/Properties HTML follow-up (codex/johan-t59-cells-html, 2026-12-09):
+the shared local numeric chooser adds HTML alongside RGB/HSL using the checked
+graph HTML draft logic in a private child. GUI3 records the bounded ASCII hex
+syntax, last-edited validity, exact untouched RGB, source opacity and separate
+Use/Apply/Cancel/preference boundaries. Both parent dialogs, optional-colour wrapper,
+conversion math, pool, captured targets and project storage remain unchanged.
+No fresh native measurement or native syntax/opacity parity is claimed.
+
+The unchanged-runtime baseline selects the new missing-HTML guard and the existing
+HSL/opacity/no-op control; it fails only at `Cell text color: HTML` while the
+control passes. Four new UI cases cover both dialog routes, text/fill, source alpha,
+captured selection, invalid HTML/last-edited RGB-HSL recovery, Enter/Cancel, saved
+wells/no-op/history, missing cell-target and Properties revision/generation guards,
+and project/companion exports. The first related run had 15 passes and one
+new fixture failure: it incorrectly expected Format Cells to close on arbitrary
+revision changes. The corrected fixture removes its captured workbook to
+exercise its existing target guard; Properties retains both revision/generation
+cases. Runtime and assertions about full project/history preservation stay fixed.
+The second attempt exposed an invalid empty-workbook fixture before the guard;
+normal window removal replaces that fixture, retaining a valid project. Both failed
+run reports and source pins are archived; no runtime correction was needed.
+Formatting, strict App/all-target Clippy, all 16 related numeric-colour
+tests, the 52-location inventory and diff checks pass. Both actual UI worksheets
+save/reopen in both project formats and export to PNG/SVG; both PNGs were inspected.
+One Undo restores each entire project and exact original worksheet PNG bytes.
+Source/artifact hashes and unchanged parent dialogs/wrapper/math/pool are checked
+and frozen. Full workspace verification and local-main integration remain pending;
+no full-suite or native syntax/opacity parity is claimed.

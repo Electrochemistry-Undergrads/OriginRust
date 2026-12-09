@@ -805,6 +805,27 @@ not new native Properties HSL mutation, bounds or rounding evidence. No fresh na
 measurement is claimed. HTML input, eyedropper and named/project palettes remain
 separate work.
 
+**Format Cells and Properties HTML follow-up (T59, Sheaf policy, 2026-12-09).**
+The shared numeric chooser above adds an HTML field while retaining its RGB / HSL...
+entry label and all six numeric fields. It reuses the checked graph HTML draft logic:
+six ASCII hexadecimal RGB digits, optional `#`, either letter case and surrounding
+whitespace. Shorthand, alpha bytes, names and non-ASCII digits are rejected. The
+last edited RGB, HSL or HTML input controls preview, Use, Enter and Add; invalid
+active input cannot fall back to an older valid representation. Valid edits update
+the other representations, while an untouched RGB seed and its source opacity stay
+exact. HTML edits retain typed spelling; opening or numeric edits show uppercase
+`#RRGGBB`. These bounded syntax and synchronization rules are Sheaf policy; the
+documented HTML-input contract below supplies no new native mutation measurement.
+
+Use/Enter still choose only the local optional colour, and outer Apply/OK commits
+through the unchanged captured-cell or worksheet-category path. Numeric and parent
+Cancel retain their existing boundaries. Source alpha remains unchanged by all
+three numeric representations; partially transparent colours remain ineligible for
+Add to Custom. Wells stay profile-only and survive cancellation and document Undo.
+Properties category/tab resets, None controls, stale-target checks, no-op detection,
+project storage and the shared colour conversion math keep their existing rules.
+Eyedropper, native chooser geometry and named/project palettes remain separate work.
+
 **Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
 Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
 describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016

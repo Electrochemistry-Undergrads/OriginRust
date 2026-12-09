@@ -165,6 +165,11 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
   Origin 2016 (Sheaf splits name and unit, section 14); a single `a b c` line above three tab fields became the first
   long name in Origin (Sheaf: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
   Sheaf: text).
+- **Blank and ragged lines** (`r01`..`r03`): with a blank line inside the data Origin started the data after the last
+  blank line, so the rows above it became header lines (`x,y`, `1,2`, `3,4`, two blank lines, `5,6`.. gave names x, y,
+  units 1, 2 and comments 3, 4; a tab file with a short and a long row above a blank line kept only the rows below
+  it). Sheaf skips blank lines and keeps every row (its own choice: Origin loses data). A trailing comma on every row
+  gave Origin an empty third column; Sheaf drops it.
 
 Edge cases to decide: a data row with fewer cells than the data structure (pad with missing); a trailing delimiter at the end of a line (CH Instruments files do not have one, but many CSVs do; an extra empty trailing column should be dropped **[I]**); blank lines within data (skipped or an empty row **[?]**).
 
@@ -512,7 +517,7 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 5. Whether ISO date strings are auto-recognised as Date without a custom pattern.
 6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252).
 7. How the Comments range is joined when it spans several lines.
-8. Behavior on ragged lines (fewer or more cells than the structure) and blank lines.
+8. Behavior on ragged lines (fewer or more cells than the structure) and blank lines (measured, 4.1).
 9. Discrepancy: CSV filter file has book renaming off and header lines 0, the documentation says otherwise.
 10. Full list of numeric-separator options beyond the four confirmed.
 

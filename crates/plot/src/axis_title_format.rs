@@ -29,11 +29,14 @@ fn parts(option: &str) -> Option<Vec<Part<'_>>> {
             return None; // General substitutions and numeric expressions are not pattern fields.
         }
         if let Some(after) = rest.strip_prefix('@') {
-            let len = 1 + after.bytes().take_while(u8::is_ascii_alphanumeric).count();
+            let mut len = 1 + after.bytes().take_while(u8::is_ascii_alphanumeric).count();
             if len > 1 {
-                let code = &rest[..len];
-                if !matches!(
-                    code.to_ascii_uppercase().as_str(),
+                if rest[..len].eq_ignore_ascii_case("@LD") && rest[len..].starts_with('"') {
+                    // Consume the whole quoted key so field-like text in its name stays data.
+                    len += 2 + rest[len + 1..].find('"')?;
+                    crate::layout::named_user_parameter(&rest[..len])?;
+                } else if !matches!(
+                    rest[..len].to_ascii_uppercase().as_str(),
                     "@LG"
                         | "@U"
                         | "@LL"
@@ -55,7 +58,7 @@ fn parts(option: &str) -> Option<Vec<Part<'_>>> {
                 if from < at {
                     parts.push(Part::Literal(&body[from..at]));
                 }
-                parts.push(Part::Column(code));
+                parts.push(Part::Column(&rest[..len]));
                 at += len;
                 from = at;
                 continue;

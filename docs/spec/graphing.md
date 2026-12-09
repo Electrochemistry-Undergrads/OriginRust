@@ -931,6 +931,28 @@ pilot used a malformed wait delimiter and is excluded. Both owned instances/help
 These property/pixel controls establish RGB application, not the native custom-picker geometry;
 the compact numeric submenu is Sheaf UI. Other colour lists, Auto and palette storage remain open.
 
+Graph-font HSL draft follow-up (2026-12-08): the same Custom RGB submenu adds
+Hue, Saturation and Luminance beside the decimal RGB fields, retaining six-digit
+HTML input. All six numeric fields accept whole numbers from 0 to 255. The last
+edited representation controls preview, Add to Custom, Apply and Enter; an invalid
+active representation cannot fall back to another valid form. Valid RGB or HTML
+edits refresh the displayed HSL coordinates; valid HSL edits refresh RGB and HTML.
+Merely opening or accepting the chooser preserves the exact RGB seed, since its
+rounded HSL display can lose precision (32/128/224 displays 149/193/128, whose
+reverse conversion is 32/127/224). Saved colours remain opaque RGB.
+
+The conversion reuses the checked eight-bit worksheet chooser mathematics. Three
+archived Origin 2016 worksheet controls (`scratch/t59-custom-colors/rgb/` and
+`slots/`) display RGB17/34/51 as HSL149/128/34, RGB32/128/224 as149/193/128 and
+RGB64/192/192 as128/129/128. These support the 255-scale inference; they do not
+measure graph-picker HSL mutations, accepted bounds or edge rounding. The compact
+layout, byte validation, nearest-byte conversion, hue255 wrapping to hue0 and
+achromatic RGB displaying hue0 are explicit Sheaf policies. There is no fresh
+native measurement in this slice. The existing captured target, revision,
+generation, history and inline-colour precedence paths remain unchanged. The
+worksheet chooser uses the same conversion helper and keeps its own captured draft;
+selected-text editor controls retain their separate implementation.
+
 `text_format::{Snapshot, Target, Change, Request}` separates widget changes from target application.
 T59 can add its cell target behind the same toolbar. Requests capture graph/layer/object plus
 document generation and revision. Dispatch rechecks active selection and dialog/cell editing state;
@@ -1056,7 +1078,7 @@ backslashes escape these markers. Inserted metadata is appended once and never
 rescanned. Surrounding graph styles, title colour selection, fixed RGB and axis
 colours retain their rules. Row/Count text fallbacks retain their built text.
 
-Unknown fields, unsupported parameter rows, nested patterns and general `%()` /
+Unknown fields, unsupported ordinal/system parameter rows, nested patterns and general `%()` /
 `$()` expressions remain authored as whole tokens. Automatic-token scanning balances
 the outer compound and leaves unsupported or unclosed compounds intact, including
 nested substitutions. This is Sheaf's bounded, conservative policy. The shared
@@ -1087,6 +1109,86 @@ the checked preview module show the qualified Y title, a second-layer X title
 and a qualified automatic title with their expected text and source colours.
 Full workspace verification and local-main integration remain queued with the
 formatting batch.
+
+Named user-parameter scalars (2026-12-08): title and legend substitutions accept
+`@LD"name"`, for example `%(1,@LD"RunNo")`. The selected column's existing named
+label-row map supplies the value. Numeric/X/Y, automatic and layer-qualified
+title sources keep their existing selection and Follow Plot colour rules;
+legend samples and fonts are unchanged. Values are inserted once and are never
+rescanned for substitutions. The shared scalar decoder adds this lookup ahead
+of its existing branches; at this scalar checkpoint, the legend decoder and
+bounded format-pattern grammar are unchanged. Rendering does not modify the
+project or its parameter rows.
+
+The `@LD` prefix ignores ASCII case; names use exact existing metadata keys.
+Missing named rows yield empty text. This bounded implementation accepts
+nonempty names up to 256 characters, including Unicode and spaces, excluding
+control characters, quotes, backslashes, parentheses and commas. These name
+and missing-value policies are Sheaf choices. Unsupported syntax keeps its
+existing fallback. Ordinal user rows and system-parameter rows remain separate
+work; named fields inside `@(...)` patterns are described below. The existing `@LP` blank
+fallback is retained. The [LabTalk substitution guide](https://docs.originlab.com/labtalk/guide/string-substitution/)
+documents named user-parameter options for plot substitutions. No new native
+2016 measurement is claimed.
+
+Scoped validation: formatting, strict Plot all-target Clippy, all 905 Plot library
+tests (ten new scene regressions), inventory and diff checks pass. A normal Plot
+library build and independent public PNG/SVG export also pass; the PNG was
+inspected, SVG captions and source/artifact hashes match. The existing scalar
+branches and legend/title-wrapper bodies were independently checked unchanged.
+Full workspace verification and local-main integration remain pending.
+
+Named title-pattern follow-up (2026-12-08): column-backed axis-title patterns
+also accept named fields, for example `%(?Y,@(Run @LD"RunNo" / @LL))`.
+The bounded parser consumes the complete quoted key before scanning other
+fields, so a key containing `@LU` stays one metadata name. Fields reuse the
+scalar decoder and its exact-key, missing-row and 256-character name policies.
+Numeric/designated, automatic and layer-qualified title sources keep their
+existing selection and Follow Plot colours. Protected bodies remain literal;
+styles and fixed RGB retain their normal behavior. Inserted values are never
+rescanned as fields, patterns or plot substitutions.
+
+An invalid named field rejects the whole pattern before any metadata lookup;
+the entire unsupported token remains authored. Ordinal/system fields, nested
+patterns and general expressions remain unsupported. The scalar decoder,
+legend decoder and reference parser bodies are unchanged; the extension only
+changes the title-pattern lexer and shares its existing named-key validator.
+The Title-tab and LabTalk guides linked above document combining column label
+rows and naming user-parameter rows; their combination here is a bounded Sheaf
+implementation. No new native 2016 measurement is claimed. The baseline's
+ordinary scalar-pattern control passes while the named pattern stays literal.
+Full workspace verification and local-main integration remain pending.
+
+Scoped validation passes formatting, strict Plot all-target Clippy, all 915
+Plot library tests (ten new cases), inventory and diff checks. A normal library
+build and public PNG/SVG export pass; the PNG was inspected, SVG captions and
+source/artifact hashes match. Independent source checks preserve the scalar,
+legend, title-wrapper, named-key-validator and reference-parser bodies. All owned
+builders and export helpers are terminal; no full-workspace pass is claimed.
+
+Local-main compatibility checkpoint (2026-12-08): the named scalar/pattern stack
+merged cleanly with local main `019ce0e6` in its own integration branch.
+Formatting, strict Plot all-target Clippy, all 917 Plot library tests, inventory
+and diff checks pass. The rebuilt public PNG/SVG export preserves the inspected
+pattern image exactly, with matching source/artifact hashes and unchanged
+metadata decoder/reference bodies. This is a scoped compatibility result;
+full workspace checks and local-main integration remain pending behind the
+importer and formatting batches.
+
+Named-editor acceptance (2026-12-08): two preview raster regressions compare
+named scalars and compound patterns against literal captions and source colours,
+including qualified/automatic sources, hidden slots, Unicode keys, missing rows
+and values containing substitution text. A real editor regression authors X/Y
+titles and a legend, applies Bold selection, checks draft isolation, Apply/Cancel
+and whole-project Undo/Redo, then saves/reopens the complete project and exports
+PNG/SVG. All 43 selected App editor/helper tests (three new) pass, as do formatting,
+strict App all-target Clippy, inventory and diff checks. The UI-produced PNG was
+inspected; independent SVG caption/colour/bold checks and source/artifact hashes
+pass. App runtime, existing UI tests and the checked Plot source are unchanged.
+The initial format check overlapped the formatter and reported its earlier input;
+the completed formatter and fresh sequential check pass. All owned workers are
+terminal. These checks used the named stack's main `019ce0e6` snapshot; importer
+main `322c86a6` and the formatting batch still require the combined full gate.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1194,6 +1296,22 @@ inspected, independent SVG fill/stroke checks pass, and source/artifact hashes
 match the checked code. Full workspace checks and local-main integration remain
 pending.
 
+
+Object fill/line HSL entry (2026-12-08): the same Custom RGB submenus add Hue,
+Saturation and Luminance using the shared byte-scale conversion described above.
+All numeric fields accept whole numbers from 0 to 255. The last edited RGB, HTML
+or HSL form supplies Preview, Apply, Enter and Add to Custom; invalid active input
+cannot reuse an older valid colour. Valid edits synchronize the other forms.
+Displaying rounded HSL coordinates does not replace an unedited exact RGB or HTML
+seed. Choosing a saved colour or preset seeds a new picker from the applied RGB.
+
+The input bounds, byte rounding, hue wrap and achromatic display remain explicit
+Sheaf policies supported by the archived worksheet display tuples, not new native
+object-picker mutation or edge measurements. The HTML syntax/parser and the outer
+captured-object request path are unchanged. Existing fill/line target restrictions,
+None, cancellation, revision/generation guards, no-op history and RGB project and
+preference storage retain their behavior. No model, IO, renderer, parent palette,
+worksheet, font or selected-text editor code changes are included.
 
 ---
 
@@ -1473,6 +1591,25 @@ formats. The actual UI-produced project was reopened and exported to PNG/SVG;
 the inspected PNG shows the expected legend colour and preserved plot styles.
 Source and artifact hashes were recorded. Full workspace checks and local-main
 integration remain pending.
+
+Selected-text HSL draft follow-up (2026-12-08): Custom RGB also offers byte-scale
+Hue, Saturation and Luminance beside the decimal channels. The last edited RGB,
+HTML or HSL form controls preview, Apply color and Add to Custom. Invalid active
+input cannot reuse a valid inactive form. Valid edits synchronize the other forms;
+opening or accepting an unedited picker preserves its exact RGB value rather than
+round-tripping the rounded HSL display. Named and saved choices reset all forms,
+including an invalid HSL draft. Saved wells and inline colour codes remain RGB.
+
+The shared conversion and its explicit Sheaf byte-validation, nearest-byte,
+hue-wrap and achromatic policies are documented in §7.4. Its archived worksheet
+RGB/HSL display tuples support the scale inference, not native selected-text HSL
+mutation, bounds or rounding parity. This slice adds no new native measurement.
+Editing any picker field changes only the colour draft. Apply color uses the
+existing selected-text/caret command and restores typing focus; the editor's
+Apply/OK, Cancel, history, automatic references and project saves keep their
+existing boundaries. Add to Custom stores a preference without formatting text.
+The HTML parser, text encoding, base fonts, selection/apply engine, preview and
+renderer are unchanged. Other chooser adapters retain their separate controls.
 
 ### 7.10 Paired subscript and superscript columns (T58 renderer)
 
@@ -1783,8 +1920,8 @@ Other running instances do not refresh; the last successful writer supplies the
 next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
-profile-only and are not embedded as a project palette. Named lists, OTH/PAL
-import/export, incremental plot lists and Color Manager remain deferred.
+profile-only and are not embedded as a project palette. Named lists, OTH and other palette
+formats, palette export, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
@@ -1806,6 +1943,25 @@ Only the base font colour changes: raw text, font styles and explicit inline col
 remain intact and the normal scene/export paths receive the colour. The separate object-colour
 and inline-text pickers retain their existing numeric controls. HSL, eyedropper and named-list
 work remain open.
+
+**JASC-PAL import (T58, 2026-12-08).** Custom RGB pickers offer Import JASC-PAL...
+beside Add to Custom. Choose or enter a palette file, then Import colors to append its
+opaque RGB entries to the preference wells. This does not apply a colour to the document
+or change the current colour draft. Cancel palette import discards the pending file choice;
+the parent colour Cancel keeps successfully imported preferences, as with Add to Custom.
+Choosing an imported well uses the existing captured Apply/history rules.
+
+This reuses the unchanged Conditional Heatmap JASC-PAL reader: a text JASC-PAL/0100 header,
+1-256 RGB triplets, a 64KiB file limit, and validation of the complete file before any mutation.
+The format follows [GIMP's public palette description](https://developer.gimp.org/core/standards/#palette-file-formats).
+LF and UTF-8 BOM input are also accepted. Existing wells retain their order; new unique colours
+are appended in file order. Duplicate-only imports do not rewrite preferences. If the combined
+unique pool would exceed 64 colours, the entire import is refused. Invalid files leave both
+preferences and the document unchanged. The existing session fallback and visible save error
+apply if preference persistence fails. File names do not create named colour lists.
+The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
+workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
+memory-only behaviour above remain unchanged.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
@@ -2686,9 +2842,26 @@ Verification on the archived deterministic `setup2.labtalk.txt` inputs (200/150/
 0.5/0.5/0.1 bin widths and the independent X extents in a full-page 1600-pixel export. Existing automatic
 tick intervals and legend text/box metrics remain unchanged: A currently shows X ticks every 1 rather than
 the reference's 2, and C every 0.5 rather than 0.2. The stock legend box is taller than the reference and can
-cover part of an upper bar. Sheaf export review also finds crowded Count labels in the B panel and
-some legend names extending past the right page edge. Exact histogram tick spacing, legend metrics and hatch spacing remain parity
-work; the preset correction above does not change shared text geometry or single-histogram axis rules.
+cover part of an upper bar. Both the archived Origin PNG and the Sheaf export show crowded
+Count labels in the B panel; crowding alone is not an established rendering difference.
+Sheaf export review also finds some legend names extending past the right page edge. The ordinary-template measurements in
+§2.4 explicitly retain the upper-left Automatic anchor when longer text grows beyond the page;
+overflow alone does not establish a histogram-specific placement difference. Exact histogram tick
+spacing, preset-specific legend anchors/text/box metrics and hatch spacing remain parity work;
+the preset correction above does not change shared text geometry or single-histogram axis rules.
+
+An exact-input export audit on 2026-12-08 confirms the remaining X interval differences:
+
+| Column | X limits, both renderers | Origin 2016 X interval | Sheaf automatic X interval | Count limits / interval, both |
+|---|---|---|---|---|
+| A, 200 rows | -2.5..2.5 | 2 | 1 | 0..60 / 20 |
+| B, 150 rows | -2..5 | 2 | 2 | 0..34 / 2 |
+| C, 100 rows | -1.6..-0.4 | 0.2 | 0.5 | 0..23 / 2 |
+
+The reference remains the archived 2016 image above, not a fresh Native measurement. A private
+in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible correction for this
+fixture only; it does not establish a general automatic interval rule. Shared tick selection,
+stored preset axis settings and other histogram commands remain unchanged.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -7623,6 +7796,20 @@ and [plot metadata notation](https://docs.originlab.com/labtalk/ref/options-subs
 
 Blank or `<auto>` uses the measured defaults for these windows (`Graph<n>` and `<graph> - Copy`).
 Sheaf applies its short-name rules and adds a number to resolve case-insensitive collisions.
+
+**Auxiliary data references in batch copies (2026-12-08).** Sheet copies use the existing
+column match for colour, bubble size, base, data-label and axis tick-label columns as well as
+X/Y and errors. Plot offsets and their follows, slope annotations and rug plot choices also
+follow the matched columns through `Graph::remap_columns`. A copy's labels and automatic
+scale titles therefore read its replacement data. The source graph and worksheet data stay fixed.
+
+Column copies use their existing first-Y/associated-X mapping for these references too;
+independent data sources retain their columns. Unmatched columns retain the existing source
+fallback. The same one-step batch history and project persistence apply. These are Sheaf
+data-consistency rules extending the existing replacement operation, with no fresh Origin
+2016 measurement or change to matching choices. Whole-book batching remains open.
+The existing default-width layout can overlap and clip long colour/bubble-scale titles in
+both the source and copy; this data-reference correction retains that geometry.
 
 ## 29. Graph themes: Save Format as Theme and Theme Organizer (T102, measured 2026-11-16, Origin 2016)
 

@@ -1147,7 +1147,10 @@ Multivariate Analysis > K-Means Cluster Analysis... (`dialogs/multivariate_optio
 - **Iteration.** The final centres are not what Lloyd's iterations give from those starts in six of the nine
   runs (for example ten cases with k = 3: Origin ends with 3.25, 9.75 and 17.5, Lloyd's with 4, 11.75 and 20): they are a local optimum under single-case moves, the
   Hartigan-Wong criterion, which Sheaf uses after the first nearest-centre assignment. Ties go to the lower cluster.
-  `iter:=1` gave the same result as the default (the meaning of the option was not worked out).
+  The iteration limit `iter` (measured again 2026-12-09, T684, `re-workspace/scratch/t683` p2): 0 and 1 are refused
+  (no report; the earlier note that `iter:=1` gave the default's result read the previous call's sheet), and 2, 3, 10
+  and 100 gave identical reports on the 15-case and 10-case suites. Sheaf refuses a limit below 2 and keeps its
+  passes of single-case moves (default 100).
 - **Distances** are Euclidean on the raw values. **Report sheet** (columns side by side): per variable the mean, SD, N
   and missing count; per cluster the initial centre and the final centre (one value per variable), N, the sum of squared
   distances to the centre, and the mean and the largest distance to the centre, then the `k x k` table of distances

@@ -12,7 +12,7 @@ Origin 2016 (`re-workspace/scratch/t674`, local only). Follows T673.
 
 ## Left
 
-- STFT with missing values (Origin's result is a matrix; not measured).
+- Nothing: STFT refuses missing values as Origin 2016 does (T676).
 
 ## Tests
 

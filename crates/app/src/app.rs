@@ -1656,7 +1656,8 @@ impl SheafApp {
             crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
             // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
             crate::gadget::GadgetKind::Intersect => (0.2, 0.8),
-            crate::gadget::GadgetKind::QuickPeaks => (0.2, 0.7),
+            // Quick Sigmoidal Fit (T141, measured 2026-12-08): 20 % to 70 % as well.
+            crate::gadget::GadgetKind::QuickPeaks | crate::gadget::GadgetKind::Sigmoid => (0.2, 0.7),
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
@@ -1675,6 +1676,12 @@ impl SheafApp {
             circle: false,
             absolute: false,
         });
+        // Quick Sigmoidal Fit keeps its function choice in `y0` (0 = Boltzmann).
+        if kind == crate::gadget::GadgetKind::Sigmoid
+            && let Some(g) = &mut state.gadget
+        {
+            g.y0 = 0.0;
+        }
         self.focus(graph);
     }
 
@@ -1692,6 +1699,13 @@ impl SheafApp {
                     Some(GadgetPrefs { graph, from, to, baseline: g.end_point_baseline, absolute: g.absolute });
             }
             GadgetOp::SetRegion(circle) => g.circle = circle,
+            // Origin refits over the range as its Preferences print it (six significant digits: 2.8 to 14.8), which
+            // takes in the rows at the very ends that the opening fit's unrounded range just missed.
+            GadgetOp::SigmoidFunction(i) => {
+                g.y0 = (i + 1) as f64;
+                let six = |v: f64| format!("{v:.5e}").parse().unwrap_or(v);
+                (g.x0, g.x1) = (six(g.x0), six(g.x1));
+            }
             GadgetOp::Close => state.gadget = None,
             // 2D Integrate (T198): a row of the results table.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Integrate2d => {
@@ -1723,6 +1737,39 @@ impl SheafApp {
                 }
                 self.doc.apply("Quick Peaks", |p| crate::gadget::write_quick_peaks(p, &name, &found));
                 self.say(format!("The peaks were added to {}", crate::gadget::QUICK_PEAKS_BOOK));
+            }
+            // Quick Sigmoidal Fit (T141): the fit curve goes to the source sheet, the report to the Results Log.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Sigmoid => {
+                let g = *g;
+                let project = self.doc.project();
+                let column = project
+                    .graph(graph)
+                    .and_then(|gr| gr.layers.get(g.layer))
+                    .and_then(|l| l.plots.get(g.plot))
+                    .map(|p| p.y);
+                // The Results Log gets the fit of the range as it stands; the curve is Origin's refit over the range
+                // rounded to six significant digits (2.8 to 14.8), which takes in the rows at the very ends.
+                let six = |v: f64| format!("{v:.5e}").parse().unwrap_or(v);
+                let mut rounded = g;
+                (rounded.x0, rounded.x1) = (six(g.x0), six(g.x1));
+                let fits = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)
+                    .map(|(x, y)| (g.sigmoid(&x, &y), rounded.sigmoid(&x, &y)));
+                let (Some(column), Some((Some(fit), curve_fit))) = (column, fits) else {
+                    self.warn("Sigmoidal fit failed in the range".to_string());
+                    return;
+                };
+                let (from, to) = (rounded.x0.min(rounded.x1), rounded.x0.max(rounded.x1));
+                let name = self
+                    .doc
+                    .project()
+                    .column(column)
+                    .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+                    .unwrap_or_default();
+                self.doc.apply("Quick Sigmoidal Fit", |p| {
+                    crate::gadget::write_sigmoid_curve(p, column, &name, curve_fit.as_ref().unwrap_or(&fit), from, to);
+                });
+                self.logs.result(format!("Sigmoidal Fit ({}) of {name}", fit.function), fit.report_lines());
+                self.say("The fit curve was added to the source sheet");
             }
             GadgetOp::NewOutput => {
                 let g = *g;

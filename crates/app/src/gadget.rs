@@ -22,9 +22,10 @@
 //! whose height above it is at least 20 % of the largest, shades each peak's area, draws the baseline and
 //! writes each peak's X above it; "New Output" appends the peaks to the QkPeak workbook's Result sheet.
 //!
-//! The Quick Sigmoidal Fit gadget (T141, Gadgets > Quick Sigmoidal Fit, not measured) fits the built-in
-//! Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))` to the rows inside the range, draws the
-//! fitted curve over the range and shows x0 and dx.
+//! The Quick Sigmoidal Fit gadget (T141, Gadgets > Quick Sigmoidal Fit, measured) fits Boltzmann (or the
+//! function chosen in its menu) to the rows inside the range, draws the fit curve in blue and the asymptotes
+//! A1 and A2 in red, and labels the function, parameters and derived quantities; "New Output" appends the
+//! fit curve to the source sheet and the report to the Results Log.
 //!
 //! The FFT gadget (T142, Gadgets > FFT, not measured) takes the rows inside the range at their mean X step,
 //! computes the one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`, Origin's FFT defaults with
@@ -361,16 +362,111 @@ pub struct LineFit {
     pub r2: f64,
 }
 
-/// The Quick Sigmoidal Fit result: the fitted parameters A1, A2, x0, dx and the function to draw.
+/// Origin's list of sigmoidal functions for the Quick Sigmoidal Fit gadget (its Change Function menu, measured
+/// 2026-12-08). The first one is the default. Functions the fitting library lacks are greyed in the menu.
+pub const SIGMOID_FUNCTIONS: [&str; 24] = [
+    "Boltzmann",
+    "BiDoseResp",
+    "BiHill",
+    "BoltzIV",
+    "DoubleBoltzmann",
+    "DoseResp",
+    "Hill",
+    "Hill1",
+    "Logistic",
+    "Logistic5",
+    "MichaelisMenten",
+    "SGompertz",
+    "Slogistic1",
+    "Slogistic2",
+    "Slogistic3",
+    "SRichards1",
+    "SRichards2",
+    "SWeibull1",
+    "SWeibull2",
+    "BiPhasic",
+    "OneSiteBind",
+    "OneSiteComp",
+    "TwoSiteBind",
+    "TwoSiteComp",
+];
+
+/// A number as Origin's gadget labels print it (its "System" digits): up to five decimals with the trailing
+/// zeros dropped, and scientific notation such as `8.38753E6` from one million up.
+pub fn sigmoid_number(v: f64) -> String {
+    if !v.is_finite() {
+        return "--".to_string();
+    }
+    let trim = |s: String| -> String {
+        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+    };
+    if v != 0.0 && v.abs() >= 1e6 {
+        let e = format!("{v:.5e}");
+        let (m, x) = e.split_once('e').unwrap_or((&e, "0"));
+        return format!("{}E{x}", trim(m.to_string()));
+    }
+    let t = trim(format!("{v:.5}"));
+    if t == "-0" { "0".to_string() } else { t }
+}
+
+/// The Quick Sigmoidal Fit result: the function, its fitted parameters (with their standard errors) and
+/// derived quantities, and the fit statistics.
 pub struct SigmoidFit {
+    pub function: &'static str,
+    pub names: Vec<String>,
     pub params: Vec<f64>,
+    pub errors: Vec<f64>,
+    /// The function's derived quantities (span, EC50, ...), in Origin's order.
+    pub derived: Vec<(String, f64)>,
+    pub reduced_chi_sqr: f64,
+    pub adj_r_squared: f64,
     pub func: sheaf_fit::nlsf::FitFunction,
 }
 
 impl SigmoidFit {
+    /// A fitted parameter or derived quantity by name; NaN when the function has none.
     pub fn value(&self, name: &str) -> f64 {
-        let i = ["A1", "A2", "x0", "dx"].iter().position(|n| *n == name).unwrap_or(0);
-        self.params.get(i).copied().unwrap_or(f64::NAN)
+        self.names
+            .iter()
+            .position(|n| n == name)
+            .map(|i| self.params[i])
+            .or_else(|| self.derived.iter().find(|(n, _)| n == name).map(|(_, v)| *v))
+            .unwrap_or(f64::NAN)
+    }
+
+    /// The gadget's label: "Function = name", then the parameters and derived quantities, two to a line.
+    pub fn label_lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("Function = {}", self.function)];
+        let items: Vec<String> = self
+            .names
+            .iter()
+            .zip(&self.params)
+            .map(|(n, v)| (n.as_str(), *v))
+            .chain(self.derived.iter().map(|(n, v)| (n.as_str(), *v)))
+            .map(|(n, v)| format!("{n} = {}", sigmoid_number(v)))
+            .collect();
+        lines.extend(items.chunks(2).map(|c| c.join(", ")));
+        lines
+    }
+
+    /// The Results Log report of New Output: parameters with errors, derived quantities and the statistics.
+    pub fn report_lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("Equation: {}", self.func.equation), "Weighting: No Weighting".to_string()];
+        for (n, v) in self.names.iter().zip(&self.params).zip(&self.errors).map(|((n, v), e)| (n, (*v, *e))) {
+            lines.push(format!("  {n} = {} +/- {}", sigmoid_number(v.0), sigmoid_number(v.1)));
+        }
+        lines.extend(self.derived.iter().map(|(n, v)| format!("  {n} = {}", sigmoid_number(*v))));
+        lines.push(format!("  Reduced Chi-Sqr = {}", sigmoid_number(self.reduced_chi_sqr)));
+        lines.push(format!("  Adj. R-Square = {}", sigmoid_number(self.adj_r_squared)));
+        lines
+    }
+
+    /// The fit curve over `from..to`, `points` values.
+    pub fn curve(&self, from: f64, to: f64, points: usize) -> (Vec<f64>, Vec<f64>) {
+        let n = points.max(2);
+        let xs: Vec<f64> = (0..n).map(|k| from + (to - from) * k as f64 / (n - 1) as f64).collect();
+        let ys = xs.iter().map(|&v| self.func.eval(&self.params, v)).collect();
+        (xs, ys)
     }
 }
 
@@ -491,6 +587,37 @@ pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> Wi
     book
 }
 
+/// New Output of the Quick Sigmoidal Fit gadget: two columns after the last column of the plot's own sheet,
+/// "SigmoidalFit X1" and "SigmoidalFit Y1" (comment "<function> Fit of <plot>"), the fit curve in 1000 points
+/// from one end of the range to the other.
+pub fn write_sigmoid_curve(
+    p: &mut Project,
+    source: sheaf_core::ColumnId,
+    plot: &str,
+    fit: &SigmoidFit,
+    from: f64,
+    to: f64,
+) {
+    use sheaf_core::{ColumnData, Designation};
+    let Some((book, sheet)) = p.locate(source).and_then(|(b, s, _)| {
+        let i = b.sheets.iter().position(|w| std::ptr::eq(w, s))?;
+        Some((b.id, i))
+    }) else {
+        return;
+    };
+    let (xs, ys) = fit.curve(from, to, 1000);
+    for (k, (designation, values)) in [(Designation::X, xs), (Designation::Y, ys)].into_iter().enumerate() {
+        if let Ok(id) = p.add_column(book, sheet, designation, ColumnData::numeric(values))
+            && let Some(c) = p.column_mut(id)
+        {
+            c.long_name = format!("SigmoidalFit {}1", if k == 0 { "X" } else { "Y" });
+            if k == 1 {
+                c.comments = format!("{} Fit of {plot}", fit.function);
+            }
+        }
+    }
+}
+
 /// What the gadget asks the app to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GadgetOp {
@@ -502,6 +629,8 @@ pub enum GadgetOp {
     NewOutput,
     /// Integrate only (T357): open the Preferences window (range, baseline, area type).
     Preferences,
+    /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
+    SigmoidFunction(usize),
     Close,
 }
 
@@ -591,18 +720,36 @@ impl Integrator {
         out
     }
 
-    /// Quick Sigmoidal Fit gadget: the Boltzmann fit of the rows inside the range; `None` with fewer than five
-    /// points or when the fit fails.
+    /// The sigmoidal function this gadget fits (Quick Sigmoidal Fit): `y0` holds its 1-based index in
+    /// [`SIGMOID_FUNCTIONS`], 0 meaning the default, Boltzmann (the rectangle's Y ends are not used by this gadget).
+    pub fn sigmoid_function(&self) -> &'static str {
+        let k = if self.y0.is_finite() { self.y0 as i64 } else { 0 };
+        usize::try_from(k - 1).ok().and_then(|i| SIGMOID_FUNCTIONS.get(i)).copied().unwrap_or(SIGMOID_FUNCTIONS[0])
+    }
+
+    /// Quick Sigmoidal Fit gadget: the fit of the chosen function (Boltzmann by default) to the rows inside the
+    /// range; `None` with fewer points than parameters plus one (at least five) or when the fit fails.
     pub fn sigmoid(&self, x: &[f64], y: &[f64]) -> Option<SigmoidFit> {
         let (a, b) = rows_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
         if xs.iter().zip(ys).filter(|(u, v)| u.is_finite() && v.is_finite()).count() < 5 {
             return None;
         }
-        let func = sheaf_fit::library::get("Boltzmann")?;
+        let function = self.sigmoid_function();
+        let func = sheaf_fit::library::get(function)?;
         let report = sheaf_fit::nlsf::fit(&func, xs, ys, &Default::default()).ok()?;
+        let derived = sheaf_fit::library::derived_values(function, &report.params);
         let params: Vec<f64> = report.params.iter().map(|p| p.value).collect();
-        params.iter().all(|v| v.is_finite()).then_some(SigmoidFit { params, func })
+        params.iter().all(|v| v.is_finite()).then(|| SigmoidFit {
+            function,
+            names: report.params.iter().map(|p| p.name.clone()).collect(),
+            errors: report.params.iter().map(|p| p.std_error).collect(),
+            params,
+            derived,
+            reduced_chi_sqr: report.stats.reduced_chi_sqr,
+            adj_r_squared: report.stats.adj_r_squared,
+            func,
+        })
     }
 
     /// Differentiate gadget: the first derivative at the rows inside the range, as (x, dy/dx).
@@ -905,15 +1052,20 @@ impl Integrator {
             }
         }
         if let Some(s) = &sigmoid {
-            // The fitted curve across the range, 200 steps.
+            // Origin: the asymptotes (A1 and A2) as red lines across the range, and the fit curve in blue over
+            // the range (1000 points; here 200 steps).
+            let at = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
             let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
-            let pts: Vec<Pos2> = (0..=200)
-                .map(|k| lo + (hi - lo) * f64::from(k) / 200.0)
-                .map(|xv| (xv, s.func.eval(&s.params, xv)))
-                .filter(|(_, yv)| yv.is_finite())
-                .map(|(xv, yv)| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv))))
-                .collect();
-            painter.add(egui::Shape::line(pts, Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30))));
+            for level in ["A1", "A2", "Vmax"].into_iter().map(|n| s.value(n)).filter(|v| v.is_finite()) {
+                painter.add(egui::Shape::line_segment(
+                    [at(lo, level), at(hi, level)],
+                    Stroke::new(1.0_f32, Color32::from_rgb(255, 0, 0)),
+                ));
+            }
+            let (cx, cy) = s.curve(lo, hi, 201);
+            let pts: Vec<Pos2> =
+                cx.iter().zip(&cy).filter(|(_, v)| v.is_finite()).map(|(xv, yv)| at(*xv, *yv)).collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255))));
         }
         if let Some(found) = &quick {
             // Origin's Quick Peaks: each peak's area above the baseline in grey, the baseline in red.
@@ -1163,11 +1315,7 @@ Rise Range={}",
                 None => "FFT: too few points in the range".to_string(),
             },
             (GadgetKind::Sigmoid, _, _) => match &sigmoid {
-                Some(s) => format!(
-                    "x0 = {}, dx = {}",
-                    sheaf_core::format::format_general(s.value("x0"), 6),
-                    sheaf_core::format::format_general(s.value("dx"), 4)
-                ),
+                Some(s) => s.label_lines().join("\n"),
                 None => "Sigmoidal fit failed in the range".to_string(),
             },
             (GadgetKind::QuickPeaks, _, _) => format!("{} peak(s) found", peaks.len()),
@@ -1267,9 +1415,9 @@ Rise Range={}",
             let menu = match self.kind {
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
                 GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
+                GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function()),
                 GadgetKind::RiseTime
                 | GadgetKind::Intersect
-                | GadgetKind::Sigmoid
                 | GadgetKind::Fft
                 | GadgetKind::Statistics
                 | GadgetKind::QuickFit

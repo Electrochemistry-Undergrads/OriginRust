@@ -1,4 +1,6 @@
 //! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
+pub(crate) mod hsl;
+
 use eframe::egui;
 use sheaf_core::Color;
 use std::cell::RefCell;

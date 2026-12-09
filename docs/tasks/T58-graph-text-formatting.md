@@ -664,3 +664,27 @@ The first failed at the missing HTML field before implementation. Formatting, st
 Clippy, all 16 graph-font/shared-well UI tests, the greyed inventory and diff checks pass.
 Full workspace validation and local-main integration remain pending. Other pickers, HSL,
 eyedropper, named palettes and earlier measurement leftovers remain open.
+
+## Graph font HSL drafts (2026-12-08)
+
+Font Color > Custom RGB... adds byte-scale Hue/Saturation/Luminance alongside the
+existing RGB and HTML forms. The last edited form governs validity, preview,
+preference-only Add to Custom and Apply/Enter. Valid edits synchronize the other
+forms without quantizing an untouched RGB seed. Existing captured font requests,
+Cancel, no-op history, stale selection/revision/generation rejection and rendered
+font scope are reused. Saved colours remain RGB; no renderer/model/IO, worksheet
+chooser, inline editor or HTML-parser changes are included.
+
+Graphing §7.4 separates the three archived worksheet RGB/HSL display tuples from
+the explicit Sheaf conversion, input and layout policies. No new Native2016 HSL
+mutation or graph-picker measurement is claimed. The pre-implementation baseline
+has one expected missing-Hue failure and one passing RGB/HTML preservation control.
+Formatting, strict App/all-target Clippy, all 23 related colour tests, the
+52-location inventory and diff checks pass. Four new UI cases cover all four
+font targets, rendered colours, exact RGB/no-op history, mixed invalid forms,
+Enter/Cancel/Undo and stale requests; three copied math cases retain the archived
+display tuples and conversion boundaries. Private PNG/SVG exports match an
+independently specified RGB0/170/0 graph on all four fonts, preserve inline red
+and leave the source unchanged; both before/after PNGs were inspected. Source
+hashes and scoped receipts are frozen. Full workspace verification and local-main
+integration remain pending; no full-suite pass or native mutation is claimed.

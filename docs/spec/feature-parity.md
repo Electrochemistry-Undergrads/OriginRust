@@ -96,7 +96,7 @@ Cross-cutting findings:
 | Feature | Origin | Sheaf | Status | Gap | Priority |
 |---|---|---|---|---|---|
 | Delimited text engine, CSV | File > Import > ASCII, Ctrl+K | `io/src/ascii.rs`; dialog; CLI | ✓ | | P0 |
-| Data-start detection | auto header lines | `detect()` with preview | ✓ | rule differs slightly from Origin's, not compared by black-box run | P0 |
+| Data-start detection | auto header lines | `detect()` with preview | ✓ | compared on 35 files with Origin 2016 (T681, import-ascii 4.1): data from the first line that fits the columns, tab/comma/semicolon over blanks; a few files where Origin's guess is worse keep Sheaf's | P0 |
 | Header, long name, units, comments lines | File Header group | detected and overridable; header lines can become named parameter rows (`--param-lines`) | ◐ | no name+unit splitter line, no leading-character rule, no count from bottom (none of the three is in Origin 2016's impasc, measured T299; a long name line with no units line is split into name and unit); comment lines from .. to are joined and detected over up to 15 lines (T299) | P0 |
 | Non-numeric text, missing markers | NonNum, LeadingZeros | marker list, Text & Numeric columns keep every text cell (no ratio, as measured in Origin); NonNum read as text, stop, new sheet, new columns as measured in Origin 2016 (T312; window and CLI `--non-numeric`) | ◐ | NonNum 4 (new hidden workbook), LeadingZeros | P0 |
 | Date and time detection | DateFormat, TimeFormat | `ascii.rs`: ISO, M/d/yyyy, d/M/yyyy, dd.MM.yyyy, d-Mon-yyyy, clocks with AM or PM; order rule and warning; option to keep text; two-digit years in every year-last form, 00-44 the 2000s as measured in Origin 2016 (T315) | ◐ | no custom pattern list, no per-column choice | P0 |

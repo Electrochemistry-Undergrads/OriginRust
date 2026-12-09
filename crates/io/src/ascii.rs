@@ -953,25 +953,44 @@ fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usi
 }
 
 /// Detects the long-name, units and comments lines (1-based, 0 = none).
-/// The label lines of the header: the run of up to 15 consecutive lines just above the data with one
-/// cell per column (Origin's sub-header block; its defaults read the long names from its first line,
-/// the units from the second and the comments from the third to the fifteenth, T299). Returns the
-/// long name, units, first and last comments line (1-based; 0 for none).
-fn detect_labels(rows: &[(usize, Vec<String>)], header_lines: usize, ncols: usize) -> (usize, usize, usize, usize) {
+/// The label lines of the header (Origin's sub-header block; its defaults read the long names from its
+/// first line, the units from the second and the comments from the third to the fifteenth, T299): the
+/// run of up to 15 lines just above the data (blank lines skipped) that split into more than one field,
+/// whatever their number (`x y` above three data columns names the first two; blanks split prose into
+/// words, so there a line may not have more fields than the data); when no header line has more than
+/// one field, every header line (measured in Origin 2016, T682: `title` above three tab columns is the
+/// first long name, `t1`, `t2` the first long name and unit; `title`, `x y z`, `u1 u2` give names x, y,
+/// z and units u1, u2). Origin starts the block at the first line of more than one field even further up
+/// (`a,b`, `single`, `x,y` gave names a, b, unit `single`, comments x, y), which would make the date line
+/// of a CH Instruments header the long names; Sheaf keeps the run next to the data. Returns the long
+/// name, units, first and last comments line (1-based; 0 for none).
+/// `text` is the delimiter of a text file; a grid (an Excel sheet, every row as wide as the used range) keeps
+/// the run of consecutive rows with one cell per column.
+fn detect_labels(
+    rows: &[(usize, Vec<String>)],
+    header_lines: usize,
+    ncols: usize,
+    text: Option<&Delimiter>,
+) -> (usize, usize, usize, usize) {
     let header: Vec<&(usize, Vec<String>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
-    let Some(last) = header.iter().rposition(|(_, f)| f.len() == ncols) else {
-        return (0, 0, 0, 0);
-    };
-    let mut block = vec![header[last].0];
-    let mut k = last;
-    while block.len() < 15 && k > 0 {
-        let (prev_line, prev_fields) = header[k - 1];
-        if prev_fields.len() == ncols && prev_line + 1 == header[k].0 {
-            block.push(*prev_line);
-            k -= 1;
-        } else {
-            break;
+    let blanks = matches!(text, Some(Delimiter::Whitespace));
+    let label = |f: &[String]| f.len() > 1 && (!blanks || f.len() <= ncols);
+    let mut block: Vec<usize> = if text.is_none() {
+        let mut run: Vec<usize> = Vec::new();
+        for (line, f) in header.iter().rev() {
+            if f.len() != ncols || run.last().is_some_and(|next| line + 1 != *next) || run.len() == 15 {
+                break;
+            }
+            run.push(*line);
         }
+        run
+    } else if header.iter().any(|(_, f)| f.len() > 1) {
+        header.iter().rev().take_while(|(_, f)| label(f)).take(15).map(|(l, _)| *l).collect()
+    } else {
+        header.iter().rev().take(15).map(|(l, _)| *l).collect()
+    };
+    if block.is_empty() {
+        return (0, 0, 0, 0);
     }
     block.reverse();
     let line = |i: usize| block.get(i).map_or(0, |l| l + 1);
@@ -1024,7 +1043,13 @@ pub(crate) struct Layout {
 
 /// Finds the data start (unless `opts.header_lines` says) and the label lines (unless the options
 /// name them). `all` are the non-blank records. The stage that both the text and the Excel import use.
-pub(crate) fn find_layout(all: &[(usize, Vec<String>)], ns: NumStyle, opts: &AsciiOptions) -> Layout {
+/// `text` is the delimiter of a text file, `None` for a grid (see [`detect_labels`]).
+pub(crate) fn find_layout(
+    all: &[(usize, Vec<String>)],
+    ns: NumStyle,
+    opts: &AsciiOptions,
+    text: Option<&Delimiter>,
+) -> Layout {
     let (header_lines, start) = match opts.header_lines {
         Some(h) => (h, all.iter().position(|(i, _)| *i >= h)),
         None => match find_data_start(all, ns) {
@@ -1033,7 +1058,7 @@ pub(crate) fn find_layout(all: &[(usize, Vec<String>)], ns: NumStyle, opts: &Asc
         },
     };
     let columns = start.map_or(0, |s| all[s].1.len());
-    let (dl, du, dc, dc_to) = detect_labels(all, header_lines, columns);
+    let (dl, du, dc, dc_to) = detect_labels(all, header_lines, columns, text);
     let comments_line = opts.comments_line.unwrap_or(dc);
     let comments_to = match (opts.comments_to, opts.comments_line) {
         _ if comments_line == 0 => 0,
@@ -1083,7 +1108,7 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
     let (decimal_comma, thousands, thousands_found) = resolve_style(opts, &all, &delimiter);
     let ns = NumStyle::new(decimal_comma, thousands);
 
-    let layout = find_layout(&all, ns, opts);
+    let layout = find_layout(&all, ns, opts, Some(&delimiter));
     let data = match layout.start {
         Some(s) => &all[s..],
         None => &all[all.len()..],
@@ -2072,6 +2097,38 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
 ",
         );
         assert_eq!(imp.workbook.sheets[0].columns.len(), 2);
+    }
+
+    #[test]
+    fn header_lines_of_other_widths_name_the_columns_as_origin_2016_does() {
+        // T682 (re-workspace/scratch/t681 s01..s07, c01..c03; Origin 2016's impasc): (file, long names, units).
+        let data = "1\t2\t3\n4\t5\t6\n7\t8\t9\n10\t11\t12\n";
+        let cases: [(&str, [&str; 3], [&str; 3]); 6] = [
+            ("title\n", ["title", "", ""], ["", "", ""]),
+            ("t1\nt2\n", ["t1", "", ""], ["t2", "", ""]),
+            ("a b c\nx\ty\tz\n", ["x", "y", "z"], ["", "", ""]),
+            ("Comment\tonly\n", ["Comment", "only", ""], ["", "", ""]),
+            ("x\ty\n", ["x", "y", ""], ["", "", ""]),
+            ("title\nx\ty\tz\nu1\tu2\n", ["x", "y", "z"], ["u1", "u2", ""]),
+        ];
+        for (head, names, units) in cases {
+            let imp = parse(&format!("{head}{data}"));
+            let c = &imp.workbook.sheets[0].columns;
+            assert_eq!(c[0].len(), 4, "{head:?}");
+            let got: Vec<&str> = c.iter().map(|c| c.long_name.as_str()).collect();
+            assert_eq!(got, names, "{head:?}");
+            let got: Vec<&str> = c.iter().map(|c| c.units.as_str()).collect();
+            assert_eq!(got, units, "{head:?}");
+        }
+        // A CH Instruments header: the date line has two comma fields, but only the names line next to the data
+        // labels the columns (Origin 2016 read this whole file as data rows).
+        let chi = "Nov. 5, 2024   14:22:31\nCyclic Voltammetry\nFile: C:\\data\\cv1.bin\nInstrument Model:  CHI660E\n\n\
+                   Init E (V) = 0.5\nScan Rate (V/s) = 0.1\n\nPotential/V, Current/A\n\n0.500, 1.234e-6\n0.499, 1.230e-6\n\
+                   0.498, 1.226e-6\n0.497, 1.222e-6\n0.496, 1.218e-6\n";
+        let imp = parse(chi);
+        let c = &imp.workbook.sheets[0].columns;
+        assert_eq!((c[0].long_name.as_str(), c[0].units.as_str(), c[0].len()), ("Potential", "V", 5));
+        assert_eq!(c[0].comments, "");
     }
 
     #[test]

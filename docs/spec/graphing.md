@@ -1297,6 +1297,22 @@ match the checked code. Full workspace checks and local-main integration remain
 pending.
 
 
+Object fill/line HSL entry (2026-12-08): the same Custom RGB submenus add Hue,
+Saturation and Luminance using the shared byte-scale conversion described above.
+All numeric fields accept whole numbers from 0 to 255. The last edited RGB, HTML
+or HSL form supplies Preview, Apply, Enter and Add to Custom; invalid active input
+cannot reuse an older valid colour. Valid edits synchronize the other forms.
+Displaying rounded HSL coordinates does not replace an unedited exact RGB or HTML
+seed. Choosing a saved colour or preset seeds a new picker from the applied RGB.
+
+The input bounds, byte rounding, hue wrap and achromatic display remain explicit
+Sheaf policies supported by the archived worksheet display tuples, not new native
+object-picker mutation or edge measurements. The HTML syntax/parser and the outer
+captured-object request path are unchanged. Existing fill/line target restrictions,
+None, cancellation, revision/generation guards, no-op history and RGB project and
+preference storage retain their behavior. No model, IO, renderer, parent palette,
+worksheet, font or selected-text editor code changes are included.
+
 ---
 
 ### 7.5 Text label selection editor (T58)

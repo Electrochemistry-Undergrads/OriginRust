@@ -55,6 +55,7 @@ mod new_graph;
 mod notes_window;
 mod obj_align;
 mod object_classic_colors;
+mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;

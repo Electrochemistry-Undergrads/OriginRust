@@ -789,3 +789,25 @@ graph font target/render/history/stale-request controls. Core/Plot are unchanged
 from the checked 88b37be1 checkpoint (1,182 Core and 923 Plot library tests).
 These scoped receipts do not establish a full-workspace pass or new native HSL
 facts. Local-main integration remains queued after Lab's separate J1/C8 gate.
+
+## Object fill and line HSL (codex:gmail, 2026-12-08)
+
+Fill Color/Line Color > Custom RGB... offers Hue/Saturation/Luminance with the
+existing RGB and HTML forms. It reuses the checked shared byte-scale conversion;
+an unedited exact RGB seed is preserved. Invalid active input disables Apply,
+Enter and Add, and valid edits in another form recover the draft. Saved colours,
+presets, None, captured targets, cancellation and one-step history retain their
+existing paths. Graphing 7.4 separates these Sheaf policies from the archived
+worksheet display evidence; no new native object-HSL measurement is claimed.
+
+The unchanged-production baseline has one expected missing-Hue failure and one
+passing exact-RGB/HTML control. Formatting, strict App all-target Clippy, all
+33 selected object-colour/UI/math tests, inventory and whitespace checks pass
+with source hashes frozen. Five new UI cases cover all eight supported fill/line
+routes and rendered colours, exact seeds/no-ops, mixed invalid forms and recovery,
+stale selection/revision/generation, preference-only Add, saved resets, None and
+project/companion round trips. The actual UI-produced green-fill/blue-line project
+was exported to PNG/SVG; its PNG was inspected. Independent SVG/source/copy hashes
+match, and Undo/Redo preserves the project and preference bytes. The HTML parser,
+outer request path, shared math and other pickers remain unchanged. These are
+scoped receipts; full-workspace/local-main integration remains pending after J1.

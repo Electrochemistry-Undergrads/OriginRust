@@ -179,7 +179,7 @@ fn constant_data_take_origins_own_range() {
         (-1000.0, -1099.0, -901.0, 50.0),
     ];
     for (c, from, to, step) in cases {
-        let (f, t, s) = constant_range(c);
+        let (f, t, s) = constant_range(c).unwrap();
         assert!(
             (f - from).abs() < 1e-9 * from.abs().max(1.0) && (t - to).abs() < 1e-9 * to.abs().max(1.0),
             "{c}: {f}..{t}"
@@ -197,4 +197,22 @@ fn constant_data_take_origins_own_range() {
         let r = log_range(c, c, 8.0);
         assert!((r.from / from - 1.0).abs() < 1e-9 && (r.to / to - 1.0).abs() < 1e-9, "{c}: {}..{}", r.from, r.to);
     }
+}
+
+#[test]
+fn constant_data_edge_cases_keep_a_usable_range() {
+    // T692: where the measured rule gives no usable range the caller falls back (None), and log ranges stay finite.
+    assert!(constant_range(-10.0).is_none(), "0.9c - 1 and 1.1c + 1 meet at -10");
+    assert!(constant_range(-10.000000001).is_none());
+    assert!(constant_range(1.7e308).is_none() && constant_range(-1.7e308).is_none());
+    assert!(constant_range(1e300).is_some());
+    for c in [1e280, 1e300, f64::MAX, 1e-296, 1e-300, 5e-324, 1e-10] {
+        let r = log_range(c, c, 8.0);
+        assert!(r.from > 0.0 && r.to.is_finite() && r.to > r.from, "{c}: {}..{}", r.from, r.to);
+    }
+    // A ratio past the largest double is a wide range, not constant data.
+    let r = log_range(1e-200, 1e200, 8.0);
+    assert!(r.from <= 1e-200 && r.to >= 1e200, "{}..{}", r.from, r.to);
+    let r = log_range(1e-310, 1.0, 8.0);
+    assert!(r.from > 0.0 && r.to.is_finite() && r.to >= 1.0, "{}..{}", r.from, r.to);
 }

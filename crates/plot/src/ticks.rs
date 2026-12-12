@@ -634,8 +634,11 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
         Some((a, b)) if a.is_finite() && b.is_finite() => (a.min(b), a.max(b)),
         _ => (0.0, 1.0),
     };
-    // Constant data take Origin's own range (`autorange::constant_range`, T689) when the axis rounds out.
-    let constant = (lo == hi && data.is_some()).then_some(lo);
+    // Constant data take Origin's own range (`autorange::constant_range`, T689) when a plain linear axis rounds
+    // out (a custom-formula axis keeps the older widening, which stays inside the formula's domain, T692).
+    let constant = (lo == hi && data.is_some() && axis.scale == ScaleKind::Linear)
+        .then(|| autorange::constant_range(lo))
+        .flatten();
     if lo == hi {
         if lo == 0.0 {
             lo = -1.0;
@@ -657,7 +660,7 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
 
     let (mut min, mut max, mut step) = match axis.auto_range {
         AutoRange::Nice if !date && fixed_step.is_none() && data.is_some() => match constant {
-            Some(c) => autorange::constant_range(c),
+            Some(range) => range,
             None => autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, free.0, free.1),
         },
         AutoRange::Nice => {

@@ -60,7 +60,8 @@ fn nearest_position(c: Color) -> u8 {
 /// limits Origin's own automatic range gives (`margin_pct` is the Rescale Margin; see `sheaf_core::autorange`).
 pub(crate) fn nice_range(lo: f64, hi: f64, log: bool, mode: AutoRange, margin_pct: f64) -> (f64, f64, f64) {
     if log {
-        if mode == AutoRange::Nice && lo > 0.0 && hi > lo {
+        // Constant data too (`hi == lo`), so that the stored range is the one Sheaf draws (T692).
+        if mode == AutoRange::Nice && lo > 0.0 && hi >= lo {
             let r = autorange::log_range(lo, hi, margin_pct);
             let step = match r.ticks {
                 autorange::LogTicks::Linear(inc) => inc,
@@ -78,6 +79,12 @@ pub(crate) fn nice_range(lo: f64, hi: f64, log: bool, mode: AutoRange, margin_pc
     if mode == AutoRange::Nice {
         let (mut a, mut b) = (lo, hi);
         if b - a <= 0.0 || (b - a).is_nan() {
+            // Constant data: Origin's own range, as the plot draws it (T689, T692).
+            if b == a
+                && let Some(range) = autorange::constant_range(a)
+            {
+                return range;
+            }
             let pad = if a == 0.0 { 1.0 } else { a.abs() * 0.1 };
             (a, b) = (a - pad, b + pad);
         }

@@ -93,11 +93,14 @@ fn ceil_tol(q: f64) -> f64 {
 /// `(from, to, step)`. Measured in Origin 2016 (T689, 2026-12-12, `plotxy` + `layer -a`, 13 constants and a single
 /// point): the limits are `0.9 c - 1` and `1.1 c + 1` (in order), with no margin and no rounding, and the step is the
 /// table's for that span (5 gives 3.5..6.5 step 1, 0 gives -1..1 step 0.5, -3 gives -3.7..-2.3 step 0.5, 1000 gives
-/// 899..1101 step 50, 123 gives 109.7..136.3 step 2).
-pub fn constant_range(c: f64) -> (f64, f64, f64) {
+/// 899..1101 step 50, 123 gives 109.7..136.3 step 2). `None` where the rule gives no usable range: near -10 the
+/// two limits meet (`0.9 c - 1 = 1.1 c + 1` at -10; Origin's own answer there was not measured) and beyond about
+/// 1.6e308 they overflow; the caller then keeps its older widening.
+pub fn constant_range(c: f64) -> Option<(f64, f64, f64)> {
     let (a, b) = (0.9 * c - 1.0, 1.1 * c + 1.0);
     let (from, to) = (a.min(b), a.max(b));
-    (from, to, step_for_scaled(to - from))
+    let usable = from.is_finite() && to.is_finite() && to - from > 1e-6 * c.abs().max(1.0);
+    usable.then(|| (from, to, step_for_scaled(to - from)))
 }
 
 /// Limits and major step of a linear axis for data `lo..hi`: `(from, to, step)`.
@@ -232,13 +235,22 @@ fn tick_ceil(v: f64) -> f64 {
 /// - from 0.92 to 5: the next tick of the form `k * 10^d` outside them;
 /// - below 0.92: multiples of one ninth of the linear step ([`log_linear_step`]) outside them, with linear ticks.
 pub fn log_range(lo: f64, hi: f64, margin_pct: f64) -> LogRange {
-    let s = (hi / lo).log10();
+    // The span in decades from the logarithms, so that a ratio past the largest double is not taken for 0 (T692).
+    let s = hi.log10() - lo.log10();
     if !(s.is_finite() && s > 0.0) {
         // Constant data: the linear rule of [`constant_range`] on log10 of the value (T689: 5 gives 10^-0.3710 ..
-        // 10^1.7689, 1 gives 0.1..10, 1000 gives 10^1.7..10^4.3), with decade ticks.
+        // 10^1.7689, 1 gives 0.1..10, 1000 gives 10^1.7..10^4.3), with decade ticks; where that overflows or
+        // underflows (beyond about 1e279 or below 1e-296) or meets itself (1e-10), the decade around the value.
         let u = lo.log10();
         let (a, b) = (0.9 * u - 1.0, 1.1 * u + 1.0);
-        return LogRange { from: 10f64.powf(a.min(b)), to: 10f64.powf(a.max(b)), ticks: LogTicks::Decades };
+        let (from, to) = (10f64.powf(a.min(b)), 10f64.powf(a.max(b)));
+        if from > 0.0 && to.is_finite() && to > from * (1.0 + 1e-6) {
+            return LogRange { from, to, ticks: LogTicks::Decades };
+        }
+        let from = pow10(u.floor() as i32);
+        // A subnormal value has no decade below it among the doubles: start at the value itself.
+        let from = if from > 0.0 { from.min(lo) } else { lo };
+        return LogRange { from, to: (from * 10.0).min(f64::MAX), ticks: LogTicks::Decades };
     }
     let m = margin_pct.max(0.0) / 100.0 * s;
     let (lo2, hi2) = (lo * 10f64.powf(-m), hi * 10f64.powf(m));
@@ -255,6 +267,8 @@ pub fn log_range(lo: f64, hi: f64, margin_pct: f64) -> LogRange {
         return LogRange { from, to, ticks: LogTicks::Linear(inc) };
     }
     if s > LOG_WHOLE_DECADES_ABOVE {
+        // The margin can carry a very wide range past the doubles (a subnormal low point): stay on them (T692).
+        let (lo2, hi2) = (lo2.max(f64::MIN_POSITIVE), hi2.min(f64::MAX));
         let from = pow10((lo2.log10() + 1e-9).floor() as i32);
         let to = pow10((hi2.log10() - 1e-9).ceil() as i32);
         return LogRange { from, to, ticks: LogTicks::Decades };

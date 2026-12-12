@@ -158,6 +158,31 @@ fn new_worksheets_in_two_sections() {
 }
 
 #[test]
+fn sections_in_the_compound_files_name_order() {
+    // As Origin 2016 (measured, T686): "Section 9" before "Section 10" (shorter names first), "b" before "C" (case
+    // ignored), whatever their order in the directory.
+    let one = |v: f64| stream(8324, 16, 0, 0, &[data(0, &[Cell::Num(v)])]);
+    let f = write(&[
+        ("/Section 10", None),
+        ("/Section 10/JNBContents", Some(one(10.0))),
+        ("/Section 10/JNBSummaryInformation", Some(summary("Ten"))),
+        ("/C", None),
+        ("/C/JNBContents", Some(one(3.0))),
+        ("/C/JNBSummaryInformation", Some(summary("Upper C"))),
+        ("/Section 9", None),
+        ("/Section 9/JNBContents", Some(one(9.0))),
+        ("/Section 9/JNBSummaryInformation", Some(summary("Nine"))),
+        ("/b", None),
+        ("/b/JNBContents", Some(one(2.0))),
+        ("/b/JNBSummaryInformation", Some(summary("Lower b"))),
+    ]);
+    let r = read_jnb(&f, "order.jnb").unwrap();
+    let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["Lower b", "Upper C", "Nine", "Ten"]);
+    assert_eq!(r.workbook.sheets[2].columns[0].numeric().unwrap(), [9.0]);
+}
+
+#[test]
 fn refusals() {
     assert!(!looks_like_jnb(b"not a notebook"));
     assert!(read_jnb(b"not a notebook", "x.jnb").is_err());

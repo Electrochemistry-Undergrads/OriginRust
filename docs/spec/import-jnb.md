@@ -5,8 +5,9 @@ file `OriginC/OriginLab/readjnb.C`, with the compound file opened by `oDcFL.dll`
 through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.jnb`, drag and drop;
 `sheaf_io::jnb`), recognised by the extension or by a compound file holding a `JNBContents` stream. The notebook is an
 OLE compound file, read by `sheaf_io::cfb` (the `[MS-CFB]` layout: FAT, mini FAT and directory). SigmaPlot's worksheet
-stream has no public description; Origin's reader is the description followed here. **Not measured**: no SigmaPlot
-here to write notebooks, and a hung Origin blocked probes on 2026-12-08.
+stream has no public description; Origin's reader is the description followed here. Measured in Origin 2016 on 2026-12-12
+(T686, File > Import's `impFile` on 26 hand-written notebooks, `re-workspace/scratch/t685-imports/jnb`): every cell
+Origin reads, Sheaf reads the same; the table below lists where they part.
 
 ## 1. File
 
@@ -29,15 +30,18 @@ here to write notebooks, and a hung Origin blocked probes on 2026-12-08.
 
 ## 2. Workbook
 
-| | Origin 2016 (from its source) | Sheaf |
+| | Origin 2016 (measured, T686) | Sheaf |
 |---|---|---|
 | Book | one per notebook, not renamed (the filter switches renaming off) | long name the file name |
-| Sheets | one per `JNBContents`, named from the summary | the same ("Sheet1" ... without a summary; Origin fails) |
-| Columns | up to the highest column index, A as X and the rest Y (the default book's designations) | the same |
+| Sheets | one per `JNBContents`, named from the summary, in the compound file's name order (shorter names first, case ignored: "Section 9" before "Section 10", "b" before "C") | the same (T686; "Sheet1" ... without a summary, where Origin fails) |
+| Columns | up to the highest column index, A as X and the rest Y (the default book's designations); at least the default book's two (a one-column worksheet keeps an empty B) | the same, without the empty B |
 | Cells | Text & Numeric: numbers, texts, empty cells | the same |
 | Long names | from NAME records | the same |
 | Units, comments | none | the same |
-| Unknown cell tag | nothing consumed, so the rest of the column repeats that slot | the slot is skipped and the cell left empty |
+| Unknown cell tag (40) | the rest of the column empty | the slot is skipped and the cell left empty, the column goes on |
+| Long text of 253 characters or more, a short text with a NUL inside it | the rest of the column empty (252 characters read) | the text read, the column goes on |
+| A data record past the highest column; no summary or one without "Worksheet"; a type 8 or text stream next to good worksheets | the import fails (an empty book) | read (a stream that cannot be read is left out with a warning) |
+| An old stream whose first record is off the 5-byte stride | the import fails | refused ("no record was found") |
 | Version mix | one SigmaPlot 11 stream makes every later stream of the file read as SigmaPlot 11 | each stream by its own version word |
 
 ## 3. Not done
@@ -49,5 +53,6 @@ here to write notebooks, and a hung Origin blocked probes on 2026-12-08.
 
 - `crates/io/src/cfb.rs`: storages and streams, mini and regular sectors.
 - `crates/io/src/jnb/tests.rs`: an old worksheet (numbers, empty cells, short and long texts, names, an empty column),
-  SigmaPlot 11 worksheets in two sections (type 12 on the 4-byte stride, type 16), refusals.
+  SigmaPlot 11 worksheets in two sections (type 12 on the 4-byte stride, type 16), sections in the compound file's name
+  order (T686), refusals.
 - `crates/cli/tests/import_jnb.rs`: `sheaf import` of a notebook.

@@ -35,6 +35,28 @@ fn u32_at(b: &[u8], at: usize) -> Res<u32> {
     b.get(at..at + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| "the file ends early".into())
 }
 
+/// The compound file's own order of names (`[MS-CFB]` 2.6.4): shorter names first, then by their upper-case forms.
+/// Origin 2016 lists a notebook's sections in this order ("Section 9" before "Section 10", "b" before "C"; T686).
+fn name_order(a: &str, b: &str) -> std::cmp::Ordering {
+    let len = |s: &str| s.encode_utf16().count();
+    len(a).cmp(&len(b)).then_with(|| a.to_uppercase().cmp(&b.to_uppercase()))
+}
+
+/// [`name_order`] storage by storage along two paths.
+fn path_order(a: &str, b: &str) -> std::cmp::Ordering {
+    let mut x = a.split('/');
+    let mut y = b.split('/');
+    loop {
+        match (x.next(), y.next()) {
+            (Some(p), Some(q)) => match name_order(p, q) {
+                std::cmp::Ordering::Equal => {}
+                o => return o,
+            },
+            (p, q) => return p.is_some().cmp(&q.is_some()),
+        }
+    }
+}
+
 /// Whether `bytes` start with the compound file signature.
 pub fn looks_like_cfb(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])
@@ -117,10 +139,10 @@ impl<'a> Cfb<'a> {
                     stack.push((u32_at(e, 76)?, path));
                 }
             }
-            kids.sort_by(|a, b| a.0.cmp(&b.0));
+            kids.sort_by(|a, b| name_order(&a.0, &b.0));
             entries.extend(kids.into_iter().map(|k| k.1));
         }
-        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        entries.sort_by(|a, b| path_order(&a.path, &b.path));
         f.entries = entries;
         Ok(f)
     }
@@ -322,7 +344,8 @@ mod tests {
         ]);
         let c = Cfb::open(&f).unwrap();
         let paths: Vec<&str> = c.entries.iter().map(|e| e.path.as_str()).collect();
-        assert_eq!(paths, ["/Notebook", "/Notebook/Big", "/Notebook/Small", "/Top"]);
+        // The compound file's name order: shorter names first ("Top" before "Notebook", "Big" before "Small").
+        assert_eq!(paths, ["/Top", "/Notebook", "/Notebook/Big", "/Notebook/Small"]);
         let get = |p: &str| c.read(c.entries.iter().find(|e| e.path == p).unwrap()).unwrap();
         assert_eq!(get("/Notebook/Small"), b"hello");
         assert_eq!(get("/Notebook/Big"), big);

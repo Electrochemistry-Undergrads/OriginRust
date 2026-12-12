@@ -3,7 +3,7 @@
 //! Rescale Margins above 16 %, all-negative data, column plots with other margins and negative columns, and log
 //! axes with margins other than 8 %.
 
-use sheaf_core::autorange::{column_range, label_range, linear_range, log_range};
+use sheaf_core::autorange::{column_range, constant_range, label_range, linear_range, log_range};
 
 fn near(a: f64, b: f64, scale: f64) -> bool {
     (a - b).abs() <= 1e-9 * scale.abs().max(1e-300)
@@ -156,5 +156,45 @@ fn text_label_axes_keep_every_row() {
     ];
     for (n, from, to) in cases {
         assert_eq!(label_range(1.0, n, 8.0), (from, to, 1.0), "{n} rows");
+    }
+}
+
+#[test]
+#[allow(clippy::excessive_precision)] // the digits as Origin printed them
+fn constant_data_take_origins_own_range() {
+    // T689 (re-workspace/scratch/t689): a line plot of ten rows of the constant c (and a single point), `layer -a`.
+    let cases = [
+        (0.0, -1.0, 1.0, 0.5),
+        (5.0, 3.5, 6.5, 1.0),
+        (-3.0, -3.7, -2.3000000000000003, 0.5),
+        (0.001, -0.9991, 1.0011, 0.5),
+        (1000.0, 899.0, 1101.0, 50.0),
+        (2.5e6, 2249999.0, 2750001.0, 200000.0),
+        (1.0, -0.099999999999999978, 2.1, 0.5),
+        (10.0, 8.0, 12.0, 1.0),
+        (0.5, -0.55, 1.55, 0.5),
+        (-0.2, -1.18, 0.78, 0.5),
+        (7.0, 5.3, 8.7000000000000011, 1.0),
+        (123.0, 109.7, 136.3, 2.0),
+        (-1000.0, -1099.0, -901.0, 50.0),
+    ];
+    for (c, from, to, step) in cases {
+        let (f, t, s) = constant_range(c);
+        assert!(
+            (f - from).abs() < 1e-9 * from.abs().max(1.0) && (t - to).abs() < 1e-9 * to.abs().max(1.0),
+            "{c}: {f}..{t}"
+        );
+        assert_eq!(s, step, "{c}");
+    }
+    // Log axes: the same rule on log10 of the value.
+    let logs = [
+        (5.0, 0.4256699612603923, 58.730947154400951),
+        (1000.0, 50.118723362727195, 19952.623149688789),
+        (1.0, 0.1, 10.0),
+        (0.03, 0.004259995391188702, 0.21126783420037112),
+    ];
+    for (c, from, to) in logs {
+        let r = log_range(c, c, 8.0);
+        assert!((r.from / from - 1.0).abs() < 1e-9 && (r.to / to - 1.0).abs() < 1e-9, "{c}: {}..{}", r.from, r.to);
     }
 }

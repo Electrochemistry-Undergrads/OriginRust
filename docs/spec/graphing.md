@@ -507,6 +507,15 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
   the category axis: before, Sheaf gave every text X axis exactly half a step of room, 0.5..10.5 for 10 rows). A
   label column chosen for a numeric X axis, and a category axis too long for a tick per row (over 200), keep the
   previous rule (not measured).
+- Constant data (measured 2026-12-12, T689, `re-workspace/scratch/t689`: a line plot of ten rows of one value, a
+  single point, a constant X column, `layer -a`): the limits are `0.9 c - 1` and `1.1 c + 1` in order, with no margin
+  and no rounding to the step, and the step is the table's for that span without the 1.16 scaling: 0 gives -1..1
+  step 0.5, 5 gives 3.5..6.5 step 1, -3 gives -3.7..-2.3, 1 gives -0.1..2.1, 0.001 gives -0.9991..1.0011, 123 gives
+  109.7..136.3 step 2, 1000 gives 899..1101 step 50, -1000 gives -1099..-901, 2.5e6 gives 2249999..2750001 step
+  200000; the single point (3, 5) gives X 1.7..4.3 and Y 3.5..6.5. A log axis takes the same rule on log10 of the
+  value with decade ticks (5 gives 0.42567..58.731, 1 gives 0.1..10, 1000 gives 50.119..19952.6, 0.03 gives
+  0.0042600..0.21127). `autorange::constant_range` and `log_range`; Sheaf's earlier guard (half the value on each
+  side, then the margin) is gone.
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 

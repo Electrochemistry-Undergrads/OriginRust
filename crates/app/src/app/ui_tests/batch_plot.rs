@@ -96,3 +96,111 @@ fn duplicate_with_new_sheets_uses_the_remapped_plot_names_and_keeps_short_names_
     settle(&mut h);
     assert_eq!(project(&h).graphs().last().unwrap().long_name, "RunThree - Third signal (C)");
 }
+
+#[test]
+fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
+    use sheaf_core::graph::LabelForm;
+    let input = data_file("batch-auxiliary-columns");
+    let mut h = start(vec![input.clone()]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let original = project(&h).graphs().next().unwrap().id;
+    let source_color = project(&h).workbook(book).unwrap().sheets[0].columns[2].id;
+    let mut targets = Vec::new();
+    h.state_mut().doc.apply("Batch auxiliary fixture", |p| {
+        p.workbook_mut(book).unwrap().sheets[0].columns[2].long_name = "OldIntensity".into();
+        let source_labels = p
+            .add_column(
+                book,
+                0,
+                Designation::Label,
+                ColumnData::text(["OldA", "OldB", "OldC", "OldD"].map(String::from).to_vec()),
+            )
+            .unwrap();
+        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("MappedRun"));
+        for (designation, values) in [
+            (Designation::X, vec![1.0, 2.0, 3.0, 4.0]),
+            (Designation::Y, vec![2.5, 4.5, 6.5, 8.5]),
+            (Designation::Y, vec![0.5, 10.5, 20.5, 30.5]),
+        ] {
+            targets.push(p.add_column(book, 1, designation, ColumnData::numeric(values)).unwrap());
+        }
+        targets.push(
+            p.add_column(
+                book,
+                1,
+                Designation::Label,
+                ColumnData::text(["NewA", "NewB", "NewC", "NewD"].map(String::from).to_vec()),
+            )
+            .unwrap(),
+        );
+        p.workbook_mut(book).unwrap().sheets[1].columns[2].long_name = "NewIntensity".into();
+        let layer = &mut p.graph_mut(original).unwrap().layers[0];
+        layer.scales = vec![
+            sheaf_core::layer_scale::LayerScale::new(sheaf_core::layer_scale::LayerScaleKind::Color),
+            sheaf_core::layer_scale::LayerScale::new(sheaf_core::layer_scale::LayerScaleKind::Bubble),
+        ];
+        layer.plots.truncate(1);
+        let plot = &mut layer.plots[0];
+        plot.kind = PlotKind::Scatter;
+        plot.color_from = Some(source_color);
+        plot.size_from = Some(source_color);
+        plot.decor.labels.enable = true;
+        plot.decor.labels.font.size_pt = 12.0;
+        plot.decor.labels.form = LabelForm::Column { column: source_labels };
+    });
+    settle(&mut h);
+    let before = serde_json::to_value(project(&h)).unwrap();
+    let original_svg = sheaf_plot::render_svg(project(&h), original).unwrap();
+    assert!(original_svg.contains("OldA") && original_svg.contains("OldIntensity") && !original_svg.contains("NewA"));
+    let source = project(&h).graph(original).unwrap().clone();
+    let source_book = project(&h).workbook(book).unwrap().clone();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::BatchPlot { graph: original, columns: false }, &ctx);
+    settle(&mut h);
+    click(&mut h, "[Book1]MappedRun");
+    click(&mut h, "OK");
+    let copy = project(&h).graphs().last().unwrap();
+    let copy_id = copy.id;
+    let plot = &copy.layers[0].plots[0];
+    assert_eq!((plot.x, plot.y), (Some(targets[0]), targets[1]));
+    assert_eq!(plot.color_from, Some(targets[2]));
+    assert_eq!(plot.size_from, Some(targets[2]));
+    assert_eq!(plot.decor.labels.form, LabelForm::Column { column: targets[3] });
+    assert_eq!(project(&h).graph(original).unwrap(), &source);
+    assert_eq!(project(&h).workbook(book).unwrap(), &source_book);
+    assert_eq!(h.state().doc.undo_label(), Some("Duplicate (batch plotting)"));
+    let svg = sheaf_plot::render_svg(project(&h), copy_id).unwrap();
+    for label in ["NewA", "NewB", "NewC", "NewD"] {
+        assert!(svg.contains(label), "target data label {label} reaches the export");
+    }
+    assert!(!svg.contains("OldA"));
+    assert!(svg.contains("NewIntensity") && !svg.contains("OldIntensity"), "scale titles use the mapped data");
+    let after = serde_json::to_value(project(&h)).unwrap();
+    let out = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| input.parent().unwrap().to_path_buf())
+        .join("t99-column-remap-ui");
+    std::fs::create_dir_all(&out).unwrap();
+    let saved = out.join("batch-mapped.sheaf");
+    sheaf_io::project_file::save(project(&h), &saved).unwrap();
+    let loaded = sheaf_io::project_file::load(&saved).unwrap();
+    assert_eq!(sheaf_plot::render_svg(&loaded, copy_id).unwrap(), svg);
+    let png = sheaf_plot::render_png(project(&h), copy_id, 120.0).unwrap();
+    assert_eq!(sheaf_plot::render_png(&loaded, copy_id, 120.0).unwrap(), png);
+    std::fs::write(out.join("batch-mapped.png"), &png).unwrap();
+    std::fs::write(out.join("batch-mapped.svg"), &svg).unwrap();
+    std::fs::write(out.join("source.svg"), &original_svg).unwrap();
+    std::fs::write(
+        out.join("render-input.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({"project":saved,"graph":copy.name})).unwrap(),
+    )
+    .unwrap();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), before, "Undo restores the complete project");
+    assert_eq!(sheaf_plot::render_svg(project(&h), original).unwrap(), original_svg);
+    h.state_mut().apply(Action::Redo, &ctx);
+    settle(&mut h);
+    assert_eq!(serde_json::to_value(project(&h)).unwrap(), after);
+    assert_eq!(sheaf_plot::render_svg(project(&h), copy_id).unwrap(), svg);
+}

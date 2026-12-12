@@ -214,3 +214,84 @@ fn title_editor_axis_api_retains_raw_metadata_and_histogram_default_titles() {
         project(&h).column(b).unwrap().axis_title()
     );
 }
+
+#[test]
+fn title_editor_named_metadata_keeps_drafts_styles_history_and_saved_exports() {
+    let mut h = start(vec![data_file("title-editor-named-metadata")]);
+    let (a, b, c) = (column_id(&h, "A"), column_id(&h, "B"), column_id(&h, "C"));
+    let gid = graph(&h).id;
+    h.state_mut().doc.apply("Seed named metadata", |p| {
+        for (column, value) in [(a, "Time sweep"), (b, "scan-17"), (c, "scan-29")] {
+            p.column_mut(column).unwrap().params.insert("RunNo".into(), value.into());
+        }
+        let layer = &mut p.graph_mut(gid).unwrap().layers[0];
+        for (plot, color) in layer.plots.iter_mut().zip([sheaf_core::Color::RED, sheaf_core::Color::BLUE]) {
+            plot.line.color = color;
+            plot.symbol.color = color;
+        }
+        layer.x_axis.title_color_follows_plot = true;
+        layer.y_axis.title_color_follows_plot = true;
+    });
+    settle(&mut h);
+    for (kind, raw, expected, color) in [
+        (ObjectKind::XTitle, r#"%(?X,@(Time: @LD"RunNo"))"#, "Time: Time sweep", sheaf_core::Color::RED),
+        (ObjectKind::YTitle, r#"%(2,@(Run @LD"RunNo"))"#, "Run scan-29", sheaf_core::Color::BLUE),
+        (
+            ObjectKind::Legend,
+            "\\l(1) %(1,@LD\"RunNo\")\n\\l(2) %(2,@LD\"RunNo\")",
+            "scan-17scan-29",
+            sheaf_core::Color::BLACK,
+        ),
+    ] {
+        let before = project(&h).clone();
+        if kind == ObjectKind::Legend {
+            open_legend(&mut h);
+        } else {
+            open_title(&mut h, kind == ObjectKind::YTitle);
+        }
+        type_into_text_window(&mut h, raw, true);
+        ctrl(&mut h, egui::Key::A);
+        click(&mut h, "Bold selection");
+        assert!(h.query_by_label("Formatted text preview").is_some());
+        assert_eq!(project(&h), &before, "editing and preview keep the document unchanged");
+        click(&mut h, "Apply");
+        let applied = project(&h).clone();
+        let layer = &graph(&h).layers[0];
+        let stored = match kind {
+            ObjectKind::XTitle => layer.x_axis.title.as_ref().unwrap(),
+            ObjectKind::YTitle => layer.y_axis.title.as_ref().unwrap(),
+            _ => layer.legend.text.as_ref().unwrap(),
+        };
+        assert!(stored.contains(r#"@LD"RunNo""#) && !stored.contains("scan-"), "raw metadata stays editable");
+        let scene = sheaf_plot::graph_scene(project(&h), gid).unwrap();
+        let source = &scene.layers[0];
+        let object = source.objects.iter().find(|o| o.kind == kind).unwrap();
+        let items: Vec<_> = source.overlay[object.items.clone()]
+            .iter()
+            .filter_map(|item| if let sheaf_plot::scene::Item::Text(text) = item { Some(text) } else { None })
+            .collect();
+        assert_eq!(items.iter().map(|item| item.text.as_str()).collect::<String>(), expected);
+        assert!(!items.is_empty() && items.iter().all(|item| item.bold && item.color == color));
+        type_into_text_window(&mut h, "discard this replacement", true);
+        click(&mut h, "Cancel");
+        assert_eq!(project(&h), &applied);
+        ctrl(&mut h, egui::Key::Z);
+        assert_eq!(project(&h), &before);
+        h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+        settle(&mut h);
+        assert_eq!(project(&h), &applied);
+    }
+    let directory = save_dir("title-editor-named-metadata");
+    let path = directory.join("named.sheaf");
+    sheaf_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = sheaf_io::open_project(&path).unwrap();
+    assert_eq!(&reopened.project, project(&h));
+    let svg = sheaf_plot::render_svg(&reopened.project, gid).unwrap();
+    for expected in ["Time: Time sweep", "Run scan-29", "scan-17"] {
+        assert!(svg.contains(expected), "{expected}");
+    }
+    std::fs::write(directory.join("named.svg"), svg).unwrap();
+    std::fs::write(directory.join("named.png"), sheaf_plot::render_png(&reopened.project, gid, 144.0).unwrap())
+        .unwrap();
+    println!("Named metadata UI export: {}", path.display());
+}

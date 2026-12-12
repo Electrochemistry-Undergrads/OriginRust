@@ -128,3 +128,72 @@ fn duplicating_a_changed_project_asks_about_the_changes_first() {
     assert_eq!(h.state().pending, Some(Pending::DuplicateNoData));
     assert!(!project(&h).workbooks().next().unwrap().sheets[0].columns[0].is_empty(), "nothing happened yet");
 }
+
+#[test]
+fn saving_and_duplicating_without_data_clear_matrix_cells_and_keep_the_source() {
+    use sheaf_core::matrix::MatrixSheet;
+    let dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join(format!("t77-matrix-nodata-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut h = start_with(vec![csv_in(&dir)], dir.join("recent.json"));
+    let mut matrix = None;
+    h.state_mut().doc.apply("Matrix no-data fixture", |p| {
+        let mut first =
+            MatrixSheet::from_values("MapA", 0, 2, 2, vec![1.0, 2.0, 3.0, 4.0], (-1.0, 1.0), (0.0, 5.0)).unwrap();
+        first.z.long_name = "Current".into();
+        first.z.units = "mA".into();
+        let second =
+            MatrixSheet::from_values("MapB", 0, 2, 3, vec![5.0, 6.0, 7.0, 8.0, 9.0, 10.0], (10.0, 20.0), (-5.0, 5.0))
+                .unwrap();
+        let id = p.adopt_matrix_book("Keep matrix metadata", vec![first, second]);
+        p.matrix_book_mut(id).unwrap().active_sheet = 1;
+        matrix = Some(id);
+    });
+    settle(&mut h);
+    let matrix = matrix.unwrap();
+    let before = project(&h).clone();
+    let dirty = h.state().doc.dirty;
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    let graph = before.graphs().next().unwrap().id;
+    let svg = sheaf_plot::render_svg(&before, graph).unwrap();
+    let metadata = serde_json::to_value(before.matrix_book(matrix).unwrap()).unwrap();
+    for name in ["matrix-empty.sheaf", "matrix-empty.opj"] {
+        let path = dir.join(name);
+        assert!(h.state_mut().save_project_without_data_to(path.clone()), "{name}");
+        let loaded = sheaf_io::open_project(&path).unwrap().project;
+        assert_eq!(loaded.matrix_books().count(), 1, "{name}");
+        let book = loaded.matrix_books().next().unwrap();
+        assert_eq!(book.sheets.len(), 2, "{name}");
+        assert_eq!((book.sheets[0].rows, book.sheets[0].cols), (2, 2), "{name}");
+        assert_eq!((book.sheets[1].rows, book.sheets[1].cols), (2, 3), "{name}");
+        for sheet in &book.sheets {
+            assert_eq!(sheet.values().len(), sheet.rows * sheet.cols, "{name}");
+            assert!(sheet.values().iter().all(|v| v.is_nan()), "{name}: {} still contains matrix values", sheet.name);
+        }
+        if name.ends_with(".sheaf") {
+            assert_eq!(serde_json::to_value(book).unwrap(), metadata, "Sheaf archive retains all matrix metadata");
+        }
+        assert!(loaded.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).all(|c| c.is_empty()));
+        assert_eq!(
+            *project(&h),
+            before,
+            "saving {name} does not alter the source, including its finite matrix buffers"
+        );
+        assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
+        assert_eq!(h.state().doc.dirty, dirty);
+        assert!(h.state().path.is_none());
+    }
+    assert_eq!(sheaf_plot::render_svg(project(&h), graph).unwrap(), svg);
+    let ctx = h.ctx.clone();
+    h.state_mut().do_pending(Pending::DuplicateNoData, &ctx);
+    settle(&mut h);
+    let copy = project(&h);
+    assert_eq!(serde_json::to_value(copy.matrix_book(matrix).unwrap()).unwrap(), metadata);
+    assert!(copy.matrix_books().flat_map(|b| &b.sheets).flat_map(|s| s.values()).all(|v| v.is_nan()));
+    assert!(copy.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).all(|c| c.is_empty()));
+    assert_eq!(copy.windows.len(), before.windows.len());
+    assert!(h.state().doc.dirty && h.state().path.is_none(), "duplicate opens as unsaved UNTITLED");
+    assert_eq!(before.matrix_book(matrix).unwrap().sheets[0].values(), &[1.0, 2.0, 3.0, 4.0]);
+}

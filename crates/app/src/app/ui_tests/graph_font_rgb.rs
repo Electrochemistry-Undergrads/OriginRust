@@ -247,3 +247,107 @@ fn whole_font_rgb_preserves_explicit_inline_color_precedence() {
     assert!(rendered.iter().any(|(s, c)| s == "a " && *c == Color::rgb(17, 131, 213)));
     assert!(rendered.iter().any(|(s, c)| s == "b" && *c == Color::rgb(255, 0, 0)));
 }
+
+#[test]
+fn html_font_color_is_a_draft_then_changes_only_the_selected_legend_with_undo_redo() {
+    let mut h = start_graph("graph-font-html-legend");
+    let before = project(&h).clone();
+    let revision = h.state().doc.revision();
+    let id = graph(&h).id;
+    open(&mut h);
+    assert!(h.query_by_label("Graph font color: HTML").is_some(), "graph font custom colors need HTML entry");
+    channel(&mut h, "HTML", "#1f4db4");
+    seed(&h, ["31", "77", "180"]);
+    assert_eq!(project(&h), &before, "typing HTML only changes the chooser draft");
+    assert_eq!(h.state().doc.revision(), revision);
+    click(&mut h, "Apply font color");
+    let mut expected = before.clone();
+    expected.graph_mut(id).unwrap().layers[0].legend.font.color = Color::rgb(31, 77, 180);
+    assert_eq!(project(&h), &expected);
+    assert_eq!(h.state().doc.revision(), revision + 1);
+    let rendered = texts(&h, ObjectKind::Legend);
+    assert!(!rendered.is_empty() && rendered.iter().all(|(_, color)| *color == Color::rgb(31, 77, 180)));
+    h.state_mut().doc.undo();
+    settle(&mut h);
+    assert_eq!(project(&h), &before);
+    h.state_mut().doc.redo();
+    settle(&mut h);
+    assert_eq!(project(&h), &expected);
+}
+
+#[test]
+fn html_font_validation_rgb_sync_cancel_enter_and_equivalent_spellings_are_safe() {
+    let mut h = start_graph("graph-font-html-validation");
+    let before = project(&h).clone();
+    let id = graph(&h).id;
+    open(&mut h);
+    for invalid in ["", "#123", "#12345678", "GG0000", "ééé"] {
+        channel(&mut h, "HTML", invalid);
+        assert!(h.get_by_label("Apply font color").accesskit_node().is_disabled(), "invalid HTML {invalid:?}");
+        assert!(h.get_by_label("Graph font color: Add to Custom").accesskit_node().is_disabled());
+        h.key_press(egui::Key::Enter);
+        settle(&mut h);
+        assert_eq!(project(&h), &before);
+        assert!(h.query_by_label("Apply font color").is_some());
+    }
+    for (name, value) in [("Red", "17"), ("Green", "34"), ("Blue", "51")] {
+        channel(&mut h, name, value);
+    }
+    assert_eq!(h.get_by_label("Graph font color: HTML").accesskit_node().value().as_deref(), Some("#112233"));
+    channel(&mut h, "HTML", " #abcdef ");
+    seed(&h, ["171", "205", "239"]);
+    click(&mut h, "Cancel font color");
+    assert_eq!(project(&h), &before);
+    open(&mut h);
+    channel(&mut h, "HTML", "abcdef");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let mut expected = before.clone();
+    expected.graph_mut(id).unwrap().layers[0].legend.font.color = Color::rgb(171, 205, 239);
+    assert_eq!(project(&h), &expected);
+    let revision = h.state().doc.revision();
+    open(&mut h);
+    assert_eq!(h.get_by_label("Graph font color: HTML").accesskit_node().value().as_deref(), Some("#ABCDEF"));
+    channel(&mut h, "HTML", "#aBcDeF");
+    click(&mut h, "Apply font color");
+    assert_eq!(project(&h), &expected);
+    assert_eq!(h.state().doc.revision(), revision);
+}
+
+#[test]
+fn html_font_titles_and_labels_keep_raw_text_and_inline_color_precedence() {
+    use sheaf_core::graph::{Font, TextLabel};
+    let mut h = start_graph("graph-font-html-targets");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Seed label", |p| {
+        p.graph_mut(id).unwrap().layers[0].labels.push(TextLabel::new(r"a \c2(b)", 0.2, 0.2, Font::new("Arial", 18.0)))
+    });
+    let color = Color::rgb(0, 160, 255);
+    for kind in [ObjectKind::XTitle, ObjectKind::YTitle, ObjectKind::Label(0)] {
+        h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, kind));
+        settle(&mut h);
+        let before = project(&h).clone();
+        open(&mut h);
+        channel(&mut h, "HTML", "00A0ff");
+        click(&mut h, "Apply font color");
+        let mut expected = before.clone();
+        let layer = &mut expected.graph_mut(id).unwrap().layers[0];
+        match kind {
+            ObjectKind::XTitle => layer.x_axis.title_font.color = color,
+            ObjectKind::YTitle => layer.y_axis.title_font.color = color,
+            ObjectKind::Label(0) => layer.labels[0].font.color = color,
+            _ => unreachable!(),
+        }
+        assert_eq!(project(&h), &expected);
+        let rendered = texts(&h, kind);
+        if kind == ObjectKind::Label(0) {
+            assert!(rendered.iter().any(|(text, c)| text == "a " && *c == color));
+            assert!(rendered.iter().any(|(text, c)| text == "b" && *c == Color::rgb(255, 0, 0)));
+        } else {
+            assert!(!rendered.is_empty() && rendered.iter().all(|(_, c)| *c == color));
+        }
+        h.state_mut().doc.undo();
+        settle(&mut h);
+        assert_eq!(project(&h), &before);
+    }
+}

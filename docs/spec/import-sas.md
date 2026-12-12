@@ -4,8 +4,9 @@ T669. Origin 2016 has a SAS filter (`Filters/SAS.oif`, X-Function `impSAS`, `*.s
 file `OriginC/OriginLab/ImportFiles_SAS.cpp`). Sheaf reads SAS data sets through the ordinary import (`sheaf import
 FILE`, File > Import, whose chooser lists `.sas7bdat`, drag and drop; `sheaf_io::sas`), recognised by "SAS FILE" at
 byte 84. SAS publishes no description of the format; Origin's reader, with the community description of sas7bdat for
-what it skips, is the description followed here. **Not measured**: no SAS here to write data sets, and a hung Origin
-blocked probes on 2026-12-08.
+what it skips, is the description followed here. Measured in Origin 2016 on 2026-12-12 (T686, `impSAS fname:=...`
+on 26 hand-written data sets, `re-workspace/scratch/t685-imports/sas`): every value Sheaf reads equals Origin's except
+where the table below says otherwise.
 
 ## 1. File
 
@@ -26,16 +27,18 @@ blocked probes on 2026-12-08.
 
 ## 2. Workbook
 
-| | Origin 2016 (from its source) | Sheaf |
+| | Origin 2016 (measured, T686) | Sheaf |
 |---|---|---|
-| Book, sheet | renamed after the file (the filter's rename options), comment with the path | sheet named after the file, book long name the file name |
-| Columns | one per SAS column, Text & Numeric; long name the column name, comment its label | the same |
-| Text cells | the raw bytes, padding kept | trailing spaces trimmed |
+| Book, sheet | book and sheet named after the file (stem), book long name the file name, comment the path | sheet named after the file, book long name the file name |
+| Columns | one per SAS column, Text & Numeric, the first X; long name the column name (padding trimmed), comment its label (padding kept) | the same (label padding trimmed) |
+| Text cells | the raw bytes, padding kept ("alpha   ") | trailing spaces trimmed; a text of digits stays text, as in Origin |
 | DATE, MMDDYY, DDMMYY, YYMMDD, IS8601DA, WEEKDATE | date: days + 2436934 (1960-01-01) | the same |
-| HHMM, TIME | time: seconds as a fraction of a day (whole seconds) | the same, fractions of a second kept |
+| HHMM, TIME | time: seconds as a fraction of a day, cut to whole seconds toward 0 (3661.9 s gives 3661 s) | the same, fractions of a second kept |
 | DATETIME | date and time: seconds / 86400 + 2436934 (whole seconds) | the same, fractions kept |
-| Missing values | SAS's NaN patterns stored as is | empty cells |
-| Compressed (RLE, RDC) | columns named but empty | refused with that reason |
+| Missing values | empty in plain numbers; in DATE, TIME and DATETIME columns the missing value turned into the 32-bit integer minimum (-2147483648 s: -24855.13 days, 1891-12-13) | empty cells |
+| Format names | only exact upper-case names ("DATE " or "time" leave plain numbers) | upper-cased and trimmed |
+| Big-endian files, fewer format/label entries than columns | the import fails (an empty book) | read |
+| Compressed (RLE, RDC) | the compression mark ignored: compressed rows are not read (named, empty columns), rows on plain data pages are | refused with that reason |
 | Mix page rows | always the mix page's capacity, so a short last page repeats rows | never past the total row count |
 
 ## 3. Not done

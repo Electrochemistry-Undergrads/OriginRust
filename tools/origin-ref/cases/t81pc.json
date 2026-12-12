@@ -1,0 +1,426 @@
+{
+ "suite": "t81pc",
+ "about": "Partial correlation (pcorrcoef): r, p and the degrees of freedom of each pair of variables, read from Origin's report sheet (r on one row, p and df on the next two, one row triple per variable). Port of the pcorrcoef part of stats6 (gp.py, origin_t81.rs `partial_correlation_reproduces_the_origin_runs`); the data are those of gp.py (seed 11, checked equal to t81-origin.compact.json) with the same six runs. Origin keeps the full double in the report, so r is compared to 1e-9 relative (the old test, working from the five printed decimals, used 6e-6 absolute) and p to 2e-4 relative plus 6e-6 as before; the diagonal p is empty in Origin and NaN in Sheaf. Not ported: the three-way and repeated measures ANOVA (see README, the runs went through dialogs) and `partial_correlation_refuses_what_origin_refuses` (no Origin run behind it).",
+ "books": {
+  "c1": {
+   "A": [
+    0.632,
+    2.929,
+    2.723,
+    1.709,
+    0.907,
+    1.646,
+    3.531,
+    2.656,
+    1.02,
+    0.775,
+    2.334,
+    2.373,
+    3.316,
+    2.562,
+    2.13,
+    1.767,
+    7.435,
+    2.119,
+    1.819,
+    -0.479
+   ],
+   "B": [
+    4.903,
+    7.068,
+    8.643,
+    5.173,
+    4.698,
+    5.831,
+    6.826,
+    7.268,
+    5.578,
+    3.524,
+    6.63,
+    6.334,
+    9.095,
+    8.275,
+    7.155,
+    6.4,
+    9.746,
+    6.412,
+    5.007,
+    5.129
+   ],
+   "C": [
+    -1.224,
+    0.378,
+    0.995,
+    -0.513,
+    -1.329,
+    -0.066,
+    0.478,
+    1.098,
+    -1.216,
+    -1.293,
+    0.706,
+    0.474,
+    1.534,
+    0.982,
+    -0.102,
+    -0.274,
+    2.571,
+    -0.289,
+    -0.785,
+    -1.138
+   ],
+   "D": [
+    0.095,
+    0.145,
+    -0.345,
+    -0.062,
+    0.273,
+    0.692,
+    1.097,
+    0.21,
+    -1.79,
+    0.702,
+    -1.42,
+    -0.171,
+    -1.474,
+    0.002,
+    -0.779,
+    0.214,
+    3.3,
+    -0.049,
+    0.842,
+    -1.323
+   ]
+  },
+  "c2": {
+   "A": [
+    5.06,
+    2.58,
+    2.053,
+    null,
+    1.113,
+    3.73,
+    2.537,
+    0.849,
+    5.867,
+    4.17,
+    2.636,
+    3.353,
+    0.757,
+    -0.805,
+    1.944,
+    3.388,
+    4.129,
+    1.924,
+    2.363,
+    3.546
+   ],
+   "B": [
+    9.063,
+    5.726,
+    5.258,
+    9.838,
+    6.266,
+    7.909,
+    5.758,
+    null,
+    10.268,
+    8.865,
+    6.076,
+    5.965,
+    5.695,
+    5.24,
+    7.225,
+    6.034,
+    null,
+    5.032,
+    7.563,
+    7.897
+   ],
+   "C": [
+    1.774,
+    -0.328,
+    -0.694,
+    1.96,
+    0.245,
+    0.971,
+    0.874,
+    -1.136,
+    2.433,
+    1.776,
+    0.177,
+    null,
+    0.127,
+    -0.884,
+    -0.112,
+    0.374,
+    1.116,
+    0.709,
+    0.06,
+    1.355
+   ],
+   "D": [
+    -0.761,
+    0.793,
+    1.112,
+    -0.292,
+    -1.791,
+    -0.906,
+    0.237,
+    0.528,
+    1.548,
+    -1.004,
+    0.002,
+    0.649,
+    -0.158,
+    -2.37,
+    0.806,
+    null,
+    1.004,
+    -0.917,
+    -0.412,
+    0.222
+   ]
+  },
+  "c3": {
+   "A": [
+    -0.759,
+    1.863,
+    1.346,
+    3.506,
+    2.088,
+    2.818,
+    1.979,
+    -1.325
+   ],
+   "B": [
+    4.397,
+    7.405,
+    5.733,
+    10.538,
+    7.285,
+    5.471,
+    4.928,
+    2.166
+   ],
+   "C": [
+    -1.609,
+    0.18,
+    -1.609,
+    3.48,
+    1.119,
+    0.572,
+    -0.175,
+    -2.14
+   ],
+   "D": [
+    -0.126,
+    -1.555,
+    0.596,
+    -2.139,
+    -0.908,
+    1.22,
+    1.644,
+    -1.181
+   ]
+  }
+ },
+ "profiles": {
+  "pcorr": {
+   "origin": "pcorrcoef irng:=({irng}) control:=({control}) {opts} rt:=<new name:=R{id}> corr:=<new name:=C{id}>;",
+   "sheet": {
+    "r": {
+     "col": 14,
+     "ncols": "nv",
+     "row": 0,
+     "n": "nv",
+     "row_step": 3
+    },
+    "p": {
+     "col": 14,
+     "ncols": "nv",
+     "row": 1,
+     "n": "nv",
+     "row_step": 3
+    },
+    "df": {
+     "col": 14,
+     "ncols": "nv",
+     "row": 2,
+     "n": "nv",
+     "row_step": 3
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "p": {
+     "rel": 0.0002,
+     "abs": 6e-06
+    },
+    "df": {
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "a",
+   "tool": "pcorr",
+   "book": "c1",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Ra",
+   "args": {
+    "irng": "col(1),col(2)",
+    "control": "col(3)",
+    "opts": "tail:=two sig:=1 flag:=1",
+    "id": "a",
+    "vars": [
+     "A",
+     "B"
+    ],
+    "controls": [
+     "C"
+    ],
+    "missing": "pairwise",
+    "tail": "two",
+    "nv": 2
+   }
+  },
+  {
+   "id": "b",
+   "tool": "pcorr",
+   "book": "c1",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Rb",
+   "args": {
+    "irng": "col(1),col(2)",
+    "control": "col(3),col(4)",
+    "opts": "tail:=two sig:=1 flag:=1",
+    "id": "b",
+    "vars": [
+     "A",
+     "B"
+    ],
+    "controls": [
+     "C",
+     "D"
+    ],
+    "missing": "pairwise",
+    "tail": "two",
+    "nv": 2
+   }
+  },
+  {
+   "id": "c",
+   "tool": "pcorr",
+   "book": "c1",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Rc",
+   "args": {
+    "irng": "col(1),col(2),col(3)",
+    "control": "col(4)",
+    "opts": "tail:=one sig:=1 flag:=1",
+    "id": "c",
+    "vars": [
+     "A",
+     "B",
+     "C"
+    ],
+    "controls": [
+     "D"
+    ],
+    "missing": "pairwise",
+    "tail": "one",
+    "nv": 3
+   }
+  },
+  {
+   "id": "d",
+   "tool": "pcorr",
+   "book": "c2",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Rd",
+   "args": {
+    "irng": "col(1),col(2),col(3)",
+    "control": "col(4)",
+    "opts": "tail:=two missing:=pairwise sig:=1 flag:=1",
+    "id": "d",
+    "vars": [
+     "A",
+     "B",
+     "C"
+    ],
+    "controls": [
+     "D"
+    ],
+    "missing": "pairwise",
+    "tail": "two",
+    "nv": 3
+   }
+  },
+  {
+   "id": "e",
+   "tool": "pcorr",
+   "book": "c2",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Re",
+   "args": {
+    "irng": "col(1),col(2),col(3)",
+    "control": "col(4)",
+    "opts": "tail:=two missing:=listwise sig:=1 flag:=1",
+    "id": "e",
+    "vars": [
+     "A",
+     "B",
+     "C"
+    ],
+    "controls": [
+     "D"
+    ],
+    "missing": "listwise",
+    "tail": "two",
+    "nv": 3
+   }
+  },
+  {
+   "id": "g",
+   "tool": "pcorr",
+   "book": "c3",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet_name": "Rg",
+   "args": {
+    "irng": "col(1),col(2)",
+    "control": "col(3),col(4)",
+    "opts": "tail:=two sig:=1",
+    "id": "g",
+    "vars": [
+     "A",
+     "B"
+    ],
+    "controls": [
+     "C",
+     "D"
+    ],
+    "missing": "pairwise",
+    "tail": "two",
+    "nv": 2
+   }
+  }
+ ]
+}

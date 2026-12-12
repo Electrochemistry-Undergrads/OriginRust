@@ -137,7 +137,21 @@ pub enum FillPattern {
     /// A set of Numbers.
     Numbers { from: f64, to: f64, inc: f64, mode: FillMode, each: usize, sequence: usize, size: usize },
     /// A set of Date/Time values: date numbers (or fractions of a day with `time`) stepped by `inc` units.
-    Dates { time: bool, from: f64, to: f64, inc: f64, unit: DateUnit, mode: FillMode },
+    /// `each` and `sequence` repeat as for numbers (Origin's patternD takes them, measured 2026-12-12);
+    /// `size` is the random set's size, 0 for as many rows as the sheet has; `format` is the Display
+    /// item chosen (None: the default date or time display).
+    Dates {
+        time: bool,
+        from: f64,
+        to: f64,
+        inc: f64,
+        unit: DateUnit,
+        mode: FillMode,
+        each: usize,
+        sequence: usize,
+        size: usize,
+        format: Option<NumberFormat>,
+    },
     /// Arbitrary set of Text & Numeric values: the items of `text`.
     Text { text: String, mode: FillMode, each: usize, sequence: usize, size: usize },
 }
@@ -281,11 +295,19 @@ pub fn generate(pattern: &FillPattern, rows: usize, seed: u64) -> Result<FillVal
             let run = number_run(*from, *to, *inc)?;
             Ok(FillValues::Numbers(lay_out(&run, *mode, *each, *sequence, *size, seed)?, None))
         }
-        FillPattern::Dates { time, from, to, inc, unit, mode } => {
+        FillPattern::Dates { time, from, to, inc, unit, mode, each, sequence, size, format } => {
             let run = number_run(*from, *to, inc * unit.days())?;
-            let size = if rows == 0 { run.len() } else { rows };
-            let values = lay_out(&run, *mode, 1, 1, size, seed)?;
-            let format = if *time { NumberFormat::Time(TimePattern::Hm) } else { NumberFormat::Date(DatePattern::Mdy) };
+            let size = match (*size, rows) {
+                (0, 0) => run.len(),
+                (0, rows) => rows,
+                (size, _) => size,
+            };
+            let values = lay_out(&run, *mode, *each, *sequence, size, seed)?;
+            let format = format.unwrap_or(if *time {
+                NumberFormat::Time(TimePattern::Hm)
+            } else {
+                NumberFormat::Date(DatePattern::Mdy)
+            });
             Ok(FillValues::Numbers(values, Some(format)))
         }
         FillPattern::Text { text, mode, each, sequence, size } => {

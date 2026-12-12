@@ -1,9 +1,9 @@
 # T74: Fill Column With patterns (A set of Numbers, Date/Time values, Text & Numeric)
 
-**Status:** Pattern fills shipped 2026-11-16 (Claude Windows "t30-origin", branch `b5-fill`;
-workbook-model.md 13c). Paired quotes group text with spaces, as documented for patternT.
-Sheaf reports unmatched quotes before filling as of 2026-11-29. Origin's window layout and
-literal quote handling remain open.
+**Status:** Pattern fills shipped 2026-11-16 (workbook-model.md 13c). Paired quotes group text with spaces;
+unmatched quotes are reported before filling (2026-11-29). The three windows were measured in Origin and copied
+on 2026-12-12 (control order, labels, defaults, Display lists, Random mode greying and Auto, the empty-text
+rule; workbook-model.md 13c). Literal quote handling in patternT remains open (another task).
 **Size:** M. **Source:** greyed inventory package B5 (Column > Fill Column With and the column-header
 context menu: A set of Numbers..., A set of Date/Time values..., Arbitrary set of Text&Numeric values...).
 Row Numbers and the random fills are T63's, not this brief's.

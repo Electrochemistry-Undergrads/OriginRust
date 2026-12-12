@@ -123,6 +123,14 @@ pub trait Host {
     fn fitting_power(&self) -> bool {
         false
     }
+
+    /// Whether ordered comparisons (`<`, `<=`, `>`, `>=`) work as in a worksheet query condition, where a missing
+    /// operand makes the comparison false, rather than as in a worksheet formula, where a missing value compares as
+    /// -1.23456789e-300 (T685). Measured in Origin 2016's `wxt` (T687): `col(A)<2` and `col(B)>15 && col(A)>-5`
+    /// leave out a row whose A is missing, `col(A)<2 || col(B)>15` keeps it. The default is the formula rule.
+    fn query_comparisons(&self) -> bool {
+        false
+    }
 }
 
 /// A host built from plain data: named variables and columns that are borrowed slices.
@@ -565,6 +573,9 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         }
         Kind::Unary(op, a) => C::Unary(*op, b(a)?),
         Kind::Binary(BinOp::Pow, a, c) if host.fitting_power() => C::B(funcs::fitting_pow, b(a)?, b(c)?),
+        Kind::Binary(op, a, c) if host.query_comparisons() && funcs::query_compare(*op).is_some() => {
+            C::B(funcs::query_compare(*op).expect("an ordered comparison"), b(a)?, b(c)?)
+        }
         Kind::Binary(op, a, c) => C::Bin(*op, b(a)?, b(c)?),
         Kind::Cond(a, x, y) => C::Cond(b(a)?, b(x)?, b(y)?),
         Kind::Call { func, args, .. } => match *func {
@@ -900,6 +911,11 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
         }
         Kind::Unary(op, a) => V::Unary(*op, b(a, false)?),
         Kind::Binary(BinOp::Pow, x, y) if host.fitting_power() => V::B(funcs::fitting_pow, b(x, false)?, b(y, false)?),
+        Kind::Binary(op, x, y)
+            if host.query_comparisons() && funcs::query_compare(*op).is_some() && !is_str(x) && !is_str(y) =>
+        {
+            V::B(funcs::query_compare(*op).expect("an ordered comparison"), b(x, false)?, b(y, false)?)
+        }
         Kind::Binary(op, x, y) => {
             let joined = matches!(op, BinOp::Add | BinOp::Eq | BinOp::Ne) && (is_str(x) || is_str(y));
             V::Bin(*op, b(x, joined)?, b(y, joined)?)

@@ -175,6 +175,30 @@ mod tests {
     }
 
     #[test]
+    fn comparisons_with_missing_values_are_false_as_in_origins_worksheet_query() {
+        // T687 (re-workspace/scratch/t685 p6, p7): Origin 2016's wxt on A = 1, --, 3, 0, -1, 2 and B = 10..80 (two rows
+        // longer); the rows each condition kept.
+        let mut p = Project::new();
+        let book = p.add_workbook("");
+        let n = f64::NAN;
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, n, 3.0, 0.0, -1.0, 2.0])).unwrap();
+        let b = (1..=8).map(|k| f64::from(k) * 10.0).collect();
+        p.add_column(book, 0, Designation::Y, ColumnData::numeric(b)).unwrap();
+        let cases = [
+            ("col(A) < 2", 3),
+            ("col(A) >= 0", 4),
+            ("col(B) > 15", 7),
+            ("col(A) < 2 || col(B) > 15", 8),
+            ("col(A) == 1/0", 3),
+            ("col(B) > 15 && col(A) > -5", 4),
+            ("col(B) > 15 || col(A) > 100", 7),
+        ];
+        for (condition, kept) in cases {
+            assert_eq!(p.set_row_filter(book, 0, condition).unwrap(), kept, "{condition}");
+        }
+    }
+
+    #[test]
     fn the_above_average_condition_uses_mean() {
         let mut p = Project::new();
         let book = p.add_workbook("");

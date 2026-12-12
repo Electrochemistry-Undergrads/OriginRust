@@ -55,13 +55,15 @@ struct SheetHost<'a> {
     book: Option<&'a Workbook>,
     project: Option<&'a Project>,
     j: Option<usize>,
+    /// A row filter or query condition: ordered comparisons with a missing value are false (T687).
+    query: bool,
 }
 
 impl<'a> SheetHost<'a> {
     fn at(project: &'a Project, column: ColumnId) -> Option<Self> {
         let (book, sheet, _) = project.locate(column)?;
         let j = sheet.columns.iter().position(|c| c.id == column).map(|p| p + 1);
-        Some(Self { sheet, book: Some(book), project: Some(project), j })
+        Some(Self { sheet, book: Some(book), project: Some(project), j, query: false })
     }
 
     fn source<'r>(&self, r: &'r ColumnRef) -> Option<(&'a Worksheet, &'r ColumnRef)> {
@@ -156,6 +158,10 @@ impl<'a> SheetHost<'a> {
 }
 
 impl Host for SheetHost<'_> {
+    fn query_comparisons(&self) -> bool {
+        self.query
+    }
+
     fn column_parameter(&self, col: &ColumnRef, name: &str) -> Option<String> {
         let column = self.find(col)?;
         let names = self.source(col)?.0.parameter_names();
@@ -279,9 +285,10 @@ impl Host for SheetHost<'_> {
     }
 }
 
-/// Evaluates an expression for the first `rows` rows of a sheet.
+/// Evaluates a row condition (a row filter or a worksheet query) for the first `rows` rows of a sheet, with the
+/// query rule for comparisons with missing values (T687).
 pub(crate) fn eval_on_sheet(expr: &Expr, sheet: &Worksheet, rows: usize) -> Result<Vec<f64>, ExprError> {
-    expr.eval_rows(&SheetHost { sheet, book: None, project: None, j: None }, rows)
+    expr.eval_rows(&SheetHost { sheet, book: None, project: None, j: None, query: true }, rows)
 }
 
 /// Cell reads determine calculation order; header reads only invalidate a result.
@@ -666,7 +673,7 @@ impl Project {
     pub fn evaluate_link(&self, src: &str) -> Result<String, FormulaError> {
         let expr = Expr::parse(src)?;
         let empty = Worksheet::new("");
-        let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None };
+        let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None, query: false };
         let values = expr.eval_values(&host, 1)?;
         Ok(values.into_iter().next().map(Value::into_text).unwrap_or_default())
     }

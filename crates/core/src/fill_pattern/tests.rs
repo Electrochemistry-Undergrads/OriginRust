@@ -235,7 +235,7 @@ fn quick_fills_cover_every_row_of_the_sheet() {
 
 #[test]
 fn dates_repeat_and_draw_a_set_of_the_asked_size_as_origin() {
-    // Origin 2016 (patternD, 2026-12-12, re-workspace/scratch/t74-windows/pd.out.txt): 2026-01-01 to 01-03 by a
+    // Origin (patternD, measured 2026-12-12): 2026-01-01 to 01-03 by a
     // day with each value twice and the run twice wrote 12 rows (1 1 2 2 3 3, again); a random set of size 4
     // wrote 4 rows; a time fill 0 to 0.1 by an hour with each value twice wrote 0 0 1/24 1/24 2/24 2/24.
     let date = |mode, each, sequence, size| FillPattern::Dates {

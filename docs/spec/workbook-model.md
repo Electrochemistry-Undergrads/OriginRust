@@ -870,7 +870,7 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
     `DDD:HH:mm:ss`, `DDD:HH:mm:ss.##`, `DDD:HH:mm:ss.######`, Custom Display); From and To are plain boxes
     reading `00:00` and the time of day of the moment the window opened (`11:23`; with `HH:mm:ss.##`:
     `00:00:00.00` and `11:51:17.57`), Total 12. Switching Format starts the other list over at its first
-    item. The window is a row taller in Time format.
+    item. The Time window is about 3 px taller than the Date one (406 px against 403 px measured).
   - Text: Text to Repeat (a multi-line box, three times as tall as a row), the blue hint `Use whitespace as
     separator, eg. Boston "New York" Chicago` under it, Mode, the two repeat counts and the Total (10 while the
     box is empty). While the box is empty a red line at the bottom reads `Text to Repeat can not be empty.` and

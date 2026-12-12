@@ -94,6 +94,10 @@ The pieces:
   `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
   output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
+  An output may name its own sheet with `"in": "<name>"` (filled in from the arguments like the origin lines, so
+  `"M{id}"` works); outputs without `in` read `sheet_name`. Several sheets of one case are dumped, in the order of
+  first use (a report sheet and a data sheet, as `kmeans` and `pca` make). A numeric cell reads as the number
+  before a `%` sign (`56.31%` is 56.31), and `--` (a report cell with nothing to show) reads as missing.
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.
@@ -123,6 +127,14 @@ For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependenc
 `tests/origin_cases.rs` with `#[path = "../../calc/tests/origin_common/mod.rs"] mod origin_common;`, its own
 `run_tool(tool, book, args) -> Result<Outputs, String>` and
 `#[test] fn every_origin_case_matches() { origin_common::run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool); }`.
+
+Not expressible as cases: Origin's `plot_prob` (probability plot), `plot_qq` (Q-Q plot) and the ROC curve tool only run
+from their dialogs. Called from a script, `plot_prob` and `plot_qq` return False and make no sheet with any
+argument spelling tried (`iy:=`, `irng:=`, `y:=`, with and without a selected column, `dist`, `distribution`, `score`,
+`band`, `cl`, `exchange`, `out`, `rd`, `option`, about 20 calls), and with `-d` they wait for the dialog. Their numbers
+(`origin_probplot.rs`, `origin_qqplot.rs`, `origin_roc.rs`) were read after clicking through the dialog with
+`origin-dialog.ps1`; those tests stay as they are. The case runner writes its files (fixtures, map, script) through a
+temporary file and leaves unchanged files alone, so a `cargo test` started by another run never reads a half-written fixture.
 
 Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
 `stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and

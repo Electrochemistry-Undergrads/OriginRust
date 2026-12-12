@@ -498,11 +498,13 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 /// `#[path = "origin_tools/<area>.rs"] mod <area>;` and adds its `<area>::run` to [`AREAS`].
 type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
 
+#[path = "origin_tools/multivar.rs"]
+mod multivar;
 #[path = "origin_tools/signal.rs"]
 mod signal;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
-const AREAS: &[AreaTool] = &[signal::run];
+const AREAS: &[AreaTool] = &[signal::run, multivar::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

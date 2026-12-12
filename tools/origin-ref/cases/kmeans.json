@@ -1,0 +1,1045 @@
+{
+ "suite": "kmeans",
+ "about": "K-means cluster analysis (kmeans): mean and standard deviation per variable, the initial and final centres, the cluster sizes, sums of squares and mean and largest distances, the distances between centres, the analysis of variance per variable and the membership sheet. Port of origin_kmeans.rs (kmeans-suite1/2.lines.txt: 12 cases in two variables, 15 in two, 10 in one, with 2 to 5 clusters) and of its missing-number run (T683); Origin prints 17 digits, tolerance 1e-12 (the probability 1e-9) as before. The old test compared a subset of the cells and, for the sizes, the counts; here every cell of the report is compared. Not ported: kmeans-members.lines.txt (what the member and plot sheets are called) and the iteration limit (iter:=1, same centres as the default).",
+ "books": {
+  "km12": {
+   "A": [
+    1.0,
+    1.5,
+    3.0,
+    5.0,
+    3.5,
+    4.5,
+    3.5,
+    6.0,
+    7.5,
+    8.0,
+    7.0,
+    9.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    4.0,
+    7.0,
+    5.0,
+    5.0,
+    4.5,
+    8.0,
+    7.0,
+    9.0,
+    6.5,
+    8.5
+   ]
+  },
+  "km15": {
+   "A": [
+    3.1,
+    8.4,
+    5.5,
+    1.2,
+    9.9,
+    4.4,
+    7.7,
+    2.2,
+    6.6,
+    0.5,
+    8.8,
+    3.3,
+    5.1,
+    9.2,
+    1.9
+   ],
+   "B": [
+    7.2,
+    1.3,
+    5.5,
+    2.4,
+    9.1,
+    8.8,
+    3.3,
+    6.1,
+    0.9,
+    9.5,
+    6.4,
+    1.1,
+    2.9,
+    4.7,
+    8.3
+   ]
+  },
+  "km10": {
+   "A": [
+    2,
+    9,
+    4,
+    15,
+    7,
+    12,
+    1,
+    20,
+    6,
+    11
+   ]
+  },
+  "km10r": {
+   "A": [
+    11,
+    6,
+    20,
+    1,
+    12,
+    7,
+    15,
+    4,
+    9,
+    2
+   ]
+  },
+  "km12gap": {
+   "A": [
+    1.0,
+    1.5,
+    3.0,
+    5.0,
+    3.5,
+    4.5,
+    3.5,
+    6.0,
+    7.5,
+    8.0,
+    7.0,
+    9.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    null,
+    7.0,
+    5.0,
+    5.0,
+    4.5,
+    8.0,
+    7.0,
+    9.0,
+    6.5,
+    8.5
+   ]
+  },
+  "km6": {
+   "A": [
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0
+   ],
+   "B": [
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    3.0,
+    3.0
+   ]
+  }
+ },
+ "profiles": {
+  "kmeans": {
+   "origin": "kmeans ir:=(1:{p}) num:={k}{opts} rt:=<new name:=K{id}>{rd};",
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "initial": {
+     "abs": 0
+    },
+    "count": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "size": {
+     "abs": 0
+    },
+    "anova": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-09
+     }
+    ],
+    "member": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     }
+    ],
+    "cluster": {
+     "abs": 0
+    },
+    "dist": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "two",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km12",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "two",
+    "p": 2,
+    "k": 2,
+    "opts": " anova:=1 distance:=1",
+    "rd": " rd:=<new name:=Mtwo>"
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 2
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 2
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 2
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 2
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "anova": {
+     "col": 19,
+     "row": 0,
+     "n": 2,
+     "ncols": 6
+    },
+    "member": {
+     "in": "M{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "three",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km12",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "three",
+    "p": 2,
+    "k": 3,
+    "opts": " anova:=1 distance:=1",
+    "rd": " rd:=<new name:=Mthree>"
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 3,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 3,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 3
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 3
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 3
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "anova": {
+     "col": 20,
+     "row": 0,
+     "n": 2,
+     "ncols": 6
+    },
+    "member": {
+     "in": "M{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "ten2",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km10",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "ten2",
+    "p": 1,
+    "k": 2,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 1
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 1
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 1
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 1
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 2,
+     "ncols": 1
+    },
+    "centre": {
+     "col": 10,
+     "row": 0,
+     "n": 2,
+     "ncols": 1
+    },
+    "size": {
+     "col": 11,
+     "row": 0,
+     "n": 2
+    },
+    "ss": {
+     "col": 12,
+     "row": 0,
+     "n": 2
+    },
+    "mean_dist": {
+     "col": 13,
+     "row": 0,
+     "n": 2
+    },
+    "max_dist": {
+     "col": 14,
+     "row": 0,
+     "n": 2
+    },
+    "cdist": {
+     "col": 15,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "ten3",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km10",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "ten3",
+    "p": 1,
+    "k": 3,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 1
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 1
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 1
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 1
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 3,
+     "ncols": 1
+    },
+    "centre": {
+     "col": 10,
+     "row": 0,
+     "n": 3,
+     "ncols": 1
+    },
+    "size": {
+     "col": 11,
+     "row": 0,
+     "n": 3
+    },
+    "ss": {
+     "col": 12,
+     "row": 0,
+     "n": 3
+    },
+    "mean_dist": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    },
+    "max_dist": {
+     "col": 14,
+     "row": 0,
+     "n": 3
+    },
+    "cdist": {
+     "col": 15,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "ten4",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km10",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "ten4",
+    "p": 1,
+    "k": 4,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 1
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 1
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 1
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 1
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 4,
+     "ncols": 1
+    },
+    "centre": {
+     "col": 10,
+     "row": 0,
+     "n": 4,
+     "ncols": 1
+    },
+    "size": {
+     "col": 11,
+     "row": 0,
+     "n": 4
+    },
+    "ss": {
+     "col": 12,
+     "row": 0,
+     "n": 4
+    },
+    "mean_dist": {
+     "col": 13,
+     "row": 0,
+     "n": 4
+    },
+    "max_dist": {
+     "col": 14,
+     "row": 0,
+     "n": 4
+    },
+    "cdist": {
+     "col": 15,
+     "row": 0,
+     "n": 4,
+     "ncols": 4
+    }
+   }
+  },
+  {
+   "id": "ten_reversed3",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km10r",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "ten_reversed3",
+    "p": 1,
+    "k": 3,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 1
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 1
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 1
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 1
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 3,
+     "ncols": 1
+    },
+    "centre": {
+     "col": 10,
+     "row": 0,
+     "n": 3,
+     "ncols": 1
+    },
+    "size": {
+     "col": 11,
+     "row": 0,
+     "n": 3
+    },
+    "ss": {
+     "col": 12,
+     "row": 0,
+     "n": 3
+    },
+    "mean_dist": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    },
+    "max_dist": {
+     "col": 14,
+     "row": 0,
+     "n": 3
+    },
+    "cdist": {
+     "col": 15,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "fifteen3",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km15",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "fifteen3",
+    "p": 2,
+    "k": 3,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 3,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 3,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 3
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 3
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 3
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "fifteen4",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km15",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "fifteen4",
+    "p": 2,
+    "k": 4,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 4,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 4,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 4
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 4
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 4
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 4
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 4,
+     "ncols": 4
+    }
+   }
+  },
+  {
+   "id": "fifteen5",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km15",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "fifteen5",
+    "p": 2,
+    "k": 5,
+    "opts": "",
+    "rd": ""
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 5,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 5,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 5
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 5
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 5
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 5
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 5,
+     "ncols": 5
+    }
+   }
+  },
+  {
+   "id": "gap2",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km12gap",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "gap2",
+    "p": 2,
+    "k": 2,
+    "opts": "",
+    "rd": " rd:=<new name:=Mgap2>"
+   },
+   "sheet_name": "K{id}",
+   "sheet": {
+    "mean": {
+     "col": 5,
+     "row": 0,
+     "n": 2
+    },
+    "sd": {
+     "col": 6,
+     "row": 0,
+     "n": 2
+    },
+    "count": {
+     "col": 7,
+     "row": 0,
+     "n": 2
+    },
+    "missing": {
+     "col": 8,
+     "row": 0,
+     "n": 2
+    },
+    "initial": {
+     "col": 9,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "centre": {
+     "col": 11,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "size": {
+     "col": 13,
+     "row": 0,
+     "n": 2
+    },
+    "ss": {
+     "col": 14,
+     "row": 0,
+     "n": 2
+    },
+    "mean_dist": {
+     "col": 15,
+     "row": 0,
+     "n": 2
+    },
+    "max_dist": {
+     "col": 16,
+     "row": 0,
+     "n": 2
+    },
+    "cdist": {
+     "col": 17,
+     "row": 0,
+     "n": 2,
+     "ncols": 2
+    },
+    "cluster": {
+     "in": "M{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12
+    },
+    "dist": {
+     "in": "M{id}",
+     "col": 1,
+     "row": 0,
+     "n": 12
+    }
+   },
+   "note": "Port of a_case_with_a_missing_number_is_left_out (T683): case 3 has no number in B. The old test compared Sheaf with a run on the eleven other cases and Origin's facts from its comment; here Origin's own report is compared.",
+   "known": {
+    "dist": "Origin's membership sheet shows the cluster of each case but leaves the distance column empty when a case has a missing number (measured: every row of this run); Sheaf gives the distance to the centre. The old test did not look at the distances of this run."
+   }
+  },
+  {
+   "id": "refuse4",
+   "tool": "kmeans",
+   "profile": "kmeans",
+   "book": "km6",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet": {},
+   "args": {
+    "id": "refuse4",
+    "p": 2,
+    "k": 4,
+    "opts": "",
+    "rd": ""
+   },
+   "expect": "error",
+   "origin_expect": "error",
+   "note": "Four clusters on three distinct cases: Origin refuses (no report), as Sheaf does."
+  }
+ ]
+}

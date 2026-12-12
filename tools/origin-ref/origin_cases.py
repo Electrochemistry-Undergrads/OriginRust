@@ -18,6 +18,21 @@ import json, math, re, sys, os
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 
 
+def write_atomic(path, text):
+    """Write a file so that a reader (a cargo test started by another run) never sees a half-written one: nothing
+    is touched when the content is the same, else the text goes to a temporary file that replaces the old one."""
+    data = text.encode('utf-8')
+    try:
+        if open(path, 'rb').read() == data:
+            return
+    except OSError:
+        pass
+    tmp = f'{path}.{os.getpid()}.tmp'
+    with open(tmp, 'wb') as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
 # ---------------------------------------------------------------------------------------------- case files
 def merge(base, over):
     """Deep merge for dicts; anything else in `over` replaces."""
@@ -176,15 +191,23 @@ def gen(argv):
             lines.extend(body)
             for o in dict.fromkeys(outs):
                 lines.append(f'?{prefix}{o}')
-            sheet = {k: v for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
-            if sheet:
-                lines.append(f'#[{short}]{c.get("sheet_name", "Sheet1")}')
-            rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short)
+            sheet = {k: dict(v) for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
+            # Each output may name its own sheet (`"in"`, filled in like the origin lines); the sheets are dumped in
+            # the order of first use, the case's `sheet_name` (default Sheet1) for outputs without one.
+            order = []
+            for k, v in sheet.items():
+                v['in'] = render(v.get('in', c.get('sheet_name', 'Sheet1')), c.get('args', {}), '', [])
+                if v['in'] not in order:
+                    order.append(v['in'])
+            for name in order:
+                lines.append(f'#[{short}]{name}')
+            rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short,
+                       sheet_order=order)
             entry['cases'].append(rec)
         mp['suites'].append(entry)
     lines.append('octag$ = "END";')
-    open(out_script, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
-    json.dump(mp, open(out_map, 'w', encoding='utf-8'), indent=1)
+    write_atomic(out_script, '\n'.join(lines) + '\n')
+    write_atomic(out_map, json.dumps(mp, indent=1))
     print(f'{cn} cases, {len(lines)} lines -> {out_script}')
 
 
@@ -194,8 +217,10 @@ TAG = re.compile(r'^\[(True|False|ERR)\] octag\$ = "(CASE|BOOK|SETUP|END) ?([^"]
 
 def num(text):
     text = text.strip()
-    if text == '' or text.startswith('ERR'):
-        return None
+    if text == '' or text == '--' or text.startswith('ERR'):
+        return None   # "--" is a report cell with nothing to show
+    if text.endswith('%'):
+        text = text[:-1]   # a percentage cell reads as the number before the sign (56.31% -> 56.31)
     v = float(text)
     if v == MISSING or math.isnan(v):
         return None
@@ -373,7 +398,12 @@ def parse(argv):
                 dumps = sheets_in(body)
                 if dumps:
                     for o, spec in c['sheet'].items():
-                        outputs[o] = read_cells(dumps[-1], spec, c.get('args', {}))
+                        at = c['sheet_order'].index(spec['in'])
+                        if at >= len(dumps):
+                            status = 'error'
+                            msgs.append(f'no worksheet dump of {spec["in"]}')
+                            break
+                        outputs[o] = read_cells(dumps[at], spec, c.get('args', {}))
                 elif status == 'ok':
                     status = 'error'
                     msgs.append('no worksheet dump in the output')
@@ -382,14 +412,12 @@ def parse(argv):
             fixture['cases'].append(out)
         if book_notes:
             fixture['book_notes'] = book_notes
-        with open(prev_path, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(fixture, f, indent=1)
-            f.write('\n')
+        write_atomic(prev_path, json.dumps(fixture, indent=1) + '\n')
         print(f'{suite}: {len(fixture["cases"])} cases -> {prev_path}')
     print('Origin status: ' + ', '.join(f'{k} {v}' for k, v in summary.items()))
     not_run = [f'{s["suite"]}/{c["id"]}' for s in mp['suites'] for c in s['cases']
                if f'{s["suite"]}/{c["id"]}' not in results and not c.get('skipped')]
-    json.dump(not_run, open(os.path.join(os.path.dirname(map_path) or '.', 'not_run.json'), 'w'))
+    write_atomic(os.path.join(os.path.dirname(map_path) or '.', 'not_run.json'), json.dumps(not_run))
 
 
 if __name__ == '__main__':

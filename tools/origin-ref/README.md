@@ -75,9 +75,12 @@ The pieces:
   `{arg|index}` turns a column letter into its number, and `{@name}` is an output read back from a LabTalk variable
   (declared as missing before the call, so a failed call reads as missing, never a stale value).
 - **pre**: LabTalk lines run before the call (e.g. `wks.ncols = 3;` to clear the previous run's results).
-- **sheet**: outputs read from a dump of the case's book after the call:
-  `"name": {"col": 3, "row": 1, "n": 5, "if": "interaction"}` (columns and rows from 0; `n`, `row` and `if` may
-  be expressions in the arguments, such as `"na*(na-1)//2"`).
+- **sheet**: outputs read from a dump of one sheet of the case's book after the call (`sheet_name`, default
+  `Sheet1`; a report sheet made with `rt:=<new name:=R>` is `R`):
+  `"name": {"col": 3, "row": 1, "n": 5, "if": "interaction"}` reads `n` cells down column 3 from row 1; `ncols`
+  reads that many columns of each row and `row_step` skips rows (for example the r rows of a correlation report),
+  row by row. Columns and rows count from 0; every number and `if` may be an expression in the arguments, such
+  as `"na*(na-1)//2"`.
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.
@@ -100,8 +103,10 @@ The pieces:
    real disagreement. Record real disagreements under `known` with the reason, or fix Sheaf.
 3. Commit the case file and the fixture together.
 
-Pilot suites: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases) and `anova2` (the cases of
-`stats2-anova2.*` plus three designs). The older per-area scripts and tests stay as they are.
+Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
+`stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and
+`corrcoef`: the cases of `stats2-np*`). Their numbers were identical to the earlier runs. The older per-area
+scripts and tests stay as they are.
 
 ## Nonlinear fit reference runs
 

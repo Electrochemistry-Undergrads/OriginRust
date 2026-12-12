@@ -170,7 +170,7 @@ def gen(argv):
                 lines.append(f'?{prefix}{o}')
             sheet = {k: v for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
             if sheet:
-                lines.append(f'#[{short}]Sheet1')
+                lines.append(f'#[{short}]{c.get("sheet_name", "Sheet1")}')
             rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short)
             entry['cases'].append(rec)
         mp['suites'].append(entry)
@@ -232,15 +232,19 @@ def sheets_in(lines):
 
 
 def read_cells(rows, spec, args):
-    col = spec['col']
+    """`n` rows from `row` (every `row_step`-th), `ncols` columns from `col`, row-major."""
+    col = evaluate(spec['col'], args)
+    ncols = evaluate(spec.get('ncols', 1), args)
     row = evaluate(spec.get('row', 0), args)
     n = evaluate(spec.get('n', 1), args)
+    step = evaluate(spec.get('row_step', 1), args)
     vals = []
-    for r in range(row, row + n):
-        try:
-            vals.append(num(rows[r][col]))
-        except IndexError:
-            vals.append(None)
+    for r in range(row, row + n * step, step):
+        for c in range(col, col + ncols):
+            try:
+                vals.append(num(rows[r][c]))
+            except IndexError:
+                vals.append(None)
     return vals
 
 

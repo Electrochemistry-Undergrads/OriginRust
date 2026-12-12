@@ -114,6 +114,71 @@ fn two_way_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// Every column of the book, in order (the groups of a Kruskal-Wallis test, the variables of a correlation).
+fn all_columns(book: &Book) -> Vec<Vec<f64>> {
+    book.0.values().cloned().collect()
+}
+
+fn mann_whitney_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = (book.0.get("A").ok_or("column A")?, book.0.get("B").ok_or("column B")?);
+    let exact = arg_bool(args, "exact")?;
+    let r = mann_whitney(x, y, tail(args)?, exact).ok_or("Sheaf returned no result")?;
+    // Origin's report: the exact p (or the asymptotic one without the exact test), then with the exact test the
+    // asymptotic p in the next cell.
+    let (p, p2) = if exact { (r.p_exact.unwrap_or(f64::NAN), r.p_asymptotic) } else { (r.p_asymptotic, f64::NAN) };
+    Ok(BTreeMap::from([
+        ("sums".into(), vec![r.rank_sum1, r.rank_sum2]),
+        ("u".into(), vec![r.u]),
+        ("z".into(), vec![r.z]),
+        ("p".into(), vec![p]),
+        ("p2".into(), vec![p2]),
+    ]))
+}
+
+/// The four cells of Origin's signed rank report after the counts: T, z, then the exact and the asymptotic p;
+/// above 80 differences only the asymptotic p (one cell); with nothing to rank, T, an empty z and one p.
+fn signed_rank_outputs(r: &SignedRank) -> Outputs {
+    let report = match (r.p_exact, r.z.is_nan()) {
+        (pe, true) => vec![r.t_plus, f64::NAN, pe.unwrap_or(r.p_asymptotic), f64::NAN],
+        (Some(pe), false) => vec![r.t_plus, r.z, pe, r.p_asymptotic],
+        (None, false) => vec![r.t_plus, r.z, r.p_asymptotic, f64::NAN],
+    };
+    BTreeMap::from([("report".into(), report)])
+}
+
+fn kruskal_wallis_outputs(book: &Book) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let r = kruskal_wallis(&groups).map_err(|e| e.to_string())?;
+    Ok(BTreeMap::from([
+        ("n".into(), r.groups.iter().map(|g| g.n as f64).collect()),
+        ("mean_rank".into(), r.groups.iter().map(|g| g.mean_rank).collect()),
+        ("rank_sum".into(), r.groups.iter().map(|g| g.rank_sum).collect()),
+        ("chi2".into(), vec![r.chi_square]),
+        ("df".into(), vec![r.df]),
+        ("p".into(), vec![r.p]),
+    ]))
+}
+
+fn correlation_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let cols: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let listwise = match args["missing"].as_str() {
+        Some("listwise") => true,
+        Some("pairwise") | None => false,
+        Some(other) => return Err(format!("missing {other:?}")),
+    };
+    let k = cols.len();
+    let mut out = BTreeMap::new();
+    for (kind, name) in CorrKind::ALL.into_iter().zip(["pearson", "spearman", "kendall"]) {
+        let m = correlation_matrix(&cols, kind, listwise);
+        let cells: Vec<Corr> = (0..k * k).map(|ij| m.get(ij / k, ij % k)).collect();
+        out.insert(format!("r_{name}"), cells.iter().map(|c| c.r).collect());
+        out.insert(format!("p_{name}"), cells.iter().map(|c| c.p).collect());
+    }
+    Ok(out)
+}
+
 /// The tool-name table: one entry per Origin function that cases may name.
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
@@ -146,6 +211,15 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
             }
             two_way_outputs(book, &args)
         }
+        "mann_whitney" => mann_whitney_outputs(book, args),
+        "signrank1" => {
+            Ok(signed_rank_outputs(&signed_rank_one(&book.col(args, "x")?, arg_f64(args, "median")?, tail(args)?)))
+        }
+        "signrank2" => {
+            Ok(signed_rank_outputs(&signed_rank_paired(&book.col(args, "x")?, &book.col(args, "y")?, tail(args)?)))
+        }
+        "kruskal_wallis" => kruskal_wallis_outputs(book),
+        "corrcoef" => correlation_outputs(book, args),
         _ => Err(format!("no entry for tool {tool:?} in run_tool")),
     }
 }

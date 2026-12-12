@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T685](T685-formula-missing-and-overflow.md) | Formulas: comparisons with missing values, overflow and 0^0 as Origin 2016 | S | done 2026-12-11 (expression-language 5) |
 | [T684](T684-kmeans-iterations.md) | K-means iteration limit below 2 refused, as Origin 2016 | XS | done 2026-12-09 (statistics 18.1) |
 | [T683](T683-kmeans-missing.md) | K-means: missing values and too many clusters as Origin 2016 | S | done 2026-12-09 (statistics 18.3a) |
 | [T682](T682-ascii-label-lines.md) | ASCII import: label lines of other widths name the columns, as Origin 2016 | S | done 2026-12-09 (import-ascii 4.1) |

@@ -12,9 +12,16 @@ pub fn substitute_plot_names(project: &Project, graph: &Graph, text: &str) -> St
     let mut rest = text;
     let index = |number: &str| number.trim().parse::<usize>().ok()?.checked_sub(1);
     while let Some((literal, after_open)) = rest.split_once("%(") {
-        let Some((body, after_close)) = after_open.split_once(')') else { break };
+        let Some(close) = closing_parenthesis(after_open) else { break };
+        let (body, after_close) = (&after_open[..close], &after_open[close + 1..]);
         result.push_str(literal);
         let (id, option) = body.split_once(',').unwrap_or((body, ""));
+        if option.trim().starts_with("@(") && !crate::axis_title_format::supported(option) {
+            result.push_str("%(");
+            result.push_str(&after_open[..close + 1]);
+            rest = after_close;
+            continue;
+        }
         let plot = if let Some((layer, plot)) = id.split_once('.') {
             index(layer).and_then(|n| graph.layers.get(n)).and_then(|l| l.plots.get(index(plot)?))
         } else {
@@ -92,15 +99,23 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
             i += rest.chars().next().map_or(1, char::len_utf8);
             continue;
         };
-        let Some(close) = rest[skip..].find(')') else {
+        let close = if kind == 1 { closing_parenthesis(&rest[skip..]) } else { rest[skip..].find(')') };
+        let Some(close) = close else {
+            if kind == 1 {
+                break;
+            }
             i += skip;
             continue;
         };
         let inner = &rest[skip..skip + close];
         let (id, option) = inner.split_once(',').unwrap_or((inner, ""));
         let (id, option) = (id.trim(), option.trim());
-        if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit() || c == '.') {
-            i += skip;
+        if id.is_empty()
+            || !id.chars().all(|c| c.is_ascii_digit() || c == '.')
+            || (kind == 1 && option.starts_with("@(") && !crate::axis_title_format::supported(option))
+        {
+            // A rejected outer name cannot expose nested references to the scanner.
+            i += if kind == 1 { skip + close + 1 } else { skip };
             continue;
         }
         if text_from < i {
@@ -279,6 +294,11 @@ fn expand_keywords(text: &str) -> String {
             } else if let Some((value, rest)) = keyword_token(line) {
                 expanded.push_str(value);
                 line = rest;
+            } else if let Some(body) = line.strip_prefix("%(") {
+                // Keywords inside an unsupported compound must remain authored text.
+                let len = closing_parenthesis(body).map_or(line.len(), |end| end + 3);
+                expanded.push_str(&line[..len]);
+                line = &line[len..];
             } else {
                 // Both starting characters are one byte.
                 expanded.push_str(&line[..1]);

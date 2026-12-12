@@ -116,6 +116,13 @@ pub trait Host {
     fn named_block(&self, _name: &str) -> Option<(Vec<ColumnRef>, usize, usize)> {
         None
     }
+
+    /// Whether `^` and `pow()` work as in a fitting function, where `0^0` is 1, rather than as in a worksheet
+    /// formula, where it is missing (T685). Origin compiles its fitting functions, and they give 1 (measured with
+    /// `nlf_Weibull3` at `w2 = 1`). The default is the worksheet rule.
+    fn fitting_power(&self) -> bool {
+        false
+    }
 }
 
 /// A host built from plain data: named variables and columns that are borrowed slices.
@@ -557,11 +564,12 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             ));
         }
         Kind::Unary(op, a) => C::Unary(*op, b(a)?),
+        Kind::Binary(BinOp::Pow, a, c) if host.fitting_power() => C::B(funcs::fitting_pow, b(a)?, b(c)?),
         Kind::Binary(op, a, c) => C::Bin(*op, b(a)?, b(c)?),
         Kind::Cond(a, x, y) => C::Cond(b(a)?, b(x)?, b(y)?),
         Kind::Call { func, args, .. } => match *func {
             Func::U(f) => C::U(f, b(&args[0])?),
-            Func::B(f) => C::B(f, b(&args[0])?, b(&args[1])?),
+            Func::B(f) => C::B(funcs::power_for(f, host.fitting_power()), b(&args[0])?, b(&args[1])?),
             // `max(Name)` of a named range is its largest value, as `max(col(A)[1:10])` (T400).
             Func::MinMax { max } if args.len() == 1 && build_block(host, Agg::Max, &args[0]).is_some() => {
                 build_block(host, if max { Agg::Max } else { Agg::Min }, &args[0]).unwrap_or(Ok(C::Num(NA)))?
@@ -667,8 +675,8 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 ev(host, b, row)
             }
         }
-        C::U(f, a) => f(ev(host, a, row)),
-        C::B(f, a, b) => f(ev(host, a, row), ev(host, b, row)),
+        C::U(f, a) => funcs::finite(f(ev(host, a, row))),
+        C::B(f, a, b) => funcs::finite(f(ev(host, a, row), ev(host, b, row))),
         C::MinMax(max, args) => {
             let mut it = args.iter().map(|a| ev(host, a, row));
             let first = it.next().unwrap_or(NA);
@@ -679,7 +687,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             for (slot, a) in buf.iter_mut().zip(args) {
                 *slot = ev(host, a, row);
             }
-            f(&buf[..args.len().min(4)])
+            funcs::finite(f(&buf[..args.len().min(4)]))
         }
         C::Rand { gauss, state } => {
             if *gauss {
@@ -891,6 +899,7 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
             V::Cell(r, idx.map(|i| b(&i, false)).transpose()?)
         }
         Kind::Unary(op, a) => V::Unary(*op, b(a, false)?),
+        Kind::Binary(BinOp::Pow, x, y) if host.fitting_power() => V::B(funcs::fitting_pow, b(x, false)?, b(y, false)?),
         Kind::Binary(op, x, y) => {
             let joined = matches!(op, BinOp::Add | BinOp::Eq | BinOp::Ne) && (is_str(x) || is_str(y));
             V::Bin(*op, b(x, joined)?, b(y, joined)?)
@@ -921,7 +930,7 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
                 }
             }
             Func::U(f) => V::U(f, b(&args[0], false)?),
-            Func::B(f) => V::B(f, b(&args[0], false)?, b(&args[1], false)?),
+            Func::B(f) => V::B(funcs::power_for(f, host.fitting_power()), b(&args[0], false)?, b(&args[1], false)?),
             Func::N(f, _) => V::N(f, list(args)?),
             Func::MinMax { max } => V::MinMax(max, list(args)?),
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
@@ -1013,14 +1022,14 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
                 ev_v(host, b, row)
             }
         }
-        V::U(f, a) => Value::Num(f(num(a))),
-        V::B(f, a, b) => Value::Num(f(num(a), num(b))),
+        V::U(f, a) => Value::Num(funcs::finite(f(num(a)))),
+        V::B(f, a, b) => Value::Num(funcs::finite(f(num(a), num(b)))),
         V::N(f, args) => {
             let mut buf = [0.0; 4];
             for (slot, a) in buf.iter_mut().zip(args) {
                 *slot = num(a);
             }
-            Value::Num(f(&buf[..args.len().min(4)]))
+            Value::Num(funcs::finite(f(&buf[..args.len().min(4)])))
         }
         V::MinMax(max, args) => {
             let mut it = args.iter().map(num);

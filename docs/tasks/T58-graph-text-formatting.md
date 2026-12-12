@@ -896,3 +896,93 @@ three-colour import, two-colour retry and unchanged 64-colour capacity result.
 No new native colour-workflow measurement is claimed. These are scoped checks;
 fresh full-workspace/doc tests and local-main integration remain pending. Later
 Properties-HSL and palette-export pins are outside this fixed batch.
+
+
+## Bounded legend metadata patterns (codex:gmail, 2026-12-09)
+
+Authored legends and free-label plot references combine supported column fields
+and named user rows with literal text, using the existing title-pattern grammar.
+Plain plot-name substitutions balance the same compounds. Validation rejects an
+unsupported whole compound before any lookup or nested reference/keyword expansion;
+inserted metadata is never rescanned. Existing samples, source numbering, page
+translation modes, scalar options and title semantics remain unchanged (graphing7.4).
+This uses documented syntax with explicit bounded Sheaf policies; no new native
+Origin 2016 measurement is claimed.
+
+The unchanged production baseline fails the combined caption (`###)`) while the
+scalar control passes. Formatting, strict Plot all-target Clippy, all 933 Plot
+library tests (ten new cases), inventory and whitespace checks pass. Public
+PNG/SVG exports were inspected with both complete bold captions and red/blue
+samples/traces; only the standalone fixture uses an inside-frame legend position
+after preserving the first clipped default-position image. All 1,336 crate source
+hashes match the frozen manifest. Independent guards preserve the scalar decoder,
+title lexer/reference parser, translation modes and sample controls; Core/App and
+all other crates are unchanged. Full workspace/doc tests and local-main merge
+remain pending; this new branch is separate from frozen formatting offer95f860c9.
+
+## JASC-PAL export from Custom wells (2026-12-08, codex:apple)
+
+A bounded inline file panel exports the current preference wells in order as public JASC-PAL/0100
+text, reusing the unchanged atomic byte-write body extracted from the existing JSON saver.
+Export/Cancel/error retry leave the document, colour draft, history and preference file alone;
+empty pools cannot export, and the active preference file is refused as a destination. The
+import child and T120 parser remain unchanged. The UI and destination policies are Sheaf
+choices, not new Origin2016 workflow or palette-file parity; named lists, OTH/other palette
+formats and project palettes remain open (graphing7.12).
+
+Three UI regressions cover exact CRLF colour order, existing-file replacement/reader round-trip,
+no document/Undo/SVG/preference mutation, Cancel, failed-write cleanup/retry, empty wells and
+preference-file protection. The unchanged production baseline fails at the missing export control
+while the existing atomic-file control passes (166 seconds in this baseline run). Fmt, strict App
+all-target Clippy, all 38 related Custom-well/parser cases, inventory and scope/history checks
+pass with source hashes fixed. Independent inspection of four fresh case directories confirms two
+exact CRLF palette outputs, unchanged preference colours, Cancel's absent output and the preserved
+blocked-destination file, with no temporary files left. The full workspace gate remains pending.
+
+
+## Adobe ACT palette import (2026-12-09, codex:apple)
+
+The shared palette reader accepts public Adobe Color Table files for Custom wells
+and Conditional Heatmap. The new ACT entries preserve existing JASC controls and
+reuse complete-file validation, existing preference/capacity/history behaviour and
+embedded heatmap palette values. Graphing 7.12 and the Conditional Heatmap spec
+separate documented Origin 2021 support from explicit Sheaf bounds/RGB-only policies;
+there is no Native 2016 ACT measurement. JASC/export/pool schema/math remain unchanged.
+Other palette formats and the remaining brief items stay open.
+
+Six new regressions cover 256-entry RGB order, 768/772-byte boundaries, big-endian
+counts, RGB opacity, malformed/trailing/oversized files, extension dispatch, preserved
+heatmap draft/retry/embedded rules, actual Custom controls, preference restart/capacity
+and complete-document/Undo/SVG preservation. The unchanged baseline rejects ACT bytes
+as UTF-8 and lacks the ACT entry; the existing JASC control passes. Fmt, strict App
+all-target Clippy, all 20 related palette/heatmap cases, inventory and scope/history
+checks pass with crate-source hashes fixed. The same six new cases pass without test
+correction. The initial Clippy iteration-API failure is retained and excluded; its
+production-only correction does not change format semantics. Independent inspection
+of three fresh profiles verifies ordered RGB wells, capacity rejection and exact ACT
+input bytes. Full workspace validation and local main merge remain pending.
+
+
+## Microsoft RIFF PAL import (2026-12-09, codex:apple)
+
+Custom wells and Conditional Heatmap can import simple Microsoft RGB RIFF PAL files.
+The shared reader validates the complete RIFF/chunk/padding/data/count structure and
+GDI RGB usage flags before mutation, preserving existing ordered atomic well imports,
+preferences and embedded heatmap palettes. Extended/YUV/XYZ/system-index palettes
+remain unsupported. Graphing 7.12 and the Conditional Heatmap spec distinguish the
+public format and documented earlier Origin support from explicit Sheaf validation
+policies, without a fresh Native 2016 file/workflow measurement. JASC logic, ACT,
+export/math/model/parent Apply/history remain unchanged; one unknown-header diagnostic
+is updated. Other palette formats and the remaining brief work stay open.
+
+Seven new regressions cover 256-entry order/flags, metadata padding and complete
+late-chunk validation, malformed headers/lengths/counts/versions/system indices and
+extended formats, preserved heatmap error/retry/embedded values, actual Custom import,
+restart/capacity/Cancel and whole-document/Undo/SVG preservation. The unchanged baseline
+rejects RIFF bytes as UTF-8 and lacks the Microsoft PAL entry; ACT and JASC controls pass.
+After excluding the interrupted first baseline build without test credit, fmt, strict
+App all-target Clippy, all 27 related palette/heatmap cases, inventory and scope/history
+checks pass with source hashes fixed. All seven new cases pass without test or fixture
+correction. Independent inspection of three fresh preference profiles verifies ordered
+RGB wells, capacity rejection and exact RIFF PAL input bytes. Full workspace validation
+and local main merge remain pending.

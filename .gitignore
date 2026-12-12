@@ -52,3 +52,6 @@ Thumbs.db
 
 # Claude Code worktrees of background agents
 .claude/worktrees/
+
+# Working files of tools/origin-ref/origin-cases.ps1
+tools/origin-ref/cases/.run/

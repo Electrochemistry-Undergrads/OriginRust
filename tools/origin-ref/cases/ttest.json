@@ -1,0 +1,366 @@
+{
+ "suite": "ttest",
+ "about": "One-sample, two-sample and paired t-tests (X-Functions ttest1, ttest2, ttestpair). Port of stats-ttest.lines.txt plus edge cases.",
+ "books": {
+  "s1": {
+   "A": {
+    "expr": "10 + 2*sin(3*i) + i/4",
+    "i": [
+     1,
+     8
+    ]
+   },
+   "B": {
+    "expr": "11.5 + 2.5*cos(2*i) + i/5",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "C": {
+    "expr": "10 + 2*sin(3*i) + i/4 + 0.6 + 0.5*cos(5*i) + i/10",
+    "i": [
+     1,
+     8
+    ]
+   }
+  },
+  "edge": {
+   "A": [
+    3.1,
+    4.7
+   ],
+   "B": {
+    "expr": "1e6 + 0.01*sin(i)",
+    "i": [
+     1,
+     9
+    ]
+   },
+   "C": [
+    5.2,
+    null,
+    6.1,
+    4.8,
+    5.9,
+    null,
+    6.4
+   ],
+   "D": [
+    20.0,
+    26.5,
+    18.2
+   ],
+   "E": {
+    "expr": "21 + 0.3*cos(1.3*i)",
+    "i": [
+     1,
+     12
+    ]
+   },
+   "F": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "G": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  }
+ },
+ "profiles": {
+  "ttest": {
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   }
+  },
+  "ttest_one": {
+   "extends": "ttest",
+   "origin": "ttest1 irng:={x|index} mean:={mean} tail:={tail} alpha:={alpha} stat:={@t} df:={@df} prob:={@p} lcl:={@lcl} ucl:={@ucl};"
+  },
+  "ttest_two": {
+   "extends": "ttest",
+   "origin": "ttest2 irng:=({x|index},{y|index}) equal:={equal} tail:={tail} mdiff:={mdiff} alpha:={alpha} stat:={@t} df:={@df} prob:={@p} lcl:={@lcl} ucl:={@ucl};"
+  },
+  "ttest_paired": {
+   "extends": "ttest",
+   "origin": "ttestpair irng:=({x|index},{y|index}) tail:={tail} mdiff:={mdiff} alpha:={alpha} stat:={@t} df:={@df} prob:={@p} lcl:={@lcl} ucl:={@ucl};"
+  }
+ },
+ "cases": [
+  {
+   "id": "one-two",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "two",
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "one-upper",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "upper",
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "one-lower",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "lower",
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "one-two-a10",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "two",
+    "alpha": 0.1
+   }
+  },
+  {
+   "id": "two-pooled",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "two-welch",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": false,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "two-welch-upper",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": false,
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "two-pooled-lower",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "lower",
+    "mdiff": -1,
+    "alpha": 0.01
+   }
+  },
+  {
+   "id": "two-pooled-upper",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "pair-two",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "pair-lower",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "lower",
+    "mdiff": -0.5,
+    "alpha": 0.1
+   }
+  },
+  {
+   "id": "pair-upper",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "edge-n2",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "A",
+    "mean": 3,
+    "tail": "two",
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "edge-offset",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "B",
+    "mean": 1000000,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-08
+    }
+   },
+   "note": "Mean near 1e6: the difference of the mean and 1e6 keeps about 8 digits in doubles. The exact t is 0.8909617613; Origin is 1.6e-9 and Sheaf 2.6e-9 above it, so t is compared to 1e-8."
+  },
+  {
+   "id": "edge-missing",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "C",
+    "mean": 5,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "note": "Origin leaves missing values out; the test table drops NaN before calling Sheaf, as the app does.",
+   "known": {
+    "lcl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off.",
+    "ucl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off."
+   }
+  },
+  {
+   "id": "edge-far-tail",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "E",
+    "mean": 20.5,
+    "tail": "two",
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "edge-alpha001",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "E",
+    "mean": 21,
+    "tail": "lower",
+    "alpha": 0.001
+   }
+  },
+  {
+   "id": "edge-welch-sizes",
+   "tool": "ttest_two",
+   "book": "edge",
+   "args": {
+    "x": "D",
+    "y": "E",
+    "equal": false,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "edge-pooled-sizes",
+   "tool": "ttest_two",
+   "book": "edge",
+   "args": {
+    "x": "D",
+    "y": "E",
+    "equal": true,
+    "tail": "upper",
+    "mdiff": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "edge-pair-constant-diff",
+   "tool": "ttest_paired",
+   "book": "edge",
+   "args": {
+    "x": "F",
+    "y": "G",
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "note": "Every difference is -1, so the standard deviation of the differences is 0.",
+   "known": {
+    "t": "Every difference is exactly -1. Origin's standard deviation of the differences comes out about 3e-8 instead of 0, so its t is -7.5e7; Sheaf's is -inf. p and the limits agree."
+   }
+  }
+ ]
+}

@@ -631,7 +631,7 @@ labels): no option `cmt` / `C` (comment's first line, else long name, else short
 `Volt (mV)` / C; `@LA` Volt / C; `@LN` `cmt (mV)` / C; `@LM` cmt / C; `@D` Book1_B; `@W` Book1; `@WS` Sheet1; `@WL`
 BookLong; `@LP` empty; `@R` `[Book1]Sheet1!Col("Volt")[1:5]` / `[Book1]Sheet1!Col(C)[1:5]`; `@X`, `@LD` (without a
 number), `@N` `###`. These are the axis-title answers (T281) plus `@LM` and `@R`. Sheaf draws them in legends and
-free labels with `%(n, option)` (`layout::legend_name`); the combined form `%(1,@(...))` is not read.
+free labels with `%(n, option)` (`layout::legend_name`); bounded combined forms are described in the 2026-12-09 follow-up in §7.4.
 
 Combine: `%(1,@(@LL(@LU)))` = long name followed by (units). Other legend kinds: categorical, box-chart components, point-by-point. Legend symbols not tied to a plot: `\L(O Shape:=..., ...)` (P2) [W:legend-substitution-notation].
 
@@ -1189,6 +1189,40 @@ The initial format check overlapped the formatter and reported its earlier input
 the completed formatter and fresh sequential check pass. All owned workers are
 terminal. These checks used the named stack's main `019ce0e6` snapshot; importer
 main `322c86a6` and the formatting batch still require the combined full gate.
+
+Bounded legend metadata patterns (2026-12-09): authored legend and free-label
+plot substitutions accept `%(1,@(@LL<@LU>))` and named combinations such as
+`%(1,@(Run @LD"RunNo" / @LL))`. They reuse the unchanged title-pattern grammar,
+scalar fields and exact-key validator documented above. Plain plot-name
+substitution, as used by batch naming, balances the same compounds. Existing
+legend source numbering, layer-qualified IDs, samples, fonts, outer styles and
+page translation modes retain their behavior. No project-model fields change.
+
+The complete pattern is validated before lookup. Unknown fields, ordinal/system
+fields, invalid named keys, nested patterns and general expressions stay authored
+as whole compounds; neither nested plot references nor line/tab keywords inside
+them are expanded. Unclosed compounds also remain literal. Protected markup
+bodies keep their contents, and inserted metadata is appended once without
+substitution rescanning. Empty and missing fields retain authored punctuation.
+Legend-only scalar `@LM` and `@R` keep their existing behavior; they are outside
+this bounded pattern field set. The page's Custom translation grammar is unchanged.
+These conservative limits are Sheaf policy.
+
+The [manual legend help](https://docs.originlab.com/origin-help/legend-manualcontrol/)
+and [LabTalk legend reference](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+document combined options and named user rows. This implementation combines those
+documented forms; no new native Origin 2016 measurement is claimed. The unchanged
+production baseline rendered `###)` for the combined caption while its scalar
+control passed. Formatting, strict Plot all-target Clippy, all 933 Plot library
+tests (ten new cases), inventory and whitespace checks pass. A normal library
+build and public PNG/SVG exports pass; both complete bold legend captions,
+red/blue samples and traces, and unchanged axis patterns were inspected. The
+stock legend position clips the longer fixture captions; that first image is
+retained, and only the private export fixture moves the legend inside the frame.
+All 1,336 crate source hashes remain fixed. Independent checks retain the scalar
+decoder, title grammar/reference parser, page translation and sample controls;
+App/Core and all other crates are unchanged. Fresh full-workspace/doc tests and
+local-main integration remain pending. This slice is outside frozen offer95f860c9.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1921,7 +1955,7 @@ next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
 profile-only and are not embedded as a project palette. Named lists, OTH and other palette
-formats, palette export, incremental plot lists and Color Manager remain deferred.
+formats, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
@@ -1962,6 +1996,72 @@ apply if preference persistence fails. File names do not create named colour lis
 The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
 workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
 memory-only behaviour above remain unchanged.
+
+**JASC-PAL export (T58, 2026-12-08).** Custom RGB controls also offer Export JASC-PAL...
+when the preference pool is nonempty. Choose or enter a destination, then Export colors to save
+the current wells in insertion order. The text file uses the public JASC-PAL/0100 header, RGB
+triplets and CRLF line endings described above. Existing destination files are replaced using
+the same complete, same-directory atomic byte writer as profile saves. A failed write leaves
+the previous destination intact, reports the error and removes its temporary file. Cancel
+palette export writes nothing; a later retry can use a different path. The active preference
+file cannot be selected as the export destination.
+
+Exporting does not apply the colour draft, change the wells or rewrite preferences. It does
+not edit the document or its Undo history. Empty pools cannot export. Import and export file controls share a bounded scroll region;
+the captured parent request stays open, and choosing a well retains its usual Apply/Undo rules.
+These controls and destination policies are Sheaf choices, without fresh Origin2016 export
+workflow/file parity. The original import reader, preference schema and persistence behaviour
+remain unchanged. Named lists, OTH/other palette formats and project palettes remain open.
+
+**Adobe ACT import (T58/T120, 2026-12-09).** Import Adobe ACT... shares the
+existing Custom file panel, and Browse includes `.act` alongside JASC `.pal` files.
+The separate Conditional Heatmap entry is Select Palette > Load Adobe ACT Palette.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+places ACT support in Origin 2021 and later; this is not Native 2016 parity.
+
+The shared bounded reader dispatches case-insensitive `.act` extensions to the
+[public Adobe Color Table format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/):
+768 bytes contain 256 packed RGB triplets; 772-byte files add a big-endian active
+colour count and transparency index. Sheaf accepts explicit counts 1–256, ignores
+unused trailing table entries and imports RGB swatches as opaque colours, irrespective
+of image transparency metadata. Zero counts and counts above 256, truncated/trailing bytes and
+files over 64 KiB are rejected before mutation. Binary data renamed `.pal` does not
+bypass the JASC parser. Strict counts, extension dispatch and RGB-only swatches are
+explicit Sheaf policies; no native ACT workflow or file fixture was measured.
+
+Existing complete-file validation, unique append order, 64-well atomic capacity,
+duplicate no-write, Cancel/retry and preference/session behaviour remain. A heatmap
+rule embeds the selected filename and RGB values independently of the source file.
+JASC parsing/export, document drafts, Apply/history, pool schema and numeric/HTML/HSL
+controls are unchanged. Other file formats, OTH/project palettes and native accent
+measurements remain open.
+
+**Microsoft RIFF PAL import (T58/T120, 2026-12-09).** Import Microsoft PAL...
+shares the existing Custom file panel. Conditional Heatmap adds Select Palette >
+Load Microsoft PAL Palette. Both use the same bounded reader and existing atomic
+well merge or embedded heatmap palette. Existing JASC and ACT entries stay available.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+documents Microsoft binary PAL for 2020b and earlier; no fresh Native 2016 file or
+workflow measurement is claimed here.
+
+The decoder follows the simple RGB PAL form in IBM/Microsoft's
+[Multimedia Programming Interface and Data Specifications 1.0, pp.3-18–3-19](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=52):
+little-endian RIFF size, `PAL ` form, one `data` chunk and LOGPALETTE version 0x0300,
+with 1–256 ordered RGB-plus-usage entries. Sheaf checks the complete file size, each
+chunk boundary and required padding and exact data count before mutation. Unknown metadata
+chunks are skipped; duplicate/missing data, trailing/truncated bytes, invalid counts
+or versions and files above the existing 64 KiB limit are refused. Extended `plth`,
+YUV and XYZ palettes remain unsupported.
+
+These are GDI logical-palette entries, not Direct3D alpha values:
+[PALETTEENTRY](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-paletteentry).
+Zero, Reserved and NoCollapse usage bits retain opaque RGB; Explicit hardware-palette
+indices and unknown flag bits are refused rather than interpreted as colours.
+Strict bounds, RGB usage-bit handling and rejection of extended formats are explicit
+Sheaf policies. No system palette is read or changed. JASC decoding logic, ACT,
+export/preferences/math, document drafts/Apply/history and parent controls remain
+unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
+and remaining palette/native measurements stay open.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 

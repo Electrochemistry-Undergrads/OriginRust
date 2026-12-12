@@ -15,6 +15,7 @@ pub enum BuilderOutcome {
     },
 }
 
+#[derive(Clone)]
 pub struct FitBuilder {
     pub name: String,
     pub description: String,
@@ -78,9 +79,18 @@ impl FitBuilder {
 
     /// The expression fields shared by the Builder and Organizer's new-function draft.
     pub(super) fn fields(&mut self, ui: &mut egui::Ui) {
+        self.fields_impl(ui, false);
+    }
+
+    /// Editing an existing file preserves its function name and filename.
+    pub(super) fn existing_fields(&mut self, ui: &mut egui::Ui) {
+        self.fields_impl(ui, true);
+    }
+
+    fn fields_impl(&mut self, ui: &mut egui::Ui, existing: bool) {
         egui::Grid::new("fit_builder_grid").num_columns(2).show(ui, |ui| {
             ui.label("Function Name");
-            ui.text_edit_singleline(&mut self.name);
+            ui.add_enabled(!existing, egui::TextEdit::singleline(&mut self.name));
             ui.end_row();
             ui.label("Brief Description");
             ui.text_edit_singleline(&mut self.description);

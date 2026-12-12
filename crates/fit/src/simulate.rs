@@ -354,6 +354,30 @@ mod tests {
     }
 
     #[test]
+    fn weibull3_gives_origins_values_where_its_formula_has_zero_to_the_zero() {
+        // Origin's nlf_Weibull3(x, y0, xc, A, w1, w2) at x = 0.5, 1, 2, 3. With w2 = 1 the formula has 0^0, which is 1
+        // in a fitting function, and the curve is exp(-x).
+        let f = library::get("Weibull3").unwrap();
+        let xs = [0.5, 1.0, 2.0, 3.0];
+        let cases: [([f64; 5], [f64; 4]); 2] = [
+            (
+                [0.0, 0.0, 1.0, 1.0, 1.0],
+                [0.6065306597126334, 0.36787944117144233, 0.1353352832366127, 0.049787068367863944],
+            ),
+            (
+                [0.0, 0.0, 1.0, 1.0, 2.0],
+                [0.655532901243408, 0.21592158376148343, 0.004144500193299606, 9.297031820790727e-06],
+            ),
+        ];
+        for (p, origin) in cases {
+            let ys = simulate(&f, &p, &xs).unwrap();
+            for (y, o) in ys.iter().zip(origin) {
+                assert!((y - o).abs() <= 1e-12 * o.abs().max(1e-300), "w2 = {}: {y} vs Origin {o}", p[4]);
+            }
+        }
+    }
+
+    #[test]
     fn every_library_function_simulates_at_its_initial_values() {
         let mut bad = Vec::new();
         let xs = x_values(0.1, 10.0, 50, Spacing::Linear).unwrap();

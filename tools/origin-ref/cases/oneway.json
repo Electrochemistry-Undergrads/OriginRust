@@ -1,0 +1,512 @@
+{
+ "suite": "oneway",
+ "about": "One-way ANOVA table, group statistics and means comparisons (Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe) of three samples, and Tukey for four groups (Origin's statistics library through stats-ref.c and stats2-ref.c). Port of one_way_anova_matches_origin and means_comparisons_match_origin (origin_stats_tests.rs, stats-anova.lines.txt) and one_way_comparisons_of_four_groups_come_in_origins_pair_order (origin_stats2_tests.rs, stats2-oneway4.*). The samples are the closed-form columns of those scripts, written as numbers. Origin's p, lcl and ucl come from distribution routines less exact than Sheaf's, hence the tolerances of the old tests; the old tolerance rel*max(|x|, 1e-3) is written as rel plus abs = rel*1e-3.",
+ "setup": [
+  "int rc = run.LoadOC(%WORK%stats-ref.c, 16);",
+  "?rc",
+  "int rc2 = run.LoadOC(%WORK%stats2-ref.c, 16);",
+  "?rc2"
+ ],
+ "books": {
+  "g3": {
+   "A": {
+    "expr": "10 + 2*sin(3*i) + i/4",
+    "i": [
+     1,
+     8
+    ]
+   },
+   "B": {
+    "expr": "11.5 + 2.5*cos(2*i) + i/5",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "C": {
+    "expr": "12.2 + 1.8*sin(7*i) + i/8",
+    "i": [
+     1,
+     7
+    ]
+   }
+  },
+  "g4": {
+   "A": [
+    10.5322,
+    9.9412,
+    11.5742,
+    9.9269,
+    12.5506,
+    9.998,
+    13.4233,
+    10.1888
+   ],
+   "B": [
+    9.0823,
+    13.0082,
+    10.1355,
+    12.8924,
+    11.3015,
+    12.6897,
+    12.527,
+    12.4559,
+    13.7544,
+    12.2495
+   ],
+   "C": [
+    10.1239,
+    13.8808,
+    10.55,
+    14.3831,
+    11.1195,
+    14.7433,
+    11.8268
+   ],
+   "D": [
+    12.0353,
+    13.8067,
+    11.9695,
+    14.8306,
+    11.9978,
+    15.7406,
+    12.1577,
+    16.504,
+    12.4763
+   ]
+  }
+ },
+ "profiles": {
+  "oneway": {
+   "origin": "{@rc} = sheaf_anova(0, 1, 2, {method}, 4, {alpha});",
+   "pre": [
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "groups": {
+     "col": 4,
+     "row": 1,
+     "n": 12
+    },
+    "model": {
+     "col": 4,
+     "row": 13,
+     "n": 3
+    },
+    "error": {
+     "col": 4,
+     "row": 16,
+     "n": 3
+    },
+    "total": {
+     "col": 4,
+     "row": 19,
+     "n": 2
+    },
+    "f": {
+     "col": 4,
+     "row": 22,
+     "n": 1
+    },
+    "p": {
+     "col": 4,
+     "row": 23,
+     "n": 1
+    },
+    "r_squared": {
+     "col": 4,
+     "row": 24,
+     "n": 1
+    },
+    "cov": {
+     "col": 4,
+     "row": 25,
+     "n": 1
+    },
+    "root_mse": {
+     "col": 4,
+     "row": 26,
+     "n": 1
+    },
+    "grand_mean": {
+     "col": 4,
+     "row": 27,
+     "n": 1
+    },
+    "pair": {
+     "col": 6,
+     "row": 0,
+     "n": 3
+    },
+    "diff": {
+     "col": 7,
+     "row": 0,
+     "n": 3
+    },
+    "lcl": {
+     "col": 8,
+     "row": 0,
+     "n": 3
+    },
+    "ucl": {
+     "col": 9,
+     "row": 0,
+     "n": 3
+    },
+    "se": {
+     "col": 10,
+     "row": 0,
+     "n": 3
+    },
+    "stat": {
+     "col": 11,
+     "row": 0,
+     "n": 3
+    },
+    "cp": {
+     "col": 12,
+     "row": 0,
+     "n": 3
+    },
+    "sig": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "tol": {
+    "groups": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "model": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "error": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "total": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "f": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "p": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "r_squared": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "cov": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "root_mse": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "grand_mean": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "se": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "stat": {
+     "rel": 1e-09,
+     "abs": 1.0000000000000002e-12
+    },
+    "sig": {
+     "abs": 0
+    }
+   }
+  },
+  "oneway4": {
+   "origin": "{@rc} = sheaf_anova1k(4, {method}, {alpha});",
+   "pre": [
+    "wks.ncols = 4;"
+   ],
+   "sheet": {
+    "pair": {
+     "col": 4,
+     "row": 0,
+     "n": 6
+    },
+    "diff": {
+     "col": 5,
+     "row": 0,
+     "n": 6
+    },
+    "se": {
+     "col": 6,
+     "row": 0,
+     "n": 6
+    },
+    "stat": {
+     "col": 7,
+     "row": 0,
+     "n": 6
+    },
+    "cp": {
+     "col": 8,
+     "row": 0,
+     "n": 6
+    },
+    "lcl": {
+     "col": 9,
+     "row": 0,
+     "n": 6
+    },
+    "ucl": {
+     "col": 10,
+     "row": 0,
+     "n": 6
+    }
+   },
+   "tol": {
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-09,
+     "abs": 1.0000000000000002e-12
+    },
+    "se": {
+     "rel": 1e-09,
+     "abs": 1.0000000000000002e-12
+    },
+    "stat": {
+     "rel": 1e-09,
+     "abs": 1.0000000000000002e-12
+    }
+   },
+   "origin_only": [
+    "rc"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "tukey-05",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 1,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    },
+    "lcl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    },
+    "ucl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    }
+   }
+  },
+  {
+   "id": "bonferroni-05",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 2,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "lcl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "ucl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    }
+   }
+  },
+  {
+   "id": "sidak-05",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 3,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "lcl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "ucl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    }
+   }
+  },
+  {
+   "id": "fisher-05",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 4,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "lcl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "ucl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    }
+   }
+  },
+  {
+   "id": "scheffe-05",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 5,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "lcl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    },
+    "ucl": {
+     "rel": 2e-05,
+     "abs": 2e-08
+    }
+   }
+  },
+  {
+   "id": "tukey-01",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "g3",
+   "args": {
+    "method": 1,
+    "alpha": 0.01
+   },
+   "tol": {
+    "cp": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    },
+    "lcl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    },
+    "ucl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    }
+   }
+  },
+  {
+   "id": "four-groups-tukey",
+   "tool": "oneway",
+   "profile": "oneway4",
+   "book": "g4",
+   "args": {
+    "method": 1,
+    "alpha": 0.05
+   },
+   "tol": {
+    "cp": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    },
+    "ucl": {
+     "rel": 0.0001,
+     "abs": 1.0000000000000001e-07
+    }
+   },
+   "note": "Four groups: the pairs come in the order (1,2), (1,3), (2,3), (1,4), (2,4), (3,4) (`pair`). Port of stats2-oneway4.*; p is compared as the old near_p did (relative 1e-4 plus 1e-12)."
+  }
+ ]
+}

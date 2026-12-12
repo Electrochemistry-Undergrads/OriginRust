@@ -598,8 +598,37 @@ Sheaf policies. A failed write removes only the incomplete file just created by 
 
 The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/) documents
 New Function and Save. This slice reuses Sheaf's existing simple expression editor; it adds
-no fresh Native2016 measurement. Editing existing definitions, the typeset Equation, Hints,
-References and Parameter Settings remain open.
+no fresh Native2016 measurement. The follow-up below covers bounded editing of saved
+expressions; the typeset Equation, Hints, References and Parameter Settings remain open.
+
+**Editing saved expressions (2026-12-09, documentation-backed).** Select a writable
+User Defined expression and choose **Edit Function** to change its description,
+parameter names and starting values, or formula. Function Name and the selected
+filename stay fixed. Save validates through the Builder's existing expression/FDF
+reader, stages the replacement beside the original and replaces that same file;
+the reloaded definition stays selected. An unchanged Save performs no write.
+Cancel, Close, the window close button and Escape discard the draft. Editing
+leaves worksheet data, the project and undo history unchanged.
+
+The bounded editor accepts only files whose complete text can be reproduced by
+Sheaf's existing expression writer. Built-ins, read-only files, symbolic links,
+and definitions with extra metadata, comments, bounds, fixed or derived
+parameters, unsupported forms or other text that would be lost remain available
+for browsing. This includes otherwise equivalent imported files with different
+formatting. They are never silently converted by Save. The editor rechecks that
+the original file exists, is a writable regular file and still has the captured
+contents before replacement; an error leaves the draft open and the original
+untouched. A changed file requires Cancel and reopening the Organizer. New
+Function retains its exclusive creation rule and cannot replace a saved file.
+
+The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/)
+documents modifying user functions, saving changes and cancelling unsaved edits;
+the [user-defined function tutorial](https://docs.originlab.com/tutorials/userdef-fitfunc/)
+also describes later editing through Organizer or Builder. The explicit Edit
+Function draft, fixed identity, conservative round-trip eligibility and stale-file
+checks are Sheaf policies. This adds no fresh Native2016 measurement. General
+editing of imported definitions, the typeset Equation, Hints, References and
+Parameter Settings remain open.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

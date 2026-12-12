@@ -513,6 +513,23 @@ Sheaf's choices, all **unmeasured**:
   values, so deleting or changing the source file does not change the worksheet or Edit Rule.
   The direct import route and its bounds are Sheaf policy, with no new native measurement.
   Other palette-file formats and complementary mixing remain open.
+- **Adobe ACT files (2026-12-09).** Select Palette > Load Adobe ACT Palette loads
+  a `.act` RGB table through the shared bounded reader described in graphing7.12.
+  Exactly 768 bytes give 256 colours; 772 bytes use the big-endian count 1–256.
+  RGB order is retained; transparency metadata does not make a swatch translucent.
+  Invalid lengths/counts keep the prior palette and report an error; a valid retry
+  clears the error. Filename and RGB values remain embedded after source deletion.
+  [Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+  dates ACT support to 2021; this is public-format support without Native 2016 parity.
+  Existing JASC, built-in lists, heatmap interpolation/Flip, Apply/history and other
+  conditional-format controls are unchanged. Other palette formats remain open.
+- **Microsoft RIFF PAL files (2026-12-09).** Select Palette > Load Microsoft PAL
+  Palette loads simple RGB `.pal` files under the public-format contract in graphing 7.12.
+  Complete RIFF/chunk/count/usage validation precedes changing the palette; errors keep
+  the prior draft and a valid retry clears the error. RGB values remain embedded in
+  the saved rule. Existing interpolation, Flip, Apply/history, JASC and ACT are unchanged.
+  Extended/YUV/XYZ/system-index palettes remain unsupported. No new Native 2016 parity
+  is claimed.
 - **Text.** Fill Background with Contrast Color for Text puts black or white text on each fill,
   whichever has more contrast (BT.601 luma below 128 gives white); Color Text colours the text and
   leaves the fill.
@@ -783,6 +800,23 @@ not measured Native2016 layout or file formats. Category defaults/families, mode
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
+**Format Cells draft lifetime (T59, Sheaf policy, 2026-12-09).**
+The dialog captures the document generation and revision with its existing cell or
+label target. An external edit, Undo/Redo, view adjustment that changes the document
+revision, or whole-project replacement closes the old dialog without applying its
+draft or creating a history step. A replacement retaining the same workbook IDs is
+still a new document generation. This conservative snapshot policy follows the
+existing Worksheet Properties lifecycle; it is not a new native measurement.
+
+The dialog refreshes its captured revision after its own successful Apply. Further
+Apply/OK actions remain usable and retain separate undo steps, changed-property
+masks and effective no-op behavior. Moving the live cell selection alone keeps the
+original captured target because that selection is app state, outside the document.
+Existing optional colours, numeric RGB/HTML/HSL drafts, None, Clear Formats and
+format calculations keep their behavior. Closing a stale window retains formats
+already applied and discards only its remaining local draft; existing history and
+preference storage are unchanged. No model, Core, IO or project-file fields are added.
+
 **Format Cells numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
 The two optional text/fill controls add a separate RGB / HSL... entry. Six numeric
 fields accept whole numbers from 0 to 255; the last edited RGB or HSL group controls
@@ -805,6 +839,49 @@ without choosing a colour or changing the document. Nonopaque drafts retain the
 pool's existing rejection rule. Worksheet Properties' shared optional-colour widget
 and the separate worksheet toolbar chooser are unchanged. HTML entry, native picker
 geometry, eyedropper and named/project palettes remain separate work.
+
+**Worksheet Properties numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+The nine Format categories reuse the Format Cells numeric chooser above, alongside
+their existing optional RGBA swatches and saved wells. Each category's stored text
+and fill seed the fields independently; an absent colour uses the existing black
+or pale-yellow fallback. Untouched RGB and source opacity remain exact. Valid Use
+or Enter changes only the local category colour; outer Apply/OK commits all changed
+category drafts together through the existing worksheet-default path. Manual ranges,
+specific-over-bulk precedence, fonts, views, geometry and project storage keep their
+existing rules. Add from a numeric draft remains an opaque preference-only action.
+
+Two local picker slots are bound to the current Format category and tab. Switching
+either discards an unfinished numeric choice while retaining colours already chosen
+in the per-category Properties draft. Numeric Cancel/dismissal and outer Cancel keep
+their separate boundaries. Existing project-generation, revision and sheet guards
+still close stale Properties windows. The original swatches and None checkboxes,
+parent Escape handling, validation/apply engine and the numeric chooser body/math
+are unchanged. The compact adapter, byte input and context-reset policies are Sheaf
+choices; the archived worksheet display tuples support the shared scale inference,
+not new native Properties HSL mutation, bounds or rounding evidence. No fresh native
+measurement is claimed. HTML input, eyedropper and named/project palettes remain
+separate work.
+
+**Format Cells and Properties HTML follow-up (T59, Sheaf policy, 2026-12-09).**
+The shared numeric chooser above adds an HTML field while retaining its RGB / HSL...
+entry label and all six numeric fields. It reuses the checked graph HTML draft logic:
+six ASCII hexadecimal RGB digits, optional `#`, either letter case and surrounding
+whitespace. Shorthand, alpha bytes, names and non-ASCII digits are rejected. The
+last edited RGB, HSL or HTML input controls preview, Use, Enter and Add; invalid
+active input cannot fall back to an older valid representation. Valid edits update
+the other representations, while an untouched RGB seed and its source opacity stay
+exact. HTML edits retain typed spelling; opening or numeric edits show uppercase
+`#RRGGBB`. These bounded syntax and synchronization rules are Sheaf policy; the
+documented HTML-input contract below supplies no new native mutation measurement.
+
+Use/Enter still choose only the local optional colour, and outer Apply/OK commits
+through the unchanged captured-cell or worksheet-category path. Numeric and parent
+Cancel retain their existing boundaries. Source alpha remains unchanged by all
+three numeric representations; partially transparent colours remain ineligible for
+Add to Custom. Wells stay profile-only and survive cancellation and document Undo.
+Properties category/tab resets, None controls, stale-target checks, no-op detection,
+project storage and the shared colour conversion math keep their existing rules.
+Eyedropper, native chooser geometry and named/project palettes remain separate work.
 
 **Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
 Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)

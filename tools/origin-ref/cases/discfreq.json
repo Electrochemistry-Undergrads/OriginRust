@@ -1,0 +1,892 @@
+{
+ "suite": "discfreq",
+ "about": "Discrete frequency (discfreqs): labels, counts, relative and cumulative frequencies. Port of stats5/g1.py and origin_discfreq.rs; the data and options are those of stats5/cases1.json (text cases write their text cells in `pre`, the Sheaf side takes the same text from args.data; the indexed form is not built, as before). Each output sheet is renamed to its case id. Origin's order among categories with equal counts follows no rule we found, so counts are read in Origin's order and also by label (rows ordered by the text of the label column), relative frequencies by label, and the cumulative frequency on every row for the value sorts and at the end of each run of equal counts otherwise. `ncat`, the column positions (`c_count`, `c_rel`, `c_cum`, -1 = absent) and `cum_rows` are those of the earlier runs; Sheaf lays its columns out from the options (`freq`, `perc`, `cumul`) and must give the same number of columns and rows. Not compared: the long names and units of the result columns (text; the old test only used the names to find the columns).",
+ "books": {
+  "txt": {
+   "A": [
+    0
+   ]
+  },
+  "txt2": {
+   "A": [
+    0
+   ]
+  },
+  "num": {
+   "A": [
+    3,
+    1,
+    2,
+    3,
+    3,
+    1.5,
+    2,
+    null,
+    7,
+    1,
+    3,
+    2,
+    10,
+    -1,
+    2
+   ]
+  }
+ },
+ "profiles": {
+  "discfreq": {
+   "origin": [
+    "discfreqs irng:=col(1) {opts};",
+    "{@ncols} = wks.ncols;",
+    "wks.name$ = {out};"
+   ],
+   "sheet": {
+    "label_sorted": {
+     "col": 0,
+     "row": 0,
+     "n": "ncat",
+     "text": true,
+     "by_text": 0
+    },
+    "label": {
+     "col": 0,
+     "row": 0,
+     "n": "ncat",
+     "text": true,
+     "if": "by_value"
+    },
+    "count": {
+     "col": "c_count",
+     "row": 0,
+     "n": "ncat",
+     "if": "c_count > 0"
+    },
+    "count_by_label": {
+     "col": "c_count",
+     "row": 0,
+     "n": "ncat",
+     "by_text": 0,
+     "if": "c_count > 0"
+    },
+    "rel_by_label": {
+     "col": "c_rel",
+     "row": 0,
+     "n": "ncat",
+     "by_text": 0,
+     "if": "c_rel > 0"
+    },
+    "cum": {
+     "col": "c_cum",
+     "rows": "cum_rows",
+     "if": "c_cum > 0"
+    }
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "t_default",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": false,
+    "cumul": false,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": -1,
+    "c_cum": -1,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "",
+    "out": "t_default",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_default",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "t_all",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "perc:=1 cumul:=1",
+    "out": "t_all",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_all",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "t_pct",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": true,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "perc:=1 cumul:=1 show:=percent",
+    "out": "t_pct",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_pct",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "t_case",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": true,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     2,
+     7
+    ],
+    "opts": "sensitive:=1 perc:=1 cumul:=1",
+    "out": "t_case",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_case",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "t_casc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "casc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     2,
+     3,
+     5
+    ],
+    "opts": "sort:=casc perc:=1 cumul:=1",
+    "out": "t_casc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_casc",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "n_casc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "casc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     4,
+     5,
+     7
+    ],
+    "opts": "sort:=casc perc:=1 cumul:=1",
+    "out": "n_casc"
+   },
+   "sheet_name": "n_casc",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "t_cdesc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "sort:=cdesc perc:=1 cumul:=1",
+    "out": "t_cdesc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_cdesc",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "n_cdesc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     7
+    ],
+    "opts": "sort:=cdesc perc:=1 cumul:=1",
+    "out": "n_cdesc"
+   },
+   "sheet_name": "n_cdesc",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "t_vasc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "vasc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "opts": "sort:=vasc perc:=1 cumul:=1",
+    "out": "t_vasc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_vasc",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "n_vasc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "vasc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "sort:=vasc perc:=1 cumul:=1",
+    "out": "n_vasc"
+   },
+   "sheet_name": "n_vasc",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "t_vdesc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "vdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "opts": "sort:=vdesc perc:=1 cumul:=1",
+    "out": "t_vdesc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_vdesc",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "n_vdesc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "vdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "sort:=vdesc perc:=1 cumul:=1",
+    "out": "n_vdesc"
+   },
+   "sheet_name": "n_vdesc",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "t_cat",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cat",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "sort:=cat perc:=1 cumul:=1",
+    "out": "t_cat",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "sheet_name": "t_cat",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"b\";",
+    "col(1)[2]$=\"a\";",
+    "col(1)[3]$=\"B\";",
+    "col(1)[4]$=\"c\";",
+    "col(1)[5]$=\"a\";",
+    "col(1)[6]$=\"b\";",
+    "col(1)[7]$=\"A\";",
+    "col(1)[8]$=\"\";",
+    "col(1)[9]$=\"d\";",
+    "col(1)[10]$=\"b\";",
+    "col(1)[11]$=\"a\";",
+    "col(1)[12]$=\"c\";",
+    "col(1)[13]$=\"Cc\";",
+    "col(1)[14]$=\"c\";"
+   ]
+  },
+  {
+   "id": "n_cat",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cat",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     7
+    ],
+    "opts": "sort:=cat perc:=1 cumul:=1",
+    "out": "n_cat"
+   },
+   "sheet_name": "n_cat",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "n_nofreq",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": false,
+    "perc": true,
+    "cumul": false,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": -1,
+    "c_rel": 1,
+    "c_cum": -1,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "freq:=0 perc:=1",
+    "out": "n_nofreq"
+   },
+   "sheet_name": "n_nofreq",
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "t_small",
+   "tool": "discfreq",
+   "book": "txt2",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": true,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 3,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2
+    ],
+    "opts": "perc:=1 cumul:=1 show:=percent",
+    "out": "t_small",
+    "data": [
+     "x",
+     "y",
+     "x",
+     "z",
+     "y",
+     "x"
+    ]
+   },
+   "sheet_name": "t_small",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "col(1)[1]$=\"x\";",
+    "col(1)[2]$=\"y\";",
+    "col(1)[3]$=\"x\";",
+    "col(1)[4]$=\"z\";",
+    "col(1)[5]$=\"y\";",
+    "col(1)[6]$=\"x\";"
+   ]
+  }
+ ]
+}

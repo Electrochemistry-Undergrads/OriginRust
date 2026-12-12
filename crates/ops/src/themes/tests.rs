@@ -32,6 +32,7 @@ fn busy_text_options() -> AsciiOptions {
         param_name_from_first_cell: false,
         blocks: Blocks::Sheets,
         non_numeric: sheaf_io::ascii::NonNumeric::Stop,
+        remove_leading_zeros: false,
         first_column_x: false,
         skip_rows: 2,
         max_rows: Some(50),

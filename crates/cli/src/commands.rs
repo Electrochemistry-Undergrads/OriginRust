@@ -132,6 +132,7 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
         no_rename_sheet: r.no_rename_sheet,
         no_rename_book: r.no_rename_book,
         blocks_as_sheets: r.blocks_as_sheets,
+        keep_leading_zeros: r.keep_leading_zeros,
         non_numeric: match r.non_numeric {
             NonNumericArg::Text => sheaf_io::ascii::NonNumeric::ReadAsText,
             NonNumericArg::Stop => sheaf_io::ascii::NonNumeric::Stop,

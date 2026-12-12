@@ -283,14 +283,6 @@ pub fn fwhm(points: &[(f64, f64)], half: f64) -> f64 {
     }
 }
 
-/// The Cluster gadget's numbers: how many points are inside and their mean X and Y.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClusterStats {
-    pub n: usize,
-    pub mean_x: f64,
-    pub mean_y: f64,
-}
-
 /// A small line chart of `(u, v)` in the top third of `range`, both scaled to their own extent.
 fn mini_chart(painter: &egui::Painter, range: Rect, pts: &[(f64, f64)]) {
     let chart = Rect::from_min_max(
@@ -952,29 +944,6 @@ impl Integrator {
         at.into_iter().zip(v).collect()
     }
 
-    /// Cluster gadget: the points (with numbers) inside the rectangle, as (row, x, y).
-    pub fn cluster_points(&self, x: &[f64], y: &[f64]) -> Vec<(usize, f64, f64)> {
-        let (xl, xh) = (self.x0.min(self.x1), self.x0.max(self.x1));
-        let (yl, yh) = (self.y0.min(self.y1), self.y0.max(self.y1));
-        x.iter()
-            .zip(y)
-            .enumerate()
-            .filter(|(_, (u, v))| u.is_finite() && v.is_finite() && **u >= xl && **u <= xh && **v >= yl && **v <= yh)
-            .map(|(i, (u, v))| (i, *u, *v))
-            .collect()
-    }
-
-    /// Cluster gadget: count and means of the points inside the rectangle; `None` when it holds none.
-    pub fn cluster(&self, x: &[f64], y: &[f64]) -> Option<ClusterStats> {
-        let pts = self.cluster_points(x, y);
-        let n = pts.len();
-        (n > 0).then(|| ClusterStats {
-            n,
-            mean_x: pts.iter().map(|p| p.1).sum::<f64>() / n as f64,
-            mean_y: pts.iter().map(|p| p.2).sum::<f64>() / n as f64,
-        })
-    }
-
     /// Vertical Cursor gadget: the cursor's X (the middle of the band).
     pub fn cursor_x(&self) -> f64 {
         (self.x0 + self.x1) / 2.0
@@ -1363,17 +1332,18 @@ Rise Range={}",
             ),
             (GadgetKind::RiseTime, _, None) => "Rise Time: no step in the range".to_string(),
             (GadgetKind::Cluster, _, _) => {
-                for (_, u, v) in self.cluster_points(&x, &y) {
-                    let at = to_screen(geom.data_to_page(placement.x(u), placement.y(v)));
-                    painter.circle_stroke(at, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
+                // Origin marks the points of the tab shown (inside, or outside) in the plot's own marker shape and
+                // lists their numbers in its own window; the rectangle has no label.
+                for h in self.cluster_hits(project, graph, self.absolute, false).iter().flat_map(|p| &p.hits) {
+                    let at = to_screen(geom.data_to_page(placement.x(h.x), placement.y(h.y)));
+                    painter.rect_stroke(
+                        Rect::from_center_size(at, egui::vec2(8.0, 8.0)),
+                        0.0,
+                        Stroke::new(1.5_f32, Color32::from_rgb(0, 110, 200)),
+                        egui::StrokeKind::Outside,
+                    );
                 }
-                match self.cluster(&x, &y) {
-                    Some(c) => {
-                        let g = |v: f64| sheaf_core::format::format_general(v, 5);
-                        format!("N = {}, Mean X = {}, Mean Y = {}", c.n, g(c.mean_x), g(c.mean_y))
-                    }
-                    None => "No points in the region".to_string(),
-                }
+                String::new()
             }
             (GadgetKind::Differentiate, _, _) => {
                 let d = self.derivative(&x, &y);
@@ -1574,6 +1544,11 @@ X Intercept = {}",
                 let (a, b) = (to_x(l), to_x(r));
                 if left_is_x0 { (self.x0, self.x1) = (a, b) } else { (self.x1, self.x0) = (a, b) }
             }
+        }
+        // Origin's Cluster gadget has no right-click menu unless its Preferences ask for one; it has a window.
+        if self.kind == GadgetKind::Cluster {
+            crate::gadget_cluster::window(ui.ctx(), graph, self, project, actions);
+            return Some(range);
         }
         body.context_menu(|ui| {
             let menu = match self.kind {

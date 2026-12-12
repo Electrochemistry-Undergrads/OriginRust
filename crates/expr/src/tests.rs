@@ -165,6 +165,36 @@ fn missing_values_propagate() {
 }
 
 #[test]
+fn a_fitting_function_has_zero_to_the_zero_equal_to_one() {
+    // Origin compiles its fitting functions, and there 0^0 is 1 (nlf_Weibull3 at w2 = 1 is exp(-x)); a worksheet
+    // formula still gives missing (T685).
+    struct Fit;
+    impl Host for Fit {
+        fn variable(&self, name: &str) -> Option<f64> {
+            (name == "z").then_some(0.0)
+        }
+        fn cell(&self, _col: &ColumnRef, _row: usize) -> Option<f64> {
+            None
+        }
+        fn fitting_power(&self) -> bool {
+            true
+        }
+    }
+    let fit = |src: &str| Expr::parse(src).unwrap().eval(&Fit).unwrap();
+    for src in ["0^0", "z^z", "pow(0, 0)", "pow(z, 0)", "(z^0)*1"] {
+        assert_eq!(fit(src), 1.0, "{src}");
+        assert!(ev(&src.replace('z', "0")).is_nan(), "{src} in a worksheet formula");
+    }
+    // Only 0^0 changes: zero to a negative power, a missing operand and overflow are still missing.
+    for src in ["0^-1", "pow(0, -2)", "na()^0", "2^1024"] {
+        assert!(fit(src).is_nan(), "{src}");
+    }
+    assert_eq!(fit("2^3"), 8.0);
+    assert_eq!(fit("pow(2, 0.5)"), 2f64.sqrt());
+    assert_eq!(fit("atan2(1, 1)"), ev("atan2(1, 1)"));
+}
+
+#[test]
 fn statistics_of_infinite_data_are_not_zero() {
     let a = [1.0, f64::INFINITY, 3.0];
     let host = SimpleHost::new().short("A", &a);

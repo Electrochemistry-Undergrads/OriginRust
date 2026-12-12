@@ -20,3 +20,9 @@
 ## Tests
 
 - `crates/expr/src/tests.rs` (`missing_values_propagate`).
+
+## Fitting functions
+
+Measured 2026-12-12 with `nlf_Weibull3`: fitting functions give `0^0 = 1` (Origin compiles them), so `w2 = 1` gives
+`exp(-x)`, while a worksheet formula `0^0` stays missing. The fit crate's formula host asks for that rule
+(`Host::fitting_power`); without it the library function Weibull3 had no value at its starting parameters.

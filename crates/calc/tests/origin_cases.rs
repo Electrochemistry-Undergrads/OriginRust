@@ -9,6 +9,8 @@
 //! key (with the reason) is reported but does not fail the test; a `known` entry that now matches is reported too,
 //! so it can be removed.
 
+#[path = "origin_tools/multivar.rs"]
+mod multivar;
 #[path = "origin_common/mod.rs"]
 mod origin_common;
 
@@ -499,7 +501,7 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
-const AREAS: &[AreaTool] = &[];
+const AREAS: &[AreaTool] = &[multivar::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

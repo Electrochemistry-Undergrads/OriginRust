@@ -169,10 +169,18 @@ def gen(argv):
             lines.extend(body)
             for o in dict.fromkeys(outs):
                 lines.append(f'?{prefix}{o}')
-            sheet = {k: v for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
-            if sheet:
-                lines.append(f'#[{short}]{c.get("sheet_name", "Sheet1")}')
-            rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short)
+            sheet = {k: dict(v) for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
+            # Each output may name its own sheet (`"in"`, filled in like the origin lines); the sheets are dumped in
+            # the order of first use, the case's `sheet_name` (default Sheet1) for outputs without one.
+            order = []
+            for k, v in sheet.items():
+                v['in'] = render(v.get('in', c.get('sheet_name', 'Sheet1')), c.get('args', {}), '', [])
+                if v['in'] not in order:
+                    order.append(v['in'])
+            for name in order:
+                lines.append(f'#[{short}]{name}')
+            rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short,
+                       sheet_order=order)
             entry['cases'].append(rec)
         mp['suites'].append(entry)
     lines.append('octag$ = "END";')
@@ -187,8 +195,10 @@ TAG = re.compile(r'^\[(True|False|ERR)\] octag\$ = "(CASE|BOOK|SETUP|END) ?([^"]
 
 def num(text):
     text = text.strip()
-    if text == '' or text.startswith('ERR'):
-        return None
+    if text == '' or text == '--' or text.startswith('ERR'):
+        return None   # "--" is a report cell with nothing to show
+    if text.endswith('%'):
+        text = text[:-1]   # a percentage cell reads as the number before the sign (56.31% -> 56.31)
     v = float(text)
     if v == MISSING or math.isnan(v):
         return None
@@ -341,7 +351,12 @@ def parse(argv):
                 dumps = sheets_in(body)
                 if dumps:
                     for o, spec in c['sheet'].items():
-                        outputs[o] = read_cells(dumps[-1], spec, c.get('args', {}))
+                        at = c['sheet_order'].index(spec['in'])
+                        if at >= len(dumps):
+                            status = 'error'
+                            msgs.append(f'no worksheet dump of {spec["in"]}')
+                            break
+                        outputs[o] = read_cells(dumps[at], spec, c.get('args', {}))
                 elif status == 'ok':
                     status = 'error'
                     msgs.append('no worksheet dump in the output')

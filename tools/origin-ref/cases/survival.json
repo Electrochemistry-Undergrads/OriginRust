@@ -1,0 +1,693 @@
+{
+ "suite": "survival",
+ "about": "Kaplan-Meier estimate (kaplanmeier): the per-case table (survival and standard error at the event rows, events so far, cases at risk), quartiles with limits, mean with standard error and limits, the counts, the log-rank, Breslow and Tarone-Ware tests and, with sfci, the survival-function sheet with its linear limits. Port of origin_survival.rs (kaplan-suite1/2.lines.txt, kaplan-plots2.lines.txt, data of 14 cases with ties and censoring in two interleaved groups, 12 cases with the largest time censored or an event, three groups of 12, 6 and 1 cases). Origin's table prints 14 digits (S: abs 1e-13, standard error: abs 1e-12 as in the old test; where Origin shows -- Sheaf has no value), the means 17 digits (1e-12), the rank-test p 1e-6 as before (Origin's chi-square tail differs from the exact one by about 4e-8). The old test read the survival function limits only at some rows; the case compares every row of the curve sheet. Not ported: kaplan-probe and kaplan-plots3 (what the plot windows are called, which options Origin refuses; no numbers).",
+ "books": {
+  "k14": {
+   "A": [
+    3,
+    5,
+    5,
+    6,
+    8,
+    8,
+    9,
+    12,
+    12,
+    15,
+    17,
+    20,
+    22,
+    25
+   ],
+   "B": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0
+   ],
+   "C": [
+    1,
+    2,
+    1,
+    2,
+    1,
+    2,
+    2,
+    1,
+    2,
+    1,
+    2,
+    1,
+    2,
+    1
+   ]
+  },
+  "k12a": {
+   "A": [
+    2,
+    4,
+    4,
+    7,
+    9,
+    11,
+    11,
+    14,
+    16,
+    19,
+    23,
+    23
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1
+   ]
+  },
+  "k12b": {
+   "A": [
+    2,
+    4,
+    4,
+    7,
+    9,
+    11,
+    11,
+    14,
+    16,
+    19,
+    23,
+    23
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "k19": {
+   "A": [
+    2,
+    4,
+    4,
+    7,
+    9,
+    11,
+    11,
+    14,
+    16,
+    19,
+    23,
+    23,
+    5,
+    6,
+    10,
+    12,
+    12,
+    18,
+    21
+   ],
+   "B": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "C": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3
+   ]
+  }
+ },
+ "profiles": {
+  "km_rt": {
+   "origin": "kaplanmeier irng:=({irng}) censor:=1 quartile:=1 mean:=1 {opts} rd:=<new name:=S{id}> rt:=<new name:=R{id}>;",
+   "tol": {
+    "counts": {
+     "abs": 0
+    },
+    "tests": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "abs": 1e-06
+     }
+    ],
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "g1_S": {
+     "abs": 1e-13
+    },
+    "g1_SE": {
+     "abs": 1e-12
+    },
+    "g1_events": {
+     "abs": 0
+    },
+    "g1_risk": {
+     "abs": 0
+    },
+    "g1_q": {
+     "abs": 0
+    },
+    "g1_mean": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "g2_S": {
+     "abs": 1e-13
+    },
+    "g2_SE": {
+     "abs": 1e-12
+    },
+    "g2_events": {
+     "abs": 0
+    },
+    "g2_risk": {
+     "abs": 0
+    },
+    "g2_q": {
+     "abs": 0
+    },
+    "g2_mean": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "g3_S": {
+     "abs": 1e-13
+    },
+    "g3_SE": {
+     "abs": 1e-12
+    },
+    "g3_events": {
+     "abs": 0
+    },
+    "g3_risk": {
+     "abs": 0
+    },
+    "g3_q": {
+     "abs": 0
+    },
+    "g3_mean": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  "km_sf": {
+   "origin": "kaplanmeier irng:=({irng}) censor:=1 sf:=1 sfci:=1 plotinone:=0 rd:=<new name:=S{id}> rt:=<new name:=R{id}>;",
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "single",
+   "tool": "kaplan",
+   "profile": "km_rt",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "single",
+    "irng": "1,2",
+    "opts": "",
+    "time": "A",
+    "censor": "B"
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "counts": {
+     "col": 5,
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "g1_S": {
+     "col": 12,
+     "row": 0,
+     "n": 14
+    },
+    "g1_SE": {
+     "col": 13,
+     "row": 0,
+     "n": 14
+    },
+    "g1_events": {
+     "col": 14,
+     "row": 0,
+     "n": 14
+    },
+    "g1_risk": {
+     "col": 15,
+     "row": 0,
+     "n": 14
+    },
+    "g1_q": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_mean": {
+     "col": 20,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    }
+   }
+  },
+  {
+   "id": "two",
+   "tool": "kaplan",
+   "profile": "km_rt",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "two",
+    "irng": "1,2,3",
+    "opts": "logrank:=1 breslow:=1 tarone:=1",
+    "time": "A",
+    "censor": "B",
+    "group": "C"
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "counts": {
+     "col": 5,
+     "row": 0,
+     "n": 2,
+     "ncols": 3
+    },
+    "g1_S": {
+     "col": 12,
+     "row": 0,
+     "n": 7
+    },
+    "g1_SE": {
+     "col": 13,
+     "row": 0,
+     "n": 7
+    },
+    "g1_events": {
+     "col": 14,
+     "row": 0,
+     "n": 7
+    },
+    "g1_risk": {
+     "col": 15,
+     "row": 0,
+     "n": 7
+    },
+    "g1_q": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_mean": {
+     "col": 20,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    },
+    "g2_S": {
+     "col": 27,
+     "row": 0,
+     "n": 7
+    },
+    "g2_SE": {
+     "col": 28,
+     "row": 0,
+     "n": 7
+    },
+    "g2_events": {
+     "col": 29,
+     "row": 0,
+     "n": 7
+    },
+    "g2_risk": {
+     "col": 30,
+     "row": 0,
+     "n": 7
+    },
+    "g2_q": {
+     "col": 32,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g2_mean": {
+     "col": 35,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    },
+    "tests": {
+     "col": 40,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "last_censored",
+   "tool": "kaplan",
+   "profile": "km_rt",
+   "book": "k12a",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "last_censored",
+    "irng": "1,2",
+    "opts": "",
+    "time": "A",
+    "censor": "B"
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "counts": {
+     "col": 5,
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "g1_S": {
+     "col": 12,
+     "row": 0,
+     "n": 12
+    },
+    "g1_SE": {
+     "col": 13,
+     "row": 0,
+     "n": 12
+    },
+    "g1_events": {
+     "col": 14,
+     "row": 0,
+     "n": 12
+    },
+    "g1_risk": {
+     "col": 15,
+     "row": 0,
+     "n": 12
+    },
+    "g1_q": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_mean": {
+     "col": 20,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    }
+   }
+  },
+  {
+   "id": "last_event",
+   "tool": "kaplan",
+   "profile": "km_rt",
+   "book": "k12b",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "last_event",
+    "irng": "1,2",
+    "opts": "",
+    "time": "A",
+    "censor": "B"
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "counts": {
+     "col": 5,
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "g1_S": {
+     "col": 12,
+     "row": 0,
+     "n": 12
+    },
+    "g1_SE": {
+     "col": 13,
+     "row": 0,
+     "n": 12
+    },
+    "g1_events": {
+     "col": 14,
+     "row": 0,
+     "n": 12
+    },
+    "g1_risk": {
+     "col": 15,
+     "row": 0,
+     "n": 12
+    },
+    "g1_q": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_mean": {
+     "col": 20,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    }
+   }
+  },
+  {
+   "id": "three",
+   "tool": "kaplan",
+   "profile": "km_rt",
+   "book": "k19",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "three",
+    "irng": "1,2,3",
+    "opts": "logrank:=1 breslow:=1 tarone:=1",
+    "time": "A",
+    "censor": "B",
+    "group": "C"
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "counts": {
+     "col": 5,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_S": {
+     "col": 12,
+     "row": 0,
+     "n": 12
+    },
+    "g1_SE": {
+     "col": 13,
+     "row": 0,
+     "n": 12
+    },
+    "g1_events": {
+     "col": 14,
+     "row": 0,
+     "n": 12
+    },
+    "g1_risk": {
+     "col": 15,
+     "row": 0,
+     "n": 12
+    },
+    "g1_q": {
+     "col": 17,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g1_mean": {
+     "col": 20,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    },
+    "g2_S": {
+     "col": 27,
+     "row": 0,
+     "n": 6
+    },
+    "g2_SE": {
+     "col": 28,
+     "row": 0,
+     "n": 6
+    },
+    "g2_events": {
+     "col": 29,
+     "row": 0,
+     "n": 6
+    },
+    "g2_risk": {
+     "col": 30,
+     "row": 0,
+     "n": 6
+    },
+    "g2_q": {
+     "col": 32,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    },
+    "g2_mean": {
+     "col": 35,
+     "row": 0,
+     "n": 1,
+     "ncols": 4
+    },
+    "tests": {
+     "col": 55,
+     "row": 0,
+     "n": 3,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "sf_single",
+   "tool": "kaplan",
+   "profile": "km_sf",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "sf_single",
+    "irng": "1,2",
+    "time": "A",
+    "censor": "B"
+   },
+   "sheet_name": "S{id}",
+   "sheet": {
+    "g1_sf": {
+     "col": 1,
+     "row": 1,
+     "n": 14,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "sf_two",
+   "tool": "kaplan",
+   "profile": "km_sf",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "sf_two",
+    "irng": "1,2,3",
+    "time": "A",
+    "censor": "B",
+    "group": "C"
+   },
+   "sheet_name": "S{id}",
+   "sheet": {
+    "g1_sf": {
+     "col": 1,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    },
+    "g2_sf": {
+     "col": 5,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    }
+   }
+  }
+ ]
+}

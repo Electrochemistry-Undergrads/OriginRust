@@ -1,0 +1,485 @@
+{
+ "suite": "pca",
+ "about": "Principal component analysis (pca): per variable the numbers used, missing numbers, mean and standard deviation; the eigenvalues and percent of variance; the loadings, the scores and, for the covariance matrix, the equality tests of the eigenvalues. Port of origin_pca.rs (pca-suite1/2.lines.txt: five variables of twelve rows with three missing numbers, listwise and pairwise, correlation and covariance matrix, and four complete variables with standardized scores). Origin prints the eigenvalues and tests with six digits and the percent with two decimals (tolerance 1e-5 relative, half a unit of the last percent digit, as before; the old test used 1e-5 times the larger of the value and 1e-3, here 1e-5 relative plus 1e-8); the means and standard deviations 17 digits. The old test compared the scores of the first and last rows; here the whole score table is compared. The missing numbers are NANUM in the input (the old runs wrote 0/0). Not ported: the other runs of pca-suite1 (the matrix types without checks of the old test) and pca-plots3.lines.txt (the graphs and sheets the app makes; no numbers).",
+ "books": {
+  "pm5": {
+   "A": [
+    24.96,
+    24.56,
+    21.98,
+    19.92,
+    20.41,
+    23.33,
+    26.83,
+    28.88,
+    28.81,
+    27.47,
+    26.43,
+    26.76
+   ],
+   "B": [
+    19.98,
+    13.09,
+    18.49,
+    null,
+    13.52,
+    12.37,
+    15.28,
+    14.46,
+    10.99,
+    8.81,
+    11.11,
+    12.28
+   ],
+   "C": [
+    13.91,
+    22.27,
+    18.83,
+    15.97,
+    19.45,
+    18.25,
+    13.03,
+    21.25,
+    12.76,
+    15.28,
+    18.33,
+    10.46
+   ],
+   "D": [
+    19.32,
+    20.56,
+    23.15,
+    20.71,
+    25.23,
+    27.66,
+    27.77,
+    null,
+    null,
+    37.79,
+    43.74,
+    42.51
+   ],
+   "E": [
+    23.18,
+    14.92,
+    20.26,
+    17.06,
+    22.9,
+    16.22,
+    18.24,
+    14.26,
+    20.21,
+    17.22,
+    18.31,
+    13.09
+   ]
+  },
+  "pm4": {
+   "A": [
+    15.38,
+    13.7,
+    8.24,
+    7.82,
+    13.88,
+    18.35,
+    15.52,
+    10.34,
+    11.23,
+    17.7
+   ],
+   "B": [
+    15.44,
+    8.81,
+    14.84,
+    19.92,
+    13.7,
+    18.94,
+    24.92,
+    17.99,
+    23.46,
+    29.86
+   ],
+   "C": [
+    17.12,
+    20.08,
+    19.22,
+    16.71,
+    15.96,
+    19.09,
+    25.35,
+    31.78,
+    35.37,
+    35.38
+   ],
+   "D": [
+    10.58,
+    12.15,
+    7.57,
+    12.74,
+    7.06,
+    16.12,
+    8.93,
+    18.82,
+    8.85,
+    17.98
+   ]
+  }
+ },
+ "profiles": {
+  "pca": {
+   "origin": "pca irng:=(1:{p}) mtype:={mtype} npc:={npc} {opts} rt:=<new name:=R{id}> rd:=<new name:=D{id}>;",
+   "tol": {
+    "*": {
+     "rel": 1e-05,
+     "abs": 1e-08
+    },
+    "count": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "mean": {
+     "rel": 1e-12,
+     "abs": 1e-15
+    },
+    "sd": {
+     "rel": 1e-12,
+     "abs": 1e-15
+    },
+    "percent": {
+     "abs": 0.005000001
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "corr_listwise",
+   "tool": "pca",
+   "profile": "pca",
+   "book": "pm5",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "corr_listwise",
+    "p": 5,
+    "mtype": 0,
+    "npc": 5,
+    "opts": "missing:=0",
+    "missing": 0
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "count": {
+     "col": 6,
+     "row": 0,
+     "n": 5
+    },
+    "missing": {
+     "col": 7,
+     "row": 0,
+     "n": 5
+    },
+    "mean": {
+     "col": 8,
+     "row": 0,
+     "n": 5
+    },
+    "sd": {
+     "col": 9,
+     "row": 0,
+     "n": 5
+    },
+    "eigen": {
+     "col": 15,
+     "row": 0,
+     "n": 5
+    },
+    "percent": {
+     "col": 16,
+     "row": 0,
+     "n": 5
+    },
+    "loadings": {
+     "col": 18,
+     "row": 0,
+     "n": 5,
+     "ncols": 5
+    },
+    "scores": {
+     "in": "D{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 5
+    }
+   }
+  },
+  {
+   "id": "cov_listwise",
+   "tool": "pca",
+   "profile": "pca",
+   "book": "pm5",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "cov_listwise",
+    "p": 5,
+    "mtype": 1,
+    "npc": 5,
+    "opts": "missing:=0",
+    "missing": 0
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "count": {
+     "col": 6,
+     "row": 0,
+     "n": 5
+    },
+    "missing": {
+     "col": 7,
+     "row": 0,
+     "n": 5
+    },
+    "mean": {
+     "col": 8,
+     "row": 0,
+     "n": 5
+    },
+    "sd": {
+     "col": 9,
+     "row": 0,
+     "n": 5
+    },
+    "eigen": {
+     "col": 15,
+     "row": 0,
+     "n": 5
+    },
+    "percent": {
+     "col": 16,
+     "row": 0,
+     "n": 5
+    },
+    "loadings": {
+     "col": 21,
+     "row": 0,
+     "n": 5,
+     "ncols": 5
+    },
+    "scores": {
+     "in": "D{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 5
+    },
+    "tests": {
+     "col": 18,
+     "row": 0,
+     "n": 4,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "corr_pairwise",
+   "tool": "pca",
+   "profile": "pca",
+   "book": "pm5",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "corr_pairwise",
+    "p": 5,
+    "mtype": 0,
+    "npc": 5,
+    "opts": "missing:=1",
+    "missing": 1
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "count": {
+     "col": 6,
+     "row": 0,
+     "n": 5
+    },
+    "missing": {
+     "col": 7,
+     "row": 0,
+     "n": 5
+    },
+    "mean": {
+     "col": 8,
+     "row": 0,
+     "n": 5
+    },
+    "sd": {
+     "col": 9,
+     "row": 0,
+     "n": 5
+    },
+    "eigen": {
+     "col": 15,
+     "row": 0,
+     "n": 5
+    },
+    "percent": {
+     "col": 16,
+     "row": 0,
+     "n": 5
+    },
+    "loadings": {
+     "col": 18,
+     "row": 0,
+     "n": 5,
+     "ncols": 5
+    },
+    "scores": {
+     "in": "D{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 5
+    }
+   }
+  },
+  {
+   "id": "cov_pairwise3",
+   "tool": "pca",
+   "profile": "pca",
+   "book": "pm5",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "cov_pairwise3",
+    "p": 5,
+    "mtype": 1,
+    "npc": 3,
+    "opts": "missing:=1",
+    "missing": 1
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "count": {
+     "col": 6,
+     "row": 0,
+     "n": 5
+    },
+    "missing": {
+     "col": 7,
+     "row": 0,
+     "n": 5
+    },
+    "mean": {
+     "col": 8,
+     "row": 0,
+     "n": 5
+    },
+    "sd": {
+     "col": 9,
+     "row": 0,
+     "n": 5
+    },
+    "eigen": {
+     "col": 15,
+     "row": 0,
+     "n": 5
+    },
+    "percent": {
+     "col": 16,
+     "row": 0,
+     "n": 5
+    },
+    "loadings": {
+     "col": 21,
+     "row": 0,
+     "n": 5,
+     "ncols": 3
+    },
+    "scores": {
+     "in": "D{id}",
+     "col": 0,
+     "row": 0,
+     "n": 12,
+     "ncols": 3
+    },
+    "tests": {
+     "col": 18,
+     "row": 0,
+     "n": 4,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "standardized",
+   "tool": "pca",
+   "profile": "pca",
+   "book": "pm4",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "standardized",
+    "p": 4,
+    "mtype": 0,
+    "npc": 2,
+    "opts": "std:=1",
+    "std": true
+   },
+   "sheet_name": "R{id}",
+   "sheet": {
+    "count": {
+     "col": 6,
+     "row": 0,
+     "n": 4
+    },
+    "missing": {
+     "col": 7,
+     "row": 0,
+     "n": 4
+    },
+    "mean": {
+     "col": 8,
+     "row": 0,
+     "n": 4
+    },
+    "sd": {
+     "col": 9,
+     "row": 0,
+     "n": 4
+    },
+    "eigen": {
+     "col": 14,
+     "row": 0,
+     "n": 4
+    },
+    "percent": {
+     "col": 15,
+     "row": 0,
+     "n": 4
+    },
+    "loadings": {
+     "col": 17,
+     "row": 0,
+     "n": 4,
+     "ncols": 2
+    },
+    "scores": {
+     "in": "D{id}",
+     "col": 0,
+     "row": 0,
+     "n": 10,
+     "ncols": 2
+    }
+   }
+  }
+ ]
+}

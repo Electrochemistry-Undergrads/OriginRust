@@ -89,6 +89,10 @@ The pieces:
   `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
   output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
+  An output may name its own sheet with `"in": "<name>"` (filled in from the arguments like the origin lines, so
+  `"M{id}"` works); outputs without `in` read `sheet_name`. Several sheets of one case are dumped, in the order of
+  first use (a report sheet and a data sheet, as `kmeans` and `pca` make). A numeric cell reads as the number
+  before a `%` sign (`56.31%` is 56.31), and `--` (a report cell with nothing to show) reads as missing.
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.

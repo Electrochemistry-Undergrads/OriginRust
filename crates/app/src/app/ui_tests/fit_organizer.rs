@@ -187,3 +187,241 @@ fn organizer_rejects_invalid_definitions_before_creating_the_folder_and_recovers
     assert!(definition.to_fit_function().is_ok());
     assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
 }
+
+#[test]
+fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() {
+    let dir = save_dir("organizer-edit-saved-expression");
+    let path = dir.join("stored-calibration.fdf");
+    let original = sheaf_fit::fdf::write_fdf(
+        "CalibrationEdit",
+        "Original calibration",
+        &[("gain".into(), 2.0), ("offset".into(), 1.0)],
+        "gain*x + offset",
+    );
+    std::fs::write(&path, &original).unwrap();
+    let other_path = dir.join("OtherFunction.FDF");
+    let other = sheaf_fit::fdf::write_fdf("OtherFunction", "Do not edit", &[("p".into(), 5.0)], "p*x");
+    std::fs::write(&other_path, &other).unwrap();
+    let startup = Startup {
+        paths: vec![data_file("organizer-edit-saved-expression")],
+        fit_functions_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| SheafApp::new(cc, startup));
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let revision = h.state().doc.revision();
+    let project = serde_json::to_value(h.state().doc.project()).unwrap();
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    click(&mut h, "User Defined");
+    pause(&mut h);
+    click(&mut h, "CalibrationEdit");
+    h.query_by_label("Edit Function").expect("a saved expression needs an Edit Function entry").click();
+    settle(&mut h);
+    {
+        let draft = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        assert_eq!(draft.name, "CalibrationEdit");
+        assert_eq!(draft.formula, "gain*x + offset");
+        draft.description = "Cancelled change".into();
+    }
+    click(&mut h, "Cancel");
+    settle(&mut h);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original, "Cancel preserves the existing file");
+
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    {
+        let draft = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        draft.description = "Updated calibration".into();
+        draft.params = "gain=3, offset=4".into();
+        draft.formula = "gain*x^2 + offset".into();
+    }
+    click(&mut h, "Save");
+    settle(&mut h);
+    let updated = std::fs::read_to_string(&path).unwrap();
+    assert_ne!(updated, original);
+    let definition = sheaf_fit::fdf::parse_fdf(&updated).unwrap();
+    assert_eq!(definition.name, "CalibrationEdit");
+    assert_eq!(definition.description.as_deref(), Some("Updated calibration"));
+    assert_eq!(
+        definition.params.iter().map(|p| (p.name.as_str(), p.initial)).collect::<Vec<_>>(),
+        [("gain", Some(3.0)), ("offset", Some(4.0)),]
+    );
+    assert_eq!(definition.formula.as_deref(), Some("gain*x^2 + offset"));
+    assert_eq!(definition.to_fit_function().unwrap().eval(&[3.0, 4.0], 2.0), 16.0);
+    assert_eq!(std::fs::read_to_string(&other_path).unwrap(), other);
+    assert!(!dir.join("CalibrationEdit.FDF").exists(), "editing keeps the selected filename");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "no renamed copy or temporary file remains");
+    click(&mut h, "Close");
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    if h.query_by_label("CalibrationEdit").is_none() {
+        click(&mut h, "User Defined");
+        pause(&mut h);
+    }
+    click(&mut h, "CalibrationEdit");
+    assert!(h.query_by_label("Updated calibration").is_some(), "reopening reads the edited definition");
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
+}
+#[test]
+fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening() {
+    let dir = save_dir("organizer-edit-guards");
+    let path = dir.join("Guarded.FDF");
+    let original = sheaf_fit::fdf::write_fdf("Guarded", "Original", &[("a".into(), 2.0)], "a*x");
+    std::fs::write(&path, &original).unwrap();
+    let startup = Startup {
+        paths: vec![data_file("organizer-edit-guards")],
+        fit_functions_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| SheafApp::new(cc, startup));
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let revision = h.state().doc.revision();
+    let project = serde_json::to_value(h.state().doc.project()).unwrap();
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    click(&mut h, "User Defined");
+    pause(&mut h);
+    click(&mut h, "Guarded");
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap().formula = "a*x +".into();
+    click(&mut h, "Save");
+    settle(&mut h);
+    {
+        let draft = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        assert!(draft.problem.is_some(), "an invalid formula keeps the draft open");
+        draft.formula = "a*x".into();
+        draft.name = "Renamed".into();
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert!(h.query_by_label("Editing preserves the function name and filename.").is_some());
+    assert!(!dir.join("Renamed.FDF").exists());
+    {
+        let draft = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        draft.name = "Guarded".into();
+        draft.description = "My edit".into();
+    }
+    let external = sheaf_fit::fdf::write_fdf("Guarded", "External edit", &[("a".into(), 7.0)], "a*x");
+    std::fs::write(&path, &external).unwrap();
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert!(
+        h.query_by_label("The saved function changed. Cancel and reopen the Organizer before editing it again.")
+            .is_some()
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), external, "external changes survive a stale draft");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+    std::fs::remove_file(&path).unwrap();
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert!(h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap().problem.is_some());
+    assert!(!path.exists(), "editing never recreates a missing file");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    click(&mut h, "Cancel");
+    click(&mut h, "Close");
+
+    std::fs::write(&path, &external).unwrap();
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    if h.query_by_label("Guarded").is_none() {
+        click(&mut h, "User Defined");
+        pause(&mut h);
+    }
+    click(&mut h, "Guarded");
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    {
+        let draft = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        assert_eq!(draft.description, "External edit");
+        draft.description = "Recovered edit".into();
+    }
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert_eq!(
+        sheaf_fit::fdf::parse_fdf(&std::fs::read_to_string(&path).unwrap()).unwrap().description.as_deref(),
+        Some("Recovered edit")
+    );
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
+}
+
+#[test]
+fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_bytes() {
+    let dir = save_dir("organizer-edit-browse-only");
+    let path = dir.join("Editable.FDF");
+    let original = sheaf_fit::fdf::write_fdf("Editable", "Editable expression", &[("a".into(), 2.0)], "a*x");
+    std::fs::write(&path, &original).unwrap();
+    let imported_path = dir.join("Imported.FDF");
+    let imported = format!(
+        "{}\r\n; Preserve this imported comment\r\n",
+        sheaf_fit::fdf::write_fdf("Imported", "Imported expression", &[("a".into(), 3.0)], "a*x")
+    );
+    std::fs::write(&imported_path, &imported).unwrap();
+    let startup = Startup {
+        paths: vec![data_file("organizer-edit-browse-only")],
+        fit_functions_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| SheafApp::new(cc, startup));
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let project = serde_json::to_value(h.state().doc.project()).unwrap();
+    let revision = h.state().doc.revision();
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    assert!(h.get_by_label("Edit Function").accesskit_node().is_disabled());
+    click(&mut h, "Peak Functions");
+    pause(&mut h);
+    click(&mut h, "Gauss");
+    assert!(h.get_by_label("Edit Function").accesskit_node().is_disabled(), "built-ins are browse-only");
+    click(&mut h, "User Defined");
+    pause(&mut h);
+    click(&mut h, "Imported");
+    assert!(h.query_by_label("Imported expression").is_some(), "an imported definition remains browsable");
+    assert!(
+        h.get_by_label("Edit Function").accesskit_node().is_disabled(),
+        "editing must not discard imported fields or comments"
+    );
+    click(&mut h, "Editable");
+    assert!(!h.get_by_label("Edit Function").accesskit_node().is_disabled());
+    let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert!(h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().is_none());
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().modified().unwrap(),
+        modified,
+        "an unchanged Save performs no replacement"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap().description =
+        "Discard on Escape".into();
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.state().fit_organizer.is_none());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    assert_eq!(std::fs::read_to_string(&imported_path).unwrap(), imported);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
+}

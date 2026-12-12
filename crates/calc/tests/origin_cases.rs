@@ -392,6 +392,90 @@ fn bin2d_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     ]))
 }
 
+static TEXTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Text outputs (the labels of a frequency table) are compared as numbers: each distinct text gets a code, in
+/// Origin's fixture and on Sheaf's side alike. An output with `"text": true` in its tolerance is shown as text.
+fn text_code(s: &str) -> f64 {
+    let mut t = TEXTS.lock().unwrap();
+    let at = t.iter().position(|x| x == s).unwrap_or_else(|| {
+        t.push(s.to_string());
+        t.len() - 1
+    });
+    (at as f64 + 1.0) * 1024.0
+}
+
+/// The text behind a code (for the report only).
+fn text_of(code: f64) -> String {
+    let t = TEXTS.lock().unwrap();
+    let at = (code / 1024.0) as usize;
+    if at >= 1 && at <= t.len() && at as f64 * 1024.0 == code { format!("{:?}", t[at - 1]) } else { format!("{code}") }
+}
+
+/// Origin's discrete frequency sheet: the labels as shown (a number as `{x}`, a missing number `--`), the counts
+/// in Origin's order, then by label (Origin's order among equal counts follows no rule we found), the relative
+/// frequencies by label and the cumulative frequency where it does not depend on that order: on every row for the
+/// value sorts, else at the end of each run of equal counts. `ncols` is the number of columns of the sheet. The
+/// data are `args.data` (text, numbers, null) or column A of the book.
+fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let values: Vec<Category> = match args["data"].as_array() {
+        Some(list) => list
+            .iter()
+            .map(|v| match v {
+                Value::String(s) => Category::Text(s.clone()),
+                Value::Null => Category::Missing,
+                n => Category::Number(n.as_f64().unwrap_or(f64::NAN)),
+            })
+            .collect(),
+        None => book
+            .0
+            .get("A")
+            .ok_or("column A")?
+            .iter()
+            .map(|&x| if x.is_nan() { Category::Missing } else { Category::Number(x) })
+            .collect(),
+    };
+    // `cat` (Origin's order of first appearance) is not a Sheaf sort; as before it is taken as the default, descending counts.
+    let sort = DiscSort::from_code(args["sort"].as_str().unwrap_or("cdesc")).unwrap_or(DiscSort::CountDesc);
+    let sensitive = args["sensitive"].as_bool().unwrap_or(false);
+    let f = discrete_frequency(&values, sensitive, sort);
+    let label = |c: &Category| match c {
+        Category::Missing => "--".to_string(),
+        Category::Number(x) => format!("{x}"),
+        Category::Text(s) => s.clone(),
+    };
+    let scale = if args["percent"].as_bool().unwrap_or(false) { 100.0 } else { 1.0 };
+    let (want_count, want_rel, want_cum) = (
+        args["freq"].as_bool().unwrap_or(true),
+        args["perc"].as_bool().unwrap_or(false),
+        args["cumul"].as_bool().unwrap_or(false),
+    );
+    let labels: Vec<String> = f.rows.iter().map(|r| label(&r.value)).collect();
+    let counts: Vec<f64> = f.rows.iter().map(|r| r.count as f64).collect();
+    let rel: Vec<f64> = f.relative().iter().map(|x| x * scale).collect();
+    let cum: Vec<f64> = f.cumulative().iter().map(|x| x * scale).collect();
+    let mut by_label: Vec<usize> = (0..labels.len()).collect();
+    by_label.sort_by(|&a, &b| labels[a].cmp(&labels[b]));
+    let by_value = matches!(sort, DiscSort::ValueAsc | DiscSort::ValueDesc);
+    let mut out = BTreeMap::from([
+        ("ncols".into(), vec![(1 + usize::from(want_count) + usize::from(want_rel) + usize::from(want_cum)) as f64]),
+        ("label_sorted".into(), by_label.iter().map(|&i| text_code(&labels[i])).collect()),
+        ("rel_by_label".into(), by_label.iter().map(|&i| rel[i]).collect()),
+    ]);
+    if want_count {
+        out.insert("count".into(), counts.clone());
+        out.insert("count_by_label".into(), by_label.iter().map(|&i| counts[i]).collect());
+    }
+    if by_value {
+        out.insert("label".into(), labels.iter().map(|l| text_code(l)).collect());
+    }
+    if want_cum {
+        let ends = (0..counts.len()).filter(|&i| by_value || i + 1 == counts.len() || counts[i + 1] != counts[i]);
+        out.insert("cum".into(), ends.map(|i| cum[i]).collect());
+    }
+    Ok(out)
+}
+
 /// The tool-name table: one entry per Origin function that cases may name.
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
@@ -443,6 +527,7 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "holm" => holm_outputs(book, args),
         "power" => power_outputs(book, args),
         "bin2d" => bin2d_outputs(book, args),
+        "discfreq" => discfreq_outputs(book, args),
         _ => Err(format!("no entry for tool {tool:?} in run_tool")),
     }
 }
@@ -469,10 +554,17 @@ fn tol_for<'a>(tols: &'a Value, name: &str, i: usize) -> &'a Value {
     }
 }
 
+fn origin_value(x: &Value) -> f64 {
+    match x {
+        Value::String(s) => text_code(s),
+        other => other.as_f64().unwrap_or(f64::NAN),
+    }
+}
+
 fn origin_values(v: &Value) -> Vec<f64> {
     match v {
-        Value::Array(a) => a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect(),
-        other => vec![other.as_f64().unwrap_or(f64::NAN)],
+        Value::Array(a) => a.iter().map(origin_value).collect(),
+        other => vec![origin_value(other)],
     }
 }
 
@@ -551,9 +643,13 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
                     if !within(g, w, tol) {
                         let idx = if want.len() > 1 { format!("[{i}]") } else { String::new() };
                         let rel = (g - w).abs() / w.abs().max(f64::MIN_POSITIVE);
-                        problems.push(format!(
-                            "{name}{idx}: Sheaf {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
-                        ));
+                        problems.push(if tol["text"].as_bool() == Some(true) {
+                            format!("{name}{idx}: Sheaf {}, Origin {}", text_of(g), text_of(w))
+                        } else {
+                            format!(
+                                "{name}{idx}: Sheaf {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
+                            )
+                        });
                     }
                 }
             }

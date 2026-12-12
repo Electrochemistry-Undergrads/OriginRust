@@ -80,7 +80,11 @@ The pieces:
   `"name": {"col": 3, "row": 1, "n": 5, "if": "interaction"}` reads `n` cells down column 3 from row 1; `ncols`
   reads that many columns of each row and `row_step` skips rows (for example the r rows of a correlation report),
   row by row. Columns and rows count from 0; every number and `if` may be an expression in the arguments, such
-  as `"na*(na-1)//2"`.
+  as `"na*(na-1)//2"`. `"rows": "<list expression>"` reads those rows instead of `row`/`n`; `"by_text": <col>`
+  first orders the rows by the text of that column (for a table whose row order Origin does not fix);
+  `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
+  output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
+  Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.
@@ -110,7 +114,9 @@ and `rowstats`: the 222 cases of `stats3/`), `holm` (Bonferroni-Holm and Sidak-H
 `power` (power and sample size of the t tests and the one-way ANOVA, `stats4-pss.c`; Origin's return code is compared
 with the code Sheaf's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
 to the case id so that it can be read by name; the range text of the Y bins is text and stays in
-`origin_bin2d.rs`), the 223 cases of `stats4/`. Their numbers were identical to the earlier runs. The older per-area
+`origin_bin2d.rs`), the 223 cases of `stats4/`, and `discfreq` (`discfreqs`: text and number data, every sort order, relative and cumulative
+columns; labels are text, and the rows of equal counts are compared by label), the 16 cases of `stats5/`. Their numbers
+were identical to the earlier runs. The older per-area
 scripts and tests stay as they are.
 
 ## Nonlinear fit reference runs

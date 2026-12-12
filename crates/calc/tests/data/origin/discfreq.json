@@ -1,0 +1,1803 @@
+{
+ "suite": "discfreq",
+ "about": "Discrete frequency (discfreqs): labels, counts, relative and cumulative frequencies. Port of stats5/g1.py and origin_discfreq.rs; the data and options are those of stats5/cases1.json (text cases write their text cells in `pre`, the Sheaf side takes the same text from args.data; the indexed form is not built, as before). Each output sheet is renamed to its case id. Origin's order among categories with equal counts follows no rule we found, so counts are read in Origin's order and also by label (rows ordered by the text of the label column), relative frequencies by label, and the cumulative frequency on every row for the value sorts and at the end of each run of equal counts otherwise. `ncat`, the column positions (`c_count`, `c_rel`, `c_cum`, -1 = absent) and `cum_rows` are those of the earlier runs; Sheaf lays its columns out from the options (`freq`, `perc`, `cumul`) and must give the same number of columns and rows. Not compared: the long names and units of the result columns (text; the old test only used the names to find the columns).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/discfreq.json. Do not edit by hand.",
+ "books": {
+  "txt": {
+   "A": [
+    0.0
+   ]
+  },
+  "txt2": {
+   "A": [
+    0.0
+   ]
+  },
+  "num": {
+   "A": [
+    3.0,
+    1.0,
+    2.0,
+    3.0,
+    3.0,
+    1.5,
+    2.0,
+    null,
+    7.0,
+    1.0,
+    3.0,
+    2.0,
+    10.0,
+    -1.0,
+    2.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "t_default",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": false,
+    "cumul": false,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": -1,
+    "c_cum": -1,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "",
+    "out": "t_default",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 2.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_all",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "perc:=1 cumul:=1",
+    "out": "t_all",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.5714285714285714,
+      0.7857142857142857,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_pct",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": true,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "perc:=1 cumul:=1 show:=percent",
+    "out": "t_pct",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      7.142857142857142,
+      7.142857142857142,
+      28.57142857142857,
+      28.57142857142857,
+      21.428571428571427,
+      7.142857142857142
+     ],
+     "cum": [
+      57.14285714285714,
+      78.57142857142857,
+      100.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_case",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": true,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     2,
+     7
+    ],
+    "opts": "sensitive:=1 perc:=1 cumul:=1",
+    "out": "t_case",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "A",
+      "B",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      3.0,
+      3.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      3.0,
+      3.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.07142857142857142,
+      0.07142857142857142,
+      0.21428571428571427,
+      0.21428571428571427,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.6428571428571429,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_casc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "casc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     2,
+     3,
+     5
+    ],
+    "opts": "sort:=casc perc:=1 cumul:=1",
+    "out": "t_casc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      1.0,
+      1.0,
+      1.0,
+      3.0,
+      4.0,
+      4.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.21428571428571427,
+      0.42857142857142855,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_casc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "casc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     4,
+     5,
+     7
+    ],
+    "opts": "sort:=casc perc:=1 cumul:=1",
+    "out": "n_casc"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "count": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      4.0,
+      4.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ],
+     "cum": [
+      0.3333333333333333,
+      0.4666666666666667,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_cdesc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "sort:=cdesc perc:=1 cumul:=1",
+    "out": "t_cdesc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.5714285714285714,
+      0.7857142857142857,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_cdesc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     7
+    ],
+    "opts": "sort:=cdesc perc:=1 cumul:=1",
+    "out": "n_cdesc"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      2.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ],
+     "cum": [
+      0.5333333333333333,
+      0.6666666666666666,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_vasc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "vasc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "opts": "sort:=vasc perc:=1 cumul:=1",
+    "out": "t_vasc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "label": [
+      "",
+      "a",
+      "b",
+      "c",
+      "Cc",
+      "d"
+     ],
+     "count": [
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.07142857142857142,
+      0.35714285714285715,
+      0.6428571428571429,
+      0.8571428571428571,
+      0.9285714285714286,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_vasc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "vasc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "sort:=vasc perc:=1 cumul:=1",
+    "out": "n_vasc"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "label": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "2",
+      "3",
+      "7",
+      "10"
+     ],
+     "count": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ],
+     "cum": [
+      0.06666666666666667,
+      0.13333333333333333,
+      0.26666666666666666,
+      0.3333333333333333,
+      0.6,
+      0.8666666666666667,
+      0.9333333333333333,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_vdesc",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "vdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "opts": "sort:=vdesc perc:=1 cumul:=1",
+    "out": "t_vdesc",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "label": [
+      "d",
+      "Cc",
+      "c",
+      "b",
+      "a",
+      ""
+     ],
+     "count": [
+      1.0,
+      1.0,
+      3.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.07142857142857142,
+      0.14285714285714285,
+      0.35714285714285715,
+      0.6428571428571429,
+      0.9285714285714286,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_vdesc",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "vdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": true,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "sort:=vdesc perc:=1 cumul:=1",
+    "out": "n_vdesc"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "label": [
+      "10",
+      "7",
+      "3",
+      "2",
+      "1.5",
+      "1",
+      "-1",
+      "--"
+     ],
+     "count": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ],
+     "cum": [
+      0.06666666666666667,
+      0.13333333333333333,
+      0.4,
+      0.6666666666666666,
+      0.7333333333333333,
+      0.8666666666666667,
+      0.9333333333333333,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_cat",
+   "tool": "discfreq",
+   "book": "txt",
+   "args": {
+    "sort": "cat",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 6,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     5
+    ],
+    "opts": "sort:=cat perc:=1 cumul:=1",
+    "out": "t_cat",
+    "data": [
+     "b",
+     "a",
+     "B",
+     "c",
+     "a",
+     "b",
+     "A",
+     "",
+     "d",
+     "b",
+     "a",
+     "c",
+     "Cc",
+     "c"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "",
+      "Cc",
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      3.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      3.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.07142857142857142,
+      0.07142857142857142,
+      0.2857142857142857,
+      0.2857142857142857,
+      0.21428571428571427,
+      0.07142857142857142
+     ],
+     "cum": [
+      0.5714285714285714,
+      0.7857142857142857,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_cat",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cat",
+    "sensitive": false,
+    "percent": false,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     1,
+     2,
+     7
+    ],
+    "opts": "sort:=cat perc:=1 cumul:=1",
+    "out": "n_cat"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "count": [
+      4.0,
+      4.0,
+      2.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "count_by_label": [
+      1.0,
+      1.0,
+      2.0,
+      1.0,
+      1.0,
+      4.0,
+      4.0,
+      1.0
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ],
+     "cum": [
+      0.5333333333333333,
+      0.6666666666666666,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "n_nofreq",
+   "tool": "discfreq",
+   "book": "num",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": false,
+    "freq": false,
+    "perc": true,
+    "cumul": false,
+    "ncat": 8,
+    "by_value": false,
+    "c_count": -1,
+    "c_rel": 1,
+    "c_cum": -1,
+    "cum_rows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "opts": "freq:=0 perc:=1",
+    "out": "n_nofreq"
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 2.0,
+     "label_sorted": [
+      "--",
+      "-1",
+      "1",
+      "1.5",
+      "10",
+      "2",
+      "3",
+      "7"
+     ],
+     "rel_by_label": [
+      0.06666666666666667,
+      0.06666666666666667,
+      0.13333333333333333,
+      0.06666666666666667,
+      0.06666666666666667,
+      0.26666666666666666,
+      0.26666666666666666,
+      0.06666666666666667
+     ]
+    }
+   }
+  },
+  {
+   "id": "t_small",
+   "tool": "discfreq",
+   "book": "txt2",
+   "args": {
+    "sort": "cdesc",
+    "sensitive": false,
+    "percent": true,
+    "freq": true,
+    "perc": true,
+    "cumul": true,
+    "ncat": 3,
+    "by_value": false,
+    "c_count": 1,
+    "c_rel": 2,
+    "c_cum": 3,
+    "cum_rows": [
+     0,
+     1,
+     2
+    ],
+    "opts": "perc:=1 cumul:=1 show:=percent",
+    "out": "t_small",
+    "data": [
+     "x",
+     "y",
+     "x",
+     "z",
+     "y",
+     "x"
+    ]
+   },
+   "tol": {
+    "ncols": {
+     "abs": 0
+    },
+    "label_sorted": {
+     "abs": 0,
+     "text": true
+    },
+    "label": {
+     "abs": 0,
+     "text": true
+    },
+    "count": {
+     "abs": 0
+    },
+    "count_by_label": {
+     "abs": 0
+    },
+    "rel_by_label": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "cum": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "label_sorted": [
+      "x",
+      "y",
+      "z"
+     ],
+     "count": [
+      3.0,
+      2.0,
+      1.0
+     ],
+     "count_by_label": [
+      3.0,
+      2.0,
+      1.0
+     ],
+     "rel_by_label": [
+      50.0,
+      33.33333333333333,
+      16.666666666666664
+     ],
+     "cum": [
+      50.0,
+      83.33333333333334,
+      100.0
+     ]
+    }
+   }
+  }
+ ]
+}

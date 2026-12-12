@@ -232,19 +232,32 @@ def sheets_in(lines):
 
 
 def read_cells(rows, spec, args):
-    """`n` rows from `row` (every `row_step`-th), `ncols` columns from `col`, row-major."""
+    """`n` rows from `row` (every `row_step`-th), `ncols` columns from `col`, row-major.
+    `rows` (a list expression) names the rows to read instead; `by_text` (a column) first orders the rows by the
+    text of that column; `text` keeps the cells as text (a missing cell is "")."""
     col = evaluate(spec['col'], args)
     ncols = evaluate(spec.get('ncols', 1), args)
-    row = evaluate(spec.get('row', 0), args)
     n = evaluate(spec.get('n', 1), args)
     step = evaluate(spec.get('row_step', 1), args)
+    if 'rows' in spec:
+        picked = list(evaluate(spec['rows'], args))
+    else:
+        row = evaluate(spec.get('row', 0), args)
+        picked = list(range(row, row + n * step, step))
+    text = spec.get('text', False)
+
+    def cell(r, c):
+        try:
+            return rows[r][c]
+        except IndexError:
+            return ''
+    if 'by_text' in spec:
+        key = evaluate(spec['by_text'], args)
+        picked.sort(key=lambda r: cell(r, key))
     vals = []
-    for r in range(row, row + n * step, step):
+    for r in picked:
         for c in range(col, col + ncols):
-            try:
-                vals.append(num(rows[r][c]))
-            except IndexError:
-                vals.append(None)
+            vals.append(cell(r, c) if text else num(cell(r, c)))
     return vals
 
 

@@ -14798,6 +14798,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14845,6 +14846,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14892,6 +14894,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16777,6 +16780,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16819,6 +16823,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16861,6 +16866,7 @@
     }
    },
    "expect": "error",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],

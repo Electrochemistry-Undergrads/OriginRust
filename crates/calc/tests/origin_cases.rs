@@ -388,6 +388,11 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
     if case["expect"].as_str() == Some("error") {
         if let Ok(out) = got {
             bad.push(format!("Sheaf was expected to refuse this case but returned {} outputs", out.len()));
+        } else if status == "ok" {
+            notes.push(format!(
+                "Origin answers this case and Sheaf refuses it: {}",
+                case["note"].as_str().unwrap_or("(no note)")
+            ));
         }
         return (bad, known_seen, notes);
     }

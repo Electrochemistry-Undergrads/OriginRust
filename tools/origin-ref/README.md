@@ -16,6 +16,113 @@ Example (PowerShell):
 .\run-labtalk.ps1 -Script integ-parabola.labtalk.txt -Vars area
 ```
 
+## Data-driven comparisons (start here for a new numerical comparison)
+
+A new comparison is a case entry in a JSON file in `cases/`, not a new generator, parser, fixture maker and test.
+
+```
+.\origin-cases.ps1                      # every file in cases\: generate, run Origin once, parse, cargo test
+.\origin-cases.ps1 -Cases ttest.json    # one suite
+.\origin-cases.ps1 -NoOrigin            # re-parse the last raw output and test (no Origin needed)
+```
+
+The pieces:
+
+- `cases/<suite>.json`: the case file (format below).
+- `origin_cases.py gen`: case files → one lines script for `run-labtalk-safe.ps1` and a map file. All suites run in
+  one Origin session, so Origin starts once. Each case's section of the output starts with an
+  `octag$ = "CASE <suite>/<id>"` line and its LabTalk variables are named `c<n>_<output>`.
+- `origin_cases.py parse`: raw output → `crates/calc/tests/data/origin/<suite>.json`. Each case gets an Origin status:
+  `ok`, `error` (a command returned False or threw; the lines are kept in `messages`), `timeout` or `not_run`.
+  Nothing is dropped. It also checks that Origin holds every input number exactly as sent.
+- `crates/calc/tests/origin_cases.rs`: one test that runs every fixture through the tool-name table `run_tool`
+  and prints PASS / KNOWN / FAIL per case, then fails with all mismatches at once.
+- `origin-cases.ps1`: runs the steps. When the watchdog closes a hung Origin, the script runs the remaining cases
+  again in a fresh Origin, leaving out the case that hung (it is recorded as `timeout`). Working files go to
+  `cases/.run/` (ignored by git).
+
+### Case file format
+
+```json
+{
+ "suite": "ttest",
+ "about": "what is compared",
+ "setup": ["LabTalk lines run once before the suite, e.g. run.LoadOC(%WORK%stats2-ref.c, 16);"],
+ "books": {
+  "s1": {
+   "A": [3.1, 4.7, null],
+   "B": {"expr": "10 + 2*sin(3*i) + i/4", "i": [1, 8]}
+  }
+ },
+ "profiles": {
+  "ttest_one": {
+   "origin": "ttest1 irng:={x|index} mean:={mean} tail:={tail} alpha:={alpha} stat:={@t} df:={@df} prob:={@p};",
+   "tol": {"t": {"rel": 1e-10}, "p": {"rel": 2e-5, "abs": 1e-12}}
+  }
+ },
+ "cases": [
+  {"id": "one-two", "tool": "ttest_one", "book": "s1", "args": {"x": "B", "mean": 10, "tail": "two", "alpha": 0.05}}
+ ]
+}
+```
+
+- **books**: our own deterministic inputs. Columns are named `A`, `B`, ... in order; a column is a list (`null` =
+  missing) or a formula in `i` evaluated in Python (`math` functions; optional `"round"`). The values are written
+  into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook.
+- **profiles**: what a case of one tool shares. A case takes the profile named by its `profile` key, or by its
+  `tool`; `extends` merges another profile under it. Case keys override profile keys (dicts are merged).
+- **origin**: the Origin call, one line or a list. `{arg}` is replaced by the argument (`true`/`false` become 1/0),
+  `{arg|index}` turns a column letter into its number, and `{@name}` is an output read back from a LabTalk variable
+  (declared as missing before the call, so a failed call reads as missing, never a stale value).
+- **pre**: LabTalk lines run before the call (e.g. `wks.ncols = 3;` to clear the previous run's results).
+- **sheet**: outputs read from a dump of one sheet of the case's book after the call (`sheet_name`, default
+  `Sheet1`; a report sheet made with `rt:=<new name:=R>` is `R`):
+  `"name": {"col": 3, "row": 1, "n": 5, "if": "interaction"}` reads `n` cells down column 3 from row 1; `ncols`
+  reads that many columns of each row and `row_step` skips rows (for example the r rows of a correlation report),
+  row by row. Columns and rows count from 0; every number and `if` may be an expression in the arguments, such
+  as `"na*(na-1)//2"`. `"rows": "<list expression>"` reads those rows instead of `row`/`n`; `"by_text": <col>`
+  first orders the rows by the text of that column (for a table whose row order Origin does not fix);
+  `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
+  output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
+  Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
+- **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
+  returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
+  none.
+- **tol**: per output, `{"rel": r, "abs": a}`, passing when `|sheaf - origin| <= a + r*|origin|`. A list gives one
+  tolerance per field of a record (used in turn, e.g. DF, SS, MS, F, P of a table row). `"*"` is the default;
+  without one, `rel 1e-9, abs 1e-12`. Missing in Origin only matches NaN in Sheaf; an output where Origin shows
+  only missing values also matches an empty list.
+- **origin_only**: outputs that Sheaf does not have (e.g. a library return code).
+- **expect** `"error"`: Sheaf must refuse the case. **origin_expect** `"error"`: Origin refuses it (recorded, not a
+  failure).
+- **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
+  reported again if it starts to match.
+- **note**: free text kept in the fixture.
+
+### Adding a comparison
+
+1. Add a case (and a book, if it needs new data) to a file in `cases/`. For a new tool, add a profile and a
+   `run_tool` entry.
+2. Run `.\origin-cases.ps1 -Cases <file>`. Read the FAIL lines: a wrong tolerance, a wrong read-back position or a
+   real disagreement. Record real disagreements under `known` with the reason, or fix Sheaf.
+3. Commit the case file and the fixture together.
+
+Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
+`stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and
+`corrcoef`: the cases of `stats2-np*`) and `stats3` (`sign2`, `kstest2`, `mediantest`, `friedman`, `grubbs`, `qtest`
+and `rowstats`: the 222 cases of `stats3/`), `holm` (Bonferroni-Holm and Sidak-Holm means comparisons, `stats4-ref.c`),
+`power` (power and sample size of the t tests and the one-way ANOVA, `stats4-pss.c`; Origin's return code is compared
+with the code Sheaf's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
+to the case id so that it can be read by name; the range text of the Y bins is text and stays in
+`origin_bin2d.rs`), the 223 cases of `stats4/`, and `discfreq` (`discfreqs`: text and number data, every sort order, relative and cumulative
+columns; labels are text, and the rows of equal counts are compared by label), the 16 cases of `stats5/`, `oneway`
+(the one-way ANOVA table, group statistics and the five means comparisons of three samples, `stats-ref.c`, and Tukey for
+four groups, `stats2-ref.c`: `stats-anova.lines.txt`, `stats2-oneway4.*`; 7 cases) and `t81pc` (partial correlation,
+`pcorrcoef`, read from the report sheet: the 6 runs of `stats6/gp.py`). Their numbers were identical to the earlier runs.
+The three-way and repeated measures ANOVA of `stats6/` are not ported: they were run through Origin's dialogs
+(`stats6/dialog-steps/`), which a case file cannot drive. The older per-area
+scripts and tests stay as they are.
+
 ## Nonlinear fit reference runs
 
 `run-labtalk-lines.ps1` runs a script one line at a time in one Origin session (it takes the same

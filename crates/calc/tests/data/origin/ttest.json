@@ -1,0 +1,930 @@
+{
+ "suite": "ttest",
+ "about": "One-sample, two-sample and paired t-tests (X-Functions ttest1, ttest2, ttestpair). Port of stats-ttest.lines.txt plus edge cases.",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/ttest.json. Do not edit by hand.",
+ "books": {
+  "s1": {
+   "A": [
+    10.532240016119735,
+    9.941169003602148,
+    11.574236970483513,
+    9.92685416399913,
+    12.550575680314234,
+    9.998025506456647,
+    13.423311277072113,
+    10.188843275986752
+   ],
+   "B": [
+    10.659632908632144,
+    10.26589094784097,
+    14.500425716625914,
+    11.936249915478466,
+    10.402321177308869,
+    14.80963489683123,
+    13.241843045519584,
+    10.705851299191538,
+    14.950791770610202,
+    14.52020515453348
+   ],
+   "C": [
+    11.374071108851346,
+    10.321633239063921,
+    12.094393014054102,
+    11.130895194905825,
+    14.14617708624597,
+    11.27515123140044,
+    14.271465174526359,
+    11.255374245160622
+   ]
+  },
+  "edge": {
+   "A": [
+    3.1,
+    4.7
+   ],
+   "B": [
+    1000000.0084147098,
+    1000000.0090929742,
+    1000000.0014112,
+    999999.9924319751,
+    999999.9904107573,
+    999999.997205845,
+    1000000.006569866,
+    1000000.0098935824,
+    1000000.0041211848
+   ],
+   "C": [
+    5.2,
+    null,
+    6.1,
+    4.8,
+    5.9,
+    null,
+    6.4
+   ],
+   "D": [
+    20.0,
+    26.5,
+    18.2
+   ],
+   "E": [
+    21.080249648587376,
+    20.742933373989317,
+    20.78222030873996,
+    21.140555001390112,
+    21.292976287718407,
+    21.016186626168796,
+    20.715683519360667,
+    20.831704722771832,
+    21.194278901596164,
+    21.27223403443506,
+    20.951365669050084,
+    20.701746712444855
+   ],
+   "F": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "G": [
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "one-two",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 2.1305388295862757,
+     "df": 7.0,
+     "p": 0.07061399045929105,
+     "lcl": 9.888272231144235,
+     "ucl": 12.145541742364333
+    }
+   }
+  },
+  {
+   "id": "one-upper",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "upper",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 2.1305388295862757,
+     "df": 7.0,
+     "p": 0.035306995229645526,
+     "lcl": 10.112624246903264,
+     "ucl": 11.921189726605304
+    }
+   }
+  },
+  {
+   "id": "one-lower",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "lower",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 2.1305388295862757,
+     "df": 7.0,
+     "p": 0.9646930047703545,
+     "lcl": 10.112624246903264,
+     "ucl": 11.921189726605304
+    }
+   }
+  },
+  {
+   "id": "one-two-a10",
+   "tool": "ttest_one",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "mean": 10,
+    "tail": "two",
+    "alpha": 0.1
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 2.1305388295862757,
+     "df": 7.0,
+     "p": 0.07061399045929105,
+     "lcl": 10.112624246903263,
+     "ucl": 11.921189726605306
+    }
+   }
+  },
+  {
+   "id": "two-pooled",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -1.9072589691306436,
+     "df": 16.0,
+     "p": 0.07460412595719583,
+     "lcl": -3.3411796677281207,
+     "ucl": 0.1764242747222089
+    }
+   }
+  },
+  {
+   "id": "two-welch",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": false,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -1.9937117971415532,
+     "df": 15.634490446322753,
+     "p": 0.06392984546702732,
+     "lcl": -3.3411796677281207,
+     "ucl": 0.1764242747222089
+    }
+   }
+  },
+  {
+   "id": "two-welch-upper",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": false,
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -1.9937117971415532,
+     "df": 15.634490446322753,
+     "p": 0.9680350772664863,
+     "lcl": -3.0308686599152175,
+     "ucl": -0.13388673309069432
+    }
+   }
+  },
+  {
+   "id": "two-pooled-lower",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "lower",
+    "mdiff": -1,
+    "alpha": 0.01
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -0.7019468787582419,
+     "df": 16.0,
+     "p": 0.24639894664538048,
+     "lcl": -3.7257952675418076,
+     "ucl": 0.5610398745358958
+    }
+   }
+  },
+  {
+   "id": "two-pooled-upper",
+   "tool": "ttest_two",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "equal": true,
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -1.9072589691306436,
+     "df": 16.0,
+     "p": 0.9626979370214022,
+     "lcl": -3.0308686599152175,
+     "ucl": -0.13388673309069432
+    }
+   }
+  },
+  {
+   "id": "pair-two",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -6.802855186979537,
+     "df": 7.0,
+     "p": 0.00025255053248005217,
+     "lcl": -1.3027689605255226,
+     "ucl": -0.630707139518055
+    }
+   }
+  },
+  {
+   "id": "pair-lower",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "lower",
+    "mdiff": -0.5,
+    "alpha": 0.1
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -3.284396806849464,
+     "df": 7.0,
+     "p": 0.006702795701792019,
+     "lcl": -1.1678096054128397,
+     "ucl": -0.765666494630738
+    }
+   }
+  },
+  {
+   "id": "pair-upper",
+   "tool": "ttest_paired",
+   "book": "s1",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "tail": "upper",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -6.802855186979537,
+     "df": 7.0,
+     "p": 0.99987372473376,
+     "lcl": -1.2359721409573488,
+     "ucl": -0.697503959086229
+    }
+   }
+  },
+  {
+   "id": "edge-n2",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "A",
+    "mean": 3,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 1.1250000000000002,
+     "df": 1.0,
+     "p": 0.4625948814529619,
+     "lcl": -6.264963788939756,
+     "ucl": 14.064963788939757
+    }
+   }
+  },
+  {
+   "id": "edge-offset",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "B",
+    "mean": 1000000,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-08
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "note": "Mean near 1e6: the difference of the mean and 1e6 keeps about 8 digits in doubles. The exact t is 0.8909617613; Origin is 1.6e-9 and Sheaf 2.6e-9 above it, so t is compared to 1e-8.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 0.8909617627437216,
+     "df": 8.0,
+     "p": 0.3989519989033792,
+     "lcl": 999999.9965496687,
+     "ucl": 1000000.0077952412
+    }
+   }
+  },
+  {
+   "id": "edge-missing",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "C",
+    "mean": 5,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "known": {
+    "lcl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off.",
+    "ucl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off."
+   },
+   "note": "Origin leaves missing values out; the test table drops NaN before calling Sheaf, as the app does.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 2.300134311071909,
+     "df": 4.0,
+     "p": 0.0829267838371004,
+     "lcl": 4.859215055175587,
+     "ucl": 6.500784944824413
+    }
+   }
+  },
+  {
+   "id": "edge-far-tail",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "E",
+    "mean": 20.5,
+    "tail": "two",
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 7.513259356903444,
+     "df": 11.0,
+     "p": 1.1803832400861002e-05,
+     "lcl": 20.837154495997403,
+     "ucl": 21.116534638378035
+    }
+   }
+  },
+  {
+   "id": "edge-alpha001",
+   "tool": "ttest_one",
+   "book": "edge",
+   "args": {
+    "x": "E",
+    "mean": 21,
+    "tail": "lower",
+    "alpha": 0.001
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -0.3648416784237637,
+     "df": 11.0,
+     "p": 0.3610734810396934,
+     "lcl": 20.72140914497238,
+     "ucl": 21.232279989403057
+    }
+   }
+  },
+  {
+   "id": "edge-welch-sizes",
+   "tool": "ttest_two",
+   "book": "edge",
+   "args": {
+    "x": "D",
+    "y": "E",
+    "equal": false,
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": 0.23390776623849227,
+     "df": 2.002536249042582,
+     "p": 0.8367947884986878,
+     "lcl": -1.8149412109400918,
+     "ucl": 2.994585409897987
+    }
+   }
+  },
+  {
+   "id": "edge-pooled-sizes",
+   "tool": "ttest_two",
+   "book": "edge",
+   "args": {
+    "x": "D",
+    "y": "E",
+    "equal": true,
+    "tail": "upper",
+    "mdiff": 2,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -1.2668623285065095,
+     "df": 13.0,
+     "p": 0.886285247579365,
+     "lcl": -1.3814505930847554,
+     "ucl": 2.561094792042651
+    }
+   }
+  },
+  {
+   "id": "edge-pair-constant-diff",
+   "tool": "ttest_paired",
+   "book": "edge",
+   "args": {
+    "x": "F",
+    "y": "G",
+    "tail": "two",
+    "mdiff": 0,
+    "alpha": 0.05
+   },
+   "tol": {
+    "t": {
+     "rel": 1e-10
+    },
+    "df": {
+     "rel": 1e-10
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "lcl": {
+     "rel": 3e-06
+    },
+    "ucl": {
+     "rel": 3e-06
+    }
+   },
+   "known": {
+    "t": "Every difference is exactly -1. Origin's standard deviation of the differences comes out about 3e-8 instead of 0, so its t is -7.5e7; Sheaf's is -inf. p and the limits agree."
+   },
+   "note": "Every difference is -1, so the standard deviation of the differences is 0.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "t": -75029990.89839423,
+     "df": 4.0,
+     "p": 1.8932661725153518e-31,
+     "lcl": -1.0000000370031565,
+     "ucl": -0.9999999629968436
+    }
+   }
+  }
+ ]
+}

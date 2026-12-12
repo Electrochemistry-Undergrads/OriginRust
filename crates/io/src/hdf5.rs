@@ -95,7 +95,6 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
     let fail = |detail: String| IoError::NoData { source_name: file_name.clone(), detail };
     let (file, root) = File::open(bytes).map_err(fail)?;
     let (mut datasets, warnings) = file.walk(root).map_err(fail)?;
-    // As Origin: datasets of two or more dimensions first (stable within each kind).
     // As Origin (measured): datasets of more dimensions first (3-D before 2-D), then the rest (stable within each rank).
     datasets.sort_by_key(|d| std::cmp::Reverse(if d.dims.len() >= 2 { d.dims.len() } else { 1 }));
     if datasets.is_empty() {

@@ -274,6 +274,69 @@ fn row_stats_outputs(book: &Book) -> Result<Outputs, String> {
     Ok(BTreeMap::from([("rows".into(), flat)]))
 }
 
+/// One-way ANOVA of the columns of the book (missing values left out): the descriptive statistics (N, mean, SD, SEM
+/// per group), the table rows (DF, SS, MS), F, p, R squared, COV, root MSE, grand mean, and with `method` > 0 the
+/// pairs in Origin's order (1,2), (1,3), (2,3), (1,4), ... with the means comparison of that method (the library's
+/// numbering, see [`origin_method`]).
+fn one_way_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let cols: Vec<Vec<f64>> = book.0.values().map(|c| c.iter().copied().filter(|v| !v.is_nan()).collect()).collect();
+    let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let r = anova_one_way(&groups).map_err(|e| format!("{e:?}"))?;
+    let row = |r: &AnovaRow| vec![r.df, r.sum_sq, r.mean_sq];
+    let mut out = BTreeMap::from([
+        ("groups".into(), r.groups.iter().flat_map(|s| [s.n as f64, s.mean, s.sd, s.sem]).collect()),
+        ("model".into(), row(&r.model)),
+        ("error".into(), row(&r.error)),
+        ("total".into(), vec![r.total.df, r.total.sum_sq]),
+        ("f".into(), vec![r.f]),
+        ("p".into(), vec![r.p]),
+        ("r_squared".into(), vec![r.r_squared]),
+        ("cov".into(), vec![r.cov]),
+        ("root_mse".into(), vec![r.root_mse]),
+        ("grand_mean".into(), vec![r.grand_mean]),
+    ]);
+    let code = args["method"].as_i64().unwrap_or(0);
+    if code > 0 {
+        let rows = r.compare(origin_method(code)?, arg_f64(args, "alpha")?);
+        let col = |f: &dyn Fn(&Comparison) -> f64| rows.iter().map(f).collect::<Vec<_>>();
+        out.insert("pair".into(), col(&|c| (c.j * (c.j - 1) / 2 + c.i) as f64));
+        out.insert("diff".into(), col(&|c| c.diff));
+        out.insert("se".into(), col(&|c| c.se));
+        out.insert("stat".into(), col(&|c| c.stat));
+        out.insert("cp".into(), col(&|c| c.p));
+        out.insert("sig".into(), col(&|c| f64::from(u8::from(c.significant))));
+        out.insert("lcl".into(), col(&|c| c.lcl));
+        out.insert("ucl".into(), col(&|c| c.ucl));
+    }
+    Ok(out)
+}
+
+/// Origin's partial correlation report: for each variable `i` the rows r, p, df of its entries in the order of the
+/// variables (`r`, `p`, `df` give the matrix row by row). The diagonal has no p in Origin (NaN here).
+fn partial_correlation_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let letters = |key: &str| -> Result<Vec<Vec<f64>>, String> {
+        args[key]
+            .as_array()
+            .ok_or(format!("argument {key}"))?
+            .iter()
+            .map(|l| book.0.get(l.as_str().unwrap_or("")).cloned().ok_or(format!("column {l}")))
+            .collect()
+    };
+    let (vars, controls) = (letters("vars")?, letters("controls")?);
+    let vars: Vec<&[f64]> = vars.iter().map(Vec::as_slice).collect();
+    let controls: Vec<&[f64]> = controls.iter().map(Vec::as_slice).collect();
+    let listwise = args["missing"].as_str() == Some("listwise");
+    let one_tailed = args["tail"].as_str() == Some("one");
+    let r = partial_correlation(&vars, &controls, listwise, one_tailed).map_err(|e| format!("{e:?}"))?;
+    let m = vars.len();
+    let all = |f: &dyn Fn(usize, usize) -> f64| (0..m * m).map(|ij| f(ij / m, ij % m)).collect::<Vec<_>>();
+    Ok(BTreeMap::from([
+        ("r".into(), all(&|i, j| r.r(i, j))),
+        ("p".into(), all(&|i, j| r.p(i, j))),
+        ("df".into(), all(&|i, j| r.df(i, j) as f64)),
+    ]))
+}
+
 /// Origin's report of the Holm means comparisons: one row per pair in the order of ascending p. `pair` is Origin's
 /// pair number, counting (1,2), (1,3), (2,3), (1,4), ... from 0.
 fn holm_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
@@ -525,6 +588,8 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "dixon_q" => dixon_q_outputs(book, args),
         "row_stats" => row_stats_outputs(book),
         "holm" => holm_outputs(book, args),
+        "oneway" => one_way_outputs(book, args),
+        "pcorr" => partial_correlation_outputs(book, args),
         "power" => power_outputs(book, args),
         "bin2d" => bin2d_outputs(book, args),
         "discfreq" => discfreq_outputs(book, args),

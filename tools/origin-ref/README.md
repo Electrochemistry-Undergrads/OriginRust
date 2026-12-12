@@ -115,8 +115,12 @@ and `rowstats`: the 222 cases of `stats3/`), `holm` (Bonferroni-Holm and Sidak-H
 with the code Sheaf's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
 to the case id so that it can be read by name; the range text of the Y bins is text and stays in
 `origin_bin2d.rs`), the 223 cases of `stats4/`, and `discfreq` (`discfreqs`: text and number data, every sort order, relative and cumulative
-columns; labels are text, and the rows of equal counts are compared by label), the 16 cases of `stats5/`. Their numbers
-were identical to the earlier runs. The older per-area
+columns; labels are text, and the rows of equal counts are compared by label), the 16 cases of `stats5/`, `oneway`
+(the one-way ANOVA table, group statistics and the five means comparisons of three samples, `stats-ref.c`, and Tukey for
+four groups, `stats2-ref.c`: `stats-anova.lines.txt`, `stats2-oneway4.*`; 7 cases) and `t81pc` (partial correlation,
+`pcorrcoef`, read from the report sheet: the 6 runs of `stats6/gp.py`). Their numbers were identical to the earlier runs.
+The three-way and repeated measures ANOVA of `stats6/` are not ported: they were run through Origin's dialogs
+(`stats6/dialog-steps/`), which a case file cannot drive. The older per-area
 scripts and tests stay as they are.
 
 ## Nonlinear fit reference runs

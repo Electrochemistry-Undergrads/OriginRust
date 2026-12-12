@@ -241,3 +241,66 @@ fn datasets_of_more_dimensions_come_first() {
     assert_eq!(r.datasets, ["/cube", "/a2", "/b1"]);
     assert_eq!(col(&r, "b1", 0).designation, Designation::X);
 }
+
+#[test]
+fn corrupt_bytes_give_errors_not_panics() {
+    // Every byte of two files the netCDF library wrote, set to 0x00 and to 0xFF in turn: the HDF5 and NetCDF-4 readers
+    // must return (data or an error), never panic (T690).
+    let files: [&[u8]; 2] = [
+        include_bytes!("../../tests/fixtures/netcdf4_lib_a.nc"),
+        include_bytes!("../../tests/fixtures/netcdf4_lib_b.nc"),
+    ];
+    let hook = std::panic::take_hook();
+    static WHERE: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    std::panic::set_hook(Box::new(|i| {
+        let at = i.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        WHERE
+            .lock()
+            .unwrap()
+            .push(format!("{at} {}", i.payload().downcast_ref::<String>().cloned().unwrap_or_default()));
+    }));
+    let mut panics = Vec::new();
+    for (k, f) in files.iter().enumerate() {
+        for at in 0..f.len() {
+            for v in [0x00u8, 0xFF] {
+                if f[at] == v {
+                    continue;
+                }
+                let mut b = f.to_vec();
+                b[at] = v;
+                if let Ok(log) = std::env::var("SHEAF_SWEEP_LOG") {
+                    let _ = std::fs::write(log, format!("{k} {at} {v}"));
+                }
+                let ok = std::panic::catch_unwind(|| {
+                    let _ = read_hdf5(&b, "x.h5");
+                    let _ = crate::netcdf::read_netcdf(&b, "x.nc");
+                });
+                if ok.is_err() {
+                    panics.push((k, at, v));
+                }
+            }
+        }
+    }
+    std::panic::set_hook(hook);
+    let mut sites: Vec<String> = WHERE.lock().unwrap().clone();
+    sites.sort();
+    sites.dedup_by(|a, b| a.split(' ').next() == b.split(' ').next());
+    assert!(panics.is_empty(), "{} panics at {sites:#?}; first {:?}", panics.len(), &panics[..panics.len().min(10)]);
+}
+
+#[test]
+fn a_continuation_block_too_short_for_its_checksum_is_refused() {
+    // An OHDR whose continuation message points at a 6-byte "OCHK" block: an error, not a slice panic (T690).
+    let mut w = W::new();
+    let ochk = w.alloc(b"OCHK\0\0");
+    let mut cont = ochk.to_le_bytes().to_vec();
+    cont.extend(6u64.to_le_bytes());
+    let root = ohdr2(&mut w, vec![(0x10, cont)]);
+    let mut sb = b"\x89HDF\r\n\x1a\n".to_vec();
+    sb.extend([2, 8, 8, 0]);
+    sb.extend(u64s(&[0, UNDEF, w.buf.len() as u64, root]));
+    sb.extend([0; 4]);
+    w.buf[..sb.len()].copy_from_slice(&sb);
+    let e = read_hdf5(&w.buf, "short.h5").unwrap_err().to_string();
+    assert!(e.contains("too short"), "{e}");
+}

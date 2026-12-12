@@ -198,7 +198,9 @@ impl<'a> File<'a> {
                         if block.get(..4) != Some(b"OCHK") {
                             return Err("a continuation block has no OCHK signature".into());
                         }
-                        blocks.push((&block[4..len.saturating_sub(4)], true, order));
+                        // The signature and the checksum take 8 bytes (a shorter block panicked before, T690).
+                        let body = block.get(4..len.saturating_sub(4)).ok_or("a continuation block is too short")?;
+                        blocks.push((body, true, order));
                     } else {
                         blocks.push((block, false, false));
                     }
@@ -657,6 +659,9 @@ impl<'a> File<'a> {
     }
 
     fn reference_list(&self, d: &[u8]) -> Res<Option<(String, Vec<Vec<u64>>)>> {
+        if d.len() < 8 {
+            return Err("an attribute message is too short".into());
+        }
         let version = d[0];
         let ns = u16::from_le_bytes([d[2], d[3]]) as usize;
         let ts = u16::from_le_bytes([d[4], d[5]]) as usize;
@@ -669,15 +674,18 @@ impl<'a> File<'a> {
         p += pad(ns);
         let t = d.get(p..p + ts).ok_or("an attribute ends early")?;
         // A sequence (class 9, type 0) of object references (class 7).
-        if t[0] & 0x0F != 9 || t[1] & 0x0F != 0 || t.get(8).map(|b| b & 0x0F) != Some(7) {
+        let class = |i: usize| t.get(i).map(|b| b & 0x0F);
+        if class(0) != Some(9) || class(1) != Some(0) || class(8) != Some(7) {
             return Ok(None);
         }
         p += pad(ts);
         let dims = self.dims(d.get(p..p + ss).ok_or("an attribute ends early")?)?;
         p += pad(ss);
-        let n: usize = dims.iter().product::<usize>().max(1);
+        let n: usize =
+            dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or("an attribute is too large")?.max(1);
         let w = 4 + self.os + 4;
-        let mut lists = Vec::with_capacity(n);
+        // Capacities from the bytes there are, not from sizes a damaged file may give (T690).
+        let mut lists = Vec::with_capacity(n.min(d.len() / w));
         for k in 0..n {
             let e = d.get(p + k * w..p + (k + 1) * w).ok_or("an attribute's data ends early")?;
             let count = u32::from_le_bytes(e[..4].try_into().unwrap()) as usize;
@@ -685,7 +693,7 @@ impl<'a> File<'a> {
             let coll = self.addr(e, &mut q)?;
             let index = u32::from_le_bytes(e[q..q + 4].try_into().unwrap());
             let bytes = self.global_object(coll, index)?;
-            let mut refs = Vec::with_capacity(count);
+            let mut refs = Vec::with_capacity(count.min(bytes.len() / self.os.max(1)));
             let mut r = 0;
             for _ in 0..count {
                 refs.push(self.addr(&bytes, &mut r)?);
@@ -706,6 +714,9 @@ impl<'a> File<'a> {
     }
 
     fn attribute(&self, d: &[u8]) -> Res<Option<(String, String)>> {
+        if d.len() < 8 {
+            return Err("an attribute message is too short".into());
+        }
         let version = d[0];
         let ns = u16::from_le_bytes([d[2], d[3]]) as usize;
         let ts = u16::from_le_bytes([d[4], d[5]]) as usize;
@@ -720,9 +731,10 @@ impl<'a> File<'a> {
         p += pad(ts);
         let dims = self.dims(d.get(p..p + ss).ok_or("an attribute ends early")?)?;
         p += pad(ss);
-        let n: usize = dims.iter().product::<usize>().max(1);
+        let n: usize =
+            dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or("an attribute is too large")?.max(1);
         let raw = d.get(p..).unwrap_or(&[]);
-        let raw = &raw[..raw.len().min(n * if t == Dtype::VarText { 8 + self.os } else { size })];
+        let raw = &raw[..raw.len().min(n.saturating_mul(if t == Dtype::VarText { 8 + self.os } else { size }))];
         Ok(match self.decode(raw, &t, n)? {
             Values::Texts(v) => Some((name, v.join(", "))),
             Values::Records(_) => None,
@@ -749,10 +761,10 @@ impl<'a> File<'a> {
         if let Dtype::Other(c) = dtype {
             return Err(format!("datatype class {c} (enum, array, reference ...) is not read"));
         }
-        let n: usize = dims.iter().product();
-        if n > MAX_VALUES {
-            return Err(format!("{n} values"));
-        }
+        let n = dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).filter(|&n| n <= MAX_VALUES);
+        let Some(n) = n else {
+            return Err(format!("dimensions {dims:?} hold too many values"));
+        };
         let element = if dtype == Dtype::VarText { 8 + self.os } else { size };
         let filters = get(0x0B).map(Self::filters).transpose()?.unwrap_or_default();
         let raw = self.layout(get(0x08).ok_or("no data layout")?, &dims, element, &filters)?;
@@ -770,22 +782,27 @@ impl<'a> File<'a> {
 
     /// The filter IDs of a pipeline message, in order.
     fn filters(d: &[u8]) -> Res<Vec<u16>> {
-        let version = d[0];
-        let count = d[1] as usize;
+        // Every read bounds-checked: a damaged pipeline message is an error, not a panic (T690).
+        let u16_at =
+            |p: usize| d.get(p..p + 2).map(|b| u16::from_le_bytes([b[0], b[1]])).ok_or("a filter pipeline ends early");
+        let (version, count) = match d {
+            [v, c, ..] => (*v, *c as usize),
+            _ => return Err("a filter pipeline ends early".into()),
+        };
         let mut p = if version == 1 { 8 } else { 2 };
         let mut out = Vec::new();
         for _ in 0..count {
-            let id = u16::from_le_bytes([d[p], d[p + 1]]);
+            let id = u16_at(p)?;
             p += 2;
             let name_len = if version == 1 || id >= 256 {
-                let n = u16::from_le_bytes([d[p], d[p + 1]]) as usize;
+                let n = u16_at(p)? as usize;
                 p += 2;
                 n
             } else {
                 0
             };
             p += 2; // flags
-            let values = u16::from_le_bytes([d[p], d[p + 1]]) as usize;
+            let values = u16_at(p)? as usize;
             p += 2;
             p += if version == 1 { name_len.div_ceil(8) * 8 } else { name_len };
             p += 4 * values;
@@ -837,7 +854,10 @@ impl<'a> File<'a> {
 
     /// The raw bytes of a dataset, row-major.
     fn layout(&self, d: &[u8], dims: &[usize], element: usize, filters: &[u16]) -> Res<Vec<u8>> {
-        let total = dims.iter().product::<usize>() * element;
+        let total = dataset_bytes(dims, element)?;
+        if d.len() < 3 {
+            return Err("a data layout message is too short".into());
+        }
         let version = d[0];
         if version < 3 {
             // Versions 1 and 2: rank, class, then the address and dimensions.
@@ -854,9 +874,7 @@ impl<'a> File<'a> {
             if class == 1 {
                 return Ok(self.at(addr, total)?.to_vec());
             }
-            let chunk: Vec<usize> = (0..rank)
-                .map(|i| u32::from_le_bytes(d[p + 4 * i..p + 4 * i + 4].try_into().unwrap()) as usize)
-                .collect();
+            let chunk = u32s(d, p, rank)?;
             return self.chunked_btree(addr, dims, &chunk, element, filters);
         }
         let class = d[1];
@@ -874,28 +892,31 @@ impl<'a> File<'a> {
                 Ok(self.at(addr, total)?.to_vec())
             }
             (3, 2) => {
-                let rank = d[p] as usize;
+                let rank = *d.get(p).ok_or("a layout ends early")? as usize;
                 p += 1;
                 let addr = self.addr(d, &mut p)?;
-                let chunk: Vec<usize> = (0..rank - 1)
-                    .map(|i| u32::from_le_bytes(d[p + 4 * i..p + 4 * i + 4].try_into().unwrap()) as usize)
-                    .collect();
+                // The last of the rank dimensions is the element size.
+                let chunk = u32s(d, p, rank.checked_sub(1).ok_or("a chunked layout has rank 0")?)?;
                 if addr == UNDEF {
                     return Ok(vec![0; total]);
                 }
                 self.chunked_btree(addr, dims, &chunk, element, filters)
             }
             (4, 2) => {
-                let flags = d[p];
-                let rank = d[p + 1] as usize;
-                let w = d[p + 2] as usize;
+                let head = d.get(p..p + 3).ok_or("a layout ends early")?;
+                let (flags, rank, w) = (head[0], head[1] as usize, head[2] as usize);
                 p += 3;
-                let chunk: Vec<usize> =
-                    (0..rank).map(|i| le(&d[p + w * i..p + w * (i + 1)]) as usize).take(rank - 1).collect();
+                if rank == 0 || !(1..=8).contains(&w) {
+                    return Err("a chunked layout has rank 0 or a bad dimension width".into());
+                }
+                let chunk: Vec<usize> = (0..rank - 1)
+                    .map(|i| d.get(p + w * i..p + w * (i + 1)).map(|b| le(b) as usize).ok_or("a layout ends early"))
+                    .collect::<Result<_, _>>()?;
                 p += w * rank;
-                let index = d[p];
+                let index = *d.get(p).ok_or("a layout ends early")?;
                 p += 1;
-                let chunk_bytes = chunk.iter().product::<usize>() * element;
+                let chunk_bytes =
+                    chunk.iter().try_fold(element, |n, &c| n.checked_mul(c)).ok_or("chunk dimensions are too large")?;
                 match index {
                     1 => {
                         let (size, mask) = if flags & 2 != 0 {
@@ -907,6 +928,7 @@ impl<'a> File<'a> {
                             (chunk_bytes, 0)
                         };
                         let addr = self.addr(d, &mut p)?;
+                        check_chunks(dims, &chunk)?;
                         let raw = Self::unfilter(self.at(addr, size)?, filters, element, mask)?;
                         Ok(place(&[(vec![0; dims.len()], raw)], dims, &chunk, element))
                     }
@@ -957,6 +979,7 @@ impl<'a> File<'a> {
         if &b[..4] != b"FADB" {
             return Err("a fixed array data block has no FADB signature".into());
         }
+        check_chunks(dims, chunk)?;
         let origins = chunk_origins(dims, chunk);
         let mut chunks = Vec::new();
         let mut q = 6 + self.os;
@@ -987,6 +1010,7 @@ impl<'a> File<'a> {
         element: usize,
         filters: &[u16],
     ) -> Res<Vec<u8>> {
+        check_chunks(dims, chunk)?;
         let mut chunks = Vec::new();
         let mut seen = HashSet::new();
         self.chunk_node(root, dims.len(), element, filters, &mut chunks, &mut seen)?;
@@ -1027,6 +1051,41 @@ impl<'a> File<'a> {
             }
         }
         Ok(())
+    }
+}
+
+/// `n` little-endian u32 values from `at`.
+fn u32s(d: &[u8], at: usize, n: usize) -> Res<Vec<usize>> {
+    (0..n)
+        .map(|i| {
+            d.get(at + 4 * i..at + 4 * i + 4).map(|b| le(b) as usize).ok_or_else(|| "a layout ends early".to_string())
+        })
+        .collect()
+}
+
+/// The most bytes one dataset may take once read (a damaged size would otherwise ask for gigabytes; T690).
+const MAX_DATASET_BYTES: usize = 1 << 30;
+/// The most chunks one dataset may have.
+const MAX_CHUNKS: usize = 1 << 22;
+
+/// The bytes a dataset of `dims` takes, refused when it overflows or passes [`MAX_DATASET_BYTES`].
+fn dataset_bytes(dims: &[usize], element: usize) -> Res<usize> {
+    dims.iter()
+        .try_fold(element, |n, &d| n.checked_mul(d))
+        .filter(|&n| n <= MAX_DATASET_BYTES)
+        .ok_or_else(|| format!("a dataset of dimensions {dims:?} is too large to import"))
+}
+
+/// Refuses chunk shapes that do not fit `dims` or make too many chunks.
+fn check_chunks(dims: &[usize], chunk: &[usize]) -> Res<()> {
+    if chunk.len() != dims.len() || chunk.contains(&0) {
+        return Err(format!("chunk dimensions {chunk:?} do not fit dataset dimensions {dims:?}"));
+    }
+    let count = dims.iter().zip(chunk).try_fold(1usize, |n, (d, c)| n.checked_mul(d.div_ceil(*c)));
+    let per = chunk.iter().try_fold(1usize, |n, &c| n.checked_mul(c));
+    match (count, per) {
+        (Some(n), Some(p)) if n <= MAX_CHUNKS && p <= MAX_DATASET_BYTES => Ok(()),
+        _ => Err(format!("chunk dimensions {chunk:?} make too many or too large chunks")),
     }
 }
 

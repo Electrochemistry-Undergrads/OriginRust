@@ -38,8 +38,20 @@ fn u32_at(b: &[u8], at: usize) -> Res<u32> {
 /// The compound file's own order of names (`[MS-CFB]` 2.6.4): shorter names first, then by their upper-case forms.
 /// Origin 2016 lists a notebook's sections in this order ("Section 9" before "Section 10", "b" before "C"; T686).
 fn name_order(a: &str, b: &str) -> std::cmp::Ordering {
-    let len = |s: &str| s.encode_utf16().count();
-    len(a).cmp(&len(b)).then_with(|| a.to_uppercase().cmp(&b.to_uppercase()))
+    // Upper case one UTF-16 unit at a time with the simple (one-to-one) mapping: "ß" stays "ß", not "SS" (T690).
+    let upper = |s: &str| -> Vec<u16> {
+        s.encode_utf16()
+            .map(|u| {
+                let mut up = char::from_u32(u32::from(u)).map(char::to_uppercase).into_iter().flatten();
+                match (up.next(), up.next()) {
+                    (Some(c), None) => u16::try_from(u32::from(c)).unwrap_or(u),
+                    _ => u,
+                }
+            })
+            .collect()
+    };
+    let (x, y) = (upper(a), upper(b));
+    x.len().cmp(&y.len()).then_with(|| x.cmp(&y))
 }
 
 /// [`name_order`] storage by storage along two paths.
@@ -346,6 +358,9 @@ mod tests {
         let paths: Vec<&str> = c.entries.iter().map(|e| e.path.as_str()).collect();
         // The compound file's name order: shorter names first ("Top" before "Notebook", "Big" before "Small").
         assert_eq!(paths, ["/Top", "/Notebook", "/Notebook/Big", "/Notebook/Small"]);
+        // One-to-one upper-casing of UTF-16 units: "ß" (no single upper-case form) stays itself, after "Z"; é = É.
+        assert_eq!(name_order("\u{df}", "z"), std::cmp::Ordering::Greater);
+        assert_eq!(name_order("\u{e9}", "\u{c9}"), std::cmp::Ordering::Equal);
         let get = |p: &str| c.read(c.entries.iter().find(|e| e.path == p).unwrap()).unwrap();
         assert_eq!(get("/Notebook/Small"), b"hello");
         assert_eq!(get("/Notebook/Big"), big);

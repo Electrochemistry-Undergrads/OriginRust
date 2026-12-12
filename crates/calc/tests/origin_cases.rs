@@ -274,6 +274,124 @@ fn row_stats_outputs(book: &Book) -> Result<Outputs, String> {
     Ok(BTreeMap::from([("rows".into(), flat)]))
 }
 
+/// Origin's report of the Holm means comparisons: one row per pair in the order of ascending p. `pair` is Origin's
+/// pair number, counting (1,2), (1,3), (2,3), (1,4), ... from 0.
+fn holm_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let method = match args["method"].as_i64() {
+        Some(7) => MeansComparison::HolmBonferroni,
+        Some(8) => MeansComparison::HolmSidak,
+        other => return Err(format!("Holm method {other:?}")),
+    };
+    let a = anova_one_way(&groups).map_err(|e| format!("{e:?}"))?;
+    let rows = a.compare(method, arg_f64(args, "alpha")?);
+    let col = |f: &dyn Fn(&Comparison) -> f64| rows.iter().map(f).collect::<Vec<_>>();
+    Ok(BTreeMap::from([
+        ("rc".into(), vec![0.0]),
+        ("pair".into(), col(&|c| (c.j * (c.j - 1) / 2 + c.i) as f64)),
+        ("diff".into(), col(&|c| c.diff)),
+        ("se".into(), col(&|c| c.se)),
+        ("stat".into(), col(&|c| c.stat)),
+        ("p".into(), col(&|c| c.p)),
+        ("alpha".into(), col(&|c| c.alpha)),
+        ("sig".into(), col(&|c| f64::from(u8::from(c.significant)))),
+    ]))
+}
+
+/// Power and sample size as Origin's library reports them: `rc` is its return code (0, -151 invalid input,
+/// -186 a wanted power below that of the smallest sample, -187 no effect, -204 a wanted power outside (0, 1)),
+/// `power` or `size` the values for the numbers in column A, `lowest` the power of the smallest sample (-1 when
+/// there is none).
+fn power_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let inputs = book.0.get("A").ok_or("column A")?;
+    let kind = args["kind"].as_u64().ok_or("kind")?;
+    let (a, b, sd, alpha) = (arg_f64(args, "a")?, arg_f64(args, "b")?, arg_f64(args, "sd")?, arg_f64(args, "alpha")?);
+    let two_sided = args["tail"].as_u64() == Some(0);
+    let test = match kind {
+        1 => PowerTest::OneSample,
+        2 => PowerTest::TwoSample,
+        3 => PowerTest::Paired,
+        _ => PowerTest::OneSample,
+    };
+    let code = |e: &PowerError| match e {
+        PowerError::BadInput => -151.0,
+        PowerError::NoEffect => -187.0,
+        PowerError::BelowLowest { .. } => -186.0,
+        PowerError::BadPower => -204.0,
+    };
+    let rc_only = |e: PowerError| BTreeMap::from([("rc".into(), vec![code(&e)])]);
+    if args["mode"].as_u64() == Some(0) {
+        let got = if kind == 4 {
+            anova_powers(inputs, a, b, sd, alpha)
+        } else {
+            t_powers(test, inputs, b - a, sd, alpha, two_sided)
+        };
+        return Ok(match got {
+            Ok(p) => BTreeMap::from([("rc".into(), vec![0.0]), ("power".into(), p)]),
+            Err(e) => rc_only(e),
+        });
+    }
+    let got = if kind == 4 {
+        anova_sample_sizes(inputs, a, b, sd, alpha)
+    } else {
+        t_sample_sizes(test, inputs, b - a, sd, alpha, two_sided)
+    };
+    Ok(match got {
+        Ok(s) => BTreeMap::from([
+            ("rc".into(), vec![if s.below_lowest.iter().any(|&b| b) { -186.0 } else { 0.0 }]),
+            ("size".into(), s.sizes),
+            ("lowest".into(), vec![s.lowest.unwrap_or(-1.0)]),
+        ]),
+        Err(e) => rc_only(e),
+    })
+}
+
+/// One axis of `twoDBinning` from its option string (`x.min:=0 x.inc:=2 ...`). A number of intervals counts only
+/// with `stepby:=1`; `bin:=0` puts the first edge at the centre of a bin.
+fn bin_axis(opts: &BTreeMap<&str, &str>, a: char) -> Result<AxisBins, String> {
+    let get = |k: &str| opts.get(format!("{a}.{k}").as_str()).copied();
+    let num = |k: &str| get(k).map(|v| v.parse::<f64>().map_err(|e| format!("{a}.{k}: {e}"))).transpose();
+    let by_count = get("stepby") == Some("1");
+    let size = match (num("inc")?, num("intervals")?) {
+        (_, Some(n)) if by_count => BinSize::Count(n as usize),
+        (Some(w), _) if !by_count => BinSize::Width(w),
+        _ => BinSize::Auto,
+    };
+    Ok(AxisBins {
+        min: num("min")?,
+        max: num("max")?,
+        size,
+        centers: get("bin") == Some("0"),
+        below: get("border.outleft") == Some("1"),
+        above: get("border.outright") == Some("1"),
+    })
+}
+
+/// Origin's worksheet form of the 2D binning: the X bin ends (read one row past `nx`, so an extra bin shows), the
+/// cells of the first `nx` rows and `ny` columns, and the number of columns of the sheet (one more than the Y bins).
+fn bin2d_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let opts: BTreeMap<&str, &str> =
+        args["opts"].as_str().ok_or("opts")?.split_whitespace().filter_map(|w| w.split_once(":=")).collect();
+    let (x, y) = (book.0.get("A").ok_or("column A")?, book.col(args, "ycol")?);
+    let stat = opts.get("stats").copied().unwrap_or("count");
+    let stat = Bin2dStat::from_code(stat).ok_or(format!("stat {stat}"))?;
+    let o = Bin2dOptions { x: bin_axis(&opts, 'x')?, y: bin_axis(&opts, 'y')?, stat };
+    let r = bin2d(x, &y, &o).ok_or("Sheaf returned no result")?;
+    let dim = |k: &str| args[k].as_u64().map(|v| v as usize).ok_or(format!("argument {k}"));
+    let (nx, ny) = (dim("nx")?, dim("ny")?);
+    let labels = (0..=nx).map(|i| if i < r.x.bins.len() { r.x.label(i) } else { f64::NAN }).collect();
+    let cells = (0..nx)
+        .flat_map(|i| (0..ny).map(move |j| (i, j)))
+        .map(|(i, j)| r.cells.get(i).and_then(|row| row.get(j)).copied().unwrap_or(f64::NAN))
+        .collect();
+    Ok(BTreeMap::from([
+        ("ncols".into(), vec![(r.y.bins.len() + 1) as f64]),
+        ("labels".into(), labels),
+        ("cells".into(), cells),
+    ]))
+}
+
 /// The tool-name table: one entry per Origin function that cases may name.
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
@@ -322,6 +440,9 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "grubbs" => grubbs_outputs(book, args),
         "dixon_q" => dixon_q_outputs(book, args),
         "row_stats" => row_stats_outputs(book),
+        "holm" => holm_outputs(book, args),
+        "power" => power_outputs(book, args),
+        "bin2d" => bin2d_outputs(book, args),
         _ => Err(format!("no entry for tool {tool:?} in run_tool")),
     }
 }

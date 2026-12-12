@@ -106,7 +106,11 @@ The pieces:
 Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
 `stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and
 `corrcoef`: the cases of `stats2-np*`) and `stats3` (`sign2`, `kstest2`, `mediantest`, `friedman`, `grubbs`, `qtest`
-and `rowstats`: the 222 cases of `stats3/`). Their numbers were identical to the earlier runs. The older per-area
+and `rowstats`: the 222 cases of `stats3/`), `holm` (Bonferroni-Holm and Sidak-Holm means comparisons, `stats4-ref.c`),
+`power` (power and sample size of the t tests and the one-way ANOVA, `stats4-pss.c`; Origin's return code is compared
+with the code Sheaf's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
+to the case id so that it can be read by name; the range text of the Y bins is text and stays in
+`origin_bin2d.rs`), the 223 cases of `stats4/`. Their numbers were identical to the earlier runs. The older per-area
 scripts and tests stay as they are.
 
 ## Nonlinear fit reference runs

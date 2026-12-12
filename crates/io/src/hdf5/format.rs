@@ -659,6 +659,9 @@ impl<'a> File<'a> {
     }
 
     fn reference_list(&self, d: &[u8]) -> Res<Option<(String, Vec<Vec<u64>>)>> {
+        if d.len() < 8 {
+            return Err("an attribute message is too short".into());
+        }
         let version = d[0];
         let ns = u16::from_le_bytes([d[2], d[3]]) as usize;
         let ts = u16::from_le_bytes([d[4], d[5]]) as usize;
@@ -711,6 +714,9 @@ impl<'a> File<'a> {
     }
 
     fn attribute(&self, d: &[u8]) -> Res<Option<(String, String)>> {
+        if d.len() < 8 {
+            return Err("an attribute message is too short".into());
+        }
         let version = d[0];
         let ns = u16::from_le_bytes([d[2], d[3]]) as usize;
         let ts = u16::from_le_bytes([d[4], d[5]]) as usize;
@@ -776,22 +782,27 @@ impl<'a> File<'a> {
 
     /// The filter IDs of a pipeline message, in order.
     fn filters(d: &[u8]) -> Res<Vec<u16>> {
-        let version = d[0];
-        let count = d[1] as usize;
+        // Every read bounds-checked: a damaged pipeline message is an error, not a panic (T690).
+        let u16_at =
+            |p: usize| d.get(p..p + 2).map(|b| u16::from_le_bytes([b[0], b[1]])).ok_or("a filter pipeline ends early");
+        let (version, count) = match d {
+            [v, c, ..] => (*v, *c as usize),
+            _ => return Err("a filter pipeline ends early".into()),
+        };
         let mut p = if version == 1 { 8 } else { 2 };
         let mut out = Vec::new();
         for _ in 0..count {
-            let id = u16::from_le_bytes([d[p], d[p + 1]]);
+            let id = u16_at(p)?;
             p += 2;
             let name_len = if version == 1 || id >= 256 {
-                let n = u16::from_le_bytes([d[p], d[p + 1]]) as usize;
+                let n = u16_at(p)? as usize;
                 p += 2;
                 n
             } else {
                 0
             };
             p += 2; // flags
-            let values = u16::from_le_bytes([d[p], d[p + 1]]) as usize;
+            let values = u16_at(p)? as usize;
             p += 2;
             p += if version == 1 { name_len.div_ceil(8) * 8 } else { name_len };
             p += 4 * values;
@@ -844,6 +855,9 @@ impl<'a> File<'a> {
     /// The raw bytes of a dataset, row-major.
     fn layout(&self, d: &[u8], dims: &[usize], element: usize, filters: &[u16]) -> Res<Vec<u8>> {
         let total = dataset_bytes(dims, element)?;
+        if d.len() < 3 {
+            return Err("a data layout message is too short".into());
+        }
         let version = d[0];
         if version < 3 {
             // Versions 1 and 2: rank, class, then the address and dimensions.

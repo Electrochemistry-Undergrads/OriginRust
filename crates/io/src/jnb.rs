@@ -50,8 +50,10 @@ fn sheet_name(summary: &[u8]) -> Option<String> {
     let end = summary.iter().position(|&c| c == 0).unwrap_or(summary.len());
     let text: String = summary[..end].iter().map(|&c| char::from(c)).collect();
     let at = text.find("Worksheet")?;
-    let head = text[..at.saturating_sub(1)].trim();
-    let mut chars = head.chars();
+    // Drop the character before "Worksheet" (a whole character: a Latin-1 byte over 0x7F is two bytes here, T690).
+    let mut head = text[..at].to_string();
+    head.pop();
+    let mut chars = head.trim().chars();
     chars.next();
     let name = chars.as_str().trim().to_string();
     (!name.is_empty()).then_some(name)
@@ -139,6 +141,9 @@ fn worksheet(b: &[u8]) -> Result<Vec<Col>, String> {
                     p += 16 * (rows + 2);
                 }
                 let col = &mut cols[c];
+                // Each row takes a 16-byte slot, so a stream holds at most len / 16 rows (a damaged count asked for
+                // gigabytes; T690).
+                let rows = rows.min(b.len() / 16);
                 col.numbers = vec![f64::NAN; rows];
                 for r in 0..rows {
                     let Some(&tag) = b.get(p + 15) else { break };

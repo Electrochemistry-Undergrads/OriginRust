@@ -194,7 +194,9 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
         return Err(fail("the data set's column subheaders are missing or do not agree".into()));
     }
     let total = m.total_rows.min(MAX_ROWS);
-    let mut numbers: Vec<Vec<f64>> = vec![Vec::with_capacity(total); m.columns];
+    // Capacity from the rows the file can hold, not from a count a damaged header may give (T690).
+    let room = total.min(bytes.len() / m.row_length.max(1));
+    let mut numbers: Vec<Vec<f64>> = vec![Vec::with_capacity(room); m.columns];
     let mut texts: Vec<BTreeMap<usize, String>> = vec![BTreeMap::new(); m.columns];
     let mut rows = 0usize;
     for (p, kind, count) in pages {

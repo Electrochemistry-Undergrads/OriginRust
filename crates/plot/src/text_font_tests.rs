@@ -40,6 +40,65 @@ fn named_families_and_nested_restoration_match_origin_vector_controls() {
     assert_eq!(runs[0].text, "ab");
 }
 
+#[test]
+fn whitespace_font_names_use_native_arial_and_restore_the_parent() {
+    // Fourteen Origin 2016 controls verify Arial for padded/blank names under
+    // Courier New and Times New Roman, with the parent restored after the span.
+    for parent in ["Courier New", "Times New Roman"] {
+        let font = Font::new(parent, 24.0);
+        for name in [" Times New Roman", "Times New Roman ", " Times New Roman ", "   "] {
+            let source = format!(r"Pfx\f:{name}(WMW)Sfx");
+            let items = placed(&source, &font, Anchor::Start, 0.0);
+            let ts = texts(&items);
+            assert_eq!(
+                ts.iter().map(|t| (t.text.as_str(), t.family.as_str())).collect::<Vec<_>>(),
+                [("Pfx", parent), ("WMW", "Arial"), ("Sfx", parent)],
+                "{parent}: {name:?}"
+            );
+            let parent_width = if parent == "Courier New" { 57.6 } else { 28.8 };
+            let expected = 2.0 * parent_width + 39.6;
+            assert!((crate::text::width(&FamilyMetrics, &source, &font, 24.0) - expected).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+fn whitespace_symbol_font_keeps_latin_text_styles_and_vector_raster_agreement() {
+    let mut font = Font::new("Courier New", 20.0);
+    font.bold = true;
+    font.color = Color::rgb(13, 71, 129);
+    let scene = |source| Scene {
+        width: 320.0,
+        height: 120.0,
+        background: Color::WHITE,
+        layers: vec![LayerScene {
+            clip: crate::Rect { x: 0.0, y: 0.0, w: 320.0, h: 120.0 },
+            grid: vec![],
+            plots: vec![],
+            overlay: placed(source, &font, Anchor::Middle, 17.0),
+            underlay_len: 0,
+            data_on_top: false,
+            objects: vec![],
+        }],
+    };
+    let actual = scene(r"\u(\f:Times New Roman(A\f: Symbol(\i(m))B))C");
+    let expected = scene(r"\u(\f:Times New Roman(A\f:Arial(\i(m))B))C");
+    let ts = texts(&actual.layers[0].overlay);
+    assert_eq!((ts[1].text.as_str(), ts[1].family.as_str()), ("m", "Arial"));
+    assert!(ts[1].bold && ts[1].italic);
+    assert_eq!(ts[1].color, font.color);
+    assert_eq!(crate::svg::write_svg(&actual), crate::svg::write_svg(&expected));
+    assert_eq!(crate::eps::write_eps(&actual, 1.0).bytes, crate::eps::write_eps(&expected, 1.0).bytes);
+    assert_eq!(
+        crate::emf::write_emf(&actual, 1.0, &FixedMetrics),
+        crate::emf::write_emf(&expected, 1.0, &FixedMetrics)
+    );
+    assert_eq!(
+        crate::render_scene_raster(&actual, 2.0).unwrap().rgba,
+        crate::render_scene_raster(&expected, 2.0).unwrap().rgba
+    );
+}
+
 // Deliberately distinct widths/metrics make accidental use of the parent font visible,
 // without depending on fonts installed on Windows or Linux. These are test values.
 struct FamilyMetrics;
@@ -167,7 +226,7 @@ fn literal_unicode_and_bounded_names_keep_their_existing_text_rules() {
     assert_eq!(runs[0].family.as_deref(), Some("Times New Roman"));
     let runs = crate::markup::parse(r"\f: Times New Roman (x)");
     assert_eq!(runs[0].text, "x");
-    assert_eq!(runs[0].family, None);
+    assert_eq!(runs[0].family.as_deref(), Some("Arial"));
     let name = "n".repeat(64);
     assert_eq!(crate::markup::parse(&format!(r"\f:{name}(x)"))[0].family.as_deref(), Some(name.as_str()));
     let source = format!(r"\f:{}(x)", "n".repeat(65));

@@ -595,6 +595,12 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 - **Overlap.** Later ranges win property by property. A transparent colour means "no fill" or
   "default text colour", an empty font name "default font", size 0 "default size" and alignment
   Auto "left for text, right for numbers"; each lets a later range undo an earlier one.
+- **Conditional fill.** Matched conditional fill takes priority over manual fill, as documented in
+  Origin's [Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
+  (checked 2026-12-07; GUI 3). Both application orders use the same existing resolver. Conditional
+  evaluation leaves the manual ranges intact, so losing the match or removing the rule reveals the
+  manual fill. Grid, print/image and Excel snapshots share this resolution. Text-colour priority and
+  Native2016 precedence remain unmeasured; no banded-row or rule-overlap parity is established here.
 - **Applying.** Appends a range, merging into the last one when it has the same target, or the
   same style on the same rows of other columns or on touching row spans of the same columns.
   Earlier ranges wholly inside the new one lose the properties it sets.

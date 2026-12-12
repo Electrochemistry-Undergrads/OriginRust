@@ -1,11 +1,18 @@
 # T63: Existing-feature menu and toolbar wire-ups, round two
 
-**Status:** open; F wired (2026-11-15), J wired (2026-11-15, Claude Windows, branch `t63-add-plot`), C reviewed and deferred to B8/T14; claim remaining groups separately. Group G wired 2026-11-15 (Object Edit Bring to Front/Send to Back reorder the selected drawn shape; branch `t63-g`; Origin's button state unmeasured). Groups A, B, D, E, H, I, K claimed 2026-11-15 (session "mac-multipdf", macOS, branch `greyed-2-abdehik`); that claim went stale, and groups H, A, B, I and K were taken over and wired 2026-11-19 (Claude Windows "t30-origin", branch `t63-fill`; workbook-model 13c, not measured). Recovered and refined 2026-11-15.
+**Current status (2026-12-08):** all eleven groups are wired or reassigned with reasons.
+The last T63 inventory location, Open Excel, is now tagged B14. Its disabled menu
+entry and shortcut are unchanged; Excel-window support remains open in B14, and
+T30's worksheet import is a separate feature. This closes the wire-up/reassignment
+package, not the deferred feature. Documentation checks and local-main integration
+are recorded with the reassignment result below.
+
+**Implementation history:** open; F wired (2026-11-15), J wired (2026-11-15, Claude Windows, branch `t63-add-plot`), C reviewed and deferred to B8/T14; claim remaining groups separately. Group G wired 2026-11-15 (Object Edit Bring to Front/Send to Back reorder the selected drawn shape; branch `t63-g`; Origin's button state unmeasured). Groups A, B, D, E, H, I, K claimed 2026-11-15 (session "mac-multipdf", macOS, branch `greyed-2-abdehik`); that claim went stale, and groups H, A, B, I and K were taken over and wired 2026-11-19 (Claude Windows "t30-origin", branch `t63-fill`; workbook-model 13c, not measured). Recovered and refined 2026-11-15.
 **Size:** M overall; each group S. **Branch:** `greyed-2-<group>`.
 **Priority:** wave 3, parallel lane when files do not overlap wave 1/2 claims.
 **Spec:** [command map](../spec/ui-command-map.md), [GUI](../spec/gui-look.md); T01's method.
-**Inventory:** 31 initial candidate locations. Open Excel is the remaining location tagged
-`T63` and is referred to B14. T182 wired group E on 2026-11-19 and measured its Origin 2016
+**Inventory:** 31 initial candidate locations; none remain tagged `T63`. Open Excel stays
+in the inventory under B14. T182 wired group E on 2026-11-19 and measured its Origin 2016
 behavior on 2026-11-24.
 **Ownership:** only the claimed group's dispatch/state/tests; no broad menus/toolbar refactor.
 
@@ -29,7 +36,7 @@ before calling them Origin-compatible; otherwise preserve disabled state or docu
 | A | Bar, Stacked Area, Box Chart, Histogram, Bubble toolbar (5) | Done 2026-11-19: the buttons run the Plot menu's `Cmd::Plot` templates (graphing "Step and spline line plots") |
 | B | Horizontal Step, Vertical Step, Spline Connected (3) | Done 2026-11-19: `Template::StepHorizontal`, `StepVertical`, `SplineConnected` (the Line template with that connection); UI test in `ui_tests.rs` |
 | C | Probability Plot, Q-Q Plot (2) | Reviewed: deferred to B8/T14; documented score/confidence defaults need feature work before these entries can be wired (see review below) |
-| D | Open Excel (1) | T30 imports Excel into worksheets; Origin's item opens an Excel window. Reassign to B14 unless equivalent behaviour is established; do not relabel import as parity |
+| D | Open Excel (1) | Reassigned to B14 in the inventory on 2026-12-08: T30 imports Excel into worksheets; this item needs Excel-window support and remains disabled |
 | E | Graph as Image, Multi-Page PDF without graph active (2) | Done 2026-11-19 (T182). Sheaf opens Export Graphs on every project graph. Origin 2016's workbook image and multipage PDF options open the active sheet. Measured 2026-11-24 (graphing 9.7a) |
 | F | Standard/Explorer Duplicate (2) | Done: Standard toolbar uses the active window; Explorer window context item uses the clicked window; both reuse the existing duplicate command |
 | G | Object Edit Bring to Front/Send to Back (2) | T24 shape ordering; only shape selection supported today, broader object order is B2 |
@@ -52,6 +59,23 @@ before calling them Origin-compatible; otherwise preserve disabled state or docu
 
 All eleven groups are wired or reassigned with reasons; checks pass. A reassigned item remains
 open in the inventory and its owning package; T63 completion alone does not claim its feature done.
+
+## Group D reassignment result (2026-12-08)
+
+The existing group-D contract distinguishes Origin's Excel window from importing
+Excel data into ordinary worksheets. Source review confirms that File > Open Excel
+and Ctrl+E remain disabled, while File > Import > Excel uses the separate import
+command. Implementing an Excel window belongs to B14, beyond this wire-up package.
+
+The inventory tag moves from T63 to B14 without removing or enabling the item.
+The total stays 52 locations: T63 changes from 1 to 0 and B14 from 5 to 6.
+The plan check records the documented reassignment under its completion rule.
+No Rust, shortcut, import behaviour or new Origin measurement changes are included.
+The earlier groups' implementation and measurement history is preserved.
+Inventory `--check`, all eight existing inventory-tool tests, documentation
+scope/history checks and unchanged-source verification pass. Full-workspace checks
+and local-main integration remain pending; no new Rust tests are needed for this
+documentation-only reassignment.
 
 ## Group C review (2026-11-15)
 

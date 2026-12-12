@@ -580,7 +580,16 @@ Sheaf's choices, all **unmeasured**:
   segments with the same rows. The notation uses the active sheet's short column names and 1-based
   rows. The bracketed notation and double-click control follow the
   [OriginLab Manager example](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format).
-- Reselecting a range from the worksheet and dragging rows to reorder remain open.
+- Dragging is available from a grip to the left of each name (added 2026-12-08). Origin's
+  [Manager documentation](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format)
+  describes dragging from that left-hand area to change priority; this was checked in the docs on
+  2026-12-08, not measured in Origin 2016, which has no conditional-format manager.
+  Sheaf moves the complete format to the destination row, keeps the intervening formats in order,
+  and keeps the moved format selected. The whole drag is one "Move conditional format" undo step.
+  Dropping on the source row, outside the list, or after Escape changes no rule or history entry.
+  A drag also expires if the document changes before release; it cannot apply an old row index to
+  a changed list. Grips are disabled while a name or range is being edited or only one format exists.
+- Reselecting a range from the worksheet remains open.
 
 
 #### Conditional Highlight (T123)
@@ -662,7 +671,9 @@ Origin 2016 has Format Cells on the cell, column-header and row-number context m
 Format > Cell... and a separate Format > Worksheet... (F4). Ctrl+U underlines a selected column;
 the cell-format X-Function is `wcellformat`. The dialog/menu measurements below were taken on
 Windows, 2026-11-16, using only synthetic worksheet values. Effects of the worksheet-wide
-settings, manual versus conditional precedence, sort behaviour and `.opj` storage remain open.
+settings, native manual versus conditional precedence, broader sort behaviour and `.opj` storage remain open;
+the bounded manual-colour ascending-sort cases below were measured on 2026-12-08.
+The documented fill-priority rule below is separate from these native measurements.
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -694,10 +705,21 @@ Keyboard formatting belongs to worksheet selections when the grid has the keyboa
 editors, dialogs, popups and Project Explorer retain their keys. Graph Ctrl+I stays Zoom In.
 Each key press is one Undo step; multiple presses in a frame retain their order. Fill palettes
 capture their opening selection/revision and cannot follow a changed target. Manual fills keep
-the existing conditional-colour precedence (still unmeasured). The palette is the basic eight
+the existing conditional-colour precedence (fill documented below; text priority unmeasured). The palette is the basic eight
 colours plus None, with the custom RGB choice described below; native custom/system/recent
 system/recent palette storage is not implemented. Explicit reusable Custom wells
 use the separate profile policy below.
+
+**Conditional and manual fill priority (documentation audit, 2026-12-07).** Origin's current
+[Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
+documents matched conditional fill above manual Style-toolbar fill, with banded rows below both.
+Sheaf's existing resolver follows the first two levels: a matching rule supplies its fill without
+replacing the saved manual range. An unmatched cell or a removed rule reveals the manual fill.
+The grid, print/image tables and Excel snapshot all use that resolver. A Core integration regression
+covers both application orders, match/unmatch/rematch, rule removal, unaffected cells and unchanged
+saved ranges. This establishes the documented fill contract, not Native2016 precedence, text-colour
+priority, banded-row support or rule-overlap parity. Conditional text colours retain Sheaf's existing
+priority policy pending measurement; no rendering, format model or mutation rule changes.
 
 **Custom worksheet colours (Origin 2016, measured 2026-11-16).** Both Font Color and Fill Color
 palettes have custom slots. Double-clicking an empty slot opens Colors on its Custom tab, with
@@ -714,8 +736,31 @@ Cancel, Escape and the close box discard the draft. Starting from the current ma
 choice changes only the captured range and property, preserving other styles and data, with
 one Undo for an effective change. Selection, project-generation or revision changes invalidate
 the request. Text and fill survive native project and `.opj` companion reopen through the
-existing fields. Named lists/project palettes, HSL and eyedropper controls remain open; graph Format controls and the
+existing fields. Named lists/project palettes and eyedropper controls remain open; graph Format controls and the
 separate T58 text editor retain their own behaviour.
+
+**Worksheet Custom HSL input (2026-12-08).** The archived, unobscured Colors captures and
+visible-control dumps above show RGB 17/34/51 with HSL 149/128/34, RGB 32/128/224 with
+149/193/128, and the empty slot's RGB 64/192/192 with 128/129/128. These three tuples match
+standard sRGB HSL scaled to 0..255; the scale is inferred from those displayed values,
+not a fresh Native field-bound or HSL-edit measurement. The conversion follows the
+[HSL/sRGB mathematical model](https://www.w3.org/TR/css-color-4/#hsl-to-rgb).
+
+The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
+HTML fields and add Hue, Saturation and Luminance fields. Sheaf accepts whole numbers
+0..255, rounds the conversion to opaque RGB bytes, wraps hue 255 to hue 0 and seeds hue
+0 from gray RGB. These input bounds, rounding, achromatic choice and compact layout are
+explicit Sheaf policies; exact Native HSL mutation and edge behaviour remain unmeasured.
+The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
+draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
+colour recovers the draft. A saved colour resets all three forms. Merely displaying
+rounded HSL values does not replace an exact RGB or HTML seed. Existing selected-range,
+stale-request, Enter/Cancel, well-storage, one-step history and project/companion paths
+are reused. Graph-font Custom RGB uses the same conversion helper and its own captured
+font draft (graphing 7.4). Graph fill/line HSL uses the same helper with its own captured
+object draft. The selected-text editor also offers HSL in its own colour draft (graphing
+7.9). Format Cells numeric RGB/HSL drafts are described below. Worksheet Properties HSL
+and the Native edge measurements remain separate work.
 
 **Reusable worksheet Custom wells (T59, documented contract, 2026-11-17).**
 [FAQ130](https://docs.originlab.com/quick-help/define-custom-colors/) includes
@@ -738,6 +783,48 @@ not measured Native2016 layout or file formats. Category defaults/families, mode
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
+**Format Cells numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+The two optional text/fill controls add a separate RGB / HSL... entry. Six numeric
+fields accept whole numbers from 0 to 255; the last edited RGB or HSL group controls
+preview, Use, Enter and the draft's Add to Custom. Valid edits synchronize the
+other group, while an untouched RGB seed stays exact despite rounded HSL display.
+Conversion, byte rounding and the archived worksheet display evidence follow
+graphing §7.4; the archived worksheet display tuples do not establish native Format Cells
+HSL mutation, input bounds or edge rounding. No fresh native measurement is claimed.
+
+Use or a valid Enter changes only the optional colour in the Format Cells draft,
+enabling that property when it was None. The existing outer Apply/OK commits changed
+properties to the captured range. Cancel/dismissal of the numeric picker changes
+no optional value; cancelling Format Cells discards its unapplied changes. Each
+window owns its two numeric drafts, and closing a picker resets it to the current
+optional value on reopening. Existing swatches, checkboxes, saved-well controls,
+changed-property masks, history and Clear Formats keep their behavior. Numeric
+edits retain the source opacity; the existing RGBA swatch still changes opacity.
+The draft Add stores only valid opaque colours in the existing preference pool,
+without choosing a colour or changing the document. Nonopaque drafts retain the
+pool's existing rejection rule. Worksheet Properties' shared optional-colour widget
+and the separate worksheet toolbar chooser are unchanged. HTML entry, native picker
+geometry, eyedropper and named/project palettes remain separate work.
+
+**Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
+Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
+describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016
+measurement. Sheaf's worksheet toolbar Font Color/Fill Color > Custom... choosers add an HTML
+field. The bounded syntax is six RGB hex digits, with an optional `#`, either letter case and
+optional surrounding whitespace. Three-digit shorthand, alpha bytes and colour names are rejected;
+these syntax limits are Sheaf policy for the existing opaque RGB chooser.
+
+Valid HTML updates RGB and the rounded HSL display; valid RGB or HSL edits and saved-well
+choices update HTML. Opening or choosing a well displays uppercase `#RRGGBB`; typing retains
+the entered spelling. Invalid HTML disables OK, Enter and Add to Custom, while Cancel and
+saved-colour recovery remain available.
+An invalid RGB channel also prevents applying an older valid HTML value. Preview, Add, OK and
+Enter all use the same validated draft. Add remains preference-only, Cancel discards formatting,
+and an equivalent hex spelling makes no history entry. Existing captured-target guards, one-step
+Undo and project/companion colour storage remain unchanged. This slice does not add HTML to the
+separate Format Cells or graph/text-editor pickers. Worksheet Custom HSL is described above;
+eyedropper and named lists remain open.
+
 **Classic worksheet presets (Origin 2016, measured 2026-11-16).** Both worksheet palettes
 show the original 24 Classic colours above the additional colour lists. All 24 swatch-centre
 RGB triples were measured from each palette and agree with the published [Classic list](https://docs.originlab.com/labtalk/ref/list-of-colors/).
@@ -754,6 +841,86 @@ menu levels close after a choice; the separate Custom... RGB chooser remains ava
 Fill/Line palettes and the T58 text editor keep their own controls; graph Font Color now shares
 these 24 presets (graphing 7.4). Other native colour lists and palette
 storage remain open.
+
+**Manual colours during ascending sorts (Origin 2016, measured 2026-12-08).**
+Three fresh synthetic worksheets used A = 30, 10, 20 and B = 300, 100, 200.
+[`wcellcolor`](https://docs.originlab.com/x-function/ref/wcellcolor/) assigned row-wise
+red, blue and white fills to both columns, then
+[`wsort`](https://docs.originlab.com/x-function/ref/wsort/) sorted rows 1..3 by A ascending
+with `c1:=1 c2:=2 r1:=1 r2:=3 descending:=0`. Both columns became 10/100, 20/200, 30/300;
+their fills followed the values, becoming blue, white, red. A separate text-colour control
+started with `color(red)`, `color(blue)`, `color(green)` on the three rows of both columns;
+those colours also followed the sorted values, becoming blue, green, red.
+
+In the third worksheet, fills initially covered both columns, but `c1:=1 c2:=1`
+sorted only A. A became 10, 20, 30 with blue, white, red fills. B stayed 300, 100, 200
+with its original red, blue, white fills. These controls confirm the selected-column
+manual text/fill portion of Sheaf's existing format-reordering policy
+(`cellformat::sorting_moves_formats_with_their_rows`); no runtime change was needed.
+
+All 36 before/after numeric readbacks and six original PNGs were checked; the PNGs were
+inspected directly. The verified fresh Origin and its helper exited, the shared native
+mutex was released, and the pre-existing instance's identity stayed unchanged. Raw logs,
+source/identity/cleanup receipts and images remain local in the measuring worktree's
+`target/t59-native-sort-v2/run-1796746636543630500/`. Descending, tied, missing or masked
+rows, other style properties and native storage still need their own measurements.
+
+**Manual colours during descending and tied sorts (Origin 2016, measured 2026-12-08).**
+Six further synthetic worksheets used `wsort bycol:=1 c1:=1 c2:=2 r1:=1 r2:=4`, with
+separate fill and text-colour controls for each case. Initial row fills were red, blue,
+white, yellow; initial text colours were red, blue, `color(green)`, black.
+
+- Descending distinct keys: A = 30, 10, 40, 20 and B = 301, 101, 401, 201 became
+  40/401, 30/301, 20/201, 10/101. Fills became white/red/yellow/blue and text became
+  green/red/black/blue, following the source rows.
+- Ascending ties: A = 20, 10, 20, 10 and B = 201, 101, 202, 102 became
+  10/102, 10/101, 20/202, 20/201. Equal-key rows reversed their initial order in this
+  fixture. Fills became yellow/blue/white/red and text became black/blue/green/red.
+- Descending ties on a fresh copy of that input became 20/201, 20/202, 10/101, 10/102.
+  Equal-key rows retained their initial order in this fixture. Fills became
+  red/white/blue/yellow and text became red/green/blue/black.
+
+The fills and text colours followed the observed row permutation in every case.
+Sheaf already moves manual formats with values and keeps equal-key rows stable in
+both directions (`Project::sort_range_in_rows` and `sort_nested_in_rows`). Its ascending
+tie order therefore differs from this native fixture. No general Origin tie algorithm
+or stable-sort guarantee follows from these examples, and no sort-engine change is made.
+Missing/masked rows, other style properties, conditional precedence and native storage
+remain unmeasured by these controls.
+
+All 96 numeric readbacks and twelve original before/after PNGs were checked and the
+PNGs inspected directly. The helper finished normally; after COM Exit the guard closed
+the verified owned instance through its retained process handle. Both are terminal,
+the native mutex is released, and the pre-existing instance's identity is unchanged.
+Local provenance: `target/t59-sort-edges/run-1796755211516176000/` in the measuring worktree.
+The earlier ascending-only subsection records the scope before this follow-up.
+
+**Manual colours with missing sort keys (Origin 2016, measured 2026-12-08).**
+Four fresh worksheets used A = 20, missing, 10, 30 and B = 201, 901, 101, 301.
+The missing key was assigned with `col(A)[2]=0/0` and verified with `ISNA` before
+and after sorting. Each worksheet used `wsort bycol:=1 c1:=1 c2:=2 r1:=1 r2:=4`,
+with separate fill and text-colour controls for ascending and descending sorts.
+Both columns initially had red/blue/white/yellow fills, or red/blue/green/black text.
+
+- Ascending (`descending:=0`) produced missing/901, 10/101, 20/201, 30/301.
+  Fills became blue/white/red/yellow; text became blue/green/red/black.
+- Descending (`descending:=1`) produced 30/301, 20/201, 10/101, missing/901.
+  Fills became yellow/red/white/blue; text became black/red/green/blue.
+
+The missing-key row kept its blue manual fill/text and its B = 901 identity in both
+directions. The other rows' colours also followed their values in both columns.
+These controls extend the measured manual-colour policy to numeric missing keys;
+Sheaf already moves manual formats with the row permutation, so no runtime change
+was needed. Masked rows, other style properties, conditional precedence and native
+storage remain outside these controls. Earlier sort paragraphs retain their dated scope.
+
+All 64 cell results and 64 `ISNA` flags were checked (eight missing cells, 56 finite
+readbacks); all eight original before/after PNGs were inspected directly. The helper
+finished successfully and the verified fresh Origin closed after COM Exit without
+guard-forced termination. The shared native mutex was released; no Origin instances
+were present before or after the run. Local provenance:
+`target/t59-sort-missing-v2/run-1796764202715940700/` in the measuring worktree.
+The two earlier activation failures supplied no measurement facts and remain excluded.
 
 Cells use installed regular/bold/italic faces with UI glyph fallbacks; missing styles use the
 existing synthetic fallback. The default is Arial 9 pt (12 logical pixels at 96 dpi). Explicit

@@ -582,8 +582,24 @@ Function Builder. Select a file to see its name, path, description, independent 
 variables, parameter names, expression and derived parameters. A definition whose expression
 cannot be translated shows the parser's reason. [OriginLab's fitting functions guide](https://docs.originlab.com/origin-help/fitfunc-organizer-builder/)
 
-Editing and saving user functions from the Organizer, the typeset Equation, Hints, References
-and Parameter Settings remain open.
+**New Function and Save (2026-12-08, documentation-backed).** New Function opens a draft
+in the Organizer using the Builder's expression fields: name, description, named parameters
+with starting values, and `y = f(x)`. Save uses the same expression/FDF validation as F8,
+creates `<name>.FDF` in the configured fitting-function folder, reloads User Defined and
+selects the saved definition. A bad draft stays open with its error and writes nothing.
+New Function is disabled when no fitting-function folder is available.
+
+Cancel discards the draft and restores the previous browsing selection and sample preview.
+Close, the window close button and Escape also discard an unsaved draft. Creating a function
+leaves the project, worksheet data and undo history unchanged. An existing filename causes
+an error asking for another name; new-file creation cannot overwrite it, including when
+another writer creates that filename first. The default draft and this collision rule are
+Sheaf policies. A failed write removes only the incomplete file just created by that Save.
+
+The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/) documents
+New Function and Save. This slice reuses Sheaf's existing simple expression editor; it adds
+no fresh Native2016 measurement. Editing existing definitions, the typeset Equation, Hints,
+References and Parameter Settings remain open.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

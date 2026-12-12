@@ -106,6 +106,14 @@ Save writes this copy to a file of the person's choice (`.opj` or `.sheaf`) and 
 project, its file name and its unsaved state alone. Duplicate asks about unsaved changes, then the
 copy replaces the open project as an unsaved UNTITLED project; the old file is not touched.
 
+Matrix-cell correction (T77, 2026-12-08): the same Sheaf all-values policy includes every
+matrix sheet. Numeric cells become the matrix model's missing values (NaN); books/sheets, names,
+identifiers, active sheet, dimensions, coordinate ranges and X/Y/Z labels remain. A matrix-only
+project is cleared too, and already blank matrices retain their shape. The original matrix buffers
+remain unchanged. Saves use the existing `.sheaf`/`.opj` writers and Duplicate uses the same helper;
+no new model field, file version or IO rule is introduced. This corrects a helper that previously
+skipped matrix windows; it adds no Origin 2016 clearing-behaviour measurement.
+
 ## Compatibility promise
 
 Version 1 files stay readable by all later versions. A change that old readers cannot ignore raises

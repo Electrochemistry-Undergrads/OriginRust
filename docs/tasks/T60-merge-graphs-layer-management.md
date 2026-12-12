@@ -166,6 +166,25 @@ measurement. Align, linked-position Units and parent repositioning remain open.
 Scoped validation passes: formatting, strict App/all-target Clippy, all 35 Layer Management
 UI tests (five new), inventory 63 and whitespace checks.
 
+**Zoom-controlled links (2026-12-07, `codex/t60-zoom-guard`).** Custom Formula
+controls are disabled for zoom detail layers and selections containing them. Apply also
+refuses a cached custom draft for those selections. Zoom rectangles continue to determine
+detail limits; ordinary selected layers retain endpoint editing. This guards the existing
+Sheaf range precedence and adds no native measurement (graphing 15.7d).
+Scoped validation passes: formatting, strict App/all-target Clippy, all 36 Layer Management
+UI tests (one new), inventory 52 and whitespace checks. The new regression checks disabled
+controls, atomic rejection, unaffected ordinary-layer edits, zoom geometry and full Undo.
+A representative three-layer PNG export changes only the ordinary child's panel when its
+endpoints change; the parent and zoom panel remain pixel-identical.
+
+Compatibility checkpoint (2026-12-08): after merging checked autoscale main
+`019ce0e6`, source `8e08da87` passes formatting, strict Plot/all-target Clippy
+and all 876 Plot tests across three binaries. Refreshed graph and worksheet
+PNG comparisons also pass: parent/zoom panels remain pixel-identical, and
+conditional-rule priority changes 7,718 red fill pixels to blue while keeping
+the worksheet data and canvas fixed. The exported results were inspected.
+This checkpoint adds no native measurements; the board tracks combined integration.
+
 **Branch:** `merge-graphs`. **Priority:** P0, wave 2, owner's stacked-figure priority.
 **Spec:** [graphing](../spec/graphing.md) 15 (add Merge Graph Windows and Layer Management
 subsections); ADR 0009. **Inventory:** 0 locations tagged `T60`.

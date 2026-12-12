@@ -1361,7 +1361,7 @@ impl MultiOptions {
                 });
                 ui.horizontal(|ui| {
                     ui.label("Maximum passes");
-                    ui.add(egui::DragValue::new(&mut s.max_passes).range(1..=10000));
+                    ui.add(egui::DragValue::new(&mut s.max_passes).range(2..=10000));
                 });
                 ui.checkbox(&mut s.anova, "Analysis of variance of the variables by cluster");
                 ui.checkbox(&mut s.membership, "Write the cluster of every row");

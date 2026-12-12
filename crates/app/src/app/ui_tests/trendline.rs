@@ -264,3 +264,105 @@ fn clicking_a_fitted_curve_edits_its_own_plot_last_trendline_in_one_step() {
     menu(&mut h, "Edit", "Redo Edit trendline");
     assert_eq!(*graph(&h), expected);
 }
+
+fn earlier_curve_editor() -> Harness<'static, SheafApp> {
+    let path = data_file("trend-earlier-curve");
+    std::fs::write(&path, "t,up,down\n0,0,3\n1,1,4\n2,4,5\n3,9,6\n4,16,7\n5,25,8\n").unwrap();
+    let mut h = start(vec![path]);
+    edit_graph(&mut h, |g| {
+        g.layers[0].legend.visible = false;
+        let mut first = Trendline::new(TrendKind::Linear);
+        first.label_offset_pt = (21.0, 13.0);
+        g.layers[0].plots[0].decor.trendlines = vec![first, Trendline::new(TrendKind::Polynomial { order: 2 })];
+        g.layers[0].plots[1].decor.trendlines = vec![Trendline::new(TrendKind::Linear)];
+    });
+    h
+}
+
+fn open_earlier_curve(h: &mut Harness<'static, SheafApp>) {
+    pause(h);
+    let page = graph_ui(h).page_and_content().unwrap();
+    let at = on(h, 0, ObjectKind::TrendlineCurve { plot: 0, trendline: 0 });
+    click_at(h, at);
+    assert!(h.query_by_label("Edit Trendline...").is_some(), "the earlier fitted curve has an Edit toolbar entry");
+    assert_eq!(graph_ui(h).page_and_content().unwrap(), page);
+    click(h, "Edit Trendline...");
+    assert!(h.state().trendline.is_some());
+    assert!(h.query_by_label("Order").is_none(), "the selected linear curve is loaded, not the last polynomial");
+}
+
+#[test]
+fn an_earlier_fitted_curve_edits_only_its_own_settings_with_cancel_and_undo() {
+    let mut h = earlier_curve_editor();
+    let before = graph(&h).clone();
+    let svg_before = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let revision = h.state().doc.revision();
+    open_earlier_curve(&mut h);
+    click(&mut h, "Cancel");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(h.state().doc.revision(), revision);
+    open_earlier_curve(&mut h);
+    click(&mut h, "Show R\u{b2}");
+    click(&mut h, "OK");
+    let mut expected = before.clone();
+    expected.layers[0].plots[0].decor.trendlines[0].show_r2 = false;
+    assert_eq!(*graph(&h), expected, "the last curve, other plot and dragged label offset are preserved");
+    assert_eq!(h.state().doc.undo_label(), Some("Edit trendline"));
+    let svg_after = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    assert_ne!(svg_after, svg_before);
+    menu(&mut h, "Edit", "Undo Edit trendline");
+    assert_eq!(*graph(&h), before);
+    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+    menu(&mut h, "Edit", "Redo Edit trendline");
+    assert_eq!(*graph(&h), expected);
+    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
+}
+
+#[test]
+fn document_changes_cancel_specific_and_add_trendline_drafts() {
+    let mut h = earlier_curve_editor();
+    open_earlier_curve(&mut h);
+    edit_graph(&mut h, |g| {
+        g.layers[0].plots[0].decor.trendlines.remove(0);
+    });
+    let replacement = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    settle(&mut h);
+    assert!(h.state().trendline.is_none(), "the remaining polynomial cannot receive the removed linear curve's draft");
+    assert_eq!(*graph(&h), replacement);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"));
+
+    show_plot_toolbar(&mut h, 1);
+    click(&mut h, "Add Trendline...");
+    assert!(h.state().trendline.is_some());
+    edit_graph(&mut h, |g| g.layers[0].legend.visible = true);
+    let changed = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    settle(&mut h);
+    assert!(h.state().trendline.is_none(), "a document edit also cancels an Add draft");
+    assert_eq!(*graph(&h), changed);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(trends(&h, 1).len(), 1, "no stale addition");
+}
+
+#[test]
+fn stale_or_invalid_specific_curve_actions_do_not_open_another_editor() {
+    let mut h = earlier_curve_editor();
+    let old_revision = h.state().doc.revision();
+    edit_graph(&mut h, |g| g.layers[0].plots[0].decor.trendlines.swap(0, 1));
+    let changed = graph(&h).clone();
+    let revision = h.state().doc.revision();
+    let ctx = egui::Context::default();
+    h.state_mut().apply(
+        Action::EditTrendline { graph: changed.id, layer: 0, plot: 0, trendline: 0, revision: old_revision },
+        &ctx,
+    );
+    assert!(h.state().trendline.is_none(), "an old toolbar action cannot follow a reordered index");
+    h.state_mut()
+        .apply(Action::EditTrendline { graph: changed.id, layer: 0, plot: 0, trendline: usize::MAX, revision }, &ctx);
+    assert!(h.state().trendline.is_none(), "an invalid index never falls back to the last curve");
+    assert_eq!(*graph(&h), changed);
+    assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(h.state().doc.undo_label(), Some("Test edit"));
+}

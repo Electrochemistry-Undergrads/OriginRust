@@ -1,4 +1,7 @@
-//! A one-off opaque RGB chooser for a captured worksheet Format-toolbar target.
+//! An opaque RGB/HTML/HSL chooser for a captured worksheet Format-toolbar target.
+
+use crate::custom_colors::hsl;
+mod html;
 
 use crate::text_format::{Change, Request, Snapshot};
 use eframe::egui;
@@ -14,7 +17,10 @@ pub enum Kind {
 pub struct WorksheetColorDialog {
     snapshot: Snapshot,
     kind: Kind,
-    channels: [String; 3],
+    draft: html::Draft,
+    hsl_channels: [String; 3],
+    // Rounded display coordinates cannot replace an unedited exact RGB/HTML seed.
+    hsl_active: bool,
     focus_first: bool,
 }
 
@@ -28,7 +34,9 @@ impl WorksheetColorDialog {
         Some(Self {
             snapshot,
             kind,
-            channels: [color.r.to_string(), color.g.to_string(), color.b.to_string()],
+            draft: html::Draft::new(color),
+            hsl_channels: hsl::from_rgb(color).map(|value| value.to_string()),
+            hsl_active: false,
             focus_first: true,
         })
     }
@@ -41,16 +49,38 @@ impl WorksheetColorDialog {
     }
 
     fn color(&self) -> Option<Color> {
-        Some(Color::rgb(
-            self.channels[0].trim().parse().ok()?,
-            self.channels[1].trim().parse().ok()?,
-            self.channels[2].trim().parse().ok()?,
-        ))
+        if self.hsl_active {
+            let [h, s, l] = &self.hsl_channels;
+            Some(hsl::to_rgb([h.trim().parse().ok()?, s.trim().parse().ok()?, l.trim().parse().ok()?]))
+        } else {
+            self.draft.color()
+        }
+    }
+
+    fn sync_hsl(&mut self) {
+        if let Some(color) = self.draft.color() {
+            self.hsl_channels = hsl::from_rgb(color).map(|value| value.to_string());
+        }
+    }
+
+    fn set_color(&mut self, color: Color) {
+        self.draft = html::Draft::new(color);
+        self.sync_hsl();
+        self.hsl_active = false;
     }
 
     /// A request is returned only on OK; the caller closes this dialog before dispatching it.
     pub fn show(&mut self, ctx: &egui::Context) -> (bool, Option<Request>) {
-        let ids = ["worksheet_color_red", "worksheet_color_green", "worksheet_color_blue"].map(egui::Id::new);
+        let ids = [
+            "worksheet_color_red",
+            "worksheet_color_green",
+            "worksheet_color_blue",
+            "worksheet_color_html",
+            "worksheet_color_hue",
+            "worksheet_color_saturation",
+            "worksheet_color_luminance",
+        ]
+        .map(egui::Id::new);
         let owns_keys = ctx.memory(|m| ids.iter().any(|id| m.has_focus(*id)));
         let enter = owns_keys && ctx.input(|i| i.modifiers == egui::Modifiers::NONE && i.key_pressed(egui::Key::Enter));
         let mut cancel = ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -69,13 +99,16 @@ impl WorksheetColorDialog {
             .min_width(220.0)
             .show(ctx, |ui| {
                 if let Some(color) = crate::custom_colors::menu(ui, "Worksheet color") {
-                    self.channels = [color.r, color.g, color.b].map(|c| c.to_string());
+                    self.set_color(color);
                 }
-                egui::Grid::new("worksheet_rgb_fields").num_columns(2).show(ui, |ui| {
+                ui.label("RGB and HSL: 0–255");
+                egui::Grid::new("worksheet_rgb_fields").num_columns(4).show(ui, |ui| {
                     for (index, label) in ["Red", "Green", "Blue"].into_iter().enumerate() {
                         ui.label(label);
                         let response = ui.add(
-                            egui::TextEdit::singleline(&mut self.channels[index]).id(ids[index]).desired_width(70.0),
+                            egui::TextEdit::singleline(&mut self.draft.channels[index])
+                                .id(ids[index])
+                                .desired_width(70.0),
                         );
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(
@@ -87,8 +120,37 @@ impl WorksheetColorDialog {
                         if self.focus_first && index == 0 {
                             response.request_focus();
                         }
+                        if response.changed() {
+                            self.hsl_active = false;
+                            self.draft.rgb_edited();
+                            self.sync_hsl();
+                        }
+                        let label = ["Hue", "Saturation", "Luminance"][index];
+                        let response = channel(ui, ids[index + 4], label, &mut self.hsl_channels[index]);
+                        if response.changed() {
+                            self.hsl_active = true;
+                            if let Some(color) = self.color() {
+                                self.draft = html::Draft::new(color);
+                            }
+                        }
                         ui.end_row();
                     }
+                    ui.label("HTML");
+                    let response = ui.add(
+                        egui::TextEdit::singleline(&mut self.draft.html)
+                            .id(ids[3])
+                            .desired_width(90.0)
+                            .hint_text("#RRGGBB"),
+                    );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Worksheet color: HTML")
+                    });
+                    if response.changed() {
+                        self.hsl_active = false;
+                        self.draft.html_edited();
+                        self.sync_hsl();
+                    }
+                    ui.end_row();
                 });
                 let chosen = self.color();
                 if let Some(color) = chosen {
@@ -98,7 +160,11 @@ impl WorksheetColorDialog {
                         ui.painter().rect_filled(rect, 0.0, egui::Color32::from_rgb(color.r, color.g, color.b));
                     });
                 } else {
-                    ui.label("Enter whole numbers from 0 to 255.");
+                    ui.label(if self.hsl_active {
+                        "Enter whole numbers from 0 to 255."
+                    } else {
+                        self.draft.error_message()
+                    });
                 }
                 crate::custom_colors::add_button(ui, chosen, "Worksheet color");
                 ui.horizontal(|ui| {
@@ -121,4 +187,13 @@ impl WorksheetColorDialog {
         }
         (true, None)
     }
+}
+
+fn channel(ui: &mut egui::Ui, id: egui::Id, label: &str, value: &mut String) -> egui::Response {
+    ui.label(label);
+    let response = ui.add(egui::TextEdit::singleline(value).id(id).desired_width(70.0));
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("Worksheet color: {label}"))
+    });
+    response
 }

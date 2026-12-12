@@ -68,6 +68,7 @@ pub fn style_spec(s: &StyleArgs) -> Style {
 pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
     PlotSpec {
         template: a.template.clone(),
+        color_scale: a.color_scale,
         y: a.y.clone(),
         y2: a.y2.clone(),
         book: a.book.clone(),

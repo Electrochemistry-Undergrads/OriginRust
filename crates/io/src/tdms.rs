@@ -265,11 +265,20 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
         }
         if toc & TOC_RAW != 0 {
             let raw_start = usize::try_from(raw_offset).ok().and_then(|r| start.checked_add(r)).unwrap_or(end).min(end);
-            let chunk: u64 = active
+            // Checked: a damaged count wrapped the chunk size and the loops below then ran for ever (T693).
+            let chunk = active
                 .iter()
                 .filter_map(|&i| objects[i].index)
-                .map(|x| if x.kind == 0x20 { x.bytes } else { x.count * width(x.kind).unwrap_or(0) as u64 })
-                .sum();
+                .map(|x| {
+                    if x.kind == 0x20 {
+                        // Each string has a 4-byte end offset within the bytes the index gives.
+                        x.count.checked_mul(4).filter(|&o| o <= x.bytes).map(|_| x.bytes)
+                    } else {
+                        x.count.checked_mul(width(x.kind).unwrap_or(0) as u64)
+                    }
+                })
+                .try_fold(0u64, |a, b| b.and_then(|b| a.checked_add(b)))
+                .ok_or_else(|| fail("a raw data index gives sizes that do not fit".into()))?;
             let room = (end - raw_start) as u64;
             if let Some(chunks) = room.checked_div(chunk).filter(|_| chunk > 0) {
                 if !room.is_multiple_of(chunk) {
@@ -287,13 +296,16 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                                     objects[i].numbers.push(v);
                                 }
                             }
+                            if c.at >= c.b.len() {
+                                break;
+                            }
                         }
                     } else {
                         for &i in &active {
                             let Some(x) = objects[i].index else { continue };
                             if x.kind == 0x20 {
                                 let ends: Vec<usize> =
-                                    (0..x.count).filter_map(|_| c.u32().map(|e| e as usize)).collect();
+                                    (0..x.count).map_while(|_| c.u32().map(|e| e as usize)).collect();
                                 let base = c.at;
                                 let mut from = 0;
                                 for e in ends {
@@ -304,9 +316,8 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
                                 c.at = base + from;
                             } else if width(x.kind).is_some() {
                                 for _ in 0..x.count {
-                                    if let Some(v) = c.number(x.kind) {
-                                        objects[i].numbers.push(v);
-                                    }
+                                    let Some(v) = c.number(x.kind) else { break };
+                                    objects[i].numbers.push(v);
                                 }
                             }
                         }
@@ -392,6 +403,28 @@ pub fn read_tdms(bytes: &[u8], source: &str) -> Result<TdmsImport, IoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn damaged_bytes_give_errors_not_hangs_or_panics() {
+        // Every byte of a small TDMS file set to 0x00 and 0xFF in turn (T693): byte 156 at 0xFF made a raw data count
+        // wrap the chunk size, and the value loops then ran for ever.
+        let f: &[u8] = include_bytes!("../tests/fixtures/tdms_probe_c.tdms");
+        assert!(read_tdms(f, "c.tdms").is_ok());
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let mut panics = Vec::new();
+        for at in 0..f.len() {
+            for v in [0x00u8, 0xFF] {
+                let mut b = f.to_vec();
+                b[at] = v;
+                if std::panic::catch_unwind(|| drop(read_tdms(&b, "c.tdms"))).is_err() {
+                    panics.push((at, v));
+                }
+            }
+        }
+        std::panic::set_hook(hook);
+        assert!(panics.is_empty(), "{panics:?}");
+    }
 
     fn s(text: &str) -> Vec<u8> {
         let mut v = (text.len() as u32).to_le_bytes().to_vec();

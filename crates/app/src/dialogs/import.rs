@@ -770,6 +770,10 @@ impl ImportDialog {
                     },
                 );
                 ui.end_row();
+                // Origin's Miscellaneous > Remove Leading Zeros (LeadingZeros, on by default, T688).
+                ui.label("");
+                ui.checkbox(&mut o.remove_leading_zeros, "Remove leading zeros (007 is read as 7)");
+                ui.end_row();
                 ui.label("Dates and times");
                 let mut as_text = o.dates == sheaf_io::ascii::DateImport::AsText;
                 if ui.checkbox(&mut as_text, "Keep as text").changed() {

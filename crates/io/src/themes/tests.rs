@@ -34,6 +34,7 @@ fn busy_ascii() -> AsciiOptions {
         param_name_from_first_cell: false,
         blocks: Blocks::Sheets,
         non_numeric: crate::ascii::NonNumeric::Stop,
+        remove_leading_zeros: false,
         first_column_x: false,
         skip_rows: 2,
         max_rows: Some(100),

@@ -1,25 +1,132 @@
-//! Gadgets > Cluster (T146, graphing "Cluster gadget").
+//! Gadgets > Cluster (T146, graphing "Cluster gadget", measured against Origin 2026-12-11).
 
 use super::*;
 use crate::gadget::GadgetKind;
+use crate::gadget_cluster as cl;
 
-#[test]
-fn the_cluster_gadget_counts_the_points_inside_its_rectangle() {
-    // The sample's "up" column: (1, 2.5), (2, 4.5), (3, 6.5), (4, 8.5).
-    let mut h = start(vec![data_file("cluster-gadget")]);
+/// X = 1 to 20 of Y = (X - 10)^2 / 5 + sin(2 X): the data Origin's gadget was measured on.
+fn open_parabola(name: &str) -> (Harness<'static, SheafApp>, WindowId, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-cluster-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("parabola.csv");
+    let mut text = String::from("X,Y\n");
+    for i in 1..=20 {
+        let x = f64::from(i);
+        text.push_str(&format!("{x},{}\n", (x - 10.0).powi(2) / 5.0 + (2.0 * x).sin()));
+    }
+    std::fs::write(&path, text).unwrap();
+    let mut h = start(vec![path]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
     h.state_mut().apply(Action::StartCluster { graph }, &ctx);
     settle(&mut h);
-    let mut g = h.state().graphs[&graph].gadget.expect("the gadget is open");
+    (h, graph, dir)
+}
+
+fn set_rect(h: &mut Harness<'static, SheafApp>, graph: WindowId, rect: [f64; 4]) {
+    let state = h.state_mut().graphs.get_mut(&graph).unwrap();
+    let g = state.gadget.as_mut().unwrap();
+    [g.x0, g.x1, g.y0, g.y1] = rect;
+    settle(h);
+}
+
+#[test]
+fn the_cluster_gadget_opens_over_20_to_80_percent_of_both_axes() {
+    // Measured in Origin: axis X -1 to 22 and Y -3 to 23 gave X 3.6 to 17.4 and Y 2.2 to 17.8.
+    let (h, graph, dir) = open_parabola("open");
+    let g = h.state().graphs[&graph].gadget.expect("the gadget is open");
     assert_eq!(g.kind, GadgetKind::Cluster);
-    assert!(g.y0 != g.y1, "the rectangle has a height");
-    (g.x0, g.x1, g.y0, g.y1) = (1.5, 4.5, 4.0, 7.0);
-    let (x, y) = crate::gadget::plot_xy(project(&h), graph, 0, 0).unwrap();
-    let c = g.cluster(&x, &y).unwrap();
-    assert_eq!((c.n, c.mean_x, c.mean_y), (2, 2.5, 5.5), "(2, 4.5) and (3, 6.5)");
-    h.state_mut().graphs.get_mut(&graph).unwrap().gadget = Some(g);
+    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
+    let place = sheaf_plot::stack_places(project(&h), graph, 0).unwrap()[g.plot];
+    for (v, u) in [(g.x0, 0.2), (g.x1, 0.8)] {
+        assert!((place.x(v) - geom.x.from_unit(u)).abs() < 1e-9 * geom.x.from_unit(u).abs().max(1.0), "{v} at {u}");
+    }
+    for (v, u) in [(g.y0, 0.2), (g.y1, 0.8)] {
+        assert!((place.y(v) - geom.y.from_unit(u)).abs() < 1e-9 * geom.y.from_unit(u).abs().max(1.0), "{v} at {u}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_table_matches_the_numbers_origin_showed_for_the_points_inside() {
+    // Origin's rectangle X 6.1297901459854 to 19.9276916058394, Y 2.19852941176471 to 17.8014705882353 held the
+    // rows 7 and 13 to 19 (N = 8, Sum 59.22114, Mean 7.40264, Median 5.8817, SD 5.10522, Minimum 2.56256,
+    // Maximum 16.49637), listed for the plot "Y" and again for All Plots.
+    let (mut h, graph, dir) = open_parabola("table");
+    set_rect(&mut h, graph, [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353]);
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let found = g.cluster_hits(project(&h), graph, false, false);
+    let rows = cl::table(&found);
+    assert_eq!(rows.len(), 2);
+    assert_eq!((rows[0].0.as_str(), rows[1].0.as_str()), ("Y", "All Plots"));
+    let s = rows[0].1;
+    assert_eq!(s.n, 8);
+    assert!((s.sum - 59.22113906301746).abs() < 1e-9 && (s.sd - 5.105224021084504).abs() < 1e-9);
+    assert!((s.median - 5.881697528574414).abs() < 1e-9 && (s.max - 16.496368578709383).abs() < 1e-9);
+    assert_eq!(rows[1].1, s, "one plot: All Plots is the same numbers");
+    let rows_hit: Vec<usize> = found[0].hits.iter().map(|p| p.row + 1).collect();
+    assert_eq!(rows_hit, [7, 13, 14, 15, 16, 17, 18, 19]);
+    // The Outer Points tab is the other 12 rows.
+    let outer = g.cluster_hits(project(&h), graph, true, false);
+    let rows_out: Vec<usize> = outer[0].hits.iter().map(|p| p.row + 1).collect();
+    assert_eq!(rows_out, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 20]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn copy_data_gives_the_row_and_the_value_of_each_point() {
+    // Origin's clipboard after Copy Data: "7<tab>2.7906073556949", one line per point, the sheet's row first.
+    let (mut h, graph, dir) = open_parabola("copy");
+    set_rect(&mut h, graph, [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353]);
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let text = cl::copy_text(&g.cluster_hits(project(&h), graph, false, false));
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 8);
+    assert!(lines[0].starts_with("7\t2.79060735569"), "{}", lines[0]);
+    assert!(lines[7].starts_with("19\t16.4963685787"), "{}", lines[7]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn masking_the_points_inside_empties_the_table_and_unmask_brings_them_back() {
+    // Origin: after Mask Data Points the table showed N = 0 and "--"; the points were drawn red.
+    let (mut h, graph, dir) = open_parabola("mask");
+    let ctx = h.ctx.clone();
+    set_rect(&mut h, graph, [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353]);
+    let g = h.state().graphs[&graph].gadget.unwrap();
+    let cells = cl::cells(&g.cluster_hits(project(&h), graph, false, false));
+    assert_eq!(cells.len(), 8);
+    h.state_mut().apply(Action::DataEdit(crate::actions::DataEdit::Mask { cells: cells.clone(), masked: true }), &ctx);
     settle(&mut h);
-    (g.y0, g.y1) = (20.0, 30.0);
-    assert!(g.cluster(&x, &y).is_none());
+    let rows = cl::table(&g.cluster_hits(project(&h), graph, false, false));
+    assert_eq!(rows[0].1.n, 0);
+    assert!(rows[0].1.sum.is_nan());
+    // Unmask works on the masked rows, which the table does not count.
+    let masked = g.cluster_hits(project(&h), graph, false, true);
+    assert_eq!(cl::cells(&masked), cells);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_report_is_appended_to_the_cluster_region_stats_sheet() {
+    // Origin's [Cluster]RegionStats: Region, Data, N, Sum (Y), Mean (Y), Median (Y), SD (Y), Minimum (Y), Maximum
+    // (Y); a row for the plot and one for All Plots each time, "Inner Points" in the first column.
+    let (mut h, graph, dir) = open_parabola("report");
+    let ctx = h.ctx.clone();
+    set_rect(&mut h, graph, [6.1297901459854, 19.9276916058394, 2.19852941176471, 17.8014705882353]);
+    for _ in 0..2 {
+        h.state_mut().apply(Action::Gadget { graph, op: crate::gadget::GadgetOp::NewOutput }, &ctx);
+        settle(&mut h);
+    }
+    let book = project(&h).workbooks().find(|b| b.long_name == cl::CLUSTER_BOOK).expect("the report workbook");
+    let sheet = &book.sheets[0];
+    assert_eq!(sheet.name, cl::CLUSTER_SHEET);
+    let names: Vec<&str> = sheet.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, cl::CLUSTER_COLUMNS);
+    assert_eq!(sheet.columns[0].text().unwrap(), ["Inner Points"; 4]);
+    assert_eq!(sheet.columns[1].text().unwrap(), ["Y", "All Plots", "Y", "All Plots"]);
+    assert_eq!(sheet.columns[2].numeric().unwrap(), [8.0; 4]);
+    assert!((sheet.columns[4].numeric().unwrap()[0] - 7.402642382877183).abs() < 1e-9);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -61,6 +61,10 @@ pub(crate) struct GadgetPrefs {
     pub to: f64,
     pub baseline: bool,
     pub absolute: bool,
+    /// Differentiate and Interpolate (T145): their settings window, and whether it came before the gadget opened
+    /// (Cancel then closes the gadget again).
+    pub di: crate::gadget::DiffInterp,
+    pub starting: bool,
 }
 use crate::dialogs::error_bars::{ErrorBarsDialog, Outcome as ErrorBarsOutcome};
 use crate::dialogs::export::{ExportDialog, ExportOutcome};
@@ -1624,6 +1628,8 @@ impl SheafApp {
                 end_point_baseline: false,
                 circle: false,
                 absolute: false,
+                snap: false,
+                di: Default::default(),
             });
             self.focus(graph);
             return;
@@ -1648,20 +1654,34 @@ impl SheafApp {
         };
         let placement =
             sheaf_plot::stack_places(project, graph, layer).ok().and_then(|p| p.get(plot).copied()).unwrap_or_default();
-        // A Vertical Cursor (T144) is a thin band in the middle: its centre is the cursor.
+        // A Vertical Cursor (T144, measured 2026-12-11) opens in the middle of the X axis, on the nearest X of the data.
         // Quick Peaks (T140, measured) opens from 20 % to 70 % of the X axis.
         let (u0, u1) = match kind {
-            crate::gadget::GadgetKind::VerticalCursor => (0.49, 0.51),
+            crate::gadget::GadgetKind::VerticalCursor => (0.5, 0.5),
             // Origin's Rise Time gadget starts at 20 % to 70 % of the axis (measured 2026-12-07).
             crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
             // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
             crate::gadget::GadgetKind::Intersect => (0.2, 0.8),
-            crate::gadget::GadgetKind::QuickPeaks => (0.2, 0.7),
+            // Quick Sigmoidal Fit (T141), Statistics and Quick Fit (T143), measured: 20 % to 70 % as well.
+            crate::gadget::GadgetKind::QuickPeaks
+            | crate::gadget::GadgetKind::Sigmoid
+            | crate::gadget::GadgetKind::Statistics
+            | crate::gadget::GadgetKind::QuickFit => (0.2, 0.7),
+            crate::gadget::GadgetKind::Cluster => (0.2, 0.8),
+            // Differentiate and Interpolate (T145), measured: the settings window's X From and To are 20 % and 70 %.
+            crate::gadget::GadgetKind::Differentiate | crate::gadget::GadgetKind::Interpolate => (0.2, 0.7),
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
+        // The FFT gadget's ROI opens over X 0 to 10 whatever the axis (Origin's FFT Preferences, measured).
+        let (x0, x1) = if kind == crate::gadget::GadgetKind::Fft { (0.0, 10.0) } else { (x0, x1) };
         // A Cluster (T146) is a rectangle over the middle half of both axes; Intersect's is `u0..u1`.
-        let (v0, v1) = if kind == crate::gadget::GadgetKind::Intersect { (u0, u1) } else { (0.25, 0.75) };
+        // The Cluster gadget's rectangle opens over 20 % to 80 % of both axes (Origin's own, measured).
+        let (v0, v1) = match kind {
+            crate::gadget::GadgetKind::Intersect => (u0, u1),
+            crate::gadget::GadgetKind::Cluster => (0.2, 0.8),
+            _ => (0.25, 0.75),
+        };
         let (y0, y1) = (placement.source_y(geom.y.from_unit(v0)), placement.source_y(geom.y.from_unit(v1)));
         state.gadget = Some(crate::gadget::Integrator {
             kind,
@@ -1674,7 +1694,35 @@ impl SheafApp {
             end_point_baseline: false,
             circle: false,
             absolute: false,
+            snap: kind == crate::gadget::GadgetKind::VerticalCursor,
+            di: Default::default(),
         });
+        if kind == crate::gadget::GadgetKind::VerticalCursor
+            && let Some(g) = state.gadget.as_mut()
+        {
+            let v = g.snapped(self.doc.project(), graph, g.x0);
+            (g.x0, g.x1) = (v, v);
+        }
+        // Quick Sigmoidal Fit keeps its function choice in `y0` (0 = Boltzmann).
+        if kind == crate::gadget::GadgetKind::Sigmoid
+            && let Some(g) = &mut state.gadget
+        {
+            g.y0 = 0.0;
+        }
+        // Differentiate and Interpolate (T145, measured) first show their settings window; Cancel closes the gadget.
+        if matches!(kind, crate::gadget::GadgetKind::Differentiate | crate::gadget::GadgetKind::Interpolate)
+            && let Some(g) = state.gadget
+        {
+            self.gadget_prefs = Some(GadgetPrefs {
+                graph,
+                from: g.x0.min(g.x1),
+                to: g.x0.max(g.x1),
+                baseline: false,
+                absolute: false,
+                di: g.di,
+                starting: true,
+            });
+        }
         self.focus(graph);
     }
 
@@ -1688,11 +1736,60 @@ impl SheafApp {
             GadgetOp::ToggleBaseline => g.end_point_baseline = !g.end_point_baseline,
             GadgetOp::Preferences => {
                 let (from, to) = (g.x0.min(g.x1), g.x0.max(g.x1));
-                self.gadget_prefs =
-                    Some(GadgetPrefs { graph, from, to, baseline: g.end_point_baseline, absolute: g.absolute });
+                self.gadget_prefs = Some(GadgetPrefs {
+                    graph,
+                    from,
+                    to,
+                    baseline: g.end_point_baseline,
+                    absolute: g.absolute,
+                    di: g.di,
+                    starting: false,
+                });
             }
             GadgetOp::SetRegion(circle) => g.circle = circle,
+            // Origin refits over the range as its Preferences print it (six significant digits: 2.8 to 14.8), which
+            // takes in the rows at the very ends that the opening fit's unrounded range just missed.
+            GadgetOp::SigmoidFunction(i) => {
+                g.y0 = (i + 1) as f64;
+                let six = |v: f64| format!("{v:.5e}").parse().unwrap_or(v);
+                (g.x0, g.x1) = (six(g.x0), six(g.x1));
+            }
+            // FFT (T142): every row of the plot, 4 % of the X extent to spare at each end.
+            GadgetOp::ExpandRange => {
+                let (layer, plot) = (g.layer, g.plot);
+                let span = crate::gadget::gadget_xy(self.doc.project(), graph, layer, plot).and_then(|(x, _)| {
+                    let finite = x.iter().copied().filter(|v| v.is_finite());
+                    let (lo, hi) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+                    (lo <= hi).then_some((lo, hi))
+                });
+                if let (Some((lo, hi)), Some(g)) = (span, state.gadget.as_mut()) {
+                    let pad = 0.04 * (hi - lo);
+                    (g.x0, g.x1) = (lo - pad, hi + pad);
+                }
+            }
+            GadgetOp::DerivOrder(n) => g.di.order = n.clamp(1, 9),
             GadgetOp::Close => state.gadget = None,
+            // Interpolate (T145, measured): the curve goes to the Result sheet of the workbook Interpolate.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Interpolate => {
+                let g = *g;
+                let project = self.doc.project();
+                let name = project
+                    .graph(graph)
+                    .and_then(|gr| gr.layers.get(g.layer))
+                    .and_then(|l| l.plots.get(g.plot))
+                    .and_then(|p| project.column(p.y))
+                    .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+                    .unwrap_or_default();
+                let curve = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)
+                    .map(|(x, y)| g.interpolated(&x, &y))
+                    .unwrap_or_default();
+                if curve.is_empty() {
+                    self.warn("Interpolate: too few points in the range".to_string());
+                    return;
+                }
+                self.doc.apply("Interpolate", |p| crate::gadget::write_interpolation(p, &name, g.di.method, &curve));
+                self.say(format!("The interpolated curve was added to {}", crate::gadget::INTERPOLATE_BOOK));
+            }
             // 2D Integrate (T198): a row of the results table.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Integrate2d => {
                 let g = *g;
@@ -1703,6 +1800,21 @@ impl SheafApp {
                 let rect = [g.x0.min(g.x1), g.x0.max(g.x1), g.y0.min(g.y1), g.y0.max(g.y1)];
                 self.doc.apply("2D Integrate", |p| crate::gadget::write_volume(p, rect, &v));
                 self.say(format!("The volume was added to {}", crate::gadget::VOLUME_BOOK));
+            }
+            // Cluster (T146): the statistics table of the points inside (or outside) is appended to [Cluster]RegionStats.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Cluster => {
+                let g = *g;
+                let outer = crate::gadget_cluster::is_outer(&g);
+                let found = g.cluster_hits(self.doc.project(), graph, outer, false);
+                let rows = crate::gadget_cluster::table(&found);
+                let region = crate::gadget_cluster::region(&g);
+                self.doc.apply("Cluster", |p| crate::gadget_cluster::write_report(p, region, &rows));
+                self.logs.result("Cluster Gadget", crate::gadget_cluster::log_lines(region, &rows));
+                self.say(format!(
+                    "The statistics were added to [{}]{}",
+                    crate::gadget_cluster::CLUSTER_BOOK,
+                    crate::gadget_cluster::CLUSTER_SHEET
+                ));
             }
             // Quick Peaks (T140): the peaks of the range are appended to the QkPeak Result sheet.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::QuickPeaks => {
@@ -1723,6 +1835,39 @@ impl SheafApp {
                 }
                 self.doc.apply("Quick Peaks", |p| crate::gadget::write_quick_peaks(p, &name, &found));
                 self.say(format!("The peaks were added to {}", crate::gadget::QUICK_PEAKS_BOOK));
+            }
+            // Quick Sigmoidal Fit (T141): the fit curve goes to the source sheet, the report to the Results Log.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Sigmoid => {
+                let g = *g;
+                let project = self.doc.project();
+                let column = project
+                    .graph(graph)
+                    .and_then(|gr| gr.layers.get(g.layer))
+                    .and_then(|l| l.plots.get(g.plot))
+                    .map(|p| p.y);
+                // The Results Log gets the fit of the range as it stands; the curve is Origin's refit over the range
+                // rounded to six significant digits (2.8 to 14.8), which takes in the rows at the very ends.
+                let six = |v: f64| format!("{v:.5e}").parse().unwrap_or(v);
+                let mut rounded = g;
+                (rounded.x0, rounded.x1) = (six(g.x0), six(g.x1));
+                let fits = crate::gadget::gadget_xy(project, graph, g.layer, g.plot)
+                    .map(|(x, y)| (g.sigmoid(&x, &y), rounded.sigmoid(&x, &y)));
+                let (Some(column), Some((Some(fit), curve_fit))) = (column, fits) else {
+                    self.warn("Sigmoidal fit failed in the range".to_string());
+                    return;
+                };
+                let (from, to) = (rounded.x0.min(rounded.x1), rounded.x0.max(rounded.x1));
+                let name = self
+                    .doc
+                    .project()
+                    .column(column)
+                    .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+                    .unwrap_or_default();
+                self.doc.apply("Quick Sigmoidal Fit", |p| {
+                    crate::gadget::write_sigmoid_curve(p, column, &name, curve_fit.as_ref().unwrap_or(&fit), from, to);
+                });
+                self.logs.result(format!("Sigmoidal Fit ({}) of {name}", fit.function), fit.report_lines());
+                self.say("The fit curve was added to the source sheet");
             }
             GadgetOp::NewOutput => {
                 let g = *g;
@@ -7508,10 +7653,25 @@ impl SheafApp {
     /// The Integrate gadget's Preferences window (T357): X From and To, the baseline and the area type; OK applies
     /// them to the gadget (a view setting, not an undo step).
     fn gadget_prefs_frame(&mut self, ctx: &egui::Context) {
+        use crate::gadget::GadgetKind;
+        let kind = self.gadget_prefs.and_then(|p| self.graphs.get(&p.graph).and_then(|s| s.gadget)).map(|g| g.kind);
+        let fft = kind == Some(GadgetKind::Fft);
+        let differentiate = kind == Some(GadgetKind::Differentiate);
+        let interpolate = kind == Some(GadgetKind::Interpolate);
         let Some(p) = &mut self.gadget_prefs else { return };
         let mut open = true;
         let mut done = None;
-        egui::Window::new("Integrate Gadget Preferences")
+        // Differentiate and Interpolate (T145, measured): Origin's settings window titles.
+        let title = if differentiate {
+            "Differentiate: addtool_curve_deriv"
+        } else if interpolate {
+            "Interpolate: addtool_curve_interp"
+        } else if fft {
+            "FFT Preferences"
+        } else {
+            "Integrate Gadget Preferences"
+        };
+        egui::Window::new(title)
             .id(egui::Id::new("integrate_gadget_prefs"))
             .open(&mut open)
             .collapsible(false)
@@ -7524,18 +7684,65 @@ impl SheafApp {
                     ui.label("X To");
                     ui.add(egui::DragValue::new(&mut p.to).speed(0.01));
                     ui.end_row();
-                    ui.label("Baseline");
-                    ui.vertical(|ui| {
-                        ui.radio_value(&mut p.baseline, false, "Zero (Y = 0)");
-                        ui.radio_value(&mut p.baseline, true, "Straight line through the end points");
-                    });
-                    ui.end_row();
-                    ui.label("Area Type");
-                    ui.vertical(|ui| {
-                        ui.radio_value(&mut p.absolute, false, "Mathematical Area");
-                        ui.radio_value(&mut p.absolute, true, "Absolute Area");
-                    });
-                    ui.end_row();
+                    if differentiate {
+                        ui.label("Derivative Order");
+                        egui::ComboBox::from_id_salt("deriv_order").selected_text(p.di.order.to_string()).show_ui(
+                            ui,
+                            |ui| {
+                                for n in 1..=9usize {
+                                    ui.selectable_value(&mut p.di.order, n, n.to_string());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Savitzky-Golay Smooth");
+                        ui.checkbox(&mut p.di.smooth, "");
+                        ui.end_row();
+                        ui.add_enabled_ui(p.di.smooth, |ui| ui.label("Polynomial Order"));
+                        ui.add_enabled_ui(p.di.smooth, |ui| {
+                            egui::ComboBox::from_id_salt("deriv_poly").selected_text(p.di.poly.to_string()).show_ui(
+                                ui,
+                                |ui| {
+                                    for n in 1..=9usize {
+                                        ui.selectable_value(&mut p.di.poly, n, n.to_string());
+                                    }
+                                },
+                            );
+                        });
+                        ui.end_row();
+                        ui.add_enabled_ui(p.di.smooth, |ui| ui.label("Points of Window"));
+                        ui.add_enabled(p.di.smooth, egui::DragValue::new(&mut p.di.window).range(3..=1000));
+                        ui.end_row();
+                    }
+                    if interpolate {
+                        ui.label("Method");
+                        egui::ComboBox::from_id_salt("interp_method").selected_text(p.di.method.name()).show_ui(
+                            ui,
+                            |ui| {
+                                for m in crate::gadget::InterpKind::ALL {
+                                    ui.selectable_value(&mut p.di.method, m, m.name());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Number of Points");
+                        ui.add(egui::DragValue::new(&mut p.di.npts).range(2..=100_000));
+                        ui.end_row();
+                    }
+                    if !fft && !differentiate && !interpolate {
+                        ui.label("Baseline");
+                        ui.vertical(|ui| {
+                            ui.radio_value(&mut p.baseline, false, "Zero (Y = 0)");
+                            ui.radio_value(&mut p.baseline, true, "Straight line through the end points");
+                        });
+                        ui.end_row();
+                        ui.label("Area Type");
+                        ui.vertical(|ui| {
+                            ui.radio_value(&mut p.absolute, false, "Mathematical Area");
+                            ui.radio_value(&mut p.absolute, true, "Absolute Area");
+                        });
+                        ui.end_row();
+                    }
                 });
                 ui.add_space(6.0);
                 done = crate::dialogs::frame::button_row(ui, false);
@@ -7547,6 +7754,7 @@ impl SheafApp {
             {
                 if let Some(g) = self.graphs.get_mut(&p.graph).and_then(|s| s.gadget.as_mut()) {
                     (g.x0, g.x1, g.end_point_baseline, g.absolute) = (p.from, p.to, p.baseline, p.absolute);
+                    g.di = p.di;
                 }
                 self.gadget_prefs = None;
             }
@@ -7554,6 +7762,14 @@ impl SheafApp {
             Some(crate::dialogs::frame::DialogButton::Cancel) => self.gadget_prefs = None,
             _ if !open => self.gadget_prefs = None,
             _ => {}
+        }
+        // Cancelling the settings window that came before the gadget leaves no gadget (Origin starts it from OK).
+        if self.gadget_prefs.is_none()
+            && p.starting
+            && matches!(done, Some(crate::dialogs::frame::DialogButton::Cancel) | None)
+            && let Some(s) = self.graphs.get_mut(&p.graph)
+        {
+            s.gadget = None;
         }
     }
 

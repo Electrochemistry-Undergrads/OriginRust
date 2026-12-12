@@ -22,19 +22,20 @@
 //! whose height above it is at least 20 % of the largest, shades each peak's area, draws the baseline and
 //! writes each peak's X above it; "New Output" appends the peaks to the QkPeak workbook's Result sheet.
 //!
-//! The Quick Sigmoidal Fit gadget (T141, Gadgets > Quick Sigmoidal Fit, not measured) fits the built-in
-//! Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))` to the rows inside the range, draws the
-//! fitted curve over the range and shows x0 and dx.
+//! The Quick Sigmoidal Fit gadget (T141, Gadgets > Quick Sigmoidal Fit, measured) fits Boltzmann (or the
+//! function chosen in its menu) to the rows inside the range, draws the fit curve in blue and the asymptotes
+//! A1 and A2 in red, and labels the function, parameters and derived quantities; "New Output" appends the
+//! fit curve to the source sheet and the report to the Results Log.
 //!
-//! The FFT gadget (T142, Gadgets > FFT, not measured) takes the rows inside the range at their mean X step,
-//! computes the one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`, Origin's FFT defaults with
-//! that sampling interval), draws it as a small chart at the top of the range and names the strongest
-//! frequency above zero.
+//! The FFT gadget (T142, Gadgets > FFT, measured) opens over X 0 to 10 (not a part of the axis) and takes the rows
+//! strictly inside the range at their mean X step; their one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`,
+//! Analysis > FFT's defaults) is shown in a floating FFTPREVIEW window with Origin's options Rescale, Log Scale and
+//! Keep DC Offset. The range itself shows no label.
 //!
-//! The Statistics gadget (T143, Gadgets > Statistics, not measured) shows the count, mean, standard
-//! deviation, minimum and maximum of the Y values inside the range; the Quick Fit gadget (T143, Gadgets >
-//! Quick Fit, linear only) fits a straight line to them by least squares, draws it over the range and
-//! shows its equation and R².
+//! The Statistics gadget (T143, Gadgets > Statistics, measured 2026-12-08) shows the count, mean and
+//! standard deviation of the Y values strictly inside the range and draws the mean line; the Quick Fit
+//! gadget (T143, Gadgets > Quick Fit, linear only) fits a straight line to them by least squares, draws it
+//! over the rows used and shows intercept, slope and X intercept.
 
 use crate::actions::Action;
 use crate::menus::{self, MenuContext};
@@ -75,6 +76,62 @@ pub enum GadgetKind {
     Integrate2d,
 }
 
+/// The interpolation methods of the Interpolate gadget's settings (T145, measured): Origin's list is Linear (the
+/// default), Cubic Spline, Cubic B-Spline and Akima Spline.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InterpKind {
+    #[default]
+    Linear,
+    CubicSpline,
+    BSpline,
+    Akima,
+}
+
+impl InterpKind {
+    pub const ALL: [InterpKind; 4] =
+        [InterpKind::Linear, InterpKind::CubicSpline, InterpKind::BSpline, InterpKind::Akima];
+
+    /// The name in Origin's Method list.
+    pub fn name(self) -> &'static str {
+        match self {
+            InterpKind::Linear => "Linear",
+            InterpKind::CubicSpline => "Cubic Spline",
+            InterpKind::BSpline => "Cubic B-Spline",
+            InterpKind::Akima => "Akima Spline",
+        }
+    }
+
+    fn method(self) -> sheaf_calc::interp::InterpMethod {
+        use sheaf_calc::interp::InterpMethod as M;
+        match self {
+            InterpKind::Linear => M::Linear,
+            InterpKind::CubicSpline => M::CubicSpline,
+            InterpKind::BSpline => M::BSpline,
+            InterpKind::Akima => M::Akima,
+        }
+    }
+}
+
+/// The settings of the Differentiate and Interpolate gadgets (T145, measured defaults).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DiffInterp {
+    /// Differentiate: Derivative Order, 1 to 9 (default 1).
+    pub order: usize,
+    /// Differentiate: Savitzky-Golay Smooth (off), its Polynomial Order (2) and Points of Window (10).
+    pub smooth: bool,
+    pub poly: usize,
+    pub window: usize,
+    /// Interpolate: Method (Linear) and Number of Points (100).
+    pub method: InterpKind,
+    pub npts: usize,
+}
+
+impl Default for DiffInterp {
+    fn default() -> Self {
+        DiffInterp { order: 1, smooth: false, poly: 2, window: 10, method: InterpKind::Linear, npts: 100 }
+    }
+}
+
 /// What the 2D Integrate gadget shows (T189): of the grid cells whose centres are inside the
 /// rectangle, how many, the least, greatest, mean, standard deviation and sum of Z, and the volume
 /// (the sum of Z times the area of a cell).
@@ -107,6 +164,50 @@ impl Integrator {
         let (cells, area) = sheaf_plot::field_cells(project, layer)?;
         volume_in(&cells, area, (self.x0, self.x1), (self.y0, self.y1), self.circle, self.end_point_baseline)
     }
+}
+
+/// The long name of the workbook the Interpolate gadget's New Output writes to (T145, measured: workbook
+/// "Interpolate", sheet "Result").
+pub const INTERPOLATE_BOOK: &str = "Interpolate";
+pub const INTERPOLATE_SHEET: &str = "Result";
+
+/// Interpolate's New Output (T145, measured): the curve as an X column "Interpolated X1" and a Y column "Interpolated Y1"
+/// commented `Linear interp of "Y"`, in the Result sheet of the workbook Interpolate (made the first time; a later
+/// output adds a pair numbered 2, 3 ..., which Origin was not asked). Returns the workbook.
+pub fn write_interpolation(p: &mut Project, plot: &str, method: InterpKind, curve: &[(f64, f64)]) -> WindowId {
+    use sheaf_core::{ColumnData, Designation};
+    let existing = p.workbooks().find(|b| b.long_name == INTERPOLATE_BOOK).map(|b| b.id);
+    let book = match existing {
+        Some(book) => book,
+        None => {
+            let book = p.add_workbook(INTERPOLATE_BOOK);
+            if let Some(b) = p.workbook_mut(book)
+                && let Some(s) = b.sheets.first_mut()
+            {
+                s.name = INTERPOLATE_SHEET.to_string();
+                s.columns.clear();
+            }
+            book
+        }
+    };
+    let pairs = p.workbook(book).and_then(|b| b.sheets.first()).map_or(0, |s| s.columns.len() / 2) + 1;
+    let xs: Vec<f64> = curve.iter().map(|c| c.0).collect();
+    let ys: Vec<f64> = curve.iter().map(|c| c.1).collect();
+    for (k, (designation, data)) in
+        [(Designation::X, ColumnData::numeric(xs)), (Designation::Y, ColumnData::numeric(ys))].into_iter().enumerate()
+    {
+        if let Ok(id) = p.add_column(book, 0, designation, data)
+            && let Some(c) = p.column_mut(id)
+        {
+            if k == 0 {
+                c.long_name = format!("Interpolated X{pairs}");
+            } else {
+                c.long_name = format!("Interpolated Y{pairs}");
+                c.comments = format!("{} interp of \"{plot}\"", method.name());
+            }
+        }
+    }
+    book
 }
 
 /// Adds a row with the rectangle and its [`Volume`] to the workbook named [`VOLUME_BOOK`], made with
@@ -282,44 +383,152 @@ pub fn fwhm(points: &[(f64, f64)], half: f64) -> f64 {
     }
 }
 
-/// The Cluster gadget's numbers: how many points are inside and their mean X and Y.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClusterStats {
-    pub n: usize,
-    pub mean_x: f64,
-    pub mean_y: f64,
+/// The options of the FFT gadget's preview window, all on when it opens (measured: Rescale, Log Scale and
+/// Keep DC Offset).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FftView {
+    pub rescale: bool,
+    pub log: bool,
+    pub keep_dc: bool,
 }
 
-/// A small line chart of `(u, v)` in the top third of `range`, both scaled to their own extent.
-fn mini_chart(painter: &egui::Painter, range: Rect, pts: &[(f64, f64)]) {
-    let chart = Rect::from_min_max(
-        range.left_top() + egui::vec2(4.0, 20.0),
-        Pos2::new(range.right() - 4.0, range.top() + 20.0 + range.height() / 3.0),
-    );
-    if chart.width() <= 20.0 || chart.height() <= 20.0 {
-        return;
+impl Default for FftView {
+    fn default() -> Self {
+        FftView { rescale: true, log: true, keep_dc: true }
     }
-    painter.rect_filled(chart, 0.0, Color32::from_rgba_unmultiplied(255, 255, 255, 220));
-    painter.rect_stroke(chart, 0.0, Stroke::new(1.0_f32, Color32::GRAY), egui::StrokeKind::Inside);
-    let finite: Vec<(f64, f64)> = pts.iter().copied().filter(|(u, v)| u.is_finite() && v.is_finite()).collect();
-    let ext = |f: &dyn Fn(&(f64, f64)) -> f64| {
-        finite.iter().map(f).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)))
-    };
-    let ((u0, u1), (v0, v1)) = (ext(&|p| p.0), ext(&|p| p.1));
-    if u1 <= u0 {
-        return;
+}
+
+/// What the preview plots (frequency across, amplitude up) and the axis ranges it shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FftPlot {
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    /// X axis from 0 to the largest frequency plus a tenth.
+    pub x_axis: (f64, f64),
+    /// Y axis: with Log Scale the smallest and largest positive amplitude each widened by a factor of 2.35,
+    /// else from 0 to twice the largest amplitude rounded up to one significant digit (1.957 gave 4).
+    pub y_axis: (f64, f64),
+}
+
+/// Origin's preview of the spectrum: without Keep DC Offset the zero frequency's amplitude is set to 0 (in
+/// the preview's sheet too), with Log Scale rows of 0 are not drawn and do not count for the Y axis.
+pub fn fft_plot(frequency: &[f64], amplitude: &[f64], view: FftView) -> Option<FftPlot> {
+    let mut y = amplitude.to_vec();
+    if !view.keep_dc
+        && let Some(first) = y.first_mut()
+    {
+        *first = 0.0;
     }
-    let vspan = if v1 > v0 { v1 - v0 } else { 1.0 };
-    let line: Vec<Pos2> = finite
-        .iter()
-        .map(|(u, v)| {
-            Pos2::new(
-                chart.left() + ((u - u0) / (u1 - u0)) as f32 * chart.width(),
-                chart.bottom() - ((v - v0) / vspan) as f32 * chart.height(),
-            )
-        })
-        .collect();
-    painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(200, 30, 30))));
+    let x = frequency.to_vec();
+    let fmax = x.iter().copied().fold(0.0, f64::max);
+    let drawn = y.iter().copied().filter(|v| v.is_finite() && (*v > 0.0 || !view.log));
+    let (lo, hi) = drawn.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+    if !(fmax > 0.0 && hi.is_finite() && hi > 0.0) {
+        return None;
+    }
+    let y_axis = if view.log { (lo / FFT_LOG_PAD, hi * FFT_LOG_PAD) } else { (0.0, round_up_one_digit(2.0 * hi)) };
+    Some(FftPlot { x, y, x_axis: (0.0, fmax * 1.1), y_axis })
+}
+
+/// `v` rounded up to one significant digit (3.91 to 4, 5.97 to 6, 0.032 to 0.04).
+fn round_up_one_digit(v: f64) -> f64 {
+    let p = 10f64.powi(v.log10().floor() as i32);
+    ((v / p) * (1.0 - 1e-12)).ceil() * p
+}
+
+/// The factor the preview widens a logarithmic Y axis by (measured: 6E-5 to 7 around 1.4E-4 to 3.0).
+pub const FFT_LOG_PAD: f64 = 2.35;
+
+/// The floating FFTPREVIEW window (Origin shows the spectrum in its own graph window): the amplitude against
+/// the frequency of the range's rows on a yellow ground, with the three options in its corner.
+fn fft_preview(ctx: &egui::Context, graph: WindowId, spectrum: Option<&(Vec<f64>, Vec<f64>)>) {
+    let key = egui::Id::new(("fft_preview_view", graph.0));
+    let mut view = ctx.data_mut(|d| d.get_temp::<FftView>(key)).unwrap_or_default();
+    egui::Window::new("FFTPREVIEW")
+        .id(egui::Id::new(("fft_preview", graph.0)))
+        .default_size([520.0, 260.0])
+        .default_pos([60.0, 80.0])
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut view.rescale, "Rescale");
+                ui.checkbox(&mut view.log, "Log Scale");
+                ui.checkbox(&mut view.keep_dc, "Keep DC Offset");
+            });
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(500.0, 200.0), Sense::hover());
+            let painter = ui.painter_at(rect);
+            let ground = rect.shrink2(egui::vec2(46.0, 14.0));
+            painter.rect_filled(ground, 0.0, Color32::from_rgb(255, 255, 153));
+            painter.rect_stroke(ground, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
+            let plot = spectrum.and_then(|(f, a)| fft_plot(f, a, view));
+            let Some(p) = plot else {
+                painter.text(
+                    ground.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Too few points in the range",
+                    egui::FontId::proportional(12.0),
+                    Color32::DARK_GRAY,
+                );
+                return;
+            };
+            let (ya, yb) = if view.log { (p.y_axis.0.log10(), p.y_axis.1.log10()) } else { p.y_axis };
+            let px = |xv: f64| ground.left() + ((xv - p.x_axis.0) / (p.x_axis.1 - p.x_axis.0)) as f32 * ground.width();
+            let py = |yv: f64| {
+                let v = if view.log { yv.log10() } else { yv };
+                ground.bottom() - ((v - ya) / (yb - ya)) as f32 * ground.height()
+            };
+            let font = egui::FontId::proportional(10.0);
+            let step = sheaf_plot::ticks::nice_step(p.x_axis.1 / 5.0);
+            let mut t = 0.0;
+            while t <= p.x_axis.1 {
+                painter.text(
+                    Pos2::new(px(t), ground.bottom() + 2.0),
+                    egui::Align2::CENTER_TOP,
+                    sheaf_core::format::format_general(t, 4),
+                    font.clone(),
+                    Color32::BLACK,
+                );
+                t += step;
+            }
+            if view.log {
+                for k in (ya.ceil() as i32)..=(yb.floor() as i32) {
+                    painter.text(
+                        Pos2::new(ground.left() - 3.0, py(10f64.powi(k))),
+                        egui::Align2::RIGHT_CENTER,
+                        sheaf_core::format::format_general(10f64.powi(k), 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                }
+            } else {
+                let ystep = sheaf_plot::ticks::nice_step(p.y_axis.1 / 4.0);
+                let mut t = 0.0;
+                while t <= p.y_axis.1 {
+                    painter.text(
+                        Pos2::new(ground.left() - 3.0, py(t)),
+                        egui::Align2::RIGHT_CENTER,
+                        sheaf_core::format::format_general(t, 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                    t += ystep;
+                }
+            }
+            painter.text(
+                Pos2::new(ground.center().x, rect.bottom()),
+                egui::Align2::CENTER_BOTTOM,
+                "Frequency",
+                egui::FontId::proportional(11.0),
+                Color32::BLACK,
+            );
+            let pts: Vec<Pos2> =
+                p.x.iter()
+                    .zip(&p.y)
+                    .filter(|(_, yv)| yv.is_finite() && (**yv > 0.0 || !view.log))
+                    .map(|(xv, yv)| Pos2::new(px(*xv), py(*yv).clamp(ground.top(), ground.bottom())))
+                    .collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::BLACK)));
+        });
+    ctx.data_mut(|d| d.insert_temp(key, view));
 }
 
 /// The Y of a polyline at `xv`: straight interpolation on the first segment that spans it.
@@ -361,16 +570,111 @@ pub struct LineFit {
     pub r2: f64,
 }
 
-/// The Quick Sigmoidal Fit result: the fitted parameters A1, A2, x0, dx and the function to draw.
+/// Origin's list of sigmoidal functions for the Quick Sigmoidal Fit gadget (its Change Function menu, measured
+/// 2026-12-08). The first one is the default. Functions the fitting library lacks are greyed in the menu.
+pub const SIGMOID_FUNCTIONS: [&str; 24] = [
+    "Boltzmann",
+    "BiDoseResp",
+    "BiHill",
+    "BoltzIV",
+    "DoubleBoltzmann",
+    "DoseResp",
+    "Hill",
+    "Hill1",
+    "Logistic",
+    "Logistic5",
+    "MichaelisMenten",
+    "SGompertz",
+    "Slogistic1",
+    "Slogistic2",
+    "Slogistic3",
+    "SRichards1",
+    "SRichards2",
+    "SWeibull1",
+    "SWeibull2",
+    "BiPhasic",
+    "OneSiteBind",
+    "OneSiteComp",
+    "TwoSiteBind",
+    "TwoSiteComp",
+];
+
+/// A number as Origin's gadget labels print it (its "System" digits): up to five decimals with the trailing
+/// zeros dropped, and scientific notation such as `8.38753E6` from one million up.
+pub fn sigmoid_number(v: f64) -> String {
+    if !v.is_finite() {
+        return "--".to_string();
+    }
+    let trim = |s: String| -> String {
+        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+    };
+    if v != 0.0 && v.abs() >= 1e6 {
+        let e = format!("{v:.5e}");
+        let (m, x) = e.split_once('e').unwrap_or((&e, "0"));
+        return format!("{}E{x}", trim(m.to_string()));
+    }
+    let t = trim(format!("{v:.5}"));
+    if t == "-0" { "0".to_string() } else { t }
+}
+
+/// The Quick Sigmoidal Fit result: the function, its fitted parameters (with their standard errors) and
+/// derived quantities, and the fit statistics.
 pub struct SigmoidFit {
+    pub function: &'static str,
+    pub names: Vec<String>,
     pub params: Vec<f64>,
+    pub errors: Vec<f64>,
+    /// The function's derived quantities (span, EC50, ...), in Origin's order.
+    pub derived: Vec<(String, f64)>,
+    pub reduced_chi_sqr: f64,
+    pub adj_r_squared: f64,
     pub func: sheaf_fit::nlsf::FitFunction,
 }
 
 impl SigmoidFit {
+    /// A fitted parameter or derived quantity by name; NaN when the function has none.
     pub fn value(&self, name: &str) -> f64 {
-        let i = ["A1", "A2", "x0", "dx"].iter().position(|n| *n == name).unwrap_or(0);
-        self.params.get(i).copied().unwrap_or(f64::NAN)
+        self.names
+            .iter()
+            .position(|n| n == name)
+            .map(|i| self.params[i])
+            .or_else(|| self.derived.iter().find(|(n, _)| n == name).map(|(_, v)| *v))
+            .unwrap_or(f64::NAN)
+    }
+
+    /// The gadget's label: "Function = name", then the parameters and derived quantities, two to a line.
+    pub fn label_lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("Function = {}", self.function)];
+        let items: Vec<String> = self
+            .names
+            .iter()
+            .zip(&self.params)
+            .map(|(n, v)| (n.as_str(), *v))
+            .chain(self.derived.iter().map(|(n, v)| (n.as_str(), *v)))
+            .map(|(n, v)| format!("{n} = {}", sigmoid_number(v)))
+            .collect();
+        lines.extend(items.chunks(2).map(|c| c.join(", ")));
+        lines
+    }
+
+    /// The Results Log report of New Output: parameters with errors, derived quantities and the statistics.
+    pub fn report_lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("Equation: {}", self.func.equation), "Weighting: No Weighting".to_string()];
+        for (n, v) in self.names.iter().zip(&self.params).zip(&self.errors).map(|((n, v), e)| (n, (*v, *e))) {
+            lines.push(format!("  {n} = {} +/- {}", sigmoid_number(v.0), sigmoid_number(v.1)));
+        }
+        lines.extend(self.derived.iter().map(|(n, v)| format!("  {n} = {}", sigmoid_number(*v))));
+        lines.push(format!("  Reduced Chi-Sqr = {}", sigmoid_number(self.reduced_chi_sqr)));
+        lines.push(format!("  Adj. R-Square = {}", sigmoid_number(self.adj_r_squared)));
+        lines
+    }
+
+    /// The fit curve over `from..to`, `points` values.
+    pub fn curve(&self, from: f64, to: f64, points: usize) -> (Vec<f64>, Vec<f64>) {
+        let n = points.max(2);
+        let xs: Vec<f64> = (0..n).map(|k| from + (to - from) * k as f64 / (n - 1) as f64).collect();
+        let ys = xs.iter().map(|&v| self.func.eval(&self.params, v)).collect();
+        (xs, ys)
     }
 }
 
@@ -397,10 +701,28 @@ pub struct Integrator {
     /// Integrate only (T357): the area of the absolute value of the curve (Origin's Absolute area type)
     /// instead of the signed area.
     pub absolute: bool,
+    /// Differentiate and Interpolate (T145): their settings.
+    pub di: DiffInterp,
+    /// Vertical Cursor only (T144, measured): "Snap Cursor to Nearest X", on by default.
+    pub snap: bool,
+}
+
+/// One row of the Vertical Cursor's table: the cursor's X in the plot's layer, the plot's Y there and the
+/// plot's name (its Y column's short name).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CursorRow {
+    pub layer: usize,
+    pub plot: usize,
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
 }
 
 /// Anchor points of the Quick Peaks baseline (Origin's "Maximum Anchor Points" default).
 pub const QUICK_PEAKS_ANCHORS: usize = 8;
+
+/// The fewest rows the FFT gadget transforms (Origin made a spectrum from 2 and from 3 rows).
+pub const FFT_MIN_POINTS: usize = 2;
 
 /// One peak of the Quick Peaks gadget (the columns of its Result sheet).
 #[derive(Clone, Debug, PartialEq)]
@@ -491,6 +813,149 @@ pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> Wi
     book
 }
 
+/// New Output of the Quick Sigmoidal Fit gadget: two columns after the last column of the plot's own sheet,
+/// "SigmoidalFit X1" and "SigmoidalFit Y1" (comment "<function> Fit of <plot>"), the fit curve in 1000 points
+/// from one end of the range to the other.
+pub fn write_sigmoid_curve(
+    p: &mut Project,
+    source: sheaf_core::ColumnId,
+    plot: &str,
+    fit: &SigmoidFit,
+    from: f64,
+    to: f64,
+) {
+    use sheaf_core::{ColumnData, Designation};
+    let Some((book, sheet)) = p.locate(source).and_then(|(b, s, _)| {
+        let i = b.sheets.iter().position(|w| std::ptr::eq(w, s))?;
+        Some((b.id, i))
+    }) else {
+        return;
+    };
+    let (xs, ys) = fit.curve(from, to, 1000);
+    for (k, (designation, values)) in [(Designation::X, xs), (Designation::Y, ys)].into_iter().enumerate() {
+        if let Ok(id) = p.add_column(book, sheet, designation, ColumnData::numeric(values))
+            && let Some(c) = p.column_mut(id)
+        {
+            c.long_name = format!("SigmoidalFit {}1", if k == 0 { "X" } else { "Y" });
+            if k == 1 {
+                c.comments = format!("{} Fit of {plot}", fit.function);
+            }
+        }
+    }
+}
+
+/// The name a gadget shows for its plot: the Y column's long name, else its short name.
+fn plot_name(project: &Project, graph: WindowId, layer: usize, plot: usize) -> String {
+    project
+        .graph(graph)
+        .and_then(|g| g.layers.get(layer))
+        .and_then(|l| l.plots.get(plot))
+        .and_then(|p| project.column(p.y))
+        .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+        .unwrap_or_default()
+}
+
+/// The Y axis title of the Differentiate preview's second layer (measured: "1st Deriv").
+pub fn deriv_title(order: usize) -> String {
+    let suffix = match order % 100 {
+        11..=13 => "th",
+        _ => match order % 10 {
+            1 => "st",
+            2 => "nd",
+            3 => "rd",
+            _ => "th",
+        },
+    };
+    format!("{order}{suffix} Deriv")
+}
+
+/// The floating preview graph of the Differentiate gadget (Origin's gDerivative window, measured): two stacked layers
+/// with a shared X axis over the rows used, the curve above and its derivative below, titled "1st Deriv".
+fn deriv_preview(ctx: &egui::Context, graph: WindowId, g: &Integrator, x: &[f64], y: &[f64], name: String) {
+    let d = g.derivative(x, y);
+    let src: Vec<(f64, f64)> = match rows_strictly_in(x, g.x0, g.x1) {
+        Some((a, b)) => x[a - 1..b].iter().copied().zip(y[a - 1..b].iter().copied()).collect(),
+        None => Vec::new(),
+    };
+    egui::Window::new("gDerivative")
+        .id(egui::Id::new(("deriv_preview", graph.0)))
+        .default_size([520.0, 330.0])
+        .default_pos([60.0, 80.0])
+        .show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(500.0, 300.0), Sense::hover());
+            let painter = ui.painter_at(rect);
+            let font = egui::FontId::proportional(10.0);
+            let layers = [(&src, name.as_str()), (&d, "")];
+            let titles = [name.clone(), deriv_title(g.di.order)];
+            let finite = |v: &[(f64, f64)]| -> Vec<(f64, f64)> {
+                v.iter().copied().filter(|p| p.0.is_finite() && p.1.is_finite()).collect()
+            };
+            let all_x: Vec<f64> = finite(&src).iter().map(|p| p.0).collect();
+            let (x0, x1) = all_x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+            if x1.partial_cmp(&x0) != Some(std::cmp::Ordering::Greater) {
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Too few points in the range",
+                    egui::FontId::proportional(12.0),
+                    Color32::DARK_GRAY,
+                );
+                return;
+            }
+            let height = (rect.height() - 40.0) / 2.0;
+            for (i, (pts, _)) in layers.iter().enumerate() {
+                let ground = Rect::from_min_size(
+                    Pos2::new(rect.left() + 50.0, rect.top() + 6.0 + i as f32 * height),
+                    egui::vec2(rect.width() - 80.0, height - 4.0),
+                );
+                painter.rect_stroke(ground, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
+                let pts = finite(pts);
+                let (lo, hi) =
+                    pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.1), b.max(p.1)));
+                let (lo, hi) = if hi > lo { (lo, hi) } else { (lo - 1.0, lo + 1.0) };
+                let pad = 0.05 * (hi - lo);
+                let (ya, yb) = (lo - pad, hi + pad);
+                let px = |xv: f64| ground.left() + ((xv - x0) / (x1 - x0)) as f32 * ground.width();
+                let py = |yv: f64| ground.bottom() - ((yv - ya) / (yb - ya)) as f32 * ground.height();
+                let line: Vec<Pos2> = pts.iter().map(|p| Pos2::new(px(p.0), py(p.1))).collect();
+                painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::BLACK)));
+                let ystep = sheaf_plot::ticks::nice_step((yb - ya) / 4.0);
+                let mut t = (ya / ystep).ceil() * ystep;
+                while t <= yb {
+                    painter.text(
+                        Pos2::new(ground.right() + 3.0, py(t)),
+                        egui::Align2::LEFT_CENTER,
+                        sheaf_core::format::format_general(t, 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                    t += ystep;
+                }
+                painter.text(
+                    Pos2::new(rect.left() + 8.0, ground.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    &titles[i],
+                    egui::FontId::proportional(11.0),
+                    Color32::BLACK,
+                );
+                if i == 1 {
+                    let xstep = sheaf_plot::ticks::nice_step((x1 - x0) / 6.0);
+                    let mut t = (x0 / xstep).ceil() * xstep;
+                    while t <= x1 {
+                        painter.text(
+                            Pos2::new(px(t), ground.bottom() + 2.0),
+                            egui::Align2::CENTER_TOP,
+                            sheaf_core::format::format_general(t, 4),
+                            font.clone(),
+                            Color32::BLACK,
+                        );
+                        t += xstep;
+                    }
+                }
+            }
+        });
+}
+
 /// What the gadget asks the app to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GadgetOp {
@@ -502,6 +967,13 @@ pub enum GadgetOp {
     NewOutput,
     /// Integrate only (T357): open the Preferences window (range, baseline, area type).
     Preferences,
+    /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
+    SigmoidFunction(usize),
+    /// FFT only (T142): widen the range to take in every row of the plot, with 4 % of the X extent to spare at
+    /// each end.
+    ExpandRange,
+    /// Differentiate only (T145): Show 1st Derivative or Show 2nd Derivative.
+    DerivOrder(usize),
     Close,
 }
 
@@ -566,6 +1038,16 @@ pub fn rows_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
     Some((start + 1, start + len))
 }
 
+/// Like [`rows_in`] but a row exactly on an end of the range is left out (measured in Origin: the Statistics
+/// gadget counts 9 rows, 6 to 14, for x = 0 to 20 step 1 and the range 5 to 15; the FFT gadget uses no point on an end).
+pub fn rows_strictly_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
+    let (lo, hi) = (x0.min(x1), x0.max(x1));
+    let inside = |v: f64| v > lo && v < hi;
+    let start = x.iter().position(|v| inside(*v))?;
+    let len = x[start..].iter().take_while(|v| inside(**v)).count();
+    Some((start + 1, start + len))
+}
+
 impl Integrator {
     /// Intersect gadget: where the gadget's plot crosses each other visible plot of numbers of its layer,
     /// with X inside the range, sorted by X.
@@ -591,77 +1073,83 @@ impl Integrator {
         out
     }
 
-    /// Quick Sigmoidal Fit gadget: the Boltzmann fit of the rows inside the range; `None` with fewer than five
-    /// points or when the fit fails.
+    /// The sigmoidal function this gadget fits (Quick Sigmoidal Fit): `y0` holds its 1-based index in
+    /// [`SIGMOID_FUNCTIONS`], 0 meaning the default, Boltzmann (the rectangle's Y ends are not used by this gadget).
+    pub fn sigmoid_function(&self) -> &'static str {
+        let k = if self.y0.is_finite() { self.y0 as i64 } else { 0 };
+        usize::try_from(k - 1).ok().and_then(|i| SIGMOID_FUNCTIONS.get(i)).copied().unwrap_or(SIGMOID_FUNCTIONS[0])
+    }
+
+    /// Quick Sigmoidal Fit gadget: the fit of the chosen function (Boltzmann by default) to the rows inside the
+    /// range; `None` with fewer points than parameters plus one (at least five) or when the fit fails.
     pub fn sigmoid(&self, x: &[f64], y: &[f64]) -> Option<SigmoidFit> {
         let (a, b) = rows_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
         if xs.iter().zip(ys).filter(|(u, v)| u.is_finite() && v.is_finite()).count() < 5 {
             return None;
         }
-        let func = sheaf_fit::library::get("Boltzmann")?;
+        let function = self.sigmoid_function();
+        let func = sheaf_fit::library::get(function)?;
         let report = sheaf_fit::nlsf::fit(&func, xs, ys, &Default::default()).ok()?;
+        let derived = sheaf_fit::library::derived_values(function, &report.params);
         let params: Vec<f64> = report.params.iter().map(|p| p.value).collect();
-        params.iter().all(|v| v.is_finite()).then_some(SigmoidFit { params, func })
+        params.iter().all(|v| v.is_finite()).then(|| SigmoidFit {
+            function,
+            names: report.params.iter().map(|p| p.name.clone()).collect(),
+            errors: report.params.iter().map(|p| p.std_error).collect(),
+            params,
+            derived,
+            reduced_chi_sqr: report.stats.reduced_chi_sqr,
+            adj_r_squared: report.stats.adj_r_squared,
+            func,
+        })
     }
 
-    /// Differentiate gadget: the first derivative at the rows inside the range, as (x, dy/dx).
+    /// Differentiate gadget (T145, measured): the derivative of the rows strictly inside the range, as (x, dy/dx),
+    /// at the settings' order and smoothing. Origin's sheet of `y = x^2` at step 0.5 over 0 to 10 held 1.5 at 0.5, 2x
+    /// inside and 18.5 at 9.5: the end rows use one-sided differences because the rows beyond the range are not
+    /// looked at.
     pub fn derivative(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
-        let Some((a, b)) = rows_in(x, self.x0, self.x1) else { return Vec::new() };
+        let Some((a, b)) = rows_strictly_in(x, self.x0, self.x1) else { return Vec::new() };
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
         if xs.len() < 2 {
             return Vec::new();
         }
-        let d = sheaf_calc::differentiate::differentiate(xs, ys, &Default::default());
+        let opts = sheaf_calc::differentiate::DiffOptions {
+            order: self.di.order.clamp(1, 9),
+            smooth: self.di.smooth,
+            poly: self.di.poly,
+            npts: self.di.window,
+        };
+        let d = sheaf_calc::differentiate::differentiate(xs, ys, &opts);
         xs.iter().copied().zip(d).collect()
     }
 
-    /// Interpolate gadget: the not-a-knot cubic spline through the rows inside the range at 200 even
-    /// steps; empty with fewer than three points.
+    /// Interpolate gadget (T145, measured): the curve through the rows strictly inside the range by the settings'
+    /// method, at the settings' number of points evenly from the left end of the range to the right end (the ends
+    /// are reached by continuing the end segments: Origin's "Y at Left" of `y = x^2` was 7.7 at 2.8, the line through
+    /// the rows 3 and 3.5). Empty with fewer rows than the method needs.
     pub fn interpolated(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
-        let Some((a, b)) = rows_in(x, self.x0, self.x1) else { return Vec::new() };
+        let Some((a, b)) = rows_strictly_in(x, self.x0, self.x1) else { return Vec::new() };
         let pts: Vec<(f64, f64)> = x[a - 1..b]
             .iter()
             .zip(&y[a - 1..b])
             .map(|(u, v)| (*u, *v))
             .filter(|(u, v)| u.is_finite() && v.is_finite())
             .collect();
-        if pts.len() < 3 {
+        let need = if self.di.method == InterpKind::Linear { 2 } else { 3 };
+        if pts.len() < need || self.di.npts < 2 {
             return Vec::new();
         }
         let (xs, ys): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
-        let (lo, hi) =
-            (xs.iter().copied().fold(f64::INFINITY, f64::min), xs.iter().copied().fold(f64::NEG_INFINITY, f64::max));
-        let at: Vec<f64> = (0..=200).map(|k| lo + (hi - lo) * f64::from(k) / 200.0).collect();
         let opts = sheaf_calc::interp::InterpOptions {
-            method: sheaf_calc::interp::InterpMethod::CubicSpline,
+            method: self.di.method.method(),
+            boundary: sheaf_calc::interp::SplineBoundary::Natural,
             ..Default::default()
         };
-        let v = sheaf_calc::interp::interp1(&xs, &ys, &at, &opts);
-        at.into_iter().zip(v).collect()
-    }
-
-    /// Cluster gadget: the points (with numbers) inside the rectangle, as (row, x, y).
-    pub fn cluster_points(&self, x: &[f64], y: &[f64]) -> Vec<(usize, f64, f64)> {
-        let (xl, xh) = (self.x0.min(self.x1), self.x0.max(self.x1));
-        let (yl, yh) = (self.y0.min(self.y1), self.y0.max(self.y1));
-        x.iter()
-            .zip(y)
-            .enumerate()
-            .filter(|(_, (u, v))| u.is_finite() && v.is_finite() && **u >= xl && **u <= xh && **v >= yl && **v <= yh)
-            .map(|(i, (u, v))| (i, *u, *v))
-            .collect()
-    }
-
-    /// Cluster gadget: count and means of the points inside the rectangle; `None` when it holds none.
-    pub fn cluster(&self, x: &[f64], y: &[f64]) -> Option<ClusterStats> {
-        let pts = self.cluster_points(x, y);
-        let n = pts.len();
-        (n > 0).then(|| ClusterStats {
-            n,
-            mean_x: pts.iter().map(|p| p.1).sum::<f64>() / n as f64,
-            mean_y: pts.iter().map(|p| p.2).sum::<f64>() / n as f64,
-        })
+        let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
+        let (gx, gy) = sheaf_calc::interp::interp1xy(&xs, &ys, self.di.npts, Some(lo), Some(hi), &opts);
+        gx.into_iter().zip(gy).collect()
     }
 
     /// Vertical Cursor gadget: the cursor's X (the middle of the band).
@@ -669,21 +1157,58 @@ impl Integrator {
         (self.x0 + self.x1) / 2.0
     }
 
-    /// Vertical Cursor gadget: (plot index, Y at the cursor) for every visible plot of the layer that spans it.
-    pub fn cursor_values(&self, project: &Project, graph: WindowId) -> Vec<(usize, f64)> {
-        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(self.layer)) else { return Vec::new() };
-        let xc = self.cursor_x();
-        (0..l.plots.len())
-            .filter(|&i| l.plots[i].visible)
-            .filter_map(|i| {
-                gadget_xy(project, graph, self.layer, i).and_then(|(x, y)| y_at(&x, &y, xc)).map(|v| (i, v))
+    /// Vertical Cursor gadget (measured 2026-12-11): the nearest X of the gadget's plot to `v` ("Snap Cursor to
+    /// Nearest X"); `v` itself when the plot has no numbers.
+    pub fn snapped(&self, project: &Project, graph: WindowId, v: f64) -> f64 {
+        gadget_xy(project, graph, self.layer, self.plot)
+            .and_then(|(x, _)| {
+                x.into_iter()
+                    .filter(|u| u.is_finite())
+                    .min_by(|a, b| (a - v).abs().partial_cmp(&(b - v).abs()).unwrap_or(std::cmp::Ordering::Equal))
             })
-            .collect()
+            .unwrap_or(v)
+    }
+
+    /// Vertical Cursor gadget: the least and greatest X of the gadget's plot; typing an X outside gives
+    /// Origin's "Input X value is out of range." (measured).
+    pub fn x_extent(&self, project: &Project, graph: WindowId) -> Option<(f64, f64)> {
+        let (x, _) = gadget_xy(project, graph, self.layer, self.plot)?;
+        let mut f = x.into_iter().filter(|u| u.is_finite());
+        let first = f.next()?;
+        Some(f.fold((first, first), |(a, b), v| (a.min(v), b.max(v))))
+    }
+
+    /// Vertical Cursor gadget (measured 2026-12-11): a row for every visible plot of every layer that spans
+    /// the cursor, Y by straight interpolation. The cursor stands at one place on the page; the gadget's
+    /// own layer reads it as `cursor_x` (snapped), each other layer at the X under that place on its axis.
+    pub fn cursor_rows(&self, project: &Project, graph: WindowId) -> Vec<CursorRow> {
+        let Some(g) = project.graph(graph) else { return Vec::new() };
+        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        let page = geoms.get(self.layer).map(|gm| gm.data_to_page(self.cursor_x(), 0.0).0);
+        let mut rows = Vec::new();
+        for (k, l) in g.layers.iter().enumerate() {
+            let xc = if k == self.layer {
+                self.cursor_x()
+            } else {
+                match (geoms.get(k), page) {
+                    (Some(gm), Some(p)) => gm.page_to_data(p, gm.frame.y).0,
+                    _ => continue,
+                }
+            };
+            for (i, p) in l.plots.iter().enumerate().filter(|(_, p)| p.visible) {
+                if let Some(y) = gadget_xy(project, graph, k, i).and_then(|(x, y)| y_at(&x, &y, xc)) {
+                    let name = project.column(p.y).map(|c| c.short_name.clone()).unwrap_or_default();
+                    rows.push(CursorRow { layer: k, plot: i, x: xc, y, name });
+                }
+            }
+        }
+        rows
     }
 
     /// Statistics gadget: the Y values inside the range; `None` without any.
     pub fn stats(&self, x: &[f64], y: &[f64]) -> Option<RangeStats> {
-        let ys: Vec<f64> = points_in(x, y, self.x0, self.x1).into_iter().map(|p| p.1).collect();
+        let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
+        let ys: Vec<f64> = y[a - 1..b].iter().copied().filter(|v| v.is_finite()).collect();
         let n = ys.len();
         if n == 0 {
             return None;
@@ -716,12 +1241,13 @@ impl Integrator {
         Some(LineFit { intercept, slope, r2 })
     }
 
-    /// FFT gadget: the frequencies and amplitudes of the rows inside the range (at least four, with a
-    /// positive mean X step).
+    /// FFT gadget (measured): the frequencies and amplitudes of the rows strictly inside the range (at least two,
+    /// with a positive mean X step), the one-sided amplitude spectrum of Analysis > FFT's defaults at
+    /// the mean X step.
     pub fn spectrum(&self, x: &[f64], y: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
-        let (a, b) = rows_in(x, self.x0, self.x1)?;
+        let (a, b) = rows_strictly_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
-        if xs.len() < 4 || ys.iter().any(|v| !v.is_finite()) {
+        if xs.len() < FFT_MIN_POINTS || ys.iter().any(|v| !v.is_finite()) {
             return None;
         }
         let interval = (xs[xs.len() - 1] - xs[0]).abs() / (xs.len() - 1) as f64;
@@ -809,6 +1335,9 @@ impl Integrator {
         } else {
             gadget_samples(project, graph, self.layer, self.plot, self.kind == GadgetKind::Integrate)?
         };
+        if self.kind == GadgetKind::VerticalCursor {
+            return self.show_vertical_cursor(ui, project, graph, geom, fit, to_screen, placement, c, actions);
+        }
         let f = geom.frame;
         let page_x = |v: f64| geom.data_to_page(placement.x(v), 0.0).0;
         let (sx0, sx1) = (to_screen((page_x(self.x0), f.y)).x, to_screen((page_x(self.x1), f.y)).x);
@@ -840,80 +1369,55 @@ impl Integrator {
         let spectrum = if self.kind == GadgetKind::Fft { self.spectrum(&x, &y) } else { None };
         let stats = if self.kind == GadgetKind::Statistics { self.stats(&x, &y) } else { None };
         let line = if self.kind == GadgetKind::QuickFit { self.line_fit(&x, &y) } else { None };
-        let cursor =
-            if self.kind == GadgetKind::VerticalCursor { self.cursor_values(project, graph) } else { Vec::new() };
-        if self.kind == GadgetKind::VerticalCursor {
-            let xc = to_screen((geom.data_to_page(placement.x(self.cursor_x()), 0.0).0, f.y)).x;
-            painter.line_segment(
-                [Pos2::new(xc, top), Pos2::new(xc, bottom)],
-                Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)),
-            );
-            for &(i, v) in &cursor {
-                let pl = sheaf_plot::stack_places(project, graph, self.layer)
-                    .ok()
-                    .and_then(|p| p.get(i).copied())
-                    .unwrap_or_default();
-                let at = to_screen(geom.data_to_page(pl.x(self.cursor_x()), pl.y(v)));
-                painter.circle_stroke(at, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
+        if let Some(l) = &line {
+            // Origin draws the fit curve over the rows used (its default range is the input data range).
+            let used = points_in(&x, &y, self.x0, self.x1);
+            let lo = used.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+            let hi = used.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+            let at = |xv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(l.intercept + l.slope * xv)));
+            painter.line_segment([at(lo), at(hi)], Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255)));
+        }
+        // Origin's Statistics gadget draws the mean across the range in blue, labelled "Mean" and its value
+        // at the right end.
+        if let Some(st) = &stats {
+            let ym = to_screen(geom.data_to_page(placement.x(self.x0), placement.y(st.mean))).y;
+            if ym >= range.top() && ym <= range.bottom() {
+                painter.line_segment(
+                    [Pos2::new(range.left(), ym), Pos2::new(range.right(), ym)],
+                    Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255)),
+                );
                 painter.text(
-                    at + egui::vec2(6.0, -4.0),
-                    egui::Align2::LEFT_BOTTOM,
-                    sheaf_core::format::format_general(v, 5),
-                    egui::FontId::proportional(11.0),
-                    Color32::from_rgb(120, 20, 20),
+                    Pos2::new(range.right() - 1.0, ym),
+                    egui::Align2::RIGHT_CENTER,
+                    format!(
+                        "Mean
+{}",
+                        sheaf_core::format::format_general(st.mean, 6)
+                    ),
+                    egui::FontId::proportional(12.0),
+                    Color32::BLACK,
                 );
             }
         }
-        if let Some(l) = &line {
-            let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
-            let at = |xv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(l.intercept + l.slope * xv)));
-            painter.line_segment([at(lo), at(hi)], Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30)));
-        }
-        // The strongest frequency above zero.
-        let strongest = spectrum.as_ref().and_then(|(f, a)| {
-            f.iter()
-                .zip(a)
-                .filter(|(fv, av)| **fv > 0.0 && av.is_finite())
-                .max_by(|p, q| p.1.total_cmp(q.1))
-                .map(|(fv, _)| *fv)
-        });
-        if let Some((f, a)) = &spectrum {
-            // A small chart in the top third of the range: frequency across, amplitude up.
-            let chart = Rect::from_min_max(
-                range.left_top() + egui::vec2(4.0, 20.0),
-                Pos2::new(range.right() - 4.0, range.top() + 20.0 + range.height() / 3.0),
-            );
-            if chart.width() > 20.0 && chart.height() > 20.0 {
-                painter.rect_filled(chart, 0.0, Color32::from_rgba_unmultiplied(255, 255, 255, 220));
-                painter.rect_stroke(chart, 0.0, Stroke::new(1.0_f32, Color32::GRAY), egui::StrokeKind::Inside);
-                let fmax = f.iter().copied().fold(0.0, f64::max);
-                let amax = a.iter().copied().filter(|v| v.is_finite()).fold(0.0, f64::max);
-                if fmax > 0.0 && amax > 0.0 {
-                    let pts: Vec<Pos2> = f
-                        .iter()
-                        .zip(a)
-                        .filter(|(_, av)| av.is_finite())
-                        .map(|(fv, av)| {
-                            Pos2::new(
-                                chart.left() + (fv / fmax) as f32 * chart.width(),
-                                chart.bottom() - (av / amax) as f32 * chart.height(),
-                            )
-                        })
-                        .collect();
-                    painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgb(200, 30, 30))));
-                }
-            }
+        // The FFT gadget's spectrum is shown in a preview window, as Origin's FFTPREVIEW graph.
+        if self.kind == GadgetKind::Fft {
+            fft_preview(ui.ctx(), graph, spectrum.as_ref());
         }
         if let Some(s) = &sigmoid {
-            // The fitted curve across the range, 200 steps.
+            // Origin: the asymptotes (A1 and A2) as red lines across the range, and the fit curve in blue over
+            // the range (1000 points; here 200 steps).
+            let at = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
             let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
-            let pts: Vec<Pos2> = (0..=200)
-                .map(|k| lo + (hi - lo) * f64::from(k) / 200.0)
-                .map(|xv| (xv, s.func.eval(&s.params, xv)))
-                .filter(|(_, yv)| yv.is_finite())
-                .map(|(xv, yv)| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv))))
-                .collect();
-            painter.add(egui::Shape::line(pts, Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30))));
+            for level in ["A1", "A2", "Vmax"].into_iter().map(|n| s.value(n)).filter(|v| v.is_finite()) {
+                painter.add(egui::Shape::line_segment(
+                    [at(lo, level), at(hi, level)],
+                    Stroke::new(1.0_f32, Color32::from_rgb(255, 0, 0)),
+                ));
+            }
+            let (cx, cy) = s.curve(lo, hi, 201);
+            let pts: Vec<Pos2> =
+                cx.iter().zip(&cy).filter(|(_, v)| v.is_finite()).map(|(xv, yv)| at(*xv, *yv)).collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::from_rgb(0, 0, 255))));
         }
         if let Some(found) = &quick {
             // Origin's Quick Peaks: each peak's area above the baseline in grey, the baseline in red.
@@ -1051,33 +1555,26 @@ Rise Range={}",
             ),
             (GadgetKind::RiseTime, _, None) => "Rise Time: no step in the range".to_string(),
             (GadgetKind::Cluster, _, _) => {
-                for (_, u, v) in self.cluster_points(&x, &y) {
-                    let at = to_screen(geom.data_to_page(placement.x(u), placement.y(v)));
-                    painter.circle_stroke(at, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
+                // Origin marks the points of the tab shown (inside, or outside) in the plot's own marker shape and
+                // lists their numbers in its own window; the rectangle has no label.
+                for h in self.cluster_hits(project, graph, self.absolute, false).iter().flat_map(|p| &p.hits) {
+                    let at = to_screen(geom.data_to_page(placement.x(h.x), placement.y(h.y)));
+                    painter.rect_stroke(
+                        Rect::from_center_size(at, egui::vec2(8.0, 8.0)),
+                        0.0,
+                        Stroke::new(1.5_f32, Color32::from_rgb(0, 110, 200)),
+                        egui::StrokeKind::Outside,
+                    );
                 }
-                match self.cluster(&x, &y) {
-                    Some(c) => {
-                        let g = |v: f64| sheaf_core::format::format_general(v, 5);
-                        format!("N = {}, Mean X = {}, Mean Y = {}", c.n, g(c.mean_x), g(c.mean_y))
-                    }
-                    None => "No points in the region".to_string(),
-                }
+                String::new()
             }
+            // Differentiate (T145, measured): the range shows no label; the derivative is in the preview window.
             (GadgetKind::Differentiate, _, _) => {
-                let d = self.derivative(&x, &y);
-                let xc = (self.x0 + self.x1) / 2.0;
-                let at_centre =
-                    d.iter().filter(|p| p.1.is_finite()).min_by(|p, q| (p.0 - xc).abs().total_cmp(&(q.0 - xc).abs()));
-                mini_chart(&painter, range, &d);
-                match at_centre {
-                    Some(&(px, slope)) => format!(
-                        "dy/dx = {} at x = {}",
-                        sheaf_core::format::format_general(slope, 5),
-                        sheaf_core::format::format_general(px, 5)
-                    ),
-                    None => "Differentiate: too few points in the range".to_string(),
-                }
+                deriv_preview(ui.ctx(), graph, self, &x, &y, plot_name(project, graph, self.layer, self.plot));
+                String::new()
             }
+            // Interpolate (T145, measured): an orange 0.5 pt line over the range and the curve's value at each
+            // end of the range as a two-line label.
             (GadgetKind::Interpolate, _, _) => {
                 let curve = self.interpolated(&x, &y);
                 let line: Vec<Pos2> = curve
@@ -1085,12 +1582,14 @@ Rise Range={}",
                     .filter(|p| p.1.is_finite())
                     .map(|&(u, v)| to_screen(geom.data_to_page(placement.x(u), placement.y(v))))
                     .collect();
-                let n = line.len();
-                painter.add(egui::Shape::line(line, Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30))));
-                if n > 0 {
-                    "Cubic spline through the range".to_string()
-                } else {
-                    "Interpolate: too few points in the range".to_string()
+                painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(255, 127, 0))));
+                match (curve.first(), curve.last()) {
+                    (Some(l), Some(r)) => format!(
+                        "Y at Left = {}\nY at Right = {}",
+                        sheaf_core::format::format_general(l.1, 5),
+                        sheaf_core::format::format_general(r.1, 5)
+                    ),
+                    _ => "Interpolate: too few points in the range".to_string(),
                 }
             }
             (GadgetKind::Integrate2d, _, _) => {
@@ -1137,37 +1636,37 @@ Rise Range={}",
             (GadgetKind::VerticalCursor, _, _) => {
                 format!("x = {}", sheaf_core::format::format_general(self.cursor_x(), 6))
             }
+            // Origin's default quantities: N, Mean and SD, six significant digits (measured).
             (GadgetKind::Statistics, _, _) => match &stats {
                 Some(s) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 5);
+                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
                     format!(
-                        "N = {}, Mean = {}, SD = {}\nMin = {}, Max = {}",
+                        "N = {} Mean = {}
+SD = {}",
                         s.n,
                         g(s.mean),
-                        g(s.sd),
-                        g(s.min),
-                        g(s.max)
+                        g(s.sd)
                     )
                 }
                 None => "No points in the range".to_string(),
             },
             (GadgetKind::QuickFit, _, _) => match &line {
                 Some(l) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 5);
-                    format!("y = {} + {} x\nR² = {}", g(l.intercept), g(l.slope), g(l.r2))
+                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
+                    format!(
+                        "Intercept = {}, Slope = {}
+X Intercept = {}",
+                        g(l.intercept),
+                        g(l.slope),
+                        g(-l.intercept / l.slope)
+                    )
                 }
                 None => "Quick Fit: too few points in the range".to_string(),
             },
-            (GadgetKind::Fft, _, _) => match strongest {
-                Some(fv) => format!("Strongest frequency = {}", sheaf_core::format::format_general(fv, 6)),
-                None => "FFT: too few points in the range".to_string(),
-            },
+            // Origin's tool name label is off by default, and it shows nothing else.
+            (GadgetKind::Fft, _, _) => String::new(),
             (GadgetKind::Sigmoid, _, _) => match &sigmoid {
-                Some(s) => format!(
-                    "x0 = {}, dx = {}",
-                    sheaf_core::format::format_general(s.value("x0"), 6),
-                    sheaf_core::format::format_general(s.value("dx"), 4)
-                ),
+                Some(s) => s.label_lines().join("\n"),
                 None => "Sigmoidal fit failed in the range".to_string(),
             },
             (GadgetKind::QuickPeaks, _, _) => format!("{} peak(s) found", peaks.len()),
@@ -1263,25 +1762,208 @@ Rise Range={}",
                 if left_is_x0 { (self.x0, self.x1) = (a, b) } else { (self.x1, self.x0) = (a, b) }
             }
         }
+        // Origin's Cluster gadget has no right-click menu unless its Preferences ask for one; it has a window.
+        if self.kind == GadgetKind::Cluster {
+            crate::gadget_cluster::window(ui.ctx(), graph, self, project, actions);
+            return Some(range);
+        }
         body.context_menu(|ui| {
             let menu = match self.kind {
                 GadgetKind::Integrate => menus::integrate_gadget_menu(self.end_point_baseline),
                 GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
+                GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function()),
+                GadgetKind::Fft => menus::fft_gadget_menu(),
+                GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order),
+                GadgetKind::Interpolate => menus::interpolate_gadget_menu(),
                 GadgetKind::RiseTime
                 | GadgetKind::Intersect
-                | GadgetKind::Sigmoid
-                | GadgetKind::Fft
                 | GadgetKind::Statistics
                 | GadgetKind::QuickFit
                 | GadgetKind::VerticalCursor
-                | GadgetKind::Differentiate
-                | GadgetKind::Interpolate
                 | GadgetKind::Cluster => menus::rise_time_gadget_menu(),
                 GadgetKind::Integrate2d => menus::integrate_2d_gadget_menu(self.circle, self.end_point_baseline),
             };
             menus::show_context(ui, &menu, c, actions)
         });
         Some(range)
+    }
+}
+
+/// What the Vertical Cursor window remembers between frames (the labels switch, the Status ticks, the X box).
+#[derive(Clone, Default)]
+struct CursorUi {
+    /// (layer, plot) of the rows whose Status tick is off: their label is not drawn.
+    off: Vec<(usize, usize)>,
+    /// "Hide Label" (the button on Origin's toolbar).
+    hide_labels: bool,
+    text: String,
+    editing: bool,
+    error: bool,
+}
+
+/// The colour a plot's curve is drawn in (its line colour for line kinds, else its symbol colour).
+fn plot_color32(p: &sheaf_core::Plot) -> Color32 {
+    use sheaf_core::graph::PlotKind;
+    let c = match p.kind {
+        PlotKind::Line | PlotKind::LineSymbol | PlotKind::Area | PlotKind::StackedArea | PlotKind::Stacked100Area => {
+            p.line.color
+        }
+        _ => p.symbol.color,
+    };
+    Color32::from_rgb(c.r, c.g, c.b)
+}
+
+impl Integrator {
+    /// Gadgets > Vertical Cursor (measured 2026-12-11): a thin red line over the layer with a red tag at the top
+    /// and one at the bottom holding the X, the Y of every plot printed in the plot's colour beside the line, and
+    /// a floating "Vertical Cursor - X Based on LayerN" window with the X box, "Snap Cursor to Nearest X" and the
+    /// table X, Y, Name, Graph, Status. Dragging the line moves it (to the nearest X while snapping).
+    #[allow(clippy::too_many_arguments)]
+    fn show_vertical_cursor(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Project,
+        graph: WindowId,
+        geom: &LayerGeometry,
+        fit: f32,
+        to_screen: &dyn Fn((f64, f64)) -> Pos2,
+        placement: sheaf_core::stack::Place,
+        c: &MenuContext,
+        actions: &mut Vec<Action>,
+    ) -> Option<Rect> {
+        let f = geom.frame;
+        let (top, bottom) = (to_screen((f.x, f.y)).y, to_screen((f.x, f.y + f.h)).y);
+        let sx = |v: f64| to_screen((geom.data_to_page(placement.x(v), 0.0).0, f.y)).x;
+        let to_x = |s: f32| {
+            let page = f64::from((s - to_screen((0.0, 0.0)).x) / fit);
+            placement.source_x(geom.page_to_data(page, f.y).0)
+        };
+        let (left_edge, right_edge) = (to_screen((f.x, f.y)).x, to_screen((f.x + f.w, f.y)).x);
+        let red = Color32::from_rgb(255, 0, 0);
+        let painter = ui.painter().clone();
+        let state_id = ui.id().with(("vertical_cursor_ui", graph.0));
+        let mut ui_state: CursorUi = ui.ctx().data(|d| d.get_temp(state_id)).unwrap_or_default();
+
+        // Dragging the line (or its tags).
+        let xc = sx(self.cursor_x());
+        let grab = Rect::from_x_y_ranges(xc - 7.0..=xc + 7.0, top - 22.0..=bottom + 22.0);
+        let body = ui.interact(grab, ui.id().with(("vertical_cursor_line", graph.0)), Sense::click_and_drag());
+        if body.hovered() || body.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        if body.dragged()
+            && let Some(p) = body.interact_pointer_pos()
+        {
+            let v = to_x(p.x.clamp(left_edge, right_edge));
+            let v = if self.snap { self.snapped(project, graph, v) } else { v };
+            (self.x0, self.x1) = (v, v);
+            ui_state.error = false;
+        }
+        let xc = sx(self.cursor_x());
+
+        // The line and its two tags.
+        painter.line_segment([Pos2::new(xc, top), Pos2::new(xc, bottom)], Stroke::new(1.0_f32, red));
+        let tag = |tip_y: f32, dir: f32| {
+            let p = |dx: f32, dy: f32| Pos2::new(xc + dx, tip_y + dir * dy);
+            painter.add(egui::Shape::convex_polygon(
+                vec![p(0.0, 0.0), p(-6.0, 8.0), p(-6.0, 20.0), p(6.0, 20.0), p(6.0, 8.0)],
+                red,
+                Stroke::NONE,
+            ));
+        };
+        tag(top, -1.0);
+        tag(bottom, 1.0);
+        painter.text(
+            Pos2::new(xc, bottom + 14.0),
+            egui::Align2::CENTER_CENTER,
+            sheaf_core::format::format_general(self.cursor_x(), 7),
+            egui::FontId::proportional(11.0),
+            Color32::WHITE,
+        );
+
+        // The Y of every plot at the cursor, in the plot's colour, just right of the line.
+        let rows = self.cursor_rows(project, graph);
+        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        if !ui_state.hide_labels {
+            for r in rows.iter().filter(|r| !ui_state.off.contains(&(r.layer, r.plot))) {
+                let (Some(gm), Some(plot)) =
+                    (geoms.get(r.layer), project.graph(graph).and_then(|g| g.layers.get(r.layer)?.plots.get(r.plot)))
+                else {
+                    continue;
+                };
+                let pl = sheaf_plot::stack_places(project, graph, r.layer)
+                    .ok()
+                    .and_then(|p| p.get(r.plot).copied())
+                    .unwrap_or_default();
+                let at = to_screen(gm.data_to_page(pl.x(r.x), pl.y(r.y)));
+                painter.text(
+                    Pos2::new(xc + 2.0, at.y),
+                    egui::Align2::LEFT_CENTER,
+                    sheaf_core::format::format_general(r.y, 7),
+                    egui::FontId::proportional(13.0),
+                    plot_color32(plot),
+                );
+            }
+        }
+
+        // The window.
+        let title = format!("Vertical Cursor - X Based on Layer{}", self.layer + 1);
+        let gname = project.graph(graph).map(|g| g.name.clone()).unwrap_or_default();
+        egui::Window::new(title).id(state_id.with("window")).collapsible(true).resizable(false).show(ui.ctx(), |w| {
+            w.horizontal(|w| {
+                w.label("X =");
+                let shown = sheaf_core::format::format_general(self.cursor_x(), 14);
+                if !ui_state.editing {
+                    ui_state.text = shown;
+                }
+                let r = w.add(egui::TextEdit::singleline(&mut ui_state.text).desired_width(140.0));
+                ui_state.editing = r.has_focus();
+                if r.lost_focus() && w.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    match ui_state.text.trim().parse::<f64>() {
+                        Ok(v) if self.x_extent(project, graph).is_some_and(|(a, b)| v >= a && v <= b) => {
+                            let v = if self.snap { self.snapped(project, graph, v) } else { v };
+                            (self.x0, self.x1) = (v, v);
+                            ui_state.error = false;
+                        }
+                        _ => ui_state.error = true,
+                    }
+                    ui_state.editing = false;
+                }
+                w.checkbox(&mut ui_state.hide_labels, "Hide Label");
+            });
+            if ui_state.error {
+                w.colored_label(Color32::from_rgb(200, 0, 0), "Input X value is out of range.");
+            }
+            w.checkbox(&mut self.snap, "Snap Cursor to Nearest X");
+            egui::Grid::new(state_id.with("table")).striped(true).show(w, |w| {
+                for h in ["X", "Y", "Name", "Graph", "Status"] {
+                    w.strong(h);
+                }
+                w.end_row();
+                for r in &rows {
+                    w.label(sheaf_core::format::format_general(r.x, 7));
+                    w.label(sheaf_core::format::format_general(r.y, 7));
+                    w.label(&r.name);
+                    let star = if r.layer == self.layer && r.plot == self.plot { "*" } else { "" };
+                    w.label(format!("{star}{gname}"));
+                    let key = (r.layer, r.plot);
+                    let mut on = !ui_state.off.contains(&key);
+                    if w.checkbox(&mut on, "").changed() {
+                        ui_state.off.retain(|k| *k != key);
+                        if !on {
+                            ui_state.off.push(key);
+                        }
+                    }
+                    w.end_row();
+                }
+            });
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(state_id, ui_state));
+        body.context_menu(|ui| {
+            let menu = menus::rise_time_gadget_menu();
+            menus::show_context(ui, &menu, c, actions)
+        });
+        Some(grab)
     }
 }
 
@@ -1312,6 +1994,8 @@ mod tests {
             end_point_baseline: false,
             circle: false,
             absolute: false,
+            snap: false,
+            di: DiffInterp::default(),
         };
         assert!((g.result(&x, &y).unwrap().area - 8.0).abs() < 1e-12, "from 2 to 4 under x + 1");
         g.end_point_baseline = true;

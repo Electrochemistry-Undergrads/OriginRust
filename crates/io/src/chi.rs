@@ -983,9 +983,9 @@ mod tests {
 
     /// Potential values that move through the given corner points in steps
     /// of `steps[i]` rows between corner `i` and `i+1` (corner included once).
-    fn path(corners: &[f64], rows_between: &[usize]) -> Vec<f64> {
+    fn path(corners: &[f64], rows_strictly_in: &[usize]) -> Vec<f64> {
         let mut e = vec![corners[0]];
-        for (w, &n) in corners.windows(2).zip(rows_between) {
+        for (w, &n) in corners.windows(2).zip(rows_strictly_in) {
             for k in 1..=n {
                 e.push(w[0] + (w[1] - w[0]) * k as f64 / n as f64);
             }

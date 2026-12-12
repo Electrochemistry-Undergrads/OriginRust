@@ -1,8 +1,8 @@
 # T146: Gadgets > Cluster
 
-**Status:** done 2026-11-19 (Claude Windows "t30-origin", graphing "Cluster gadget"), **not measured**
-(Origin COM unregistered on the test machine). Left: Origin's settings dialog, masking and copying the
-points inside, per-cluster output sheets; measure and match.
+**Status:** done 2026-11-19 (Claude Windows "t30-origin", graphing "Cluster gadget"); measured against Origin and
+matched 2026-12-11 (window with the statistics table, Copy Data, Mask and Unmask, the report sheet). Left: the
+Preferences box, Create Categories, Clear Data and Delete Worksheet Rows, the circular ROI, the toolbar.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Cluster...).
 **Spec:** `docs/spec/graphing.md` ("Cluster gadget").
 

@@ -1,8 +1,9 @@
 # T141: Gadgets > Quick Sigmoidal Fit
 
-**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Quick Sigmoidal Fit gadget"), **not
-measured** (Origin COM unregistered on the test machine). Left: Origin's choice of sigmoid functions
-(Logistic, DoseResp), its result table and output sheet; measure and match.
+**Status:** done 2026-11-18; measured and matched 2026-12-08 (graphing "Quick Sigmoidal Fit gadget"): default range
+20 % to 70 %, Boltzmann default with Origin's Change Function list, the label, the blue curve and red asymptotes,
+and New Output (fit curve columns in the source sheet, report in the Results Log). Left: the Preferences window,
+the text box and legend entry Origin adds to the graph, Update Last Output, Show Asymptote off.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Quick Sigmoidal Fit...), outside the stale
 T101 slice (which has Quick Fit).
 **Spec:** `docs/spec/graphing.md` ("Quick Sigmoidal Fit gadget").

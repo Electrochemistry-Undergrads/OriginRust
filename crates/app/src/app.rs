@@ -1661,13 +1661,19 @@ impl SheafApp {
             | crate::gadget::GadgetKind::Sigmoid
             | crate::gadget::GadgetKind::Statistics
             | crate::gadget::GadgetKind::QuickFit => (0.2, 0.7),
+            crate::gadget::GadgetKind::Cluster => (0.2, 0.8),
             _ => (0.25, 0.75),
         };
         let (x0, x1) = (placement.source_x(geom.x.from_unit(u0)), placement.source_x(geom.x.from_unit(u1)));
         // The FFT gadget's ROI opens over X 0 to 10 whatever the axis (Origin's FFT Preferences, measured).
         let (x0, x1) = if kind == crate::gadget::GadgetKind::Fft { (0.0, 10.0) } else { (x0, x1) };
         // A Cluster (T146) is a rectangle over the middle half of both axes; Intersect's is `u0..u1`.
-        let (v0, v1) = if kind == crate::gadget::GadgetKind::Intersect { (u0, u1) } else { (0.25, 0.75) };
+        // The Cluster gadget's rectangle opens over 20 % to 80 % of both axes (Origin's own, measured).
+        let (v0, v1) = match kind {
+            crate::gadget::GadgetKind::Intersect => (u0, u1),
+            crate::gadget::GadgetKind::Cluster => (0.2, 0.8),
+            _ => (0.25, 0.75),
+        };
         let (y0, y1) = (placement.source_y(geom.y.from_unit(v0)), placement.source_y(geom.y.from_unit(v1)));
         state.gadget = Some(crate::gadget::Integrator {
             kind,
@@ -1735,6 +1741,21 @@ impl SheafApp {
                 let rect = [g.x0.min(g.x1), g.x0.max(g.x1), g.y0.min(g.y1), g.y0.max(g.y1)];
                 self.doc.apply("2D Integrate", |p| crate::gadget::write_volume(p, rect, &v));
                 self.say(format!("The volume was added to {}", crate::gadget::VOLUME_BOOK));
+            }
+            // Cluster (T146): the statistics table of the points inside (or outside) is appended to [Cluster]RegionStats.
+            GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::Cluster => {
+                let g = *g;
+                let outer = crate::gadget_cluster::is_outer(&g);
+                let found = g.cluster_hits(self.doc.project(), graph, outer, false);
+                let rows = crate::gadget_cluster::table(&found);
+                let region = crate::gadget_cluster::region(&g);
+                self.doc.apply("Cluster", |p| crate::gadget_cluster::write_report(p, region, &rows));
+                self.logs.result("Cluster Gadget", crate::gadget_cluster::log_lines(region, &rows));
+                self.say(format!(
+                    "The statistics were added to [{}]{}",
+                    crate::gadget_cluster::CLUSTER_BOOK,
+                    crate::gadget_cluster::CLUSTER_SHEET
+                ));
             }
             // Quick Peaks (T140): the peaks of the range are appended to the QkPeak Result sheet.
             GadgetOp::NewOutput if g.kind == crate::gadget::GadgetKind::QuickPeaks => {

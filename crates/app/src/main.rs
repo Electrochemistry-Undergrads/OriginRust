@@ -35,6 +35,7 @@ mod dialogs;
 mod format_clip_ui;
 mod formula_bar;
 mod gadget;
+mod gadget_cluster;
 mod graph_scale;
 mod graph_view;
 mod graph_zoom;

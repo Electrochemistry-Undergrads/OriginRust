@@ -8750,17 +8750,62 @@ range: they open on the active plot over the middle half of the X axis, and the 
     "Interpolate: too few points in the range".
 - **Right-click menu:** Delete (Esc) closes either gadget.
 
-## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19, **not measured**)
+## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19; measured 2026-12-11)
 
-Origin 2016's Gadgets menu has Cluster.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour.
+**Measured (2026-12-11, Origin's gadget started with its `addtool_cluster` command on a scatter plot of `x = 1 to 20`,
+`y = (x - 10)^2 / 5 + sin(2 x)`, then its window, menus, Preferences and buttons clicked with `origin-dialog.ps1`; the
+clipboard and the report sheet read; raw outputs local only).**
 
-- **Region:** a rectangle on the active plot. It opens over the middle half of both axes. The left and
-  right edges and the top and bottom edges each drag one side, and dragging inside moves the rectangle,
-  all kept inside the layer frame.
-- **Result:** every point with numbers inside the rectangle (edges included) gets a red ring. The label
-  reads "N = n, Mean X = x, Mean Y = y", or "No points in the region".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings dialog. A yellow rectangle opens over 20 % to 80 % of both axes (axis X -1 to 22, Y -3 to 23
+  gave X 3.6 to 17.4, Y 2.2 to 17.8), with no label and no close button. A window of its own opens beside the graph,
+  "Cluster Gadget: Editing Inner Points - All Plots", with the menus Edit, Data and Settings, a toolbar, the tabs Inner
+  Points and Outer Points, and the text "Move the ROI box to start computation." until the rectangle is moved. The
+  right-click menu on the rectangle is absent (Preferences "Show Close Button and Context Menu" is off).
+- **Points:** the points inside the rectangle are marked in light blue squares (the others stay black). The table of the
+  window has one row per plot (Input Legend: the long name, "Y") and "All Plots", with the columns N, Sum (Y), Mean (Y),
+  Median (Y), SD (Y), Minimum (Y), Maximum (Y) of the Y values. Pinned numbers, rectangle X 6.1297901459854 to
+  19.9276916058394, Y 2.19852941176471 to 17.8014705882353 (rows 7 and 13 to 19): N 8, Sum 59.221139063017461, Mean
+  7.4026423828771826, Median 5.8816975285744144, SD (n - 1) 5.1052240210845037, Minimum 2.5625584504796026, Maximum
+  16.496368578709383. The edges are included. The Outer Points tab does the same for the other points.
+- **Menus:** Edit: Undo, Copy Data, Clear Data, Delete Worksheet Rows, Mask Data Points, Unmask Data Points, Create
+  Categories. Data: Plot(1) (ticked), Show Locked Analysis Plot(s), All Plots (ticked), Select..., Inner Points (ticked),
+  Outer Points. Settings: Use Circular ROI Box, Expand to Full Plot(s) Range, Expand to Full Layer Width, Expand to Full
+  Layer Height, Reset ROI Position, Show Attached Buttons, Real-time Calculation (ticked), Save as <default>, Save
+  Theme..., Load Theme, Preferences.... The toolbar's tips: Output Statistics Report, Go to Report Worksheet, Go to
+  Source Worksheet, Switch Inner/Outer Points, Undo Last Change, Copy Data, Clear Data, Delete Worksheet Rows, Mask Data
+  Points, Unmask Data Points, Create Categories, Set Value, Hide Bottom Panel.
+- **Preferences ("Cluster Manipulation Preferences", three tabs):** ROI Box: Show Close Button and Context Menu (off),
+  Show Tool Name (off), Fill Color Auto (yellow), Color Inner Points (on), Shape Rectangle, Shape Position X1, X2, Y1, Y2
+  (the rectangle's numbers). Output To: Script Window, Result Log, Append to Worksheet (all on), Result Worksheet Name
+  `[Cluster]RegionStats`. Calculation: Calculate Outer Points (off), Real-time Calculation (on), Input Legend (on), Shape
+  (off), Data Points Info Indices and Values (off), Statistics on X Value (off) and Y Value (on), Quantities to Compute N,
+  Sum, Mean, Median, SD, Minimum, Maximum (all on).
+- **Copy Data:** puts on the clipboard one line per point inside: the 1-based worksheet row, a tab and the Y value in full
+  precision (row 7 with 2.7906073556949, row 13 with 2.5625584504796, ...); on the Outer Points tab the other rows.
+- **Mask Data Points:** masks the Y cells of the points inside (they turn red on the graph and in the sheet); the table
+  then reads N 0 and "--" in every other column, as masked points are not counted.
+- **Output Statistics Report:** writes the table to the Script Window and Result Log (a block "Inner Points" with the
+  columns as lines) and appends it to the sheet `RegionStats` of the workbook `Cluster`: the columns Region, Data, N, Sum
+  (Y), Mean (Y), Median (Y), SD (Y), Minimum (Y), Maximum (Y) (long names), and two rows each time ("Inner Points", "Y",
+  ...; "Inner Points", "All Plots", ...); three outputs gave six rows.
+- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows, a plot of several columns, the circular ROI,
+  the Expand items, the output of the Outer Points tab (the sheet said "Inner Points" after the toolbar's switch button).
+
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/cluster_gadget.rs`.
+
+- **Region:** the rectangle opens over 20 % to 80 % of both axes; its edges and body drag as before. It has no label and no
+  right-click menu; Esc and the window's close button close the gadget.
+- **Window (`gadget_cluster.rs`):** "Cluster Gadget: Editing Inner Points - All Plots" (Outer Points) with the menus Edit
+  (Copy Data, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
+  (Reset ROI Position; Preferences... grey), the buttons Output Statistics Report, Copy Data, Mask and Unmask, and the
+  tabs. The table (N, Sum, Mean, Median, SD with n - 1, Minimum, Maximum of Y, per plot of the layer and for All Plots,
+  "--" for nothing) appears once the rectangle has moved from where it opened. The points counted are marked with blue
+  squares.
+- **Copy Data** (the row and Y, tab separated), **Mask / Unmask Data Points** (one undo step, the Y cells of the points;
+  Unmask takes the masked ones inside) and **Output Statistics Report** (the `[Cluster]RegionStats` sheet and the Results
+  Log) are as measured.
+- **Not done:** the Preferences box, Create Categories, Clear Data, Delete Worksheet Rows, the circular ROI, the Expand
+  items, the toolbar icons, Real-time Calculation off.
 
 ## 2D Integrate gadget: Gadgets > 2D Integrate... (T189, 2026-11-20, **not measured**)
 

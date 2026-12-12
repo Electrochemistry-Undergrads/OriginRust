@@ -4,9 +4,10 @@ T665. Origin 2016 has an HDF5 filter (`Filters/HDF5.oif`, X-Function `impHDF5`, 
 to 1.8.2"; its Origin C in `OriginC/OriginLab/HDF5MANAGER.H`, on the HDF5 library). Sheaf reads HDF5 files through the
 ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.h5`, `.hdf5` and `.he5`, drag and drop;
 `sheaf_io::hdf5`), recognised by the HDF5 signature at 0 or after a user block (512, 1024 ... bytes). The reading
-follows the HDF5 file format specification (no HDF5 library). The layout follows Origin's source; it was **not
-measured**: on 2026-12-08 a hung Origin (pid 9212, left for the owner) blocked every Origin session. The hand-written
-test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
+follows the HDF5 file format specification (no HDF5 library). The layout was measured in Origin 2016 on 2026-12-12
+(T686, `impHDF5 fname:=...` on hand-written files, `re-workspace/scratch/t685-imports/hdf5`). Origin's HDF5 library
+(1.8.6) needs B-tree nodes written at their full size (2K entries), or it reads past the end of the file and the import
+fails; Sheaf reads both.
 
 ## 1. File
 
@@ -25,16 +26,17 @@ test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
 
 ## 2. Workbook
 
-| | Origin 2016 (from its source) | Sheaf |
+| | Origin 2016 (measured, T686) | Sheaf |
 |---|---|---|
 | Datasets read | all | the same |
-| Order | datasets of 2 or more dimensions first; within each group its own datasets, then its subgroups, in name order | the same |
+| Order | datasets of more dimensions first (3-D before 2-D, a 1 x N dataset counts as 2-D); within each group its own datasets, then its subgroups, in name order | the same |
 | Books | a book per dataset, in a project folder named after the file (subfolders per group) | one book, long name the file name, a sheet per dataset named after it (a number added to repeated names) |
-| 1-D and scalar | one column, long name the dataset's name, comment `Member of "/g1/x"` | the same |
-| Units | none (attributes only in the sheet's information tree) | the `units` attribute |
+| 1-D | one column, designation X, long name the dataset's name, comment `Member of "/g1/x"` | the same |
+| Numeric scalar | an empty column | one row with the value |
+| Units | none (`units` and `long_name` attributes are not used) | the `units` attribute |
 | 2-D and more, numeric | a matrix (rows the next-to-last dimension, columns the last; a matrix object per index of the leading dimensions) | a column per index of the last dimension ("m 1", "m 2" ...), rows the other dimensions in order |
-| Strings | a text column (a scalar string goes to a Note window) | a text column |
-| Compound (record) types | a column per member, long name the member's name, nested members "parent->member" | the same (T672) |
+| Strings | a text column (fixed or variable length); a variable-length scalar string gives nothing | a text column |
+| Compound (record) types | a column per member, long name "dataset->member", nested "dataset->parent->member", the first column X | the same (T672, T686) |
 | Enum, reference, array types | `value:name`, paths, text | left out with a warning |
 
 ## 3. Not done
@@ -52,4 +54,5 @@ test files of `re-workspace/scratch/t665` (`h5w.py`) are ready for a probe.
   names, refusals.
 - `crates/io/src/hdf5/tests.rs` (T672): compound datasets of datatype versions 1 and 3, with number, string and
   nested record members.
+- `crates/io/src/hdf5/tests.rs` (T686): Origin's dataset order by rank and first-column designation.
 - `crates/cli/tests/import_hdf5.rs`: `sheaf import` of an HDF5 file.

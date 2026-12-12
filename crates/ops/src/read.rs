@@ -125,6 +125,9 @@ pub struct ReadSettings {
     pub blocks_as_sheets: bool,
     /// Delimited text: a text cell in a numeric column (T312).
     pub non_numeric: sheaf_io::ascii::NonNumeric,
+    /// Delimited text: keep whole numbers written with leading zeros (`007`) as text (Origin's Remove Leading Zeros
+    /// off, T688).
+    pub keep_leading_zeros: bool,
     /// Delimited text: Add Sparklines (T231).
     pub sparklines: sheaf_io::ascii::AddSparklines,
     /// Excel: the sheets to read, as names or 1-based positions (empty: every sheet).
@@ -192,6 +195,7 @@ impl Default for ReadSettings {
             no_rename_book: false,
             blocks_as_sheets: false,
             non_numeric: sheaf_io::ascii::NonNumeric::ReadAsText,
+            keep_leading_zeros: false,
             sparklines: sheaf_io::ascii::AddSparklines::No,
             sheets: Vec::new(),
             hidden_sheets: false,
@@ -332,6 +336,7 @@ impl ReadSettings {
         }
         o.sparklines = r.sparklines;
         o.non_numeric = r.non_numeric;
+        o.remove_leading_zeros = !r.keep_leading_zeros;
         if r.dates_as_text {
             o.dates = sheaf_io::ascii::DateImport::AsText;
         }

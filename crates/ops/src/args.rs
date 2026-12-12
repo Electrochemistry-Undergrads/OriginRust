@@ -683,6 +683,10 @@ pub struct ReadOptions {
     /// itself left out).
     #[arg(long, value_enum, default_value_t = NonNumericArg::Text)]
     pub non_numeric: NonNumericArg,
+    /// Delimited text: keep whole numbers written with leading zeros (such as 007) as text, as Origin does with
+    /// Remove Leading Zeros off (by default they are read as numbers, 007 as 7).
+    #[arg(long)]
+    pub keep_leading_zeros: bool,
     /// Delimited text: Add Sparklines (Origin's import option): the imported columns get sparklines
     /// and the sheet shows its Sparklines row; auto only when the sheet has fewer than 50 columns
     /// (Origin's default; Sheaf's is no).

@@ -273,6 +273,10 @@ pub struct AsciiOptions {
     pub blocks: Blocks,
     /// A text cell in a numeric column (T312).
     pub non_numeric: NonNumeric,
+    /// Origin's Miscellaneous > Remove Leading Zeros (`LeadingZeros`, default on): off, an unsigned whole number
+    /// written with leading zeros (`007`, `00`) stays text, as Origin 2016 keeps it (T688); `-007`, `0012.5` and
+    /// `00.10` are numbers either way.
+    pub remove_leading_zeros: bool,
     /// The first column is X and the others Y (otherwise all are Y).
     pub first_column_x: bool,
     /// Data rows to skip at the start.
@@ -313,6 +317,7 @@ impl Default for AsciiOptions {
             param_name_from_first_cell: true,
             blocks: Blocks::One,
             non_numeric: NonNumeric::ReadAsText,
+            remove_leading_zeros: true,
             first_column_x: true,
             skip_rows: 0,
             max_rows: None,
@@ -474,18 +479,46 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
     if t.is_empty() {
         return None;
     }
+    // Remove Leading Zeros off (T688): `007` stays text.
+    if ns.keep_leading_zeros && t.len() > 1 && t.starts_with('0') && t.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
     if let Some(sep) = ns.thousands
         && let Some((_, dec)) = grouped_shape(t, sep)
         && dec.is_none_or(|d| d == ns.decimal)
     {
         let cleaned: String =
             t.chars().filter(|c| !is_group_char(*c, sep)).map(|c| if c == ns.decimal { '.' } else { c }).collect();
-        return cleaned.parse().ok();
+        return plain_number(&cleaned);
     }
     if ns.decimal == ',' && t.contains(',') {
-        return t.replace(',', ".").parse().ok();
+        return plain_number(&t.replace(',', "."));
     }
-    t.parse().ok()
+    plain_number(t)
+}
+
+/// A number written with a dot as the decimal point, as Origin 2016's import reads it (measured, T688): the Fortran
+/// exponent letters `d` and `D` count as `e` (`1d5`, `1D-3`), and digits whose value overflows or underflows to zero
+/// (`1e999`, `1e-400`) are text. The words `NaN` and `inf` keep Rust's reading (the no-value markers decide them).
+fn plain_number(t: &str) -> Option<f64> {
+    let v: f64 = match t.parse() {
+        Ok(v) => v,
+        Err(_) => {
+            let d = t.bytes().filter(|b| matches!(b, b'd' | b'D')).count();
+            let shaped = t.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-' | b'd' | b'D'));
+            if d != 1 || !shaped {
+                return None;
+            }
+            t.replace(['d', 'D'], "e").parse().ok()?
+        }
+    };
+    if t.bytes().any(|b| b.is_ascii_digit()) {
+        let mantissa = t.split(['e', 'E', 'd', 'D']).next().unwrap_or(t);
+        if v.is_infinite() || (v == 0.0 && mantissa.bytes().any(|b| (b'1'..=b'9').contains(&b))) {
+            return None;
+        }
+    }
+    Some(v)
 }
 
 /// How numbers are written in one file.
@@ -493,9 +526,16 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
 pub(crate) struct NumStyle {
     decimal: char,
     thousands: Option<char>,
+    /// Remove Leading Zeros is off (T688).
+    keep_leading_zeros: bool,
 }
 
 impl NumStyle {
+    /// This style for finding the layout (data start, blocks): leading-zero tokens count as numbers.
+    fn for_layout(self) -> NumStyle {
+        NumStyle { keep_leading_zeros: false, ..self }
+    }
+
     pub(crate) fn new(decimal_comma: bool, thousands: Thousands) -> NumStyle {
         let thousands_char = match thousands {
             Thousands::Auto | Thousands::Off => None,
@@ -505,7 +545,7 @@ impl NumStyle {
             Thousands::Apostrophe => Some('\''),
         };
         let comma = decimal_comma || thousands == Thousands::Dot;
-        NumStyle { decimal: if comma { ',' } else { '.' }, thousands: thousands_char }
+        NumStyle { decimal: if comma { ',' } else { '.' }, thousands: thousands_char, keep_leading_zeros: false }
     }
 }
 
@@ -1106,9 +1146,12 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
         .map(|(i, l)| (i, split_fields(l, &delimiter)))
         .collect();
     let (decimal_comma, thousands, thousands_found) = resolve_style(opts, &all, &delimiter);
-    let ns = NumStyle::new(decimal_comma, thousands);
+    let mut ns = NumStyle::new(decimal_comma, thousands);
+    ns.keep_leading_zeros = !opts.remove_leading_zeros;
 
-    let layout = find_layout(&all, ns, opts, Some(&delimiter));
+    // The layout is found with every spelling of a number counted as a number, so that zero-padded IDs kept as
+    // text (Remove Leading Zeros off) do not turn data rows into header lines; the cells are typed with `ns`.
+    let layout = find_layout(&all, ns.for_layout(), opts, Some(&delimiter));
     let data = match layout.start {
         Some(s) => &all[s..],
         None => &all[all.len()..],
@@ -1348,7 +1391,7 @@ fn parse_non_numeric(text: &str, file_stem: &str, opts: &AsciiOptions) -> Option
 /// numeric row (a title, a header) belongs to the data block that follows it; one at the end is dropped.
 fn split_blocks(text: &str, opts: &AsciiOptions) -> Vec<String> {
     let whole = analyze(text, opts);
-    let ns = whole.ns;
+    let ns = whole.ns.for_layout();
     let delimiter = whole.detected.delimiter.clone();
     let mut blocks: Vec<Vec<&str>> = vec![Vec::new()];
     for rec in split_records(text, &opts.delimiter) {
@@ -2129,6 +2172,72 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         let c = &imp.workbook.sheets[0].columns;
         assert_eq!((c[0].long_name.as_str(), c[0].units.as_str(), c[0].len()), ("Potential", "V", 5));
         assert_eq!(c[0].comments, "");
+    }
+
+    #[test]
+    fn number_spellings_are_read_as_origin_2016_reads_them() {
+        // T688 (re-workspace/scratch/t688 nsyn.txt through impasc, Remove Leading Zeros on and off): the token, the
+        // cell Origin showed with the option on, and with it off. Origin reads `12,5` as 125 and `1,234` as 1234
+        // (commas dropped); Sheaf keeps its own digit-grouping rule there (import-ascii 7), so they are not listed.
+        let cases = [
+            ("007", "7", "007"),
+            ("-007", "-7", "-7"),
+            ("00", "0", "00"),
+            ("0012.5", "12.5", "12.5"),
+            ("+5", "5", "5"),
+            (".5", "0.5", "0.5"),
+            ("5.", "5", "5"),
+            ("-.5e3", "-500", "-500"),
+            ("1E+005", "100000", "100000"),
+            ("1d5", "100000", "100000"),
+            ("1D-3", "0.001", "0.001"),
+            ("0x1F", "0x1F", "0x1F"),
+            ("5%", "5%", "5%"),
+            ("1e", "1e", "1e"),
+            ("1e-400", "1e-400", "1e-400"),
+            ("1e999", "1e999", "1e999"),
+            ("5-", "5-", "5-"),
+            ("1.2.3", "1.2.3", "1.2.3"),
+            ("-0", "0", "0"),
+            ("$5", "$5", "$5"),
+            ("+.5", "0.5", "0.5"),
+            ("e5", "e5", "e5"),
+            ("0.", "0", "0"),
+            ("00.10", "0.1", "0.1"),
+            ("1e+", "1e+", "1e+"),
+            ("5e-3", "0.005", "0.005"),
+        ];
+        let mut text = String::from("i\tv\n1\t1.5\n2\t3\n3\t4.5\n4\t6\n");
+        for (k, (token, _, _)) in cases.iter().enumerate() {
+            text.push_str(&format!("{}\t{token}\n", k + 5));
+        }
+        for keep in [false, true] {
+            let opts = AsciiOptions { remove_leading_zeros: !keep, ..AsciiOptions::default() };
+            let imp = parse_ascii(&text, "nsyn", &opts).unwrap();
+            let c = &imp.workbook.sheets[0].columns[1];
+            for (k, (token, on, off)) in cases.iter().enumerate() {
+                let want = if keep { off } else { on };
+                assert_eq!(c.cell_text(k + 4), *want, "{token} (leading zeros kept: {keep})");
+            }
+        }
+    }
+
+    #[test]
+    fn zero_padded_ids_kept_as_text_do_not_move_the_data_start() {
+        // T688 review: with Remove Leading Zeros off, rows of 097-style IDs are still data rows.
+        let text = "Lot	Part	Value
+097	097	1.5
+098	098	2.5
+099	099	3.5
+100	100	4.5
+101	101	5.5
+";
+        let opts = AsciiOptions { remove_leading_zeros: false, ..AsciiOptions::default() };
+        let imp = parse_ascii(text, "ids", &opts).unwrap();
+        assert_eq!(imp.detected.header_lines, 1);
+        let c = &imp.workbook.sheets[0].columns;
+        assert_eq!((c[0].long_name.as_str(), c[0].units.as_str()), ("Lot", ""));
+        assert_eq!((c[0].len(), c[0].cell_text(0), c[0].cell_text(3)), (5, "097".to_string(), "100".to_string()));
     }
 
     #[test]

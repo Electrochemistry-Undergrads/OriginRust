@@ -230,7 +230,16 @@ Missing values:
   bad row is left out.
 - 3 (new column): one sheet of four columns, x 1, 2 | y 10, 20 | 4, 5 | 40, 50; the new columns start at
   row 1 and the bad row is left out.
-- `options.Miscellaneous.LeadingZeros` exists in 2016 (not measured further).
+- `options.Miscellaneous.LeadingZeros` (Remove Leading Zeros), measured 2026-12-12 (T688, `re-workspace/scratch/t688`
+  `nsyn.txt`, a tab file of four numeric rows and then one token per row, through `impasc` with the option on (the
+  default) and off): on, `007` is 7 and `00` 0; off, those two stay text while `-007` (-7), `0012.5` (12.5) and `00.10`
+  (0.1) are numbers. Either way: `+5`, `.5`, `5.`, `+.5`, `0.`, `-0`, `-.5e3`, `1E+005`, `5e-3` are numbers; the
+  Fortran exponent letters count (`1d5` is 100000, `1D-3` 0.001); `0x1F`, `5%`, `$5`, `5-`, `1.2.3`, `1e`, `1e+`, `e5`
+  and an underflow such as `1e-400` stay text (as `1e999` does, T681); a padded ` 5 ` is 5. With the default number
+  separators Origin drops every comma and blank inside a number (`12,5` is 125, `1,234` 1234, `1 234` 1234); Sheaf
+  keeps its digit-grouping rule (groups of three after the first, section 5), so `12,5` and `1,234` in a file that
+  also has `12,5` stay text, the safer reading for decimal-comma data. Sheaf: `AsciiOptions::remove_leading_zeros`
+  (default on), the window's "Remove leading zeros" tick and `--keep-leading-zeros`.
 
 Sheaf (T312, `AsciiOptions::non_numeric`, `NonNumeric`): Read as text (default), Stop (Origin's 0 and
 5), New sheet (2; sheets named after the first with `_` added per cut, `data1_`, `data1__`), New

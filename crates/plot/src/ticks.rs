@@ -634,6 +634,8 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
         Some((a, b)) if a.is_finite() && b.is_finite() => (a.min(b), a.max(b)),
         _ => (0.0, 1.0),
     };
+    // Constant data take Origin's own range (`autorange::constant_range`, T689) when the axis rounds out.
+    let constant = (lo == hi && data.is_some()).then_some(lo);
     if lo == hi {
         if lo == 0.0 {
             lo = -1.0;
@@ -654,9 +656,10 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
     let fixed_max = axis.max.filter(|v| v.is_finite());
 
     let (mut min, mut max, mut step) = match axis.auto_range {
-        AutoRange::Nice if !date && fixed_step.is_none() && data.is_some() => {
-            autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, free.0, free.1)
-        }
+        AutoRange::Nice if !date && fixed_step.is_none() && data.is_some() => match constant {
+            Some(c) => autorange::constant_range(c),
+            None => autorange::linear_range_edges(lo, hi, axis.rescale_margin_pct, free.0, free.1),
+        },
         AutoRange::Nice => {
             let step = fixed_step.unwrap_or_else(|| auto_step(hi - lo));
             // Date numbers are large (about 2.4e6): they are not rounded to 12 digits (a second is 1e-5 days).

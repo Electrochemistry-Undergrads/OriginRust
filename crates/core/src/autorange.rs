@@ -89,6 +89,17 @@ fn ceil_tol(q: f64) -> f64 {
     (q - 1e-9).ceil()
 }
 
+/// The automatic range of a linear axis whose data all have the value `c` (a constant column, a single point):
+/// `(from, to, step)`. Measured in Origin 2016 (T689, 2026-12-12, `plotxy` + `layer -a`, 13 constants and a single
+/// point): the limits are `0.9 c - 1` and `1.1 c + 1` (in order), with no margin and no rounding, and the step is the
+/// table's for that span (5 gives 3.5..6.5 step 1, 0 gives -1..1 step 0.5, -3 gives -3.7..-2.3 step 0.5, 1000 gives
+/// 899..1101 step 50, 123 gives 109.7..136.3 step 2).
+pub fn constant_range(c: f64) -> (f64, f64, f64) {
+    let (a, b) = (0.9 * c - 1.0, 1.1 * c + 1.0);
+    let (from, to) = (a.min(b), a.max(b));
+    (from, to, step_for_scaled(to - from))
+}
+
 /// Limits and major step of a linear axis for data `lo..hi`: `(from, to, step)`.
 ///
 /// `from` and `to` lie on multiples of half the step, outside the data by at least `margin_pct` percent
@@ -223,8 +234,11 @@ fn tick_ceil(v: f64) -> f64 {
 pub fn log_range(lo: f64, hi: f64, margin_pct: f64) -> LogRange {
     let s = (hi / lo).log10();
     if !(s.is_finite() && s > 0.0) {
-        let from = pow10(lo.log10().floor() as i32);
-        return LogRange { from, to: from * 10.0, ticks: LogTicks::Decades };
+        // Constant data: the linear rule of [`constant_range`] on log10 of the value (T689: 5 gives 10^-0.3710 ..
+        // 10^1.7689, 1 gives 0.1..10, 1000 gives 10^1.7..10^4.3), with decade ticks.
+        let u = lo.log10();
+        let (a, b) = (0.9 * u - 1.0, 1.1 * u + 1.0);
+        return LogRange { from: 10f64.powf(a.min(b)), to: 10f64.powf(a.max(b)), ticks: LogTicks::Decades };
     }
     let m = margin_pct.max(0.0) / 100.0 * s;
     let (lo2, hi2) = (lo * 10f64.powf(-m), hi * 10f64.powf(m));

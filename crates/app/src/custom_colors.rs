@@ -1,5 +1,6 @@
 //! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
 pub(crate) mod hsl;
+mod palette_export;
 mod palette_import;
 
 use eframe::egui;
@@ -77,6 +78,10 @@ fn load(path: &Path) -> Vec<Color> {
 
 fn save(path: &Path, colors: &[Color]) -> io::Result<()> {
     let bytes = serde_json::to_vec(&serde_json::json!({"version":1,"colors":colors})).map_err(io::Error::other)?;
+    write_bytes(path, &bytes)
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
@@ -89,7 +94,7 @@ fn save(path: &Path, colors: &[Color]) -> io::Result<()> {
             Err(e) => return Err(e),
         };
         let result = (|| {
-            file.write_all(&bytes)?;
+            file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
             retry_busy(|| fs::rename(&tmp, path))
@@ -151,7 +156,10 @@ pub fn add_button(ui: &mut egui::Ui, color: Option<Color>, prefix: &str) {
     {
         add(color);
     }
-    palette_import::show(ui, prefix);
+    egui::ScrollArea::vertical().id_salt(("custom_palette_files", prefix)).max_height(280.0).show(ui, |ui| {
+        palette_import::show(ui, prefix);
+        palette_export::show(ui, prefix);
+    });
     error(ui);
 }
 

@@ -631,7 +631,7 @@ labels): no option `cmt` / `C` (comment's first line, else long name, else short
 `Volt (mV)` / C; `@LA` Volt / C; `@LN` `cmt (mV)` / C; `@LM` cmt / C; `@D` Book1_B; `@W` Book1; `@WS` Sheet1; `@WL`
 BookLong; `@LP` empty; `@R` `[Book1]Sheet1!Col("Volt")[1:5]` / `[Book1]Sheet1!Col(C)[1:5]`; `@X`, `@LD` (without a
 number), `@N` `###`. These are the axis-title answers (T281) plus `@LM` and `@R`. Sheaf draws them in legends and
-free labels with `%(n, option)` (`layout::legend_name`); the combined form `%(1,@(...))` is not read.
+free labels with `%(n, option)` (`layout::legend_name`); bounded combined forms are described in the 2026-12-09 follow-up in §7.4.
 
 Combine: `%(1,@(@LL(@LU)))` = long name followed by (units). Other legend kinds: categorical, box-chart components, point-by-point. Legend symbols not tied to a plot: `\L(O Shape:=..., ...)` (P2) [W:legend-substitution-notation].
 
@@ -1189,6 +1189,40 @@ The initial format check overlapped the formatter and reported its earlier input
 the completed formatter and fresh sequential check pass. All owned workers are
 terminal. These checks used the named stack's main `019ce0e6` snapshot; importer
 main `322c86a6` and the formatting batch still require the combined full gate.
+
+Bounded legend metadata patterns (2026-12-09): authored legend and free-label
+plot substitutions accept `%(1,@(@LL<@LU>))` and named combinations such as
+`%(1,@(Run @LD"RunNo" / @LL))`. They reuse the unchanged title-pattern grammar,
+scalar fields and exact-key validator documented above. Plain plot-name
+substitution, as used by batch naming, balances the same compounds. Existing
+legend source numbering, layer-qualified IDs, samples, fonts, outer styles and
+page translation modes retain their behavior. No project-model fields change.
+
+The complete pattern is validated before lookup. Unknown fields, ordinal/system
+fields, invalid named keys, nested patterns and general expressions stay authored
+as whole compounds; neither nested plot references nor line/tab keywords inside
+them are expanded. Unclosed compounds also remain literal. Protected markup
+bodies keep their contents, and inserted metadata is appended once without
+substitution rescanning. Empty and missing fields retain authored punctuation.
+Legend-only scalar `@LM` and `@R` keep their existing behavior; they are outside
+this bounded pattern field set. The page's Custom translation grammar is unchanged.
+These conservative limits are Sheaf policy.
+
+The [manual legend help](https://docs.originlab.com/origin-help/legend-manualcontrol/)
+and [LabTalk legend reference](https://docs.originlab.com/labtalk/ref/legend-substitution-notation/)
+document combined options and named user rows. This implementation combines those
+documented forms; no new native Origin 2016 measurement is claimed. The unchanged
+production baseline rendered `###)` for the combined caption while its scalar
+control passed. Formatting, strict Plot all-target Clippy, all 933 Plot library
+tests (ten new cases), inventory and whitespace checks pass. A normal library
+build and public PNG/SVG exports pass; both complete bold legend captions,
+red/blue samples and traces, and unchanged axis patterns were inspected. The
+stock legend position clips the longer fixture captions; that first image is
+retained, and only the private export fixture moves the legend inside the frame.
+All 1,336 crate source hashes remain fixed. Independent checks retain the scalar
+decoder, title grammar/reference parser, page translation and sample controls;
+App/Core and all other crates are unchanged. Fresh full-workspace/doc tests and
+local-main integration remain pending. This slice is outside frozen offer95f860c9.
 
 Underline, Superscript, Subscript, Greek, Fill Color and Line Color (`object_format`, same
 request/staleness rules, own `Action::FormatObject`). Origin's online
@@ -1921,7 +1955,7 @@ next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
 profile-only and are not embedded as a project palette. Named lists, OTH and other palette
-formats, palette export, incremental plot lists and Color Manager remain deferred.
+formats, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
@@ -1962,6 +1996,72 @@ apply if preference persistence fails. File names do not create named colour lis
 The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
 workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
 memory-only behaviour above remain unchanged.
+
+**JASC-PAL export (T58, 2026-12-08).** Custom RGB controls also offer Export JASC-PAL...
+when the preference pool is nonempty. Choose or enter a destination, then Export colors to save
+the current wells in insertion order. The text file uses the public JASC-PAL/0100 header, RGB
+triplets and CRLF line endings described above. Existing destination files are replaced using
+the same complete, same-directory atomic byte writer as profile saves. A failed write leaves
+the previous destination intact, reports the error and removes its temporary file. Cancel
+palette export writes nothing; a later retry can use a different path. The active preference
+file cannot be selected as the export destination.
+
+Exporting does not apply the colour draft, change the wells or rewrite preferences. It does
+not edit the document or its Undo history. Empty pools cannot export. Import and export file controls share a bounded scroll region;
+the captured parent request stays open, and choosing a well retains its usual Apply/Undo rules.
+These controls and destination policies are Sheaf choices, without fresh Origin2016 export
+workflow/file parity. The original import reader, preference schema and persistence behaviour
+remain unchanged. Named lists, OTH/other palette formats and project palettes remain open.
+
+**Adobe ACT import (T58/T120, 2026-12-09).** Import Adobe ACT... shares the
+existing Custom file panel, and Browse includes `.act` alongside JASC `.pal` files.
+The separate Conditional Heatmap entry is Select Palette > Load Adobe ACT Palette.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+places ACT support in Origin 2021 and later; this is not Native 2016 parity.
+
+The shared bounded reader dispatches case-insensitive `.act` extensions to the
+[public Adobe Color Table format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/):
+768 bytes contain 256 packed RGB triplets; 772-byte files add a big-endian active
+colour count and transparency index. Sheaf accepts explicit counts 1–256, ignores
+unused trailing table entries and imports RGB swatches as opaque colours, irrespective
+of image transparency metadata. Zero counts and counts above 256, truncated/trailing bytes and
+files over 64 KiB are rejected before mutation. Binary data renamed `.pal` does not
+bypass the JASC parser. Strict counts, extension dispatch and RGB-only swatches are
+explicit Sheaf policies; no native ACT workflow or file fixture was measured.
+
+Existing complete-file validation, unique append order, 64-well atomic capacity,
+duplicate no-write, Cancel/retry and preference/session behaviour remain. A heatmap
+rule embeds the selected filename and RGB values independently of the source file.
+JASC parsing/export, document drafts, Apply/history, pool schema and numeric/HTML/HSL
+controls are unchanged. Other file formats, OTH/project palettes and native accent
+measurements remain open.
+
+**Microsoft RIFF PAL import (T58/T120, 2026-12-09).** Import Microsoft PAL...
+shares the existing Custom file panel. Conditional Heatmap adds Select Palette >
+Load Microsoft PAL Palette. Both use the same bounded reader and existing atomic
+well merge or embedded heatmap palette. Existing JASC and ACT entries stay available.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+documents Microsoft binary PAL for 2020b and earlier; no fresh Native 2016 file or
+workflow measurement is claimed here.
+
+The decoder follows the simple RGB PAL form in IBM/Microsoft's
+[Multimedia Programming Interface and Data Specifications 1.0, pp.3-18–3-19](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=52):
+little-endian RIFF size, `PAL ` form, one `data` chunk and LOGPALETTE version 0x0300,
+with 1–256 ordered RGB-plus-usage entries. Sheaf checks the complete file size, each
+chunk boundary and required padding and exact data count before mutation. Unknown metadata
+chunks are skipped; duplicate/missing data, trailing/truncated bytes, invalid counts
+or versions and files above the existing 64 KiB limit are refused. Extended `plth`,
+YUV and XYZ palettes remain unsupported.
+
+These are GDI logical-palette entries, not Direct3D alpha values:
+[PALETTEENTRY](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-paletteentry).
+Zero, Reserved and NoCollapse usage bits retain opaque RGB; Explicit hardware-palette
+indices and unknown flag bits are refused rather than interpreted as colours.
+Strict bounds, RGB usage-bit handling and rejection of extended formats are explicit
+Sheaf policies. No system palette is read or changed. JASC decoding logic, ACT,
+export/preferences/math, document drafts/Apply/history and parent controls remain
+unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
+and remaining palette/native measurements stay open.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 
@@ -8538,101 +8638,356 @@ sloping baseline and Gaussian peaks:
   columns (one undo step "Quick Peaks"); Delete closes the gadget. The other items are grey.
 - **Not done:** the Preferences window, the grey menu items, the Tag sheet and the legend entries.
 
-## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18, **not measured**)
+## Quick Sigmoidal Fit gadget: Gadgets > Quick Sigmoidal Fit... (T141, 2026-11-18; measured 2026-12-08)
 
-Origin 2016's Gadgets menu has Quick Sigmoidal Fit.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-08, Origin's gadget started with its `addtool_sigmoidal_fit` command on graphs of generated
+data; the graph exported as a picture, the right-click menu, Preferences pages and New Output clicked with
+`origin-dialog.ps1`, the output sheet read cell by cell; raw files in `re-workspace/scratch/t141`, local only).**
+Data: `x = 0 to 20 step 0.2`, a Boltzmann curve (A1 1, A2 8, x0 9, dx 1.5) plus `0.05 sin(7.3 x)`, and a Hill
+curve (Vmax 10, k 6, n 3) plus `0.03 sin(7.3 x)`; the X axis ran from -2 to 22.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it fits:** the built-in Boltzmann function `A2 + (A1 - A2) / (1 + exp((x - x0) / dx))`, fitted to
-  the rows inside the range (the first unbroken run of rows whose X lies in it). It uses Nonlinear Curve
-  Fit with its default options and guessed starting values. At least five points are needed.
-- **What it draws:** the fitted curve across the range in red, 2 pt. The label at the top reads
-  "x0 = …, dx = …", or "Sigmoidal fit failed in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings window; the gadget opens at once over 20 % to 70 % of the X axis (Preferences: From
+  2.8, To 14.8), as Quick Peaks does. Function Boltzmann.
+- **What it draws:** the fit curve in blue over the range, the asymptotes as red horizontal lines across the range
+  (at A1 and A2; for Hill at Vmax), and a label of black text at the top centre above the range, three or more
+  lines: "Function = Boltzmann", then every fitted parameter and then every derived quantity, two to a line,
+  `name = value` separated by ", ". The legend does not change until New Output (then "Boltzmann Fit of B").
+  - Numbers have at most five decimals with trailing zeros dropped (`0.99802`, `8.001`, `8074.06417`); from one
+    million up scientific, mantissa trimmed the same way (`8.38753E6`, `1.005E9`, `1.2042E11`).
+  - Boltzmann: "A1 = 0.99802, A2 = 7.99585", "x0 = 8.99641, dx = 1.49927", "span = 6.99782, EC50 = 8074.06417"
+    (EC50 is `exp(x0)`, span `|A1 - A2|`). On the Hill curve Boltzmann gave A1 -4.24086, A2 9.50511, x0 4.21568,
+    dx 2.51225, span 13.74597, EC50 67.74033.
+  - DoseResp (same data): A1 1.00263, A2 8.001, LOGx0 9.00217, p 0.28966, span 6.99837, EC20 8.38753E6, EC50
+    1.005E9, EC80 1.2042E11 (five lines). Logistic: A1 1.20772, A2 8.38204, x0 9.20689, p 5.78188, EC20 7.24409,
+    EC50 9.20689, EC80 11.7015 (no span). Hill (Hill curve): Vmax 10.00254, k 6.00108, n 2.99807, nothing derived.
+- **Which rows:** the rows whose X lies in the range, weighting none, default fit options. At opening the
+  rows at 2.8 and 14.8 themselves were left out (the data were 0.2 apart: the fit used 3.0 to 14.6; reduced
+  Chi-Sqr 0.00132; the unrounded range misses them by float rounding). After Change Function, and for the
+  fit curve of New Output, the fit covers 2.8 to 14.8 including both end rows (the range as Preferences prints
+  it, six significant digits): DoseResp, Logistic and Hill below, and the output curve's values (1.11268 at
+  2.8, 7.85758 at 14.8), match a least-squares fit of those 61 rows, not of the 59.
+- **Menu (the arrow beside the close button, and right-click):** New Output (O), Update Last Output and Go to
+  Report Worksheet (grey until an output exists), Change Data (submenu), Change Function (submenu, below), Expand
+  to Full Plot(s) Range, Fix ROI Position, Show Asymptote (ticked), Switch to NLFit..., Find X/Y..., Save Theme...,
+  Save as <default>, Load Theme (submenu), Preferences....
+- **Change Function list (the tick marks the current one):** BiDoseResp, BiHill, BoltzIV, Boltzmann,
+  DoubleBoltzmann, DoseResp, Hill, Hill1, Logistic, Logistic5, MichaelisMenten, SGompertz, Slogistic1,
+  Slogistic2, Slogistic3, SRichards1, SRichards2, SWeibull1, SWeibull2, BiPhasic, OneSiteBind, OneSiteComp,
+  TwoSiteBind, TwoSiteComp (the picture cut the list there; more entries below are possible).
+- **Preferences (six pages):** ROI Box (X Scale From, To, Fixed off; Show Tool Name off, name "Gadget Sigmoidal
+  Fit"; Show Rectangle after Fit off; Significant Digits System; Show on Center-Top of ROI Box: Function on,
+  Reduced Chi-Sqr off, Adj. R-Square off; Parameter List: every parameter and derived quantity on; Asymptote:
+  Show on, line colour red; Fill Color Auto yellow; Fit Curve Color Auto blue), Label Box (Add Label Box to Graph
+  on, Function on, Input, Range and Output None, Equation with Names, Parameter Table All Parameters, errors,
+  Reduced Chi-Sqr and Adj. R-Square on), Report (Output To Result Log, Input and Output Plot Legend, Range
+  Indices, the same table options), Fit Curve (X Data Type Use Source Graph Scale Type, Number Points 1000,
+  Range Use Input Data Range + Margin, Margin 0 %, Output Fit Curve To Source Sheet), Parameters (the fitted
+  values, each with a Fixed tick), Fit Control (Weighting off, No Weighting).
+- **New Output (O):** three things.
+  - The fit curve goes to the plot's own sheet as two new columns, long names "SigmoidalFit X1" and
+    "SigmoidalFit Y1" (comment of the Y column "Boltzmann Fit of B"): 1000 evenly spaced rows from the range's
+    start to its end (2.8 to 14.8; first value 1.11268, last 7.85758: a refit over the 61 rows, see above).
+  - The Results Log gets the report: equation, "Weighting: No Weighting", a table of Value and Error for every
+    parameter and derived quantity (Boltzmann: A1 0.99802 +/- 0.01612, A2 7.99585 +/- 0.01781, x0 8.99641 +/-
+    0.0129, dx 1.49927 +/- 0.01369, span 6.99782 +/- 0.02908, EC50 8074.06417 +/- 104.17011), Reduced Chi-Sqr
+    0.00132, Adj. R-Square 0.99979.
+  - The graph gains a text box with the same report and the legend entry "Boltzmann Fit of B".
+- **Not measured:** the other functions' labels beyond the four above, the label when the fit fails or with too few
+  points, what New Output does the second time or for All Curves, Update Last Output, Switch to NLFit, Fix ROI,
+  Show Asymptote off, the Preferences pages' effect, the minimum number of points.
 
-## FFT gadget: Gadgets > FFT... (T142, 2026-11-18, **not measured**)
+**Sheaf** follows this; each item is pinned by a test in `crates/app/src/app/ui_tests/sigmoid_gadget.rs`.
 
-Origin 2016's Gadgets menu has FFT.... It could not be probed (Origin's COM class was unregistered), so
-this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over 20 % to 70 %
+  of the X axis. The range drags as the Integrate gadget's does.
+- **What it fits:** Boltzmann by default, or the function chosen under Change Function, with Nonlinear Curve Fit's
+  default options and the library's starting values (agrees with Origin to 5 digits on the probes). At least five
+  points are needed. The functions the fitting library lacks (Slogistic1 to 3, BiPhasic) are grey.
+- **What it draws:** the blue fit curve, the red asymptote lines (A1, A2 or Vmax) and the label above, as measured.
+  The label reads "Sigmoidal fit failed in the range" when there is no fit.
+- **Menu:** Origin's list; New Output (O) and Change Function work (the current function ticked), the rest is grey.
+  New Output adds the two fit curve columns to the plot's sheet and the report to the Results Log (one undo step
+  "Quick Sigmoidal Fit"). Delete (Esc) closes the gadget.
+- **Not done:** the Preferences window, the text box and legend entry on the graph, Update Last Output, Show
+  Asymptote off, the Parameters, Fit Control and Fit Curve options.
 
-- **Opening:** the gadget opens on the selected plot of the active layer, or its first visible plot of
-  numbers, over the middle half of the X axis. The range drags as the Integrate gadget's does.
-- **What it computes:** the one-sided amplitude spectrum of the rows inside the range (at least four, all
-  with numbers).
-  - It uses `sheaf_calc::fft::fft_spectrum` with Analysis > FFT's defaults (rectangle window, amplitude
-    correction).
-  - The sampling interval is the mean X step of those rows.
-- **What it draws:**
-  - A small chart in the top third of the range: frequency across, amplitude up, both scaled to their
-    largest values.
-  - The label at the top reads "Strongest frequency = f" (the largest amplitude above zero frequency), or
-    "FFT: too few points in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
-- **Not done:** Origin shows its spectrum in a preview graph window and can output it to a sheet; Sheaf has
-  neither yet.
+## FFT gadget: Gadgets > FFT... (T142, 2026-11-18; measured 2026-12-08)
 
-## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18, **not measured**)
+**Measured (2026-12-08, Origin's gadget started with its `addtool_curve_fft` command on graphs of data made here,
+then its menu and Preferences clicked and the preview window and the sheet it fills read; raw outputs in
+`re-workspace/scratch/t142`, local only).** Data: sums of sines with a known step, for example `x = 0 to 99.75 step
+0.25` of `0.5 + 2 sin(2 pi 0.5 x) + sin(2 pi 1.2 x)`; `x = 0 to 9.99 step 0.01` of `0.5 + 3 sin(2 pi 5 x) + 1.5 sin(2 pi
+12 x)`.
 
-Origin 2016's Gadgets menu starts with Statistics... and Quick Fit.... They could not be probed (Origin's
-COM class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate
-gadget's range, which opens on the active plot over the middle half of the X axis and drags as before.
-They work on the points with numbers among the rows inside the range.
+- **Opening:** no settings window. The gadget opens over X 0 to 10 whatever the axis (axis -20 to 120, 0 to 1200 and
+  auto all gave about 0 to 10; on data from 100 to 200 the range was still 0 to 10, outside the data, and no
+  spectrum came). Origin's FFT Preferences state it: X Scale From 0, To 10, "Fixed (Prevent moving by ROI)" off, Show
+  Tool Name off, Fill Color Auto (yellow). Its status bar showed the range a pixel off the typed values (0.0114 to
+  10.0023). The range shows only a close button and a menu arrow.
+- **Which rows:** the rows whose X lies strictly between From and To (no row on an end): step 0.25 with 0 to 10 gave 39
+  rows (0.25 to 9.75, not 0 or 10), step 0.1 gave 99, step 1 gave 9, step 0.01 gave 999; typed 5 to 15 gave the same 39
+  rows 5.25 to 14.75.
+- **What it computes:** Analysis > FFT's one-sided amplitude spectrum (rectangle window, amplitude correction) of
+  those rows at their X step: `n` rows give `n / 2 + 1` rows (rounded down) of frequency `k / (n * step)`. Pinned
+  numbers (step 0.25, 39 rows, relative 1e-9): DC 0.49999999999999617, 0.0238741597 at 0.10256 Hz, 1.9574181956 at
+  0.51282 Hz, 0.9366845522 at 1.23077 Hz. Two rows (X 3.4 and 6.8) gave two rows, three rows two, one row (X 6) one
+  row (DC only, half of the value; not copied).
+- **Preview window:** a graph window FFTPREVIEW (`QkFFT` workbook, sheet `Result`, columns Frequency and Amplitude, both
+  commented "FFT of [Book]Sheet!Col") opens at once. It plots amplitude (line, black) against frequency on a yellow
+  ground, Y logarithmic. Its three options, all ticked at first: Rescale, Log Scale, Keep DC Offset. Axes: X 0 to 56 for
+  frequencies to 50 (0 to about 2.1 for 1.95); Y on the log scale 6E-5 to 7 for amplitudes 1.4E-4 to 3.0 (each end 2.35
+  times beyond the data), on the linear scale 0 to 4 for a largest amplitude of 1.96. Without Keep DC Offset the zero
+  frequency's amplitude is 0 in the sheet (the other rows do not change); Log Scale off and Rescale off changed no value.
+- **Menu (the arrow beside the close button):** Change Data (a submenu: Plot(1) and All Plots ticked, Select...), Expand
+  to Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Load Theme (a submenu), Preferences.... There
+  is no New Output: the sheet is the preview's. Expand to Full Plot(s) Range moved the range to -3.99179 to 103.752 for
+  data 0 to 99.75 (4 % of the extent beyond each end) and gave all 400 rows (201 rows, step 0.01).
+- **Not measured:** Fix ROI Position and Change Data's effect, Save Theme and Load Theme, the Preferences' "Fixed" and
+  fill colour, a second plot, noisy data, the preview's grid and exact tick choice.
 
-- **Statistics:** the label reads "N = n, Mean = m, SD = s" and, on a second line, "Min = a, Max = b" (five
-  significant digits; SD is the sample standard deviation), or "No points in the range".
-- **Quick Fit:** a straight line fitted by least squares, drawn across the range in red, 2 pt. The label
-  reads "y = a + b x" and "R² = r", or "Quick Fit: too few points in the range" (fewer than two points or no
-  spread in X).
-- **Right-click menu:** Delete (Esc) closes either gadget.
-- **Not done:** Origin's Quick Fit offers other functions and both gadgets can write their results to a
-  sheet; Sheaf's do not yet.
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/fft_gadget.rs`.
 
-## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18, **not measured**)
+- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers, over X 0 to 10. The range
+  drags as the Integrate gadget's does and shows no label.
+- **What it computes:** `Integrator::spectrum`: the rows strictly inside the range (`rows_strictly_in`), at least two, at
+  their mean X step, through `sheaf_calc::fft::fft_spectrum` with its defaults; it agrees with Origin's numbers above to
+  1e-9.
+- **Preview:** a floating window FFTPREVIEW with Rescale, Log Scale and Keep DC Offset (all on), amplitude against
+  frequency on a yellow ground, Y logarithmic with Origin's 2.35 margin (`gadget::fft_plot`); without Keep DC Offset the
+  zero frequency's amplitude is plotted as 0.
+- **Menu:** Origin's list; Expand to Full Plot(s) Range (4 % beyond each end) and Preferences... (X From and To in a
+  window titled FFT Preferences) work, Delete (Esc) closes the gadget; the rest is grey.
+- **Not done:** the QkFFT workbook and sheet (the spectrum is not written to the project), Fix ROI Position, Change Data,
+  themes, the preview's rescale-off behaviour, a single row.
 
-Origin 2016's Gadgets menu has Vertical Cursor.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+## Statistics and Quick Fit gadgets: Gadgets > Statistics..., Quick Fit... (T143, 2026-11-18; measured 2026-12-08)
 
-- **Opening:** a thin band (2 % of the X axis) in the middle of the active layer. Its centre is the cursor;
-  dragging the band moves the cursor.
-- **What it shows:**
-  - A red vertical line at the cursor; the label at the top reads "x = …".
-  - For every visible plot of the layer whose curve spans the cursor, a red circle at the curve's Y there
-    and the value beside it (five significant digits). The Y comes from straight interpolation on the
-    first segment that spans the cursor.
-- **Right-click menu:** Delete (Esc) closes the gadget.
+**Measured (2026-12-08):** Origin's gadgets started with `addtool_curve_stats` and `addtool_quickfit` on graphs of data
+made here (a line `y = 2 + 3x` and a parabola `y = x^2` on x = 0 to 10 step 0.1, x = 0 to 20 step 0.5, and x = 0 to 20 step 1);
+the dialogs (`-d`) read with `origin-dialog.ps1` tab by tab, the graph exported as a picture, the gadget's menu and
+New Output clicked in the Origin window. Raw files stay local in `re-workspace/scratch/t143`. Both reuse the
+Integrate gadget's range, drawn in yellow over the full height of the layer, and open at once with no settings window.
 
-## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18, **not measured**)
+- **Default range:** 20 % to 70 % of the X axis (axis -2.5 to 12.5: 0.5 to 8; axis -2 to 22: 2.8 to 14.8), as Quick Peaks.
+- **Statistics (`addtool_curve_stats`):**
+  - Label at the top centre of the range, two lines, six significant digits: "N = 74 Mean = 14.75" and
+    "SD = 6.45174" (the line `2 + 3x`, rows 0.6 to 7.9). SD is the sample standard deviation.
+  - Drawn: a blue line across the range at the mean, 0.5 pt, with "Mean" and its value on two lines at the right end
+    inside the range. A close button and a menu arrow sit at the top right of the range.
+  - **Which rows:** rows strictly inside the range: with x = 0 to 20 step 1 and the range typed as 5 to 15 the gadget
+    counted 9 rows (6 to 14), mean 10, SD 2.73861. Sheaf leaves out a row exactly on an end.
+  - Settings (dialog "Statistics", tabs ROI Box, Show on Center-Top of ROI Box, Output To, Quantities): X Scale From and To
+    (shown as typed, 0.5 and 8), Fixed (off), Show Tool Name (off; "Gadget Curve Stats"), Fill Color Auto, Show Mean Line (on;
+    style Solid, width 0.5, color Blue), Show Standard Deviation Lines (off; multiple of SD 1), Line Length (Within ROI Box,
+    Span to Layer, Custom) and Line Label Position (Inner Right; None, Inner Left, Outer Left, Outer Right). On the label: N,
+    Mean and SD on; Minimum and Maximum off. Output To: Script Window on, Result Log on, Append to Worksheet off.
+    Quantities: Dataset Identifier (Plot Legend), Input Range Index, N, Sum, Mean, Median, SD, Minimum, Maximum, all on.
+  - **Menu** (arrow or right-click): New Output (O), Go to Report Worksheet (grey until an output exists), Tag Lines,
+    Change Data, Expand to Full Plot(s) Range, Fix ROI Position, Save Theme..., Save as <default>, Load Theme,
+    Preferences....
+  - **New Output** with these defaults makes no sheet; it prints a table to the Script Window and the Results Log: Dataset
+    Identifier B, Input Range Index [7:80], N 74, Sum 1091.5, Mean 14.75, Median 14.75, SD 6.45174, Minimum 3.8, Maximum 25.7.
+- **Quick Fit (`addtool_quickfit`):**
+  - **Default function:** Polynomial Fit, Linear. The function list is Linear, Quadratic, Cubic, 4th to 7th Order, more;
+    Nonlinear Curve Fit offers Boltzmann (default there), DoseResp, ExpDecay1, ExpGrow1, Gauss, Hill, Hyperbl, Logistic, Lorentz,
+    Sine, Voigt, more. The settings also hold Apparent Fit (on) and a dialog theme (Linear, Quadratic, Cubic, Peak - Gauss,
+    Peak - Lorentz, Sigmoidal - Boltzmann, Sigmoidal - Logistic, ExpDecay with Offset, Last used).
+  - **Label** at the top centre, two lines, six significant digits: "Intercept = 2, Slope = 3" and "X Intercept = -0.66667"
+    (the line); the parabola over 0.6 to 7.9 gave "Intercept = -13.5, Slope = 8.5" and "X Intercept = 1.58824". R-square,
+    Reduced Chi-Sqr and Pearson's r are available but off on the graph.
+  - **Drawn:** the fitted curve in blue, thin, over the rows used (its default range is the input data range, margin 0 %,
+    1000 points).
+  - **Rows:** inside the range; at its ends the picture showed a range of 0.500684 to 8.00068 once using rows 0.6 to 7.9 and
+    once 0.5 to 8.0 (the range edges move by a pixel), so the end rule is not pinned down; Sheaf includes rows on an end.
+    A range of 2.80109 to 14.8011 over x = 0 to 20 step 0.5 used rows 3 to 14.5.
+  - Settings (dialog "Quick Fit", tabs Settings, ROI Box, Label Box, Report, Fit Curve): ROI Box: X Scale From, To, Fixed, Show
+    Tool Name (off), Show Rectangle after Fit (off), Significant Digits (System), Center-Top items Reduced Chi-Sqr, R-Square,
+    Pearson's r (off), Parameter List Intercept, Slope, X Intercept (on), Fill Color Auto, Fit Curve Color Auto (blue). Report:
+    Output To Result Log. Fit Curve: X Data Type Use Source Graph Scale Type, Number Points 1000, Range Use Input Data Range +
+    Margin, Output Fit Curve To Source Sheet.
+  - **Menu:** New Output (O), New Output for All Curves (N), New Output for All Layers (L), Update Last Output and Go to
+    Report Worksheet (grey at first), Change Data, Change Function, Expand to Full Plot(s) Range, Fix ROI Position,
+    Switch to Linear Fit... (shown for a nonlinear function), Find X/Y..., Save Theme..., Save as <default>, Load Theme,
+    Preferences....
+- **In Sheaf:** the Statistics gadget shows the two label lines and the blue mean line with its label; Quick Fit fits the
+  straight line only and shows Intercept, Slope and X Intercept, with the blue line over the rows used. Sheaf's label
+  reads "No points in the range" or "Quick Fit: too few points in the range" when there is nothing to show. Right-click menu:
+  Delete (Esc).
+- **Not done / not measured:** the settings dialogs, the other Quick Fit functions, the menus above, New Output and the
+  Results Log text for Quick Fit (the run that was to read it hung and was stopped), Quick Fit's end-row rule, the
+  standard deviation lines and the other label positions.
 
-Origin 2016's Gadgets menu has Differentiate... and Interpolate.... They could not be probed (Origin's COM
-class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate gadget's
-range: they open on the active plot over the middle half of the X axis, and the range drags as before.
+## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18; measured 2026-12-11)
 
-- **Differentiate:**
-  - Computes the first derivative at the rows inside the range, with Analysis > Mathematics >
-    Differentiate's defaults (`sheaf_calc::differentiate`).
-  - Draws it as a small chart in the top third of the range, scaled to its own extent.
-  - The label reads "dy/dx = d at x = x", taken at the row nearest the middle of the range, or
-    "Differentiate: too few points in the range".
-- **Interpolate:**
-  - Draws the not-a-knot cubic spline through the points with numbers inside the range, at 200 even
-    steps, in red, 2 pt.
-  - At least three points are needed. The label reads "Cubic spline through the range", or
-    "Interpolate: too few points in the range".
-- **Right-click menu:** Delete (Esc) closes either gadget.
+**Measured (2026-12-11, Origin's gadget started with its `verticalcursor` X-Function on graphs of data made here: a line and
+a parabola over x = i^1.5, i = 0 to 10, plus four more x scales, and a two-layer graph made with `layer -n` and `layer -i`;
+the window, its tooltips and its Preferences read with `origin-dialog.ps1` clicks and screenshots; raw pictures in
+`re-workspace/scratch/t144`, local only).** Unlike the other gadgets this one is not a yellow range: it is a line plus a
+floating window.
 
-## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19, **not measured**)
+- **Opening:** no settings window; the window "Vertical Cursor - X Based on Layer1" (the active layer) opens at once and the
+  cursor is drawn in the layer. The start X is the middle of the axis snapped to a data X for a plain data set (0 to 10 step
+  0.1: 5), but not always (x = i^2: 100, the last point; x = i^1.5: 18.52, the eighth of eleven); the rule is not pinned down.
+  Sheaf starts at the middle of the axis on the nearest data X.
+- **On the graph:** a thin red line (1 pt) over the frame, a red tag above the frame and one below it, the lower one holding the
+  X value in white. For each plot, its Y at the cursor is printed just right of the line at the curve, in the plot's own
+  colour (black for a black line, red for a red one), seven significant digits ("57.56078"), no marker circle. The line
+  spans the layers (Line Length "Span Layers", or "Full Page" in Preferences). Closing the window removes the cursor.
+- **The window** (title bar buttons only minimise and close): a toolbar with Add Tag and Label, Hide Label (a toggle; hides
+  every label, the line and tags stay), Increase and Decrease Font Size, a box "X =" holding the cursor X (up to 14 digits,
+  18.520259177452), Move Cursor to X, Output Report, Go to Report Worksheet, Options (Preferences), Link/Unlink and Hide
+  Details (it collapses the table; the choice persists to the next start). Below: the tab "Cursor" with the tick
+  "Snap Cursor to Nearest X" (on) and a table with columns X, Y, Name (the Y column's short name), Graph ("*Graph1" for the
+  active plot, "Graph1" for the others) and Status (a tick per row; unticking it removes that plot's label from the graph).
+  Cells show seven significant digits.
+- **Snap on:** the cursor X is always a data X of the layer's plot: typing 16 gave 14.69694 (data 14.697 and 18.520), 17.5 gave
+  18.52026, 3 gave 2.82843; dragging the line moves it from point to point. **Snap off:** the X stays as typed (16) and every
+  Y is the straight-line interpolation between the neighbouring points (25.92841 on the parabola; the chord, not the curve).
+- **Typing an X outside the data** (100 over data 0 to 31.6) gives the box "Attention!" with "Input X value is out of range."
+  and the cursor stays.
+- **Several plots:** one table row per plot, in plot order, with the same X when they share it (both rows 18.52026).
+- **Several layers:** the table has the rows of every layer; the cursor stands at one place on the page. The window's own layer
+  (the active one) uses the snapped X; each other layer shows the X under that place on its own axis, not snapped (layer 1:
+  16.75855, Y 52.27565 interpolated; layer 2: 5.19615, Y 2.7), labelled in the same colours. With layer 2 active the title
+  reads "X Based on Layer2" and the X box holds layer 2's X.
+- **Output Report** appends a row to the book `[Cursor]` sheet "Graph1": column A "Cursor Location" with the X, then one
+  column per plot named by the plot (B, C), with the graph name in the Graph row and the Y values.
+- **Preferences** (dialog, tabs): Table: X Display Format and Y Display Format ("*" = follow the system), Show: Nearest Index (off),
+  Nearest X (off), Nearest Y (off), Name (on), Sheet (off), Book (off), Graph (on), Status (on). Labels and Tags: Label Form
+  Y (Y, (X, Y), Custom, None), Tag Form X (X, Custom, None), Location Top (Top, Bottom), Line Length Span Layers (Span
+  Layers, Full Page). Output: Worksheet `[Cursor]%H`.
+- **In Sheaf:** the line with the two tags and the X, the labels in plot colours (seven significant digits), and a floating
+  window with the title, the X box (Enter applies; out of range shows "Input X value is out of range." in red), "Hide Label",
+  "Snap Cursor to Nearest X" and the table X, Y, Name, Graph, Status with working Status ticks. Dragging the line, snapping
+  and the rows across layers work as above. Right-click menu: Delete (Esc) closes the gadget.
+- **Not done / not measured:** Output Report and Go to Report Worksheet, Preferences and its three tabs, Add Tag and Label, the
+  font size buttons, Move Cursor to X as a separate button, Link/Unlink, Hide Details, keyboard arrows (not tried), the
+  start X rule above, the label font size.
 
-Origin 2016's Gadgets menu has Cluster.... It could not be probed (Origin's COM class was unregistered),
-so this follows Origin's documented behaviour.
+## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18; measured 2026-12-11)
 
-- **Region:** a rectangle on the active plot. It opens over the middle half of both axes. The left and
-  right edges and the top and bottom edges each drag one side, and dragging inside moves the rectangle,
-  all kept inside the layer frame.
-- **Result:** every point with numbers inside the rectangle (edges included) gets a red ring. The label
-  reads "N = n, Mean X = x, Mean Y = y", or "No points in the region".
-- **Right-click menu:** Delete (Esc) closes the gadget.
+**Measured (2026-12-11, Origin's gadgets started from the Gadgets menu and with `addtool_curve_deriv` and
+`addtool_curve_interp` on graphs of data made here: `y = x^2` and `y = x^2 / 1000` at x = 0 to 20 step 0.5 with the X
+axis set to -2 .. 22; their settings dialogs (`-d`) read tab by tab, the graph picture, the gadget menus and New Output
+clicked, and the sheets read cell by cell; raw files stay local).** Both are Gadgets-menu items that **open a settings
+dialog first** (the Gadgets menu runs the dialog; started by the bare command they opened at once with the range 0 to 10
+instead); OK starts the gadget.
+
+- **Range:** the dialog's X Scale From and To are 20 % and 70 % of the axis (axis -2 .. 22: 2.8 and 14.8), with Fixed
+  (off). The range is drawn in yellow over the full height of the layer, with the close button and menu arrow at its top
+  right, and the status bar showed a range a pixel off the typed values (2.80109 to 14.8011).
+- **Which rows:** the rows strictly inside the range.
+- **Differentiate (`addtool_curve_deriv`):**
+  - Dialog "Differentiate: addtool_curve_deriv", tabs ROI Box (X Scale From, To, Fixed; Show Tool Name off, "Gadget
+    Differentiate"; Fill Color Auto; **Derivative Order** 1 to 9, default 1) and Smooth (**Savitzky-Golay Smooth** off;
+    Polynomial Order 2 and Points of Window 10, grey until it is ticked).
+  - The range shows **no label**. A preview graph window gDerivative ("gDerivative - Graph1_Layer1_Rect") opens beside
+    it with two stacked layers on one X axis (3.0 to 13.5 for the range 2.8 to 14.8): the curve above (its Y title) and
+    the derivative below titled "1st Deriv". Its workbook wDerivative, sheet 1, holds X and the derivative of the rows
+    used.
+  - **Numbers:** `y = x^2` at step 0.5 with the range 0 to 10 gave 19 rows, X 0.5 to 9.5, derivative 1.5, 2, 3 ... 18,
+    18.5: central differences (2x) inside and one-sided differences at the two end rows (the rows beyond the range are
+    not looked at; the one-sided value at 0.5 is the forward slope 1.5, not the true 1).
+  - **Menu** (the arrow, or right-click): Keep Derivative Graph when Close ROI, Change Data (submenu), Expand to Full
+    Plot(s) Range, Fix ROI Position, Show 1st Derivative (grey while shown), Show 2nd Derivative, Save Theme..., Save as
+    <default>, Load Theme (submenu), Preferences....
+- **Interpolate (`addtool_curve_interp`):**
+  - Dialog "Interpolate: addtool_curve_interp", tabs ROI Box (X Scale, Show Tool Name, Fill Color Auto, **Interpolation
+    Line Color** Orange, **Interpolation Line Width** 0.5 from 0.2 0.5 1 1.5 2 3 4 5), Show on Center-Top of ROI Box
+    (**Y at Left** on, **Y at Right** on, Y at Specified X off), **Interpolate/Extrapolate Options** (**Method** Linear,
+    Cubic Spline, Cubic B-Spline, Akima Spline; **Number of Points** 100; **Fit Limits To** Interpolate to Rectangle Edge,
+    Interpolate/Extrapolate to Rectangle Edge, Data Points, Interpolate/Extrapolate to Full Axis Edge, Custom) and Output
+    To (Result Worksheet Name `[Interpolate]Result`).
+  - **Label** at the top centre, two lines: "Y at Left = 7.7" and "Y at Right = 218.8" for the range 2.8 to 14.8 of `y = x^2`
+    (the curve's value at each edge, five significant digits: 0.00774 and 0.21884 for the spline of `x^2 / 1000`).
+  - **What it draws:** an orange 0.5 pt line over the range. The ends are reached by **continuing the end segments**: the
+    left value 7.7 is the line through rows 3 and 3.5 (9 - 0.2 x 6.5), not the data's own 7.9.
+  - **Numbers:** Number of Points 100 gave 100 rows evenly from the left edge to the right edge (inclusive). Linear is
+    straight lines. Cubic Spline is the **natural** spline (zero second derivative at the end rows) through the rows used,
+    its end cubics continued to the edges: 20 points of `x^2 / 1000` over 2.80109 to 14.8011 gave 0.0077424984 at the left
+    edge (not-a-knot would give 0.007846), 0.0117894140 at the second point and 0.2188717593 at the right edge.
+  - **Menu:** New Output (O), New Output for All Curves (N), New Output for All Layers (L), Go to Report Worksheet (grey at
+    first), Change Data, Expand to Full Plot(s) Range, Fix ROI Position, Interpolate X/Y..., Save Theme..., Save as
+    <default>, Load Theme, Preferences....
+  - **New Output:** makes the workbook "Interpolate", sheet "Result", columns A (X) "Interpolated X1" and B (Y) "Interpolated
+    Y1" with the comment `Linear interp of "Y"`, 100 rows, and adds the curve to the graph as a plot with the legend entry
+    `Linear interp of "Y"`.
+- **Not measured:** Fit Limits To other than the rectangle edge, Y at Specified X, the B-spline and Akima outputs, Keep
+  Derivative Graph, 2nd derivative and Savitzky-Golay numbers, a second New Output (the sheet may grow), the preview
+  graph's tick choice, Fix ROI Position and Change Data.
+
+**Sheaf** follows this (`crates/app/src/app/ui_tests/diff_interp_gadgets.rs`):
+
+- **Opening:** the menu item opens a window titled like Origin's dialog (X From and To, Derivative Order and the
+  Savitzky-Golay options, or Method and Number of Points); OK keeps the gadget, Cancel closes it. The range opens at 20 %
+  to 70 % of the axis and drags as the Integrate gadget's does.
+- **Differentiate** (`Integrator::derivative`): `sheaf_calc::differentiate` of the rows strictly inside the range at the
+  window's order and smoothing (agrees with the numbers above). No label; a floating gDerivative window plots the curve
+  above its derivative ("1st Deriv", "2nd Deriv"). The menu is Origin's list; Expand, Show 1st and 2nd Derivative and
+  Preferences work, the rest is grey.
+- **Interpolate** (`Integrator::interpolated`): the chosen method (natural cubic spline) through the rows strictly inside, at
+  the number of points between the two edges with the end segments continued, an orange line and the two-line label. At
+  least two rows (three for the splines). New Output writes the sheet above (one undo step "Interpolate"; a second output
+  adds a numbered pair of columns).
+- **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, Fixed, line colour and width,
+  Keep Derivative Graph, the wDerivative workbook, themes.
+
+## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19; measured 2026-12-11)
+
+**Measured (2026-12-11, Origin's gadget started with its `addtool_cluster` command on a scatter plot of `x = 1 to 20`,
+`y = (x - 10)^2 / 5 + sin(2 x)`, then its window, menus, Preferences and buttons clicked with `origin-dialog.ps1`; the
+clipboard and the report sheet read; raw outputs local only).**
+
+- **Opening:** no settings dialog. A yellow rectangle opens over 20 % to 80 % of both axes (axis X -1 to 22, Y -3 to 23
+  gave X 3.6 to 17.4, Y 2.2 to 17.8), with no label and no close button. A window of its own opens beside the graph,
+  "Cluster Gadget: Editing Inner Points - All Plots", with the menus Edit, Data and Settings, a toolbar, the tabs Inner
+  Points and Outer Points, and the text "Move the ROI box to start computation." until the rectangle is moved. The
+  right-click menu on the rectangle is absent (Preferences "Show Close Button and Context Menu" is off).
+- **Points:** the points inside the rectangle are marked in light blue squares (the others stay black). The table of the
+  window has one row per plot (Input Legend: the long name, "Y") and "All Plots", with the columns N, Sum (Y), Mean (Y),
+  Median (Y), SD (Y), Minimum (Y), Maximum (Y) of the Y values. Pinned numbers, rectangle X 6.1297901459854 to
+  19.9276916058394, Y 2.19852941176471 to 17.8014705882353 (rows 7 and 13 to 19): N 8, Sum 59.221139063017461, Mean
+  7.4026423828771826, Median 5.8816975285744144, SD (n - 1) 5.1052240210845037, Minimum 2.5625584504796026, Maximum
+  16.496368578709383. The edges are included. The Outer Points tab does the same for the other points.
+- **Menus:** Edit: Undo, Copy Data, Clear Data, Delete Worksheet Rows, Mask Data Points, Unmask Data Points, Create
+  Categories. Data: Plot(1) (ticked), Show Locked Analysis Plot(s), All Plots (ticked), Select..., Inner Points (ticked),
+  Outer Points. Settings: Use Circular ROI Box, Expand to Full Plot(s) Range, Expand to Full Layer Width, Expand to Full
+  Layer Height, Reset ROI Position, Show Attached Buttons, Real-time Calculation (ticked), Save as <default>, Save
+  Theme..., Load Theme, Preferences.... The toolbar's tips: Output Statistics Report, Go to Report Worksheet, Go to
+  Source Worksheet, Switch Inner/Outer Points, Undo Last Change, Copy Data, Clear Data, Delete Worksheet Rows, Mask Data
+  Points, Unmask Data Points, Create Categories, Set Value, Hide Bottom Panel.
+- **Preferences ("Cluster Manipulation Preferences", three tabs):** ROI Box: Show Close Button and Context Menu (off),
+  Show Tool Name (off), Fill Color Auto (yellow), Color Inner Points (on), Shape Rectangle, Shape Position X1, X2, Y1, Y2
+  (the rectangle's numbers). Output To: Script Window, Result Log, Append to Worksheet (all on), Result Worksheet Name
+  `[Cluster]RegionStats`. Calculation: Calculate Outer Points (off), Real-time Calculation (on), Input Legend (on), Shape
+  (off), Data Points Info Indices and Values (off), Statistics on X Value (off) and Y Value (on), Quantities to Compute N,
+  Sum, Mean, Median, SD, Minimum, Maximum (all on).
+- **Copy Data:** puts on the clipboard one line per point inside: the 1-based worksheet row, a tab and the Y value in full
+  precision (row 7 with 2.7906073556949, row 13 with 2.5625584504796, ...); on the Outer Points tab the other rows.
+- **Mask Data Points:** masks the Y cells of the points inside (they turn red on the graph and in the sheet); the table
+  then reads N 0 and "--" in every other column, as masked points are not counted.
+- **Output Statistics Report:** writes the table to the Script Window and Result Log (a block "Inner Points" with the
+  columns as lines) and appends it to the sheet `RegionStats` of the workbook `Cluster`: the columns Region, Data, N, Sum
+  (Y), Mean (Y), Median (Y), SD (Y), Minimum (Y), Maximum (Y) (long names), and two rows each time ("Inner Points", "Y",
+  ...; "Inner Points", "All Plots", ...); three outputs gave six rows.
+- **Not measured:** Create Categories, Clear Data, Delete Worksheet Rows, a plot of several columns, the circular ROI,
+  the Expand items, the output of the Outer Points tab (the sheet said "Inner Points" after the toolbar's switch button).
+
+**Sheaf** follows this. Each item below is pinned by a test in `crates/app/src/app/ui_tests/cluster_gadget.rs`.
+
+- **Region:** the rectangle opens over 20 % to 80 % of both axes; its edges and body drag as before. It has no label and no
+  right-click menu; Esc and the window's close button close the gadget.
+- **Window (`gadget_cluster.rs`):** "Cluster Gadget: Editing Inner Points - All Plots" (Outer Points) with the menus Edit
+  (Copy Data, Mask Data Points, Unmask Data Points work, the rest is grey), Data (Inner Points, Outer Points) and Settings
+  (Reset ROI Position; Preferences... grey), the buttons Output Statistics Report, Copy Data, Mask and Unmask, and the
+  tabs. The table (N, Sum, Mean, Median, SD with n - 1, Minimum, Maximum of Y, per plot of the layer and for All Plots,
+  "--" for nothing) appears once the rectangle has moved from where it opened. The points counted are marked with blue
+  squares.
+- **Copy Data** (the row and Y, tab separated), **Mask / Unmask Data Points** (one undo step, the Y cells of the points;
+  Unmask takes the masked ones inside) and **Output Statistics Report** (the `[Cluster]RegionStats` sheet and the Results
+  Log) are as measured.
+- **Not done:** the Preferences box, Create Categories, Clear Data, Delete Worksheet Rows, the circular ROI, the Expand
+  items, the toolbar icons, Real-time Calculation off.
 
 ## 2D Integrate gadget: Gadgets > 2D Integrate... (T189, 2026-11-20, **not measured**)
 

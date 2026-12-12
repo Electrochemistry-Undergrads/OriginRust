@@ -2016,7 +2016,7 @@ pub(crate) fn resolved_title(
     }
 }
 
-/// Title-specific patterns reuse scalar metadata without extending the shared legend decoder.
+/// Titles and explicit legend patterns share the bounded scalar-metadata formatter.
 pub(crate) fn title_option_text(project: &Project, column: &sheaf_core::Column, option: &str) -> String {
     crate::axis_title_format::render(option, |code| token_option_text(project, column, code))
         .unwrap_or_else(|| token_option_text(project, column, option))
@@ -2094,7 +2094,7 @@ pub(crate) fn legend_name(project: &Project, plot: &sheaf_core::graph::Plot, opt
                 None => format!("Col({name})[{from}:{to}]"),
             }
         }
-        _ => token_option_text(project, c, option),
+        _ => title_option_text(project, c, option),
     }
 }
 

@@ -1,9 +1,9 @@
 # T145: Gadgets > Differentiate and Interpolate
 
-**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Differentiate and Interpolate gadgets"),
-**not measured** (Origin COM unregistered on the test machine). With T143 and T144 this finishes the stale
-T101 slice. Left: Origin's settings (derivative order and smoothing, interpolation method and points),
-preview windows and output sheets; measure and match.
+**Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Differentiate and Interpolate gadgets"); **measured
+2026-12-11** and matched (settings dialog first, range 20 % to 70 %, rows strictly inside, derivative order and
+smoothing, interpolation method and points, gDerivative preview, Interpolate/Result sheet; see the spec). Left: Fit
+Limits To, Y at Specified X, the plot New Output adds to the graph, Keep Derivative Graph, themes.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Differentiate..., Interpolate...).
 **Spec:** `docs/spec/graphing.md` ("Differentiate and Interpolate gadgets").
 

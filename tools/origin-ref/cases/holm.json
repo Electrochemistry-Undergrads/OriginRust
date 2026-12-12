@@ -1,0 +1,250 @@
+{
+ "suite": "holm",
+ "about": "One-way ANOVA means comparisons with the Bonferroni-Holm and Sidak-Holm methods (Origin's statistics library through stats4-ref.c). Port of stats4/g1.py and origin_stats4_tests.rs; the inputs are those of stats4/cases1.json. Rows come in Origin's order (ascending p); the Sheaf rows are listed the same way.",
+ "setup": ["int rc = run.LoadOC(%WORK%stats4/stats4-ref.c, 16);", "?rc"],
+ "books": {
+  "fixed4": {
+   "A": [10.5322, 9.9412, 11.5742, 9.9269, 12.5506, 9.998, 13.4233, 10.1888],
+   "B": [9.0823, 13.0082, 10.1355, 12.8924, 11.3015, 12.6897, 12.527, 12.4559, 13.7544, 12.2495],
+   "C": [10.1239, 13.8808, 10.55, 14.3831, 11.1195, 14.7433, 11.8268],
+   "D": [12.0353, 13.8067, 11.9695, 14.8306, 11.9978, 15.7406, 12.1577, 16.504, 12.4763]
+  },
+  "r2_0": {
+   "A": [9.928, 9.915, 10.391, 10.171],
+   "B": [10.402, 10.16, 9.808]
+  },
+  "r2_1": {
+   "A": [12.383, 11.646, 8.05, 9.019, 6.953, 9.932],
+   "B": [13.046, 8.53, 14.923]
+  },
+  "r2_2": {
+   "A": [10.538, 9.474, 10.015, 8.189, 9.901],
+   "B": [12.108, 10.142, 11.181, 10.442]
+  },
+  "r3_0": {
+   "A": [10.927, 9.878, 7.675],
+   "B": [11.25, 10.284, 9.08, 10.741, 11.155],
+   "C": [11.307, 10.559, 12.038, 12.121, 11.575, 11.113, 10.317, 7.701, 10.11]
+  },
+  "r3_1": {
+   "A": [9.426, 7.624, 11.055, 7.282],
+   "B": [10.344, 10.571, 13.541, 9.566, 12.718, 11.421, 10.26, 13.11],
+   "C": [13.362, 12.323, 11.186, 13.524, 15.117, 13.949, 12.49]
+  },
+  "r3_2": {
+   "A": [12.209, 9.669, 10.339, 10.069],
+   "B": [9.881, 10.71, 9.794, 8.933, 12.853, 13.657, 11.481, 11.811],
+   "C": [10.544, 13.459, 8.2, 9.234, 12.211, 9.219]
+  },
+  "r4_0": {
+   "A": [11.539, 11.904, 9.297, 9.192],
+   "B": [9.309, 10.604, 11.991],
+   "C": [10.419, 10.546, 11.013, 10.348, 10.66],
+   "D": [11.084, 10.488, 10.333, 11.019, 11.966, 11.378, 11.458, 10.235, 11.586]
+  },
+  "r4_1": {
+   "A": [7.278, 2.651, 9.965, 14.205, 13.184, 9.753],
+   "B": [13.82, 14.776, 10.054],
+   "C": [9.566, 8.775, 7.883, 11.302, 13.923, 5.177],
+   "D": [10.044, 9.411, 10.009, 9.764]
+  },
+  "r4_2": {
+   "A": [10.861, 10.962, 9.564, 11.398, 9.029, 9.571, 12.023, 9.368],
+   "B": [9.264, 10.597, 9.5, 10.347, 10.403, 10.469],
+   "C": [13.46, 14.344, 12.939, 12.832, 13.22, 12.537, 14.403, 12.898, 13.233],
+   "D": [12.571, 13.301, 13.15, 10.974, 11.738, 13.601, 12.1, 12.523, 13.294]
+  },
+  "r5_0": {
+   "A": [4.975, 6.046, 8.36, 15.373, 10.556, 7.237, 10.01, 11.906, 12.051],
+   "B": [15.048, 13.142, 12.406, 8.662, 5.482, 8.516, 12.334, 6.963],
+   "C": [12.068, 11.736, 12.379, 9.997, 14.987],
+   "D": [7.043, 11.786, 10.12, 9.0],
+   "E": [16.046, 10.377, 12.142, 11.989, 15.123, 13.698, 11.237, 9.877, 19.374]
+  },
+  "r5_1": {
+   "A": [9.213, 8.823, 7.749, 9.359],
+   "B": [11.21, 10.781, 13.642, 12.135, 11.8, 11.9],
+   "C": [14.775, 13.142, 13.784, 15.712, 14.973, 13.513, 14.436],
+   "D": [14.412, 13.295, 14.348, 12.683, 12.631, 13.474],
+   "E": [17.221, 17.266, 17.379]
+  },
+  "r5_2": {
+   "A": [7.678, 10.734, 15.138, 13.187, 5.942, 11.101, 9.926, 9.341],
+   "B": [14.932, 6.978, 10.283, 14.537, 8.492],
+   "C": [12.547, 12.201, 10.545, 7.904, 9.782, 7.992],
+   "D": [11.179, 10.202, 11.214, 9.379, 7.94, 10.992, 4.101, 5.842, 8.134],
+   "E": [19.605, 18.678, 23.179, 19.766, 21.22, 17.495, 24.074, 14.767, 13.962]
+  },
+  "r6_0": {
+   "A": [12.047, 10.019, 10.655, 10.61, 10.421, 9.898],
+   "B": [10.056, 10.622, 10.496, 12.061, 10.327, 10.781],
+   "C": [10.854, 9.982, 9.53, 11.644, 9.62, 11.355, 9.932],
+   "D": [10.877, 11.904, 11.591, 13.996],
+   "E": [12.114, 11.733, 10.245, 11.352, 11.188, 10.797, 10.306, 12.15],
+   "F": [10.606, 10.405, 10.264, 10.625, 9.124]
+  },
+  "r6_1": {
+   "A": [12.547, 11.057, 13.647],
+   "B": [13.218, 11.877, 10.684],
+   "C": [12.241, 8.483, 12.982],
+   "D": [10.566, 6.732, 18.122, 7.124, 9.62, 6.457, 9.744, 11.387],
+   "E": [17.261, 15.204, 9.686, 17.429],
+   "F": [11.55, 11.867, 12.906, 11.628, 11.747, 17.21]
+  },
+  "r6_2": {
+   "A": [9.824, 11.365, 11.053, 9.542, 7.647, 8.957],
+   "B": [10.479, 9.098, 13.896, 12.253, 13.721, 10.869, 10.503],
+   "C": [15.106, 12.885, 12.647, 12.579, 12.779, 10.99, 12.401, 11.65],
+   "D": [12.324, 11.903, 11.532, 12.298],
+   "E": [13.79, 16.783, 15.387, 14.944, 16.423, 14.667],
+   "F": [17.722, 17.788, 18.235]
+  },
+  "bal5_small": {
+   "A": [10.079, 9.827, 9.717, 10.595, 10.858],
+   "B": [11.104, 11.106, 9.204, 12.466, 8.915],
+   "C": [12.202, 11.01, 9.785, 11.531, 13.768],
+   "D": [12.815, 13.797, 10.936, 13.574, 14.236],
+   "E": [15.734, 14.536, 14.111, 14.717, 11.845]
+  },
+  "bal5_a01": {
+   "A": [9.936, 9.945, 8.814, 10.603, 9.981],
+   "B": [10.782, 11.283, 11.074, 11.082, 10.566],
+   "C": [12.111, 12.115, 10.442, 14.504, 12.442],
+   "D": [12.467, 12.141, 13.079, 14.109, 12.456],
+   "E": [14.076, 14.083, 13.484, 14.858, 14.431]
+  },
+  "bal5_a10": {
+   "A": [8.71, 10.107, 8.289, 8.64, 8.496],
+   "B": [8.719, 12.047, 11.413, 11.147, 11.878],
+   "C": [10.882, 11.713, 10.543, 13.65, 12.346],
+   "D": [12.686, 12.234, 10.098, 11.541, 12.884],
+   "E": [12.558, 12.695, 12.779, 13.575, 12.701]
+  },
+  "one_obs": {
+   "A": [5.0],
+   "B": [6.1, 6.5, 5.9, 6.3],
+   "C": [7.2, 7.0, 7.9, 7.4, 7.7]
+  },
+  "tied_means": {
+   "A": [1.0, 2.0, 3.0],
+   "B": [1.0, 2.0, 3.0],
+   "C": [2.0, 3.0, 4.0],
+   "D": [1.0, 2.0, 3.0]
+  },
+  "const": {
+   "A": [5.0, 5.0, 5.0],
+   "B": [5.0, 5.0, 5.0, 5.0],
+   "C": [6.0, 6.0, 6.0]
+  },
+  "missing": {
+   "A": [1.5, null, 3.5, 4.5, 5.5, 6.5, 2.0],
+   "B": [1.0, 2.0, null, 5.0, 4.0, 7.5, 2.5, 8.0],
+   "C": [3.0, 9.0, 4.0, 6.0, 7.0]
+  },
+  "big_k8": {
+   "A": [9.823, 9.496, 12.065, 9.422, 9.682, 11.311],
+   "B": [10.284, 10.182, 11.303, 11.663, 11.6, 12.044],
+   "C": [10.281, 10.619, 12.023, 11.941, 10.76, 11.004],
+   "D": [13.088, 11.674, 12.272, 11.072, 13.112, 10.242],
+   "E": [12.361, 12.637, 12.136, 13.387, 12.081, 14.278],
+   "F": [13.879, 12.983, 13.009, 12.477, 10.95, 13.928],
+   "G": [15.402, 13.898, 12.687, 13.692, 13.937, 14.637],
+   "H": [14.491, 15.009, 14.286, 14.537, 14.151, 13.119]
+  },
+  "stepdown0": {
+   "A": [10.42, 10.99, 6.86, 11.2],
+   "B": [11.92, 13.77, 13.44, 8.8, 13.66, 11.37, 13.19, 12.6],
+   "C": [10.8, 12.87, 10.44, 12.62, 12.97, 12.22, 14.28, 13.35]
+  },
+  "stepdown1": {
+   "A": [8.41, 10.35, 9.03, 9.44, 6.5, 9.85],
+   "B": [9.44, 12.96, 13.28, 7.49, 11.76, 11.21, 12.54, 12.21],
+   "C": [9.11, 12.27, 10.85, 10.2, 11.77, 15.42, 11.7, 9.69]
+  },
+  "stepdown2": {
+   "A": [11.04, 12.4, 12.45, 13.76, 13.16, 10.59, 13.81, 12.99],
+   "B": [12.25, 9.42, 11.36, 8.8],
+   "C": [8.52, 10.5, 12.18, 11.04, 11.88, 9.58, 10.78, 12.25]
+  },
+  "stepdown3": {
+   "A": [12.9, 9.58, 9.47, 12.4, 11.23, 12.99, 11.43],
+   "B": [8.6, 11.32, 9.07, 8.72, 10.91, 10.6, 9.44],
+   "C": [11.02, 11.46, 11.63, 11.18, 12.72, 10.64]
+  }
+ },
+ "profiles": {
+  "holm": {
+   "origin": "{@rc} = sheaf_mc({k}, {method}, {alpha});",
+   "pre": ["wks.ncols = {k};"],
+   "sheet": {
+    "pair": {
+     "col": "k+1",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "diff": {
+     "col": "k+2",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "se": {
+     "col": "k+3",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "stat": {
+     "col": "k+5",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "p": {
+     "col": "k+6",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "alpha": {
+     "col": "k+7",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "sig": {
+     "col": "k+8",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    }
+   },
+   "tol": {
+    "rc": {
+     "abs": 0
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "stat": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "alpha": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "sig": {
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [{"id": "fixed4-bh", "tool": "holm", "book": "fixed4", "args": {"k": 4, "method": 7, "alpha": 0.05}}, {"id": "fixed4-sh", "tool": "holm", "book": "fixed4", "args": {"k": 4, "method": 8, "alpha": 0.05}}, {"id": "r2_0-bh", "tool": "holm", "book": "r2_0", "args": {"k": 2, "method": 7, "alpha": 0.05}}, {"id": "r2_0-sh", "tool": "holm", "book": "r2_0", "args": {"k": 2, "method": 8, "alpha": 0.05}}, {"id": "r2_1-bh", "tool": "holm", "book": "r2_1", "args": {"k": 2, "method": 7, "alpha": 0.05}}, {"id": "r2_1-sh", "tool": "holm", "book": "r2_1", "args": {"k": 2, "method": 8, "alpha": 0.05}}, {"id": "r2_2-bh", "tool": "holm", "book": "r2_2", "args": {"k": 2, "method": 7, "alpha": 0.05}}, {"id": "r2_2-sh", "tool": "holm", "book": "r2_2", "args": {"k": 2, "method": 8, "alpha": 0.05}}, {"id": "r3_0-bh", "tool": "holm", "book": "r3_0", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "r3_0-sh", "tool": "holm", "book": "r3_0", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "r3_1-bh", "tool": "holm", "book": "r3_1", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "r3_1-sh", "tool": "holm", "book": "r3_1", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "r3_2-bh", "tool": "holm", "book": "r3_2", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "r3_2-sh", "tool": "holm", "book": "r3_2", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "r4_0-bh", "tool": "holm", "book": "r4_0", "args": {"k": 4, "method": 7, "alpha": 0.05}}, {"id": "r4_0-sh", "tool": "holm", "book": "r4_0", "args": {"k": 4, "method": 8, "alpha": 0.05}}, {"id": "r4_1-bh", "tool": "holm", "book": "r4_1", "args": {"k": 4, "method": 7, "alpha": 0.05}}, {"id": "r4_1-sh", "tool": "holm", "book": "r4_1", "args": {"k": 4, "method": 8, "alpha": 0.05}}, {"id": "r4_2-bh", "tool": "holm", "book": "r4_2", "args": {"k": 4, "method": 7, "alpha": 0.05}}, {"id": "r4_2-sh", "tool": "holm", "book": "r4_2", "args": {"k": 4, "method": 8, "alpha": 0.05}}, {"id": "r5_0-bh", "tool": "holm", "book": "r5_0", "args": {"k": 5, "method": 7, "alpha": 0.05}}, {"id": "r5_0-sh", "tool": "holm", "book": "r5_0", "args": {"k": 5, "method": 8, "alpha": 0.05}}, {"id": "r5_1-bh", "tool": "holm", "book": "r5_1", "args": {"k": 5, "method": 7, "alpha": 0.05}}, {"id": "r5_1-sh", "tool": "holm", "book": "r5_1", "args": {"k": 5, "method": 8, "alpha": 0.05}}, {"id": "r5_2-bh", "tool": "holm", "book": "r5_2", "args": {"k": 5, "method": 7, "alpha": 0.05}}, {"id": "r5_2-sh", "tool": "holm", "book": "r5_2", "args": {"k": 5, "method": 8, "alpha": 0.05}}, {"id": "r6_0-bh", "tool": "holm", "book": "r6_0", "args": {"k": 6, "method": 7, "alpha": 0.05}}, {"id": "r6_0-sh", "tool": "holm", "book": "r6_0", "args": {"k": 6, "method": 8, "alpha": 0.05}}, {"id": "r6_1-bh", "tool": "holm", "book": "r6_1", "args": {"k": 6, "method": 7, "alpha": 0.05}}, {"id": "r6_1-sh", "tool": "holm", "book": "r6_1", "args": {"k": 6, "method": 8, "alpha": 0.05}}, {"id": "r6_2-bh", "tool": "holm", "book": "r6_2", "args": {"k": 6, "method": 7, "alpha": 0.05}}, {"id": "r6_2-sh", "tool": "holm", "book": "r6_2", "args": {"k": 6, "method": 8, "alpha": 0.05}}, {"id": "bal5_small-bh", "tool": "holm", "book": "bal5_small", "args": {"k": 5, "method": 7, "alpha": 0.05}}, {"id": "bal5_small-sh", "tool": "holm", "book": "bal5_small", "args": {"k": 5, "method": 8, "alpha": 0.05}}, {"id": "bal5_a01-bh", "tool": "holm", "book": "bal5_a01", "args": {"k": 5, "method": 7, "alpha": 0.01}}, {"id": "bal5_a01-sh", "tool": "holm", "book": "bal5_a01", "args": {"k": 5, "method": 8, "alpha": 0.01}}, {"id": "bal5_a10-bh", "tool": "holm", "book": "bal5_a10", "args": {"k": 5, "method": 7, "alpha": 0.1}}, {"id": "bal5_a10-sh", "tool": "holm", "book": "bal5_a10", "args": {"k": 5, "method": 8, "alpha": 0.1}}, {"id": "one_obs-bh", "tool": "holm", "book": "one_obs", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "one_obs-sh", "tool": "holm", "book": "one_obs", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "tied_means-bh", "tool": "holm", "book": "tied_means", "args": {"k": 4, "method": 7, "alpha": 0.05}, "known": {"pair": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).", "diff": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).", "stat": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."}}, {"id": "tied_means-sh", "tool": "holm", "book": "tied_means", "args": {"k": 4, "method": 8, "alpha": 0.05}, "known": {"pair": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).", "diff": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).", "stat": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."}}, {"id": "const-bh", "tool": "holm", "book": "const", "args": {"k": 3, "method": 7, "alpha": 0.05}, "known": {"pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."}}, {"id": "const-sh", "tool": "holm", "book": "const", "args": {"k": 3, "method": 8, "alpha": 0.05}, "known": {"pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.", "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."}}, {"id": "missing-bh", "tool": "holm", "book": "missing", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "missing-sh", "tool": "holm", "book": "missing", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "big_k8-bh", "tool": "holm", "book": "big_k8", "args": {"k": 8, "method": 7, "alpha": 0.05}}, {"id": "big_k8-sh", "tool": "holm", "book": "big_k8", "args": {"k": 8, "method": 8, "alpha": 0.05}}, {"id": "stepdown0-bh", "tool": "holm", "book": "stepdown0", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "stepdown0-sh", "tool": "holm", "book": "stepdown0", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "stepdown1-bh", "tool": "holm", "book": "stepdown1", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "stepdown1-sh", "tool": "holm", "book": "stepdown1", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "stepdown2-bh", "tool": "holm", "book": "stepdown2", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "stepdown2-sh", "tool": "holm", "book": "stepdown2", "args": {"k": 3, "method": 8, "alpha": 0.05}}, {"id": "stepdown3-bh", "tool": "holm", "book": "stepdown3", "args": {"k": 3, "method": 7, "alpha": 0.05}}, {"id": "stepdown3-sh", "tool": "holm", "book": "stepdown3", "args": {"k": 3, "method": 8, "alpha": 0.05}}]
+}

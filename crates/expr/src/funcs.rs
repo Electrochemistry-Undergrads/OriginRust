@@ -382,10 +382,23 @@ fn rmod(a: f64, b: f64) -> f64 {
 /// A missing base or exponent gives missing, even where IEEE `pow` would give 1 (`x^0`, `1^x`).
 #[inline]
 pub(crate) fn pow(a: f64, b: f64) -> f64 {
-    // Origin 2016's column formulas also give missing for `0^0` (T685); Sheaf keeps 1 because library fit
-    // functions run on this engine and Origin evaluates those as Origin C, where pow(0, 0) is 1 (Weibull3 starts at
-    // ((w2 - 1) / w2)^((1 - w2) / w2) with w2 = 1).
-    if a.is_nan() || b.is_nan() || (a == 0.0 && b < 0.0) { NA } else { a.powf(b) }
+    // `0^0` is missing in a worksheet formula too (T685); fitting functions use `fitting_pow`.
+    if a.is_nan() || b.is_nan() || (a == 0.0 && b <= 0.0) { NA } else { a.powf(b) }
+}
+
+/// [`pow`] as a fitting function computes it: `0^0` is 1. Origin compiles its fitting functions, and there the
+/// power of zero to zero is 1 (measured: `nlf_Weibull3(x, 0, 0, 1, 1, 1)` is `exp(-x)`, which needs
+/// `0^0 = 1`), while a worksheet formula gives missing. Used when [`Host::fitting_power`](crate::Host::fitting_power)
+/// is true.
+#[inline]
+pub(crate) fn fitting_pow(a: f64, b: f64) -> f64 {
+    if a == 0.0 && b == 0.0 { 1.0 } else { pow(a, b) }
+}
+
+/// The power function a host asks for in place of `f`: [`fitting_pow`] for [`pow`] when `fitting` is true, `f`
+/// otherwise.
+pub(crate) fn power_for(f: F2, fitting: bool) -> F2 {
+    if fitting && std::ptr::fn_addr_eq(f, pow as F2) { fitting_pow } else { f }
 }
 
 fn sqr(x: f64) -> f64 {

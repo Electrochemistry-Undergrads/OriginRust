@@ -2447,6 +2447,70 @@ pub fn rise_time_gadget_menu() -> Vec<Entry> {
     vec![keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close))]
 }
 
+/// The FFT gadget's menu (T142, measured): Origin's list; Expand and Preferences work, the rest is not done yet.
+pub fn fft_gadget_menu() -> Vec<Entry> {
+    vec![
+        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        grey("Fix ROI Position"),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
+/// The Differentiate gadget's menu (T145, measured): Origin's list; Show 1st and 2nd Derivative, Expand and Preferences
+/// work (the shown order is grey), the rest is not done yet.
+pub fn differentiate_gadget_menu(order: usize) -> Vec<Entry> {
+    let show = |n: usize, label: &str| {
+        if order == n { grey(label) } else { item(label, Cmd::Gadget(GadgetOp::DerivOrder(n))) }
+    };
+    vec![
+        grey("Keep Derivative Graph when Close ROI"),
+        sep(),
+        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        grey("Fix ROI Position"),
+        sep(),
+        show(1, "Show 1st Derivative"),
+        show(2, "Show 2nd Derivative"),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
+/// The Interpolate gadget's menu (T145, measured): Origin's list; New Output (O), Expand and Preferences work.
+pub fn interpolate_gadget_menu() -> Vec<Entry> {
+    vec![
+        item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
+        grey("New Output for All Curves (N)"),
+        grey("New Output for All Layers (L)"),
+        grey("Go to Report Worksheet"),
+        sep(),
+        sub("Change Data", vec![grey("Plot(1)"), grey("All Plots"), sep(), grey("Select...")]),
+        item("Expand to Full Plot(s) Range", Cmd::Gadget(GadgetOp::ExpandRange)),
+        grey("Fix ROI Position"),
+        sep(),
+        grey("Interpolate X/Y..."),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("Factory defaults")]),
+        item("Preferences...", Cmd::Gadget(GadgetOp::Preferences)),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
 /// The 2D Integrate gadget's right-click menu (T198).
 pub fn integrate_2d_gadget_menu(circle: bool, plane: bool) -> Vec<Entry> {
     let tick = |on: bool, name: &str| if on { format!("\u{2713} {name}") } else { name.to_string() };
@@ -2500,6 +2564,43 @@ pub fn quick_peaks_gadget_menu() -> Vec<Entry> {
         sep(),
         grey("Save Theme..."),
         grey("Save as <default>"),
+        grey("Preferences..."),
+        sep(),
+        keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),
+    ]
+}
+
+/// The Quick Sigmoidal Fit gadget's menu (T141, measured): Origin's list; New Output and Change Function work,
+/// the rest is not done yet. `current` is the function in use (ticked).
+pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
+    let functions = crate::gadget::SIGMOID_FUNCTIONS
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            if sheaf_fit::library::get(name).is_none() {
+                return grey(name);
+            }
+            let label = if *name == current { format!("\u{2713} {name}") } else { (*name).to_string() };
+            item(&label, Cmd::Gadget(GadgetOp::SigmoidFunction(i)))
+        })
+        .collect();
+    vec![
+        item("New Output (O)", Cmd::Gadget(GadgetOp::NewOutput)),
+        grey("Update Last Output"),
+        grey("Go to Report Worksheet"),
+        sep(),
+        sub("Change Data", vec![grey("Pick a plot")]),
+        sub("Change Function", functions),
+        grey("Expand to Full Plot(s) Range"),
+        grey("Fix ROI Position"),
+        grey("\u{2713} Show Asymptote"),
+        sep(),
+        grey("Switch to NLFit..."),
+        grey("Find X/Y..."),
+        sep(),
+        grey("Save Theme..."),
+        grey("Save as <default>"),
+        sub("Load Theme", vec![grey("(none)")]),
         grey("Preferences..."),
         sep(),
         keyed("Delete", plain_key(Key::Escape), Cmd::Gadget(GadgetOp::Close)),

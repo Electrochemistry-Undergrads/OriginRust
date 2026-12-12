@@ -297,6 +297,9 @@ impl Host for PointHost<'_> {
     fn cell(&self, _col: &sheaf_expr::ColumnRef, _row: usize) -> Option<f64> {
         None
     }
+    fn fitting_power(&self) -> bool {
+        true
+    }
 }
 
 /// The iteration algorithm of a nonlinear fit (Origin's "Iteration Algorithm" box).

@@ -1,4 +1,4 @@
-//! Tools > Fitting Function Organizer (F9, T105): browse fit functions and create new definitions.
+//! Tools > Fitting Function Organizer (F9, T105): browse, create and edit fit functions.
 //! Origin 2016 shows its library (measured 2026-11-16: a tree of categories and functions; for
 //! a function Function Name, File Name, Brief Description, References, Function Type Built-in, Function
 //! Model Explicit, Independent Variables x, Dependent Variables y, Parameter Names, Function Form
@@ -22,11 +22,20 @@ pub struct FitOrganizer {
     sample: Option<SampleCurve>,
     user_folder: Option<PathBuf>,
     draft: Option<FitBuilder>,
+    edit_target: Option<EditTarget>,
 }
 
 struct UserFunction {
     path: PathBuf,
     definition: FdfFunction,
+    source: String,
+    editable: Option<FitBuilder>,
+}
+
+struct EditTarget {
+    path: PathBuf,
+    name: String,
+    source: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -50,6 +59,7 @@ impl FitOrganizer {
             sample: None,
             user_folder: user_folder.map(Path::to_path_buf),
             draft: None,
+            edit_target: None,
         }
     }
     /// The categories in library order, each once.
@@ -80,13 +90,35 @@ impl FitOrganizer {
                             egui::Button::new("New Function"),
                         )
                         .on_disabled_hover_text(if self.draft.is_some() {
-                            "Save or cancel the current new function first."
+                            "Save or cancel the current function draft first."
                         } else {
                             "No fitting-function folder is available."
                         })
                         .clicked()
                     {
                         self.draft = Some(FitBuilder::default());
+                    }
+                    let editable = match self.selected {
+                        Some(Selection::User(index)) => self.user_functions[index].editable.is_some(),
+                        _ => false,
+                    };
+                    if ui
+                        .add_enabled(self.draft.is_none() && editable, egui::Button::new("Edit Function"))
+                        .on_disabled_hover_text(if self.draft.is_some() {
+                            "Save or cancel the current function draft first."
+                        } else {
+                            "Select a writable expression saved by Sheaf. Other definitions are available for browsing."
+                        })
+                        .clicked()
+                        && let Some(Selection::User(index)) = self.selected
+                    {
+                        let entry = &self.user_functions[index];
+                        self.draft = entry.editable.clone();
+                        self.edit_target = Some(EditTarget {
+                            path: entry.path.clone(),
+                            name: entry.definition.name.clone(),
+                            source: entry.source.clone(),
+                        });
                     }
                     if ui
                         .add_enabled(
@@ -104,7 +136,7 @@ impl FitOrganizer {
                     ui.vertical(|ui| {
                         ui.set_min_width(360.0);
                         if self.draft.is_some() {
-                            self.show_new(ui);
+                            self.show_draft(ui);
                         } else {
                             self.show_definition(ui);
                         }
@@ -177,9 +209,14 @@ impl FitOrganizer {
         });
     }
 
-    fn show_new(&mut self, ui: &mut egui::Ui) {
+    fn show_draft(&mut self, ui: &mut egui::Ui) {
         let Some(draft) = &mut self.draft else { return };
-        draft.fields(ui);
+        if let Some(target) = &self.edit_target {
+            ui.label(format!("File Name (.FDF): {}", target.path.display()));
+            draft.existing_fields(ui);
+        } else {
+            draft.fields(ui);
+        }
         let mut save = false;
         let mut cancel = false;
         ui.horizontal(|ui| {
@@ -188,6 +225,7 @@ impl FitOrganizer {
         });
         if cancel {
             self.draft = None;
+            self.edit_target = None;
         } else if save {
             self.save_draft();
         }
@@ -195,16 +233,20 @@ impl FitOrganizer {
 
     fn save_draft(&mut self) {
         let Some(draft) = &self.draft else { return };
-        let result = self
-            .user_folder
-            .as_deref()
-            .ok_or_else(|| "No fitting-function folder is available.".to_string())
-            .and_then(|folder| save_new_function(folder, draft));
+        let result = if let Some(target) = &self.edit_target {
+            save_existing_function(target, draft)
+        } else {
+            self.user_folder
+                .as_deref()
+                .ok_or_else(|| "No fitting-function folder is available.".to_string())
+                .and_then(|folder| save_new_function(folder, draft))
+        };
         match result {
             Ok(path) => {
                 self.user_functions = self.user_folder.as_deref().map(user_functions).unwrap_or_default();
                 self.selected = self.user_functions.iter().position(|entry| entry.path == path).map(Selection::User);
                 self.draft = None;
+                self.edit_target = None;
                 self.show_sample = false;
                 self.sample = None;
             }
@@ -302,6 +344,83 @@ fn save_new_function(folder: &Path, draft: &FitBuilder) -> Result<PathBuf, Strin
     Ok(path)
 }
 
+/// Only round trips with no lost fields are editable. Imported definitions with additional
+/// metadata, bounds, fixed/derived parameters, comments or other forms remain browse-only.
+fn editable_definition(path: &Path, definition: &FdfFunction, source: &str) -> Option<FitBuilder> {
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if !metadata.is_file() || metadata.permissions().readonly() {
+        return None;
+    }
+    let draft = FitBuilder {
+        name: definition.name.clone(),
+        description: definition.description.clone().unwrap_or_default(),
+        params: definition
+            .params
+            .iter()
+            .map(|p| format!("{}={}", p.name, p.initial.unwrap_or(1.0)))
+            .collect::<Vec<_>>()
+            .join(", "),
+        formula: definition.formula.clone()?,
+        problem: None,
+    };
+    (draft.build().ok()?.as_str() == source).then_some(draft)
+}
+
+/// Stage a replacement beside the selected file. Validate before writing, and refuse a stale
+/// snapshot instead of overwriting another editor's changes. New Function still uses create_new.
+fn save_existing_function(target: &EditTarget, draft: &FitBuilder) -> Result<PathBuf, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+
+    if draft.name != target.name {
+        return Err("Editing preserves the function name and filename.".into());
+    }
+    let text = draft.build()?;
+    let check_target = || -> Result<std::fs::Permissions, String> {
+        let metadata = std::fs::symlink_metadata(&target.path)
+            .map_err(|error| format!("Cannot open the saved function: {error}"))?;
+        if !metadata.is_file() || metadata.permissions().readonly() {
+            return Err("The saved function must be a writable regular file.".into());
+        }
+        let current =
+            std::fs::read(&target.path).map_err(|error| format!("Cannot read the saved function: {error}"))?;
+        if current != target.source.as_bytes() {
+            return Err("The saved function changed. Cancel and reopen the Organizer before editing it again.".into());
+        }
+        Ok(metadata.permissions())
+    };
+    let permissions = check_target()?;
+    if text == target.source {
+        return Ok(target.path.clone());
+    }
+    let filename = target.path.file_name().ok_or("The saved function has no filename.")?.to_string_lossy();
+    let temporary = target.path.with_file_name(format!(
+        ".{filename}.{}.{}.tmp",
+        std::process::id(),
+        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)
+        .map_err(|error| format!("Cannot stage the saved function: {error}"))?;
+    let result = (|| -> Result<(), String> {
+        file.write_all(text.as_bytes())
+            .and_then(|_| file.sync_all())
+            .map_err(|error| format!("Cannot write the saved function: {error}"))?;
+        drop(file);
+        std::fs::set_permissions(&temporary, permissions)
+            .map_err(|error| format!("Cannot preserve the saved function permissions: {error}"))?;
+        check_target()?;
+        std::fs::rename(&temporary, &target.path).map_err(|error| format!("Cannot replace the saved function: {error}"))
+    })();
+    if let Err(problem) = result {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(problem);
+    }
+    Ok(target.path.clone())
+}
+
 fn user_functions(folder: &Path) -> Vec<UserFunction> {
     let mut files: Vec<_> = std::fs::read_dir(folder)
         .into_iter()
@@ -313,7 +432,8 @@ fn user_functions(folder: &Path) -> Vec<UserFunction> {
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).ok()?;
             let definition = parse_fdf(&text).ok()?;
-            Some(UserFunction { path, definition })
+            let editable = editable_definition(&path, &definition, &text);
+            Some(UserFunction { path, definition, source: text, editable })
         })
         .collect();
     files.sort_by_cached_key(|entry| (entry.definition.name.to_ascii_lowercase(), entry.path.clone()));

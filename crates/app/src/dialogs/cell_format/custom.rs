@@ -1,10 +1,12 @@
-//! Numeric RGB/HSL drafts are local to one Format Cells window.
+//! RGB/HTML/HSL drafts stay local to one Format Cells or Properties window.
+mod html;
+
 use crate::custom_colors::hsl;
 use eframe::egui;
 use sheaf_core::Color;
 
-pub(super) struct Picker {
-    channels: [String; 3],
+pub(in crate::dialogs) struct Picker {
+    draft: html::Draft,
     hsl_channels: [String; 3],
     hsl_active: bool,
     opacity: u8,
@@ -18,37 +20,34 @@ enum Choice {
 impl Picker {
     fn new(color: Color) -> Self {
         Self {
-            channels: [color.r, color.g, color.b].map(|v| v.to_string()),
+            draft: html::Draft::new(color),
             hsl_channels: hsl::from_rgb(color).map(|v| v.to_string()),
             hsl_active: false,
             opacity: color.a,
         }
     }
 
-    fn rgb(&self) -> Option<Color> {
-        Some(Color::rgba(
-            self.channels[0].trim().parse().ok()?,
-            self.channels[1].trim().parse().ok()?,
-            self.channels[2].trim().parse().ok()?,
-            self.opacity,
-        ))
-    }
-
     fn color(&self) -> Option<Color> {
-        if self.hsl_active {
-            let color = hsl::to_rgb([
+        let color = if self.hsl_active {
+            hsl::to_rgb([
                 self.hsl_channels[0].trim().parse().ok()?,
                 self.hsl_channels[1].trim().parse().ok()?,
                 self.hsl_channels[2].trim().parse().ok()?,
-            ]);
-            Some(Color::rgba(color.r, color.g, color.b, self.opacity))
+            ])
         } else {
-            self.rgb()
+            self.draft.color()?
+        };
+        Some(Color::rgba(color.r, color.g, color.b, self.opacity))
+    }
+
+    fn sync_hsl(&mut self) {
+        if let Some(color) = self.draft.color() {
+            self.hsl_channels = hsl::from_rgb(color).map(|v| v.to_string());
         }
     }
 
     fn show(&mut self, ui: &mut egui::Ui, prefix: &str) -> Option<Choice> {
-        let ids = ["red", "green", "blue", "hue", "saturation", "luminance"]
+        let ids = ["red", "green", "blue", "hue", "saturation", "luminance", "html"]
             .map(|name| ui.make_persistent_id(("cell_format_custom", prefix, name)));
         let enter = ui.ctx().memory(|m| ids.iter().any(|id| m.has_focus(*id)))
             && ui.input(|i| i.modifiers == egui::Modifiers::NONE && i.key_pressed(egui::Key::Enter));
@@ -56,16 +55,16 @@ impl Picker {
         egui::Grid::new(("cell_format_custom_fields", prefix)).num_columns(4).show(ui, |ui| {
             for (index, name) in ["Red", "Green", "Blue"].into_iter().enumerate() {
                 ui.label(name);
-                let response =
-                    ui.add(egui::TextEdit::singleline(&mut self.channels[index]).id(ids[index]).desired_width(65.0));
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut self.draft.channels[index]).id(ids[index]).desired_width(65.0),
+                );
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: {name}"))
                 });
                 if response.changed() {
                     self.hsl_active = false;
-                    if let Some(color) = self.rgb() {
-                        self.hsl_channels = hsl::from_rgb(color).map(|v| v.to_string());
-                    }
+                    self.draft.rgb_edited();
+                    self.sync_hsl();
                 }
                 let name = ["Hue", "Saturation", "Luminance"][index];
                 ui.label(name);
@@ -78,11 +77,23 @@ impl Picker {
                 if response.changed() {
                     self.hsl_active = true;
                     if let Some(color) = self.color() {
-                        self.channels = [color.r, color.g, color.b].map(|v| v.to_string());
+                        self.draft = html::Draft::new(color);
                     }
                 }
                 ui.end_row();
             }
+            ui.label("HTML");
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut self.draft.html).id(ids[6]).desired_width(90.0).hint_text("#RRGGBB"),
+            );
+            response
+                .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: HTML")));
+            if response.changed() {
+                self.hsl_active = false;
+                self.draft.html_edited();
+                self.sync_hsl();
+            }
+            ui.end_row();
         });
         let color = self.color();
         if let Some(color) = color {
@@ -96,7 +107,7 @@ impl Picker {
                 );
             });
         } else {
-            ui.label("Enter whole numbers from 0 to 255.");
+            ui.label(if self.hsl_active { "Enter whole numbers from 0 to 255." } else { self.draft.error_message() });
         }
         crate::custom_colors::add_button(ui, color, &format!("{prefix} draft"));
         let accept = ui.add_enabled(color.is_some(), egui::Button::new(format!("Use {prefix}"))).clicked();
@@ -112,7 +123,7 @@ impl Picker {
     }
 }
 
-pub(super) fn optional_color(
+pub(in crate::dialogs) fn optional_color(
     ui: &mut egui::Ui,
     value: &mut Option<Color>,
     state: &mut Option<Picker>,

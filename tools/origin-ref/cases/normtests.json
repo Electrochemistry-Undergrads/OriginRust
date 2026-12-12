@@ -1,0 +1,310 @@
+{
+ "suite": "normtests",
+ "about": "Normality tests on the five samples of stats-norm.lines.txt (A 8 values, B 10, C 20 skewed, D 40 mixed, E the squares 1 to 25): Shapiro-Wilk, Lilliefors, Kolmogorov-Smirnov (parameters estimated), Anderson-Darling and the D'Agostino tests, through our own Origin C helper sheaf_norm in stats-ref.c (it calls the statistics library and writes the numbers into a column; rows 1,3: Shapiro-Wilk W, p; 5,7: Lilliefors; 9,11: Kolmogorov-Smirnov; 15,16: Anderson-Darling A squared, p; 18,19: K squared, p; 20-23: skewness and kurtosis z and p), and the swtest, kstest and lillietest X-Functions on samples A and C. Port of origin_stats_tests.rs: Shapiro-Wilk W 1e-9 and p 1e-6 relative; Lilliefors D 1e-9; Anderson-Darling and D'Agostino 1e-6 relative on the samples the old test used; the Kolmogorov-Smirnov p within 3 % where the old test compared it (samples of 8, 10 and 20 numbers) and the Lilliefors p within 3 % (8 numbers), 8 % (10 numbers) and exactly 0.2 where Origin caps it, as the old test. Samples of 5 or 40 numbers: Origin's KS p is far from the exact distribution (known); the old test did not compare Anderson-Darling on 5 numbers.",
+ "setup": [
+  "run.LoadOC(%WORK%stats-ref.c, 16);"
+ ],
+ "books": {
+  "samples": {
+   "A": {
+    "expr": "10 + 2*sin(3*i) + i/4",
+    "i": [
+     1,
+     8
+    ]
+   },
+   "B": {
+    "expr": "11.5 + 2.5*cos(2*i) + i/5",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "C": {
+    "expr": "exp(1.1*sin(2.3*i))*3",
+    "i": [
+     1,
+     20
+    ]
+   },
+   "D": {
+    "expr": "5 + 3*sin(1.7*i) + 2*cos(0.37*i**1.2)",
+    "i": [
+     1,
+     40
+    ]
+   },
+   "E": {
+    "expr": "i**2",
+    "i": [
+     1,
+     5
+    ]
+   }
+  }
+ },
+ "profiles": {
+  "normtests": {
+   "origin": [
+    "{@rc} = sheaf_norm({x|index} - 1, {at});"
+   ],
+   "pre": [
+    "page.active = 1;"
+   ],
+   "origin_only": [
+    "rc"
+   ],
+   "sheet": {
+    "sw_w": {
+     "col": "at",
+     "row": 1,
+     "n": 1
+    },
+    "sw_p": {
+     "col": "at",
+     "row": 3,
+     "n": 1
+    },
+    "lf_d": {
+     "col": "at",
+     "row": 5,
+     "n": 1
+    },
+    "lf_p": {
+     "col": "at",
+     "row": 7,
+     "n": 1
+    },
+    "ks_d": {
+     "col": "at",
+     "row": 9,
+     "n": 1
+    },
+    "ks_p": {
+     "col": "at",
+     "row": 11,
+     "n": 1
+    },
+    "ad_a2": {
+     "col": "at",
+     "row": 15,
+     "n": 1
+    },
+    "ad_p": {
+     "col": "at",
+     "row": 16,
+     "n": 1
+    },
+    "k2": {
+     "col": "at",
+     "row": 18,
+     "n": 1
+    },
+    "k2_p": {
+     "col": "at",
+     "row": 19,
+     "n": 1
+    },
+    "k2_skew_z": {
+     "col": "at",
+     "row": 20,
+     "n": 1
+    },
+    "k2_skew_p": {
+     "col": "at",
+     "row": 21,
+     "n": 1
+    },
+    "k2_kurt_z": {
+     "col": "at",
+     "row": 22,
+     "n": 1
+    },
+    "k2_kurt_p": {
+     "col": "at",
+     "row": 23,
+     "n": 1
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "sw_w": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "sw_p": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "lf_d": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "ks_d": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "ad_a2": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   }
+  },
+  "normtests_xf": {
+   "pre": [
+    "page.active = 1;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "sw_w": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "sw_p": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "lf_d": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "ks_d": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": [
+    "swtest irng:=col({x|index}) stat:={@sw_w} df:={@sw_df} prob:={@sw_p};",
+    "kstest irng:=col({x|index}) stat:={@ks_d} df:={@ks_df} prob:={@ks_p};",
+    "lillietest irng:=col({x|index}) stat:={@lf_d} df:={@lf_df} prob:={@lf_p};"
+   ],
+   "origin_only": [
+    "sw_df",
+    "ks_df",
+    "lf_df"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "lib_A",
+   "tool": "normtests",
+   "book": "samples",
+   "args": {
+    "x": "A",
+    "at": 6
+   },
+   "tol": {
+    "ks_p": {
+     "rel": 0.03,
+     "abs": 0
+    },
+    "lf_p": {
+     "rel": 0.03,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lib_B",
+   "tool": "normtests",
+   "book": "samples",
+   "args": {
+    "x": "B",
+    "at": 6
+   },
+   "tol": {
+    "ks_p": {
+     "rel": 0.03,
+     "abs": 0
+    },
+    "lf_p": {
+     "rel": 0.08,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lib_C",
+   "tool": "normtests",
+   "book": "samples",
+   "args": {
+    "x": "C",
+    "at": 6
+   },
+   "tol": {
+    "ks_p": {
+     "rel": 0.03,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lib_D",
+   "tool": "normtests",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "at": 6
+   },
+   "known": {
+    "ks_p": "Origin's Kolmogorov-Smirnov p for 40 numbers is 0.971; the exact distribution of the statistic (which Sheaf uses) gives 0.864. Not copied (docs/spec/statistics.md)."
+   }
+  },
+  {
+   "id": "lib_E",
+   "tool": "normtests",
+   "book": "samples",
+   "args": {
+    "x": "E",
+    "at": 6
+   },
+   "known": {
+    "ks_p": "Origin's Kolmogorov-Smirnov p for 5 numbers is 1; the exact distribution of the statistic (which Sheaf uses) gives 0.986. Not copied (docs/spec/statistics.md).",
+    "ad_a2": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it).",
+    "ad_p": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it)."
+   },
+   "note": "Origin answers the Anderson-Darling test on 5 numbers and Sheaf does not."
+  },
+  {
+   "id": "xf_A",
+   "tool": "normtests",
+   "profile": "normtests_xf",
+   "book": "samples",
+   "args": {
+    "x": "A"
+   },
+   "tol": {
+    "ks_p": {
+     "rel": 0.03,
+     "abs": 0
+    },
+    "lf_p": {
+     "rel": 0.03,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "xf_C",
+   "tool": "normtests",
+   "profile": "normtests_xf",
+   "book": "samples",
+   "args": {
+    "x": "C"
+   },
+   "tol": {
+    "ks_p": {
+     "rel": 0.03,
+     "abs": 0
+    }
+   }
+  }
+ ]
+}

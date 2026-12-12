@@ -499,7 +499,10 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
-const AREAS: &[AreaTool] = &[];
+#[path = "origin_tools/stats.rs"]
+mod stats_area;
+
+const AREAS: &[AreaTool] = &[stats_area::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

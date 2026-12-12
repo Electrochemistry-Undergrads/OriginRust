@@ -1,0 +1,603 @@
+{
+ "suite": "colstats",
+ "about": "Descriptive statistics: the colstats X-Function on three books of closed-form columns of different lengths and the scalar stats X-Function on two columns. Port of colstats-suite1..3.labtalk.txt and origin_stats.rs (the inputs are the same formulas, here evaluated in Python and written to Origin as numbers). Suite 1: A 9 values sin(i)*3+1, B 11 values i^1.5-10i/3 with row 5 missing, C 10 values (37 i mod 11), D 4 values 2^i. Suite 2: columns of length 1,2,3,5,7,11,13 with (7 i^2 mod 13) + i/10 (the small samples and the quartile rule). Suite 3: i^2 for lengths 4,6,8,9,10,12,14,15,16,20,21 (the quartile positions; the old test also called quantile_origin directly on the same data for Q1 and Q3, which the colstats case covers through stats). The tolerance of the old test was relative 1e-11 (1e-9 for skewness and kurtosis) with a floor of 1 on the value; here 1e-11 absolute plus 1e-11 relative. The old test took the stats results of A and B (mean, sd, sum) at 1e-12; the case compares all of n, mean, sd, min, max, sum and missing at 1e-12. stats-probe1/2.lines.txt print option help and a result tree and hold no numbers, so they are not ported. Origin writes the columns of colstats in the order mean, sd, sem, n, min, q1, median, q3, max, iqr, sum, variance, skewness, kurtosis, cv, missing (the order of the old test's table); the call lists them in that order.",
+ "books": {
+  "b1": {
+   "A": {
+    "expr": "sin(i)*3 + 1",
+    "i": [
+     1,
+     9
+    ]
+   },
+   "B": [
+    -2.3333333333333335,
+    -3.8382395419204767,
+    -4.803847577293368,
+    -5.333333333333334,
+    null,
+    -5.303061543300931,
+    -4.813074155881196,
+    -4.0392496686971455,
+    -3.0,
+    -1.7105567316495431,
+    -0.1837939727572646
+   ],
+   "C": {
+    "expr": "(i*37) % 11",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "D": {
+    "expr": "2**i",
+    "i": [
+     1,
+     4
+    ]
+   }
+  },
+  "b2": {
+   "A": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     1
+    ]
+   },
+   "B": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     2
+    ]
+   },
+   "C": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     3
+    ]
+   },
+   "D": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     5
+    ]
+   },
+   "E": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     7
+    ]
+   },
+   "F": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     11
+    ]
+   },
+   "G": {
+    "expr": "(i*i*7) % 13 + i/10",
+    "i": [
+     1,
+     13
+    ]
+   }
+  },
+  "b3": {
+   "A": {
+    "expr": "i**2",
+    "i": [
+     1,
+     4
+    ]
+   },
+   "B": {
+    "expr": "i**2",
+    "i": [
+     1,
+     6
+    ]
+   },
+   "C": {
+    "expr": "i**2",
+    "i": [
+     1,
+     8
+    ]
+   },
+   "D": {
+    "expr": "i**2",
+    "i": [
+     1,
+     9
+    ]
+   },
+   "E": {
+    "expr": "i**2",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "F": {
+    "expr": "i**2",
+    "i": [
+     1,
+     12
+    ]
+   },
+   "G": {
+    "expr": "i**2",
+    "i": [
+     1,
+     14
+    ]
+   },
+   "H": {
+    "expr": "i**2",
+    "i": [
+     1,
+     15
+    ]
+   },
+   "I": {
+    "expr": "i**2",
+    "i": [
+     1,
+     16
+    ]
+   },
+   "J": {
+    "expr": "i**2",
+    "i": [
+     1,
+     20
+    ]
+   },
+   "K": {
+    "expr": "i**2",
+    "i": [
+     1,
+     21
+    ]
+   }
+  }
+ },
+ "profiles": {
+  "stats_col": {
+   "origin": [
+    "stats ix:=col({x|index});",
+    "{@n} = stats.n;",
+    "{@mean} = stats.mean;",
+    "{@sd} = stats.sd;",
+    "{@min} = stats.min;",
+    "{@max} = stats.max;",
+    "{@sum} = stats.sum;",
+    "{@missing} = stats.missing;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "suite1",
+   "tool": "colstats",
+   "book": "b1",
+   "args": {
+    "nc": 4,
+    "o_n": "H",
+    "o_mean": "E",
+    "o_sd": "F",
+    "o_sem": "G",
+    "o_min": "I",
+    "o_q1": "J",
+    "o_median": "K",
+    "o_q3": "L",
+    "o_max": "M",
+    "o_iqr": "N",
+    "o_sum": "O",
+    "o_variance": "P",
+    "o_skewness": "Q",
+    "o_kurtosis": "R",
+    "o_cv": "S",
+    "o_missing": "T"
+   },
+   "origin": "colstats irng:=1:{nc} mean:=col({o_mean}) sd:=col({o_sd}) sem:=col({o_sem}) n:=col({o_n}) min:=col({o_min}) q1:=col({o_q1}) median:=col({o_median}) q3:=col({o_q3}) max:=col({o_max}) iqr:=col({o_iqr}) sum:=col({o_sum}) variance:=col({o_variance}) skewness:=col({o_skewness}) kurtosis:=col({o_kurtosis}) cv:=col({o_cv}) missing:=col({o_missing});",
+   "sheet": {
+    "n": {
+     "col": "nc+3",
+     "row": 0,
+     "n": "nc"
+    },
+    "mean": {
+     "col": "nc+0",
+     "row": 0,
+     "n": "nc"
+    },
+    "sd": {
+     "col": "nc+1",
+     "row": 0,
+     "n": "nc"
+    },
+    "sem": {
+     "col": "nc+2",
+     "row": 0,
+     "n": "nc"
+    },
+    "min": {
+     "col": "nc+4",
+     "row": 0,
+     "n": "nc"
+    },
+    "q1": {
+     "col": "nc+5",
+     "row": 0,
+     "n": "nc"
+    },
+    "median": {
+     "col": "nc+6",
+     "row": 0,
+     "n": "nc"
+    },
+    "q3": {
+     "col": "nc+7",
+     "row": 0,
+     "n": "nc"
+    },
+    "max": {
+     "col": "nc+8",
+     "row": 0,
+     "n": "nc"
+    },
+    "iqr": {
+     "col": "nc+9",
+     "row": 0,
+     "n": "nc"
+    },
+    "sum": {
+     "col": "nc+10",
+     "row": 0,
+     "n": "nc"
+    },
+    "variance": {
+     "col": "nc+11",
+     "row": 0,
+     "n": "nc"
+    },
+    "skewness": {
+     "col": "nc+12",
+     "row": 0,
+     "n": "nc"
+    },
+    "kurtosis": {
+     "col": "nc+13",
+     "row": 0,
+     "n": "nc"
+    },
+    "cv": {
+     "col": "nc+14",
+     "row": 0,
+     "n": "nc"
+    },
+    "missing": {
+     "col": "nc+15",
+     "row": 0,
+     "n": "nc"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "skewness": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "kurtosis": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "suite2",
+   "tool": "colstats",
+   "book": "b2",
+   "args": {
+    "nc": 7,
+    "o_n": "K",
+    "o_mean": "H",
+    "o_sd": "I",
+    "o_sem": "J",
+    "o_min": "L",
+    "o_q1": "M",
+    "o_median": "N",
+    "o_q3": "O",
+    "o_max": "P",
+    "o_iqr": "Q",
+    "o_sum": "R",
+    "o_variance": "S",
+    "o_skewness": "T",
+    "o_kurtosis": "U",
+    "o_cv": "V",
+    "o_missing": "W"
+   },
+   "origin": "colstats irng:=1:{nc} mean:=col({o_mean}) sd:=col({o_sd}) sem:=col({o_sem}) n:=col({o_n}) min:=col({o_min}) q1:=col({o_q1}) median:=col({o_median}) q3:=col({o_q3}) max:=col({o_max}) iqr:=col({o_iqr}) sum:=col({o_sum}) variance:=col({o_variance}) skewness:=col({o_skewness}) kurtosis:=col({o_kurtosis}) cv:=col({o_cv}) missing:=col({o_missing});",
+   "sheet": {
+    "n": {
+     "col": "nc+3",
+     "row": 0,
+     "n": "nc"
+    },
+    "mean": {
+     "col": "nc+0",
+     "row": 0,
+     "n": "nc"
+    },
+    "sd": {
+     "col": "nc+1",
+     "row": 0,
+     "n": "nc"
+    },
+    "sem": {
+     "col": "nc+2",
+     "row": 0,
+     "n": "nc"
+    },
+    "min": {
+     "col": "nc+4",
+     "row": 0,
+     "n": "nc"
+    },
+    "q1": {
+     "col": "nc+5",
+     "row": 0,
+     "n": "nc"
+    },
+    "median": {
+     "col": "nc+6",
+     "row": 0,
+     "n": "nc"
+    },
+    "q3": {
+     "col": "nc+7",
+     "row": 0,
+     "n": "nc"
+    },
+    "max": {
+     "col": "nc+8",
+     "row": 0,
+     "n": "nc"
+    },
+    "iqr": {
+     "col": "nc+9",
+     "row": 0,
+     "n": "nc"
+    },
+    "sum": {
+     "col": "nc+10",
+     "row": 0,
+     "n": "nc"
+    },
+    "variance": {
+     "col": "nc+11",
+     "row": 0,
+     "n": "nc"
+    },
+    "skewness": {
+     "col": "nc+12",
+     "row": 0,
+     "n": "nc"
+    },
+    "kurtosis": {
+     "col": "nc+13",
+     "row": 0,
+     "n": "nc"
+    },
+    "cv": {
+     "col": "nc+14",
+     "row": 0,
+     "n": "nc"
+    },
+    "missing": {
+     "col": "nc+15",
+     "row": 0,
+     "n": "nc"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "skewness": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "kurtosis": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "suite3",
+   "tool": "colstats",
+   "book": "b3",
+   "args": {
+    "nc": 11,
+    "o_n": "O",
+    "o_mean": "L",
+    "o_sd": "M",
+    "o_sem": "N",
+    "o_min": "P",
+    "o_q1": "Q",
+    "o_median": "R",
+    "o_q3": "S",
+    "o_max": "T",
+    "o_iqr": "U",
+    "o_sum": "V",
+    "o_variance": "W",
+    "o_skewness": "X",
+    "o_kurtosis": "Y",
+    "o_cv": "Z",
+    "o_missing": "AA"
+   },
+   "origin": "colstats irng:=1:{nc} mean:=col({o_mean}) sd:=col({o_sd}) sem:=col({o_sem}) n:=col({o_n}) min:=col({o_min}) q1:=col({o_q1}) median:=col({o_median}) q3:=col({o_q3}) max:=col({o_max}) iqr:=col({o_iqr}) sum:=col({o_sum}) variance:=col({o_variance}) skewness:=col({o_skewness}) kurtosis:=col({o_kurtosis}) cv:=col({o_cv}) missing:=col({o_missing});",
+   "sheet": {
+    "n": {
+     "col": "nc+3",
+     "row": 0,
+     "n": "nc"
+    },
+    "mean": {
+     "col": "nc+0",
+     "row": 0,
+     "n": "nc"
+    },
+    "sd": {
+     "col": "nc+1",
+     "row": 0,
+     "n": "nc"
+    },
+    "sem": {
+     "col": "nc+2",
+     "row": 0,
+     "n": "nc"
+    },
+    "min": {
+     "col": "nc+4",
+     "row": 0,
+     "n": "nc"
+    },
+    "q1": {
+     "col": "nc+5",
+     "row": 0,
+     "n": "nc"
+    },
+    "median": {
+     "col": "nc+6",
+     "row": 0,
+     "n": "nc"
+    },
+    "q3": {
+     "col": "nc+7",
+     "row": 0,
+     "n": "nc"
+    },
+    "max": {
+     "col": "nc+8",
+     "row": 0,
+     "n": "nc"
+    },
+    "iqr": {
+     "col": "nc+9",
+     "row": 0,
+     "n": "nc"
+    },
+    "sum": {
+     "col": "nc+10",
+     "row": 0,
+     "n": "nc"
+    },
+    "variance": {
+     "col": "nc+11",
+     "row": 0,
+     "n": "nc"
+    },
+    "skewness": {
+     "col": "nc+12",
+     "row": 0,
+     "n": "nc"
+    },
+    "kurtosis": {
+     "col": "nc+13",
+     "row": 0,
+     "n": "nc"
+    },
+    "cv": {
+     "col": "nc+14",
+     "row": 0,
+     "n": "nc"
+    },
+    "missing": {
+     "col": "nc+15",
+     "row": 0,
+     "n": "nc"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "n": {
+     "abs": 0
+    },
+    "missing": {
+     "abs": 0
+    },
+    "skewness": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "kurtosis": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "stats_A",
+   "tool": "stats_col",
+   "book": "b1",
+   "args": {
+    "x": "A"
+   },
+   "pre": [
+    "page.active = 1;"
+   ]
+  },
+  {
+   "id": "stats_B",
+   "tool": "stats_col",
+   "book": "b1",
+   "args": {
+    "x": "B"
+   },
+   "pre": [
+    "page.active = 1;"
+   ]
+  }
+ ]
+}

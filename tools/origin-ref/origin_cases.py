@@ -187,11 +187,13 @@ TAG = re.compile(r'^\[(True|False|ERR)\] octag\$ = "(CASE|BOOK|SETUP|END) ?([^"]
 
 def num(text):
     text = text.strip()
-    if text == '' or text.startswith('ERR'):
+    if text == '' or text.startswith('ERR') or text == '--':  # `--` is what a report prints for nothing
         return None
     v = float(text)
     if v == MISSING or math.isnan(v):
         return None
+    if math.isinf(v):  # JSON has no infinity: kept as a string, read back as infinity by origin_value
+        return 'Infinity' if v > 0 else '-Infinity'
     return v
 
 

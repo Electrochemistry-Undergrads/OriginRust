@@ -89,6 +89,8 @@ The pieces:
   `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
   output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
+  A report cell that prints `--` reads as missing; an infinite number is kept in the fixture as the string
+  `"Infinity"` or `"-Infinity"` (JSON has no infinity) and compares equal to an infinite Sheaf value.
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.

@@ -1,0 +1,328 @@
+//! Data-driven comparisons with Origin: every fixture in `tests/data/origin/` is run here.
+//!
+//! The fixtures are made from the case files in `tools/origin-ref/cases/` by `tools/origin-ref/origin_cases.py`
+//! (see `tools/origin-ref/README.md`, "Data-driven comparisons"). Each case names a tool, its arguments, the book
+//! of input columns, what Origin returned and a tolerance per output. [`run_tool`] maps the tool name to the Sheaf
+//! function and returns its outputs under the same names; adding a case for an existing tool needs no Rust code.
+//!
+//! All mismatches of all cases are collected and reported together. A mismatch listed under the case's `known`
+//! key (with the reason) is reported but does not fail the test; a `known` entry that now matches is reported too,
+//! so it can be removed.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+use sheaf_calc::*;
+
+type Outputs = BTreeMap<String, Vec<f64>>;
+
+/// Input columns of one book, by letter. Missing values are NaN.
+struct Book(BTreeMap<String, Vec<f64>>);
+
+impl Book {
+    fn col(&self, args: &Value, key: &str) -> Result<Vec<f64>, String> {
+        let letter = args[key].as_str().ok_or_else(|| format!("argument {key} is not a column letter"))?;
+        self.0.get(letter).cloned().ok_or_else(|| format!("the book has no column {letter}"))
+    }
+    /// A column with the missing values left out, as Origin's tests take it.
+    fn present(&self, args: &Value, key: &str) -> Result<Vec<f64>, String> {
+        Ok(self.col(args, key)?.into_iter().filter(|v| !v.is_nan()).collect())
+    }
+    /// A column of factor levels numbered from 1, as indices from 0.
+    fn levels(&self, args: &Value, key: &str) -> Result<Vec<usize>, String> {
+        self.col(args, key)?
+            .iter()
+            .map(|&v| if v >= 1.0 { Ok(v as usize - 1) } else { Err(format!("level {v}")) })
+            .collect()
+    }
+}
+
+fn arg_f64(args: &Value, key: &str) -> Result<f64, String> {
+    args[key].as_f64().ok_or_else(|| format!("argument {key} is missing or not a number"))
+}
+
+fn arg_bool(args: &Value, key: &str) -> Result<bool, String> {
+    args[key].as_bool().ok_or_else(|| format!("argument {key} is missing or not true/false"))
+}
+
+fn tail(args: &Value) -> Result<Tail, String> {
+    match args["tail"].as_str() {
+        Some("two") => Ok(Tail::Two),
+        Some("upper") => Ok(Tail::Upper),
+        Some("lower") => Ok(Tail::Lower),
+        other => Err(format!("tail {other:?}")),
+    }
+}
+
+fn ttest_outputs(r: Option<TTest>) -> Result<Outputs, String> {
+    let r = r.ok_or("Sheaf returned no result")?;
+    Ok(BTreeMap::from([
+        ("t".into(), vec![r.t]),
+        ("df".into(), vec![r.df]),
+        ("p".into(), vec![r.p]),
+        ("lcl".into(), vec![r.lcl]),
+        ("ucl".into(), vec![r.ucl]),
+    ]))
+}
+
+/// Origin's two-way ANOVA library numbers its means comparisons 1 Tukey, 2 Bonferroni, 3 Sidak, 4 Fisher LSD,
+/// 5 Scheffe (measured; see `stats2-ref.c`).
+fn origin_method(code: i64) -> Result<MeansComparison, String> {
+    use MeansComparison::*;
+    [Tukey, Bonferroni, Sidak, FisherLsd, Scheffe].get((code - 1) as usize).copied().ok_or(format!("method {code}"))
+}
+
+fn comparison_outputs(out: &mut Outputs, prefix: &str, list: &[Comparison]) {
+    let col = |f: &dyn Fn(&Comparison) -> f64| list.iter().map(f).collect::<Vec<_>>();
+    out.insert(format!("{prefix}.diff"), col(&|c| c.diff));
+    out.insert(format!("{prefix}.se"), col(&|c| c.se));
+    out.insert(format!("{prefix}.stat"), col(&|c| c.stat));
+    out.insert(format!("{prefix}.p"), col(&|c| c.p));
+    out.insert(format!("{prefix}.sig"), col(&|c| f64::from(u8::from(c.significant))));
+    out.insert(format!("{prefix}.lcl"), col(&|c| c.lcl));
+    out.insert(format!("{prefix}.ucl"), col(&|c| c.ucl));
+}
+
+fn two_way_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (a, b, y) = (book.levels(args, "factor_a")?, book.levels(args, "factor_b")?, book.col(args, "y")?);
+    let interaction = arg_bool(args, "interaction")?;
+    let r = anova_two_way(&a, &b, &y, interaction).map_err(|e| format!("{e:?}"))?;
+    let row = |r: &TwoWayRow| vec![r.df, r.sum_sq, r.mean_sq, r.f, r.p];
+    let desc = |s: &[SampleStats]| s.iter().flat_map(|s| [s.n as f64, s.mean, s.sd, s.sem]).collect::<Vec<_>>();
+    let mut out = BTreeMap::from([
+        ("a".into(), row(&r.factor_a)),
+        ("b".into(), row(&r.factor_b)),
+        ("model".into(), row(&r.model)),
+        ("error".into(), row(&r.error)),
+        ("total".into(), vec![r.total.df, r.total.sum_sq]),
+        ("desc_a".into(), desc(&r.levels_a)),
+        ("desc_b".into(), desc(&r.levels_b)),
+        ("desc_all".into(), desc(std::slice::from_ref(&r.overall))),
+    ]);
+    if let Some(ab) = &r.interaction_row {
+        out.insert("ab".into(), row(ab));
+    }
+    let code = args["method"].as_i64().unwrap_or(0);
+    if code > 0 {
+        let (m, alpha) = (origin_method(code)?, arg_f64(args, "alpha")?);
+        comparison_outputs(&mut out, "comp_a", &r.compare_a(m, alpha));
+        comparison_outputs(&mut out, "comp_b", &r.compare_b(m, alpha));
+        if interaction {
+            comparison_outputs(&mut out, "comp_cells", &r.compare_cells(m, alpha));
+        }
+    }
+    Ok(out)
+}
+
+/// The tool-name table: one entry per Origin function that cases may name.
+fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
+    match tool {
+        "ttest_one" => ttest_outputs(ttest_one(
+            &book.present(args, "x")?,
+            arg_f64(args, "mean")?,
+            tail(args)?,
+            arg_f64(args, "alpha")?,
+        )),
+        "ttest_two" => ttest_outputs(ttest_two(
+            &book.present(args, "x")?,
+            &book.present(args, "y")?,
+            arg_f64(args, "mdiff")?,
+            tail(args)?,
+            arg_f64(args, "alpha")?,
+            arg_bool(args, "equal")?,
+        )),
+        "ttest_paired" => ttest_outputs(ttest_paired(
+            &book.col(args, "x")?,
+            &book.col(args, "y")?,
+            arg_f64(args, "mdiff")?,
+            tail(args)?,
+            arg_f64(args, "alpha")?,
+        )),
+        "anova2" => {
+            // The case files keep the two factors and the data in columns A, B, C.
+            let mut args = args.clone();
+            for (k, v) in [("factor_a", "A"), ("factor_b", "B"), ("y", "C")] {
+                args[k] = Value::from(v);
+            }
+            two_way_outputs(book, &args)
+        }
+        _ => Err(format!("no entry for tool {tool:?} in run_tool")),
+    }
+}
+
+/// `|got - want| <= abs + rel * |want|`; NaN only matches NaN (Origin showed nothing).
+fn within(got: f64, want: f64, tol: &Value) -> bool {
+    if want.is_nan() || got.is_nan() {
+        return want.is_nan() && got.is_nan();
+    }
+    let rel = tol["rel"].as_f64().unwrap_or(0.0);
+    let abs = tol["abs"].as_f64().unwrap_or(0.0);
+    (got - want).abs() <= abs + rel * want.abs()
+}
+
+/// The tolerance of element `i` of an output: an object, or a list used in turn (one per field of a record).
+fn tol_for<'a>(tols: &'a Value, name: &str, i: usize) -> &'a Value {
+    static DEFAULT: std::sync::LazyLock<Value> =
+        std::sync::LazyLock::new(|| serde_json::json!({ "rel": 1e-9, "abs": 1e-12 }));
+    let t = tols.get(name).or_else(|| tols.get("*"));
+    match t {
+        Some(Value::Array(list)) if !list.is_empty() => &list[i % list.len()],
+        Some(t @ Value::Object(_)) => t,
+        _ => &DEFAULT,
+    }
+}
+
+fn origin_values(v: &Value) -> Vec<f64> {
+    match v {
+        Value::Array(a) => a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect(),
+        other => vec![other.as_f64().unwrap_or(f64::NAN)],
+    }
+}
+
+#[derive(Default)]
+struct Report {
+    lines: Vec<String>,
+    failures: usize,
+    known: usize,
+    passed: usize,
+}
+
+/// Compares one case; returns the problems (empty = pass) and the known disagreements seen.
+fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let mut bad = Vec::new();
+    let mut known_seen = Vec::new();
+    let mut notes = Vec::new();
+    let origin = &case["origin"];
+    let status = origin["status"].as_str().unwrap_or("?");
+    let origin_errs = case["origin_expect"].as_str() == Some("error");
+    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Sheaf's `expect` is checked.
+    if status != "ok" && !(origin_errs && status == "error") {
+        bad.push(format!("Origin status {status}: {}", origin["messages"]));
+        return (bad, known_seen, notes);
+    }
+    if status == "ok" && origin_errs {
+        bad.push("Origin was expected to refuse this case but answered".into());
+    }
+    let Some(book) = case["book"].as_str().and_then(|b| books.get(b)) else {
+        bad.push("unknown book".into());
+        return (bad, known_seen, notes);
+    };
+    let tool = case["tool"].as_str().unwrap_or("");
+    let got = run_tool(tool, book, &case["args"]);
+    if case["expect"].as_str() == Some("error") {
+        if let Ok(out) = got {
+            bad.push(format!("Sheaf was expected to refuse this case but returned {} outputs", out.len()));
+        }
+        return (bad, known_seen, notes);
+    }
+    if status != "ok" {
+        return (bad, known_seen, notes);
+    }
+    let got = match got {
+        Ok(g) => g,
+        Err(e) => {
+            bad.push(format!("Sheaf: {e}"));
+            return (bad, known_seen, notes);
+        }
+    };
+    let known = &case["known"];
+    let origin_only: Vec<&str> =
+        case["origin_only"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let empty = serde_json::Map::new();
+    for (name, want) in origin["outputs"].as_object().unwrap_or(&empty) {
+        if origin_only.contains(&name.as_str()) {
+            continue;
+        }
+        let want = origin_values(want);
+        let mut problems = Vec::new();
+        match got.get(name) {
+            None => problems.push(format!("{name}: Origin gave {want:?}, Sheaf has no such output")),
+            // Origin lists the entries with nothing in them where Sheaf lists none (for example the pairs of a
+            // comparison with no error degrees of freedom).
+            Some(g) if g.is_empty() && want.iter().all(|w| w.is_nan()) => {}
+            Some(g) if g.len() != want.len() => {
+                problems.push(format!("{name}: Origin gave {} values, Sheaf {}", want.len(), g.len()));
+            }
+            Some(g) => {
+                for (i, (&g, &w)) in g.iter().zip(&want).enumerate() {
+                    let tol = tol_for(&case["tol"], name, i);
+                    if !within(g, w, tol) {
+                        let idx = if want.len() > 1 { format!("[{i}]") } else { String::new() };
+                        let rel = (g - w).abs() / w.abs().max(f64::MIN_POSITIVE);
+                        problems.push(format!(
+                            "{name}{idx}: Sheaf {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
+                        ));
+                    }
+                }
+            }
+        }
+        match (known.get(name).and_then(Value::as_str), problems.is_empty()) {
+            (Some(why), false) => {
+                let more =
+                    if problems.len() > 1 { format!(" (and {} more)", problems.len() - 1) } else { String::new() };
+                known_seen.push(format!("{}{more}", problems[0]));
+                let reason = format!("known: {why}");
+                if !notes.contains(&reason) {
+                    notes.push(reason);
+                }
+            }
+            (Some(_), true) => notes.push(format!("{name} is listed as a known disagreement but now matches")),
+            (None, false) => bad.extend(problems),
+            (None, true) => {}
+        }
+    }
+    (bad, known_seen, notes)
+}
+
+fn load_books(v: &Value) -> BTreeMap<String, Book> {
+    let empty = serde_json::Map::new();
+    v.as_object()
+        .unwrap_or(&empty)
+        .iter()
+        .map(|(name, cols)| {
+            let cols = cols.as_object().unwrap_or(&empty).iter().map(|(k, v)| (k.clone(), origin_values(v))).collect();
+            (name.clone(), Book(cols))
+        })
+        .collect()
+}
+
+#[test]
+fn every_origin_case_matches() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/origin");
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .expect("tests/data/origin")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "no fixtures in {}", dir.display());
+    let mut rep = Report::default();
+    for path in &files {
+        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let suite = fixture["suite"].as_str().unwrap_or("?");
+        let books = load_books(&fixture["books"]);
+        for case in fixture["cases"].as_array().into_iter().flatten() {
+            let id = format!("{suite}/{}", case["id"].as_str().unwrap_or("?"));
+            let (bad, known, notes) = check_case(case, &books);
+            let verdict = if !bad.is_empty() {
+                rep.failures += 1;
+                "FAIL"
+            } else if !known.is_empty() {
+                rep.known += 1;
+                "KNOWN"
+            } else {
+                rep.passed += 1;
+                "PASS"
+            };
+            rep.lines.push(format!("{verdict:5} {id}"));
+            rep.lines.extend(bad.iter().chain(&known).chain(&notes).map(|l| format!("        {l}")));
+        }
+    }
+    let summary = format!("{} passed, {} known disagreements, {} failed", rep.passed, rep.known, rep.failures);
+    println!("{}\n{summary}", rep.lines.join("\n"));
+    assert!(
+        rep.failures == 0,
+        "{summary}\n{}",
+        rep.lines.iter().filter(|l| !l.starts_with("PASS")).cloned().collect::<Vec<_>>().join("\n")
+    );
+}

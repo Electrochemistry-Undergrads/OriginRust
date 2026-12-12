@@ -1,0 +1,1323 @@
+{
+ "suite": "anova2",
+ "about": "Two-way ANOVA table, level statistics and means comparisons (Origin's two-way ANOVA library through stats2-ref.c). Port of stats2-anova2.* plus three new designs. Origin's per-cell statistics are not read: the library computes them right only for data sorted by cell.",
+ "setup": [
+  "int rc = run.LoadOC(%WORK%stats2-ref.c, 16);",
+  "?rc"
+ ],
+ "books": {
+  "bal": {
+   "A": [
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    1
+   ],
+   "B": [
+    1,
+    2,
+    3,
+    2,
+    3,
+    1,
+    3,
+    1,
+    2,
+    1,
+    2,
+    3,
+    2,
+    3,
+    1,
+    3,
+    1,
+    2
+   ],
+   "C": [
+    14.214,
+    14.0532,
+    14.2347,
+    14.8418,
+    14.6572,
+    16.4664,
+    11.9925,
+    14.8812,
+    13.2589,
+    16.5478,
+    13.4436,
+    16.06,
+    15.412,
+    12.8569,
+    14.5733,
+    13.62,
+    16.999,
+    12.467
+   ]
+  },
+  "unb": {
+   "A": [
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   "B": [
+    1,
+    3,
+    2,
+    1,
+    3,
+    3,
+    2,
+    1,
+    3,
+    2,
+    2,
+    3,
+    3,
+    2,
+    1
+   ],
+   "C": [
+    14.214,
+    14.2532,
+    16.6664,
+    16.5478,
+    12.8569,
+    12.067,
+    14.8418,
+    14.8812,
+    13.4589,
+    15.412,
+    17.199,
+    14.2347,
+    11.9925,
+    13.4436,
+    14.5733
+   ]
+  },
+  "unb32": {
+   "A": [
+    1,
+    3,
+    2,
+    1,
+    3,
+    2,
+    1,
+    1,
+    3,
+    2,
+    1,
+    3,
+    3,
+    2,
+    1,
+    3,
+    2,
+    1
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    1,
+    2
+   ],
+   "C": [
+    14.214,
+    14.1532,
+    15.3347,
+    14.8418,
+    15.3572,
+    16.6664,
+    12.3925,
+    14.8812,
+    13.3589,
+    16.5478,
+    13.4436,
+    16.76,
+    15.512,
+    13.9569,
+    15.9733,
+    14.32,
+    16.999,
+    12.467
+   ]
+  },
+  "empty": {
+   "A": [
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "B": [
+    1,
+    1,
+    2,
+    3,
+    1,
+    3,
+    3,
+    1,
+    2,
+    3,
+    1,
+    1,
+    3
+   ],
+   "C": [
+    14.214,
+    14.5733,
+    13.4436,
+    11.9925,
+    15.3347,
+    17.399,
+    15.612,
+    14.8812,
+    14.8418,
+    12.067,
+    13.9569,
+    16.5478,
+    16.8664
+   ]
+  },
+  "ones": {
+   "A": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "B": [
+    1,
+    2,
+    3,
+    1,
+    2,
+    3
+   ],
+   "C": [
+    14.214,
+    16.2812,
+    15.5733,
+    15.5418,
+    14.3436,
+    13.567
+   ]
+  },
+  "const": {
+   "A": [
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2
+   ],
+   "B": [
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2
+   ],
+   "C": [
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0
+   ]
+  },
+  "b33": {
+   "A": [
+    1,
+    3,
+    2,
+    1,
+    3,
+    2,
+    2,
+    1,
+    3,
+    2,
+    1,
+    3,
+    3,
+    2,
+    1,
+    3,
+    2,
+    1
+   ],
+   "B": [
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+    1,
+    1,
+    2,
+    2,
+    3,
+    3
+   ],
+   "C": [
+    14.214,
+    14.1532,
+    15.5347,
+    14.8418,
+    16.1572,
+    16.8664,
+    13.0925,
+    14.8812,
+    14.1589,
+    16.7478,
+    13.0436,
+    17.56,
+    15.512,
+    13.9569,
+    15.9733,
+    14.32,
+    17.399,
+    12.067
+   ]
+  },
+  "offset": {
+   "A": [
+    1,
+    2,
+    1,
+    2,
+    1,
+    2,
+    2,
+    1,
+    2,
+    1,
+    2,
+    1
+   ],
+   "B": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "C": [
+    1000014.214,
+    1000013.9569,
+    1000014.5733,
+    1000016.7478,
+    1000013.4436,
+    1000016.6664,
+    1000013.0925,
+    1000014.8812,
+    1000015.3347,
+    1000014.8418,
+    1000017.199,
+    1000012.467
+   ]
+  },
+  "unb22": {
+   "A": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2
+   ],
+   "B": [
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    1,
+    2,
+    2,
+    2
+   ],
+   "C": [
+    14.214,
+    14.5733,
+    13.4436,
+    13.0925,
+    15.3347,
+    17.199,
+    15.412,
+    14.8812,
+    13.4418,
+    12.467,
+    13.9569,
+    16.7478,
+    16.6664,
+    14.0532
+   ]
+  }
+ },
+ "profiles": {
+  "anova2": {
+   "origin": "{@rc} = sheaf_anova2({interaction}, {na}, {nb}, {method}, {alpha});",
+   "pre": [
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "a": {
+     "col": 3,
+     "row": 1,
+     "n": 5
+    },
+    "b": {
+     "col": 3,
+     "row": 6,
+     "n": 5
+    },
+    "ab": {
+     "col": 3,
+     "row": 11,
+     "n": 5,
+     "if": "interaction"
+    },
+    "model": {
+     "col": 3,
+     "row": 16,
+     "n": 5
+    },
+    "error": {
+     "col": 3,
+     "row": 21,
+     "n": 5
+    },
+    "total": {
+     "col": 3,
+     "row": 26,
+     "n": 2
+    },
+    "desc_a": {
+     "col": 4,
+     "row": 0,
+     "n": "4*na"
+    },
+    "desc_b": {
+     "col": 5,
+     "row": 0,
+     "n": "4*nb"
+    },
+    "desc_all": {
+     "col": 7,
+     "row": 0,
+     "n": 4
+    },
+    "comp_a.diff": {
+     "col": 10,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.se": {
+     "col": 11,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.stat": {
+     "col": 13,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.p": {
+     "col": 14,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.sig": {
+     "col": 15,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.lcl": {
+     "col": 16,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_a.ucl": {
+     "col": 17,
+     "row": 0,
+     "n": "na*(na-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.diff": {
+     "col": 20,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.se": {
+     "col": 21,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.stat": {
+     "col": 23,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.p": {
+     "col": 24,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.sig": {
+     "col": 25,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.lcl": {
+     "col": 26,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_b.ucl": {
+     "col": 27,
+     "row": 0,
+     "n": "nb*(nb-1)//2",
+     "if": "method > 0"
+    },
+    "comp_cells.diff": {
+     "col": 30,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.se": {
+     "col": 31,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.stat": {
+     "col": 33,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.p": {
+     "col": 34,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.sig": {
+     "col": 35,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.lcl": {
+     "col": 36,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    },
+    "comp_cells.ucl": {
+     "col": 37,
+     "row": 0,
+     "n": "na*nb*(na*nb-1)//2",
+     "if": "interaction and method > 0"
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "tol": {
+    "a": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-08,
+      "abs": 1e-12
+     },
+     {
+      "rel": 2e-05,
+      "abs": 1e-12
+     }
+    ],
+    "b": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-08,
+      "abs": 1e-12
+     },
+     {
+      "rel": 2e-05,
+      "abs": 1e-12
+     }
+    ],
+    "ab": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-08,
+      "abs": 1e-12
+     },
+     {
+      "rel": 2e-05,
+      "abs": 1e-12
+     }
+    ],
+    "model": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-08,
+      "abs": 1e-12
+     },
+     {
+      "rel": 2e-05,
+      "abs": 1e-12
+     }
+    ],
+    "error": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-08,
+      "abs": 1e-12
+     },
+     {
+      "rel": 2e-05,
+      "abs": 1e-12
+     }
+    ],
+    "total": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     }
+    ],
+    "desc_a": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     }
+    ],
+    "desc_b": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     }
+    ],
+    "desc_all": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     }
+    ],
+    "comp_a.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_a.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_a.stat": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_a.p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_a.sig": {
+     "abs": 0
+    },
+    "comp_a.lcl": {
+     "abs": 3e-05
+    },
+    "comp_a.ucl": {
+     "abs": 3e-05
+    },
+    "comp_b.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_b.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_b.stat": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_b.p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_b.sig": {
+     "abs": 0
+    },
+    "comp_b.lcl": {
+     "abs": 3e-05
+    },
+    "comp_b.ucl": {
+     "abs": 3e-05
+    },
+    "comp_cells.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_cells.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_cells.stat": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_cells.p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "comp_cells.sig": {
+     "abs": 0
+    },
+    "comp_cells.lcl": {
+     "abs": 3e-05
+    },
+    "comp_cells.ucl": {
+     "abs": 3e-05
+    }
+   }
+  },
+  "anova2_tukey": {
+   "extends": "anova2",
+   "tol": {
+    "comp_a.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_a.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_a.stat": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_a.p": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_a.sig": {
+     "abs": 0
+    },
+    "comp_a.lcl": {
+     "abs": 0.00015
+    },
+    "comp_a.ucl": {
+     "abs": 0.00015
+    },
+    "comp_b.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_b.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_b.stat": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_b.p": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_b.sig": {
+     "abs": 0
+    },
+    "comp_b.lcl": {
+     "abs": 0.00015
+    },
+    "comp_b.ucl": {
+     "abs": 0.00015
+    },
+    "comp_cells.diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_cells.se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "comp_cells.stat": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_cells.p": {
+     "rel": 0.0001,
+     "abs": 1e-12
+    },
+    "comp_cells.sig": {
+     "abs": 0
+    },
+    "comp_cells.lcl": {
+     "abs": 0.00015
+    },
+    "comp_cells.ucl": {
+     "abs": 0.00015
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "bal-int-bonferroni",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "bal-int-tukey",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 1,
+    "alpha": 0.05
+   },
+   "profile": "anova2_tukey"
+  },
+  {
+   "id": "bal-int-sidak",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 3,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "bal-int-fisher",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 4,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "bal-int-scheffe",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 5,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "bal-add-bonferroni",
+   "tool": "anova2",
+   "book": "bal",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-int-bonferroni",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-int-tukey",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 1,
+    "alpha": 0.05
+   },
+   "profile": "anova2_tukey"
+  },
+  {
+   "id": "unb-int-sidak",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 3,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-int-fisher",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 4,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-int-scheffe",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 5,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-add-bonferroni",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb-add-scheffe",
+   "tool": "anova2",
+   "book": "unb",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 3,
+    "method": 5,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb32-int-bonferroni",
+   "tool": "anova2",
+   "book": "unb32",
+   "args": {
+    "interaction": true,
+    "na": 3,
+    "nb": 2,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb32-add-bonferroni",
+   "tool": "anova2",
+   "book": "unb32",
+   "args": {
+    "interaction": false,
+    "na": 3,
+    "nb": 2,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "empty-int-bonferroni",
+   "tool": "anova2",
+   "book": "empty",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   },
+   "expect": "error",
+   "note": "A design with an empty cell and interaction: Sheaf refuses it; Origin's table counts the empty cell in the degrees of freedom."
+  },
+  {
+   "id": "empty-add-bonferroni",
+   "tool": "anova2",
+   "book": "empty",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "ones-int-bonferroni",
+   "tool": "anova2",
+   "book": "ones",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   },
+   "known": {
+    "comp_a.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs.",
+    "comp_b.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs.",
+    "comp_cells.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs."
+   }
+  },
+  {
+   "id": "ones-add-bonferroni",
+   "tool": "anova2",
+   "book": "ones",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 3,
+    "method": 2,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "const-int-bonferroni",
+   "tool": "anova2",
+   "book": "const",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 2,
+    "method": 2,
+    "alpha": 0.05
+   },
+   "known": {
+    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant."
+   }
+  },
+  {
+   "id": "const-add-bonferroni",
+   "tool": "anova2",
+   "book": "const",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 2,
+    "method": 2,
+    "alpha": 0.05
+   },
+   "known": {
+    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant."
+   }
+  },
+  {
+   "id": "b33-int-scheffe",
+   "tool": "anova2",
+   "book": "b33",
+   "args": {
+    "interaction": true,
+    "na": 3,
+    "nb": 3,
+    "method": 5,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "b33-add-sidak",
+   "tool": "anova2",
+   "book": "b33",
+   "args": {
+    "interaction": false,
+    "na": 3,
+    "nb": 3,
+    "method": 3,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "offset-int-tukey",
+   "tool": "anova2",
+   "book": "offset",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 2,
+    "method": 1,
+    "alpha": 0.05
+   },
+   "profile": "anova2_tukey",
+   "note": "Data near 1e6: sums of squares of small differences on a large mean."
+  },
+  {
+   "id": "offset-int-bonferroni",
+   "tool": "anova2",
+   "book": "offset",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 2,
+    "method": 2,
+    "alpha": 0.05
+   },
+   "note": "Data near 1e6: sums of squares of small differences on a large mean."
+  },
+  {
+   "id": "unb22-int-fisher",
+   "tool": "anova2",
+   "book": "unb22",
+   "args": {
+    "interaction": true,
+    "na": 2,
+    "nb": 2,
+    "method": 4,
+    "alpha": 0.05
+   }
+  },
+  {
+   "id": "unb22-add-tukey",
+   "tool": "anova2",
+   "book": "unb22",
+   "args": {
+    "interaction": false,
+    "na": 2,
+    "nb": 2,
+    "method": 1,
+    "alpha": 0.05
+   },
+   "profile": "anova2_tukey"
+  }
+ ]
+}

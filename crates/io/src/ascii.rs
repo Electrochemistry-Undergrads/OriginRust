@@ -531,6 +531,11 @@ pub(crate) struct NumStyle {
 }
 
 impl NumStyle {
+    /// This style for finding the layout (data start, blocks): leading-zero tokens count as numbers.
+    fn for_layout(self) -> NumStyle {
+        NumStyle { keep_leading_zeros: false, ..self }
+    }
+
     pub(crate) fn new(decimal_comma: bool, thousands: Thousands) -> NumStyle {
         let thousands_char = match thousands {
             Thousands::Auto | Thousands::Off => None,
@@ -1144,7 +1149,9 @@ fn analyze(text: &str, opts: &AsciiOptions) -> Analysis {
     let mut ns = NumStyle::new(decimal_comma, thousands);
     ns.keep_leading_zeros = !opts.remove_leading_zeros;
 
-    let layout = find_layout(&all, ns, opts, Some(&delimiter));
+    // The layout is found with every spelling of a number counted as a number, so that zero-padded IDs kept as
+    // text (Remove Leading Zeros off) do not turn data rows into header lines; the cells are typed with `ns`.
+    let layout = find_layout(&all, ns.for_layout(), opts, Some(&delimiter));
     let data = match layout.start {
         Some(s) => &all[s..],
         None => &all[all.len()..],
@@ -1384,7 +1391,7 @@ fn parse_non_numeric(text: &str, file_stem: &str, opts: &AsciiOptions) -> Option
 /// numeric row (a title, a header) belongs to the data block that follows it; one at the end is dropped.
 fn split_blocks(text: &str, opts: &AsciiOptions) -> Vec<String> {
     let whole = analyze(text, opts);
-    let ns = whole.ns;
+    let ns = whole.ns.for_layout();
     let delimiter = whole.detected.delimiter.clone();
     let mut blocks: Vec<Vec<&str>> = vec![Vec::new()];
     for rec in split_records(text, &opts.delimiter) {
@@ -2213,6 +2220,24 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
                 assert_eq!(c.cell_text(k + 4), *want, "{token} (leading zeros kept: {keep})");
             }
         }
+    }
+
+    #[test]
+    fn zero_padded_ids_kept_as_text_do_not_move_the_data_start() {
+        // T688 review: with Remove Leading Zeros off, rows of 097-style IDs are still data rows.
+        let text = "Lot	Part	Value
+097	097	1.5
+098	098	2.5
+099	099	3.5
+100	100	4.5
+101	101	5.5
+";
+        let opts = AsciiOptions { remove_leading_zeros: false, ..AsciiOptions::default() };
+        let imp = parse_ascii(text, "ids", &opts).unwrap();
+        assert_eq!(imp.detected.header_lines, 1);
+        let c = &imp.workbook.sheets[0].columns;
+        assert_eq!((c[0].long_name.as_str(), c[0].units.as_str()), ("Lot", ""));
+        assert_eq!((c[0].len(), c[0].cell_text(0), c[0].cell_text(3)), (5, "097".to_string(), "100".to_string()));
     }
 
     #[test]

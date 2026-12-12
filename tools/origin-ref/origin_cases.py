@@ -145,7 +145,14 @@ def gen(argv):
             lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
             for letter, vals in cols.items():
                 # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                lines.append(f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};')
+                # A LabTalk line of more than about 3000 characters crashes Origin (measured: 200 values), so a long
+                # column is written in pieces of 100 rows through a range variable.
+                for start in range(0, max(len(vals), 1), 100):
+                    chunk = ", ".join("NANUM" if v is None else repr(v) for v in vals[start:start + 100])
+                    if start == 0:
+                        lines.append(f'col({letter}) = {{{chunk}}};')
+                    else:
+                        lines.append(f'range oc = col({letter})[{start + 1}:{min(start + 100, len(vals))}]; oc = {{{chunk}}};')
             lines.append(f'#[{short}]Sheet1')
         for c in cases:
             key = f'{suite}/{c["id"]}'
@@ -297,11 +304,25 @@ def parse(argv):
                    'books': s['books'], 'cases': []}
         prev_path = os.path.join(out_dir, f'{suite}.json')
         prev = {}
+        prev_books = {}
+        prev_notes = []
         if os.path.exists(prev_path):
-            prev = {c['id']: c for c in json.load(open(prev_path, encoding='utf-8'))['cases']}
+            prev_fixture = json.load(open(prev_path, encoding='utf-8'))
+            prev = {c['id']: c for c in prev_fixture['cases']}
+            prev_books = prev_fixture.get('books', {})
+            prev_notes = prev_fixture.get('book_notes', [])
         book_msgs = {}
+        book_notes = []
         for name, cols in s['books'].items():
             if f'{suite} {name}' not in book_checks:
+                # No dump of this book in the raw output (a re-parse without Origin): keep the values Origin held
+                # in the earlier fixture where they are the sent values within the parser's rounding.
+                book_notes += [n for n in prev_notes if n.startswith(f'book {name} ')]
+                for letter, vals in cols.items():
+                    old = prev_books.get(name, {}).get(letter, [])
+                    for r, v in enumerate(vals):
+                        if v is not None and r < len(old) and old[r] is not None and old[r] != v and abs(old[r] - v) <= 4 * math.ulp(v):
+                            vals[r] = old[r]
                 continue
             dumps, msgs = book_checks[f'{suite} {name}']
             book_msgs[name] = list(msgs)
@@ -310,8 +331,19 @@ def parse(argv):
                 continue
             rows = dumps[0]
             for k, (letter, vals) in enumerate(cols.items()):
-                bad = [r for r, v in enumerate(vals)
-                       if (num(rows[r][k]) if r < len(rows) and k < len(rows[r]) else None) != v]
+                bad = []
+                for r, v in enumerate(vals):
+                    got = num(rows[r][k]) if r < len(rows) and k < len(rows[r]) else None
+                    if got == v:
+                        continue
+                    if got is not None and v is not None and abs(got - v) <= 4 * math.ulp(v):
+                        # Origin's text-to-number conversion is not exact for some numbers written with an exponent
+                        # (measured: 1 unit in the last place). The fixture keeps the value Origin holds, so Sheaf
+                        # computes from the same number.
+                        book_notes.append(f'book {name} column {letter} row {r + 1}: sent {v!r}, Origin holds {got!r}')
+                        vals[r] = got
+                        continue
+                    bad.append(r)
                 if bad:
                     book_msgs[name].append(f'book {name}: column {letter} row {bad[0] + 1}: Origin does not hold the value sent')
         for c in s['cases']:
@@ -348,6 +380,8 @@ def parse(argv):
             out['origin'] = {'status': status, 'messages': msgs, 'outputs': outputs}
             summary[status] += 1
             fixture['cases'].append(out)
+        if book_notes:
+            fixture['book_notes'] = book_notes
         with open(prev_path, 'w', encoding='utf-8', newline='\n') as f:
             json.dump(fixture, f, indent=1)
             f.write('\n')

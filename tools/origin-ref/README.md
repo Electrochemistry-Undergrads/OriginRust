@@ -72,7 +72,12 @@ The pieces:
 
 - **books**: our own deterministic inputs. Columns are named `A`, `B`, ... in order; a column is a list (`null` =
   missing) or a formula in `i` evaluated in Python (`math` functions; optional `"round"`). The values are written
-  into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook.
+  into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook. A column of more than
+  100 rows is sent in pieces of 100 (a LabTalk line of about 4000 characters crashed Origin). Origin's text-to-number
+  conversion is not exact for some numbers written with an exponent (1 unit in the last place, for example the tails of
+  a Gaussian); when the value Origin holds differs from the one sent by at most 4 units in the last place, the fixture's
+  book keeps Origin's value (so Sheaf computes from the same number) and lists it under `book_notes`; a larger
+  difference is an error of every case of the book.
 - **profiles**: what a case of one tool shares. A case takes the profile named by its `profile` key, or by its
   `tool`; `extends` merges another profile under it. Case keys override profile keys (dicts are merged).
 - **origin**: the Origin call, one line or a list. `{arg}` is replaced by the argument (`true`/`false` become 1/0),

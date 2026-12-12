@@ -15,6 +15,8 @@ mod axis_scale_format;
 mod axis_style_format;
 mod cell_format;
 mod cell_format_hsl;
+mod cell_format_html;
+mod cell_format_lifetime;
 mod cell_notes;
 mod color_scale;
 mod comparison_plot;
@@ -106,6 +108,7 @@ mod worksheet_custom_colors;
 mod worksheet_fonts;
 mod worksheet_format_toolbar;
 mod worksheet_hsl;
+mod worksheet_properties_hsl;
 mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.

@@ -482,3 +482,81 @@ The fresh worksheet PNG was inspected: only the captured cell receives green
 text and gray fill. Its SVG/source/artifact hashes and both format reopens pass;
 Undo restores the project and original worksheet-image bytes. These are scoped
 receipts, not a full-workspace/local-main result or a new native HSL measurement.
+
+## Worksheet Properties numeric RGB/HSL drafts (2026-12-08)
+
+All nine Format categories offer the checked numeric chooser beside the existing
+text/fill swatches and saved wells. Only shared-helper visibility changes; the
+chooser body, RGB/HSL math, opacity/None/pool semantics and Format Cells behavior
+are retained. Local picker state is bound to category and tab, discarding unfinished
+numeric choices on a switch while keeping colours already chosen in category drafts.
+Outer Apply/OK, captured sheet/revision/generation guards, manual/default precedence,
+fonts, views, sizing, model and persistence use the existing parent engine. GUI3
+records these bounded Sheaf policies, without a new native mutation or bounds claim.
+
+The baseline has one expected missing Properties numeric-entry failure and one
+passing legacy None/opacity/tab/history control. Six UI cases cover nine distinct
+category pairs, exact RGB/opacity, invalid active groups and Enter, both draft and
+context-switch boundaries, preferences and stale contexts. Independent Python
+colorsys agrees with all nine primary/gray fixtures. Formatting, strict App/all-target
+Clippy, all 38 related Properties tests, the 52-location inventory and diff
+checks pass. The actual UI-produced worksheet was saved/reopened in both formats
+and exported to PNG/SVG; its PNG was inspected. One Undo restores the whole
+project and exact worksheet PNG bytes. Chooser bodies, parent engines, math,
+pool and source/artifact hashes are checked and frozen. Full workspace verification
+and local-main integration remain pending; no full-suite or native mutation is claimed.
+
+Format Cells/Properties HTML follow-up (codex/johan-t59-cells-html, 2026-12-09):
+the shared local numeric chooser adds HTML alongside RGB/HSL using the checked
+graph HTML draft logic in a private child. GUI3 records the bounded ASCII hex
+syntax, last-edited validity, exact untouched RGB, source opacity and separate
+Use/Apply/Cancel/preference boundaries. Both parent dialogs, optional-colour wrapper,
+conversion math, pool, captured targets and project storage remain unchanged.
+No fresh native measurement or native syntax/opacity parity is claimed.
+
+The unchanged-runtime baseline selects the new missing-HTML guard and the existing
+HSL/opacity/no-op control; it fails only at `Cell text color: HTML` while the
+control passes. Four new UI cases cover both dialog routes, text/fill, source alpha,
+captured selection, invalid HTML/last-edited RGB-HSL recovery, Enter/Cancel, saved
+wells/no-op/history, missing cell-target and Properties revision/generation guards,
+and project/companion exports. The first related run had 15 passes and one
+new fixture failure: it incorrectly expected Format Cells to close on arbitrary
+revision changes. The corrected fixture removes its captured workbook to
+exercise its existing target guard; Properties retains both revision/generation
+cases. Runtime and assertions about full project/history preservation stay fixed.
+The second attempt exposed an invalid empty-workbook fixture before the guard;
+normal window removal replaces that fixture, retaining a valid project. Both failed
+run reports and source pins are archived; no runtime correction was needed.
+Formatting, strict App/all-target Clippy, all 16 related numeric-colour
+tests, the 52-location inventory and diff checks pass. Both actual UI worksheets
+save/reopen in both project formats and export to PNG/SVG; both PNGs were inspected.
+One Undo restores each entire project and exact original worksheet PNG bytes.
+Source/artifact hashes and unchanged parent dialogs/wrapper/math/pool are checked
+and frozen. Full workspace verification and local-main integration remain pending;
+no full-suite or native syntax/opacity parity is claimed.
+
+Format Cells stale-draft follow-up (codex/johan-t59-cell-lifetime, 2026-12-09):
+the prior presence-only target check allowed an old Format Cells draft to remain
+open after external revisions and whole-project replacement with reused IDs.
+The dialog now captures document generation/revision and closes stale drafts, using
+the existing Properties snapshot policy. Its own Apply refreshes the revision so
+repeated Apply and unchanged OK remain usable. GUI3 records this conservative Sheaf
+lifecycle rule; no new native measurement or native interaction parity is claimed.
+
+Only two snapshot fields/constructor values, the early show guard and post-Apply
+revision refresh change in runtime. Edit masks, calculations, target construction,
+numeric chooser bodies, Properties, shared math/pool, history and files stay fixed.
+The unchanged-runtime baseline has one stale-draft failure and one repeated-Apply
+control pass. An initial inconclusive 0/2 baseline is archived: its font-style
+control omitted existing retained row heights. The corrected control uses two
+colour changes while retaining full-project/captured-target/two-step Undo assertions;
+runtime stays unchanged. Four UI cases cover external edit/replacement, Undo/Redo, numeric drafts
+after Apply, no-op OK, changed live selection, exact captured targets and whole-project
+history preservation. Numeric stale-close coverage also verifies exact export pixels.
+Formatting, strict App/all-target Clippy, all 33 related Format Cells/Properties
+tests, the 52-location inventory and whitespace checks pass. Four new UI cases
+verify the captured-target/repeated-Apply control, stale edit/replacement, external
+Undo/Redo, numeric draft lifetime and exact stale-close export pixels. Snapshot-only
+runtime scope and source hashes are checked and frozen. Full workspace verification
+and local-main integration remain pending; no full-suite or native interaction parity
+is claimed.

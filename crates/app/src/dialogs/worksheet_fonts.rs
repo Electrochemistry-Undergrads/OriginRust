@@ -1,7 +1,7 @@
 //! Worksheet Properties: formatting defaults and display choices (T59).
 mod resize_cells;
 
-use super::cell_format::optional_color;
+use super::cell_format::custom::{Picker as ColorPicker, optional_color};
 use super::frame::{DialogButton, ok_cancel_apply};
 use eframe::egui;
 use resize_cells::ResizeCells;
@@ -76,6 +76,9 @@ pub struct WorksheetFontsDialog {
     category: usize,
     fonts: Vec<String>,
     font_search: String,
+    color_context: (PropertiesTab, usize),
+    text_custom: Option<ColorPicker>,
+    fill_custom: Option<ColorPicker>,
 }
 
 impl WorksheetFontsDialog {
@@ -147,6 +150,9 @@ impl WorksheetFontsDialog {
             category: DATA,
             fonts,
             font_search: String::new(),
+            color_context: (PropertiesTab::Format, DATA),
+            text_custom: None,
+            fill_custom: None,
         })
     }
 
@@ -420,6 +426,15 @@ impl WorksheetFontsDialog {
         });
     }
 
+    fn sync_color_drafts(&mut self) {
+        let context = (self.tab, self.category);
+        if self.color_context != context {
+            self.color_context = context;
+            self.text_custom = None;
+            self.fill_custom = None;
+        }
+    }
+
     fn show_format(&mut self, ui: &mut egui::Ui) {
         egui::Grid::new("worksheet_fonts_grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
             ui.label("Apply To");
@@ -431,6 +446,7 @@ impl WorksheetFontsDialog {
                     }
                 },
             );
+            self.sync_color_drafts();
             ui.end_row();
             ui.label("Font");
             let shown = &mut self.shown[self.category];
@@ -476,12 +492,20 @@ impl WorksheetFontsDialog {
             let category = CATEGORIES[self.category];
             let colors = &mut self.shown_colors[self.category];
             ui.label("Text Color");
-            optional_color(ui, &mut colors.text_color, "Use color", Color::BLACK, &format!("{category} text color"));
+            optional_color(
+                ui,
+                &mut colors.text_color,
+                &mut self.text_custom,
+                "Use color",
+                Color::BLACK,
+                &format!("{category} text color"),
+            );
             ui.end_row();
             ui.label("Fill Color");
             optional_color(
                 ui,
                 &mut colors.fill,
+                &mut self.fill_custom,
                 "Use fill",
                 Color::rgb(255, 255, 153),
                 &format!("{category} fill color"),
@@ -528,6 +552,7 @@ impl WorksheetFontsDialog {
                     }
                 });
                 ui.separator();
+                self.sync_color_drafts();
                 match self.tab {
                     PropertiesTab::Format => self.show_format(ui),
                     PropertiesTab::View => self.show_view(ui),

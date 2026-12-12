@@ -1624,6 +1624,7 @@ impl SheafApp {
                 end_point_baseline: false,
                 circle: false,
                 absolute: false,
+                snap: false,
             });
             self.focus(graph);
             return;
@@ -1648,10 +1649,10 @@ impl SheafApp {
         };
         let placement =
             sheaf_plot::stack_places(project, graph, layer).ok().and_then(|p| p.get(plot).copied()).unwrap_or_default();
-        // A Vertical Cursor (T144) is a thin band in the middle: its centre is the cursor.
+        // A Vertical Cursor (T144, measured 2026-12-11) opens in the middle of the X axis, on the nearest X of the data.
         // Quick Peaks (T140, measured) opens from 20 % to 70 % of the X axis.
         let (u0, u1) = match kind {
-            crate::gadget::GadgetKind::VerticalCursor => (0.49, 0.51),
+            crate::gadget::GadgetKind::VerticalCursor => (0.5, 0.5),
             // Origin's Rise Time gadget starts at 20 % to 70 % of the axis (measured 2026-12-07).
             crate::gadget::GadgetKind::RiseTime => (0.2, 0.7),
             // Intersect (T139): Origin's ROI box opens over the middle 60 % of both axes.
@@ -1686,7 +1687,14 @@ impl SheafApp {
             end_point_baseline: false,
             circle: false,
             absolute: false,
+            snap: kind == crate::gadget::GadgetKind::VerticalCursor,
         });
+        if kind == crate::gadget::GadgetKind::VerticalCursor
+            && let Some(g) = state.gadget.as_mut()
+        {
+            let v = g.snapped(self.doc.project(), graph, g.x0);
+            (g.x0, g.x1) = (v, v);
+        }
         // Quick Sigmoidal Fit keeps its function choice in `y0` (0 = Boltzmann).
         if kind == crate::gadget::GadgetKind::Sigmoid
             && let Some(g) = &mut state.gadget

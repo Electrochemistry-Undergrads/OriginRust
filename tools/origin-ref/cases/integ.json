@@ -1,0 +1,1193 @@
+{
+ "suite": "integ",
+ "about": "Integration (integ1): area, the first and last point and row used, height and position of the largest-magnitude point and the width at half height, with the cumulative column. Port of integ-suite1..6.labtalk.txt, integ-parabola.labtalk.txt and origin_integrate.rs: default, absolute area, end-point baseline, row ranges, uneven and descending X, missing X or Y, plateaus, second lobes, offsets and a peak on the first or last point. Inputs are the closed-form columns of the scripts. Tolerances as the old test: 1e-12 times max(|Origin|, 1) on areas, positions and the cumulative column, 1e-10 on the width (looser where the old test was), rows exact; the old test compared samples of the cumulative column, the whole column is compared here. The cumulative column is read from row 1 of the output column. `b1_default_implicit_x` and `b1_rows_11_61_implicit_x` call integ1 with the single-column form of the scripts (X from the first column); every other case names the X column.",
+ "books": {
+  "blk1": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "exp(-((0.1*(i-1))-5)**2/2) + 0.2*sin(3*(0.1*(i-1))) + 0.05*(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "10 - (0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "D": {
+    "expr": "None if i == 5 else exp(-((0.1*(i-1))-5)**2/2) + 0.2*sin(3*(0.1*(i-1))) + 0.05*(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "E": {
+    "expr": "None if i == 8 else (0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "F": {
+    "expr": "exp(-((0.1*(i-1))-5)**2/2)",
+    "i": [1, 101]
+   },
+   "G": {
+    "expr": "3 + exp(-((0.1*(i-1))-5)**2/2)",
+    "i": [1, 101]
+   },
+   "H": {
+    "expr": "(exp(-((0.1*(i-1))-5)**2/0.5) if (0.1*(i-1))<5 else exp(-((0.1*(i-1))-5)**2/8))",
+    "i": [1, 101]
+   },
+   "I": {
+    "expr": "-exp(-((0.1*(i-1))-5)**2/2)",
+    "i": [1, 101]
+   }
+  },
+  "blk2": {
+   "A": {
+    "expr": "((0.05*(i-1))**2)",
+    "i": [1, 61]
+   },
+   "B": {
+    "expr": "sin(((0.05*(i-1))**2)) - 0.3",
+    "i": [1, 61]
+   }
+  },
+  "s2": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "(exp(-((0.1*(i-1))-2)**2/1) if (0.1*(i-1))<2 else 1-0.05*((0.1*(i-1))-2))",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "(exp(-((0.1*(i-1))-8)**2/1) if (0.1*(i-1))>8 else 1-0.05*(8-(0.1*(i-1))))",
+    "i": [1, 101]
+   },
+   "D": {
+    "expr": "(1.0 if 2-fabs((0.1*(i-1))-5) > 1 else 2-fabs((0.1*(i-1))-5))",
+    "i": [1, 101]
+   },
+   "E": {
+    "expr": "sin((0.1*(i-1))) + 0.5*(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "F": {
+    "expr": "sin((0.1*(i-1)))",
+    "i": [1, 101]
+   },
+   "G": {
+    "expr": "-1 - exp(-((0.1*(i-1))-5)**2)",
+    "i": [1, 101]
+   }
+  },
+  "s3": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "(1 - (1.0 if fabs((0.1*(i-1))-5)>1 else 0.0)*(fabs((0.1*(i-1))-5)-1) if fabs((0.1*(i-1))-5)<=2 else 0.0)",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   }
+  },
+  "s4": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.3",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.5*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   },
+   "D": {
+    "expr": "exp(-((0.1*(i-1))-8)**2) - 0.5*exp(-((0.1*(i-1))-3)**2)",
+    "i": [1, 101]
+   },
+   "E": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + 0.5*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   },
+   "F": {
+    "expr": "exp(-((0.1*(i-1))-5)**2) + 0.8*exp(-((0.1*(i-1))-8)**2)",
+    "i": [1, 101]
+   }
+  },
+  "s5": {
+   "A": {
+    "expr": "(0.1*(i-1))",
+    "i": [1, 101]
+   },
+   "B": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + (-0.02)",
+    "i": [1, 101]
+   },
+   "C": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + (-0.05)",
+    "i": [1, 101]
+   },
+   "D": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + (-0.1)",
+    "i": [1, 101]
+   },
+   "E": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + (-0.2)",
+    "i": [1, 101]
+   },
+   "F": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) + (-0.4)",
+    "i": [1, 101]
+   },
+   "G": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.6*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   },
+   "H": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.7*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   },
+   "I": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.8*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   },
+   "J": {
+    "expr": "exp(-((0.1*(i-1))-2)**2) - 0.9*exp(-((0.1*(i-1))-7)**2)",
+    "i": [1, 101]
+   }
+  },
+  "s6": {
+   "A": {
+    "expr": "(2 + 0.1*(i-1))",
+    "i": [1, 81]
+   },
+   "B": {
+    "expr": "(2 + 0.1*(i-1))**2",
+    "i": [1, 81]
+   },
+   "C": {
+    "expr": "(12-(2 + 0.1*(i-1)))**2",
+    "i": [1, 81]
+   },
+   "D": {
+    "expr": "(2 + 0.1*(i-1))**2 - 30",
+    "i": [1, 81]
+   },
+   "E": {
+    "expr": "5 + (2 + 0.1*(i-1))",
+    "i": [1, 81]
+   }
+  },
+  "parab": {
+   "A": [1.0, 2.0, 3.0, 4.0],
+   "B": [1.0, 4.0, 9.0, 16.0]
+  }
+ },
+ "profiles": {
+  "integ1": {
+   "origin": [
+    "integ1 iy:=(col({x}),col({y})){rng} {opts} oy:=col({o});",
+    "{@area} = integ1.area;",
+    "{@x1} = integ1.x1;",
+    "{@x2} = integ1.x2;",
+    "{@i1} = integ1.i1;",
+    "{@i2} = integ1.i2;",
+    "{@y0} = integ1.y0;",
+    "{@x0} = integ1.x0;",
+    "{@dx} = integ1.dx;"
+   ],
+   "pre": [
+    "wks.ncols = {nin};"
+   ],
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "C",
+    "ocol": 2,
+    "nin": 2,
+    "ncum": 101,
+    "rng": "",
+    "opts": "",
+    "orow": 0
+   },
+   "sheet": {
+    "cum": {
+     "col": "ocol",
+     "row": "orow",
+     "n": "ncum",
+     "if": "ncum > 0"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "i1": {
+     "abs": 0
+    },
+    "i2": {
+     "abs": 0
+    },
+    "dx": {
+     "rel": 1e-10,
+     "abs": 1e-10
+    },
+    "cum": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "b1_default",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b1_default_implicit_x",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "origin": [
+    "integ1 iy:=col(B) oy:=col(J);",
+    "{@area} = integ1.area;",
+    "{@x1} = integ1.x1;",
+    "{@x2} = integ1.x2;",
+    "{@i1} = integ1.i1;",
+    "{@i2} = integ1.i2;",
+    "{@y0} = integ1.y0;",
+    "{@x0} = integ1.x0;",
+    "{@dx} = integ1.dx;"
+   ]
+  },
+  {
+   "id": "b1_abs",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "type:=abs",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b1_baseline",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "baseline:=1",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b1_rows_11_61",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 51,
+    "opts": "",
+    "rng": "[11:61]"
+   }
+  },
+  {
+   "id": "b1_rows_11_61_implicit_x",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 51,
+    "opts": "",
+    "rng": "[11:61]"
+   },
+   "origin": [
+    "integ1 iy:=col(B)[11:61] oy:=col(J);",
+    "{@area} = integ1.area;",
+    "{@x1} = integ1.x1;",
+    "{@x2} = integ1.x2;",
+    "{@i1} = integ1.i1;",
+    "{@i2} = integ1.i2;",
+    "{@y0} = integ1.y0;",
+    "{@x0} = integ1.x0;",
+    "{@dx} = integ1.dx;"
+   ]
+  },
+  {
+   "id": "b2_uneven",
+   "tool": "integ1",
+   "book": "blk2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "C",
+    "ocol": 2,
+    "nin": 2,
+    "ncum": 61,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b2_uneven_abs",
+   "tool": "integ1",
+   "book": "blk2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "C",
+    "ocol": 2,
+    "nin": 2,
+    "ncum": 61,
+    "opts": "type:=abs",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b2_uneven_baseline",
+   "tool": "integ1",
+   "book": "blk2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "C",
+    "ocol": 2,
+    "nin": 2,
+    "ncum": 61,
+    "opts": "baseline:=1",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   },
+   "known": {
+    "dx": "Width at half height after the end-point baseline on uneven X (x = t^2, y = sin(x) - 0.3): Origin 7.0461841960916, Sheaf 6.92 (peak at x0 = 4.84, y0 = -1.2134969204853683 on both sides). The old test checked only the area of this case; the rule for the half-height crossing here is not found."
+   }
+  },
+  {
+   "id": "b3_descending",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "C",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b3_descending_abs",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "C",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "type:=abs",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b4_y_missing",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b4_x_missing",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "E",
+    "y": "B",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_gauss",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_gauss_plus3",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "G",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_asymmetric",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "H",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_negative",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "I",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_gauss_plus3_baseline",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "G",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "baseline:=1",
+    "rng": ""
+   }
+  },
+  {
+   "id": "b5_asymmetric_baseline",
+   "tool": "integ1",
+   "book": "blk1",
+   "args": {
+    "x": "A",
+    "y": "H",
+    "o": "J",
+    "ocol": 9,
+    "nin": 9,
+    "ncum": 101,
+    "opts": "baseline:=1",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s2_right_stays_high",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s2_left_stays_high",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s2_plateau",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "known": {
+    "dx": "A curve with a +1 plateau in the middle and two negative flanks (y = 1 for |x-5| < 1, else 2 - |x-5|, so -3 at both ends): Origin gives y0 = -3 at x0 = 0 (the first point) and a width of 5.0, Sheaf 10.0 (the whole range). The area, y0 and x0 agree. The old test did not cover this curve; the half-height search for a largest-magnitude point that lies on a flank of a lobe of the other sign is not found."
+   }
+  },
+  {
+   "id": "s2_rows_31_71",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 41,
+    "opts": "",
+    "rng": "[31:71]"
+   }
+  },
+  {
+   "id": "s2_rows_31_71_abs_baseline",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 41,
+    "opts": "type:=abs baseline:=1",
+    "rng": "[31:71]"
+   }
+  },
+  {
+   "id": "s2_sine_abs",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 101,
+    "opts": "type:=abs",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s2_trough",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "G",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s2_two_points",
+   "tool": "integ1",
+   "book": "s2",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "H",
+    "ocol": 7,
+    "nin": 7,
+    "ncum": 2,
+    "opts": "",
+    "rng": "[1:2]"
+   }
+  },
+  {
+   "id": "s3_plateau",
+   "tool": "integ1",
+   "book": "s3",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "D",
+    "ocol": 3,
+    "nin": 3,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "x0": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s3_two_lobes",
+   "tool": "integ1",
+   "book": "s3",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "o": "D",
+    "ocol": 3,
+    "nin": 3,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "dx": {
+     "rel": 1e-08,
+     "abs": 1e-08
+    }
+   }
+  },
+  {
+   "id": "s4_offset_03",
+   "tool": "integ1",
+   "book": "s4",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "G",
+    "ocol": 6,
+    "nin": 6,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s4_trough_05",
+   "tool": "integ1",
+   "book": "s4",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "o": "G",
+    "ocol": 6,
+    "nin": 6,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s4_mirror",
+   "tool": "integ1",
+   "book": "s4",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "o": "G",
+    "ocol": 6,
+    "nin": 6,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s4_second_lobe_above_half",
+   "tool": "integ1",
+   "book": "s4",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "G",
+    "ocol": 6,
+    "nin": 6,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s4_second_lobe_08",
+   "tool": "integ1",
+   "book": "s4",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "o": "G",
+    "ocol": 6,
+    "nin": 6,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "area": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_1",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_2",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_3",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_4",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_5",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "F",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_6",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "G",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_7",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "H",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_8",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "I",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s5_9",
+   "tool": "integ1",
+   "book": "s5",
+   "args": {
+    "x": "A",
+    "y": "J",
+    "o": "K",
+    "ocol": 10,
+    "nin": 10,
+    "ncum": 101,
+    "opts": "",
+    "rng": ""
+   },
+   "tol": {
+    "y0": {
+     "rel": 1e-11,
+     "abs": 1e-11
+    },
+    "dx": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    }
+   }
+  },
+  {
+   "id": "s6_x2",
+   "tool": "integ1",
+   "book": "s6",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "F",
+    "ocol": 5,
+    "nin": 5,
+    "ncum": 81,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s6_12_minus_x_2",
+   "tool": "integ1",
+   "book": "s6",
+   "args": {
+    "x": "A",
+    "y": "C",
+    "o": "F",
+    "ocol": 5,
+    "nin": 5,
+    "ncum": 81,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s6_x2_minus_30",
+   "tool": "integ1",
+   "book": "s6",
+   "args": {
+    "x": "A",
+    "y": "D",
+    "o": "F",
+    "ocol": 5,
+    "nin": 5,
+    "ncum": 81,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "s6_5_plus_x",
+   "tool": "integ1",
+   "book": "s6",
+   "args": {
+    "x": "A",
+    "y": "E",
+    "o": "F",
+    "ocol": 5,
+    "nin": 5,
+    "ncum": 81,
+    "opts": "",
+    "rng": ""
+   }
+  },
+  {
+   "id": "parabola_math",
+   "tool": "integ1",
+   "book": "parab",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "o": "C",
+    "ocol": 2,
+    "nin": 2,
+    "ncum": 0,
+    "opts": "",
+    "rng": ""
+   },
+   "origin": [
+    "integ1 iy:=col(B) type:=math;",
+    "{@area} = integ1.area;"
+   ]
+  }
+ ]
+}

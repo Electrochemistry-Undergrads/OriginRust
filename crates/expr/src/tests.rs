@@ -134,8 +134,17 @@ fn missing_values_propagate() {
     assert_eq!(ev("(1/0) == (1/0)"), 1.0);
     assert_eq!(ev("(1/0) == 1"), 0.0);
     assert_eq!(ev("(1/0) != 1"), 1.0);
-    // Ordered comparisons and logic treat missing as false; a missing condition takes the else branch.
-    assert_eq!(ev("(1/0) < 1"), 0.0);
+    // Ordered comparisons read missing as Origin 2016's stored missing number, -1.23456789e-300 (T685, measured
+    // with a missing cell: < 1, < 0 and > -5 are true, >= 0 and > 0 false); logic treats missing as false and a
+    // missing condition takes the else branch.
+    assert_eq!(ev("(1/0) < 1"), 1.0);
+    assert_eq!(ev("(1/0) < 0"), 1.0);
+    assert_eq!(ev("(1/0) > -5"), 1.0);
+    assert_eq!(ev("(1/0) >= 0"), 0.0);
+    assert_eq!(ev("(1/0) > 0"), 0.0);
+    assert_eq!(ev("(1/0) <= (1/0)"), 1.0);
+    assert_eq!(ev("(1/0) < -1e-300"), 1.0);
+    assert_eq!(ev("(1/0) > -1e-300"), 0.0);
     assert_eq!(ev("(1/0) && 1"), 0.0);
     assert_eq!(ev("!(1/0)"), 1.0);
     assert_eq!(ev("(1/0) ? 1 : 2"), 2.0);
@@ -145,6 +154,14 @@ fn missing_values_propagate() {
     assert!(ev("pow(na(), 0)").is_nan());
     assert!(ev("round(2.5, na())").is_nan());
     assert_eq!(ev("round(2.345, 1/0 == 1/0)"), 2.3);
+    // Origin 2016 keeps no infinite value and no 0^0 (T685): these are missing cells there.
+    for f in ["exp(1000)", "-exp(1000)", "2^1024", "1e300*1e300", "exp(1000)*0", "1/(1e300*1e300)", "0^0", "sinh(1000)"]
+    {
+        assert!(ev(f).is_nan(), "{f}");
+    }
+    assert_eq!(ev("exp(-1000)"), 0.0);
+    assert_eq!(ev("1e300*1e6"), 1e306);
+    assert!(ev("asin(3)").is_nan() && ev("(-8)^(1/3)").is_nan());
 }
 
 #[test]

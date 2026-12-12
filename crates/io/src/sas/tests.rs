@@ -165,6 +165,8 @@ fn check(r: &SasImport) {
     let names: Vec<&str> = s.columns.iter().map(|c| c.long_name.as_str()).collect();
     assert_eq!(names, ["x", "name", "day", "t", "short"]);
     assert_eq!(s.columns[0].comments, "Dose");
+    // As Origin 2016 (measured): the first column X, the others Y.
+    assert_eq!((s.columns[0].designation, s.columns[1].designation), (Designation::X, Designation::Y));
     assert_eq!(s.columns[0].numeric().unwrap(), [1.5, -2.0, 3.25]);
     assert_eq!((s.columns[1].cell_text(0).as_str(), s.columns[1].cell_text(2).as_str()), ("alpha", "c"));
     // Days from 1960: 0 is 1960-01-01, Origin's day number 2436934.

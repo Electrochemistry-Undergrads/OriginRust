@@ -12,7 +12,7 @@ r x c, and laid out as T653 lays out level 5 files.
 
 ## Left
 
-- Sparse, complex, cell and structure arrays; measuring against a newer Origin.
+- Sparse, complex, cell and structure arrays. (Measured in T686: Origin 2016 imports no 7.3 data by default.)
 
 ## Tests
 

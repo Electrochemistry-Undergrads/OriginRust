@@ -13,7 +13,7 @@ sheet per test, a column per channel dimension with label, units and parameter r
 
 ## Left
 
-- Measure against Origin; Origin's channel choice and channel-tag rows.
+- (Measured in T686.) Origin's channel choice and channel-tag rows.
 
 ## Tests
 

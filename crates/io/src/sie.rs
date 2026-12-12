@@ -564,12 +564,19 @@ pub fn read_sie(bytes: &[u8], source: &str) -> Result<SieImport, IoError> {
         text.push_str("</sie>");
     }
     let root = parse_xml(&text).map_err(|e| fail(format!("the SIE metadata could not be read: {e}")))?;
-    let m = metadata(&root);
+    let mut m = metadata(&root);
+    // As Origin 2016 (measured, T686): tests in id order, whatever their order in the file; sheets numbered from 0.
+    m.tests.sort_by_key(|(id, _)| (id.parse::<i64>().is_err(), id.parse::<i64>().unwrap_or(0)));
     let mut cache = HashMap::new();
     let mut sheets = Vec::new();
     for (n, (_, chans)) in m.tests.iter().enumerate() {
-        let name: String = format!("Test id {n}_{file_name}").chars().take(31).collect();
-        let mut sheet = Worksheet::new(name);
+        let full = format!("Test id {n}_{file_name}");
+        let name: String = full.chars().take(31).collect();
+        let mut sheet = Worksheet::new(name.clone());
+        // A name cut short keeps the whole one as the sheet's long name (as Origin).
+        if name != full {
+            sheet.long_name = full;
+        }
         for cid in chans {
             let Some(ch) = resolve(cid, &m.chans, 0) else { continue };
             let values = channel_values(cid, &m, &blocks, &mut cache, 0);

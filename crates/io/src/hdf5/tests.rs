@@ -51,7 +51,7 @@ fn ohdr2(w: &mut W, msgs: Vec<(u8, Vec<u8>)>) -> u64 {
     }
     let mut h = b"OHDR".to_vec();
     h.extend([2, 2]);
-    h.extend(((body.len() + 4) as u32).to_le_bytes());
+    h.extend((body.len() as u32).to_le_bytes());
     h.extend(body);
     h.extend([0; 4]);
     w.alloc(&h)
@@ -216,12 +216,28 @@ fn compound_datasets_give_a_column_per_member() {
     let names = |s: &str| -> Vec<String> {
         r.workbook.sheets.iter().find(|x| x.name == s).unwrap().columns.iter().map(|c| c.long_name.clone()).collect()
     };
-    assert_eq!(names("table"), ["t", "v", "name"]);
+    assert_eq!(names("table"), ["table->t", "table->v", "table->name"]);
     assert_eq!(col(&r, "table", 0).numeric().unwrap(), [0.5, 1.0, 1.5]);
     assert_eq!(col(&r, "table", 1).numeric().unwrap(), [7.0, -8.0, 9.0]);
     assert_eq!(col(&r, "table", 2).text().unwrap(), ["ab", "cdef", ""]);
     assert_eq!(col(&r, "table", 0).comments, "Member of \"/table\"");
-    assert_eq!(names("nested"), ["a", "b->x", "b->y"]);
+    // As Origin 2016 (measured): the first column is X, the others Y.
+    assert_eq!(col(&r, "table", 0).designation, Designation::X);
+    assert_eq!(col(&r, "table", 1).designation, Designation::Y);
+    assert_eq!(names("nested"), ["nested->a", "nested->b->x", "nested->b->y"]);
     assert_eq!(col(&r, "nested", 0).numeric().unwrap(), [1.25, -2.5]);
     assert_eq!(col(&r, "nested", 2).numeric().unwrap(), [2.0, 4.0]);
+}
+
+#[test]
+fn datasets_of_more_dimensions_come_first() {
+    // As Origin 2016 listed its matrices for b.h5 (cube, a2, one): a 3-D dataset before the 2-D ones, then 1-D.
+    let mut w = W::new();
+    let a2 = w.contiguous(T::F8, &[2, 3], &[11.0, 12.0, 13.0, 21.0, 22.0, 23.0], vec![]);
+    let cube = w.contiguous(T::I4, &[2, 2, 3], &(1..=12).map(f64::from).collect::<Vec<_>>(), vec![]);
+    let b1 = w.contiguous(T::F8, &[3], &[1.5, 2.5, 3.5], vec![]);
+    let root = w.group(vec![("a2", a2), ("cube", cube), ("b1", b1)]);
+    let r = read_hdf5(&w.finish_v0(root), "b.h5").unwrap();
+    assert_eq!(r.datasets, ["/cube", "/a2", "/b1"]);
+    assert_eq!(col(&r, "b1", 0).designation, Designation::X);
 }

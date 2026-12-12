@@ -12,7 +12,7 @@ long name and its label as comment, date, time and datetime formats as Origin's 
 
 ## Left
 
-- Compressed (RLE, RDC) data sets, deleted rows, encodings; measuring against Origin.
+- Compressed (RLE, RDC) data sets, deleted rows, encodings. (Measured in T686.)
 
 ## Tests
 

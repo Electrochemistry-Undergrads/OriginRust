@@ -159,3 +159,27 @@ fn expressions_and_refusals() {
     let f = file(&["<decoder id=\"2\"/>"], &[]);
     assert!(read_sie(&f, "empty.sie").unwrap_err().to_string().contains("no test channels"));
 }
+
+#[test]
+fn tests_in_id_order_and_long_sheet_names() {
+    // As Origin 2016 (measured, T686): test 5 written before test 2 still gives test 2 the first sheet, "Test id 0_";
+    // a sheet name cut to 31 characters keeps the whole one as its long name.
+    let channels = format!(
+        r#"{TIME_HISTORY}
+ <ch id="0" name="th@a" private="base">
+  <dim index="0"><tag id="core:label">Time</tag><xform scale="0.1" offset="0"/><data decoder="2" v="0"/></dim>
+  <dim index="1"><tag id="core:label">sine</tag><data decoder="2" v="1"/></dim>
+ </ch>
+ <test id="5"><ch id="10" base="0" group="4" name="th@a.RN_5"/></test>
+ <test id="2"><ch id="11" base="0" group="5" name="th@a.RN_2"/></test>"#
+    );
+    let f = file(&[&channels], &[(4, floats(0, &[1.0, 2.0, 3.0])), (5, floats(0, &[9.5, 8.5]))]);
+    let r = read_sie(&f, "multiple-three-runs.sie").unwrap();
+    let s = &r.workbook.sheets;
+    assert_eq!(s.len(), 2);
+    assert_eq!(s[0].name, "Test id 0_multiple-three-runs.s");
+    assert_eq!(s[0].long_name, "Test id 0_multiple-three-runs.sie");
+    assert_eq!(s[0].columns[1].params.get("Channel Name").map(String::as_str), Some("th@a.RN_2"));
+    assert_eq!(s[0].columns[1].numeric().unwrap(), [9.5, 8.5]);
+    assert_eq!(s[1].columns[1].numeric().unwrap(), [1.0, 2.0, 3.0]);
+}

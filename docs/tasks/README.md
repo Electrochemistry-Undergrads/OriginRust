@@ -553,6 +553,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T689](T689-constant-data-autoscale.md) | Automatic axis range of constant data and single points as Origin 2016 | S | done 2026-12-12 (graphing 4) |
 | [T688](T688-ascii-number-spellings.md) | ASCII import: number spellings and Remove Leading Zeros as Origin 2016 | S | done 2026-12-12 (import-ascii 7) |
 | [T687](T687-query-missing-comparisons.md) | Row filter and worksheet query: comparisons with missing values false, as Origin 2016's wxt | S | done 2026-12-12 (workbook-model Column > Filter) |
+| [T686](T686-measure-importers.md) | HDF5, NetCDF-4, MATLAB 7.3, SigmaPlot, SAS and SIE imports measured in Origin 2016 and matched | M | done 2026-12-12 (import-hdf5/netcdf/matlab/jnb/sas/sie) |
 | [T685](T685-formula-missing-and-overflow.md) | Formulas: comparisons with missing values, overflow and 0^0 as Origin 2016 | S | done 2026-12-11 (expression-language 5) |
 | [T684](T684-kmeans-iterations.md) | K-means iteration limit below 2 refused, as Origin 2016 | XS | done 2026-12-09 (statistics 18.1) |
 | [T683](T683-kmeans-missing.md) | K-means: missing values and too many clusters as Origin 2016 | S | done 2026-12-09 (statistics 18.3a) |

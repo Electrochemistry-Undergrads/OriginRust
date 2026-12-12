@@ -264,10 +264,11 @@ pub fn read_sas(bytes: &[u8], source: &str) -> Result<SasImport, IoError> {
             }
             _ => None,
         };
+        // As Origin 2016 (measured, T686): the first column is X (its book template's), the others Y.
         let mut col = Column::new(
             ColumnId(c as u64 + 1),
             default_short_name(c),
-            Designation::Y,
+            if c == 0 { Designation::X } else { Designation::Y },
             ColumnData::mixed(values, std::mem::take(&mut texts[c])),
         );
         col.long_name = name;

@@ -47,8 +47,15 @@ read by `sheaf_io::hdf5::format` (T665). Each dataset of the root group is a var
 names its class; numeric classes, `logical` and `char` (UTF-16 codes) are read and laid out as section 2, in name order
 (the order HDF5 keeps them). MATLAB stores an r x c array column by column as an HDF5 dataset of dimensions [c, r], so
 column j is the j-th run of r values. Arrays marked `MATLAB_empty`, the `#refs#` group and arrays of more than two
-dimensions are left out. Not measured in Origin (Origin 2016's Matlab filter predates 7.3; a hung Origin also blocked
-probes on 2026-12-08).
+dimensions are left out.
+
+Measured on 2026-12-12 (T686, five hand-written 7.3 files, `re-workspace/scratch/t685-imports/matlab73`): Origin 2016's
+`impMatlab` reads 7.3 files through its HDF5 library but by default imports **nothing** (an empty book). With
+`options.bHierarchical:=1` it makes a book named after the file whose one sheet lists the variables (columns Variable,
+Type, Dimension: `a  Double  2 * 3`), in reverse name order (y, t, s, a); with the system variable `@MVE=1` as well it
+adds a sheet per variable, named after it, in the variable's own shape (a 2 x 3 array gives 2 rows of 3 columns, the
+first X; a char array its text, "abc"). Sheaf imports the data of a 7.3 file the way Origin imports a level 5 file
+(section 2), so a file reads the same whichever version MATLAB saved.
 
 ## Tests
 

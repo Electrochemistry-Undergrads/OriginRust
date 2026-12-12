@@ -60,8 +60,10 @@ fn sheet(d: Dataset, name: String) -> Worksheet {
                 Values::Texts(v) => ColumnData::text(v.clone()),
                 Values::Records(_) => continue,
             };
-            let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), Designation::Y, data);
-            c.long_name = member.clone();
+            // As Origin: the first column is X (its book template's), members named "<dataset>->member".
+            let designation = if sheet.columns.is_empty() { Designation::X } else { Designation::Y };
+            let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), designation, data);
+            c.long_name = format!("{leaf}->{member}");
             c.comments = comment.clone();
             sheet.columns.push(c);
         }
@@ -75,7 +77,9 @@ fn sheet(d: Dataset, name: String) -> Worksheet {
             Values::Texts(v) => ColumnData::text(v.iter().skip(j).step_by(width).cloned().collect()),
             Values::Records(_) => ColumnData::numeric(Vec::new()),
         };
-        let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), Designation::Y, data);
+        // As Origin: the first column is X (the default book's), the rest Y.
+        let designation = if j == 0 { Designation::X } else { Designation::Y };
+        let mut c = Column::new(ColumnId(j as u64 + 1), default_short_name(j), designation, data);
         c.long_name = if width == 1 { leaf.clone() } else { format!("{leaf} {}", j + 1) };
         c.comments = comment.clone();
         c.units = units.clone();
@@ -91,8 +95,8 @@ pub fn read_hdf5(bytes: &[u8], source: &str) -> Result<Hdf5Import, IoError> {
     let fail = |detail: String| IoError::NoData { source_name: file_name.clone(), detail };
     let (file, root) = File::open(bytes).map_err(fail)?;
     let (mut datasets, warnings) = file.walk(root).map_err(fail)?;
-    // As Origin: datasets of two or more dimensions first (stable within each kind).
-    datasets.sort_by_key(|d| if d.dims.len() >= 2 { 0 } else { 1 });
+    // As Origin (measured): datasets of more dimensions first (3-D before 2-D), then the rest (stable within each rank).
+    datasets.sort_by_key(|d| std::cmp::Reverse(if d.dims.len() >= 2 { d.dims.len() } else { 1 }));
     if datasets.is_empty() {
         let why = warnings.first().cloned().unwrap_or_else(|| "the file holds no datasets".to_string());
         return Err(fail(why));

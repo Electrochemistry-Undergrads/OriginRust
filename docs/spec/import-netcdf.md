@@ -51,11 +51,18 @@ netCDF variable" and is not a variable. A variable names its dimensions in `DIME
 scales, in the global heap); a coordinate variable is its own dimension scale. Links held densely (a fractal heap with a
 version 2 B-tree name index, as the library stores more than 8 links) are read.
 
-The workbook is the classic one of section 2 (Origin reads both kinds through the same netCDF library): the
+The workbook is the classic one of section 2: the
 one-dimensional variables grouped by dimension, the last-defined first, in definition order within one; coordinate
 variables X; long name, `units` (or `None`), `long_name` as comment, `_FillValue` empty; the sheet named after the last
-variable; the global attributes (those not starting with `_`) as header facts. Not measured in Origin (a hung Origin
-blocked probes on 2026-12-08). Variables in groups are not imported (a warning names the groups).
+variable; the global attributes (those not starting with `_`) as header facts. Variables in groups are not imported
+(a warning names the groups).
+
+Measured on 2026-12-12 (T686, `re-workspace/scratch/t685-imports/netcdf4`): Origin 2016 **cannot import NetCDF-4
+files**. Its own `netcdf.dll` (4.0.1 over HDF5 1.8.6, called through ctypes) wrote seven files (coordinates, fill
+values, every numeric type, char, 2-D and scalar variables, an unlimited dimension, 12 variables, the classic model)
+and opens them, but `impNetCDF` returns false on each and leaves an empty book; the classic file next to them imports.
+Sheaf reads all seven, with the values the library reports; so the layout above is Sheaf's choice, Origin's classic
+one.
 
 ## Tests
 
@@ -64,4 +71,4 @@ blocked probes on 2026-12-08). Variables in groups are not imported (a warning n
 - `crates/cli/tests/import_netcdf.rs`: `sheaf import` of a two-variable file.
 - `crates/io/src/netcdf4/tests.rs`: NetCDF-4 files with compact creation-ordered links and with dense links in a
   fractal heap (coordinate, a dimension without a variable, fill values, units and long names), groups and 2-D
-  variables left out, a broken file.
+  variables left out, a broken file; two files written by the netCDF library itself (`tests/fixtures/netcdf4_lib_*.nc`).

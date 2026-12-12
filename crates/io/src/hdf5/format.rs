@@ -164,9 +164,11 @@ impl<'a> File<'a> {
                 p += 4;
             }
             let w = 1usize << (flags & 3);
+            // The size of chunk 0 counts its messages only; the checksum follows them (as the HDF5 library writes:
+            // NetCDF-4 files of Origin 2016's netcdf.dll, T686).
             let size = le(self.at(addr + p as u64, w)?) as usize;
             p += w;
-            blocks.push((self.at(addr + p as u64, size.saturating_sub(4))?, true, flags & 4 != 0));
+            blocks.push((self.at(addr + p as u64, size)?, true, flags & 4 != 0));
         } else if head[0] == 1 {
             let size = u32::from_le_bytes([head[8], head[9], head[10], head[11]]) as usize;
             blocks.push((self.at(addr + 16, size)?, false, false));

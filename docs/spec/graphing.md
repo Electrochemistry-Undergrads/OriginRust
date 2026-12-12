@@ -8717,19 +8717,52 @@ Integrate gadget's range, drawn in yellow over the full height of the layer, and
   Results Log text for Quick Fit (the run that was to read it hung and was stopped), Quick Fit's end-row rule, the
   standard deviation lines and the other label positions.
 
-## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18, **not measured**)
+## Vertical Cursor gadget: Gadgets > Vertical Cursor... (T144, 2026-11-18; measured 2026-12-11)
 
-Origin 2016's Gadgets menu has Vertical Cursor.... It could not be probed (Origin's COM class was
-unregistered), so this follows Origin's documented behaviour. It reuses the Integrate gadget's range.
+**Measured (2026-12-11, Origin's gadget started with its `verticalcursor` X-Function on graphs of data made here: a line and
+a parabola over x = i^1.5, i = 0 to 10, plus four more x scales, and a two-layer graph made with `layer -n` and `layer -i`;
+the window, its tooltips and its Preferences read with `origin-dialog.ps1` clicks and screenshots; raw pictures in
+`re-workspace/scratch/t144`, local only).** Unlike the other gadgets this one is not a yellow range: it is a line plus a
+floating window.
 
-- **Opening:** a thin band (2 % of the X axis) in the middle of the active layer. Its centre is the cursor;
-  dragging the band moves the cursor.
-- **What it shows:**
-  - A red vertical line at the cursor; the label at the top reads "x = …".
-  - For every visible plot of the layer whose curve spans the cursor, a red circle at the curve's Y there
-    and the value beside it (five significant digits). The Y comes from straight interpolation on the
-    first segment that spans the cursor.
-- **Right-click menu:** Delete (Esc) closes the gadget.
+- **Opening:** no settings window; the window "Vertical Cursor - X Based on Layer1" (the active layer) opens at once and the
+  cursor is drawn in the layer. The start X is the middle of the axis snapped to a data X for a plain data set (0 to 10 step
+  0.1: 5), but not always (x = i^2: 100, the last point; x = i^1.5: 18.52, the eighth of eleven); the rule is not pinned down.
+  Sheaf starts at the middle of the axis on the nearest data X.
+- **On the graph:** a thin red line (1 pt) over the frame, a red tag above the frame and one below it, the lower one holding the
+  X value in white. For each plot, its Y at the cursor is printed just right of the line at the curve, in the plot's own
+  colour (black for a black line, red for a red one), seven significant digits ("57.56078"), no marker circle. The line
+  spans the layers (Line Length "Span Layers", or "Full Page" in Preferences). Closing the window removes the cursor.
+- **The window** (title bar buttons only minimise and close): a toolbar with Add Tag and Label, Hide Label (a toggle; hides
+  every label, the line and tags stay), Increase and Decrease Font Size, a box "X =" holding the cursor X (up to 14 digits,
+  18.520259177452), Move Cursor to X, Output Report, Go to Report Worksheet, Options (Preferences), Link/Unlink and Hide
+  Details (it collapses the table; the choice persists to the next start). Below: the tab "Cursor" with the tick
+  "Snap Cursor to Nearest X" (on) and a table with columns X, Y, Name (the Y column's short name), Graph ("*Graph1" for the
+  active plot, "Graph1" for the others) and Status (a tick per row; unticking it removes that plot's label from the graph).
+  Cells show seven significant digits.
+- **Snap on:** the cursor X is always a data X of the layer's plot: typing 16 gave 14.69694 (data 14.697 and 18.520), 17.5 gave
+  18.52026, 3 gave 2.82843; dragging the line moves it from point to point. **Snap off:** the X stays as typed (16) and every
+  Y is the straight-line interpolation between the neighbouring points (25.92841 on the parabola; the chord, not the curve).
+- **Typing an X outside the data** (100 over data 0 to 31.6) gives the box "Attention!" with "Input X value is out of range."
+  and the cursor stays.
+- **Several plots:** one table row per plot, in plot order, with the same X when they share it (both rows 18.52026).
+- **Several layers:** the table has the rows of every layer; the cursor stands at one place on the page. The window's own layer
+  (the active one) uses the snapped X; each other layer shows the X under that place on its own axis, not snapped (layer 1:
+  16.75855, Y 52.27565 interpolated; layer 2: 5.19615, Y 2.7), labelled in the same colours. With layer 2 active the title
+  reads "X Based on Layer2" and the X box holds layer 2's X.
+- **Output Report** appends a row to the book `[Cursor]` sheet "Graph1": column A "Cursor Location" with the X, then one
+  column per plot named by the plot (B, C), with the graph name in the Graph row and the Y values.
+- **Preferences** (dialog, tabs): Table: X Display Format and Y Display Format ("*" = follow the system), Show: Nearest Index (off),
+  Nearest X (off), Nearest Y (off), Name (on), Sheet (off), Book (off), Graph (on), Status (on). Labels and Tags: Label Form
+  Y (Y, (X, Y), Custom, None), Tag Form X (X, Custom, None), Location Top (Top, Bottom), Line Length Span Layers (Span
+  Layers, Full Page). Output: Worksheet `[Cursor]%H`.
+- **In Sheaf:** the line with the two tags and the X, the labels in plot colours (seven significant digits), and a floating
+  window with the title, the X box (Enter applies; out of range shows "Input X value is out of range." in red), "Hide Label",
+  "Snap Cursor to Nearest X" and the table X, Y, Name, Graph, Status with working Status ticks. Dragging the line, snapping
+  and the rows across layers work as above. Right-click menu: Delete (Esc) closes the gadget.
+- **Not done / not measured:** Output Report and Go to Report Worksheet, Preferences and its three tabs, Add Tag and Label, the
+  font size buttons, Move Cursor to X as a separate button, Link/Unlink, Hide Details, keyboard arrows (not tried), the
+  start X rule above, the label font size.
 
 ## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18, **not measured**)
 

@@ -19,6 +19,7 @@ fn gadget(x0: f64, x1: f64) -> Integrator {
         end_point_baseline: false,
         circle: false,
         absolute: false,
+        snap: false,
     }
 }
 

@@ -641,6 +641,19 @@ pub struct Integrator {
     /// Integrate only (T357): the area of the absolute value of the curve (Origin's Absolute area type)
     /// instead of the signed area.
     pub absolute: bool,
+    /// Vertical Cursor only (T144, measured): "Snap Cursor to Nearest X", on by default.
+    pub snap: bool,
+}
+
+/// One row of the Vertical Cursor's table: the cursor's X in the plot's layer, the plot's Y there and the
+/// plot's name (its Y column's short name).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CursorRow {
+    pub layer: usize,
+    pub plot: usize,
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
 }
 
 /// Anchor points of the Quick Peaks baseline (Origin's "Maximum Anchor Points" default).
@@ -980,16 +993,52 @@ impl Integrator {
         (self.x0 + self.x1) / 2.0
     }
 
-    /// Vertical Cursor gadget: (plot index, Y at the cursor) for every visible plot of the layer that spans it.
-    pub fn cursor_values(&self, project: &Project, graph: WindowId) -> Vec<(usize, f64)> {
-        let Some(l) = project.graph(graph).and_then(|g| g.layers.get(self.layer)) else { return Vec::new() };
-        let xc = self.cursor_x();
-        (0..l.plots.len())
-            .filter(|&i| l.plots[i].visible)
-            .filter_map(|i| {
-                gadget_xy(project, graph, self.layer, i).and_then(|(x, y)| y_at(&x, &y, xc)).map(|v| (i, v))
+    /// Vertical Cursor gadget (measured 2026-12-11): the nearest X of the gadget's plot to `v` ("Snap Cursor to
+    /// Nearest X"); `v` itself when the plot has no numbers.
+    pub fn snapped(&self, project: &Project, graph: WindowId, v: f64) -> f64 {
+        gadget_xy(project, graph, self.layer, self.plot)
+            .and_then(|(x, _)| {
+                x.into_iter()
+                    .filter(|u| u.is_finite())
+                    .min_by(|a, b| (a - v).abs().partial_cmp(&(b - v).abs()).unwrap_or(std::cmp::Ordering::Equal))
             })
-            .collect()
+            .unwrap_or(v)
+    }
+
+    /// Vertical Cursor gadget: the least and greatest X of the gadget's plot; typing an X outside gives
+    /// Origin's "Input X value is out of range." (measured).
+    pub fn x_extent(&self, project: &Project, graph: WindowId) -> Option<(f64, f64)> {
+        let (x, _) = gadget_xy(project, graph, self.layer, self.plot)?;
+        let mut f = x.into_iter().filter(|u| u.is_finite());
+        let first = f.next()?;
+        Some(f.fold((first, first), |(a, b), v| (a.min(v), b.max(v))))
+    }
+
+    /// Vertical Cursor gadget (measured 2026-12-11): a row for every visible plot of every layer that spans
+    /// the cursor, Y by straight interpolation. The cursor stands at one place on the page; the gadget's
+    /// own layer reads it as `cursor_x` (snapped), each other layer at the X under that place on its axis.
+    pub fn cursor_rows(&self, project: &Project, graph: WindowId) -> Vec<CursorRow> {
+        let Some(g) = project.graph(graph) else { return Vec::new() };
+        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        let page = geoms.get(self.layer).map(|gm| gm.data_to_page(self.cursor_x(), 0.0).0);
+        let mut rows = Vec::new();
+        for (k, l) in g.layers.iter().enumerate() {
+            let xc = if k == self.layer {
+                self.cursor_x()
+            } else {
+                match (geoms.get(k), page) {
+                    (Some(gm), Some(p)) => gm.page_to_data(p, gm.frame.y).0,
+                    _ => continue,
+                }
+            };
+            for (i, p) in l.plots.iter().enumerate().filter(|(_, p)| p.visible) {
+                if let Some(y) = gadget_xy(project, graph, k, i).and_then(|(x, y)| y_at(&x, &y, xc)) {
+                    let name = project.column(p.y).map(|c| c.short_name.clone()).unwrap_or_default();
+                    rows.push(CursorRow { layer: k, plot: i, x: xc, y, name });
+                }
+            }
+        }
+        rows
     }
 
     /// Statistics gadget: the Y values inside the range; `None` without any.
@@ -1122,6 +1171,9 @@ impl Integrator {
         } else {
             gadget_samples(project, graph, self.layer, self.plot, self.kind == GadgetKind::Integrate)?
         };
+        if self.kind == GadgetKind::VerticalCursor {
+            return self.show_vertical_cursor(ui, project, graph, geom, fit, to_screen, placement, c, actions);
+        }
         let f = geom.frame;
         let page_x = |v: f64| geom.data_to_page(placement.x(v), 0.0).0;
         let (sx0, sx1) = (to_screen((page_x(self.x0), f.y)).x, to_screen((page_x(self.x1), f.y)).x);
@@ -1153,30 +1205,6 @@ impl Integrator {
         let spectrum = if self.kind == GadgetKind::Fft { self.spectrum(&x, &y) } else { None };
         let stats = if self.kind == GadgetKind::Statistics { self.stats(&x, &y) } else { None };
         let line = if self.kind == GadgetKind::QuickFit { self.line_fit(&x, &y) } else { None };
-        let cursor =
-            if self.kind == GadgetKind::VerticalCursor { self.cursor_values(project, graph) } else { Vec::new() };
-        if self.kind == GadgetKind::VerticalCursor {
-            let xc = to_screen((geom.data_to_page(placement.x(self.cursor_x()), 0.0).0, f.y)).x;
-            painter.line_segment(
-                [Pos2::new(xc, top), Pos2::new(xc, bottom)],
-                Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)),
-            );
-            for &(i, v) in &cursor {
-                let pl = sheaf_plot::stack_places(project, graph, self.layer)
-                    .ok()
-                    .and_then(|p| p.get(i).copied())
-                    .unwrap_or_default();
-                let at = to_screen(geom.data_to_page(pl.x(self.cursor_x()), pl.y(v)));
-                painter.circle_stroke(at, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
-                painter.text(
-                    at + egui::vec2(6.0, -4.0),
-                    egui::Align2::LEFT_BOTTOM,
-                    sheaf_core::format::format_general(v, 5),
-                    egui::FontId::proportional(11.0),
-                    Color32::from_rgb(120, 20, 20),
-                );
-            }
-        }
         if let Some(l) = &line {
             // Origin draws the fit curve over the rows used (its default range is the input data range).
             let used = points_in(&x, &y, self.x0, self.x1);
@@ -1597,6 +1625,184 @@ X Intercept = {}",
     }
 }
 
+/// What the Vertical Cursor window remembers between frames (the labels switch, the Status ticks, the X box).
+#[derive(Clone, Default)]
+struct CursorUi {
+    /// (layer, plot) of the rows whose Status tick is off: their label is not drawn.
+    off: Vec<(usize, usize)>,
+    /// "Hide Label" (the button on Origin's toolbar).
+    hide_labels: bool,
+    text: String,
+    editing: bool,
+    error: bool,
+}
+
+/// The colour a plot's curve is drawn in (its line colour for line kinds, else its symbol colour).
+fn plot_color32(p: &sheaf_core::Plot) -> Color32 {
+    use sheaf_core::graph::PlotKind;
+    let c = match p.kind {
+        PlotKind::Line | PlotKind::LineSymbol | PlotKind::Area | PlotKind::StackedArea | PlotKind::Stacked100Area => {
+            p.line.color
+        }
+        _ => p.symbol.color,
+    };
+    Color32::from_rgb(c.r, c.g, c.b)
+}
+
+impl Integrator {
+    /// Gadgets > Vertical Cursor (measured 2026-12-11): a thin red line over the layer with a red tag at the top
+    /// and one at the bottom holding the X, the Y of every plot printed in the plot's colour beside the line, and
+    /// a floating "Vertical Cursor - X Based on LayerN" window with the X box, "Snap Cursor to Nearest X" and the
+    /// table X, Y, Name, Graph, Status. Dragging the line moves it (to the nearest X while snapping).
+    #[allow(clippy::too_many_arguments)]
+    fn show_vertical_cursor(
+        &mut self,
+        ui: &mut egui::Ui,
+        project: &Project,
+        graph: WindowId,
+        geom: &LayerGeometry,
+        fit: f32,
+        to_screen: &dyn Fn((f64, f64)) -> Pos2,
+        placement: sheaf_core::stack::Place,
+        c: &MenuContext,
+        actions: &mut Vec<Action>,
+    ) -> Option<Rect> {
+        let f = geom.frame;
+        let (top, bottom) = (to_screen((f.x, f.y)).y, to_screen((f.x, f.y + f.h)).y);
+        let sx = |v: f64| to_screen((geom.data_to_page(placement.x(v), 0.0).0, f.y)).x;
+        let to_x = |s: f32| {
+            let page = f64::from((s - to_screen((0.0, 0.0)).x) / fit);
+            placement.source_x(geom.page_to_data(page, f.y).0)
+        };
+        let (left_edge, right_edge) = (to_screen((f.x, f.y)).x, to_screen((f.x + f.w, f.y)).x);
+        let red = Color32::from_rgb(255, 0, 0);
+        let painter = ui.painter().clone();
+        let state_id = ui.id().with(("vertical_cursor_ui", graph.0));
+        let mut ui_state: CursorUi = ui.ctx().data(|d| d.get_temp(state_id)).unwrap_or_default();
+
+        // Dragging the line (or its tags).
+        let xc = sx(self.cursor_x());
+        let grab = Rect::from_x_y_ranges(xc - 7.0..=xc + 7.0, top - 22.0..=bottom + 22.0);
+        let body = ui.interact(grab, ui.id().with(("vertical_cursor_line", graph.0)), Sense::click_and_drag());
+        if body.hovered() || body.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        if body.dragged()
+            && let Some(p) = body.interact_pointer_pos()
+        {
+            let v = to_x(p.x.clamp(left_edge, right_edge));
+            let v = if self.snap { self.snapped(project, graph, v) } else { v };
+            (self.x0, self.x1) = (v, v);
+            ui_state.error = false;
+        }
+        let xc = sx(self.cursor_x());
+
+        // The line and its two tags.
+        painter.line_segment([Pos2::new(xc, top), Pos2::new(xc, bottom)], Stroke::new(1.0_f32, red));
+        let tag = |tip_y: f32, dir: f32| {
+            let p = |dx: f32, dy: f32| Pos2::new(xc + dx, tip_y + dir * dy);
+            painter.add(egui::Shape::convex_polygon(
+                vec![p(0.0, 0.0), p(-6.0, 8.0), p(-6.0, 20.0), p(6.0, 20.0), p(6.0, 8.0)],
+                red,
+                Stroke::NONE,
+            ));
+        };
+        tag(top, -1.0);
+        tag(bottom, 1.0);
+        painter.text(
+            Pos2::new(xc, bottom + 14.0),
+            egui::Align2::CENTER_CENTER,
+            sheaf_core::format::format_general(self.cursor_x(), 7),
+            egui::FontId::proportional(11.0),
+            Color32::WHITE,
+        );
+
+        // The Y of every plot at the cursor, in the plot's colour, just right of the line.
+        let rows = self.cursor_rows(project, graph);
+        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        if !ui_state.hide_labels {
+            for r in rows.iter().filter(|r| !ui_state.off.contains(&(r.layer, r.plot))) {
+                let (Some(gm), Some(plot)) =
+                    (geoms.get(r.layer), project.graph(graph).and_then(|g| g.layers.get(r.layer)?.plots.get(r.plot)))
+                else {
+                    continue;
+                };
+                let pl = sheaf_plot::stack_places(project, graph, r.layer)
+                    .ok()
+                    .and_then(|p| p.get(r.plot).copied())
+                    .unwrap_or_default();
+                let at = to_screen(gm.data_to_page(pl.x(r.x), pl.y(r.y)));
+                painter.text(
+                    Pos2::new(xc + 2.0, at.y),
+                    egui::Align2::LEFT_CENTER,
+                    sheaf_core::format::format_general(r.y, 7),
+                    egui::FontId::proportional(13.0),
+                    plot_color32(plot),
+                );
+            }
+        }
+
+        // The window.
+        let title = format!("Vertical Cursor - X Based on Layer{}", self.layer + 1);
+        let gname = project.graph(graph).map(|g| g.name.clone()).unwrap_or_default();
+        egui::Window::new(title).id(state_id.with("window")).collapsible(true).resizable(false).show(ui.ctx(), |w| {
+            w.horizontal(|w| {
+                w.label("X =");
+                let shown = sheaf_core::format::format_general(self.cursor_x(), 14);
+                if !ui_state.editing {
+                    ui_state.text = shown;
+                }
+                let r = w.add(egui::TextEdit::singleline(&mut ui_state.text).desired_width(140.0));
+                ui_state.editing = r.has_focus();
+                if r.lost_focus() && w.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    match ui_state.text.trim().parse::<f64>() {
+                        Ok(v) if self.x_extent(project, graph).is_some_and(|(a, b)| v >= a && v <= b) => {
+                            let v = if self.snap { self.snapped(project, graph, v) } else { v };
+                            (self.x0, self.x1) = (v, v);
+                            ui_state.error = false;
+                        }
+                        _ => ui_state.error = true,
+                    }
+                    ui_state.editing = false;
+                }
+                w.checkbox(&mut ui_state.hide_labels, "Hide Label");
+            });
+            if ui_state.error {
+                w.colored_label(Color32::from_rgb(200, 0, 0), "Input X value is out of range.");
+            }
+            w.checkbox(&mut self.snap, "Snap Cursor to Nearest X");
+            egui::Grid::new(state_id.with("table")).striped(true).show(w, |w| {
+                for h in ["X", "Y", "Name", "Graph", "Status"] {
+                    w.strong(h);
+                }
+                w.end_row();
+                for r in &rows {
+                    w.label(sheaf_core::format::format_general(r.x, 7));
+                    w.label(sheaf_core::format::format_general(r.y, 7));
+                    w.label(&r.name);
+                    let star = if r.layer == self.layer && r.plot == self.plot { "*" } else { "" };
+                    w.label(format!("{star}{gname}"));
+                    let key = (r.layer, r.plot);
+                    let mut on = !ui_state.off.contains(&key);
+                    if w.checkbox(&mut on, "").changed() {
+                        ui_state.off.retain(|k| *k != key);
+                        if !on {
+                            ui_state.off.push(key);
+                        }
+                    }
+                    w.end_row();
+                }
+            });
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(state_id, ui_state));
+        body.context_menu(|ui| {
+            let menu = menus::rise_time_gadget_menu();
+            menus::show_context(ui, &menu, c, actions)
+        });
+        Some(grab)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1624,6 +1830,7 @@ mod tests {
             end_point_baseline: false,
             circle: false,
             absolute: false,
+            snap: false,
         };
         assert!((g.result(&x, &y).unwrap().area - 8.0).abs() < 1e-12, "from 2 to 4 under x + 1");
         g.end_point_baseline = true;

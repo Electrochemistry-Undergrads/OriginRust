@@ -145,6 +145,8 @@ fn missing_values_propagate() {
     assert_eq!(ev("(1/0) <= (1/0)"), 1.0);
     assert_eq!(ev("(1/0) < -1e-300"), 1.0);
     assert_eq!(ev("(1/0) > -1e-300"), 0.0);
+    assert_eq!(ev("(1/0) == -1.23456789e-300"), 1.0);
+    assert_eq!(ev("0^0"), 1.0);
     assert_eq!(ev("(1/0) && 1"), 0.0);
     assert_eq!(ev("!(1/0)"), 1.0);
     assert_eq!(ev("(1/0) ? 1 : 2"), 2.0);
@@ -154,9 +156,8 @@ fn missing_values_propagate() {
     assert!(ev("pow(na(), 0)").is_nan());
     assert!(ev("round(2.5, na())").is_nan());
     assert_eq!(ev("round(2.345, 1/0 == 1/0)"), 2.3);
-    // Origin 2016 keeps no infinite value and no 0^0 (T685): these are missing cells there.
-    for f in ["exp(1000)", "-exp(1000)", "2^1024", "1e300*1e300", "exp(1000)*0", "1/(1e300*1e300)", "0^0", "sinh(1000)"]
-    {
+    // Origin 2016 keeps no infinite value (T685): these are missing cells there.
+    for f in ["exp(1000)", "-exp(1000)", "2^1024", "1e300*1e300", "exp(1000)*0", "1/(1e300*1e300)", "sinh(1000)"] {
         assert!(ev(f).is_nan(), "{f}");
     }
     assert_eq!(ev("exp(-1000)"), 0.0);
@@ -171,8 +172,14 @@ fn statistics_of_infinite_data_are_not_zero() {
     let e = |s: &str| Expr::parse(s).unwrap().eval(&host).unwrap();
     assert!(e("sd(col(A))").is_nan(), "the spread of data with infinity is undefined");
     assert!(e("var(col(A))").is_nan());
-    assert_eq!(e("total(col(A))"), f64::INFINITY);
-    assert_eq!(e("count(col(A))"), 3.0);
+    // Origin keeps no infinite value (T685): the total is missing, and so are statistics that overflow.
+    assert!(e("total(col(A))").is_nan());
+    let big = SimpleHost::new().short("B", &[1e200, -1e200]).short("C", &[1e308, 1.5e308]).short("D", &[-1e308, 1e308]);
+    let e = |s: &str| Expr::parse(s).unwrap().eval(&big).unwrap();
+    assert!(e("var(col(B))").is_nan() && e("sd(col(B))").is_nan() && e("median(col(C))").is_nan());
+    let rows = |s: &str| Expr::parse(s).unwrap().eval_rows(&big, 2).unwrap();
+    assert!(rows("cumsum(col(C))")[1].is_nan() && rows("diff(col(D))")[0].is_nan());
+    assert_eq!(Expr::parse("count(col(A))").unwrap().eval(&host).unwrap(), 3.0);
 }
 
 /// The longest accepted formulas must parse and evaluate on a small stack. A review found that an
@@ -911,14 +918,12 @@ fn substitute_handles_empty_search_and_invalid_occurrences_without_changing_text
         r#"substitute("raw","clean","raw",-1)$"#,
         r#"substitute("raw","clean","raw",1.5)$"#,
         r#"substitute("raw","clean","raw",na())$"#,
-        r#"substitute("raw","clean","raw",1e308*1e308)$"#,
+        // An infinite cell (column I; formulas themselves no longer make infinity, T685).
+        r#"substitute("raw","clean","raw",col(I))$"#,
         r#"substitute("raw","clean","raw",1e100)$"#,
     ] {
-        assert_eq!(
-            Expr::parse(src).unwrap().eval_values(&SimpleHost::new(), 1).unwrap(),
-            [Value::Text("raw".into())],
-            "{src}"
-        );
+        let host = SimpleHost::new().short("I", &[f64::INFINITY]);
+        assert_eq!(Expr::parse(src).unwrap().eval_values(&host, 1).unwrap(), [Value::Text("raw".into())], "{src}");
     }
 }
 
@@ -980,13 +985,10 @@ fn char_and_code_follow_documented_codes_and_empty_text_rule() {
 
 #[test]
 fn char_rejects_invalid_codes_without_invalid_unicode_or_panics() {
-    for n in ["0", "-1", "65536", "55296", "57343", "65.5", "na()", "1e308*1e308"] {
+    let host = SimpleHost::new().short("I", &[f64::INFINITY]);
+    for n in ["0", "-1", "65536", "55296", "57343", "65.5", "na()", "col(I)"] {
         let src = format!("char({n})$");
-        assert_eq!(
-            Expr::parse(&src).unwrap().eval_values(&SimpleHost::new(), 1).unwrap(),
-            [Value::Text(String::new())],
-            "{src}"
-        );
+        assert_eq!(Expr::parse(&src).unwrap().eval_values(&host, 1).unwrap(), [Value::Text(String::new())], "{src}");
     }
     for src in ["char()", "code()", "char(1,2)", r#"code("a")$"#] {
         assert!(Expr::parse(src).is_err(), "{src}");

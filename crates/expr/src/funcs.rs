@@ -294,9 +294,10 @@ pub(crate) fn apply_bin(op: BinOp, a: f64, b: f64) -> f64 {
         BinOp::Le => f64::from(ordered(a) <= ordered(b)),
         BinOp::Gt => f64::from(ordered(a) > ordered(b)),
         BinOp::Ge => f64::from(ordered(a) >= ordered(b)),
-        // A missing value equals another missing value (so `col(A)==1/0` finds the gaps).
-        BinOp::Eq => f64::from(a == b || (a.is_nan() && b.is_nan())),
-        BinOp::Ne => f64::from(!(a == b || (a.is_nan() && b.is_nan()))),
+        // A missing value equals another missing value (so `col(A)==1/0` finds the gaps), and Origin's stored
+        // missing number (T685: `col(A)==-1.23456789e-300` is 1 on a gap).
+        BinOp::Eq => f64::from(ordered(a) == ordered(b)),
+        BinOp::Ne => f64::from(ordered(a) != ordered(b)),
         BinOp::And => f64::from(truthy(a) && truthy(b)),
         BinOp::Or => f64::from(truthy(a) || truthy(b)),
     }
@@ -381,8 +382,10 @@ fn rmod(a: f64, b: f64) -> f64 {
 /// A missing base or exponent gives missing, even where IEEE `pow` would give 1 (`x^0`, `1^x`).
 #[inline]
 pub(crate) fn pow(a: f64, b: f64) -> f64 {
-    // `0^0` is missing in Origin 2016 too (T685), as is `0^-1`.
-    if a.is_nan() || b.is_nan() || (a == 0.0 && b <= 0.0) { NA } else { a.powf(b) }
+    // Origin 2016's column formulas also give missing for `0^0` (T685); Sheaf keeps 1 because library fit
+    // functions run on this engine and Origin evaluates those as Origin C, where pow(0, 0) is 1 (Weibull3 starts at
+    // ((w2 - 1) / w2)^((1 - w2) / w2) with w2 = 1).
+    if a.is_nan() || b.is_nan() || (a == 0.0 && b < 0.0) { NA } else { a.powf(b) }
 }
 
 fn sqr(x: f64) -> f64 {
@@ -764,7 +767,14 @@ fn distance(a: &[f64]) -> f64 {
 // ---------------------------------------------------------------------------------------------
 
 /// Applies a column-in, column-out function. `n` is the shift for [`VecFn::Shift`].
+/// [`vec_fn_raw`] with every infinite value missing (T685: Origin keeps no infinite value).
 pub(crate) fn vec_fn(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
+    let mut v = vec_fn_raw(kind, x, n);
+    v.iter_mut().for_each(|y| *y = finite(*y));
+    v
+}
+
+fn vec_fn_raw(kind: VecFn, x: &[f64], n: f64) -> Vec<f64> {
     match kind {
         VecFn::Cumsum => {
             // The running sum skips missing values; a missing input row stays missing.
@@ -878,7 +888,12 @@ fn sum_count(data: &[f64]) -> (f64, usize) {
 }
 
 /// Reduces `data` to one number, ignoring missing values.
+/// [`aggregate_raw`] with an infinite result missing (T685: Origin keeps no infinite value).
 pub(crate) fn aggregate(kind: Agg, data: &[f64]) -> f64 {
+    finite(aggregate_raw(kind, data))
+}
+
+fn aggregate_raw(kind: Agg, data: &[f64]) -> f64 {
     match kind {
         Agg::Sum => sum_count(data).0,
         Agg::Rows => data.len() as f64,

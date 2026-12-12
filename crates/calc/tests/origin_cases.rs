@@ -179,6 +179,101 @@ fn correlation_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// Origin's sign test report: the counts (first smaller, second smaller, ties), the statistic, Z and p. Without a
+/// result (fewer than two pairs) Sheaf has nothing to show: the three numbers are missing and the counts absent.
+fn sign_test_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (a, b) = (book.0.get("A").ok_or("column A")?, book.0.get("B").ok_or("column B")?);
+    Ok(match sign_test(a, b, tail(args)?) {
+        Some(r) => BTreeMap::from([
+            ("counts".into(), vec![r.first_smaller as f64, r.second_smaller as f64, r.ties as f64]),
+            ("stat".into(), vec![r.statistic]),
+            ("z".into(), vec![r.z.unwrap_or(f64::NAN)]),
+            ("p".into(), vec![r.p]),
+        ]),
+        None => BTreeMap::from([
+            ("stat".into(), vec![f64::NAN]),
+            ("z".into(), vec![f64::NAN]),
+            ("p".into(), vec![f64::NAN]),
+        ]),
+    })
+}
+
+fn ks_two_sample_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (a, b) = (book.0.get("A").ok_or("column A")?, book.0.get("B").ok_or("column B")?);
+    Ok(match ks_two_sample(a, b, tail(args)?) {
+        Some(r) => BTreeMap::from([
+            ("n".into(), vec![r.n1 as f64, r.n2 as f64]),
+            ("d".into(), vec![r.d]),
+            ("z".into(), vec![r.z]),
+            ("p".into(), vec![r.p]),
+        ]),
+        None => {
+            BTreeMap::from([("d".into(), vec![f64::NAN]), ("z".into(), vec![f64::NAN]), ("p".into(), vec![f64::NAN])])
+        }
+    })
+}
+
+fn median_test_outputs(book: &Book) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let r = median_test(&groups).ok_or("Sheaf returned no result")?;
+    Ok(BTreeMap::from([
+        ("median".into(), vec![r.median]),
+        ("chi2".into(), vec![r.chi_square]),
+        ("df".into(), vec![r.df]),
+        ("p".into(), vec![r.p]),
+    ]))
+}
+
+fn friedman_outputs(book: &Book) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
+    let r = friedman(&groups).map_err(|e| format!("{e:?}"))?;
+    Ok(BTreeMap::from([
+        ("mean_rank".into(), r.groups.iter().map(|g| g.mean_rank).collect()),
+        ("rank_sum".into(), r.groups.iter().map(|g| g.rank_sum).collect()),
+        ("chi2".into(), vec![r.chi_square]),
+        ("df".into(), vec![r.df]),
+        ("p".into(), vec![r.p]),
+    ]))
+}
+
+fn grubbs_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let r = grubbs(book.0.get("A").ok_or("column A")?, arg_f64(args, "alpha")?).map_err(|e| e.to_string())?;
+    Ok(BTreeMap::from([
+        ("value".into(), vec![r.value]),
+        ("index".into(), vec![r.index as f64]),
+        ("g".into(), vec![r.g]),
+        ("critical".into(), vec![r.critical]),
+        ("p".into(), vec![r.p]),
+        ("significant".into(), vec![f64::from(u8::from(r.significant))]),
+    ]))
+}
+
+fn dixon_q_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let r = dixon_q(book.0.get("A").ok_or("column A")?, arg_f64(args, "alpha")?).map_err(|e| e.to_string())?;
+    Ok(BTreeMap::from([
+        ("value".into(), vec![r.value]),
+        ("index".into(), vec![r.index as f64]),
+        ("q".into(), vec![r.q]),
+        ("critical".into(), vec![r.critical]),
+        ("significant".into(), vec![f64::from(u8::from(r.significant))]),
+    ]))
+}
+
+/// Origin's row statistics columns, row by row: mean, SD, SEM, minimum, maximum, N, sum.
+fn row_stats_outputs(book: &Book) -> Result<Outputs, String> {
+    let cols = all_columns(book);
+    let rows = cols.first().map_or(0, Vec::len);
+    let mut flat = Vec::new();
+    for r in 0..rows {
+        let values: Vec<f64> = cols.iter().map(|c| c[r]).collect();
+        let s = row_stats(&values);
+        flat.extend([s.mean, s.sd, s.sem, s.min, s.max, s.n, s.sum]);
+    }
+    Ok(BTreeMap::from([("rows".into(), flat)]))
+}
+
 /// The tool-name table: one entry per Origin function that cases may name.
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
@@ -220,6 +315,13 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         }
         "kruskal_wallis" => kruskal_wallis_outputs(book),
         "corrcoef" => correlation_outputs(book, args),
+        "sign_test" => sign_test_outputs(book, args),
+        "ks_two_sample" => ks_two_sample_outputs(book, args),
+        "median_test" => median_test_outputs(book),
+        "friedman" => friedman_outputs(book),
+        "grubbs" => grubbs_outputs(book, args),
+        "dixon_q" => dixon_q_outputs(book, args),
+        "row_stats" => row_stats_outputs(book),
         _ => Err(format!("no entry for tool {tool:?} in run_tool")),
     }
 }

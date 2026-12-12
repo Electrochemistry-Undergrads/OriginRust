@@ -105,7 +105,8 @@ The pieces:
 
 Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
 `stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and
-`corrcoef`: the cases of `stats2-np*`). Their numbers were identical to the earlier runs. The older per-area
+`corrcoef`: the cases of `stats2-np*`) and `stats3` (`sign2`, `kstest2`, `mediantest`, `friedman`, `grubbs`, `qtest`
+and `rowstats`: the 222 cases of `stats3/`). Their numbers were identical to the earlier runs. The older per-area
 scripts and tests stay as they are.
 
 ## Nonlinear fit reference runs

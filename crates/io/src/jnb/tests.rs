@@ -192,3 +192,10 @@ fn refusals() {
     let e = read_jnb(&f, "t8.jnb").unwrap_err().to_string();
     assert!(e.contains("type 8"), "{e}");
 }
+
+#[test]
+fn a_summary_with_a_latin_1_byte_before_worksheet() {
+    // The character dropped before "Worksheet" may be a byte over 0x7F (two bytes once read as text): no panic (T690).
+    assert_eq!(sheet_name(b"\x05Data\xffWorksheet\0").as_deref(), Some("Data"));
+    assert_eq!(sheet_name(b"\x05Data Worksheet\0").as_deref(), Some("Data"));
+}

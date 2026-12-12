@@ -263,7 +263,8 @@ pub fn read_abf(bytes: &[u8], source: &str) -> Result<AbfImport, IoError> {
     for (c, ch) in h.channels.iter().enumerate() {
         for (s, &(start, first, len)) in h.sweeps.iter().enumerate() {
             let rows = len / n;
-            let mut values = Vec::with_capacity(rows);
+            // Capacity from the bytes present, not from a count a damaged header may give (T690).
+            let mut values = Vec::with_capacity(rows.min(bytes.len() / width));
             for r in 0..rows {
                 match raw(first + r * n + c) {
                     Some(v) if h.float_data => values.push(v),

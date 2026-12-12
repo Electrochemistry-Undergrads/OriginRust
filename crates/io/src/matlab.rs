@@ -137,7 +137,8 @@ fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
     if let Some(what) = what {
         return Err(format!("{name} is {what}"));
     }
-    if dims.len() > 2 && dims[2..].iter().product::<usize>() > 1 {
+    // More than two dimensions unless the extra ones are all 1 (a product could overflow on a damaged file).
+    if dims.len() > 2 && !dims[2..].contains(&0) && dims[2..].iter().any(|&d| d > 1) {
         let d: Vec<String> = dims.iter().map(usize::to_string).collect();
         return Err(format!("{name} has {} dimensions ({})", dims.len(), d.join(" x ")));
     }

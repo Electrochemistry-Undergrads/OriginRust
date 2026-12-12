@@ -183,3 +183,19 @@ fn tests_in_id_order_and_long_sheet_names() {
     assert_eq!(s[0].columns[1].numeric().unwrap(), [9.5, 8.5]);
     assert_eq!(s[1].columns[1].numeric().unwrap(), [1.0, 2.0, 3.0]);
 }
+
+#[test]
+fn a_loop_that_reads_nothing_stops() {
+    // A damaged read inside an open loop ("<re\0d ...>" is no longer a read): the pass samples without reading, so
+    // the loop must stop instead of sampling until memory runs out (T690).
+    let xml = r#"<decoder id="9"><read var="v1" bits="32" type="float" endian="little"/><loop var="v0"><rexd var="v2" bits="32" type="float"/><sample/></loop></decoder>
+ <ch id="0" name="h" private="base">
+  <dim index="0"><tag id="core:label">x</tag><data decoder="9" v="0"/></dim>
+  <dim index="1"><tag id="core:label">y</tag><data decoder="9" v="1"/></dim>
+ </ch>
+ <test id="0"><ch id="1" base="0" group="4" name="h.RN_1"/></test>"#;
+    let f = file(&[xml], &[(4, floats(0, &[1.0, 2.0, 3.0]))]);
+    let r = read_sie(&f, "loop.sie");
+    let rows = r.map(|r| r.workbook.sheets.first().map_or(0, |s| s.columns.first().map_or(0, |c| c.len())));
+    assert!(rows.as_ref().map_or(true, |&n| n <= 4), "{rows:?}");
+}

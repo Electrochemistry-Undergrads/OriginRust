@@ -293,7 +293,7 @@ impl Run<'_> {
             } else if self.at >= self.data.len() {
                 return true;
             }
-            let before = (self.at, self.rows.len());
+            let before = self.at;
             if !self.block(e) {
                 return false;
             }
@@ -301,8 +301,9 @@ impl Run<'_> {
                 let x = self.vars.get(v).map_or(0.0, Val::num);
                 self.vars.insert(v.clone(), Val::Num(x + inc));
             }
-            // A loop that reads and samples nothing and has no end would never stop.
-            if e.attr("end").is_none() && before == (self.at, self.rows.len()) {
+            // A loop with no end runs until the data are used up: one whose pass reads nothing would repeat that pass
+            // (and its samples) forever. A damaged read inside it did that, sampling until memory ran out (T690).
+            if e.attr("end").is_none() && before == self.at {
                 return true;
             }
         }

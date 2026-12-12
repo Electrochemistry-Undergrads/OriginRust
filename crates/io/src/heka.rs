@@ -144,7 +144,8 @@ fn walk(
                 3 => 8,
                 f => return Err(format!("trace data format {f} is not read")),
             };
-            let mut values = Vec::with_capacity(points);
+            // Capacity from the bytes present, not from a count a damaged record may give (T690).
+            let mut values = Vec::with_capacity(points.min(data.b.len() / width));
             for i in 0..points {
                 let p = offset + i * width;
                 let raw = match format {

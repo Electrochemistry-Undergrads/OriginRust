@@ -11,7 +11,9 @@ work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** br
 2. **Stacked and multi-layer graphs**: build a stacked figure from graphs that already exist, add and
    arrange layers, more than two Y axes, and the stack and offset items that are still grey.
 3. Everything else, in the order below: cheap items first, then what an electrochemistry figure or
-   analysis needs most often, then rare features. 3D graphs and scripting come last. All T58–T63 rows below are **open plans**, not completed features.
+   analysis needs most often, then rare features. 3D graphs and scripting come last. The priority rows
+   summarize their briefs: a checked wire-up package can include feature work explicitly reassigned
+   to another package, as T63's Open Excel entry is reassigned to B14.
 
 Waves 1 and 2 are the owner's priorities. **Do not start new work from wave 4 or later while a wave
 1 or wave 2 brief is unclaimed and you are able to do it.**
@@ -86,7 +88,7 @@ Double-Y on linked layers (ADR 0009), stacked columns, bars and areas (graphing 
 
 | ✓ | Package | What | Size | Origin needed | Greyed items | Main files |
 |---|---|---|---|---|---|---|
-| [ ] | [T63](T63-greyed-items-with-code-2.md) | Second round of T01: toolbar plot buttons, step lines, Probability and Q-Q plots in the Plot menu, Open Excel, export from any window, Duplicate, Fill Column With, axis tick label items, Add Plot to Layer | M | no | 1 | `app/menus.rs`, `app/toolbar.rs` |
+| [x] | [T63](T63-greyed-items-with-code-2.md) | Second round of T01: toolbar plot buttons, step lines, Probability and Q-Q plots in the Plot menu, Open Excel, export from any window, Duplicate, Fill Column With, axis tick label items, Add Plot to Layer | M | no | 0 | `app/menus.rs`, `app/toolbar.rs` |
 
 ## Wave 4: everyday graph editing
 
@@ -201,7 +203,7 @@ Backlog packages: write the brief first (step 3 above).
 
 | ✓ | Package | What | Size | Greyed items |
 |---|---|---|---|---|
-| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 5 |
+| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 6 |
 
 - A `Window` is only a workbook or a graph today (`crates/core/src/project.rs`). Each new window
   kind is its own brief, with an ADR when it changes the project file.

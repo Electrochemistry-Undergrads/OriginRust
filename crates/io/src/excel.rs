@@ -866,7 +866,7 @@ fn read_sheet(
         .map(|r| (r, view.render_row(&used, r)))
         .filter(|(_, f)| f.iter().any(|c| !c.is_empty()))
         .collect();
-    let layout = ascii::find_layout(&records, ns, ao);
+    let layout = ascii::find_layout(&records, ns, ao, None);
     // The top row of a sheet with a single cell, in the first column, is a title (a merged title
     // row reads this way). It keeps one field, so it is never taken for a row of labels; the data
     // start found above does not change, only the label lines are looked for again.
@@ -875,7 +875,7 @@ fn read_sheet(
             let mut titled = records.clone();
             titled[0].1.truncate(lead + 1);
             let ao = AsciiOptions { header_lines: Some(layout.header_lines), ..ao.clone() };
-            let again = ascii::find_layout(&titled, ns, &ao);
+            let again = ascii::find_layout(&titled, ns, &ao, None);
             (titled, again)
         }
         _ => (records, layout),

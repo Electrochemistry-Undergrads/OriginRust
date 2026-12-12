@@ -59,7 +59,7 @@ impl Project {
             cols.push(c);
         }
         let graph = if separate {
-            self.plot_stacked_histograms(&cols)?
+            self.plot_shared_histogram_panels(&cols)?
         } else {
             let graph = self.plot_columns(Template::Histogram, &cols)?;
             // The overlaid histograms share their bins, as the stacked ones do.

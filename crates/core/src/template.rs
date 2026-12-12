@@ -144,7 +144,7 @@ pub enum Template {
     /// layer 1 and the cumulative percent of its bins as a step line in a linked right-Y layer of 0 - 100.
     HistogramProbabilities,
     /// Stacked Histograms (Origin's Plot > Statistics > Stacked Histograms): one histogram panel per Y column,
-    /// stacked vertically from the top in selection order, all on one X scale and one set of bins (graphing 13.16).
+    /// stacked from the bottom in selection order with independent bins and X scales (graphing 13.16).
     /// An empty graph of this template is one histogram layer; [`crate::Project::plot_columns`] builds the panels.
     StackedHistograms,
     /// Waterfall Y:Color Mapping: a waterfall whose curves are coloured along their points by Y, with a colour scale.

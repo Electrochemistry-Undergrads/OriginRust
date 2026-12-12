@@ -139,6 +139,48 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
 5. If the file has no numeric rows at all, treat as all-text; allowed only if AllowAllText is on.
 6. If delimiter is auto: try candidate delimiters on the test lines and pick the one giving the highest count of lines with the same (greater than 1) cell count. **[I]**
 
+### 4.1 Measured in Origin 2016 (T681, 2026-12-08)
+
+35 crafted files through `impasc` with the automatic settings (`re-workspace/scratch/t681`, local only: `h01`..`h22`,
+`d01`..`d10`, `e01`..`e03`; Sheaf's tests `headers_and_data_start_as_origin_2016_detects_them` and
+`icp_oes_export_is_detected_without_any_option` in `crates/io/src/ascii.rs`):
+
+- **Data start**: the first line whose cells fit the data columns starts the data, and every line after it is data,
+  even a line of text (`1,2` above `a,b` and numbers: 7 data rows from line 1, no names; `A,B`, `1,2`, `units,u`,
+  numbers: names A, B and `units,u` a data row; `note here` between numbers stays a data row). A line fits when it has
+  the data's field count, a number in a number column and no text in one; a text column takes anything (`Wavelength
+  (nm),238.204,...` above `Blank,...` rows of an ICP-OES export is the first data row, so only `Sample Name,...` is a
+  header line). A line with text in a number column stays a header line (`Date: 2020, 1, 1` above `x,y,z`: long names
+  `Date: 2020`, `1`, `1` and units x, y, z; `Wavelength,500,600,700` above `T,a,b,c` likewise). Sheaf: after its own
+  search for the data block (three numeric lines, `find_data_start`) the start moves up to the first line that fits.
+- **Delimiter**: header lines of words do not decide it. `Header text` above tab-separated `x y` and data, five `Run
+  k` lines above tab data, and `File: run1` above `Potential/V, Current/A` and `0.1, 1e-6` rows keep the tab or the
+  comma (Sheaf voted for blanks, which split the header lines too). Sheaf now takes a tab, comma or semicolon when the
+  file ends in at least four lines it splits alike into more than one field (Origin's `MinTestLns`), unless a field
+  there is two numbers apart by a blank (`1,5 2,5`: decimal commas between blanks); otherwise the old vote.
+- **Where Sheaf keeps its own result** (Origin's is worse or not general): `Date: Dec 8, 2026` above blank-separated
+  data made Origin split on the comma and read `7 8` as 78 (Sheaf: blanks, names x, y); `First Name; Last Name` above
+  `1;2` rows gave Origin one column (Sheaf: two); four `a b` lines above only three tab lines gave Origin seven data
+  rows with the words in them (Sheaf: the words as names, units and comments); `Potential/V` stays one long name in
+  Origin 2016 (Sheaf splits name and unit, section 14); a single `a b c` line above three tab fields became the first
+  long name in Origin (Sheaf: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
+  Sheaf: text).
+- **Label lines of other widths** (T682, `s01`..`s07`, `c01`..`c03`): Origin's sub-header block starts at the first
+  header line with more than one field and runs down to the data whatever the field counts (`x y` above three data
+  columns names the first two; `title`, `x y z`, `u1 u2` give names x, y, z and units u1, u2; `Comment only` names
+  the first two); with no such line every header line is a label (`title` is the first long name, `t1`, `t2` the
+  first long name and unit). Sheaf (`detect_labels`) takes the run of lines with more than one field just above the
+  data (on a blank-separated file not wider than the data), or every header line when none has more than one field.
+  Where Origin starts the block further up (`a,b`, `single`, `x,y` gave names a, b, unit `single`, comments x, y)
+  Sheaf keeps only `x,y`: Origin's rule would make the comma-split date line of a CH Instruments header the long
+  names (Origin 2016 read such a file, `c01`, as 20 data rows with no names). Excel sheets keep the run of rows with
+  one cell per column.
+- **Blank and ragged lines** (`r01`..`r03`): with a blank line inside the data Origin started the data after the last
+  blank line, so the rows above it became header lines (`x,y`, `1,2`, `3,4`, two blank lines, `5,6`.. gave names x, y,
+  units 1, 2 and comments 3, 4; a tab file with a short and a long row above a blank line kept only the rows below
+  it). Sheaf skips blank lines and keeps every row (its own choice: Origin loses data). A trailing comma on every row
+  gave Origin an empty third column; Sheaf drops it.
+
 Edge cases to decide: a data row with fewer cells than the data structure (pad with missing); a trailing delimiter at the end of a line (CH Instruments files do not have one, but many CSVs do; an extra empty trailing column should be dropped **[I]**); blank lines within data (skipped or an empty row **[?]**).
 
 ## 5. Numeric separators (P0)
@@ -171,7 +213,12 @@ The CSV import is expected to handle quoted fields natively; the CSV filter file
 
 Missing values:
 - An empty cell (two adjacent delimiters, or a missing trailing cell) imports as a blank cell. In modern versions blank cells stay blank (not filled with the special missing value); see the workbook spec. **[W]**
-- The words "NaN", "NA", "--" and similar strings as numeric values are **[?]**. Safe rule: treat as missing in numeric columns.
+- The words "NaN", "NA", "--" and similar strings as numeric values: measured in Origin 2016 (T681, `m01.txt`, a tab
+  file `x y` and rows `1 NaN` .. `20 NAN` above four rows of numbers): only `--` (and an empty cell) is a missing value;
+  `NaN`, `nan`, `NAN`, `NA`, `N/A`, `#N/A`, `-`, `---`, `inf`, `Inf`, `-inf`, `1.#INF`, `1e999`, `<LOD`, `n.d.`,
+  `null`, `.` and `?` stay text cells of a Text & Numeric column. For the data start they count as text too: the rows
+  `1 NaN` to `4 N/A` at the top became header lines and the data began at `5 --`. Sheaf keeps its wider list of
+  no-value markers (rule 1 below), so such rows are data rows in Sheaf.
 - A text cell in a column typed numeric, with NonNum=1, converts the column to the mixed text-and-numeric format.
 
 **Measured in Origin 2016 (T312, 2026-11-21; `re-workspace/scratch/import-nonnum/`).** `impasc` with
@@ -199,7 +246,7 @@ Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the mea
 
 1. No-value markers. These are not numbers: `NA`, `N/A`, `#N/A`, `n.a.`, `n.d.`, `nd`, `bdl`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NUM!` (any letter case), any string made only of dashes (`-`, `--`, `----`, en and em dashes), and any string that starts with `<` followed by something (`<LOD`, `<0.05`). `NaN` and `inf` are real numbers. Since the measurement in section 15 a marker is a text cell like any other non-number: it stays in the cell as text (shown as typed) and the numeric views see it as missing. A column that holds only markers is a text column.
 2. Column type (changed, see section 15): a column with at least one number is a Text & Numeric column (`ColumnData::Mixed`); every cell that is not a number stays a text cell. There is no ratio. A column without any number is a text column. A text column is designated Label, except the first column when "first column is X" is on (the default): Origin designates the columns of a text file by position, so sample names in the first column are the X column and the Y columns are drawn against them (graphing.md section 14.6).
-3. Data start. Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
+3. Data start (see also 4.1: since T681 the start then moves up to the first line that fits the columns). Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
 4. Quoted fields may contain line breaks. The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record). If a quote is still open at the end of the file, the file is cut into plain lines instead. Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
 
 Not decided (but see section 15, where Sheaf keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
@@ -363,7 +410,11 @@ Name limits apply after derivation (book short name max 13 chars of letters/digi
 
 ## 11. Encoding and misc (P1)
 
-- Encoding: no encoding option exists in the 2016 import tree. **[W]** Behavior with UTF-8/UTF-16 files is **[?]**. Plan: detect BOM (UTF-8, UTF-16 LE/BE), else try UTF-8, else fall back to Windows-1252.
+- Encoding: no encoding option exists in the 2016 import tree. **[W]** Measured in Origin 2016 (T681, `n01`..`n04`, a
+  tab file whose first name is `Größe µm`): UTF-8 with a byte-order mark, UTF-16 LE with one and Windows-1252 give the
+  8-character name; UTF-8 without a mark is read as the ANSI code page, so the name becomes 11 characters of
+  mojibake. Sheaf (`decode_text`): a mark decides (UTF-8, UTF-16 LE or BE), else valid UTF-8 is UTF-8, else
+  Windows-1252, so UTF-8 without a mark keeps its characters (Sheaf's choice over Origin's mojibake).
 - `SaveFileInfo` (default 1) stores file name, size, date and the header lines in the workbook so the user can re-import. `reimport` is a related feature (P2). [W][F]
 - `Script after each import / after all imports`: hooks for scripting, default none. P2.
 - Drag and drop: graph or workbook as per `ASCII.oif` DragAndDrop flags. P2.
@@ -473,14 +524,14 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 
 ## Unknowns that need a check against running Origin
 
-1. Exact auto-detect rules for data start and delimiter choice (section 4).
-2. Whether consecutive spaces collapse when Delimiter is space or tab/space.
+1. Exact auto-detect rules for data start and delimiter choice (section 4; measured in part, 4.1).
+2. Whether consecutive spaces collapse when Delimiter is space or tab/space (with the automatic delimiter they do: `  x   y` aligned columns gave two columns, T681 `d07`).
 3. Default behavior and effect of Qualifier/RemoveQuotes in `impCSV`, and which character it assumes.
-4. Which strings (NaN, NA, "--", empty) become missing in numeric columns.
+4. Which strings (NaN, NA, "--", empty) become missing in numeric columns (measured, section 7: only `--` and empty).
 5. Whether ISO date strings are auto-recognised as Date without a custom pattern.
-6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252).
+6. Encoding handling (UTF-8 with/without BOM, UTF-16, Windows-1252) (measured, section 11).
 7. How the Comments range is joined when it spans several lines.
-8. Behavior on ragged lines (fewer or more cells than the structure) and blank lines.
+8. Behavior on ragged lines (fewer or more cells than the structure) and blank lines (measured, 4.1).
 9. Discrepancy: CSV filter file has book renaming off and header lines 0, the documentation says otherwise.
 10. Full list of numeric-separator options beyond the four confirmed.
 

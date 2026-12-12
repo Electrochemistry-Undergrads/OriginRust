@@ -1,4 +1,4 @@
-//! `sheaf plot -t stacked-histograms` (T62): one histogram panel per Y column, shared bins and X.
+//! `sheaf plot -t stacked-histograms` (T62): independent bottom-first histogram panels.
 
 use sheaf_core::graph::PlotKind;
 use std::path::{Path, PathBuf};
@@ -35,7 +35,7 @@ fn s(p: &Path) -> &str {
 }
 
 #[test]
-fn three_columns_become_three_stacked_histogram_panels_with_shared_bins() {
+fn three_columns_become_independent_bottom_first_histogram_panels() {
     let dir = scratch("three");
     let data = csv(&dir, 3);
     let (png, saved) = (dir.join("o.png"), dir.join("p.sheaf"));
@@ -45,9 +45,20 @@ fn three_columns_become_three_stacked_histogram_panels_with_shared_bins() {
     let project = sheaf_io::project_file::load(&saved).unwrap();
     let g = project.graphs().next().unwrap();
     assert_eq!(g.layers.len(), 3);
-    let hists: Vec<_> = g.layers.iter().map(|l| l.plots[0].hist).collect();
     assert!(g.layers.iter().all(|l| l.plots[0].kind == PlotKind::Histogram));
-    assert!(hists.iter().all(|h| *h == hists[0] && h.bin_size.is_some()));
+    assert!(g.layers.iter().all(|l| l.link.is_none() && l.plots[0].hist.bin_size.is_some()));
+    assert!(g.layers.iter().all(|l| l.x_axis.show_tick_labels));
+    assert!(g.page_frame(0).top > g.page_frame(1).top && g.page_frame(1).top > g.page_frame(2).top);
+    assert!(g.page.width_pt < g.page.height_pt);
+    for layer in &g.layers {
+        assert!(layer.x_axis.show_opposite && layer.y_axis.show_opposite);
+        assert!(!layer.x_axis.opposite_ticks && !layer.y_axis.opposite_ticks);
+        assert_eq!(layer.legend.position, sheaf_core::graph::LegendPosition::Automatic);
+        assert_eq!(layer.legend.background, Some(sheaf_core::Color::WHITE));
+        assert_eq!(layer.plots[0].line.color, sheaf_core::Color::RED);
+        assert_eq!(layer.plots[0].symbol.color, sheaf_core::Color::WHITE);
+        assert_eq!(layer.plots[0].decor.fill.pattern, sheaf_core::graph_style::FillPattern::BackwardDiagonal);
+    }
 }
 
 #[test]

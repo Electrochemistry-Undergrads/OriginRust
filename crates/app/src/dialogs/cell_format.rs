@@ -7,6 +7,8 @@
 //! changed, so a mixed selection keeps what it had. OK and Apply are one undo step each; Cancel
 //! and the close box change nothing. "Clear Formats" removes the formats of the selection.
 
+mod custom;
+
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;
 use eframe::egui;
@@ -72,6 +74,8 @@ pub struct CellFormatDialog {
     /// What the sheet had when the window opened or Apply was last pressed.
     base: Edit,
     fonts: Vec<String>,
+    text_custom: Option<custom::Picker>,
+    fill_custom: Option<custom::Picker>,
 }
 
 /// The installed font families, sorted, or a short list when none can be read.
@@ -99,7 +103,16 @@ impl CellFormatDialog {
             FormatTarget::LabelRows { rows, .. } => ix.resolve_label(ws, first, rows.first()?),
         };
         let shown = Edit::of(&style);
-        Some(CellFormatDialog { book, sheet, target, base: shown.clone(), shown, fonts: installed_fonts() })
+        Some(CellFormatDialog {
+            book,
+            sheet,
+            target,
+            base: shown.clone(),
+            shown,
+            fonts: installed_fonts(),
+            text_custom: None,
+            fill_custom: None,
+        })
     }
 
     fn apply(&mut self, doc: &mut Document, ctx: &egui::Context) {
@@ -180,10 +193,24 @@ impl CellFormatDialog {
                     });
                     ui.end_row();
                     ui.label("Text Color");
-                    optional_color(ui, &mut self.shown.text, "Use color", Color::BLACK, "Cell text color");
+                    custom::optional_color(
+                        ui,
+                        &mut self.shown.text,
+                        &mut self.text_custom,
+                        "Use color",
+                        Color::BLACK,
+                        "Cell text color",
+                    );
                     ui.end_row();
                     ui.label("Fill Color");
-                    optional_color(ui, &mut self.shown.fill, "Use fill", Color::rgb(255, 255, 153), "Cell fill color");
+                    custom::optional_color(
+                        ui,
+                        &mut self.shown.fill,
+                        &mut self.fill_custom,
+                        "Use fill",
+                        Color::rgb(255, 255, 153),
+                        "Cell fill color",
+                    );
                     ui.end_row();
                     ui.label("Horizontal");
                     ui.horizontal(|ui| {

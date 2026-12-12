@@ -3469,6 +3469,11 @@ impl SheafApp {
             Action::Trendline { graph, layer, plot, edit } => {
                 self.trendline = TrendlineDialog::new(&self.doc, graph, layer, plot, edit);
             }
+            Action::EditTrendline { graph, layer, plot, trendline, revision } => {
+                if self.doc.revision() == revision {
+                    self.trendline = TrendlineDialog::edit_at(&self.doc, graph, layer, plot, trendline);
+                }
+            }
             Action::Refresh(active) => self.refresh(active),
             Action::RowFilterDialog { book, column } => {
                 self.row_filter = RowFilterDialog::new(&self.doc, book, column);

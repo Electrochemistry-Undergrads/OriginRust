@@ -154,6 +154,42 @@ The three-way and repeated measures ANOVA of `stats6/` are not ported: they were
 (`stats6/dialog-steps/`), which a case file cannot drive. The older per-area
 scripts and tests stay as they are.
 
+Ported by area, each with its tool table in `crates/calc/tests/origin_tools/`:
+
+`interp` (`interp1`, `interp1xy`: linear, cubic spline, Akima, extrapolation options; `interp-suite1`; 23 cases),
+`bspline` (`interp1`/`interp1xy` with the B-spline method and smoothing factor; `interp-bspline*`,
+`bspline_auto_origin`; 30 cases), `differentiate` (`diff-suite1`; 9 cases), `integ` (`integ1`: `integ-suite1..6`,
+`integ-parabola`; 48 cases, 2 known), `curvemath` (`subtract_ref`, `mathtool`: `curvemath-suite1..3`; 21 cases, 3
+known) and `normalize` (`normalize-suite1`; 28 cases). Their numbers were identical to the earlier runs (the new tool
+adapters are in `crates/calc/tests/origin_tools/signal.rs`).
+
+`survival`, `kmeans` and `pca` (`kaplanmeier`, `kmeans` and `pca`, read from the report and data sheets: the 7 + 3
+cases of `kaplan-suite1/2` and `kaplan-plots2` plus Kaplan-Meier curve limits at 90 and 99 percent, the 11 cases of
+`kmeans-suite1/2` and the 5 cases of `pca-suite1/2`; their numbers equal the old fixtures, the tools sit in
+`crates/calc/tests/origin_tools/multivar.rs`). Not ported: `plot_prob`, `plot_qq` and the ROC curve, which only run
+from dialogs (called from a script they return False).
+
+`vartest` (`vartest1` and `vartest2`, and the limits of the variance dialog reports as the limits of the X-function at
+alpha = 1 - level: the variance tests of `origin_vartest.rs`, 69 cases; the proportion tests have no X-function and
+stay in the old test), `crosstab` (the `crosstab` report sheet: Fisher, Yates, odds ratio and relative risks, kappa
+and Bowker, residuals, zero cells; 80 cases of `origin_crosstab.rs`, 22 known: the tied-mirror rule of the Fisher
+two-sided p, empty cells, a negative kappa), `distfit` (Distribution Fit, statistics 16.1, read from the report sheet
+text with 5 decimals; 16 cases of `origin_distfit.rs`; the modified K-S p is compared where Sheaf has one and kept as
+Origin-only output elsewhere) and `dunnett` (the independent one-way Tukey and Holm-Bonferroni of the Dunnett data
+through `stats-ref.c` and `stats4-ref.c`; the Dunnett table of the repeated measures ANOVA exists only as a dialog and
+stays in `origin_dunnett.rs`).
+
+`colstats` (the `colstats` X-Function on the three books of `colstats-suite1..3`, and `stats`; Origin writes the
+columns in the order mean, sd, sem, n, min, ...; 5 cases), `normtests` (Shapiro-Wilk, Lilliefors, Kolmogorov-Smirnov,
+Anderson-Darling and D'Agostino through our Origin C helper in `stats-ref.c`, and the `swtest`, `kstest` and
+`lillietest` X-Functions: `stats-norm.lines.txt`; 7 cases), `kslillie` (`kstest` and `lillietest` on 70 generated
+samples: `ks-probe.lines.txt`), `freqcounts` (`freqcounts` with given ranges, outlier rows, intervals and relative
+columns, each result sheet renamed to the case id: `stats-freq/freq2/freq3.lines.txt`; 27 cases) and `autobin`
+(Origin's automatic bin range and size, `RoundBinningRange` through our Origin C helper `cases-ref.c`: the 24 + 600
+cases of `stats-bins*.lines.txt`; Sheaf's edges are compared for the size Origin chose). Their numbers were identical
+to the earlier runs (2701 of 2706 bit for bit, the other 5 within 2e-15 because the generated samples are computed by
+Python instead of Rust).
+
 ## Nonlinear fit reference runs
 
 `run-labtalk-lines.ps1` runs a script one line at a time in one Origin session (it takes the same

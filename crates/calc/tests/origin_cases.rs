@@ -493,6 +493,14 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 }
 
 /// The tool-name table: one entry per Origin function that cases may name.
+/// The tool table of one area, in its own file under `origin_tools/` (so areas can be added side by side): `None`
+/// when the tool is not one of the area's. Each file starts `use crate::origin_common::*;`, is declared with
+/// `#[path = "origin_tools/<area>.rs"] mod <area>;` and adds its `<area>::run` to [`AREAS`].
+type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
+
+/// The areas tried in turn when `run_tool` has no entry for a tool.
+const AREAS: &[AreaTool] = &[];
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "ttest_one" => ttest_outputs(ttest_one(
@@ -546,7 +554,10 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "power" => power_outputs(book, args),
         "bin2d" => bin2d_outputs(book, args),
         "discfreq" => discfreq_outputs(book, args),
-        _ => Err(format!("no entry for tool {tool:?} in run_tool")),
+        _ => AREAS
+            .iter()
+            .find_map(|area| area(tool, book, args))
+            .unwrap_or_else(|| Err(format!("no entry for tool {tool:?} in run_tool or AREAS"))),
     }
 }
 

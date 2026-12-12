@@ -108,7 +108,8 @@ The pieces:
 ### Adding a comparison
 
 1. Add a case (and a book, if it needs new data) to a file in `cases/`. For a new tool, add a profile and a
-   `run_tool` entry.
+   `run_tool` entry. For a new area of calc, put its tool table in `crates/calc/tests/origin_tools/<area>.rs`
+   (a `run` returning `None` for tools that are not its own) and add it to `AREAS` in `origin_cases.rs`.
 2. Run `.\origin-cases.ps1 -Cases <file>`. Read the FAIL lines: a wrong tolerance, a wrong read-back position or a
    real disagreement. Record real disagreements under `known` with the reason, or fix Sheaf.
 3. Commit the case file and the fixture together.

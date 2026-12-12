@@ -1,0 +1,554 @@
+{
+ "suite": "freqcounts",
+ "about": "Frequency counts (freqcounts): the bin centres, upper edges, counts and cumulative counts of the sheet Origin writes (and with freq:=1 cumulfreq:=1 the relative columns, as percent with show:=percent). Port of stats-freq.lines.txt (f1_*: the five samples of stats-norm, default and given ranges), stats-freq2.lines.txt (f2_*: the values 0..10 once each) and stats-freq3.lines.txt (f3_*: the value v appears 2^v times, so a count shows which values a bin holds; the 2047 values are filled by a loop in `pre`, the book holds one dummy cell, because a list that long crashes Origin, and Sheaf builds the same data from args.data) and of the frequency count tests of origin_stats_tests.rs. Each result sheet is renamed to its case id. One row past the rows Origin wrote is read, so a bin Sheaf adds or drops shows. A bin holds its lower edge and not its upper edge. The old test compared the default bins of D, C and E and the given range 9 to 14.4 of A (Origin chose 0.9 from 9.0 to 14.4 for A; f1_A_default is that run and f1_A_given the range given). With cmin:=1 cmax:=1 (f1_D_closed, f3_2_8_closed) Origin adds a one-value row at each end; the old test used only the rows between (f1_D_closed reads rows 2 to 5 and Sheaf ignores the two options, as before), and Sheaf has no such option for f3_2_8_closed.",
+ "books": {
+  "samples": {
+   "A": {
+    "expr": "10 + 2*sin(3*i) + i/4",
+    "i": [
+     1,
+     8
+    ]
+   },
+   "B": {
+    "expr": "11.5 + 2.5*cos(2*i) + i/5",
+    "i": [
+     1,
+     10
+    ]
+   },
+   "C": {
+    "expr": "exp(1.1*sin(2.3*i))*3",
+    "i": [
+     1,
+     20
+    ]
+   },
+   "D": {
+    "expr": "5 + 3*sin(1.7*i) + 2*cos(0.37*i**1.2)",
+    "i": [
+     1,
+     40
+    ]
+   },
+   "E": {
+    "expr": "i**2",
+    "i": [
+     1,
+     5
+    ]
+   }
+  },
+  "ints": {
+   "A": {
+    "expr": "i",
+    "i": [
+     0,
+     10
+    ]
+   }
+  },
+  "pow2": {
+   "A": [
+    0.0
+   ]
+  }
+ },
+ "profiles": {
+  "freqcounts": {
+   "origin": [
+    "freqcounts irng:=col({x|index}) {opts};",
+    "wks.name$ = {out};"
+   ],
+   "pre": [
+    "page.active = 1;"
+   ],
+   "sheet": {
+    "center": {
+     "col": 0,
+     "row": 0,
+     "n": "rows+1"
+    },
+    "end": {
+     "col": 1,
+     "row": 0,
+     "n": "rows+1"
+    },
+    "count": {
+     "col": 2,
+     "row": 0,
+     "n": "rows+1"
+    },
+    "cum": {
+     "col": 3,
+     "row": 0,
+     "n": "rows+1"
+    },
+    "pct": {
+     "col": 4,
+     "row": 0,
+     "n": "rows+1",
+     "if": "pct"
+    },
+    "cum_pct": {
+     "col": 5,
+     "row": 0,
+     "n": "rows+1",
+     "if": "pct"
+    }
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-09
+    },
+    "count": {
+     "abs": 0
+    },
+    "cum": {
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "f1_D_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "",
+    "rows": 5,
+    "out": "f1_D_default",
+    "pct": false
+   },
+   "sheet_name": "f1_D_default"
+  },
+  {
+   "id": "f1_C_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "C",
+    "opts": "",
+    "rows": 5,
+    "out": "f1_C_default",
+    "pct": false
+   },
+   "sheet_name": "f1_C_default"
+  },
+  {
+   "id": "f1_A_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "A",
+    "opts": "",
+    "rows": 6,
+    "out": "f1_A_default",
+    "pct": false
+   },
+   "sheet_name": "f1_A_default",
+   "known": {
+    "center": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "end": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "count": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "cum": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given)."
+   }
+  },
+  {
+   "id": "f1_E_default",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "E",
+    "opts": "",
+    "rows": 3,
+    "out": "f1_E_default",
+    "pct": false
+   },
+   "sheet_name": "f1_E_default"
+  },
+  {
+   "id": "f1_A_given",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "A",
+    "opts": "inc:=0.9 min:=9 max:=14.4",
+    "rows": 6,
+    "out": "f1_A_given",
+    "pct": false
+   },
+   "sheet_name": "f1_A_given"
+  },
+  {
+   "id": "f1_D_inc1",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=1 min:=-2 max:=11",
+    "rows": 13,
+    "out": "f1_D_inc1",
+    "pct": false
+   },
+   "sheet_name": "f1_D_inc1"
+  },
+  {
+   "id": "f1_D_percent",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "bin:=end inc:=2 min:=-2 max:=12 freq:=1 cumulfreq:=1 show:=percent",
+    "rows": 7,
+    "out": "f1_D_percent",
+    "pct": true
+   },
+   "sheet_name": "f1_D_percent"
+  },
+  {
+   "id": "f1_D_outliers",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=0 max:=8 outleft:=1 outright:=1",
+    "rows": 6,
+    "out": "f1_D_outliers",
+    "pct": false
+   },
+   "sheet_name": "f1_D_outliers"
+  },
+  {
+   "id": "f1_D_0_8",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=0 max:=8",
+    "rows": 4,
+    "out": "f1_D_0_8",
+    "pct": false
+   },
+   "sheet_name": "f1_D_0_8"
+  },
+  {
+   "id": "f1_D_closed",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2 min:=1 max:=9 cmin:=1 cmax:=1",
+    "rows": 6,
+    "out": "f1_D_closed",
+    "exact_rows": true,
+    "ignore_closed": true,
+    "pct": false
+   },
+   "sheet_name": "f1_D_closed",
+   "sheet": {
+    "center": {
+     "row": 1,
+     "n": 4
+    },
+    "end": {
+     "row": 1,
+     "n": 4
+    },
+    "count": {
+     "row": 1,
+     "n": 4
+    },
+    "cum": {
+     "row": 1,
+     "n": 4
+    }
+   }
+  },
+  {
+   "id": "f1_D_inc25",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "inc:=2.5 min:=0",
+    "rows": 5,
+    "out": "f1_D_inc25",
+    "pct": false
+   },
+   "sheet_name": "f1_D_inc25"
+  },
+  {
+   "id": "f1_D_custom",
+   "tool": "freqcounts",
+   "book": "samples",
+   "args": {
+    "x": "D",
+    "opts": "bin:=custom bins:=[0 3 4 8 12]",
+    "rows": 0,
+    "out": "f1_D_custom",
+    "pct": false
+   },
+   "sheet_name": "f1_D_custom",
+   "origin_expect": "error",
+   "expect": "error",
+   "note": "Origin refuses the custom bin list given this way (the call returned False in the earlier run); Sheaf has no custom bins either"
+  },
+  {
+   "id": "f2_0_10",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10",
+    "rows": 5,
+    "out": "f2_0_10",
+    "pct": false
+   },
+   "sheet_name": "f2_0_10"
+  },
+  {
+   "id": "f2_2_8_both",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f2_2_8_both",
+    "pct": false
+   },
+   "sheet_name": "f2_2_8_both",
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   }
+  },
+  {
+   "id": "f2_2_8",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8",
+    "rows": 3,
+    "out": "f2_2_8",
+    "pct": false
+   },
+   "sheet_name": "f2_2_8"
+  },
+  {
+   "id": "f2_2_8_left",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1",
+    "rows": 4,
+    "out": "f2_2_8_left",
+    "pct": false
+   },
+   "sheet_name": "f2_2_8_left",
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   }
+  },
+  {
+   "id": "f2_2_8_right",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outright:=1",
+    "rows": 4,
+    "out": "f2_2_8_right",
+    "pct": false
+   },
+   "sheet_name": "f2_2_8_right"
+  },
+  {
+   "id": "f2_1_8",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=1 max:=8",
+    "rows": 4,
+    "out": "f2_1_8",
+    "pct": false
+   },
+   "sheet_name": "f2_1_8"
+  },
+  {
+   "id": "f2_inc3",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=3 min:=0 max:=10",
+    "rows": 3,
+    "out": "f2_inc3",
+    "pct": false
+   },
+   "sheet_name": "f2_inc3"
+  },
+  {
+   "id": "f2_intervals4",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "stepby:=1 min:=0 max:=10 intervals:=4",
+    "rows": 4,
+    "out": "f2_intervals4",
+    "pct": false
+   },
+   "sheet_name": "f2_intervals4"
+  },
+  {
+   "id": "f2_fractions",
+   "tool": "freqcounts",
+   "book": "ints",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10 freq:=1 cumulfreq:=1",
+    "rows": 5,
+    "out": "f2_fractions",
+    "pct": true
+   },
+   "sheet_name": "f2_fractions"
+  },
+  {
+   "id": "f3_0_10",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=0 max:=10",
+    "rows": 5,
+    "out": "f3_0_10",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_0_10",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ]
+  },
+  {
+   "id": "f3_2_8_both",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f3_2_8_both",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_2_8_both",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ],
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   }
+  },
+  {
+   "id": "f3_2_8_left",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outleft:=1",
+    "rows": 4,
+    "out": "f3_2_8_left",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_2_8_left",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ],
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   }
+  },
+  {
+   "id": "f3_2_8_right",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 outright:=1",
+    "rows": 4,
+    "out": "f3_2_8_right",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_2_8_right",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ]
+  },
+  {
+   "id": "f3_2_8_closed",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "inc:=2 min:=2 max:=8 cmin:=1 cmax:=1",
+    "rows": 5,
+    "out": "f3_2_8_closed",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_2_8_closed",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ],
+   "expect": "error",
+   "note": "Origin adds a one-value row at each end (the 4 twos and the 256 eights are counted there) and Sheaf has no such option"
+  },
+  {
+   "id": "f3_intervals3_both",
+   "tool": "freqcounts",
+   "book": "pow2",
+   "args": {
+    "x": "A",
+    "opts": "stepby:=1 min:=2 max:=8 intervals:=3 outleft:=1 outright:=1",
+    "rows": 5,
+    "out": "f3_intervals3_both",
+    "data": "pow2",
+    "pct": false
+   },
+   "sheet_name": "f3_intervals3_both",
+   "pre": [
+    "page.active = 1;",
+    "double kk_{out} = 1;",
+    "loop(vv, 0, 10) { loop(mm, 1, 2^vv) { col(A)[kk_{out}] = vv; kk_{out}++; } }"
+   ],
+   "known": {
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+   }
+  }
+ ]
+}

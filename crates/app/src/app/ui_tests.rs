@@ -14,10 +14,12 @@ mod axis_center;
 mod axis_scale_format;
 mod axis_style_format;
 mod cell_format;
+mod cell_format_hsl;
 mod cell_notes;
 mod color_scale;
 mod comparison_plot;
 mod cond_format;
+mod custom_color_palette;
 mod custom_color_wells;
 mod data_range_row_statistics;
 mod data_range_statistics;
@@ -33,6 +35,7 @@ mod format_clip_persistence;
 mod frozen_panes;
 mod graph_classic_colors;
 mod graph_data_tools;
+mod graph_font_hsl;
 mod graph_font_rgb;
 mod graph_scale;
 mod graph_zoom;
@@ -54,6 +57,7 @@ mod new_graph;
 mod notes_window;
 mod obj_align;
 mod object_classic_colors;
+mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;
@@ -79,6 +83,7 @@ mod text_editor;
 mod text_editor_classic;
 mod text_editor_colors;
 mod text_editor_family;
+mod text_editor_hsl;
 mod text_editor_pairs;
 mod text_editor_rgb;
 mod text_editor_wells;
@@ -89,6 +94,7 @@ mod treemap;
 mod view_active_layer_only;
 mod view_modes;
 mod violin;
+mod window_dependents;
 mod wks_image_formats;
 mod worksheet_classic_colors;
 mod worksheet_color_wells;
@@ -96,6 +102,7 @@ mod worksheet_controls;
 mod worksheet_custom_colors;
 mod worksheet_fonts;
 mod worksheet_format_toolbar;
+mod worksheet_hsl;
 mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.
@@ -7828,7 +7835,7 @@ fn multi_panel_items_make_one_panel_per_selected_column() {
 }
 
 #[test]
-fn stacked_histograms_item_makes_one_shared_bin_panel_per_selected_column() {
+fn stacked_histograms_item_makes_independent_panels_from_the_bottom() {
     let mut h = start(vec![data_file("stackhist")]);
     let (b, c) = select_b_and_c(&mut h);
     // The bar has a Statistics menu of its own further right; the submenu of Plot is the leftmost.
@@ -7846,11 +7853,11 @@ fn stacked_histograms_item_makes_one_shared_bin_panel_per_selected_column() {
     assert_eq!(project(&h).graphs().count(), 2);
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers.len(), 2);
-    assert_eq!(g.layers[0].plots[0].y, b, "the first column is the top panel");
+    assert_eq!(g.layers[0].plots[0].y, b, "the first column is the bottom panel");
     assert_eq!(g.layers[1].plots[0].y, c);
-    assert_eq!(g.layers[0].plots[0].hist, g.layers[1].plots[0].hist);
-    assert!(g.layers[0].plots[0].hist.bin_size.is_some());
-    assert!(g.page_frame(0).top < g.page_frame(1).top);
+    assert!(g.layers.iter().all(|layer| layer.link.is_none() && layer.plots[0].hist.bin_size.is_some()));
+    assert!(g.layers.iter().all(|layer| layer.x_axis.show_tick_labels));
+    assert!(g.page_frame(0).top > g.page_frame(1).top);
 }
 
 #[test]

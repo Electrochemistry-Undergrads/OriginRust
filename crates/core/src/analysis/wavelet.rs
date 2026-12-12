@@ -106,13 +106,44 @@ fn y_column(long_name: String, comments: String, data: Vec<f64>) -> SheetColumn 
     }
 }
 
+/// The values of a signal for Denoise and Smooth, as Origin 2016's `wtdenoise` and `wtsmooth` take them (T676,
+/// measured 2026-12-08): the missing values are left out (and put back as missing rows of the result with
+/// [`put_back`]). Returns the values, the rows they come from and the number of rows up to the last value.
+fn present_values(inp: &Input) -> Result<(Vec<f64>, Vec<usize>, usize), AnalysisError> {
+    let ys = inp.ys();
+    let end = ys.iter().rposition(|v| !v.is_nan()).map_or(0, |i| i + 1);
+    let kept: Vec<usize> = (0..end).filter(|&i| !ys[i].is_nan()).collect();
+    let y: Vec<f64> = kept.iter().map(|&i| ys[i]).collect();
+    if y.is_empty() {
+        return Err(AnalysisError::TooFewPoints(inp.short.clone()));
+    }
+    if y.iter().any(|v| v.is_infinite()) {
+        return Err(AnalysisError::BadOption(format!("column {} has infinite values", inp.short)));
+    }
+    Ok((y, kept, end))
+}
+
+/// The X values of the first `len` rows `kept` at their rows, the others missing.
+fn kept_x(inp: &Input, kept: &[usize], len: usize, end: usize) -> Vec<f64> {
+    let xs = inp.xs();
+    let x: Vec<f64> = kept.iter().take(len).map(|&i| xs.get(i).copied().unwrap_or(f64::NAN)).collect();
+    restore(&x, kept, end)
+}
+
+/// `values` of the rows `kept` back at those rows of `end` rows, the left-out rows missing; without left-out rows,
+/// `values` as they are.
+fn restore(values: &[f64], kept: &[usize], end: usize) -> Vec<f64> {
+    if kept.len() == end { values.to_vec() } else { put_back(values, kept, end) }
+}
+
 pub(super) fn run_decompose(
     spec: &WaveletDecomposeSpec,
     inputs: &[Input],
     out: &mut Vec<SheetColumn>,
 ) -> Result<(), AnalysisError> {
     for (i, inp) in inputs.iter().enumerate() {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        // Origin 2016 (T676): a missing value is 0.
+        let y = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
         let (ca, cd) = wt::dwt(&y, spec.wavelet, spec.extension).map_err(|e| error(&inp.short, e))?;
         let w = spec.wavelet.name();
         let n = i + 1;
@@ -137,12 +168,10 @@ pub(super) fn run_reconstruct(
     detail_short: &str,
     out: &mut Vec<SheetColumn>,
 ) -> Result<(), AnalysisError> {
-    let cd = {
-        let end = detail.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
-        signal_values(&detail[..end], detail_short)?
-    };
+    // Origin 2016 (T676): a missing coefficient is 0.
+    let cd = signal_values_with(detail, detail_short, Missing::Zero)?;
     for (i, inp) in inputs.iter().enumerate() {
-        let ca = signal_values(inp.ys(), &inp.short)?;
+        let ca = signal_values_with(inp.ys(), &inp.short, Missing::Zero)?;
         let y = wt::idwt(&ca, &cd, spec.wavelet, spec.extension).map_err(|e| error(&inp.short, e))?;
         out.push(y_column(
             format!("IDWT_Result{}", i + 1),
@@ -159,7 +188,7 @@ pub(super) fn run_denoise(
     out: &mut Vec<SheetColumn>,
 ) -> Result<(), AnalysisError> {
     for (i, inp) in inputs.iter().enumerate() {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let (y, kept, end) = present_values(inp)?;
         let threshold = match spec.threshold {
             WaveletThresholdKind::Custom => wt::Threshold::Custom(spec.percent),
             WaveletThresholdKind::SqtwoLog => wt::Threshold::SqtwoLog,
@@ -176,7 +205,7 @@ pub(super) fn run_denoise(
             long_name: format!("Denoised X{n}"),
             units: inp.x_units.clone(),
             comments: String::new(),
-            data: ColumnData::numeric(inp.xs()[..d.len()].to_vec()),
+            data: ColumnData::numeric(kept_x(inp, &kept, d.len(), end)),
         });
         out.push(SheetColumn {
             designation: Designation::Y,
@@ -189,7 +218,7 @@ pub(super) fn run_denoise(
                 inp.short,
                 inp.range_note()
             ),
-            data: ColumnData::numeric(d),
+            data: ColumnData::numeric(restore(&d, &kept, end)),
         });
     }
     Ok(())
@@ -201,7 +230,7 @@ pub(super) fn run_smooth(
     out: &mut Vec<SheetColumn>,
 ) -> Result<(), AnalysisError> {
     for (i, inp) in inputs.iter().enumerate() {
-        let y = signal_values(inp.ys(), &inp.short)?;
+        let (y, kept, end) = present_values(inp)?;
         let s = wt::smooth(&y, spec.wavelet, spec.extension, spec.cutoff).map_err(|e| error(&inp.short, e))?;
         let n = i + 1;
         out.push(SheetColumn {
@@ -209,7 +238,7 @@ pub(super) fn run_smooth(
             long_name: format!("WT Smoothed X{n}"),
             units: inp.x_units.clone(),
             comments: String::new(),
-            data: ColumnData::numeric(inp.xs()[..s.len()].to_vec()),
+            data: ColumnData::numeric(kept_x(inp, &kept, s.len(), end)),
         });
         out.push(SheetColumn {
             designation: Designation::Y,
@@ -222,7 +251,7 @@ pub(super) fn run_smooth(
                 inp.short,
                 inp.range_note()
             ),
-            data: ColumnData::numeric(s),
+            data: ColumnData::numeric(restore(&s, &kept, end)),
         });
     }
     Ok(())
@@ -270,6 +299,89 @@ mod tests {
         let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
         p.column_mut(yc).unwrap().short_name = "B".into();
         (p, book, yc)
+    }
+
+    #[test]
+    #[allow(clippy::excessive_precision)] // the digits as Origin printed them
+    fn missing_values_are_taken_as_origin_2016_does() {
+        // T676 probes p1 and p2 (re-workspace scratch t678): 16 values, row 6 missing. dwt reads it as 0, wtdenoise
+        // and wtsmooth leave it out and keep the row missing.
+        let y = [
+            0.3, 0.866026, 1.150178, 1.026273, 1.335547, 1.202463, 0.682821, 0.189141, 0.324964, 0.124325, 0.087351,
+            0.445712, 1.133373, 1.787242, 1.868224, 2.424732,
+        ];
+        let mut p = Project::new();
+        let book = p.add_workbook("gaps");
+        let column = |p: &mut Project, v: Vec<f64>| {
+            let x = (0..v.len()).map(|i| i as f64).collect();
+            p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap()
+        };
+        let mut gap = y.to_vec();
+        gap[5] = f64::NAN;
+        let gap = column(&mut p, gap);
+        let dropped = column(&mut p, y.iter().enumerate().filter(|(i, _)| *i != 5).map(|(_, v)| *v).collect());
+        let run = |p: &mut Project, c: ColumnId, tool: Tool| {
+            let r = p.analyze(&request(&[c], tool)).unwrap();
+            let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
+            rs.columns.iter().map(|c| c.numeric().unwrap().to_vec()).collect::<Vec<_>>()
+        };
+        let spec = WaveletDecomposeSpec { wavelet: Wavelet::Db(2), extension: WaveletExtension::Periodic };
+        let cols = run(&mut p, gap, Tool::WaveletDecompose(spec));
+        let ca = [
+            2.8857819048769429,
+            0.99432958932377624,
+            1.7133420846325722,
+            0.77359316337689088,
+            0.54474659856475616,
+            0.22284526347127392,
+            0.43778512244849521,
+            2.1474017407784878,
+        ];
+        assert!(cols[0].iter().zip(ca).all(|(a, b)| (a - b).abs() < 1e-12), "{:?}", cols[0]);
+        // Reconstruct: a missing approximation coefficient is 0 (Origin's idwt gave 0.322697315592724 in row 3).
+        let mut coeff = ca.to_vec();
+        coeff[2] = f64::NAN;
+        let ca_gap = p.add_column(book, 0, Designation::Y, ColumnData::numeric(coeff)).unwrap();
+        let cd = p
+            .add_column(
+                book,
+                0,
+                Designation::Y,
+                ColumnData::numeric(vec![
+                    -0.952558334001619,
+                    0.23355357720863318,
+                    0.73833005419207354,
+                    0.30701031106471532,
+                    0.081034985007850141,
+                    -0.21211195277634642,
+                    -0.026294273015149972,
+                    -0.15552438909014366,
+                ]),
+            )
+            .unwrap();
+        let spec =
+            WaveletReconstructSpec { detail: cd, wavelet: Wavelet::Db(2), extension: WaveletExtension::Periodic };
+        let cols = run(&mut p, ca_gap, Tool::WaveletReconstruct(spec));
+        let want = [0.29999999999999982, 0.866026, 0.322697315592724, -0.40696558767526975, 0.95151187787128877];
+        assert!(cols[0].iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9), "{:?}", cols[0]);
+        // Denoise and Smooth: the result of the 15 other rows, with row 6 missing (X too).
+        let denoise =
+            Tool::WaveletDenoise(WaveletDenoiseSpec { wavelet: Wavelet::Db(2), percent: 25.0, ..Default::default() });
+        let smooth = Tool::WaveletSmooth(WaveletSmoothSpec { wavelet: Wavelet::Db(2), ..Default::default() });
+        let origin_denoise = [0.47017620307541447, 0.83757419293219737, 0.95480662486869172, 1.1390707160240086];
+        let origin_smooth = [0.30000000000000016, 0.86602600000000018, 1.1501780000000004, 1.0262730000000002];
+        for (tool, origin) in [(denoise, origin_denoise), (smooth, origin_smooth)] {
+            let with_gap = run(&mut p, gap, tool.clone());
+            let alone = run(&mut p, dropped, tool);
+            assert_eq!(with_gap[1].len(), 16);
+            assert!(with_gap[1].iter().zip(origin).all(|(a, b)| (a - b).abs() < 1e-12), "{:?}", with_gap[1]);
+            assert!(with_gap[0][5].is_nan() && with_gap[1][5].is_nan());
+            for (k, i) in (0..16).filter(|&i| i != 5).enumerate() {
+                assert_eq!(with_gap[1][i], alone[1][k]);
+                assert_eq!(with_gap[0][i], i as f64);
+            }
+        }
     }
 
     #[test]

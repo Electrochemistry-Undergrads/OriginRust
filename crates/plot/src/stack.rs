@@ -32,7 +32,7 @@ pub(crate) fn front_frame(f: Rect, n: usize, sx: f64, sy: f64) -> Rect {
     Rect { x, y, w, h }
 }
 
-/// The colour scale of a colour mapped waterfall (graphing spec 13.17): the bar of the shared ramp beside the
+/// The colour scale of a colour mapped waterfall (graphing spec 13.17): the red-low, blue-high ramp beside the
 /// layer's whole frame (the back curve's end), titled Y or Z, ticks at nice values of the scale.
 pub(crate) fn draw_scale(
     out: &mut Vec<crate::scene::Item>,
@@ -45,13 +45,13 @@ pub(crate) fn draw_scale(
     let title = if wf.mode == sheaf_core::graph::WaterfallColor::Z { "Z" } else { "Y" };
     let mut whole = geom.clone();
     whole.frame = geom.clip;
-    crate::hexbin::draw_color_bar(
+    crate::hexbin::draw_color_bar_with_ramp(
         out,
         layer,
         &whole,
         m,
-        title,
-        &crate::sunburst::scale_ticks(wf.lo, wf.hi),
+        (title, &crate::sunburst::scale_ticks(wf.lo, wf.hi)),
         (0.0, 0.0),
+        crate::plots::waterfall_color,
     );
 }

@@ -1,4 +1,4 @@
-//! Tools > Fitting Function Organizer (F9, T105): a read-only view of built-in and saved fit functions.
+//! Tools > Fitting Function Organizer (F9, T105): browse fit functions and create new definitions.
 //! Origin 2016 shows its library (measured 2026-11-16: a tree of categories and functions; for
 //! a function Function Name, File Name, Brief Description, References, Function Type Built-in, Function
 //! Model Explicit, Independent Variables x, Dependent Variables y, Parameter Names, Function Form
@@ -6,10 +6,12 @@
 //! `docs/spec/fitting.md`, "Fitting Function Organizer".
 
 use super::fit::{Series, draw_xy};
+use super::fit_builder::FitBuilder;
 use eframe::egui::{self, RichText};
 use sheaf_core::fitting::FunctionInfo;
 use sheaf_fit::fdf::{FdfFunction, parse_fdf};
 use sheaf_fit::{library, simulate};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub struct FitOrganizer {
@@ -18,6 +20,8 @@ pub struct FitOrganizer {
     selected: Option<Selection>,
     show_sample: bool,
     sample: Option<SampleCurve>,
+    user_folder: Option<PathBuf>,
+    draft: Option<FitBuilder>,
 }
 
 struct UserFunction {
@@ -44,6 +48,8 @@ impl FitOrganizer {
             selected: None,
             show_sample: false,
             sample: None,
+            user_folder: user_folder.map(Path::to_path_buf),
+            draft: None,
         }
     }
     /// The categories in library order, each once.
@@ -70,7 +76,21 @@ impl FitOrganizer {
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            matches!(self.selected, Some(Selection::BuiltIn(_))),
+                            self.user_folder.is_some() && self.draft.is_none(),
+                            egui::Button::new("New Function"),
+                        )
+                        .on_disabled_hover_text(if self.draft.is_some() {
+                            "Save or cancel the current new function first."
+                        } else {
+                            "No fitting-function folder is available."
+                        })
+                        .clicked()
+                    {
+                        self.draft = Some(FitBuilder::default());
+                    }
+                    if ui
+                        .add_enabled(
+                            self.draft.is_none() && matches!(self.selected, Some(Selection::BuiltIn(_))),
                             egui::Button::selectable(self.show_sample, "Sample Curve"),
                         )
                         .clicked()
@@ -79,14 +99,19 @@ impl FitOrganizer {
                     }
                 });
                 let details = ui.horizontal_top(|ui| {
-                    self.show_catalogs(ui);
+                    ui.add_enabled_ui(self.draft.is_none(), |ui| self.show_catalogs(ui));
                     ui.separator();
                     ui.vertical(|ui| {
                         ui.set_min_width(360.0);
-                        self.show_definition(ui);
+                        if self.draft.is_some() {
+                            self.show_new(ui);
+                        } else {
+                            self.show_definition(ui);
+                        }
                     });
                 });
-                if self.show_sample
+                if self.draft.is_none()
+                    && self.show_sample
                     && let Some(Selection::BuiltIn(index)) = self.selected
                 {
                     let function = &self.functions[index].name;
@@ -152,6 +177,45 @@ impl FitOrganizer {
         });
     }
 
+    fn show_new(&mut self, ui: &mut egui::Ui) {
+        let Some(draft) = &mut self.draft else { return };
+        draft.fields(ui);
+        let mut save = false;
+        let mut cancel = false;
+        ui.horizontal(|ui| {
+            save = ui.button("Save").clicked();
+            cancel = ui.button("Cancel").clicked();
+        });
+        if cancel {
+            self.draft = None;
+        } else if save {
+            self.save_draft();
+        }
+    }
+
+    fn save_draft(&mut self) {
+        let Some(draft) = &self.draft else { return };
+        let result = self
+            .user_folder
+            .as_deref()
+            .ok_or_else(|| "No fitting-function folder is available.".to_string())
+            .and_then(|folder| save_new_function(folder, draft));
+        match result {
+            Ok(path) => {
+                self.user_functions = self.user_folder.as_deref().map(user_functions).unwrap_or_default();
+                self.selected = self.user_functions.iter().position(|entry| entry.path == path).map(Selection::User);
+                self.draft = None;
+                self.show_sample = false;
+                self.sample = None;
+            }
+            Err(problem) => {
+                if let Some(draft) = &mut self.draft {
+                    draft.problem = Some(problem);
+                }
+            }
+        }
+    }
+
     fn show_definition(&self, ui: &mut egui::Ui) {
         let Some(selection) = self.selected else {
             ui.weak("Pick a function to see its definition.");
@@ -209,6 +273,33 @@ impl FitOrganizer {
         let sample = self.sample.as_ref()?;
         Some((&sample.function, sample.points.as_ref()?.len()))
     }
+
+    #[cfg(test)]
+    pub(crate) fn new_function_for_test(&mut self) -> Option<&mut FitBuilder> {
+        self.draft.as_mut()
+    }
+}
+
+/// New Function creates a file exclusively; existing definitions are never replaced here.
+fn save_new_function(folder: &Path, draft: &FitBuilder) -> Result<PathBuf, String> {
+    let text = draft.build()?;
+    let name = draft.name.trim();
+    std::fs::create_dir_all(folder).map_err(|error| format!("Cannot open the fitting-function folder: {error}"))?;
+    let path = folder.join(format!("{name}.FDF"));
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("A function named {name} already exists. Choose another name.")
+        } else {
+            format!("Cannot save {name}: {error}")
+        }
+    })?;
+    let result = file.write_all(text.as_bytes()).and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(error) = result {
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("Cannot save {name}: {error}"));
+    }
+    Ok(path)
 }
 
 fn user_functions(folder: &Path) -> Vec<UserFunction> {

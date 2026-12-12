@@ -476,6 +476,13 @@ Sheaf (T220, 2026-11-20, not measured): Window > Properties also lists a workboo
 graphs that plot its columns, the other workbooks whose formulas name it `[Book1]...`, and the other
 workbooks that hold its analysis results or cells linked to it) and, for a graph, the workbooks it
 **plots data of**; "none" when there are none. Read-only (`Project::dependents`, `Project::plotted_books`).
+Sheaf bookkeeping correction (T220, 2026-12-08; no fresh Native measurement): these lists
+also include workbooks supplying horizontal errors, base, symbol size/colour, parallel colour,
+treemap categories/order or sunburst categories. Graph slicer columns are data references too.
+The shared reference list keeps its previous entries/order, appending missing auxiliary columns
+once; workbook lists remain in project order without duplicate windows. This changes the existing
+read-only lists, not their layout or navigation. Origin's list contents/layout and jumping to a
+listed window remain unmeasured/unimplemented respectively.
 Sheaf (T249, not measured): the same window has **Comments**, a few lines of text for any window
 kind, kept in the project (`Project::window_comments`, set with the long and short names in the
 "Rename window" undo step); the Project Explorer shows them as the window row's tooltip. A window

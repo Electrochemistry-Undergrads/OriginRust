@@ -1817,7 +1817,8 @@ struct SheetColumn {
 /// shorter column).
 #[derive(Clone, Copy, PartialEq)]
 enum Missing {
-    /// Read as 0 (Origin 2016's `conv`, `deconv` and `hilbert`, T673, measured 2026-12-08).
+    /// Read as 0 (Origin 2016's `conv`, `deconv` and `hilbert`, T673, and `dwt` and `idwt`, T676; measured
+    /// 2026-12-08).
     Zero,
     /// Left out (Origin 2016's `corr1`, T673: 1, --, 3, --, 5 correlates as 1, 3, 5).
     Skip,

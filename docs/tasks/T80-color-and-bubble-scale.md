@@ -5,7 +5,8 @@ dragging followed 2026-11-29 for color and bubble scales. Their positions are sa
 each move is one undo step. The scale context menu's **Edit Title...** followed 2026-12-01:
 automatic mapped-column name or custom title (empty hides it), one Undo/Redo, cancellation and
 stale-dialog protection. The native title dialog's controls remain unmeasured. The full properties
-dialog, Map link, CLI flag and scales for other plot kinds remain open.
+dialog, Map link and scales for other plot kinds remain open. The opt-in CLI `--color-scale`
+request followed 2026-12-08 (details below).
 **Size:** M. **Spec:** [graphing](../spec/graphing.md) section 27 and 14.16. **Inventory:** Graph > New Color Scale (1); Graph legend: Add Color Scale, Add Bubble Scale (2).
 
 ## Goal
@@ -35,3 +36,22 @@ graphing 27.
 ## Don't
 
 Add Legend Title, New Table, Function Graph, display range/markers, Copy/Paste Format (T72), New Bubble Scale.
+
+## CLI colour-scale request (2026-12-08)
+
+`sheaf plot ... --color-scale` ensures an existing layer colour-scale object on every eligible
+layer: the first visible symbol plot with a colour mapping supplies its data. It works with new
+colour-mapped templates and `--graph` for an existing project. Existing colour-scale titles,
+positions and bubble scales are retained; repeated requests are idempotent. Layers without an
+eligible plot are skipped, and no eligible layer is an error before files are written. The shared
+operation leaves the project unchanged on failure, including a later styling error.
+
+Without the flag, template defaults are unchanged. `--no-legend` is independent of scales.
+MCP's plot `options.color_scale` reaches the same shared request through the CLI bridge.
+These are Sheaf request semantics, not measured Origin CLI parity. The scale renderer, mapping
+rules, project schema and native writer limitations remain as above; no bubble-scale flag was added.
+
+Implementation: `ops::args::PlotArgs`, `ops::cli_plot::plot_spec`, `ops::plot::PlotSpec` and
+the private `ops::plot::color_scale` helper. CLI regressions cover opt-in defaults, saved/rendered
+mapped-column values, preserving existing objects across mixed layers, repeat requests and
+unsupported plots without output. Shared-operation tests cover rollback and serde defaults.

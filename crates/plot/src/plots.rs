@@ -695,9 +695,15 @@ fn draw_line_or_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry)
     }
 }
 
+/// Origin's waterfall mapping runs red-low to blue-high (graphing 13.17).
+/// Keep the generic colour ramp unchanged for other plot types and scales.
+pub(crate) fn waterfall_color(t: f64) -> sheaf_core::Color {
+    map_color(1.0 - t)
+}
+
 /// Waterfall Y:Color Mapping (graphing spec 13.17): the line is built exactly as the plain line (connect mode,
 /// axis breaks, missing data, symbol gaps); every straight piece of the resulting path is then coloured by the
-/// mean drawn Y value of its ends through the shared ramp, and runs of one colour are one path.
+/// mean drawn Y value of its ends through the waterfall ramp, and runs of one colour are one path.
 fn draw_line_y_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, wf: &crate::data::WaterfallColors) {
     draw_line_with(out, pd, geom, Some(wf));
 }
@@ -727,12 +733,12 @@ fn push_y_mapped(
             out.push(Item::Path {
                 d,
                 fill: None,
-                stroke: Some(Stroke { color: map_color(wf.fraction(value(*single))), ..base.clone() }),
+                stroke: Some(Stroke { color: waterfall_color(wf.fraction(value(*single))), ..base.clone() }),
             });
             continue;
         }
         for w in sub.windows(2) {
-            let color = map_color(wf.fraction((value(w[0]) + value(w[1])) / 2.0));
+            let color = waterfall_color(wf.fraction((value(w[0]) + value(w[1])) / 2.0));
             match &mut run {
                 Some((c, d)) if *c == color => line_to(d, w[1].0, w[1].1),
                 _ => {
@@ -760,7 +766,7 @@ fn draw_line_with(
 ) {
     let mut style = pd.plot.line.clone();
     if let Some(wf) = pd.wf.filter(|w| w.mode == sheaf_core::graph::WaterfallColor::Z) {
-        style.color = map_color(wf.fraction(wf.z));
+        style.color = waterfall_color(wf.fraction(wf.z));
     }
     let stroke = line_stroke(&style);
     // The stack offset of the curve (constant over its rows), to read the source Y back off the page.
@@ -1167,7 +1173,8 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let histogram = plot.kind == PlotKind::Histogram;
     // A histogram's bars are outlined in the plot's colour and not filled (Origin hatches them).
     let stroke = if histogram {
-        Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5)))
+        let color = if plot.decor.fill.is_plain() { plot.symbol.color } else { plot.line.color };
+        Some(Stroke::solid(color, plot.line.width_pt.max(0.5)))
     } else {
         (plot.line.width_pt > 0.0).then(|| Stroke::solid(plot.line.color, plot.line.width_pt))
     };

@@ -1,4 +1,4 @@
-//! The single-plot Add Trendline entry of T43's Mini Toolbar. Placement and lifetime are Sheaf
+//! Single-plot trendline settings in T43's Mini Toolbar. Placement and lifetime are Sheaf
 //! choices; the existing dialog retains all fitting, validation and history behavior.
 
 use super::{Action, Document, Hit, ObjectKind, Rect, WindowId, egui};
@@ -48,9 +48,7 @@ fn for_hit(
     active_layer: usize,
 ) -> Option<Target> {
     let p = supported_plot(doc, graph, layer, plot)?;
-    let curve = curve
-        .filter(|&i| p.decor.trendlines.len().checked_sub(1) == Some(i))
-        .and_then(|i| p.decor.trendlines.get(i).map(|t| (i, t.clone())));
+    let curve = if let Some(index) = curve { Some((index, p.decor.trendlines.get(index)?.clone())) } else { None };
     Some(Target { layer, plot, source: (p.x, p.y), revision: doc.revision(), active_layer, curve })
 }
 
@@ -84,10 +82,7 @@ pub(super) fn show(
         || event.selected != Some((t.layer, ObjectKind::Plot(t.plot)))
         || !current.is_some_and(|p| {
             (p.x, p.y) == t.source
-                && t.curve.as_ref().is_none_or(|(index, before)| {
-                    p.decor.trendlines.len().checked_sub(1) == Some(*index)
-                        && p.decor.trendlines.get(*index) == Some(before)
-                })
+                && t.curve.as_ref().is_none_or(|(index, before)| p.decor.trendlines.get(*index) == Some(before))
         })
     {
         *target = None;
@@ -110,8 +105,16 @@ pub(super) fn show(
                 actions.push(Action::Trendline { graph, layer: t.layer, plot: t.plot, edit: false });
                 *target = None;
             }
-            if t.curve.is_some() && ui.button("Edit Trendline...").clicked() {
-                actions.push(Action::Trendline { graph, layer: t.layer, plot: t.plot, edit: true });
+            if let Some((trendline, _)) = &t.curve
+                && ui.button("Edit Trendline...").clicked()
+            {
+                actions.push(Action::EditTrendline {
+                    graph,
+                    layer: t.layer,
+                    plot: t.plot,
+                    trendline: *trendline,
+                    revision: t.revision,
+                });
                 *target = None;
             }
             if ui.small_button("\u{00d7}").on_hover_text("Hide trendline Mini Toolbar").clicked() {

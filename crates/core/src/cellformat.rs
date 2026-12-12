@@ -1,8 +1,8 @@
 //! Worksheet cell formats (T59): bold, italic, underline, font, size, text and fill colour and
 //! horizontal alignment of data cells and of label rows. Origin's Format Cells window and the
-//! Format toolbar set them; which controls Origin has, its defaults and how manual and
-//! conditional colours combine are not measured. Sheaf's rules are its own choices and are
-//! recorded in docs/spec/workbook-model.md "Cell formats".
+//! Format toolbar set them. Origin documents conditional fill taking priority over manual fill;
+//! conditional text-colour priority remains unmeasured. Native control measurements and Sheaf's
+//! other rules are recorded in docs/spec/workbook-model.md "Cell formats".
 //!
 //! A sheet keeps an ordered list of [`FormatRange`]s. A range names columns by their stable id
 //! and either a span of data rows or some label rows, and carries a [`CellFormat`] whose unset
@@ -325,8 +325,8 @@ impl ResolvedStyle<'_> {
         *self == ResolvedStyle::default()
     }
 
-    /// Conditional formatting wins over the manual fill and text colour of a cell (Sheaf's
-    /// choice, unmeasured); bold, italic, underline, font, size and alignment are unaffected.
+    /// Matched conditional fill wins over manual fill, as Origin documents. Text-colour priority
+    /// is Sheaf's unmeasured choice; bold, italic, underline, font, size and alignment are unaffected.
     pub fn with_conditional(mut self, cond: Option<CellStyle>) -> Self {
         if let Some(c) = cond {
             self.fill = c.fill.or(self.fill);
@@ -1242,6 +1242,57 @@ mod tests {
             "manual text colour stays when only the fill is conditional"
         );
         assert_eq!(r.with_conditional(None), r);
+    }
+
+    #[test]
+    fn documented_conditional_fill_priority_survives_apply_order_and_match_changes() {
+        use crate::condformat::{self, Colours, CondFormat, CondRange, Rule, highlight::Cond};
+
+        // Origin's Basic Operations on Worksheet documents matched conditional fill above manual
+        // toolbar fill. Exercise real rule evaluation, not a precomputed conditional CellStyle.
+        for conditional_first in [false, true] {
+            let mut s = sheet();
+            s.columns[0].data = ColumnData::numeric(vec![1.0, -1.0]);
+            let rule = CondFormat::new(
+                &s,
+                CondRange { columns: vec![A], first_row: 0, last_row: Some(1) },
+                Rule::Highlight {
+                    first: Cond::Greater(0.0),
+                    second: None,
+                    colours: Colours { fill: Some(Color::RED), font: None },
+                },
+            );
+            if conditional_first {
+                s.cond_formats.push(rule.clone());
+            }
+            s.apply_cell_format(FormatTarget::cells(vec![A], 0, Some(1)), fill(0, 128, 0));
+            if !conditional_first {
+                s.cond_formats.push(rule);
+            }
+            let manual_ranges = s.cell_formats.clone();
+            for (value, expected) in [(1.0, Color::RED), (-2.0, Color::rgb(0, 128, 0)), (1.0, Color::RED)] {
+                s.columns[0].data = ColumnData::numeric(vec![value, -1.0]);
+                let before = s.clone();
+                let conditional = condformat::evaluate(&s, &s.cond_formats);
+                let manual = s.format_index();
+                assert_eq!(manual.resolve(&s, A, 0).with_conditional(conditional.get(A, 0)).fill, Some(expected));
+                assert_eq!(
+                    manual.resolve(&s, A, 1).with_conditional(conditional.get(A, 1)).fill,
+                    Some(Color::rgb(0, 128, 0)),
+                    "an unmatched cell keeps its manual fill in either application order"
+                );
+                assert_eq!(manual.resolve(&s, B, 0).with_conditional(conditional.get(B, 0)).fill, None);
+                assert_eq!(s, before, "resolving conditional colours does not overwrite data or saved formats");
+            }
+            s.cond_formats.clear();
+            let conditional = condformat::evaluate(&s, &s.cond_formats);
+            assert_eq!(
+                s.cell_format_at(A, 0).with_conditional(conditional.get(A, 0)).fill,
+                Some(Color::rgb(0, 128, 0)),
+                "removing the rule restores the saved manual fill"
+            );
+            assert_eq!(s.cell_formats, manual_ranges);
+        }
     }
 
     #[test]

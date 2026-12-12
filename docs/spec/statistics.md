@@ -1147,7 +1147,10 @@ Multivariate Analysis > K-Means Cluster Analysis... (`dialogs/multivariate_optio
 - **Iteration.** The final centres are not what Lloyd's iterations give from those starts in six of the nine
   runs (for example ten cases with k = 3: Origin ends with 3.25, 9.75 and 17.5, Lloyd's with 4, 11.75 and 20): they are a local optimum under single-case moves, the
   Hartigan-Wong criterion, which Sheaf uses after the first nearest-centre assignment. Ties go to the lower cluster.
-  `iter:=1` gave the same result as the default (the meaning of the option was not worked out).
+  The iteration limit `iter` (measured again 2026-12-09, T684, `re-workspace/scratch/t683` p2): 0 and 1 are refused
+  (no report; the earlier note that `iter:=1` gave the default's result read the previous call's sheet), and 2, 3, 10
+  and 100 gave identical reports on the 15-case and 10-case suites. Sheaf refuses a limit below 2 and keeps its
+  passes of single-case moves (default 100).
 - **Distances** are Euclidean on the raw values. **Report sheet** (columns side by side): per variable the mean, SD, N
   and missing count; per cluster the initial centre and the final centre (one value per variable), N, the sum of squared
   distances to the centre, and the mean and the largest distance to the centre, then the `k x k` table of distances
@@ -1185,9 +1188,17 @@ would stay empty) are refused.
 `F` to 1e-9, sizes and initial centres exact. Hand-worked tests in `kmeans.rs`; the table order and titles of the
 result sheet in `multivariate.rs`.
 
+### 18.3a Missing values and too many clusters (T683, measured 2026-12-09)
+
+`re-workspace/scratch/t683` p1: the twelve cases of suite 1 with B missing in case 3 gave exactly the clusters,
+centres and ANOVA of the eleven other cases; the report's N is 11 for both variables, the missing count 0 for A and 1
+for B (each variable's own blank cells), and case 3 has an empty row in the membership sheet. Sheaf matches (it
+reported N as each variable's own count, 12 for A). Four clusters on six cases with three distinct values: Origin
+refuses (no report), as Sheaf does (an empty cluster).
+
 ### 18.4 Not measured
 
-- Missing values, the iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a
+- The iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a
   user-chosen set of initial centres (Origin's dialog offers other initial-centre choices that were not run), a case
   that ties between two centres at the first assignment other than the ones in the runs, k-medians, the graph that
   Origin draws (`plot`, `iy`: not run, the call needs a range of plot variables), the Input Data and Notes tables

@@ -23,8 +23,12 @@
 //!   by cluster (`k - 1` and `n - k` degrees of freedom, mean squares, `F` and its probability).
 //! - Per case the cluster number and the distance to its centre.
 //!
-//! Not measured: missing values (a row with a missing number in any column is left out here), the meaning of the
-//! iteration-limit option (the run with the limit set to 1 gave the same centres as the default).
+//! - Missing values (measured, T683): a case with a missing number in any variable is left out of everything; each
+//!   variable's N is the number of cases used and its missing count its own blank cells, and the case has no
+//!   cluster. More clusters than distinct cases is refused.
+//!
+//! Not measured: the meaning of the iteration-limit option (the run with the limit set to 1 gave the same centres as
+//! the default).
 
 use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 
@@ -33,7 +37,8 @@ use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 pub struct KmeansOptions {
     /// Number of clusters (at least 2, at most the number of cases).
     pub clusters: usize,
-    /// Upper limit of the passes of single-case moves (a pass looks at every case once).
+    /// Upper limit of the passes of single-case moves (a pass looks at every case once). At least 2: Origin 2016's
+    /// `iter` refuses 0 and 1 and gave the same result for 2, 3, 10 and 100 (T684).
     pub max_passes: usize,
 }
 
@@ -58,6 +63,8 @@ pub enum KmeansError {
     NotFinite,
     /// Two of the initial centres are the same row values, so a cluster stays empty.
     EmptyCluster,
+    /// An iteration limit below 2 (Origin 2016 refuses it, T684).
+    TooFewIterations,
 }
 
 impl std::fmt::Display for KmeansError {
@@ -69,6 +76,7 @@ impl std::fmt::Display for KmeansError {
                 write!(f, "{clusters} clusters cannot be made from {rows} rows with numbers")
             }
             KmeansError::NotFinite => write!(f, "a number is infinite"),
+            KmeansError::TooFewIterations => write!(f, "the iteration limit must be at least 2"),
             KmeansError::EmptyCluster => {
                 write!(f, "the rows chosen as initial centres include identical ones, so a cluster would be empty")
             }
@@ -106,7 +114,8 @@ pub struct VariableAnova {
 /// The result of a k-means cluster analysis.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kmeans {
-    /// Per variable: cases with a number, cases without, mean and sample standard deviation of the cases used.
+    /// Per variable: cases used (those with a number in every variable, Origin 2016's N, T683), its own cases without
+    /// a number, mean and sample standard deviation of the cases used.
     pub count: Vec<usize>,
     pub missing: Vec<usize>,
     pub mean: Vec<f64>,
@@ -164,6 +173,9 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
     let k = options.clusters;
     if k < 2 {
         return Err(KmeansError::TooFewClusters);
+    }
+    if options.max_passes < 2 {
+        return Err(KmeansError::TooFewIterations);
     }
     let len = columns.iter().map(Vec::len).max().unwrap_or(0);
     let value = |j: usize, i: usize| columns[j].get(i).copied().unwrap_or(f64::NAN);
@@ -254,8 +266,8 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
     let sd: Vec<f64> = (0..p)
         .map(|j| (rows.iter().map(|r| (r[j] - mean[j]).powi(2)).sum::<f64>() / (nf - 1.0).max(1.0)).sqrt())
         .collect();
-    let count: Vec<usize> = (0..p).map(|j| (0..len).filter(|&i| !value(j, i).is_nan()).count()).collect();
-    let missing: Vec<usize> = count.iter().map(|&c| len - c).collect();
+    let count = vec![n; p];
+    let missing: Vec<usize> = (0..p).map(|j| (0..len).filter(|&i| value(j, i).is_nan()).count()).collect();
     let mut clusters: Vec<Cluster> = (0..k)
         .map(|q| Cluster {
             initial: initial[q].clone(),
@@ -335,9 +347,11 @@ mod tests {
         let x = vec![vec![1.0, f64::NAN, 2.0, 9.0, 10.0], vec![1.0, 5.0, 2.0, 9.0, 11.0]];
         let r = kmeans(&x, &KmeansOptions { clusters: 2, max_passes: 10 }).unwrap();
         assert_eq!(r.membership[1], None);
-        assert_eq!(r.count, vec![4, 5]);
+        // Origin 2016 (T683): N is the cases used for every variable, missing the variable's own blanks.
+        assert_eq!(r.count, vec![4, 4]);
         assert_eq!(r.missing, vec![1, 0]);
         assert_eq!(kmeans(&x, &KmeansOptions { clusters: 1, max_passes: 10 }), Err(KmeansError::TooFewClusters));
+        assert_eq!(kmeans(&x, &KmeansOptions { clusters: 2, max_passes: 1 }), Err(KmeansError::TooFewIterations));
         assert!(matches!(
             kmeans(&x, &KmeansOptions { clusters: 5, max_passes: 10 }),
             Err(KmeansError::TooManyClusters { .. })

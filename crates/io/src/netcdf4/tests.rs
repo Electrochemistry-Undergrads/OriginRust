@@ -35,7 +35,7 @@ impl W {
         }
         let mut h = b"OHDR".to_vec();
         h.extend([2, 2]);
-        h.extend(((body.len() + 4) as u32).to_le_bytes());
+        h.extend((body.len() as u32).to_le_bytes());
         h.extend(body);
         h.extend([0; 4]);
         self.alloc(&h)
@@ -326,4 +326,24 @@ fn groups_and_two_dimensional_variables_are_left_out() {
     assert!(r.warnings.iter().any(|w| w.contains("groups")), "{:?}", r.warnings);
     let e = read_netcdf(b"\x89HDF\r\n\x1a\n........", "four.nc").unwrap_err().to_string();
     assert!(e.contains("NetCDF-4"), "{e}");
+}
+
+#[test]
+fn files_the_netcdf_library_wrote() {
+    // Written by Origin 2016's own netcdf.dll (4.0.1 over HDF5 1.8.6, T686): version 2 object headers whose chunk size
+    // counts the messages only. The same variables as `variables` above.
+    let r = read_netcdf(include_bytes!("../../tests/fixtures/netcdf4_lib_a.nc"), "liba.nc").unwrap();
+    check(&r);
+    // Every numeric type the library writes; the 2-D grid and the scalar z left out.
+    let r = read_netcdf(include_bytes!("../../tests/fixtures/netcdf4_lib_b.nc"), "libb.nc").unwrap();
+    let s = &r.workbook.sheets[0];
+    let names: Vec<&str> = s.columns.iter().map(|c| c.long_name.as_str()).collect();
+    assert_eq!(names, ["c", "g", "n", "b", "u", "s", "f", "l", "us", "ui"]);
+    assert_eq!(s.columns[0].cell_text(0), "abc");
+    let v = |i: usize| s.columns[i].numeric().unwrap();
+    assert_eq!(v(3), [-2.0, 0.0, 5.0]);
+    assert_eq!(v(4), [250.0, 1.0, 2.0]);
+    assert!(v(5)[1].is_nan(), "the _FillValue 0 is empty");
+    assert_eq!((v(8)[0], v(9)[0]), (600.0, 70000.0));
+    assert!(r.skipped.iter().any(|s| s.starts_with("grid")), "{:?}", r.skipped);
 }

@@ -51,7 +51,7 @@ fn ohdr2(w: &mut W, msgs: Vec<(u8, Vec<u8>)>) -> u64 {
     }
     let mut h = b"OHDR".to_vec();
     h.extend([2, 2]);
-    h.extend(((body.len() + 4) as u32).to_le_bytes());
+    h.extend((body.len() as u32).to_le_bytes());
     h.extend(body);
     h.extend([0; 4]);
     w.alloc(&h)

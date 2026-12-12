@@ -13,8 +13,8 @@ fails; Sheaf reads both.
 
 - **Superblock** 0 or 1 (sizes of offsets and lengths, base address, the root group's symbol table entry) or 2 and 3
   (the root object header address).
-- **Object headers** version 1 and 2 (`OHDR`), with continuation blocks (`OCHK` for version 2); checksums are not
-  checked.
+- **Object headers** version 1 and 2 (`OHDR`, whose chunk size counts the messages, the checksum after them), with
+  continuation blocks (`OCHK` for version 2); checksums are not checked.
 - **Groups**: symbol tables (a version 1 B-tree of `SNOD` nodes and a local heap of names) or link messages (hard
   links; soft and external links are skipped). Groups whose links sit in a fractal heap (dense storage) are refused with
   a warning.

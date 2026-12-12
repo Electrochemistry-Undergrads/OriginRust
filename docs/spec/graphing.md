@@ -1955,7 +1955,7 @@ next startup. An explicit absent startup path keeps tests memory-only.
 
 Applied colours use existing project fields and export paths; unused wells are
 profile-only and are not embedded as a project palette. Named lists, OTH and other palette
-formats, palette export, incremental plot lists and Color Manager remain deferred.
+formats, incremental plot lists and Color Manager remain deferred.
 No Core, renderer, font resolution or project/IO schema changes
 are part of this slice.
 
@@ -1996,6 +1996,72 @@ apply if preference persistence fails. File names do not create named colour lis
 The import control and merge policy are explicit Sheaf choices, with no fresh Origin2016
 workflow or palette-file parity claim; the storage version, last-writer rule and absent-path
 memory-only behaviour above remain unchanged.
+
+**JASC-PAL export (T58, 2026-12-08).** Custom RGB controls also offer Export JASC-PAL...
+when the preference pool is nonempty. Choose or enter a destination, then Export colors to save
+the current wells in insertion order. The text file uses the public JASC-PAL/0100 header, RGB
+triplets and CRLF line endings described above. Existing destination files are replaced using
+the same complete, same-directory atomic byte writer as profile saves. A failed write leaves
+the previous destination intact, reports the error and removes its temporary file. Cancel
+palette export writes nothing; a later retry can use a different path. The active preference
+file cannot be selected as the export destination.
+
+Exporting does not apply the colour draft, change the wells or rewrite preferences. It does
+not edit the document or its Undo history. Empty pools cannot export. Import and export file controls share a bounded scroll region;
+the captured parent request stays open, and choosing a well retains its usual Apply/Undo rules.
+These controls and destination policies are Sheaf choices, without fresh Origin2016 export
+workflow/file parity. The original import reader, preference schema and persistence behaviour
+remain unchanged. Named lists, OTH/other palette formats and project palettes remain open.
+
+**Adobe ACT import (T58/T120, 2026-12-09).** Import Adobe ACT... shares the
+existing Custom file panel, and Browse includes `.act` alongside JASC `.pal` files.
+The separate Conditional Heatmap entry is Select Palette > Load Adobe ACT Palette.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+places ACT support in Origin 2021 and later; this is not Native 2016 parity.
+
+The shared bounded reader dispatches case-insensitive `.act` extensions to the
+[public Adobe Color Table format](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/):
+768 bytes contain 256 packed RGB triplets; 772-byte files add a big-endian active
+colour count and transparency index. Sheaf accepts explicit counts 1–256, ignores
+unused trailing table entries and imports RGB swatches as opaque colours, irrespective
+of image transparency metadata. Zero counts and counts above 256, truncated/trailing bytes and
+files over 64 KiB are rejected before mutation. Binary data renamed `.pal` does not
+bypass the JASC parser. Strict counts, extension dispatch and RGB-only swatches are
+explicit Sheaf policies; no native ACT workflow or file fixture was measured.
+
+Existing complete-file validation, unique append order, 64-well atomic capacity,
+duplicate no-write, Cancel/retry and preference/session behaviour remain. A heatmap
+rule embeds the selected filename and RGB values independently of the source file.
+JASC parsing/export, document drafts, Apply/history, pool schema and numeric/HTML/HSL
+controls are unchanged. Other file formats, OTH/project palettes and native accent
+measurements remain open.
+
+**Microsoft RIFF PAL import (T58/T120, 2026-12-09).** Import Microsoft PAL...
+shares the existing Custom file panel. Conditional Heatmap adds Select Palette >
+Load Microsoft PAL Palette. Both use the same bounded reader and existing atomic
+well merge or embedded heatmap palette. Existing JASC and ACT entries stay available.
+[Origin FAQ128](https://docs.originlab.com/quick-help/use-external-color-palette/)
+documents Microsoft binary PAL for 2020b and earlier; no fresh Native 2016 file or
+workflow measurement is claimed here.
+
+The decoder follows the simple RGB PAL form in IBM/Microsoft's
+[Multimedia Programming Interface and Data Specifications 1.0, pp.3-18–3-19](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf#page=52):
+little-endian RIFF size, `PAL ` form, one `data` chunk and LOGPALETTE version 0x0300,
+with 1–256 ordered RGB-plus-usage entries. Sheaf checks the complete file size, each
+chunk boundary and required padding and exact data count before mutation. Unknown metadata
+chunks are skipped; duplicate/missing data, trailing/truncated bytes, invalid counts
+or versions and files above the existing 64 KiB limit are refused. Extended `plth`,
+YUV and XYZ palettes remain unsupported.
+
+These are GDI logical-palette entries, not Direct3D alpha values:
+[PALETTEENTRY](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-paletteentry).
+Zero, Reserved and NoCollapse usage bits retain opaque RGB; Explicit hardware-palette
+indices and unknown flag bits are refused rather than interpreted as colours.
+Strict bounds, RGB usage-bit handling and rejection of extended formats are explicit
+Sheaf policies. No system palette is read or changed. JASC decoding logic, ACT,
+export/preferences/math, document drafts/Apply/history and parent controls remain
+unchanged; only the unsupported JASC-header diagnostic changes. Other file formats
+and remaining palette/native measurements stay open.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]
 

@@ -32,11 +32,15 @@ The pieces:
 - `origin_cases.py gen`: case files → one lines script for `run-labtalk-safe.ps1` and a map file. All suites run in
   one Origin session, so Origin starts once. Each case's section of the output starts with an
   `octag$ = "CASE <suite>/<id>"` line and its LabTalk variables are named `c<n>_<output>`.
-- `origin_cases.py parse`: raw output → `crates/calc/tests/data/origin/<suite>.json`. Each case gets an Origin status:
+- `origin_cases.py parse`: raw output → `crates/<crate>/tests/data/origin/<suite>.json` (`crate` is a top-level key
+  of the case file, default `calc`). Each case gets an Origin status:
   `ok`, `error` (a command returned False or threw; the lines are kept in `messages`), `timeout` or `not_run`.
   Nothing is dropped. It also checks that Origin holds every input number exactly as sent.
-- `crates/calc/tests/origin_cases.rs`: one test that runs every fixture through the tool-name table `run_tool`
-  and prints PASS / KNOWN / FAIL per case, then fails with all mismatches at once.
+- `crates/<crate>/tests/origin_cases.rs`: one test per crate that runs every fixture of that crate through its
+  tool-name table `run_tool` and prints PASS / KNOWN / FAIL per case, then fails with all mismatches at once. The
+  comparison itself (books, tolerances, known disagreements, the report) is shared:
+  `crates/calc/tests/origin_common/mod.rs`, included by path. `origin-cases.ps1` runs the test of each crate the
+  chosen case files name.
 - `origin-cases.ps1`: runs the steps. When the watchdog closes a hung Origin, the script runs the remaining cases
   again in a fresh Origin, leaving out the case that hung (it is recorded as `timeout`). Working files go to
   `cases/.run/` (ignored by git).
@@ -98,14 +102,22 @@ The pieces:
 - **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
   reported again if it starts to match.
 - **note**: free text kept in the fixture.
+- **crate** (top level, next to `suite`): the crate whose `tests/origin_cases.rs` runs the suite, `calc` when left
+  out (for example `fit`, `expr` or `plot`).
 
 ### Adding a comparison
 
 1. Add a case (and a book, if it needs new data) to a file in `cases/`. For a new tool, add a profile and a
-   `run_tool` entry.
+   `run_tool` entry. For a new area of calc, put its tool table in `crates/calc/tests/origin_tools/<area>.rs`
+   (a `run` returning `None` for tools that are not its own) and add it to `AREAS` in `origin_cases.rs`.
 2. Run `.\origin-cases.ps1 -Cases <file>`. Read the FAIL lines: a wrong tolerance, a wrong read-back position or a
    real disagreement. Record real disagreements under `known` with the reason, or fix Sheaf.
 3. Commit the case file and the fixture together.
+
+For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependencies]`, and a
+`tests/origin_cases.rs` with `#[path = "../../calc/tests/origin_common/mod.rs"] mod origin_common;`, its own
+`run_tool(tool, book, args) -> Result<Outputs, String>` and
+`#[test] fn every_origin_case_matches() { origin_common::run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool); }`.
 
 Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `anova2` (the cases of
 `stats2-anova2.*` plus three designs) and `ranktests` (`mwtest`, `signrank1`, `signrank2`, `kwanova` and

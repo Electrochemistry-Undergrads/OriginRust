@@ -1,6 +1,6 @@
 {
  "suite": "survival",
- "about": "Kaplan-Meier estimate (kaplanmeier): the per-case table (survival and standard error at the event rows, events so far, cases at risk), quartiles with limits, mean with standard error and limits, the counts, the log-rank, Breslow and Tarone-Ware tests and, with sfci, the survival-function sheet with its linear limits. Port of origin_survival.rs (kaplan-suite1/2.lines.txt, kaplan-plots2.lines.txt, data of 14 cases with ties and censoring in two interleaved groups, 12 cases with the largest time censored or an event, three groups of 12, 6 and 1 cases). Origin's table prints 14 digits (S: abs 1e-13, standard error: abs 1e-12 as in the old test; where Origin shows -- Sheaf has no value), the means 17 digits (1e-12), the rank-test p 1e-6 as before (Origin's chi-square tail differs from the exact one by about 4e-8). The old test read the survival function limits only at some rows; the case compares every row of the curve sheet. Not ported: kaplan-probe and kaplan-plots3 (what the plot windows are called, which options Origin refuses; no numbers).",
+ "about": "Kaplan-Meier estimate (kaplanmeier): the per-case table (survival and standard error at the event rows, events so far, cases at risk), quartiles with limits, mean with standard error and limits, the counts, the log-rank, Breslow and Tarone-Ware tests and, with sfci, the survival-function sheet with its linear limits. Port of origin_survival.rs (kaplan-suite1/2.lines.txt, kaplan-plots2.lines.txt, data of 14 cases with ties and censoring in two interleaved groups, 12 cases with the largest time censored or an event, three groups of 12, 6 and 1 cases). Origin's table prints 14 digits (S: abs 1e-13, standard error: abs 1e-12 as in the old test; where Origin shows -- Sheaf has no value), the means 17 digits (1e-12), the rank-test p 1e-6 as before (Origin's chi-square tail differs from the exact one by about 4e-8). The old test read the survival function limits only at some rows; the case compares every row of the curve sheet. kaplan-plots3 is covered by the sf_* cases: its curve sheets at 95 percent are those of kaplan-plots2, and its 90 and 99 percent runs are the cases sf_two_conf90, sf_two_conf99 and sf_single_conf99 (new measurements; nothing in the old test). Not ported: the window names, column labels and refused option combinations of kaplan-probe and kaplan-plots3 (no numbers; kaplan-probe runs the 14-case sample of kaplan-suite1 with other output names and the options hazard, omsf and lsf, whose extra column groups were not read).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/survival.json. Do not edit by hand.",
  "books": {
   "k14": {
@@ -1306,6 +1306,216 @@
       null,
       null,
       null
+     ]
+    }
+   }
+  },
+  {
+   "id": "sf_two_conf99",
+   "tool": "kaplan",
+   "book": "k14",
+   "args": {
+    "id": "sf_two_conf99",
+    "irng": "1,2,3",
+    "time": "A",
+    "censor": "B",
+    "group": "C",
+    "conf": 99
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "g1_sf": [
+      0.8571428571428571,
+      1.1978220775441004,
+      0.5164636367416137,
+      null,
+      null,
+      null,
+      0.6857142857142857,
+      1.1655764170884826,
+      0.20585215434008897,
+      0.5142857142857142,
+      1.039418172778389,
+      -0.010846744206960635,
+      null,
+      null,
+      null,
+      0.2571428571428571,
+      0.7940775186553976,
+      -0.2797918043696833,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "g2_sf": [
+      0.8571428571428571,
+      1.1978220775441004,
+      0.5164636367416137,
+      0.7142857142857143,
+      1.1541006966233616,
+      0.274470731948067,
+      0.5714285714285714,
+      1.0532217453387027,
+      0.08963539751844007,
+      null,
+      null,
+      null,
+      0.38095238095238093,
+      0.8944188012090687,
+      -0.13251403930430683,
+      0.19047619047619047,
+      0.6220696070800024,
+      -0.24111722612762143,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "sf_two_conf90",
+   "tool": "kaplan",
+   "book": "k14",
+   "args": {
+    "id": "sf_two_conf90",
+    "irng": "1,2,3",
+    "time": "A",
+    "censor": "B",
+    "group": "C",
+    "conf": 90
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "g1_sf": [
+      0.8571428571428571,
+      1.074691221287922,
+      0.6395944929977921,
+      null,
+      null,
+      null,
+      0.6857142857142857,
+      0.9921410221987388,
+      0.37928754922983265,
+      0.5142857142857142,
+      0.8496208344318934,
+      0.17895059413953512,
+      null,
+      null,
+      null,
+      0.2571428571428571,
+      0.6000145389767603,
+      -0.08572882469104603,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "g2_sf": [
+      0.8571428571428571,
+      1.074691221287922,
+      0.6395944929977921,
+      0.7142857142857143,
+      0.9951394447285486,
+      0.4334319838428799,
+      0.5714285714285714,
+      0.879088418474603,
+      0.26376872438253984,
+      null,
+      null,
+      null,
+      0.38095238095238093,
+      0.7088378904903649,
+      0.05306687141439692,
+      0.19047619047619047,
+      0.46607985555254766,
+      -0.08512747460016673,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "sf_single_conf99",
+   "tool": "kaplan",
+   "book": "k14",
+   "args": {
+    "id": "sf_single_conf99",
+    "irng": "1,2",
+    "time": "A",
+    "censor": "B",
+    "conf": 99
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "g1_sf": [
+      0.9285714285714286,
+      1.105866516029903,
+      0.7512763411129543,
+      0.8571428571428571,
+      1.0980394440979229,
+      0.6162462701877914,
+      null,
+      null,
+      null,
+      0.7792207792207791,
+      1.0700529762856656,
+      0.48838858215589254,
+      null,
+      null,
+      null,
+      0.6233766233766234,
+      0.9677472264831601,
+      0.27900602027008653,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0.44526901669758817,
+      0.8136099810693919,
+      0.07692805232578448,
+      null,
+      null,
+      null,
+      0.33395176252319114,
+      0.705407843658145,
+      -0.03750431861176268,
+      0.22263450834879409,
+      0.5634207961192108,
+      -0.11815177942162267,
+      null,
+      null,
+      null,
+      0.0,
+      0.0,
+      0.0
      ]
     }
    }

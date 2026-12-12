@@ -18,6 +18,21 @@ import json, math, re, sys, os
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 
 
+def write_atomic(path, text):
+    """Write a file so that a reader (a cargo test started by another run) never sees a half-written one: nothing
+    is touched when the content is the same, else the text goes to a temporary file that replaces the old one."""
+    data = text.encode('utf-8')
+    try:
+        if open(path, 'rb').read() == data:
+            return
+    except OSError:
+        pass
+    tmp = f'{path}.{os.getpid()}.tmp'
+    with open(tmp, 'wb') as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+
 # ---------------------------------------------------------------------------------------------- case files
 def merge(base, over):
     """Deep merge for dicts; anything else in `over` replaces."""
@@ -184,8 +199,8 @@ def gen(argv):
             entry['cases'].append(rec)
         mp['suites'].append(entry)
     lines.append('octag$ = "END";')
-    open(out_script, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
-    json.dump(mp, open(out_map, 'w', encoding='utf-8'), indent=1)
+    write_atomic(out_script, '\n'.join(lines) + '\n')
+    write_atomic(out_map, json.dumps(mp, indent=1))
     print(f'{cn} cases, {len(lines)} lines -> {out_script}')
 
 
@@ -363,14 +378,12 @@ def parse(argv):
             out['origin'] = {'status': status, 'messages': msgs, 'outputs': outputs}
             summary[status] += 1
             fixture['cases'].append(out)
-        with open(prev_path, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(fixture, f, indent=1)
-            f.write('\n')
+        write_atomic(prev_path, json.dumps(fixture, indent=1) + '\n')
         print(f'{suite}: {len(fixture["cases"])} cases -> {prev_path}')
     print('Origin status: ' + ', '.join(f'{k} {v}' for k, v in summary.items()))
     not_run = [f'{s["suite"]}/{c["id"]}' for s in mp['suites'] for c in s['cases']
                if f'{s["suite"]}/{c["id"]}' not in results and not c.get('skipped')]
-    json.dump(not_run, open(os.path.join(os.path.dirname(map_path) or '.', 'not_run.json'), 'w'))
+    write_atomic(os.path.join(os.path.dirname(map_path) or '.', 'not_run.json'), json.dumps(not_run))
 
 
 if __name__ == '__main__':

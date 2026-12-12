@@ -1,6 +1,6 @@
 {
  "suite": "survival",
- "about": "Kaplan-Meier estimate (kaplanmeier): the per-case table (survival and standard error at the event rows, events so far, cases at risk), quartiles with limits, mean with standard error and limits, the counts, the log-rank, Breslow and Tarone-Ware tests and, with sfci, the survival-function sheet with its linear limits. Port of origin_survival.rs (kaplan-suite1/2.lines.txt, kaplan-plots2.lines.txt, data of 14 cases with ties and censoring in two interleaved groups, 12 cases with the largest time censored or an event, three groups of 12, 6 and 1 cases). Origin's table prints 14 digits (S: abs 1e-13, standard error: abs 1e-12 as in the old test; where Origin shows -- Sheaf has no value), the means 17 digits (1e-12), the rank-test p 1e-6 as before (Origin's chi-square tail differs from the exact one by about 4e-8). The old test read the survival function limits only at some rows; the case compares every row of the curve sheet. Not ported: kaplan-probe and kaplan-plots3 (what the plot windows are called, which options Origin refuses; no numbers).",
+ "about": "Kaplan-Meier estimate (kaplanmeier): the per-case table (survival and standard error at the event rows, events so far, cases at risk), quartiles with limits, mean with standard error and limits, the counts, the log-rank, Breslow and Tarone-Ware tests and, with sfci, the survival-function sheet with its linear limits. Port of origin_survival.rs (kaplan-suite1/2.lines.txt, kaplan-plots2.lines.txt, data of 14 cases with ties and censoring in two interleaved groups, 12 cases with the largest time censored or an event, three groups of 12, 6 and 1 cases). Origin's table prints 14 digits (S: abs 1e-13, standard error: abs 1e-12 as in the old test; where Origin shows -- Sheaf has no value), the means 17 digits (1e-12), the rank-test p 1e-6 as before (Origin's chi-square tail differs from the exact one by about 4e-8). The old test read the survival function limits only at some rows; the case compares every row of the curve sheet. kaplan-plots3 is covered by the sf_* cases: its curve sheets at 95 percent are those of kaplan-plots2, and its 90 and 99 percent runs are the cases sf_two_conf90, sf_two_conf99 and sf_single_conf99 (new measurements; nothing in the old test). Not ported: the window names, column labels and refused option combinations of kaplan-probe and kaplan-plots3 (no numbers; kaplan-probe runs the 14-case sample of kaplan-suite1 with other output names and the options hazard, omsf and lsf, whose extra column groups were not read).",
  "books": {
   "k14": {
    "A": [
@@ -268,6 +268,10 @@
      "abs": 1e-12
     }
    }
+  },
+  "km_sf_conf": {
+   "extends": "km_sf",
+   "origin": "kaplanmeier irng:=({irng}) censor:=1 sf:=1 sfci:=1 plotinone:=0 conf:={conf} rd:=<new name:=S{id}> rt:=<new name:=R{id}>;"
   }
  },
  "cases": [
@@ -685,6 +689,95 @@
      "col": 5,
      "row": 1,
      "n": 7,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "sf_two_conf99",
+   "tool": "kaplan",
+   "profile": "km_sf_conf",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "sf_two_conf99",
+    "irng": "1,2,3",
+    "time": "A",
+    "censor": "B",
+    "group": "C",
+    "conf": 99
+   },
+   "sheet_name": "S{id}",
+   "sheet": {
+    "g1_sf": {
+     "col": 1,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    },
+    "g2_sf": {
+     "col": 5,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "sf_two_conf90",
+   "tool": "kaplan",
+   "profile": "km_sf_conf",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "sf_two_conf90",
+    "irng": "1,2,3",
+    "time": "A",
+    "censor": "B",
+    "group": "C",
+    "conf": 90
+   },
+   "sheet_name": "S{id}",
+   "sheet": {
+    "g1_sf": {
+     "col": 1,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    },
+    "g2_sf": {
+     "col": 5,
+     "row": 1,
+     "n": 7,
+     "ncols": 3
+    }
+   }
+  },
+  {
+   "id": "sf_single_conf99",
+   "tool": "kaplan",
+   "profile": "km_sf_conf",
+   "book": "k14",
+   "pre": [
+    "page.active = 1;"
+   ],
+   "args": {
+    "id": "sf_single_conf99",
+    "irng": "1,2",
+    "time": "A",
+    "censor": "B",
+    "conf": 99
+   },
+   "sheet_name": "S{id}",
+   "sheet": {
+    "g1_sf": {
+     "col": 1,
+     "row": 1,
+     "n": 14,
      "ncols": 3
     }
    }

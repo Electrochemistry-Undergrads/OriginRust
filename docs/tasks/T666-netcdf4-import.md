@@ -12,7 +12,7 @@ T649 follows. Dense link storage (fractal heap and version 2 B-tree name index) 
 
 ## Left
 
-- Variables in groups, dense attribute storage, user-defined types; measuring against Origin.
+- Variables in groups, dense attribute storage, user-defined types. (Measured in T686: Origin 2016 imports no NetCDF-4 file.)
 
 ## Tests
 

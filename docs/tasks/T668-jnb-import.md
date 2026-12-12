@@ -12,7 +12,7 @@ highest column index, A as X, NAME records as long names.
 
 ## Left
 
-- Measure against Origin with real notebooks; graphs and other notebook items, worksheet formats.
+- (Measured in T686 on hand-written notebooks.) Graphs and other notebook items, worksheet formats.
 
 ## Tests
 

@@ -13,7 +13,7 @@ one book with a sheet per dataset in Origin's order, named and commented as Orig
 
 ## Left
 
-- Measure against Origin when it runs again; dense groups, other chunk indexes and filters, compound types, matrices
+- (Measured in T686.) dense groups, other chunk indexes and filters, compound types, matrices
   for 2-D data, NetCDF-4 and MATLAB 7.3 on top of this reader.
 
 ## Tests

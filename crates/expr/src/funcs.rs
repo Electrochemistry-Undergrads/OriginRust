@@ -397,6 +397,35 @@ pub(crate) fn fitting_pow(a: f64, b: f64) -> f64 {
 
 /// The power function a host asks for in place of `f`: [`fitting_pow`] for [`pow`] when `fitting` is true, `f`
 /// otherwise.
+/// An ordered comparison as a worksheet query condition computes it: a missing operand makes it false (T687).
+fn query_lt(a: f64, b: f64) -> f64 {
+    f64::from(a < b)
+}
+
+fn query_le(a: f64, b: f64) -> f64 {
+    f64::from(a <= b)
+}
+
+fn query_gt(a: f64, b: f64) -> f64 {
+    f64::from(a > b)
+}
+
+fn query_ge(a: f64, b: f64) -> f64 {
+    f64::from(a >= b)
+}
+
+/// The query form of an ordered comparison (IEEE: a NaN operand gives false), `None` for other operators. Used when
+/// [`Host::query_comparisons`](crate::Host::query_comparisons) is true.
+pub(crate) fn query_compare(op: BinOp) -> Option<F2> {
+    match op {
+        BinOp::Lt => Some(query_lt),
+        BinOp::Le => Some(query_le),
+        BinOp::Gt => Some(query_gt),
+        BinOp::Ge => Some(query_ge),
+        _ => None,
+    }
+}
+
 pub(crate) fn power_for(f: F2, fitting: bool) -> F2 {
     if fitting && std::ptr::fn_addr_eq(f, pow as F2) { fitting_pow } else { f }
 }

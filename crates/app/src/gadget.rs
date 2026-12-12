@@ -76,6 +76,62 @@ pub enum GadgetKind {
     Integrate2d,
 }
 
+/// The interpolation methods of the Interpolate gadget's settings (T145, measured): Origin's list is Linear (the
+/// default), Cubic Spline, Cubic B-Spline and Akima Spline.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InterpKind {
+    #[default]
+    Linear,
+    CubicSpline,
+    BSpline,
+    Akima,
+}
+
+impl InterpKind {
+    pub const ALL: [InterpKind; 4] =
+        [InterpKind::Linear, InterpKind::CubicSpline, InterpKind::BSpline, InterpKind::Akima];
+
+    /// The name in Origin's Method list.
+    pub fn name(self) -> &'static str {
+        match self {
+            InterpKind::Linear => "Linear",
+            InterpKind::CubicSpline => "Cubic Spline",
+            InterpKind::BSpline => "Cubic B-Spline",
+            InterpKind::Akima => "Akima Spline",
+        }
+    }
+
+    fn method(self) -> sheaf_calc::interp::InterpMethod {
+        use sheaf_calc::interp::InterpMethod as M;
+        match self {
+            InterpKind::Linear => M::Linear,
+            InterpKind::CubicSpline => M::CubicSpline,
+            InterpKind::BSpline => M::BSpline,
+            InterpKind::Akima => M::Akima,
+        }
+    }
+}
+
+/// The settings of the Differentiate and Interpolate gadgets (T145, measured defaults).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DiffInterp {
+    /// Differentiate: Derivative Order, 1 to 9 (default 1).
+    pub order: usize,
+    /// Differentiate: Savitzky-Golay Smooth (off), its Polynomial Order (2) and Points of Window (10).
+    pub smooth: bool,
+    pub poly: usize,
+    pub window: usize,
+    /// Interpolate: Method (Linear) and Number of Points (100).
+    pub method: InterpKind,
+    pub npts: usize,
+}
+
+impl Default for DiffInterp {
+    fn default() -> Self {
+        DiffInterp { order: 1, smooth: false, poly: 2, window: 10, method: InterpKind::Linear, npts: 100 }
+    }
+}
+
 /// What the 2D Integrate gadget shows (T189): of the grid cells whose centres are inside the
 /// rectangle, how many, the least, greatest, mean, standard deviation and sum of Z, and the volume
 /// (the sum of Z times the area of a cell).
@@ -108,6 +164,50 @@ impl Integrator {
         let (cells, area) = sheaf_plot::field_cells(project, layer)?;
         volume_in(&cells, area, (self.x0, self.x1), (self.y0, self.y1), self.circle, self.end_point_baseline)
     }
+}
+
+/// The long name of the workbook the Interpolate gadget's New Output writes to (T145, measured: workbook
+/// "Interpolate", sheet "Result").
+pub const INTERPOLATE_BOOK: &str = "Interpolate";
+pub const INTERPOLATE_SHEET: &str = "Result";
+
+/// Interpolate's New Output (T145, measured): the curve as an X column "Interpolated X1" and a Y column "Interpolated Y1"
+/// commented `Linear interp of "Y"`, in the Result sheet of the workbook Interpolate (made the first time; a later
+/// output adds a pair numbered 2, 3 ..., which Origin was not asked). Returns the workbook.
+pub fn write_interpolation(p: &mut Project, plot: &str, method: InterpKind, curve: &[(f64, f64)]) -> WindowId {
+    use sheaf_core::{ColumnData, Designation};
+    let existing = p.workbooks().find(|b| b.long_name == INTERPOLATE_BOOK).map(|b| b.id);
+    let book = match existing {
+        Some(book) => book,
+        None => {
+            let book = p.add_workbook(INTERPOLATE_BOOK);
+            if let Some(b) = p.workbook_mut(book)
+                && let Some(s) = b.sheets.first_mut()
+            {
+                s.name = INTERPOLATE_SHEET.to_string();
+                s.columns.clear();
+            }
+            book
+        }
+    };
+    let pairs = p.workbook(book).and_then(|b| b.sheets.first()).map_or(0, |s| s.columns.len() / 2) + 1;
+    let xs: Vec<f64> = curve.iter().map(|c| c.0).collect();
+    let ys: Vec<f64> = curve.iter().map(|c| c.1).collect();
+    for (k, (designation, data)) in
+        [(Designation::X, ColumnData::numeric(xs)), (Designation::Y, ColumnData::numeric(ys))].into_iter().enumerate()
+    {
+        if let Ok(id) = p.add_column(book, 0, designation, data)
+            && let Some(c) = p.column_mut(id)
+        {
+            if k == 0 {
+                c.long_name = format!("Interpolated X{pairs}");
+            } else {
+                c.long_name = format!("Interpolated Y{pairs}");
+                c.comments = format!("{} interp of \"{plot}\"", method.name());
+            }
+        }
+    }
+    book
 }
 
 /// Adds a row with the rectangle and its [`Volume`] to the workbook named [`VOLUME_BOOK`], made with
@@ -289,38 +389,6 @@ pub struct ClusterStats {
     pub n: usize,
     pub mean_x: f64,
     pub mean_y: f64,
-}
-
-/// A small line chart of `(u, v)` in the top third of `range`, both scaled to their own extent.
-fn mini_chart(painter: &egui::Painter, range: Rect, pts: &[(f64, f64)]) {
-    let chart = Rect::from_min_max(
-        range.left_top() + egui::vec2(4.0, 20.0),
-        Pos2::new(range.right() - 4.0, range.top() + 20.0 + range.height() / 3.0),
-    );
-    if chart.width() <= 20.0 || chart.height() <= 20.0 {
-        return;
-    }
-    painter.rect_filled(chart, 0.0, Color32::from_rgba_unmultiplied(255, 255, 255, 220));
-    painter.rect_stroke(chart, 0.0, Stroke::new(1.0_f32, Color32::GRAY), egui::StrokeKind::Inside);
-    let finite: Vec<(f64, f64)> = pts.iter().copied().filter(|(u, v)| u.is_finite() && v.is_finite()).collect();
-    let ext = |f: &dyn Fn(&(f64, f64)) -> f64| {
-        finite.iter().map(f).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)))
-    };
-    let ((u0, u1), (v0, v1)) = (ext(&|p| p.0), ext(&|p| p.1));
-    if u1 <= u0 {
-        return;
-    }
-    let vspan = if v1 > v0 { v1 - v0 } else { 1.0 };
-    let line: Vec<Pos2> = finite
-        .iter()
-        .map(|(u, v)| {
-            Pos2::new(
-                chart.left() + ((u - u0) / (u1 - u0)) as f32 * chart.width(),
-                chart.bottom() - ((v - v0) / vspan) as f32 * chart.height(),
-            )
-        })
-        .collect();
-    painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(200, 30, 30))));
 }
 
 /// The options of the FFT gadget's preview window, all on when it opens (measured: Rescale, Log Scale and
@@ -641,6 +709,8 @@ pub struct Integrator {
     /// Integrate only (T357): the area of the absolute value of the curve (Origin's Absolute area type)
     /// instead of the signed area.
     pub absolute: bool,
+    /// Differentiate and Interpolate (T145): their settings.
+    pub di: DiffInterp,
 }
 
 /// Anchor points of the Quick Peaks baseline (Origin's "Maximum Anchor Points" default).
@@ -769,6 +839,118 @@ pub fn write_sigmoid_curve(
     }
 }
 
+/// The name a gadget shows for its plot: the Y column's long name, else its short name.
+fn plot_name(project: &Project, graph: WindowId, layer: usize, plot: usize) -> String {
+    project
+        .graph(graph)
+        .and_then(|g| g.layers.get(layer))
+        .and_then(|l| l.plots.get(plot))
+        .and_then(|p| project.column(p.y))
+        .map(|c| if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() })
+        .unwrap_or_default()
+}
+
+/// The Y axis title of the Differentiate preview's second layer (measured: "1st Deriv").
+pub fn deriv_title(order: usize) -> String {
+    let suffix = match order % 100 {
+        11..=13 => "th",
+        _ => match order % 10 {
+            1 => "st",
+            2 => "nd",
+            3 => "rd",
+            _ => "th",
+        },
+    };
+    format!("{order}{suffix} Deriv")
+}
+
+/// The floating preview graph of the Differentiate gadget (Origin's gDerivative window, measured): two stacked layers
+/// with a shared X axis over the rows used, the curve above and its derivative below, titled "1st Deriv".
+fn deriv_preview(ctx: &egui::Context, graph: WindowId, g: &Integrator, x: &[f64], y: &[f64], name: String) {
+    let d = g.derivative(x, y);
+    let src: Vec<(f64, f64)> = match rows_strictly_in(x, g.x0, g.x1) {
+        Some((a, b)) => x[a - 1..b].iter().copied().zip(y[a - 1..b].iter().copied()).collect(),
+        None => Vec::new(),
+    };
+    egui::Window::new("gDerivative")
+        .id(egui::Id::new(("deriv_preview", graph.0)))
+        .default_size([520.0, 330.0])
+        .default_pos([60.0, 80.0])
+        .show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(500.0, 300.0), Sense::hover());
+            let painter = ui.painter_at(rect);
+            let font = egui::FontId::proportional(10.0);
+            let layers = [(&src, name.as_str()), (&d, "")];
+            let titles = [name.clone(), deriv_title(g.di.order)];
+            let finite = |v: &[(f64, f64)]| -> Vec<(f64, f64)> {
+                v.iter().copied().filter(|p| p.0.is_finite() && p.1.is_finite()).collect()
+            };
+            let all_x: Vec<f64> = finite(&src).iter().map(|p| p.0).collect();
+            let (x0, x1) = all_x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+            if x1.partial_cmp(&x0) != Some(std::cmp::Ordering::Greater) {
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Too few points in the range",
+                    egui::FontId::proportional(12.0),
+                    Color32::DARK_GRAY,
+                );
+                return;
+            }
+            let height = (rect.height() - 40.0) / 2.0;
+            for (i, (pts, _)) in layers.iter().enumerate() {
+                let ground = Rect::from_min_size(
+                    Pos2::new(rect.left() + 50.0, rect.top() + 6.0 + i as f32 * height),
+                    egui::vec2(rect.width() - 80.0, height - 4.0),
+                );
+                painter.rect_stroke(ground, 0.0, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Inside);
+                let pts = finite(pts);
+                let (lo, hi) =
+                    pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.1), b.max(p.1)));
+                let (lo, hi) = if hi > lo { (lo, hi) } else { (lo - 1.0, lo + 1.0) };
+                let pad = 0.05 * (hi - lo);
+                let (ya, yb) = (lo - pad, hi + pad);
+                let px = |xv: f64| ground.left() + ((xv - x0) / (x1 - x0)) as f32 * ground.width();
+                let py = |yv: f64| ground.bottom() - ((yv - ya) / (yb - ya)) as f32 * ground.height();
+                let line: Vec<Pos2> = pts.iter().map(|p| Pos2::new(px(p.0), py(p.1))).collect();
+                painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::BLACK)));
+                let ystep = sheaf_plot::ticks::nice_step((yb - ya) / 4.0);
+                let mut t = (ya / ystep).ceil() * ystep;
+                while t <= yb {
+                    painter.text(
+                        Pos2::new(ground.right() + 3.0, py(t)),
+                        egui::Align2::LEFT_CENTER,
+                        sheaf_core::format::format_general(t, 4),
+                        font.clone(),
+                        Color32::BLACK,
+                    );
+                    t += ystep;
+                }
+                painter.text(
+                    Pos2::new(rect.left() + 8.0, ground.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    &titles[i],
+                    egui::FontId::proportional(11.0),
+                    Color32::BLACK,
+                );
+                if i == 1 {
+                    let xstep = sheaf_plot::ticks::nice_step((x1 - x0) / 6.0);
+                    let mut t = (x0 / xstep).ceil() * xstep;
+                    while t <= x1 {
+                        painter.text(
+                            Pos2::new(px(t), ground.bottom() + 2.0),
+                            egui::Align2::CENTER_TOP,
+                            sheaf_core::format::format_general(t, 4),
+                            font.clone(),
+                            Color32::BLACK,
+                        );
+                        t += xstep;
+                    }
+                }
+            }
+        });
+}
+
 /// What the gadget asks the app to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GadgetOp {
@@ -785,6 +967,8 @@ pub enum GadgetOp {
     /// FFT only (T142): widen the range to take in every row of the plot, with 4 % of the X extent to spare at
     /// each end.
     ExpandRange,
+    /// Differentiate only (T145): Show 1st Derivative or Show 2nd Derivative.
+    DerivOrder(usize),
     Close,
 }
 
@@ -916,40 +1100,51 @@ impl Integrator {
         })
     }
 
-    /// Differentiate gadget: the first derivative at the rows inside the range, as (x, dy/dx).
+    /// Differentiate gadget (T145, measured): the derivative of the rows strictly inside the range, as (x, dy/dx),
+    /// at the settings' order and smoothing. Origin's sheet of `y = x^2` at step 0.5 over 0 to 10 held 1.5 at 0.5, 2x
+    /// inside and 18.5 at 9.5: the end rows use one-sided differences because the rows beyond the range are not
+    /// looked at.
     pub fn derivative(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
-        let Some((a, b)) = rows_in(x, self.x0, self.x1) else { return Vec::new() };
+        let Some((a, b)) = rows_strictly_in(x, self.x0, self.x1) else { return Vec::new() };
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
         if xs.len() < 2 {
             return Vec::new();
         }
-        let d = sheaf_calc::differentiate::differentiate(xs, ys, &Default::default());
+        let opts = sheaf_calc::differentiate::DiffOptions {
+            order: self.di.order.clamp(1, 9),
+            smooth: self.di.smooth,
+            poly: self.di.poly,
+            npts: self.di.window,
+        };
+        let d = sheaf_calc::differentiate::differentiate(xs, ys, &opts);
         xs.iter().copied().zip(d).collect()
     }
 
-    /// Interpolate gadget: the not-a-knot cubic spline through the rows inside the range at 200 even
-    /// steps; empty with fewer than three points.
+    /// Interpolate gadget (T145, measured): the curve through the rows strictly inside the range by the settings'
+    /// method, at the settings' number of points evenly from the left end of the range to the right end (the ends
+    /// are reached by continuing the end segments: Origin's "Y at Left" of `y = x^2` was 7.7 at 2.8, the line through
+    /// the rows 3 and 3.5). Empty with fewer rows than the method needs.
     pub fn interpolated(&self, x: &[f64], y: &[f64]) -> Vec<(f64, f64)> {
-        let Some((a, b)) = rows_in(x, self.x0, self.x1) else { return Vec::new() };
+        let Some((a, b)) = rows_strictly_in(x, self.x0, self.x1) else { return Vec::new() };
         let pts: Vec<(f64, f64)> = x[a - 1..b]
             .iter()
             .zip(&y[a - 1..b])
             .map(|(u, v)| (*u, *v))
             .filter(|(u, v)| u.is_finite() && v.is_finite())
             .collect();
-        if pts.len() < 3 {
+        let need = if self.di.method == InterpKind::Linear { 2 } else { 3 };
+        if pts.len() < need || self.di.npts < 2 {
             return Vec::new();
         }
         let (xs, ys): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
-        let (lo, hi) =
-            (xs.iter().copied().fold(f64::INFINITY, f64::min), xs.iter().copied().fold(f64::NEG_INFINITY, f64::max));
-        let at: Vec<f64> = (0..=200).map(|k| lo + (hi - lo) * f64::from(k) / 200.0).collect();
         let opts = sheaf_calc::interp::InterpOptions {
-            method: sheaf_calc::interp::InterpMethod::CubicSpline,
+            method: self.di.method.method(),
+            boundary: sheaf_calc::interp::SplineBoundary::Natural,
             ..Default::default()
         };
-        let v = sheaf_calc::interp::interp1(&xs, &ys, &at, &opts);
-        at.into_iter().zip(v).collect()
+        let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
+        let (gx, gy) = sheaf_calc::interp::interp1xy(&xs, &ys, self.di.npts, Some(lo), Some(hi), &opts);
+        gx.into_iter().zip(gy).collect()
     }
 
     /// Cluster gadget: the points (with numbers) inside the rectangle, as (row, x, y).
@@ -1375,21 +1570,13 @@ Rise Range={}",
                     None => "No points in the region".to_string(),
                 }
             }
+            // Differentiate (T145, measured): the range shows no label; the derivative is in the preview window.
             (GadgetKind::Differentiate, _, _) => {
-                let d = self.derivative(&x, &y);
-                let xc = (self.x0 + self.x1) / 2.0;
-                let at_centre =
-                    d.iter().filter(|p| p.1.is_finite()).min_by(|p, q| (p.0 - xc).abs().total_cmp(&(q.0 - xc).abs()));
-                mini_chart(&painter, range, &d);
-                match at_centre {
-                    Some(&(px, slope)) => format!(
-                        "dy/dx = {} at x = {}",
-                        sheaf_core::format::format_general(slope, 5),
-                        sheaf_core::format::format_general(px, 5)
-                    ),
-                    None => "Differentiate: too few points in the range".to_string(),
-                }
+                deriv_preview(ui.ctx(), graph, self, &x, &y, plot_name(project, graph, self.layer, self.plot));
+                String::new()
             }
+            // Interpolate (T145, measured): an orange 0.5 pt line over the range and the curve's value at each
+            // end of the range as a two-line label.
             (GadgetKind::Interpolate, _, _) => {
                 let curve = self.interpolated(&x, &y);
                 let line: Vec<Pos2> = curve
@@ -1397,12 +1584,14 @@ Rise Range={}",
                     .filter(|p| p.1.is_finite())
                     .map(|&(u, v)| to_screen(geom.data_to_page(placement.x(u), placement.y(v))))
                     .collect();
-                let n = line.len();
-                painter.add(egui::Shape::line(line, Stroke::new(2.0_f32, Color32::from_rgb(200, 30, 30))));
-                if n > 0 {
-                    "Cubic spline through the range".to_string()
-                } else {
-                    "Interpolate: too few points in the range".to_string()
+                painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::from_rgb(255, 127, 0))));
+                match (curve.first(), curve.last()) {
+                    (Some(l), Some(r)) => format!(
+                        "Y at Left = {}\nY at Right = {}",
+                        sheaf_core::format::format_general(l.1, 5),
+                        sheaf_core::format::format_general(r.1, 5)
+                    ),
+                    _ => "Interpolate: too few points in the range".to_string(),
                 }
             }
             (GadgetKind::Integrate2d, _, _) => {
@@ -1581,13 +1770,13 @@ X Intercept = {}",
                 GadgetKind::QuickPeaks => menus::quick_peaks_gadget_menu(),
                 GadgetKind::Sigmoid => menus::sigmoid_gadget_menu(self.sigmoid_function()),
                 GadgetKind::Fft => menus::fft_gadget_menu(),
+                GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order),
+                GadgetKind::Interpolate => menus::interpolate_gadget_menu(),
                 GadgetKind::RiseTime
                 | GadgetKind::Intersect
                 | GadgetKind::Statistics
                 | GadgetKind::QuickFit
                 | GadgetKind::VerticalCursor
-                | GadgetKind::Differentiate
-                | GadgetKind::Interpolate
                 | GadgetKind::Cluster => menus::rise_time_gadget_menu(),
                 GadgetKind::Integrate2d => menus::integrate_2d_gadget_menu(self.circle, self.end_point_baseline),
             };
@@ -1624,6 +1813,7 @@ mod tests {
             end_point_baseline: false,
             circle: false,
             absolute: false,
+            di: DiffInterp::default(),
         };
         assert!((g.result(&x, &y).unwrap().area - 8.0).abs() < 1e-12, "from 2 to 4 under x + 1");
         g.end_point_baseline = true;

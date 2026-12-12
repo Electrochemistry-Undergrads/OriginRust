@@ -8731,24 +8731,73 @@ unregistered), so this follows Origin's documented behaviour. It reuses the Inte
     first segment that spans the cursor.
 - **Right-click menu:** Delete (Esc) closes the gadget.
 
-## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18, **not measured**)
+## Differentiate and Interpolate gadgets: Gadgets > Differentiate..., Interpolate... (T145, 2026-11-18; measured 2026-12-11)
 
-Origin 2016's Gadgets menu has Differentiate... and Interpolate.... They could not be probed (Origin's COM
-class was unregistered), so this follows Origin's documented behaviour. Both reuse the Integrate gadget's
-range: they open on the active plot over the middle half of the X axis, and the range drags as before.
+**Measured (2026-12-11, Origin's gadgets started from the Gadgets menu and with `addtool_curve_deriv` and
+`addtool_curve_interp` on graphs of data made here: `y = x^2` and `y = x^2 / 1000` at x = 0 to 20 step 0.5 with the X
+axis set to -2 .. 22; their settings dialogs (`-d`) read tab by tab, the graph picture, the gadget menus and New Output
+clicked, and the sheets read cell by cell; raw files stay local).** Both are Gadgets-menu items that **open a settings
+dialog first** (the Gadgets menu runs the dialog; started by the bare command they opened at once with the range 0 to 10
+instead); OK starts the gadget.
 
-- **Differentiate:**
-  - Computes the first derivative at the rows inside the range, with Analysis > Mathematics >
-    Differentiate's defaults (`sheaf_calc::differentiate`).
-  - Draws it as a small chart in the top third of the range, scaled to its own extent.
-  - The label reads "dy/dx = d at x = x", taken at the row nearest the middle of the range, or
-    "Differentiate: too few points in the range".
-- **Interpolate:**
-  - Draws the not-a-knot cubic spline through the points with numbers inside the range, at 200 even
-    steps, in red, 2 pt.
-  - At least three points are needed. The label reads "Cubic spline through the range", or
-    "Interpolate: too few points in the range".
-- **Right-click menu:** Delete (Esc) closes either gadget.
+- **Range:** the dialog's X Scale From and To are 20 % and 70 % of the axis (axis -2 .. 22: 2.8 and 14.8), with Fixed
+  (off). The range is drawn in yellow over the full height of the layer, with the close button and menu arrow at its top
+  right, and the status bar showed a range a pixel off the typed values (2.80109 to 14.8011).
+- **Which rows:** the rows strictly inside the range.
+- **Differentiate (`addtool_curve_deriv`):**
+  - Dialog "Differentiate: addtool_curve_deriv", tabs ROI Box (X Scale From, To, Fixed; Show Tool Name off, "Gadget
+    Differentiate"; Fill Color Auto; **Derivative Order** 1 to 9, default 1) and Smooth (**Savitzky-Golay Smooth** off;
+    Polynomial Order 2 and Points of Window 10, grey until it is ticked).
+  - The range shows **no label**. A preview graph window gDerivative ("gDerivative - Graph1_Layer1_Rect") opens beside
+    it with two stacked layers on one X axis (3.0 to 13.5 for the range 2.8 to 14.8): the curve above (its Y title) and
+    the derivative below titled "1st Deriv". Its workbook wDerivative, sheet 1, holds X and the derivative of the rows
+    used.
+  - **Numbers:** `y = x^2` at step 0.5 with the range 0 to 10 gave 19 rows, X 0.5 to 9.5, derivative 1.5, 2, 3 ... 18,
+    18.5: central differences (2x) inside and one-sided differences at the two end rows (the rows beyond the range are
+    not looked at; the one-sided value at 0.5 is the forward slope 1.5, not the true 1).
+  - **Menu** (the arrow, or right-click): Keep Derivative Graph when Close ROI, Change Data (submenu), Expand to Full
+    Plot(s) Range, Fix ROI Position, Show 1st Derivative (grey while shown), Show 2nd Derivative, Save Theme..., Save as
+    <default>, Load Theme (submenu), Preferences....
+- **Interpolate (`addtool_curve_interp`):**
+  - Dialog "Interpolate: addtool_curve_interp", tabs ROI Box (X Scale, Show Tool Name, Fill Color Auto, **Interpolation
+    Line Color** Orange, **Interpolation Line Width** 0.5 from 0.2 0.5 1 1.5 2 3 4 5), Show on Center-Top of ROI Box
+    (**Y at Left** on, **Y at Right** on, Y at Specified X off), **Interpolate/Extrapolate Options** (**Method** Linear,
+    Cubic Spline, Cubic B-Spline, Akima Spline; **Number of Points** 100; **Fit Limits To** Interpolate to Rectangle Edge,
+    Interpolate/Extrapolate to Rectangle Edge, Data Points, Interpolate/Extrapolate to Full Axis Edge, Custom) and Output
+    To (Result Worksheet Name `[Interpolate]Result`).
+  - **Label** at the top centre, two lines: "Y at Left = 7.7" and "Y at Right = 218.8" for the range 2.8 to 14.8 of `y = x^2`
+    (the curve's value at each edge, five significant digits: 0.00774 and 0.21884 for the spline of `x^2 / 1000`).
+  - **What it draws:** an orange 0.5 pt line over the range. The ends are reached by **continuing the end segments**: the
+    left value 7.7 is the line through rows 3 and 3.5 (9 - 0.2 x 6.5), not the data's own 7.9.
+  - **Numbers:** Number of Points 100 gave 100 rows evenly from the left edge to the right edge (inclusive). Linear is
+    straight lines. Cubic Spline is the **natural** spline (zero second derivative at the end rows) through the rows used,
+    its end cubics continued to the edges: 20 points of `x^2 / 1000` over 2.80109 to 14.8011 gave 0.0077424984 at the left
+    edge (not-a-knot would give 0.007846), 0.0117894140 at the second point and 0.2188717593 at the right edge.
+  - **Menu:** New Output (O), New Output for All Curves (N), New Output for All Layers (L), Go to Report Worksheet (grey at
+    first), Change Data, Expand to Full Plot(s) Range, Fix ROI Position, Interpolate X/Y..., Save Theme..., Save as
+    <default>, Load Theme, Preferences....
+  - **New Output:** makes the workbook "Interpolate", sheet "Result", columns A (X) "Interpolated X1" and B (Y) "Interpolated
+    Y1" with the comment `Linear interp of "Y"`, 100 rows, and adds the curve to the graph as a plot with the legend entry
+    `Linear interp of "Y"`.
+- **Not measured:** Fit Limits To other than the rectangle edge, Y at Specified X, the B-spline and Akima outputs, Keep
+  Derivative Graph, 2nd derivative and Savitzky-Golay numbers, a second New Output (the sheet may grow), the preview
+  graph's tick choice, Fix ROI Position and Change Data.
+
+**Sheaf** follows this (`crates/app/src/app/ui_tests/diff_interp_gadgets.rs`):
+
+- **Opening:** the menu item opens a window titled like Origin's dialog (X From and To, Derivative Order and the
+  Savitzky-Golay options, or Method and Number of Points); OK keeps the gadget, Cancel closes it. The range opens at 20 %
+  to 70 % of the axis and drags as the Integrate gadget's does.
+- **Differentiate** (`Integrator::derivative`): `sheaf_calc::differentiate` of the rows strictly inside the range at the
+  window's order and smoothing (agrees with the numbers above). No label; a floating gDerivative window plots the curve
+  above its derivative ("1st Deriv", "2nd Deriv"). The menu is Origin's list; Expand, Show 1st and 2nd Derivative and
+  Preferences work, the rest is grey.
+- **Interpolate** (`Integrator::interpolated`): the chosen method (natural cubic spline) through the rows strictly inside, at
+  the number of points between the two edges with the end segments continued, an orange line and the two-line label. At
+  least two rows (three for the splines). New Output writes the sheet above (one undo step "Interpolate"; a second output
+  adds a numbered pair of columns).
+- **Not done:** the plot added to the graph by New Output, Fit Limits To, Y at Specified X, Fixed, line colour and width,
+  Keep Derivative Graph, the wDerivative workbook, themes.
 
 ## Cluster gadget: Gadgets > Cluster... (T146, 2026-11-19, **not measured**)
 

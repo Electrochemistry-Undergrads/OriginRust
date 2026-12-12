@@ -62,6 +62,7 @@ fn cumulative_shading(case: ShadeCase) -> (Paths, Paths) {
         end_point_baseline: baseline,
         circle: false,
         absolute: false,
+        di: Default::default(),
     };
     let (x, y) = gadget_xy(project(&h), id, 0, 1).unwrap();
     let expected_y = if masked {
@@ -203,6 +204,7 @@ fn gadgets_skip_filtered_and_masked_rows_and_the_reader_keeps_its_rows() {
         end_point_baseline: false,
         circle: false,
         absolute: false,
+        di: Default::default(),
     };
     assert_eq!(stats.stats(&gx, &gy).unwrap().n, all_x.len() - 2);
 }

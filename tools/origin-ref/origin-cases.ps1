@@ -9,14 +9,15 @@ param(
     [switch]$NoTest
 )
 # Data-driven Origin comparisons in one command: case files -> lines script -> Origin (one session for all
-# cases) -> JSON fixtures in crates/calc/tests/data/origin -> cargo test --test origin_cases.
+# cases) -> JSON fixtures in crates/<crate>/tests/data/origin -> cargo test --test origin_cases in each crate
+# the case files name (`"crate"`, default calc).
 # See README.md, "Data-driven comparisons". Needs Origin only when -NoOrigin is not given.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $here '..\..')).Path
 $runDir = Join-Path $here 'cases\.run'
 New-Item -ItemType Directory -Force $runDir | Out-Null
-$fixtures = Join-Path $repo 'crates\calc\tests\data\origin'
+$fixtures = Join-Path $repo 'crates\{crate}\tests\data\origin'
 if ($Cases.Count -eq 0) { $Cases = @(Get-ChildItem (Join-Path $here 'cases') -Filter *.json | ForEach-Object FullName) }
 $Cases = @($Cases | ForEach-Object { if (Test-Path $_) { (Resolve-Path $_).Path } else { Join-Path $here "cases\$_" } })
 $py = @('-I', (Join-Path $here 'origin_cases.py'))
@@ -59,7 +60,15 @@ if (-not $NoOrigin) {
 if (-not $NoTest) {
     Push-Location $repo
     $ErrorActionPreference = 'Continue'   # cargo writes its progress to stderr
-    try { cargo test -p sheaf-calc --test origin_cases -- --nocapture } finally { Pop-Location }
+    # One test per crate the chosen case files name.
+    $crates = @($Cases | ForEach-Object { $c = (Get-Content $_ -Raw | ConvertFrom-Json).crate; if ($c) { $c } else { 'calc' } } | Sort-Object -Unique)
+    $failed = 0
+    try {
+        foreach ($c in $crates) {
+            cargo test -p "sheaf-$c" --test origin_cases -- --nocapture
+            if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
+        }
+    } finally { Pop-Location }
     "Total: {0:N1} s" -f $sw.Elapsed.TotalSeconds
-    exit $LASTEXITCODE
+    exit $failed
 }

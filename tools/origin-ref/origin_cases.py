@@ -6,7 +6,8 @@
 `gen` writes one lines script for `run-labtalk-safe.ps1` covering every case file given (one Origin session for
 all of them) and a map file that `parse` needs. `parse` reads the raw output of one or more runs (a run that hit
 the watchdog leaves its remaining cases "not_run"; a later run of those cases fills them in) and writes one fixture
-per suite, `<suite>.json`, into DIR (crates/calc/tests/data/origin/). With --keep-previous a case that is not in
+per suite, `<suite>.json`, into DIR (crates/<crate>/tests/data/origin/; a `{crate}` in DIR is replaced by the case
+file's `crate`, default calc). With --keep-previous a case that is not in
 the raw output keeps the Origin record of the fixture already in DIR (used to re-parse after editing case files). Every case gets an Origin status: ok, error
 (a command returned False or threw; the messages are kept), timeout or not_run. Nothing is dropped.
 
@@ -124,7 +125,7 @@ def gen(argv):
     for path in case_files:
         s, books, cases = load_suite(path)
         suite = s['suite']
-        entry = {'suite': suite, 'source': os.path.basename(path), 'about': s.get('about', ''),
+        entry = {'suite': suite, 'crate': s.get('crate', 'calc'), 'source': os.path.basename(path), 'about': s.get('about', ''),
                  'books': books, 'cases': []}
         todo = [c for c in cases if f'{suite}/{c["id"]}' not in exclude]
         if not todo:
@@ -285,10 +286,12 @@ def parse(argv):
             results[key] = body
         if cut and last_case:
             results[last_case] = results[last_case] + ['#CUT ' + cut]
-    os.makedirs(out_dir, exist_ok=True)
     summary = {'ok': 0, 'error': 0, 'timeout': 0, 'not_run': 0}
+    out_pattern = out_dir
     for s in mp['suites']:
         suite = s['suite']
+        out_dir = out_pattern.replace('{crate}', s.get('crate', 'calc'))
+        os.makedirs(out_dir, exist_ok=True)
         fixture = {'suite': suite, 'about': s['about'],
                    'note': f'Made by tools/origin-ref/origin_cases.py from cases/{s["source"]}. Do not edit by hand.',
                    'books': s['books'], 'cases': []}

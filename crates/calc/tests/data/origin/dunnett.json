@@ -1,0 +1,344 @@
+{
+ "suite": "dunnett",
+ "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Sheaf's (which agrees with scipy).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/dunnett.json. Do not edit by hand.",
+ "books": {
+  "d01": {
+   "A": [
+    10.2,
+    11.5,
+    9.8,
+    12.1,
+    10.7,
+    11.0,
+    9.5,
+    10.9
+   ],
+   "B": [
+    12.8,
+    13.9,
+    12.1,
+    14.6,
+    13.3,
+    12.7,
+    13.8,
+    14.2
+   ],
+   "C": [
+    10.9,
+    11.8,
+    10.1,
+    12.4,
+    11.6,
+    11.2,
+    10.5,
+    12.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "tukey",
+   "tool": "oneway",
+   "book": "d01",
+   "args": {
+    "method": 1,
+    "alpha": 0.05
+   },
+   "tol": {
+    "groups": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "model": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "error": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 0
+     }
+    ],
+    "total": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "f": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "p": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "r_squared": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "cov": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "root_mse": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "grand_mean": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "se": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "stat": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "sig": {
+     "abs": 0
+    },
+    "cp": [
+     {
+      "rel": 0.01
+     },
+     {
+      "rel": 1e-06
+     },
+     {
+      "rel": 0.001
+     }
+    ],
+    "lcl": {
+     "abs": 2e-05
+    },
+    "ucl": {
+     "abs": 2e-05
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "note": "Origin lists the pairs (B A), (C A), (C B), later level minus earlier.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "groups": [
+      8.0,
+      10.712499999999999,
+      0.86427095619041,
+      0.3055659269524102,
+      8.0,
+      13.424999999999999,
+      0.8481071360893708,
+      0.2998511535507481,
+      8.0,
+      11.3125,
+      0.7827378689117909,
+      0.2767396274995171
+     ],
+     "model": [
+      2.0,
+      32.48083333333334,
+      16.24041666666667
+     ],
+     "error": [
+      21.0,
+      14.552500000000006,
+      0.6929761904761907
+     ],
+     "total": [
+      23.0,
+      47.033333333333346
+     ],
+     "f": [
+      23.43574987115615
+     ],
+     "p": [
+      4.472850819947638e-06
+     ],
+     "r_squared": [
+      0.6905917788802267
+     ],
+     "cov": [
+      0.07044727064709873
+     ],
+     "root_mse": [
+      0.8324519148132166
+     ],
+     "grand_mean": [
+      11.816666666666666
+     ],
+     "pair": [
+      0.0,
+      1.0,
+      2.0
+     ],
+     "diff": [
+      2.7125000000000004,
+      0.6000000000000014,
+      -2.112499999999999
+     ],
+     "lcl": [
+      1.663381823164354,
+      -0.4491181768356449,
+      -3.1616181768356455
+     ],
+     "ucl": [
+      3.761618176835647,
+      1.6491181768356478,
+      -1.0633818231643526
+     ],
+     "se": [
+      0.4162259574066083,
+      0.4162259574066083,
+      0.4162259574066083
+     ],
+     "stat": [
+      9.216278369178225,
+      2.0386237867306716,
+      7.177654582447554
+     ],
+     "cp": [
+      5.369597519733205e-06,
+      0.3385770722314926,
+      0.00014296086610077197
+     ],
+     "sig": [
+      1.0,
+      0.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "holm",
+   "tool": "holm",
+   "book": "d01",
+   "args": {
+    "k": 3,
+    "method": 7,
+    "alpha": 0.05
+   },
+   "tol": {
+    "rc": {
+     "abs": 0
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "stat": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "p": {
+     "rel": 0.0001,
+     "abs": 0
+    },
+    "alpha": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "sig": {
+     "abs": 0
+    }
+   },
+   "note": "Rows sorted by ascending p, signed t, level alpha / (m - rank + 1).",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rc": 0.0,
+     "pair": [
+      0.0,
+      2.0,
+      1.0
+     ],
+     "diff": [
+      2.7125000000000004,
+      -2.112499999999999,
+      0.6000000000000014
+     ],
+     "se": [
+      0.4162259574066083,
+      0.4162259574066083,
+      0.4162259574066083
+     ],
+     "stat": [
+      6.516892932148818,
+      -5.075368228263362,
+      1.441524703885456
+     ],
+     "p": [
+      1.863491685945366e-06,
+      5.017639962362629e-05,
+      0.16418359678714534
+     ],
+     "alpha": [
+      0.016666666666666666,
+      0.025,
+      0.05
+     ],
+     "sig": [
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   }
+  }
+ ]
+}

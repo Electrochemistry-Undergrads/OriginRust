@@ -72,6 +72,9 @@ pub fn within(got: f64, want: f64, tol: &Value) -> bool {
     if want.is_nan() || got.is_nan() {
         return want.is_nan() && got.is_nan();
     }
+    if got == want {
+        return true; // also equal infinities
+    }
     let rel = tol["rel"].as_f64().unwrap_or(0.0);
     let abs = tol["abs"].as_f64().unwrap_or(0.0);
     (got - want).abs() <= abs + rel * want.abs()
@@ -91,6 +94,8 @@ pub fn tol_for<'a>(tols: &'a Value, name: &str, i: usize) -> &'a Value {
 
 pub fn origin_value(x: &Value) -> f64 {
     match x {
+        Value::String(s) if s == "Infinity" => f64::INFINITY,
+        Value::String(s) if s == "-Infinity" => f64::NEG_INFINITY,
         Value::String(s) => text_code(s),
         other => other.as_f64().unwrap_or(f64::NAN),
     }

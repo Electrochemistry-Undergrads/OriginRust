@@ -224,6 +224,8 @@ def num(text):
     v = float(text)
     if v == MISSING or math.isnan(v):
         return None
+    if math.isinf(v):  # JSON has no infinity: kept as a string, read back as infinity by origin_value
+        return 'Infinity' if v > 0 else '-Infinity'
     return v
 
 

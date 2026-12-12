@@ -1,0 +1,408 @@
+{
+ "suite": "dunnett",
+ "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Sheaf's (which agrees with scipy).",
+ "setup": [
+  "int rc = run.LoadOC(%WORK%stats-ref.c, 16);",
+  "?rc",
+  "int rc2 = run.LoadOC(%WORK%stats4/stats4-ref.c, 16);",
+  "?rc2"
+ ],
+ "books": {
+  "d01": {
+   "A": [
+    10.2,
+    11.5,
+    9.8,
+    12.1,
+    10.7,
+    11.0,
+    9.5,
+    10.9
+   ],
+   "B": [
+    12.8,
+    13.9,
+    12.1,
+    14.6,
+    13.3,
+    12.7,
+    13.8,
+    14.2
+   ],
+   "C": [
+    10.9,
+    11.8,
+    10.1,
+    12.4,
+    11.6,
+    11.2,
+    10.5,
+    12.0
+   ]
+  }
+ },
+ "profiles": {
+  "oneway": {
+   "origin": "{@rc} = sheaf_anova(0, 1, 2, {method}, 4, {alpha});",
+   "pre": [
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "groups": {
+     "col": 4,
+     "row": 1,
+     "n": 12
+    },
+    "model": {
+     "col": 4,
+     "row": 13,
+     "n": 3
+    },
+    "error": {
+     "col": 4,
+     "row": 16,
+     "n": 3
+    },
+    "total": {
+     "col": 4,
+     "row": 19,
+     "n": 2
+    },
+    "f": {
+     "col": 4,
+     "row": 22,
+     "n": 1
+    },
+    "p": {
+     "col": 4,
+     "row": 23,
+     "n": 1
+    },
+    "r_squared": {
+     "col": 4,
+     "row": 24,
+     "n": 1
+    },
+    "cov": {
+     "col": 4,
+     "row": 25,
+     "n": 1
+    },
+    "root_mse": {
+     "col": 4,
+     "row": 26,
+     "n": 1
+    },
+    "grand_mean": {
+     "col": 4,
+     "row": 27,
+     "n": 1
+    },
+    "pair": {
+     "col": 6,
+     "row": 0,
+     "n": 3
+    },
+    "diff": {
+     "col": 7,
+     "row": 0,
+     "n": 3
+    },
+    "lcl": {
+     "col": 8,
+     "row": 0,
+     "n": 3
+    },
+    "ucl": {
+     "col": 9,
+     "row": 0,
+     "n": 3
+    },
+    "se": {
+     "col": 10,
+     "row": 0,
+     "n": 3
+    },
+    "stat": {
+     "col": 11,
+     "row": 0,
+     "n": 3
+    },
+    "cp": {
+     "col": 12,
+     "row": 0,
+     "n": 3
+    },
+    "sig": {
+     "col": 13,
+     "row": 0,
+     "n": 3
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "tol": {
+    "groups": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "model": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "error": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "total": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-11,
+      "abs": 1e-14
+     }
+    ],
+    "f": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "p": {
+     "rel": 1e-06,
+     "abs": 1e-09
+    },
+    "r_squared": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "cov": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "root_mse": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "grand_mean": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "se": {
+     "rel": 1e-11,
+     "abs": 1e-14
+    },
+    "stat": {
+     "rel": 1e-09,
+     "abs": 1.0000000000000002e-12
+    },
+    "sig": {
+     "abs": 0
+    }
+   }
+  },
+  "holm": {
+   "origin": "{@rc} = sheaf_mc({k}, {method}, {alpha});",
+   "pre": [
+    "wks.ncols = {k};"
+   ],
+   "sheet": {
+    "pair": {
+     "col": "k+1",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "diff": {
+     "col": "k+2",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "se": {
+     "col": "k+3",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "stat": {
+     "col": "k+5",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "p": {
+     "col": "k+6",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "alpha": {
+     "col": "k+7",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    },
+    "sig": {
+     "col": "k+8",
+     "row": 0,
+     "n": "k*(k-1)//2"
+    }
+   },
+   "tol": {
+    "rc": {
+     "abs": 0
+    },
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "stat": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "p": {
+     "rel": 2e-05,
+     "abs": 1e-12
+    },
+    "alpha": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    },
+    "sig": {
+     "abs": 0
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "tukey",
+   "tool": "oneway",
+   "profile": "oneway",
+   "book": "d01",
+   "args": {
+    "method": 1,
+    "alpha": 0.05
+   },
+   "tol": {
+    "error": [
+     {
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 0
+     },
+     {
+      "rel": 1e-12,
+      "abs": 0
+     }
+    ],
+    "f": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "se": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "stat": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "cp": [
+     {
+      "rel": 0.01
+     },
+     {
+      "rel": 1e-06
+     },
+     {
+      "rel": 0.001
+     }
+    ],
+    "lcl": {
+     "abs": 2e-05
+    },
+    "ucl": {
+     "abs": 2e-05
+    }
+   },
+   "note": "Origin lists the pairs (B A), (C A), (C B), later level minus earlier."
+  },
+  {
+   "id": "holm",
+   "tool": "holm",
+   "profile": "holm",
+   "book": "d01",
+   "args": {
+    "k": 3,
+    "method": 7,
+    "alpha": 0.05
+   },
+   "tol": {
+    "diff": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "stat": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "p": {
+     "rel": 0.0001,
+     "abs": 0
+    },
+    "alpha": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "note": "Rows sorted by ascending p, signed t, level alpha / (m - rank + 1)."
+  }
+ ]
+}

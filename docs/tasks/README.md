@@ -143,7 +143,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T142](T142-fft-gadget.md) | Gadgets > FFT (B9 slice) | S | done 2026-11-18, measured and matched 2026-12-08 (graphing "FFT gadget"); left: QkFFT sheet, Fix ROI Position, Change Data, themes |
 | [T143](T143-statistics-quick-fit-gadgets.md) | Gadgets > Statistics, Quick Fit (B9 slice) | S | done 2026-11-18, measured 2026-12-08 (graphing "Statistics and Quick Fit gadgets"); left: other fit functions, settings dialogs, New Output |
 | [T144](T144-vertical-cursor.md) | Gadgets > Vertical Cursor (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Vertical Cursor gadget"); left: Output Report, Preferences, Add Tag and Label, Link/Unlink |
-| [T145](T145-differentiate-interpolate-gadgets.md) | Gadgets > Differentiate, Interpolate (B9 slice) | S | done 2026-11-18 (graphing "Differentiate and Interpolate gadgets"), not measured; left: settings, previews, output |
+| [T145](T145-differentiate-interpolate-gadgets.md) | Gadgets > Differentiate, Interpolate (B9 slice) | S | done 2026-11-18, measured 2026-12-11 (graphing "Differentiate and Interpolate gadgets"); left: Fit Limits To, Y at Specified X, the plot New Output adds, Keep Derivative Graph, themes |
 | [T146](T146-cluster-gadget.md) | Gadgets > Cluster (B9 slice) | S | done 2026-11-19, measured 2026-12-11 (graphing "Cluster gadget"); left: Preferences, Create Categories, circular ROI |
 | [T147](T147-label-clipboard.md) | Graph text label Cut/Copy (B2 slice) | S | done 2026-11-19 (graphing 17.8), not measured; left: Edit menu and keyboard routes |
 | [T148](T148-title-clipboard.md) | Axis title Cut/Copy (B2 slice) | S | done 2026-11-19 (graphing 17.8), not measured; left: title order |

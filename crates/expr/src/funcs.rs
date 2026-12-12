@@ -258,25 +258,42 @@ pub(crate) fn truthy(x: f64) -> bool {
     x != 0.0 && !x.is_nan()
 }
 
+/// The number Origin 2016 stores for a missing value (`NANUM`). Ordered comparisons read a missing operand as this
+/// number (measured, T685: with a missing cell `col(A)<0` and `col(A)>-5` are 1, `col(A)>=0` and `col(A)>0` are 0, and
+/// `col(A)==-1.23456789e-300` is 1).
+pub(crate) const ORIGIN_MISSING: f64 = -1.23456789e-300;
+
+/// Origin 2016 keeps no infinite value: a result that overflows is missing (measured, T685: `exp(1000)`, `2^1024`,
+/// `1e300*1e300` and `-exp(1000)` give missing cells).
+#[inline(always)]
+pub(crate) fn finite(x: f64) -> f64 {
+    if x.is_infinite() { NA } else { x }
+}
+
+#[inline(always)]
+fn ordered(x: f64) -> f64 {
+    if x.is_nan() { ORIGIN_MISSING } else { x }
+}
+
 #[inline(always)]
 pub(crate) fn apply_bin(op: BinOp, a: f64, b: f64) -> f64 {
     match op {
-        BinOp::Add => a + b,
-        BinOp::Sub => a - b,
-        BinOp::Mul => a * b,
+        BinOp::Add => finite(a + b),
+        BinOp::Sub => finite(a - b),
+        BinOp::Mul => finite(a * b),
         BinOp::Div => {
             if b == 0.0 {
                 NA
             } else {
-                a / b
+                finite(a / b)
             }
         }
         BinOp::Rem => rem(a, b),
-        BinOp::Pow => pow(a, b),
-        BinOp::Lt => f64::from(a < b),
-        BinOp::Le => f64::from(a <= b),
-        BinOp::Gt => f64::from(a > b),
-        BinOp::Ge => f64::from(a >= b),
+        BinOp::Pow => finite(pow(a, b)),
+        BinOp::Lt => f64::from(ordered(a) < ordered(b)),
+        BinOp::Le => f64::from(ordered(a) <= ordered(b)),
+        BinOp::Gt => f64::from(ordered(a) > ordered(b)),
+        BinOp::Ge => f64::from(ordered(a) >= ordered(b)),
         // A missing value equals another missing value (so `col(A)==1/0` finds the gaps).
         BinOp::Eq => f64::from(a == b || (a.is_nan() && b.is_nan())),
         BinOp::Ne => f64::from(!(a == b || (a.is_nan() && b.is_nan()))),
@@ -364,7 +381,8 @@ fn rmod(a: f64, b: f64) -> f64 {
 /// A missing base or exponent gives missing, even where IEEE `pow` would give 1 (`x^0`, `1^x`).
 #[inline]
 pub(crate) fn pow(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() || (a == 0.0 && b < 0.0) { NA } else { a.powf(b) }
+    // `0^0` is missing in Origin 2016 too (T685), as is `0^-1`.
+    if a.is_nan() || b.is_nan() || (a == 0.0 && b <= 0.0) { NA } else { a.powf(b) }
 }
 
 fn sqr(x: f64) -> f64 {

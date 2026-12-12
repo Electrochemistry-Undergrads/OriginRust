@@ -667,8 +667,8 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 ev(host, b, row)
             }
         }
-        C::U(f, a) => f(ev(host, a, row)),
-        C::B(f, a, b) => f(ev(host, a, row), ev(host, b, row)),
+        C::U(f, a) => funcs::finite(f(ev(host, a, row))),
+        C::B(f, a, b) => funcs::finite(f(ev(host, a, row), ev(host, b, row))),
         C::MinMax(max, args) => {
             let mut it = args.iter().map(|a| ev(host, a, row));
             let first = it.next().unwrap_or(NA);
@@ -679,7 +679,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             for (slot, a) in buf.iter_mut().zip(args) {
                 *slot = ev(host, a, row);
             }
-            f(&buf[..args.len().min(4)])
+            funcs::finite(f(&buf[..args.len().min(4)]))
         }
         C::Rand { gauss, state } => {
             if *gauss {
@@ -1013,14 +1013,14 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
                 ev_v(host, b, row)
             }
         }
-        V::U(f, a) => Value::Num(f(num(a))),
-        V::B(f, a, b) => Value::Num(f(num(a), num(b))),
+        V::U(f, a) => Value::Num(funcs::finite(f(num(a)))),
+        V::B(f, a, b) => Value::Num(funcs::finite(f(num(a), num(b)))),
         V::N(f, args) => {
             let mut buf = [0.0; 4];
             for (slot, a) in buf.iter_mut().zip(args) {
                 *slot = num(a);
             }
-            Value::Num(f(&buf[..args.len().min(4)]))
+            Value::Num(funcs::finite(f(&buf[..args.len().min(4)])))
         }
         V::MinMax(max, args) => {
             let mut it = args.iter().map(num);

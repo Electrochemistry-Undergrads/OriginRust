@@ -493,7 +493,16 @@ impl<'a> Fitter<'a> {
             Weighting::None => vec![1.0; n_all],
             Weighting::Instrumental(err) => {
                 check_len(err.len(), n_all)?;
-                err.iter().map(|e| if *e > 0.0 { 1.0 / (e * e) } else { f64::NAN }).collect()
+                // Origin 2016 (T705): a negative error weighs as its absolute value, and an error of 0 stops
+                // the fit; a missing error leaves the point out (Sheaf's choice: Origin's fit did not run).
+                if err.contains(&0.0) {
+                    return Err(FitError::Failed(
+                        "instrumental weighting needs errors other than zero (the weight is 1/err^2); \
+                         a point with an error of 0 cannot be weighted"
+                            .to_string(),
+                    ));
+                }
+                err.iter().map(|e| 1.0 / (e * e)).collect()
             }
             Weighting::Statistical => {
                 // Same rule as the linear fits: w = 1 / |y| (Origin's result for a negative y equals

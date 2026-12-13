@@ -1328,7 +1328,10 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
 - **Quartiles** (25, 50, 75 %): the estimate is the smallest event time with `S <= 1 - p`. Its lower and upper limits are
   the smallest event times at which the **linear** limits `S -/+ z se` are at or below `1 - p` (lower limit of the quartile
   from the lower limit of `S`, upper limit from the upper one; z for 95 %). When the upper limit is never reached Origin
-  gives the largest event time (seen once, for a quartile whose estimate is reached; for a quartile never reached Sheaf gives no limits, unmeasured).
+  gives the largest event time (seen twice, for a quartile whose estimate is reached). A quartile whose estimate is never
+  reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T717: events at
+  1 and 2 of ten cases leave the 25 % row empty although `S - z se` is 0.714 at time 1; events at 1..4 give 25 %: 3 with
+  limits 1 and 4, and empty 50 and 75 % rows).
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
   the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
@@ -1394,8 +1397,7 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
   `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, the quartile limits when the estimate itself or the
-  lower limit is never reached (Sheaf gives none), the mean variance factor when there is exactly one event, more than
+  options (1 - S, hazard, ln S) beyond their first column group, the mean variance factor when there is exactly one event, more than
   three groups, stratified and trend tests, left-truncated data, the Input Data and Notes tables (not written by
   Sheaf), text censor values, and the default confidence level.
 

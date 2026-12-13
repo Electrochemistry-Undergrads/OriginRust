@@ -32,7 +32,9 @@ pub struct IntegrateResult {
     /// X of the first and last valid point of the range (`x1`, `x2`).
     pub x1: f64,
     pub x2: f64,
-    /// Row of the first point of the range and `i1 + valid points - 1` (`i1`, `i2`).
+    /// Row of the first point of the range (`i1`) and `i2`: the last row of a given row range, else `i1 + valid
+    /// points - 1` (measured T707: rows 3..8 with a gap give 8, also when the gap is row 8; the whole column of
+    /// 10 rows with one gap gives 9).
     pub i1: usize,
     pub i2: usize,
     /// Signed value of the point with the largest magnitude, after the baseline (`y0`).
@@ -114,7 +116,7 @@ pub fn integrate(x: &[f64], y: &[f64], opts: &IntegrateOptions) -> Option<Integr
         x1: xs[0],
         x2: xs[m - 1],
         i1: lo,
-        i2: lo + m - 1,
+        i2: if opts.rows.is_some() { hi } else { lo + m - 1 },
         peak_height: ys[k],
         peak_x: xs[k],
         width,

@@ -40,8 +40,12 @@ Algorithm (observed unless marked):
 * Baseline: `y - (ya + (yb - ya)(x - xa)/(xb - xa))` with `(xa, ya)`, `(xb, yb)` the first and last
   valid point; everything below (area, cumulative, peak figures) uses the corrected curve.
 * `x1`, `x2`: X of the first and last valid point of the range. `i1` is the first row of the range
-  and `i2 = i1 + (number of valid points) - 1` (so a missing value inside lowers `i2`; with a
-  missing value and a row range together this is inferred, not observed).
+  (also when that row is missing). Without a row range `i2 = i1 + (number of valid points) - 1`, so a
+  missing value lowers it (10 rows with one gap give 9); with a row range `i2` is the range's last row
+  whatever its gaps (rows 3..8 give 8 with a gap at row 5, at row 8 or at rows 4 and 5; measured T707,
+  `re-workspace/scratch/t707`).
+* One valid point: `integ1` fails (Sheaf: no result). No valid point at all: Origin reports every output as
+  0 (area, `x1`, `i1`, ...); Sheaf gives no result there too.
 * `y0`, `x0`: the point of largest magnitude `|y|` (after the baseline), with its sign; a tie (a flat
   top, or equal positive and negative extremes) goes to the first row.
 * `dx`, the width at half height. Level `lev = y0 / 2`. The direction of the peak is the sign of

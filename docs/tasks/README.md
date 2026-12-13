@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T695](T695-matlab-structures.md) | MATLAB structures: their fields imported, named as Origin's hierarchical import (\`Data1.aa\`) | S | done 2026-12-12 (import-matlab 2) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
 | [T692](T692-constant-autoscale-review.md) | Review fixes: constant-data autoscale (extreme values, custom formula axes, .opj writer) and query comparisons (text branches, Not missing preset) | XS | done 2026-12-12 (graphing 4) |

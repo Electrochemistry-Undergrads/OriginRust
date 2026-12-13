@@ -376,3 +376,28 @@ fn every_sample_file_imports_with_sensible_counts() {
         assert!(rows > 0, "{}: no values", f.display());
     }
 }
+
+#[test]
+fn damaged_bytes_give_errors_not_panics() {
+    // Every byte of a small project set to 0x00 and 0xFF in turn (T694): an error or data, never a panic.
+    let file = project(&[
+        numeric_record("Book1_A", &[1.0, 2.0, 3.0]),
+        text_record("Book1_C", &["x", "", "z"]),
+        numeric_record("Book1_A@2", &[10.0, 20.0]),
+        window_record("Book1", "My data", &["Sheet1", "Counts"], true),
+    ]);
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut panics = Vec::new();
+    for at in 0..file.len() {
+        for v in [0x00u8, 0xFF] {
+            let mut b = file.clone();
+            b[at] = v;
+            if std::panic::catch_unwind(|| drop(read_opju_bytes(&b, Path::new("t.opju")))).is_err() {
+                panics.push((at, v));
+            }
+        }
+    }
+    std::panic::set_hook(hook);
+    assert!(panics.is_empty(), "{} of {} bytes: {:?}", panics.len(), file.len(), &panics[..panics.len().min(12)]);
+}

@@ -145,8 +145,13 @@ Each item is what Origin has to be asked; Sheaf's current choice is stated above
 1-6. Average: measured, see section 4. Still open: spline interpolation next to a curve's end, Origin's
    Custom X choice and Follow Curve Trace (an X that turns back is sorted, measured in T325), and what Same as Source X does with X values that are not shared.
 7. Intersect: more or fewer than two input curves (Origin may accept a reference curve or a range of several);
-   the order of the output points; whether touching points and coincident stretches are reported at all, and
-   how (we report the two ends of a stretch); the treatment of a point that is a vertex of both curves.
+   (measured T722, `re-workspace/scratch/intersect-touch`: Origin lists the points by X from the smallest up, also
+   for a curve whose X falls; it leaves out a touch such as a peak on the other curve, but lists an end of a curve
+   that lies on the other; a crossing at a vertex of both curves comes once; a coincident stretch comes out as a
+   point at every one of its sample points, 4/999 apart over 0..4, which shows that Origin intersects the curves on
+   an interpolation grid. Sheaf now lists by X when the first curve's X runs one way and lists the ends that lie on
+   the other curve; it keeps the stretch's two ends, and its own order along the first curve for curves that turn
+   back, such as cyclic voltammograms.)
 8-9. Intersect output names and Polygon Area sign and self-crossing rule: measured, section 4. Still open:
    whether Origin reports a centroid and perimeter (its X-Function outputs only the area).
 10. Polygon Area: input of a single polyline given as an X and a Y column versus a selection of several

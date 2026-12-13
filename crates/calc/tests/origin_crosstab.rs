@@ -228,25 +228,25 @@ fn empty_cells_negative_kappa_and_bowker_pairs_match_origin() {
     let name = "kneg";
     rel(name, "kappa", k.value, -0.5714285714285714, 1e-12);
     rel(name, "se", k.se, 0.21707883928846922, 1e-12);
-    rel(name, "lcl", k.lcl, -0.99689527823972945, 1e-12);
+    rel(name, "lcl", k.lcl, -0.9968952782397295, 1e-12);
     rel(name, "ucl", k.ucl, -0.14596186461741334, 1e-12);
     rel(name, "z", k.z, -2.1602468994692865, 1e-12);
     rel(name, "p one", k.p_one_sided, 0.015376780629637304, 1e-8);
     rel(name, "p two", k.p_two_sided, 0.030753561259274607, 1e-8);
     let k = t.kappa(0.1).unwrap();
-    rel(name, "lcl 0.1", k.lcl, -0.92849148756662558, 1e-12);
-    rel(name, "ucl 0.1", k.ucl, -0.21436565529051721, 1e-12);
+    rel(name, "lcl 0.1", k.lcl, -0.9284914875666256, 1e-12);
+    rel(name, "ucl 0.1", k.ucl, -0.2143656552905172, 1e-12);
     let o = t.odds_ratio(0.1).unwrap();
-    rel(name, "or", o.value, 0.066666666666666666, 1e-12);
-    rel(name, "or lcl 0.1", o.lcl, 0.0070456273723963981, 1e-12);
-    rel(name, "or ucl 0.1", o.ucl, 0.63080889884370572, 1e-12);
+    rel(name, "or", o.value, 0.06666666666666667, 1e-12);
+    rel(name, "or lcl 0.1", o.lcl, 0.007045627372396398, 1e-12);
+    rel(name, "or ucl 0.1", o.ucl, 0.6308088988437057, 1e-12);
     let b = t.bowker().unwrap();
-    rel(name, "mcnemar", b.statistic, 0.090909090909090912, 1e-12);
+    rel(name, "mcnemar", b.statistic, 0.09090909090909091, 1e-12);
     rel(name, "mcnemar p", b.p, 0.7630246006912752, 5e-6);
     // Bowker counts every pair in its df, also the empty ones.
     for (t, stat, p) in [
-        ([[4, 2, 0], [3, 5, 1], [0, 2, 6]], 0.53333333333333333, 0.91150951672251934),
-        ([[4, 0, 0], [0, 5, 1], [0, 2, 6]], 0.33333333333333331, 0.95364217714420718),
+        ([[4, 2, 0], [3, 5, 1], [0, 2, 6]], 0.5333333333333333, 0.9115095167225193),
+        ([[4, 0, 0], [0, 5, 1], [0, 2, 6]], 0.3333333333333333, 0.9536421771442072),
     ] {
         let b = table(&[&t[0], &t[1], &t[2]]).bowker().unwrap();
         rel("bowker", "statistic", b.statistic, stat, 1e-12);
@@ -255,5 +255,5 @@ fn empty_cells_negative_kappa_and_bowker_pairs_match_origin() {
     }
     let k = table(&[&[12, 4, 2], &[3, 10, 5], &[1, 6, 14]]).kappa(0.1).unwrap();
     rel("kap3", "lcl 0.1", k.lcl, 0.28750480644119314, 1e-12);
-    rel("kap3", "ucl 0.1", k.ucl, 0.60416186022547336, 1e-12);
+    rel("kap3", "ucl 0.1", k.ucl, 0.6041618602254734, 1e-12);
 }

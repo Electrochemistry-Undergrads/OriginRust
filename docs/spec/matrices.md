@@ -70,7 +70,7 @@ For a matrix with `rows` x `cols`:
 | Rotate 90 counter-clockwise | `new[r][c] = old[c][cols-1-r]`; new X range = old Y range, new Y range = old X range reversed |
 | Rotate 180 | both axes mirrored; both ranges reversed (the coordinates travel with the values) |
 | Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by bilinear interpolation at fractional position `k * (n - 1) / (N - 1)` |
-| Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. Missing cells are left out of the mean: not measured in Origin |
+| Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. A missing cell counts as 0 and the block is still divided by all its cells; a block of only missing cells is missing (measured T703: `--, 12, 21, --` gives 8.25, an edge block `--, 25` 12.5, a 3 x 3 block with one gap 176/9) |
 | Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
 
 ## 5. Worksheet and matrix conversions (`matrix_convert.rs`)

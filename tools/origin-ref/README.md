@@ -36,6 +36,8 @@ The pieces:
   of the case file, default `calc`). Each case gets an Origin status:
   `ok`, `error` (a command returned False or threw; the lines are kept in `messages`), `timeout` or `not_run`.
   Nothing is dropped. It also checks that Origin holds every input number exactly as sent.
+  A column whose list assignment would be longer than 2800 characters is written cell by cell in several commands
+  (Origin closes when one command line is longer than about 3000 characters; measured).
 - `crates/<crate>/tests/origin_cases.rs`: one test per crate that runs every fixture of that crate through its
   tool-name table `run_tool` and prints PASS / KNOWN / FAIL per case, then fails with all mismatches at once. The
   comparison itself (books, tolerances, known disagreements, the report) is shared:

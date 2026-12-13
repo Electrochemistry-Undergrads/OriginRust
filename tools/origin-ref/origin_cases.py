@@ -15,6 +15,7 @@ The case format is documented in README.md, section "Data-driven comparisons".
 """
 import json, math, re, sys, os
 
+LINE_MAX = 2800  # longest command line sent to Origin (a longer one closes Origin, measured: 2900 ok, 3600 not)
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 
 
@@ -34,11 +35,12 @@ def column_values(spec):
     if isinstance(spec, list):
         return [None if v is None else float(v) for v in spec]
     env = {k: getattr(math, k) for k in dir(math) if not k.startswith('_')}
+    env['__builtins__'] = {}  # math names are globals, so that a lambda in an expression sees them
     lo, hi = spec['i']
     vals = []
     for i in range(lo, hi + 1):
         env['i'] = i
-        v = eval(spec['expr'], {'__builtins__': {}}, env)  # our own case files only
+        v = eval(spec['expr'], env)  # our own case files only
         vals.append(None if v is None else float(v))
     if 'round' in spec:
         vals = [None if v is None else round(v, spec['round']) for v in vals]
@@ -145,7 +147,19 @@ def gen(argv):
             lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
             for letter, vals in cols.items():
                 # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                lines.append(f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};')
+                as_list = f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};'
+                if len(as_list) <= LINE_MAX:
+                    lines.append(as_list)
+                    continue
+                # A longer column is written cell by cell, a few thousand characters per command: Origin
+                # closes (RPC failure) when one command line is longer than about 3000 characters (measured).
+                cmd = ''
+                for r, v in enumerate(vals, 1):
+                    cmd += f'col({letter})[{r}] = {"NANUM" if v is None else repr(v)}; '
+                    if len(cmd) > 2000:
+                        lines.append(cmd.rstrip()); cmd = ''
+                if cmd:
+                    lines.append(cmd.rstrip())
             lines.append(f'#[{short}]Sheet1')
         for c in cases:
             key = f'{suite}/{c["id"]}'

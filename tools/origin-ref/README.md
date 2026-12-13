@@ -192,6 +192,16 @@ cases of `stats-bins*.lines.txt`; Sheaf's edges are compared for the size Origin
 to the earlier runs (2701 of 2706 bit for bit, the other 5 within 2e-15 because the generated samples are computed by
 Python instead of Rust).
 
+`smooth` (Origin's `smooth` X-Function: adjacent averaging, Savitzky-Golay and the percentile filter with every
+boundary condition and missing values, plus the FFT columns of `smooth-suite1`; 27 cases), `smooth_fft` (FFT filter,
+uniform, irregular, descending, tiny, missing-value and offset inputs; 34 cases), `smooth_fft_long` (FFT filter on 200
+to 50000 points; 16 cases), `smooth_fft_sines` (the pure-sine probe of the FFT filter's transfer function, k = 1 to
+20, npts 10 and 20; 20 cases, not used by the old tests), `smooth_local` (lowess, loess and binomial on even and
+uneven x, with missing values and every boundary; 26 cases) and `median` (`median_filter` and `smooth method:=pf
+percent:=50` against Origin, 8 npts/boundary pairs through both, exact; 16 cases). The whole output column is compared
+instead of sample rows. Their numbers equal the old fixtures to at most 8e-13 (see the report), and `smooth/fft0`
+(npts 0) is a known disagreement.
+
 ## Nonlinear fit reference runs
 
 `run-labtalk-lines.ps1` runs a script one line at a time in one Origin session (it takes the same

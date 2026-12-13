@@ -212,7 +212,12 @@ impl W {
     }
 
     /// A group held in a symbol table (local heap, one B-tree leaf, one SNOD). Returns (header, tree, heap).
-    pub(crate) fn group(&mut self, mut children: Vec<(&str, u64)>) -> (u64, u64, u64) {
+    pub(crate) fn group(&mut self, children: Vec<(&str, u64)>) -> (u64, u64, u64) {
+        self.group_with(children, Vec::new())
+    }
+
+    /// [`Self::group`] with attribute messages (as [`Self::attr_text`] gives) in its object header.
+    pub(crate) fn group_with(&mut self, mut children: Vec<(&str, u64)>, attrs: Vec<(u16, Vec<u8>)>) -> (u64, u64, u64) {
         children.sort();
         let mut heap = vec![0u8; 8];
         let mut offsets = Vec::new();
@@ -241,7 +246,9 @@ impl W {
         let tree_at = self.alloc(&tree);
         let mut st = u64s(&[tree_at, heap_at]);
         st.truncate(16);
-        (self.ohdr(vec![(0x11, st)]), tree_at, heap_at)
+        let mut msgs = vec![(0x11, st)];
+        msgs.extend(attrs);
+        (self.ohdr(msgs), tree_at, heap_at)
     }
 
     pub(crate) fn finish_v0(mut self, root: (u64, u64, u64)) -> Vec<u8> {

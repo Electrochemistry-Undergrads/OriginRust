@@ -121,7 +121,7 @@ const MAX_FIELDS: usize = 10_000;
 const MAX_DEPTH: usize = 8;
 
 /// Reads a `miMATRIX` element's data: the variable's arrays, a structure's fields as `name.field` (`name(k).field`
-/// in a structure array; T695), a cell array's elements as `name(i,j)` (T699). Arrays left out are named in
+/// in a structure array; T695), a cell array's elements as `name(i,j)` (T701). Arrays left out are named in
 /// `warnings`.
 fn arrays(o: Order, data: &[u8], name: Option<&str>, depth: usize, warnings: &mut Vec<String>) -> Vec<Variable> {
     let found = match structure(o, data, name, depth, warnings) {
@@ -140,7 +140,7 @@ fn arrays(o: Order, data: &[u8], name: Option<&str>, depth: usize, warnings: &mu
 }
 
 /// A cell array's elements in MATLAB's (column-major) order, each named by its index as Origin 2016's hierarchical
-/// import names it (`c(1,2)`, measured T699; its plain import skips cell arrays); `None` when the array is not one.
+/// import names it (`c(1,2)`, measured T701; its plain import skips cell arrays); `None` when the array is not one.
 fn cell(
     o: Order,
     data: &[u8],
@@ -383,7 +383,7 @@ fn variables73(
         let d = match file.dataset_at(link.addr, &name) {
             Ok(Some(d)) => d,
             Ok(None) => {
-                // A group: a structure's fields (MATLAB_class "struct") as name.field, as level 5 structures (T699).
+                // A group: a structure's fields (MATLAB_class "struct") as name.field, as level 5 structures (T701).
                 let attrs = file.object_attributes(link.addr).unwrap_or_default();
                 let class = attrs.iter().find(|(k, _)| k == "MATLAB_class").map_or("", |(_, v)| v.as_str());
                 match (class, file.group_links(link.addr)) {
@@ -646,7 +646,7 @@ mod tests {
     #[test]
     fn cell_arrays_give_their_elements_named_by_index() {
         // As Origin 2016's hierarchical import names them (c(1,1), c(1,2) ...; its plain import skips cell arrays,
-        // measured T699): elements in column-major order, nested cells and structures by path.
+        // measured T701): elements in column-major order, nested cells and structures by path.
         let mut b = header(false);
         let e1 = mat(6, 0, &[1, 2], "", 9, &f64s(&[1.0, 2.0]));
         let e2 = mat(6, 0, &[1, 1], "", 9, &f64s(&[3.0]));
@@ -731,7 +731,7 @@ mod tests73 {
     #[test]
     fn a_73_structure_gives_its_fields() {
         // A structure is a group whose MATLAB_class is "struct": its fields named "st.x" as Origin 2016's
-        // hierarchical import names them (measured, T699).
+        // hierarchical import names them (measured, T701).
         let f = mat73(|w| {
             let cls = |c: &str| W::attr_text("MATLAB_class", c);
             let x = w.contiguous(T::F8, &[3, 1], &[1.0, 2.0, 3.0], vec![cls("double")]);

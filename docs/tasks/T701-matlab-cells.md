@@ -1,4 +1,4 @@
-# T699: MATLAB cell arrays and 7.3 structures
+# T701: MATLAB cell arrays and 7.3 structures
 
 **Status:** done 2026-12-13 (Claude Windows "claude:work", `docs/spec/import-matlab.md` sections 2 and 3). Follows
 T695.

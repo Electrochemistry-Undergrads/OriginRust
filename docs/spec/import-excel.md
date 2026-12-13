@@ -88,8 +88,13 @@ long name, units and comments stay empty (`p3`, `v1`). With the settings:
 - A position beyond the sub-header rows is ignored, and with `subheader:=0` no label is read at all
   (`p7`, `p8`).
 - `sname` makes the cell the short name of the column (`p8` `m1`).
-- Parameter rows (`para1`, `para2`, `udp1`, `udp2`): the import ran, but reading the user parameters
-  back from LabTalk gave nothing [?].
+- Parameter rows (`para1`, `para2`, `udp1`, `udp2`, measured T715 with `col(n)[P1]$`, `wks.userParam1$` and
+  `col(n)[D1]$`): each pair is a from-to range of sub-header rows. `para1:=2 para2:=3` gives the built-in Parameters
+  rows P1 and P2 from rows 2 and 3; `udp1:=4 udp2:=6` gives three user parameter rows named `UserParam1`,
+  `UserParam2`, `UserParam3` from rows 4 to 6; a "to" of 0, or equal to the "from", gives the one row. The first
+  column takes a value like the others. Sheaf's `param_lines` gives named user parameter rows (named by the row's
+  first cell, or `Param1` ... with `param_name_from_first_cell` off, where Origin says `UserParam1`); Origin's
+  separate Parameters rows have no Sheaf counterpart [S].
 
 Sheaf's header options are the text import's absolute Excel row numbers (`header_lines`,
 `long_name_line`, `units_line`, `comments_line`, `short_name_line`): Origin's `mainheader` *m* with
@@ -384,7 +389,7 @@ Excel's result), hidden and chart-only sheets (8), several sheets and the book's
    not known. Sheaf takes the pattern from the code (section 7).
 4. **Partial import.** `impExcel` of Origin 2016 has no row or column range variables; the dialog's
    partial import, if any, is not measured. Sheaf's rows and columns follow the text import (section 5).
-5. **User parameter rows** (`para1`, `udp1`): the readback gave nothing (2.1).
+5. **User parameter rows**: measured (2.1, T715).
 6. **Export** (2.2): needs the GUI (File > Export > Excel in a recent Origin, or Excel itself); the
    sheet names, label rows, missing values and Date columns Origin writes are unknown.
 

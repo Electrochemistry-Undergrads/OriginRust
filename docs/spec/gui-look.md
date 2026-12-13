@@ -1550,16 +1550,48 @@ Origin 2016 (scripted clicks and pictures, scratch `re-workspace/scratch/t60/zoo
   changes nothing.
 - View > Zoom All: corrected in graphing 23.1 (a zoom of the active graph so that all objects, also those outside the page, fit; the "Hit ESC" reminder belongs to Full Screen).
 
+Scroll range and the wheel (T65, measured 2026-12-13, Origin, scratch `re-workspace/scratch/t65-scroll`, runs
+`f` to `j`; a graph window of about 472 x 307 px, the page 4:3 fitted by height, and again maximised):
+- **No margin round the page at 100 %.** The fitted page sits flush at the top left of the window
+  (400 x 307 px of 472 x 307; the rest of the window is grey, on the right here and below for a
+  window taller than the page). No scroll bars at 25 to 100 %. Below 100 % the page is centred in
+  that same fitted box (50 %: 200 x 153 px, 100 px from the left and 77 px from the top, as the
+  centring of a 400 x 307 box gives), not in the window.
+- **Bars appear above 100 %** (125, 150, 200, 300, 400, 800 % all show both) and take 17 px of the
+  window, so the page grows from the 100 % fit (400 px wide) to `zoom x` the fit of the window
+  without the bars (377 x 290 px): the page at 200 % is 754 px wide, not 800.
+- **Thumb length is 1/zoom of the track, exactly, on both axes** (track 259 px vertical, 440 px
+  horizontal: thumbs 207/352 at 125 %, 173/293 at 150 %, 130/220 at 200 %, 86/147 at 300 %,
+  65/110 at 400 %, 32/55 at 800 %). So the scrollable extent is `zoom x` the fitted page and the
+  view is one fitted page.
+- **Scroll range per axis: `(zoom - 1) x fitted page`.** At the top left the page starts flush; at the
+  bottom right the page's far edge rests where the fitted page's far edge was (the bottom at the
+  window's bottom; the right edge 377 px from the left at both 200 and 400 %, leaving 95 px of grey
+  on the right). So the only "extra margin" is the grey of the fit box (window shape against page
+  shape); nothing is added round the page.
+- **Mouse wheel without the Zoom-Panning tool** scrolls a zoomed page vertically: one wheel message
+  moves it a tenth of the fitted page's height whatever the delta (a delta of 120, 360 and 720 all
+  gave one step; 29 px in the 290 px high window at 200 % and at 400 %, 58 px with the window
+  maximised, 587 px of client height). Down is page down. A sideways (tilt) wheel did nothing.
+  Shift+wheel and Ctrl+wheel could not be sent by the script and were not measured.
+- **Zoom-Panning tool drags are not held to that range**: the page followed drags until the whole
+  window was grey (bars stuck at their ends). Sheaf does not copy this: its pan stops where the
+  scroll range ends, so the page cannot be lost.
+
 Sheaf (`crates/app/src/graph_zoom.rs`, `graph_view.rs`): the same Zoom In mode (one click, x2,
 re-centred, up to 3200 %), Zoom Out by halves to 25 %, Whole Page, the Zoom-Panning tool (drag, +/-
 x1.25/x0.85 about the middle, arrows 2 pt, wheel x1.25/x0.85 a notch about the pointer: the wheel's
 factor and anchor are Sheaf's choice) on the Tools bar, manual scroll bars, and, without the tool,
-the wheel scrolling a zoomed page (Shift+wheel sideways) and Ctrl+wheel zooming about the pointer
-(Sheaf's choices: Origin's wheel without the tool was not measured). Zoom is per window, screen-only
-and not saved; every click, drag and hit-test goes through the zoomed transform. The page raster is
-capped at 4096 px a side (the texture is stretched beyond that). Origin's additional scroll
-margin remains open. Zoom All and the Tools-bar
-Scale In/Scale Out are T69 (graphing 23, built).
+the wheel scrolling a zoomed page by a tenth of the fitted page's height per wheel event (Shift+wheel
+sideways and Ctrl+wheel zooming about the pointer are Sheaf's choices, not measured). The page is
+laid out as Origin: the fitted page flush at the top left of the content area (inside Sheaf's
+12 pt border; Origin has none), pages below 100 % centred in the fitted box, and above 100 % a
+scroll range of `(zoom - 1) x fitted page` per axis with a thumb `1/zoom` of the track and the bars
+shown only above 100 %. Sheaf's bars are drawn over the window edge and do not shrink the fit
+(Origin's take 17 px and make the page jump from 400 to 377 px at the first zoom step). Zoom is per
+window, screen-only and not saved; every click, drag and hit-test goes through the zoomed
+transform. The page raster is capped at 4096 px a side (the texture is stretched beyond that).
+Zoom All and the Tools-bar Scale In/Scale Out are T69 (graphing 23, built).
 
 The Standard toolbar shows the active graph's actual zoom rounded to a whole percent and
 offers the five measured presets. Type a whole number with an optional `%` and press Enter.

@@ -78,10 +78,13 @@ fn standard_zoom_text_accepts_percentages_and_discards_invalid_or_cancelled_edit
         key(h, finish);
     };
     let centre = graph_ui(&h).view_centre().unwrap();
+    // the page point in the middle of the view stays there (the page is flush top left at 100 %)
+    let (page_rect, _) = graph_ui(&h).page_and_content().unwrap();
+    let under = (centre - page_rect.min) / page_rect.size();
     write(&mut h, "300%", egui::Key::Enter);
     assert_eq!(factor(&h), 3.0);
     assert_eq!(zoom_percent(&h), "300%");
-    assert!(at_page(&h, 0.5, 0.5).distance(centre) < 2.0);
+    assert!(at_page(&h, under.x as f64, under.y as f64).distance(centre) < 2.0);
     write(&mut h, "not a number", egui::Key::Enter);
     assert_eq!(zoom_percent(&h), "300%");
     write(&mut h, "75", egui::Key::Escape);
@@ -255,7 +258,7 @@ fn the_wheel_scrolls_and_ctrl_wheel_zooms_about_the_pointer() {
     assert!(factor(&h) > 1.2, "{}", factor(&h));
     let page = graph(&h).page.clone();
     let under = graph_ui(&h).page_point(page.width_pt * 0.5, page.height_pt * 0.5).unwrap();
-    assert!(under.distance(p) < 2.0);
+    assert!(under.distance(p) < 2.0, "{under:?} {p:?} {}", factor(&h));
     let zoomed = factor(&h);
     let before = graph_ui(&h).zoom.scroll;
     wheel(&mut h, p, egui::vec2(0.0, -1.0), egui::Modifiers::NONE);
@@ -292,4 +295,25 @@ fn the_zoom_panning_tool_zooms_with_plus_and_minus_and_moves_with_the_arrows() {
     let legend = at_page(&h, 0.5, 0.5);
     click_at(&mut h, legend);
     assert!(graph_ui(&h).selected.is_none());
+}
+
+#[test]
+fn a_wheel_message_scrolls_a_tenth_of_the_fitted_page_whatever_the_delta() {
+    // Origin (T65, measured): one wheel message moves the zoomed page by 10 % of the fitted
+    // page's height (29 px of 290), the same at 200 % and 400 % and for a delta of one or three.
+    let mut h = start(vec![data_file("zoom-wheel-step")]);
+    let p = at_page(&h, 0.5, 0.5);
+    zoom_in_at(&mut h, p);
+    let p = at_page(&h, 0.5, 0.5);
+    for delta in [-1.0, -3.0] {
+        let (page, _) = graph_ui(&h).page_and_content().unwrap();
+        let fit_h = page.height() / factor(&h);
+        let before = graph_ui(&h).zoom.scroll;
+        wheel(&mut h, p, egui::vec2(0.0, delta), egui::Modifiers::NONE);
+        let after = graph_ui(&h).zoom.scroll;
+        let (page2, _) = graph_ui(&h).page_and_content().unwrap();
+        let moved = (after.y - before.y) * (page2.height() / graph(&h).page.height_pt as f32);
+        assert!((moved - 0.1 * fit_h).abs() < 0.5, "delta {delta}: moved {moved}, a tenth is {}", 0.1 * fit_h);
+        assert_eq!(after.x, before.x);
+    }
 }

@@ -1952,23 +1952,41 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
         }
     }
     if response.hovered() && !state.pan_tool {
-        let (scroll, zoom_delta, pointer) =
-            ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.pointer.hover_pos()));
+        let (zoom_delta, pointer) = ui.input(|i| (i.zoom_delta(), i.pointer.hover_pos()));
         if (zoom_delta - 1.0).abs() > f32::EPSILON
             && let Some(at) = pointer
         {
             let factor = state.zoom.factor * zoom_delta;
             state.zoom = graph_zoom::zoom_about(rect, page, state.zoom, factor, at);
         }
-        if scroll != Vec2::ZERO && state.zoom.factor > 1.0 {
-            state.zoom = graph_zoom::pan(rect, page, state.zoom, scroll);
-            ui.input_mut(|i| i.smooth_scroll_delta = Vec2::ZERO);
+        if state.zoom.factor > 1.0 {
+            // Origin (measured): one wheel message scrolls the page up or down by a tenth of the
+            // fitted page's height, whatever its size; Shift+wheel sideways is Sheaf's choice.
+            let raw = ui.input(|i| i.raw_scroll_delta);
+            if raw != Vec2::ZERO && (zoom_delta - 1.0).abs() <= f32::EPSILON {
+                let fit = graph_zoom::layout(rect, page, state.zoom).fit;
+                let dir = |v: f32| {
+                    if v > 0.0 {
+                        1.0
+                    } else if v < 0.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                };
+                let (dx, dy) = (dir(raw.x), dir(raw.y));
+                let by = vec2(dx * fit.x, dy * fit.y) * graph_zoom::WHEEL_STEP;
+                state.zoom = graph_zoom::pan(rect, page, state.zoom, by);
+                ui.input_mut(|i| {
+                    i.smooth_scroll_delta = Vec2::ZERO;
+                    i.raw_scroll_delta = Vec2::ZERO;
+                });
+            }
         }
     }
     // The scroll bars.
     let lay = graph_zoom::layout(rect, page, state.zoom);
-    let content = graph_zoom::content(rect);
-    let (show_x, show_y) = bars_shown(rect, &lay);
+    let (show_x, show_y) = (lay.zoomed, lay.zoomed);
     for vertical in [false, true] {
         if !(if vertical { show_y } else { show_x }) {
             continue;
@@ -1978,9 +1996,9 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
         let resp = ui.interact(track, id, Sense::click_and_drag());
         if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.clicked()) {
             let (len, total, view, from) = if vertical {
-                (track.height(), lay.image.height(), content.height(), track.top())
+                (track.height(), lay.image.height(), lay.fit.y, track.top())
             } else {
-                (track.width(), lay.image.width(), content.width(), track.left())
+                (track.width(), lay.image.width(), lay.fit.x, track.left())
             };
             let at = if vertical { pos.y } else { pos.x } - from;
             let scroll = graph_zoom::scroll_for_thumb(len, total, view, at) / lay.scale;
@@ -1991,13 +2009,6 @@ fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Ve
             }
         }
     }
-}
-
-/// Whether the horizontal and the vertical scroll bar show: the page is larger than the content
-/// area on that axis.
-fn bars_shown(rect: Rect, lay: &graph_zoom::Layout) -> (bool, bool) {
-    let content = graph_zoom::content(rect);
-    (lay.image.width() > content.width() + 0.01, lay.image.height() > content.height() + 0.01)
 }
 
 /// The track of a scroll bar along the right (vertical) or bottom edge of the window.
@@ -2017,8 +2028,7 @@ fn bar_track(rect: Rect, vertical: bool, both: bool) -> Rect {
 /// the window.
 fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom) {
     let lay = graph_zoom::layout(rect, page, zoom);
-    let content = graph_zoom::content(rect);
-    let (show_x, show_y) = bars_shown(rect, &lay);
+    let (show_x, show_y) = (lay.zoomed, lay.zoomed);
     for vertical in [false, true] {
         if !(if vertical { show_y } else { show_x }) {
             continue;
@@ -2026,9 +2036,9 @@ fn paint_scroll_bars(painter: &egui::Painter, rect: Rect, page: Vec2, zoom: Zoom
         let track = bar_track(rect, vertical, show_x && show_y);
         painter.rect_filled(track, 0.0, Color32::from_gray(225));
         let (len, total, view, scroll) = if vertical {
-            (track.height(), lay.image.height(), content.height(), lay.scroll.y * lay.scale)
+            (track.height(), lay.image.height(), lay.fit.y, lay.scroll.y * lay.scale)
         } else {
-            (track.width(), lay.image.width(), content.width(), lay.scroll.x * lay.scale)
+            (track.width(), lay.image.width(), lay.fit.x, lay.scroll.x * lay.scale)
         };
         let (start, size) = graph_zoom::thumb(len, total, view, scroll);
         let thumb = if vertical {

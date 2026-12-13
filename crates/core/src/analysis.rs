@@ -3956,8 +3956,9 @@ impl Project {
                             format!("X Indices{n}"),
                             "",
                             format!("{about}: the row of each crossing"),
-                            // Rows of the sheet, not of the chosen range.
-                            found.iter().map(|c| (c.row + inp.first) as f64).collect(),
+                            // Rows counted within the chosen row range, as Origin's xindex (measured T711:
+                            // rows 4..9 number their first crossing 1, or 2 with Right).
+                            found.iter().map(|c| c.row as f64).collect(),
                         ));
                         beside.push(column(
                             format!("Y Crossing Values{n}"),
@@ -6094,15 +6095,15 @@ mod tests {
         assert_eq!(col.units, "", "Origin gives the crossings no units");
         assert_eq!(p.numeric(r.new_columns[0]).unwrap(), [4.5]);
         assert_eq!(r.notes, ["C reaches Y = 4.5 once"]);
-        // The optional outputs, numbered on: direction, row (of the sheet within rows 7 to 11) and Y.
+        // The optional outputs, numbered on: direction, row (counted within rows 7 to 11) and Y.
         let mut req = request(&[ramp], Tool::LevelCrossing(LevelCrossingSpec { level: 8.0, details: true, ..spec }));
         req.rows = RowRange::Rows(7, 11);
         let r = p.analyze(&req).unwrap();
         let names: Vec<&str> = r.new_columns.iter().map(|&id| p.column(id).unwrap().long_name.as_str()).collect();
         assert_eq!(names, ["CrossingX2", "Directions2", "X Indices2", "Y Crossing Values2"]);
         let values: Vec<&[f64]> = r.new_columns.iter().map(|&id| p.numeric(id).unwrap()).collect();
-        // 8 is the X of row 9, a point on the level: its own row, direction up.
-        assert_eq!(values, [&[8.0][..], &[1.0], &[9.0], &[8.0]]);
+        // 8 is the X of sheet row 9, a point on the level: its own row, the third of the range, direction up.
+        assert_eq!(values, [&[8.0][..], &[1.0], &[3.0], &[8.0]]);
         // No crossing: Origin still adds the empty column.
         let r = p.analyze(&request(&[ramp], Tool::LevelCrossing(LevelCrossingSpec { level: -3.0, ..spec }))).unwrap();
         assert_eq!(p.column(r.new_columns[0]).unwrap().long_name, "CrossingX3");

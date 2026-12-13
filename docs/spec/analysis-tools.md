@@ -306,8 +306,11 @@ Observed rules: the window is `npts` points on each side, and the whole window m
 neighbours and not below the right ones (a flat top reports its first point; the same for flat
 bottoms), and its value must be above 0; a negative peak is the mirror image and must be below 0, so
 the ripple minima of a positive curve are not negative peaks. Height filter with value `v`: keep peaks
-with `|y| >= v`; with `v = 0` the threshold is 20 % of the largest `|y|` of the data (fits two data
-sets; whether the maximum is of `|y|` or of `y` was not separated). Number filter: the `value`
+with `|y| >= v`. With no `value` the threshold is 20 % of the largest `|y|` of the data, measured (T699,
+`re-workspace/scratch/t699`): peaks of 1 and 3 and a dip of -10 keep only the 3 and the dip, and with `dir:=p` only
+the 3, so a deep dip raises the threshold for the positive peaks too. A given `value:=0` filters nothing: every peak
+stays (Sheaf: a typed height of 0 in the CLI `--min-height`, the MCP `min_height` and the window's Height field
+keeps every peak; leaving it out gives the 20 % threshold). Number filter: the `value`
 largest `|y|`, reported in row order. If no peak exists Origin stops the script with an error; our
 function returns an empty result. The other search methods and smoothing before the search are
 part of the peak chain (section 11); only the local maximum method is checked against `pkfind`.

@@ -27,10 +27,21 @@ pub enum PeakFilter {
     /// Keep every candidate.
     None,
     /// Keep peaks whose magnitude is at least the value; 0 means 20 % of the largest magnitude of
-    /// the data (Origin's default behaviour).
+    /// the data, Origin's threshold when no value is given (measured T699: of `|y|`, so a deep dip
+    /// raises it for the positive peaks too). A height the user gives goes through
+    /// [`PeakFilter::at_least`].
     Height(f64),
     /// Keep the given number of peaks with the largest magnitude.
     Number(usize),
+}
+
+impl PeakFilter {
+    /// The filter for a minimum height the user gave: a given 0 keeps every peak, as Origin 2016's
+    /// `pkfind value:=0` does (T699), not the automatic threshold that [`PeakFilter::Height`]`(0.0)`
+    /// stands for.
+    pub fn at_least(height: f64) -> PeakFilter {
+        if height == 0.0 { PeakFilter::None } else { PeakFilter::Height(height) }
+    }
 }
 
 /// Options of [`find_peaks`].

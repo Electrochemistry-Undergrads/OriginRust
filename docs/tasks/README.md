@@ -551,10 +551,16 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
 | [T701](T701-matlab-cells.md) | MATLAB cell arrays and 7.3 structures imported, named as Origin's hierarchical import (`c(1,2)`, `st.x`) | S | done 2026-12-13 (import-matlab 2) |
+| [T702](T702-shrinking-sources.md) | Column formulas with shorter sources: script ways tried in Origin 2016, none recalculates (no code change) | XS | done 2026-12-13 (workbook-model 10a) |
+| [T700](T700-crosstab-edges.md) | Cross tabulation: odds ratio with an empty cell, negative kappa p, Bowker df as Origin 2016 | XS | done 2026-12-13 (statistics 15) |
+| [T699](T699-peak-height-threshold.md) | Peak finding: automatic height threshold of the largest abs(y) and a given 0 keeps every peak, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 7) |
 | [T695](T695-matlab-structures.md) | MATLAB structures: their fields imported, named as Origin's hierarchical import (`Data1.aa`) | S | done 2026-12-12 (import-matlab 2) |
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
+| [T705](T705-instrumental-bad-errors.md) | Fits with instrumental weights: a negative error counts as its size, an error of 0 stops the fit, as Origin 2016 | XS | done 2026-12-13 (fitting 3) |
+| [T704](T704-quoted-fields.md) | Quoted fields: impasc keeps quotes, impCSV reads them; measured in Origin 2016 (no code change) | XS | done 2026-12-13 (import-ascii 6, 7) |
+| [T703](T703-matrix-shrink-gaps.md) | Matrix Shrink: a missing cell counts as 0 in its block, as Origin 2016 | XS | done 2026-12-13 (matrices 4) |
 | [T697](T697-analysis-unknowns.md) | Differentiate order! edge quirk, percentile and mode ties measured in Origin 2016 | XS | done 2026-12-12 (analysis-tools 2-4) |
 | [T692](T692-constant-autoscale-review.md) | Review fixes: constant-data autoscale (extreme values, custom formula axes, .opj writer) and query comparisons (text branches, Not missing preset) | XS | done 2026-12-12 (graphing 4) |
 | [T698](T698-ascii-delimiters.md) | ASCII Space vs Tab/Space delimiters and blanks inside numbers as Origin 2016 | S | done 2026-12-13 (import-ascii 2) |

@@ -142,8 +142,20 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         GlobalWeighting::None => weights.extend(datasets.iter().map(|d| vec![1.0; d.x.len()])),
         GlobalWeighting::Instrumental(e) => {
             per_set_len(e)?;
-            weights
-                .extend(e.iter().map(|e| e.iter().map(|e| if *e > 0.0 { 1.0 / (e * e) } else { f64::NAN }).collect()));
+            // As the single fits (T705): a negative error weighs as its absolute value, an error of 0 stops the fit.
+            // Only points that take part count (a 0 error on a masked or empty row leaves that row out).
+            let zero = datasets
+                .iter()
+                .zip(e)
+                .any(|(d, e)| e.iter().enumerate().any(|(i, e)| *e == 0.0 && d.x[i].is_finite() && d.y[i].is_finite()));
+            if zero {
+                return Err(FitError::Failed(
+                    "instrumental weighting needs errors other than zero (the weight is 1/err^2); \
+                     a point with an error of 0 cannot be weighted"
+                        .to_string(),
+                ));
+            }
+            weights.extend(e.iter().map(|e| e.iter().map(|e| 1.0 / (e * e)).collect()));
         }
         GlobalWeighting::Direct(w) => {
             per_set_len(w)?;

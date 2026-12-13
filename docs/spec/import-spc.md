@@ -18,7 +18,8 @@ Galactic "new" layout; the workbook is the one Origin 2016 gave hand-made files 
   X values under `TXYXYS`, then its Y values: float32 when the exponent is -128, else 32-bit integers times
   2^exponent / 2^32 (16-bit times 2^exponent / 2^16 under `TSPREC`).
 - A single spectrum takes the file's exponent: Origin gave 2^24 with file exponent 0 and subfile exponent 8 as
-  0.00390625. A subfile of a multi-file spectrum takes its own (the Galactic layout; not measured).
+  0.00390625. A subfile of a multi-file spectrum takes its own: Origin gave 1, 3 and 256, 768 for file exponent 0 with subfiles 8
+  and 16, and 1/256, 3/256 and 1, 3 for file exponent 8 with subfiles 0 and 8 (T713).
 - A file that ends inside the data is refused; a multi-file spectrum cut short keeps the subfiles read, with a
   warning.
 

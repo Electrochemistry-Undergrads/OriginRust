@@ -209,7 +209,11 @@ pub fn registry() -> Vec<ToolDesc> {
         vec![
             choice("direction", "both", &["both", "positive", "negative"], "Which peaks."),
             int("points", 2, "Neighbours compared on each side."),
-            maybe("min_height", "number", "Keep peaks at least this high (default 0)."),
+            maybe(
+                "min_height",
+                "number",
+                "Keep peaks at least this high (left out: 20 % of the largest magnitude; 0 keeps every peak, as Origin).",
+            ),
             maybe("count", "integer", "Keep this many of the highest peaks."),
             flag("all", false, "Keep every candidate (no height filter)."),
         ],

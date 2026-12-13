@@ -498,14 +498,14 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
             t.chars().filter(|c| !is_group_char(*c, sep)).map(|c| if c == ns.decimal { '.' } else { c }).collect();
         return plain_number(&cleaned);
     }
-    if ns.decimal == ',' && t.contains(',') {
-        return plain_number(&t.replace(',', "."));
-    }
     // Blanks and tabs inside a number are dropped (Origin 2016, T698: `-1 2` is -12, `1e 3` 1000, `1. 5` 1.5, `7  8`
-    // in a tab-separated file 78, `2<tab>3` in a space-separated one 23).
+    // in a tab-separated file 78, `2<tab>3` in a space-separated one 23), before a decimal comma is read (`1, 5`).
     if t.contains([' ', '\t']) {
         let joined: String = t.chars().filter(|c| !matches!(c, ' ' | '\t')).collect();
         return parse_number(&joined, ns);
+    }
+    if ns.decimal == ',' && t.contains(',') {
+        return plain_number(&t.replace(',', "."));
     }
     plain_number(t)
 }
@@ -1027,7 +1027,8 @@ fn detect_labels(
     text: Option<&Delimiter>,
 ) -> (usize, usize, usize, usize) {
     let header: Vec<&(usize, Vec<String>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
-    let blanks = matches!(text, Some(Delimiter::Whitespace));
+    // Blanks split a line of words as they split the data (Space too: not measured in Origin, T698).
+    let blanks = matches!(text, Some(Delimiter::Whitespace | Delimiter::Space));
     let label = |f: &[String]| f.len() > 1 && (!blanks || f.len() <= ncols);
     let mut block: Vec<usize> = if text.is_none() {
         let mut run: Vec<usize> = Vec::new();
@@ -2244,13 +2245,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     #[test]
     fn zero_padded_ids_kept_as_text_do_not_move_the_data_start() {
         // T688 review: with Remove Leading Zeros off, rows of 097-style IDs are still data rows.
-        let text = "Lot	Part	Value
-097	097	1.5
-098	098	2.5
-099	099	3.5
-100	100	4.5
-101	101	5.5
-";
+        let text = "Lot\tPart\tValue\n097\t097\t1.5\n098\t098\t2.5\n099\t099\t3.5\n100\t100\t4.5\n101\t101\t5.5\n";
         let opts = AsciiOptions { remove_leading_zeros: false, ..AsciiOptions::default() };
         let imp = parse_ascii(text, "ids", &opts).unwrap();
         assert_eq!(imp.detected.header_lines, 1);
@@ -2734,95 +2729,27 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         let nine: &[&[&str]] = &[&["1", "2", "3"], &["4", "5", "6"], &["7", "8", "9"]];
         // Space: two spaces give an empty cell, a leading space an empty first cell, trailing blanks nothing.
         let space = Delimiter::Space;
-        assert_eq!(
-            grid(
-                "1  2 3
-4  5 6
-7  8 9
-",
-                space.clone()
-            ),
-            want(&[&["1", "", "2", "3"], &["4", "", "5", "6"], &["7", "", "8", "9"]])
-        );
-        assert_eq!(
-            grid(
-                " 1 2 3
- 4 5 6
- 7 8 9
-",
-                space.clone()
-            ),
-            want(&[&["", "1", "2", "3"], &["", "4", "5", "6"], &["", "7", "8", "9"]])
-        );
-        assert_eq!(
-            grid(
-                "1 2 3 
-4 5 6 
-7 8 9 
-",
-                space.clone()
-            ),
-            want(nine)
-        );
-        assert_eq!(
-            grid(
-                "1 2 3  
-4 5 6  
-7 8 9  
-",
-                space.clone()
-            ),
-            want(nine)
-        );
+        let gap: &[&[&str]] = &[&["1", "", "2", "3"], &["4", "", "5", "6"], &["7", "", "8", "9"]];
+        assert_eq!(grid("1  2 3\n4  5 6\n7  8 9\n", space.clone()), want(gap));
+        let lead: &[&[&str]] = &[&["", "1", "2", "3"], &["", "4", "5", "6"], &["", "7", "8", "9"]];
+        assert_eq!(grid(" 1 2 3\n 4 5 6\n 7 8 9\n", space.clone()), want(lead));
+        assert_eq!(grid("1 2 3 \n4 5 6 \n7 8 9 \n", space.clone()), want(nine));
+        assert_eq!(grid("1 2 3  \r\n4 5 6  \r\n7 8 9  \r\n", space.clone()), want(nine));
         // Tab or space, and the automatic choice, take any run of blanks as one separator.
-        assert_eq!(
-            grid(
-                "1  2 3
-4  5 6
-7  8 9
-",
-                Delimiter::Auto
-            ),
-            want(nine)
-        );
-        assert_eq!(
-            grid(
-                "1 	 2	3
-4	 	5 6
-7  8		9
-",
-                Delimiter::Whitespace
-            ),
-            want(nine)
-        );
+        let mixed = "1 \t 2\t3\n4\t \t5 6\n7  8\t\t9\n";
+        assert_eq!(grid("1  2 3\n4  5 6\n7  8 9\n", Delimiter::Auto), want(nine));
+        assert_eq!(grid(mixed, Delimiter::Whitespace), want(nine));
         // A blank or a tab inside a number is dropped: `2<tab>3` with Space is 23, `5 6` and `7  8` with Tab 56 and 78.
-        let mixed = "1 	 2	3
-4	 	5 6
-7  8		9
-";
         assert_eq!(grid(mixed, space), want(&[&["1", "", "23"], &["4", "5", "6"], &["7", "", "89"]]));
         assert_eq!(grid(mixed, Delimiter::Tab), want(&[&["1", "2", "3"], &["4", "", "56"], &["78", "", "9"]]));
-        assert_eq!(
-            grid(
-                "x,y,z
--1 2,1e 3,1. 5
-",
-                Delimiter::Comma
-            )[0],
-            ["-12", "1000", "1.5"]
-        );
+        assert_eq!(grid("x,y,z\n-1 2,1e 3,1. 5\n", Delimiter::Comma)[0], ["-12", "1000", "1.5"]);
+        // The same before a decimal comma (review of T698).
+        let comma = NumStyle::new(true, Thousands::Off);
+        assert_eq!([" - 1,5", "1, 5", "1 2,5"].map(|t| parse_number(t, comma)), [Some(-1.5), Some(1.5), Some(12.5)]);
         assert_eq!(split_fields("1,,2,3", &Delimiter::Comma), ["1", "", "2", "3"]);
-        assert_eq!(split_fields("	7	8	9", &Delimiter::Tab), ["", "7", "8", "9"]);
+        assert_eq!(split_fields("\t7\t8\t9", &Delimiter::Tab), ["", "7", "8", "9"]);
         // Text keeps its blanks between words.
-        assert_eq!(
-            grid(
-                "a b	1
-c d	2
-",
-                Delimiter::Tab
-            )[0][0],
-            "a b"
-        );
+        assert_eq!(grid("a b\t1\nc d\t2\n", Delimiter::Tab)[0][0], "a b");
     }
 
     #[test]

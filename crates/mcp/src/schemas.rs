@@ -165,7 +165,12 @@ pub fn defs() -> Vec<Def> {
     let b = |d: &str| t("boolean", d);
     let ascii = obj(
         vec![
-            ("delimiter", s("auto, comma, tab, semicolon, space or one character.")),
+            (
+                "delimiter",
+                s(
+                    "auto, comma, tab, semicolon, space (runs of blanks are one separator), single-space (each space separates) or one character.",
+                ),
+            ),
             ("header_lines", t("integer", "Lines before the first data row (default: detect).")),
             ("long_name_line", t("integer", "Header line with the long names.")),
             ("units_line", t("integer", "Header line with the units.")),

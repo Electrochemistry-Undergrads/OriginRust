@@ -559,7 +559,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
-| [T715](T715-km-quartile-limits.md) | Kaplan-Meier: a quartile that is not reached has no limits, as Origin 2016 | XS | done 2026-12-13 (statistics 20) |
+| [T717](T717-km-quartile-limits.md) | Kaplan-Meier: a quartile that is not reached has no limits, as Origin 2016 | XS | done 2026-12-13 (statistics 20) |
 | [T712](T712-curve-math-gaps.md) | Curve math with gaps and one-point references measured in Origin 2016 (no code change) | XS | done 2026-12-13 (analysis-tools 9) |
 | [T711](T711-level-crossing-rows.md) | Level crossing: X indices count rows within the row range, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 14) |
 | [T710](T710-integrate-rows.md) | Integrate: i2 of a row range and too few points, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 1) |

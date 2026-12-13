@@ -1329,7 +1329,7 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   the smallest event times at which the **linear** limits `S -/+ z se` are at or below `1 - p` (lower limit of the quartile
   from the lower limit of `S`, upper limit from the upper one; z for 95 %). When the upper limit is never reached Origin
   gives the largest event time (seen twice, for a quartile whose estimate is reached). A quartile whose estimate is never
-  reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T715: events at
+  reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T717: events at
   1 and 2 of ten cases leave the 25 % row empty although `S - z se` is 0.714 at time 1; events at 1..4 give 25 %: 3 with
   limits 1 and 4, and empty 50 and 75 % rows).
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /

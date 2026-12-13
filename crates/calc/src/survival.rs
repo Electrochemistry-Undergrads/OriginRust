@@ -16,7 +16,7 @@
 //!   limit of `S`, the upper limit of the quartile the upper limit of `S`. When the upper limit is never
 //!   reached Origin reports the largest event time (measured once, for a quartile whose estimate is reached). A
 //!   quartile whose estimate is never reached has no limits at all, even where the lower limit of `S` reaches the
-//!   level (measured T715: events at 1 and 2 of 10 cases leave the 25 % row empty).
+//!   level (measured T717: events at 1 and 2 of 10 cases leave the 25 % row empty).
 //! - The confidence limits of the curve itself are the linear limits `S -/+ z se`, **not cut off** at 0 and 1 (Origin's
 //!   survival-function sheet holds `1.1163...` as an upper limit; measured with 90 and 95 percent, one and two
 //!   groups, `tools/origin-ref/kaplan-plots2.lines.txt`). They stand on the event rows; the start is `(0, 1, 1)`
@@ -211,7 +211,7 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         let level = 1.0 - percent / 100.0;
         let first = |f: &dyn Fn(&SurvivalStep) -> f64| steps.iter().find(|st| f(st) <= level).map(|st| st.time);
         let estimate = first(&|st| st.survival);
-        // A quartile that is not reached has no limits (T715); the largest-event-time fallback is for one that is.
+        // A quartile that is not reached has no limits (T717); the largest-event-time fallback is for one that is.
         let upper = estimate.and(first(&|st| st.upper).or_else(|| steps.last().map(|st| st.time)));
         Quartile { percent, estimate, lower: estimate.and(first(&|st| st.lower)), upper }
     });
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn a_quartile_that_is_not_reached_has_no_limits() {
-        // T715, measured in Origin 2016 (re-workspace/scratch/t715, kaplanmeier on times 1..10).
+        // T717, measured in Origin 2016 (re-workspace/scratch/t715, kaplanmeier on times 1..10).
         let t: Vec<f64> = (1..=10).map(f64::from).collect();
         let censored = |events: usize| (0..10).map(|i| i >= events).collect::<Vec<bool>>();
         // Events at 1 and 2: S stops at 0.8; the lower limit of S reaches 0.75 at time 1, but the row stays empty.

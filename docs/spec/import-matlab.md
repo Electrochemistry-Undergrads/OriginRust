@@ -29,13 +29,14 @@ Numeric classes: double, single, int8 to uint64; char arrays hold UTF-8 or 16-bi
 | Integers | as numbers (int16, uint8) | the same |
 | Designation | the first column of the sheet X, the others Y | the same |
 | Compressed elements | read (b.mat was compressed) | the same |
+| Structures | skipped (an empty book for Origin's own `Matdata_Struct.mat`); its "Import into Hierarchical Structure" option lists the structure and its fields and gives a sheet per field named `Data1.aa`, the field's shape (T695) | each field's arrays in the sheet, named as Origin's hierarchical import names the field (`Data1.aa 1`, nested `s.in.x 1`, structure arrays `arr(2).v 1`) |
 
 The import's header facts are the header text and the variables read.
 
 ## 3. Not done
 
-- Cell arrays, structures, objects, sparse arrays and arrays of more than two dimensions (left out with a warning;
-  not measured in Origin).
+- Cell arrays, objects, sparse arrays and arrays of more than two dimensions (left out with a warning; Origin's plain
+  import skips cell arrays and structures alike, its source's hint says).
 - Level 4 files (refused with that reason).
 - MATLAB 7.3: sparse, complex (compound), cell and structure arrays (left out with a warning).
 - Origin's import options.

@@ -752,3 +752,24 @@ fn origin_written_masks() {
     assert_eq!(rows("m3.opj", "GSrc", "B"), (2..10).collect::<Vec<_>>());
     assert_eq!(rows("m4.opj", "Book1", "A"), vec![0, 49]);
 }
+
+#[test]
+fn damaged_bytes_give_errors_not_panics() {
+    // Every byte of the sample project set to 0x00 and 0xFF in turn (T694): an error or data, never a panic. Origin
+    // 2016's own sample projects (9 KB to 1.6 MB) passed the same sweep with a scratch test.
+    let file = sample_file();
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut panics = Vec::new();
+    for at in 0..file.len() {
+        for v in [0x00u8, 0xFF] {
+            let mut b = file.clone();
+            b[at] = v;
+            if std::panic::catch_unwind(|| drop(read(b))).is_err() {
+                panics.push((at, v));
+            }
+        }
+    }
+    std::panic::set_hook(hook);
+    assert!(panics.is_empty(), "{} of {} bytes: {:?}", panics.len(), file.len(), &panics[..panics.len().min(12)]);
+}

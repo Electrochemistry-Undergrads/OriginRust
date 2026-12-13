@@ -116,8 +116,75 @@ impl Order {
 /// A variable's columns: its name and the values of each matrix column.
 type Variable = (String, Vec<Vec<f64>>);
 
-/// Reads a `miMATRIX` element's data; `Err` holds why the variable is left out.
-fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
+/// The most fields read from one structure array (elements times fields) and the deepest nesting.
+const MAX_FIELDS: usize = 10_000;
+const MAX_DEPTH: usize = 8;
+
+/// Reads a `miMATRIX` element's data: the variable's arrays, a structure's fields as `name.field` (`name(k).field`
+/// in a structure array; T695). Arrays left out are named in `warnings`.
+fn arrays(o: Order, data: &[u8], name: Option<&str>, depth: usize, warnings: &mut Vec<String>) -> Vec<Variable> {
+    let found = match structure(o, data, name, depth, warnings) {
+        Ok(Some(fields)) => return fields,
+        Ok(None) => matrix(o, data, name).map(|v| vec![v]),
+        Err(e) => Err(e),
+    };
+    found.unwrap_or_else(|e| {
+        warnings.push(format!("not imported: {e}"));
+        Vec::new()
+    })
+}
+
+/// A structure's fields, in field order for each element (Origin 2016 skips structures in its plain import and reads
+/// them in its hierarchical one, a field named "Data1.aa", measured); `None` when the array is not a structure.
+fn structure(
+    o: Order,
+    data: &[u8],
+    name: Option<&str>,
+    depth: usize,
+    warnings: &mut Vec<String>,
+) -> Result<Option<Vec<Variable>>, String> {
+    let bad = || "a structure element ends early".to_string();
+    let (_, flags, at) = o.element(data, 0).ok_or_else(bad)?;
+    if o.u32(flags, 0).ok_or_else(bad)? & 0xFF != 2 {
+        return Ok(None);
+    }
+    let (_, dims_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let dims: Vec<usize> = o.numbers(5, dims_raw).ok_or_else(bad)?.iter().map(|d| *d as usize).collect();
+    let (_, name_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let own = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let name = name.map_or(own, str::to_string);
+    if depth >= MAX_DEPTH {
+        return Err(format!("{name} nests structures too deeply"));
+    }
+    let (_, width_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let width = o.numbers(5, width_raw).and_then(|v| v.first().copied()).ok_or_else(bad)?.max(0.0) as usize;
+    let (_, names_raw, mut at) = o.element(data, at).ok_or_else(bad)?;
+    let fields: Vec<String> = if width == 0 {
+        Vec::new()
+    } else {
+        names_raw.chunks(width).map(|c| String::from_utf8_lossy(c).trim_end_matches('\0').to_string()).collect()
+    };
+    let count = dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or_else(bad)?;
+    if count.saturating_mul(fields.len()) > MAX_FIELDS {
+        return Err(format!("{name} has {count} elements of {} fields", fields.len()));
+    }
+    let mut out = Vec::new();
+    for k in 0..count {
+        for field in &fields {
+            let (kind, sub, next) = o.element(data, at).ok_or_else(bad)?;
+            at = next;
+            if kind != MI_MATRIX {
+                return Err(format!("{name}.{field} is not an array"));
+            }
+            let full = if count == 1 { format!("{name}.{field}") } else { format!("{name}({}).{field}", k + 1) };
+            out.extend(arrays(o, sub, Some(&full), depth + 1, warnings));
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Reads a numeric `miMATRIX` element's data, named `name` when given; `Err` holds why it is left out.
+fn matrix(o: Order, data: &[u8], name: Option<&str>) -> Result<Variable, String> {
     let bad = || "a matrix element ends early".to_string();
     let (_, flags, at) = o.element(data, 0).ok_or_else(bad)?;
     let f0 = o.u32(flags, 0).ok_or_else(bad)?;
@@ -125,7 +192,8 @@ fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
     let (_, dims_raw, at) = o.element(data, at).ok_or_else(bad)?;
     let dims: Vec<usize> = o.numbers(5, dims_raw).ok_or_else(bad)?.iter().map(|d| *d as usize).collect();
     let (_, name_raw, at) = o.element(data, at).ok_or_else(bad)?;
-    let name = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let own = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let name = name.map_or(own, str::to_string);
     let what = match class {
         1 => Some("a cell array"),
         2 => Some("a structure"),
@@ -199,11 +267,8 @@ pub fn read_matlab(bytes: &[u8], source: &str) -> Result<MatlabImport, IoError> 
             (kind, data)
         };
         if kind == MI_MATRIX {
-            match matrix(o, data) {
-                Ok(v) if v.1.iter().all(Vec::is_empty) || v.1.is_empty() => {}
-                Ok(v) => variables.push(v),
-                Err(e) => warnings.push(format!("not imported: {e}")),
-            }
+            let found = arrays(o, data, None, 0, &mut warnings);
+            variables.extend(found.into_iter().filter(|v| !(v.1.is_empty() || v.1.iter().all(Vec::is_empty))));
         }
         at = next;
     }
@@ -455,6 +520,61 @@ mod tests {
         assert_eq!(names(&r), ["ok 1"]);
         assert!(r.warnings.iter().any(|w| w.contains("c is a cell array")), "{:?}", r.warnings);
         assert!(r.warnings.iter().any(|w| w.contains("d3 has 3 dimensions (1 x 1 x 2)")), "{:?}", r.warnings);
+    }
+
+    /// A structure element: class 2, dimensions, name, field name width, field names, then each element's fields.
+    fn structure(dims: &[i32], name: &str, fields: &[&str], values: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = el(6, &[2u32.to_le_bytes(), 0u32.to_le_bytes()].concat());
+        body.extend(el(5, &dims.iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(1, name.as_bytes()));
+        body.extend(el(5, &32i32.to_le_bytes()));
+        let mut names = Vec::new();
+        for f in fields {
+            let mut n = f.as_bytes().to_vec();
+            n.resize(32, 0);
+            names.extend(n);
+        }
+        body.extend(el(1, &names));
+        for v in values {
+            body.extend(v);
+        }
+        el(MI_MATRIX, &body)
+    }
+
+    #[test]
+    fn structures_give_their_fields_named_as_origin() {
+        // As Origin 2016's own Matdata_Struct.mat (Data1: aa uint8 1 x 3, bb 3 x 2), which Origin's hierarchical
+        // import reads as "Data1.aa" and "Data1.bb" (its plain import skips structures; T695). A nested structure
+        // and a structure array name their fields "s.in.x" and "arr(2).v"; a cell array field is left out.
+        let mut b = header(false);
+        let aa = mat(9, 0, &[1, 3], "", 2, &[1, 2, 3]);
+        let bb = mat(6, 0, &[3, 2], "", 9, &f64s(&[1.0, 2.0, 3.0, 0.1, 0.21, 2.05]));
+        b.extend(structure(&[1, 1], "Data1", &["aa", "bb"], &[aa, bb]));
+        let inner = structure(&[1, 1], "", &["x"], &[mat(6, 0, &[1, 1], "", 9, &f64s(&[7.0]))]);
+        let cell = mat(1, 0, &[1, 1], "", 9, &[]);
+        b.extend(structure(&[1, 1], "s", &["in", "c"], &[inner, cell]));
+        let v1 = mat(6, 0, &[1, 1], "", 9, &f64s(&[10.0]));
+        let v2 = mat(6, 0, &[1, 1], "", 9, &f64s(&[20.0]));
+        b.extend(structure(&[1, 2], "arr", &["v"], &[v1, v2]));
+        let r = read_matlab(&b, "Matdata_Struct.mat").unwrap();
+        assert_eq!(
+            names(&r),
+            [
+                "Data1.aa 1",
+                "Data1.aa 2",
+                "Data1.aa 3",
+                "Data1.bb 1",
+                "Data1.bb 2",
+                "s.in.x 1",
+                "arr(1).v 1",
+                "arr(2).v 1"
+            ]
+        );
+        assert_eq!(values(&r, 2), [3.0]);
+        assert_eq!(values(&r, 4), [0.1, 0.21, 2.05]);
+        assert_eq!(values(&r, 5), [7.0]);
+        assert_eq!(values(&r, 7), [20.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("s.c is a cell array")), "{:?}", r.warnings);
     }
 
     #[test]

@@ -102,6 +102,9 @@ The pieces:
 - **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
   reported again if it starts to match.
 - **note**: free text kept in the fixture.
+- **recorded**: `{"source": "...", "outputs": {...}}` on a case: Origin's outputs are kept in the case file and the
+  case is not run (for a measurement no script can make, such as a tool that works only through its dialog, whose
+  numbers were read once by hand). The fixture gets status `ok` with those outputs.
 - **crate** (top level, next to `suite`): the crate whose `tests/origin_cases.rs` runs the suite, `calc` when left
   out (for example `fit`, `expr` or `plot`).
 

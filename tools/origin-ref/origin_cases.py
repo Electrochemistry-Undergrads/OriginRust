@@ -127,7 +127,9 @@ def gen(argv):
         suite = s['suite']
         entry = {'suite': suite, 'crate': s.get('crate', 'calc'), 'source': os.path.basename(path), 'about': s.get('about', ''),
                  'books': books, 'cases': []}
-        todo = [c for c in cases if f'{suite}/{c["id"]}' not in exclude]
+        # A recorded case (`"recorded": {"source": ..., "outputs": {...}}`) carries Origin's outputs in the case file
+        # (a measurement that no script can make, such as a dialog-only tool); it is not run.
+        todo = [c for c in cases if f'{suite}/{c["id"]}' not in exclude and not c.get('recorded')]
         if not todo:
             mp['suites'].append(entry | {'cases': [dict(c, skipped=True) for c in cases]})
             continue
@@ -150,6 +152,9 @@ def gen(argv):
         for c in cases:
             key = f'{suite}/{c["id"]}'
             rec = dict(c)
+            if c.get('recorded'):
+                entry['cases'].append(rec)
+                continue
             if key in exclude:
                 rec['skipped'] = True
                 entry['cases'].append(rec)
@@ -318,6 +323,12 @@ def parse(argv):
             key = f'{suite}/{c["id"]}'
             out = {k: c[k] for k in ('id', 'tool', 'book', 'args', 'tol', 'known', 'origin_only', 'expect',
                                       'origin_expect', 'note') if k in c}
+            if c.get('recorded'):
+                out['origin'] = {'status': 'ok', 'messages': [], 'outputs': c['recorded']['outputs'],
+                                 'recorded': c['recorded'].get('source', '')}
+                summary['ok'] += 1
+                fixture['cases'].append(out)
+                continue
             if c.get('skipped') or key not in results:
                 if (c.get('skipped') or keep_previous) and c['id'] in prev:
                     out['origin'] = prev[c['id']]['origin']

@@ -621,7 +621,8 @@ impl ImportDialog {
                         Delimiter::Comma => "Comma",
                         Delimiter::Tab => "Tab",
                         Delimiter::Semicolon => "Semicolon",
-                        Delimiter::Whitespace => "Spaces",
+                        Delimiter::Whitespace => "Tab/Space",
+                        Delimiter::Space => "Space",
                         Delimiter::Other(_) | Delimiter::AnyOf { .. } => "Other",
                         Delimiter::Multi(_) => "Multiple Characters",
                         Delimiter::Fixed(_) => "Fixed Width",
@@ -635,6 +636,7 @@ impl ImportDialog {
                                 Delimiter::Tab,
                                 Delimiter::Semicolon,
                                 Delimiter::Whitespace,
+                                Delimiter::Space,
                             ] {
                                 let label = name(&d);
                                 ui.selectable_value(&mut o.delimiter, d, label);

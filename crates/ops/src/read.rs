@@ -273,7 +273,8 @@ impl ReadSettings {
                 "comma" | "," => Delimiter::Comma,
                 "tab" | "\\t" => Delimiter::Tab,
                 "semicolon" | ";" => Delimiter::Semicolon,
-                "space" | "whitespace" | " " => Delimiter::Whitespace,
+                "space" | "whitespace" | "tab-space" | " " => Delimiter::Whitespace,
+                "single-space" => Delimiter::Space,
                 _ => match Delimiter::from_text(d) {
                     Some(delimiter) => delimiter,
                     None => bail!("--delimiter must not be empty"),

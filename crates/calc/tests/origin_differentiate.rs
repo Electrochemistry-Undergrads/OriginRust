@@ -27,6 +27,77 @@ fn check(name: &str, got: &[f64], samples: &[(usize, f64)], tol: f64) {
     }
 }
 
+#[test]
+fn higher_order_smoothing_derivatives_multiply_the_outer_half_windows_by_order_factorial() {
+    // T697, measured in Origin 2016 (re-workspace/scratch/t697): x = 0..3 step 0.1, npts 8 (window 9, half 4) and
+    // npts 10 (window 11, half 5). The first and last `half` points come out order! times the derivative of the
+    // fit; inside they are the derivative.
+    let x = grid(31, 0.0, 0.1);
+    let cubic: Vec<f64> = x.iter().map(|&v| v * v * v - 2.0 * v * v).collect();
+    let quartic: Vec<f64> = x.iter().map(|&v| v.powi(4) - v.powi(3) + 0.5 * v * v).collect();
+    let o = |order, poly, npts| DiffOptions { order, smooth: true, poly, npts };
+    let third = differentiate(&x, &cubic, &o(3, 3, 8));
+    check(
+        "cubic, third",
+        &third,
+        &[(0, 36.0), (3, 36.0), (4, 6.0), (15, 6.0), (26, 6.0), (27, 36.0), (30, 36.0)],
+        1e-9,
+    );
+    let third = differentiate(&x, &quartic, &o(3, 4, 8));
+    check(
+        "quartic, third",
+        &third,
+        &[(0, -36.0), (1, -21.6), (3, 7.2), (4, 3.6), (10, 18.0), (26, 56.4), (27, 352.8), (30, 396.0)],
+        1e-9,
+    );
+    let fourth = differentiate(&x, &quartic, &o(4, 4, 8));
+    check("quartic, fourth", &fourth, &[(0, 576.0), (3, 576.0), (4, 24.0), (26, 24.0), (27, 576.0), (30, 576.0)], 1e-9);
+    let second = differentiate(&x, &quartic, &o(2, 4, 8));
+    check("quartic, second", &second, &[(0, 2.0), (3, 0.56), (4, 0.52), (26, 66.52), (27, 144.56), (30, 182.0)], 1e-9);
+    let fourth = differentiate(&x, &quartic, &o(4, 5, 10));
+    check(
+        "quartic, fourth, 11 points",
+        &fourth,
+        &[(0, 576.0), (4, 576.0), (5, 24.0), (25, 24.0), (26, 576.0), (30, 576.0)],
+        1e-8,
+    );
+}
+
+#[test]
+fn the_default_window_of_a_smoothing_derivative_is_21_points() {
+    // T697, measured in Origin 2016: npts left out, 20 and 21 give the same column (a 21-point window); 19 differs.
+    let x = grid(60, 1.0, 1.0);
+    let y = [
+        -0.352334, -0.698302, 0.301869, -0.855127, 0.071764, -0.268622, -0.884002, 0.014871, -0.925009, -0.132709,
+        -0.860289, -0.818574, -0.150962, 0.653704, -0.752396, -0.553522, 0.254866, 0.895418, 0.154206, -0.206639,
+        0.95251, -0.906835, 0.716937, -0.420781, -0.71149, -0.764416, -0.383036, 0.632253, -0.638547, 0.1632, 0.277827,
+        -0.255205, 0.095489, -0.874422, -0.880798, -0.588083, 0.3608, -0.144815, -0.371706, 0.171124, -0.093631,
+        -0.400466, 0.588759, 0.397989, -0.511807, 0.148847, 0.050393, 0.750275, 0.458891, -0.424124, 0.96035,
+        -0.763868, -0.163754, 0.514282, -0.696031, -0.022074, -0.921585, 0.336432, 0.529142, 0.146052,
+    ];
+    let o = |npts| DiffOptions { smooth: true, npts, ..DiffOptions::default() };
+    let default = differentiate(&x, &y, &DiffOptions { smooth: true, ..DiffOptions::default() });
+    let want = [
+        (0, -0.08046334769532523),
+        (9, 0.028801280555142805),
+        (10, 0.0409417948051948),
+        (20, 0.012908083116883119),
+        (49, -0.005807809090909091),
+        (50, -0.005612692296947946),
+        (59, -0.0038566411512976125),
+    ];
+    for npts in [20, 21] {
+        check(&format!("npts {npts}"), &differentiate(&x, &y, &o(npts)), &want, 1e-10);
+    }
+    check("default npts", &default, &want, 1e-10);
+    check(
+        "npts 19",
+        &differentiate(&x, &y, &o(19)),
+        &[(0, -0.09295704987468682), (10, 0.03241533684210526), (59, 0.005502350361198741)],
+        1e-10,
+    );
+}
+
 fn inputs() -> (Vec<f64>, Vec<f64>) {
     let a = grid(101, 0.0, 0.1);
     let b = a.iter().map(|x| x.sin() + 0.1 * x * x).collect();

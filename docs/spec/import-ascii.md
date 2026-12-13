@@ -36,24 +36,38 @@ Option group name in Origin: `FileStruct`.
 | DataStruct | How a line is split into cells. | 0 fixed column widths; 1 delimited by a single character (or a set of single characters); 2 delimited by a multi-character string | 1 | [W] details-of-treenodes-in-import-ascii |
 | Delimiter | Which single-character delimiter (only when DataStruct=1). | 0 unknown (auto-detect); 1 comma; 2 tab; 3 tab or space; 4 semicolon; 5 other (user supplied); 7 space | 0 (auto) | [W] same |
 | OtherDelimiter | The user's set of delimiter characters when Delimiter=5. Several characters may be given; each one is separately a delimiter. | string | empty | [W] |
-| CombineDelimiters | Treat a run of consecutive delimiters as one. Documented as applying to the "Other" delimiter option. | 0 no; 1 yes | 0 | [W] |
+| CombineDelimiters | Treat a run of consecutive delimiters as one. Documented as applying to the "Other" delimiter option. Not in Origin 2016: `impasc` with this option fails and imports nothing (T698). | 0 no; 1 yes | 0 | [W] |
 | MultipleDelimiters | The ordered multi-character delimiter when DataStruct=2. | string | empty | [W] |
 | ColWidths | Widths in characters for fixed-width mode: comma list, applied in order; the last width repeats for remaining columns; a single width applies to all columns. | list of ints | none | [W] impasc-options |
 | TransposeData | Swap rows and columns while importing. | 0/1 | 0 | [W] |
 
 Observed in the legacy filter `ASCII.oif`: `iDelimited=1`, `iDelimiter=0`, `szFixedWidth` empty, `cDelimiters` empty. [F]
 
-Behavior notes:
-- Delimiter "tab or space" (3) means either character separates cells, and runs of spaces behave as one (I infer, since this mode exists to read space-aligned columns). **[I]**
-- With Delimiter = comma, empty cells between two commas are empty (missing) cells; consecutive-delimiter combining is documented only for "Other". For a plain comma/tab/semicolon, assume NOT combined. **[I]**
-- For space delimiting (7) and tab/space (3), whether runs collapse is **[?]**. Safest implementation: collapse runs of spaces for 3 and 7, because aligned-column text files are the common case.
+Behavior notes, measured in Origin 2016 (T698, 2026-12-13, `re-workspace/scratch/t698`, `impasc` with
+`options.FileStruct.Delimiter` on small files):
+- **Tab or space** (3): any run of spaces and tabs is one separator, and blanks at the start or end of a line make no
+  cell (`1 \t 2<tab>3`, `<tab>7<tab>8<tab>9` and `10 11 12  ` all give three cells). The automatic choice (0) on
+  space-aligned columns does the same.
+- **Space** (7): each space separates two cells, so `1  2 3` gives `1`, empty, `2`, `3` and ` 1 2 3` an empty first
+  cell; blanks at the end of a line are ignored (`1 2 3  ` is three cells). A tab is not a separator here.
+- **Comma** (1), **tab** (2) and **Other** (5, `|`): two delimiters in a row give an empty cell, and one at the start or
+  end of a line an empty first or last cell (`1,,2,3`, `,8,9,10`, `11,12,13,`; `<tab>7<tab>8<tab>9`). They are never
+  combined: Origin 2016 has no CombineDelimiters option.
+- **Blanks inside a number** are dropped: `-1 2` reads as -12, `1e 3` as 1000, `1. 5` as 1.5, `5 6` and `7  8` in a
+  tab-separated file as 56 and 78, `2<tab>3` in a space-separated one as 23. Text keeps them (`a b`).
+- **Blanks around text** (not copied in Sheaf, which trims both ends): in a tab-separated file Origin drops the
+  leading blanks of a text cell and keeps the trailing ones (` c ` gives `c `); fixed-width text keeps both.
 - Auto-detect (Delimiter=0) "searches the file for a repeating delimiter". The candidates it tries are presumably comma, tab, semicolon, space. **[I]** The exact scoring is **[?]**; see section 13 for a proposed algorithm.
 
 What Sheaf does (`Delimiter` in `crates/io/src/ascii.rs`, CLI `--delimiter`, `--fixed-width`, import window "Delimiter"):
 
+- **Tab/Space** (`Delimiter::Whitespace`, CLI `--delimiter space`, `whitespace` or `tab-space`) and **Space**
+  (`Delimiter::Space`, CLI `--delimiter single-space`) as measured above (T698); blanks inside a number are dropped
+  for every delimiter (`parse_number`).
+
 - **Character set** (`Delimiter::AnyOf { chars, combine }`, import window **Other**, CLI `--delimiter-chars '|;'`): every listed character separates fields. With the default `combine = false`, `a|;b` has an empty middle field. **Treat Consecutive Delimiters as One** (CLI `--combine-delimiters`) collapses each adjacent run, so the same input has two fields. Explicit quoted empty fields stay empty fields even with combining. A leading/trailing run creates one empty field at that edge; this is a Sheaf choice for an edge case not measured in Origin. Unicode separator characters are supported. An empty set is rejected; a set containing comma is rejected when decimal comma is in use.
 - **Multi-character delimiter** (`Delimiter::Multi`, import window **Multiple Characters**, CLI `--delimiter '||'`): fields split only at a complete, non-overlapping occurrence of the string (`||`, `::`). A lone character of the sequence is ordinary text. `Delimiter::from_text` and the existing CLI `--delimiter` keep their whole-string behavior. The import window now distinguishes this mode from **Other**, which uses a set. These options follow the published [FileStruct reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-import-ascii/); no new installed-Origin probe is claimed. An empty delimiter string is rejected.
-- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. Widths are taken from Origin's public documentation (`ColWidths`), not measured; measure on the Windows machine with tools/origin-ref.
+- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. The widths follow `ColWidths` as measured in Origin 2016 (T698: `2,3` cuts `123456789012` into `12`, `345`, `678`, `901`, `2`; `3,1,5` into `123`, `4`, `56789`, `12`; `4` into three cells of four), and a number cut with blanks inside is read without them (`1 2` is 12). Origin keeps the blanks of a text cell (` abc`, `ab  `); Sheaf trims them.
 
 Quoted fields in explicit delimiter modes use the selected delimiter for record boundaries too, so a custom separator can precede quoted multiline text. A partial or overlapping match of a whole-string delimiter does not open a new quoted field. CRLF inside quotes is normalized to LF. Quotes used as a separator are literal separators, and Fixed Width never groups physical lines by quotes. Detection, preview, block splitting, and final import use the same record rules. Auto mode retains its earlier generic quote-boundary bootstrap before choosing among built-in separators; explicit selection is available for ambiguous files.
 

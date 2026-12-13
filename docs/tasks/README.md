@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T706](T706-matlab-sparse.md) | MATLAB sparse arrays dense as Origin's plain import; 7.3 cell arrays by their elements (`c(1,2)`) | S | done 2026-12-13 (import-matlab 2, 3) |
 | [T701](T701-matlab-cells.md) | MATLAB cell arrays and 7.3 structures imported, named as Origin's hierarchical import (`c(1,2)`, `st.x`) | S | done 2026-12-13 (import-matlab 2) |
 | [T695](T695-matlab-structures.md) | MATLAB structures: their fields imported, named as Origin's hierarchical import (`Data1.aa`) | S | done 2026-12-12 (import-matlab 2) |
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |

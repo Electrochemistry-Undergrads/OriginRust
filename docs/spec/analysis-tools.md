@@ -1323,8 +1323,9 @@ Sheaf: `sheaf_calc::level_crossings`, `Tool::LevelCrossing(LevelCrossingSpec)`; 
 column as Origin, beside its input (ADR 0005) instead of at the end of the sheet. The switch "Also output
 directions, X indices and Y crossing values" (`details`) adds `Directions<n>`, `X Indices<n>` (rows of
 the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these names are Sheaf's, from
-the labels of Origin's outputs. Origin's index for a row range that does not start at row 1 was not
-measured. Command line: `sheaf analyze level-crossing FILE --y B [--level L] [--row any|left|right]
+the labels of Origin's outputs. With a row range the index counts rows within the range, from 1 (measured T708,
+`re-workspace/scratch/t708`: rows 4..9 of x 0..9, y 0 2 0 2 ... at level 1 give 3.5 .. 7.5 with indices 1..5,
+2..6 with Right); Sheaf numbers them the same way. Command line: `sheaf analyze level-crossing FILE --y B [--level L] [--row any|left|right]
 [--min-gap N] [--details]`.
 
 ## 15. FFT (`fft1`)

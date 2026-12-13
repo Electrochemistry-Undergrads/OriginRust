@@ -87,6 +87,22 @@ pub fn level_crossings(x: &[f64], y: &[f64], level: f64, index: CrossingIndex, m
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn rows_count_within_the_given_range() {
+        // T708, measured in Origin 2016 (re-workspace/scratch/t708): x 0..9, y 0 2 0 2 ..., level 1, rows 4..9 (x 3..8)
+        // give 3.5 .. 7.5 with xindex 1..5 (Left and Any) and 2..6 (Right): rows of the range, from 1.
+        let (x, y): (Vec<f64>, Vec<f64>) = (3..9).map(|i| (f64::from(i), if i % 2 == 0 { 0.0 } else { 2.0 })).unzip();
+        for (index, first) in [(CrossingIndex::Left, 1), (CrossingIndex::Nearest, 1), (CrossingIndex::Right, 2)] {
+            let c = level_crossings(&x, &y, 1.0, index, 1);
+            assert_eq!(c.iter().map(|c| c.x).collect::<Vec<_>>(), [3.5, 4.5, 5.5, 6.5, 7.5]);
+            assert_eq!(
+                c.iter().map(|c| c.row).collect::<Vec<_>>(),
+                (first..first + 5).collect::<Vec<_>>(),
+                "{index:?}"
+            );
+        }
+    }
     use super::*;
 
     fn rows(c: &[Crossing]) -> Vec<(f64, i8, usize)> {

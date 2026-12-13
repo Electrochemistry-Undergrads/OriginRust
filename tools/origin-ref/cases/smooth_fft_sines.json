@@ -1,0 +1,552 @@
+{
+ "suite": "smooth_fft_sines",
+ "about": "smooth method:=fft on pure sines with k whole periods over 100 points (tools/origin-ref/smooth-fftprobe.labtalk.txt, the probe of the filter's transfer function): k = 1 to 20, npts 10 and 20. The old tests did not use these columns (the rule was written down in analysis-tools.md); tolerance 1e-12 relative to max(1, |y|). The sine values are rounded to 15 decimals: Origin reads the 17-digit text of a number near 1e-16 one unit of the last digit away from what was sent, and the input check refuses that.",
+ "profiles": {
+  "smooth": {
+   "origin": [
+    "smooth iy:=col({y}) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  },
+  "smooth_xy": {
+   "origin": [
+    "smooth iy:=(col({x}),col({y})) {opts} oy:=col(3);"
+   ],
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "y": {
+     "col": 2,
+     "row": 0,
+     "n": "n"
+    }
+   }
+  }
+ },
+ "books": {
+  "sine1": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*1*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine2": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*2*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine3": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*3*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine4": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*4*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine5": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*5*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine6": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*6*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine8": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*8*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine10": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*10*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine14": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*14*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  },
+  "sine20": {
+   "A": {
+    "expr": "i*0.1",
+    "i": [
+     0,
+     99
+    ]
+   },
+   "B": {
+    "expr": "sin(2*pi*20*(i*0.1)/10)",
+    "i": [
+     0,
+     99
+    ],
+    "round": 15
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "sine1_np10",
+   "tool": "smooth",
+   "book": "sine1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine1_np20",
+   "tool": "smooth",
+   "book": "sine1",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine2_np10",
+   "tool": "smooth",
+   "book": "sine2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine2_np20",
+   "tool": "smooth",
+   "book": "sine2",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine3_np10",
+   "tool": "smooth",
+   "book": "sine3",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine3_np20",
+   "tool": "smooth",
+   "book": "sine3",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine4_np10",
+   "tool": "smooth",
+   "book": "sine4",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine4_np20",
+   "tool": "smooth",
+   "book": "sine4",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine5_np10",
+   "tool": "smooth",
+   "book": "sine5",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine5_np20",
+   "tool": "smooth",
+   "book": "sine5",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine6_np10",
+   "tool": "smooth",
+   "book": "sine6",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine6_np20",
+   "tool": "smooth",
+   "book": "sine6",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine8_np10",
+   "tool": "smooth",
+   "book": "sine8",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine8_np20",
+   "tool": "smooth",
+   "book": "sine8",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine10_np10",
+   "tool": "smooth",
+   "book": "sine10",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine10_np20",
+   "tool": "smooth",
+   "book": "sine10",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine14_np10",
+   "tool": "smooth",
+   "book": "sine14",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine14_np20",
+   "tool": "smooth",
+   "book": "sine14",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine20_np10",
+   "tool": "smooth",
+   "book": "sine20",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=10"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "sine20_np20",
+   "tool": "smooth",
+   "book": "sine20",
+   "args": {
+    "x": "A",
+    "y": "B",
+    "n": 100,
+    "opts": "method:=fft npts:=20"
+   },
+   "tol": {
+    "y": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
+  }
+ ]
+}

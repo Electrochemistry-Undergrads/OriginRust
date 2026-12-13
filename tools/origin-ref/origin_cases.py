@@ -15,6 +15,7 @@ The case format is documented in README.md, section "Data-driven comparisons".
 """
 import json, math, re, sys, os
 
+LINE_MAX = 2800  # longest command line sent to Origin (a longer one closes Origin, measured: 2900 ok, 3600 not)
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 
 
@@ -49,11 +50,12 @@ def column_values(spec):
     if isinstance(spec, list):
         return [None if v is None else float(v) for v in spec]
     env = {k: getattr(math, k) for k in dir(math) if not k.startswith('_')}
+    env['__builtins__'] = {}  # math names are globals, so that a lambda in an expression sees them
     lo, hi = spec['i']
     vals = []
     for i in range(lo, hi + 1):
         env['i'] = i
-        v = eval(spec['expr'], {'__builtins__': {}}, env)  # our own case files only
+        v = eval(spec['expr'], env)  # our own case files only
         vals.append(None if v is None else float(v))
     if 'round' in spec:
         vals = [None if v is None else round(v, spec['round']) for v in vals]
@@ -160,14 +162,26 @@ def gen(argv):
             lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
             for letter, vals in cols.items():
                 # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                # A LabTalk line of more than about 3000 characters crashes Origin (measured: 200 values), so a long
-                # column is written in pieces of 100 rows through a range variable.
-                for start in range(0, max(len(vals), 1), 100):
-                    chunk = ", ".join("NANUM" if v is None else repr(v) for v in vals[start:start + 100])
+                as_list = f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};'
+                if len(as_list) <= LINE_MAX:
+                    lines.append(as_list)
+                    continue
+                # A longer column is written in pieces through a range variable, each command shorter than LINE_MAX:
+                # Origin closes (RPC failure) when one command line is longer than about 3000 characters (measured).
+                start = 0
+                while start < len(vals):
+                    end, body = start, ''
+                    while end < len(vals):
+                        item = 'NANUM' if vals[end] is None else repr(vals[end])
+                        longer = f'{body}, {item}' if body else item
+                        if body and len(longer) + 60 > LINE_MAX:
+                            break
+                        body, end = longer, end + 1
                     if start == 0:
-                        lines.append(f'col({letter}) = {{{chunk}}};')
+                        lines.append(f'col({letter}) = {{{body}}};')
                     else:
-                        lines.append(f'range oc = col({letter})[{start + 1}:{min(start + 100, len(vals))}]; oc = {{{chunk}}};')
+                        lines.append(f'range oc = col({letter})[{start + 1}:{end}]; oc = {{{body}}};')
+                    start = end
             lines.append(f'#[{short}]Sheet1')
         for c in cases:
             key = f'{suite}/{c["id"]}'

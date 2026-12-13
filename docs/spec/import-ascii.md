@@ -216,6 +216,19 @@ Rust guidance: default to dot decimal, comma thousands, but let the profile spec
 
 The CSV import is expected to handle quoted fields natively; the CSV filter file has the qualifier node absent. **[?]** exactly which quote it assumes (double quote is the sensible default).
 
+Measured in Origin 2016 (T704, 2026-12-13, `re-workspace/scratch/t704`, five small .csv files):
+- **`impasc`** (comma delimiter, Text Qualifier left at its default NONE) reads quotes as ordinary characters: `"x",2`
+  gives the cell `"x"`, and a line break inside quotes ends the line (`"line1` becomes a header line, `line2"` a cell).
+- **`impCSV`** reads double quotes: a line break inside quotes stays in the cell (`line1` and `line2` in one cell, also
+  with CRLF), doubled quotes are one quote (`"say ""hi"""` gives `say "hi"`), `"a,b"` is one cell, and a blank after
+  the closing quote is dropped (`"d" ,4` gives `d`). A quote opens a field only directly after the delimiter or at
+  the start of the line: ` "c"` keeps its quotes (`"c"`), and `ab"c` is plain text. A quote left open to the end of
+  the file takes the rest of the file into that one cell (`"abc,1` then three more lines give one cell
+  `abc,1<LF>d,2<LF>e,3<LF>f,4`). `impCSV` also took the first line `name,val` as data, not as a header.
+- Sheaf reads quotes in every text import, as `impCSV` does, with two differences kept for now: a quote after
+  blanks still opens a field, and a quote left open to the end of the file makes Sheaf cut the file into plain lines
+  (a stray quote in a .txt file, which Origin's `impasc` would read literally, then does not swallow the file).
+
 ## 7. Non-numeric cells, missing values, leading zeros
 
 | Option | Meaning | Values | Default | Source |
@@ -265,12 +278,12 @@ text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built.
 
 ### What Sheaf implements (crates/io/src/ascii.rs)
 
-Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rules 3 and 4 were not checked against a running Origin.
+Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rule 3 was not checked against a running Origin; rule 4 was (T704, section 6).
 
 1. No-value markers. These are not numbers: `NA`, `N/A`, `#N/A`, `n.a.`, `n.d.`, `nd`, `bdl`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NUM!` (any letter case), any string made only of dashes (`-`, `--`, `----`, en and em dashes), and any string that starts with `<` followed by something (`<LOD`, `<0.05`). `NaN` and `inf` are real numbers. Since the measurement in section 15 a marker is a text cell like any other non-number: it stays in the cell as text (shown as typed) and the numeric views see it as missing. A column that holds only markers is a text column.
 2. Column type (changed, see section 15): a column with at least one number is a Text & Numeric column (`ColumnData::Mixed`); every cell that is not a number stays a text cell. There is no ratio. A column without any number is a text column. A text column is designated Label, except the first column when "first column is X" is on (the default): Origin designates the columns of a text file by position, so sample names in the first column are the X column and the Y columns are drawn against them (graphing.md section 14.6).
 3. Data start (see also 4.1: since T681 the start then moves up to the first line that fits the columns). Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
-4. Quoted fields may contain line breaks. The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record). If a quote is still open at the end of the file, the file is cut into plain lines instead. Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
+4. Quoted fields may contain line breaks (as Origin's `impCSV`, measured T704 in section 6). The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record; `impCSV` does not count the space). If a quote is still open at the end of the file, the file is cut into plain lines instead (`impCSV` keeps the rest of the file in that cell). Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
 
 Not decided (but see section 15, where Sheaf keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
 

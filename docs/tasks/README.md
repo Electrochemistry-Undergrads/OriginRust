@@ -554,6 +554,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
+| [T704](T704-quoted-fields.md) | Quoted fields: impasc keeps quotes, impCSV reads them; measured in Origin 2016 (no code change) | XS | done 2026-12-13 (import-ascii 6, 7) |
 | [T697](T697-analysis-unknowns.md) | Differentiate order! edge quirk, percentile and mode ties measured in Origin 2016 | XS | done 2026-12-12 (analysis-tools 2-4) |
 | [T692](T692-constant-autoscale-review.md) | Review fixes: constant-data autoscale (extreme values, custom formula axes, .opj writer) and query comparisons (text branches, Not missing preset) | XS | done 2026-12-12 (graphing 4) |
 | [T698](T698-ascii-delimiters.md) | ASCII Space vs Tab/Space delimiters and blanks inside numbers as Origin 2016 | S | done 2026-12-13 (import-ascii 2) |

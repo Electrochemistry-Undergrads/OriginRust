@@ -557,6 +557,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
+| [T705](T705-instrumental-bad-errors.md) | Fits with instrumental weights: a negative error counts as its size, an error of 0 stops the fit, as Origin 2016 | XS | done 2026-12-13 (fitting 3) |
 | [T704](T704-quoted-fields.md) | Quoted fields: impasc keeps quotes, impCSV reads them; measured in Origin 2016 (no code change) | XS | done 2026-12-13 (import-ascii 6, 7) |
 | [T703](T703-matrix-shrink-gaps.md) | Matrix Shrink: a missing cell counts as 0 in its block, as Origin 2016 | XS | done 2026-12-13 (matrices 4) |
 | [T697](T697-analysis-unknowns.md) | Differentiate order! edge quirk, percentile and mode ties measured in Origin 2016 | XS | done 2026-12-12 (analysis-tools 2-4) |

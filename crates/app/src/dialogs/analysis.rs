@@ -2459,7 +2459,7 @@ impl AnalysisDialog {
             AnalysisKind::Peaks => Tool::FindPeaks(PeakOptions {
                 filter: match self.peak_keep {
                     PeakKeep::Default => PeakFilter::Height(0.0),
-                    PeakKeep::Height => PeakFilter::Height(self.peak_height),
+                    PeakKeep::Height => PeakFilter::at_least(self.peak_height),
                     PeakKeep::Count => PeakFilter::Number(self.peak_count),
                     PeakKeep::All => PeakFilter::None,
                 },
@@ -2484,7 +2484,7 @@ impl AnalysisDialog {
                         direction: self.peaks.direction,
                         filter: match self.peak_keep {
                             PeakKeep::Default => PeakFilter::Height(0.0),
-                            PeakKeep::Height => PeakFilter::Height(self.peak_height),
+                            PeakKeep::Height => PeakFilter::at_least(self.peak_height),
                             PeakKeep::Count => PeakFilter::Number(self.peak_count),
                             PeakKeep::All => PeakFilter::None,
                         },

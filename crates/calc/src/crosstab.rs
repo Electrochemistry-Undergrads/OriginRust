@@ -255,17 +255,20 @@ impl Crosstab {
     }
 
     /// Odds ratio `a d / (b c)` of a 2 x 2 table with the Woolf limits `exp(ln OR +- z sqrt(1/a + 1/b + 1/c +
-    /// 1/d))` at confidence `1 - alpha`. Undefined (all NaN) when a cell is empty: Origin showed `--` only for an empty `b` (denominator), the
-    /// other positions are unmeasured and treated alike. `None` for
-    /// other sizes.
+    /// 1/d))` at confidence `1 - alpha`. As the relative risks, measured in Origin 2016 (T700): an empty `b` or `c`
+    /// (denominator) is undefined (all NaN, `--`), otherwise an empty `a` or `d` gives 0 with limits 0 and 0.
+    /// `None` for other sizes.
     pub fn odds_ratio(&self, alpha: f64) -> Option<RatioCi> {
         if self.rows() != 2 || self.cols() != 2 {
             return None;
         }
         let c = |i: usize, j: usize| self.counts[i][j] as f64;
         let (a, b, cc, d) = (c(0, 0), c(0, 1), c(1, 0), c(1, 1));
-        if a == 0.0 || b == 0.0 || cc == 0.0 || d == 0.0 {
+        if b == 0.0 || cc == 0.0 {
             return Some(RatioCi::UNDEFINED);
+        }
+        if a == 0.0 || d == 0.0 {
+            return Some(RatioCi { value: 0.0, lcl: 0.0, ucl: 0.0 });
         }
         let or = a * d / (b * cc);
         let half = z_two_sided(alpha) * (1.0 / a + 1.0 / b + 1.0 / cc + 1.0 / d).sqrt();
@@ -336,9 +339,10 @@ impl Crosstab {
         let z = kappa / se0;
         let half = z_two_sided(alpha) * se;
         let normal = Normal::new(0.0, 1.0);
-        let p_one = normal.as_ref().map_or(f64::NAN, |d| d.sf(z));
-        // Twice the tail beyond |z| (measured only for positive Z; a negative kappa must not give p above 1).
-        let p_two = 2.0 * normal.as_ref().map_or(f64::NAN, |d| d.sf(z.abs()));
+        // Prob>z is the tail beyond |z| and Prob>|z| twice that, for a negative kappa too (measured T700: kappa
+        // -0.571, Z -2.160 give 0.01538 and 0.03075).
+        let p_one = normal.as_ref().map_or(f64::NAN, |d| d.sf(z.abs()));
+        let p_two = 2.0 * p_one;
         Some(Kappa {
             value: kappa,
             se,
@@ -350,8 +354,9 @@ impl Crosstab {
         })
     }
 
-    /// Bowker's test of symmetry `sum_{i<j} (n_ij - n_ji)^2 / (n_ij + n_ji)` (McNemar's test for 2 x 2); df =
-    /// the pairs with `n_ij + n_ji > 0`; no continuity correction. `None` unless the table is square.
+    /// Bowker's test of symmetry `sum_{i<j} (n_ij - n_ji)^2 / (n_ij + n_ji)` (McNemar's test for 2 x 2), an empty
+    /// pair adding nothing; df = `k (k - 1) / 2`, every pair counted even when empty (measured T700: 3 x 3 tables
+    /// with one and two empty pairs have df 3); no continuity correction. `None` unless the table is square.
     pub fn bowker(&self) -> Option<ChiSquareTest> {
         let k = self.rows();
         if k != self.cols() {
@@ -363,8 +368,8 @@ impl Crosstab {
                 let (u, v) = (self.counts[i][j] as f64, self.counts[j][i] as f64);
                 if u + v > 0.0 {
                     x += (u - v).powi(2) / (u + v);
-                    df += 1;
                 }
+                df += 1;
             }
         }
         Some(ChiSquareTest { statistic: x, df: df as f64, p: chi_square_sf(x, df as f64) })

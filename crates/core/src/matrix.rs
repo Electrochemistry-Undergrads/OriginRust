@@ -465,8 +465,9 @@ impl MatrixSheet {
     /// Makes the matrix coarser (Origin's `mshrink`): every block of `cols_factor` x `rows_factor`
     /// cells becomes one cell holding their mean. The matrix gets `ceil(cols / cols_factor)` columns
     /// and `ceil(rows / rows_factor)` rows; blocks at the edge that are cut short average the cells
-    /// they have. Missing cells are left out of a mean (a block of only missing cells is missing).
-    /// The X and Y ranges do not change.
+    /// they have. A missing cell counts as 0 in its block's mean, which is still divided by all the
+    /// block's cells (Origin 2016's `mshrink`, measured T703: `--, 12, 21, --` gives 8.25); a block
+    /// of only missing cells is missing. The X and Y ranges do not change.
     pub fn shrink(&self, cols_factor: usize, rows_factor: usize) -> Result<MatrixSheet, MatrixError> {
         if cols_factor == 0 || rows_factor == 0 {
             return Err(MatrixError::Invalid("the shrink factors must be at least 1".into()));
@@ -476,17 +477,18 @@ impl MatrixSheet {
         let mut out = Vec::with_capacity(nr * nc);
         for r in 0..nr {
             for c in 0..nc {
-                let (mut sum, mut n) = (0.0, 0usize);
+                let (mut sum, mut present, mut cells) = (0.0, 0usize, 0usize);
                 for rr in r * rows_factor..((r + 1) * rows_factor).min(self.rows) {
                     for cc in c * cols_factor..((c + 1) * cols_factor).min(self.cols) {
                         let v = self.value(rr, cc);
+                        cells += 1;
                         if !v.is_nan() {
                             sum += v;
-                            n += 1;
+                            present += 1;
                         }
                     }
                 }
-                out.push(if n > 0 { sum / n as f64 } else { f64::NAN });
+                out.push(if present > 0 { sum / cells as f64 } else { f64::NAN });
             }
         }
         Ok(self.like(nr, nc, out))

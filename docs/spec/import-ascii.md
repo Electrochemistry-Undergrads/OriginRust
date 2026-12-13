@@ -324,6 +324,23 @@ The Import window's Partial Import page and the wizard's shared Data Selection c
 
 Selected columns keep their source Long Name, Units, Comments, short-name header values, and parameter values. Parameter names still come from the original first field even when that column is excluded. Automatic short names are assigned consecutively to the imported columns; the first imported column is X when that option is enabled. These naming/designation choices preserve existing output conventions and have not been newly measured in installed Origin. Preview, detection, and final import agree on the selected data. Selections apply to every file by default and reset per block when importing blocks as sheets. The **All files except first** scope (CLI `sheaf import --partial-except-first`, API `BatchOptions::partial_except_first`) leaves the first supplied data file's rows and columns intact while selecting later files. Delimiters, header labels, number/date settings, and naming choices still apply to the first file. The first-file boundary follows input order after file-pattern expansion, even if that file cannot be read; a later file is not promoted to first. Import-window detection and preview use the same effective per-file options as the final import, and the wizard shares the scope control. `AsciiOptions::without_partial_import` clears both the new ranges/patterns and the legacy skip/max window. Custom range-list strings remain unimplemented.
 
+### Column checkboxes in the import preview (Sheaf)
+
+The import window and wizard show a checked box for every parsed column by default, including
+instrument tables such as VAMAS XPS. Unchecking a box leaves the column and all later columns in their
+original preview positions. Only OK/Finish removes unchecked columns and packs the created table
+without gaps. For example, removing column B moves the original C data into the second output
+column. Generated A/B/C short names compact too; explicit names and names used by formulas or scripts
+stay unchanged. Long names, units, values and X/Y roles stay with their data.
+
+Choices are independent for each file and sheet. A sheet selector exposes multi-spectrum files.
+Select all and Deselect all operate on the displayed sheet; at least one column must remain checked
+in each imported data sheet. The choices apply after the existing range/pattern settings. Changing
+reader settings resets the checkboxes to all selected; switching files or sheets preserves them.
+Checkbox choices belong to the current import, rather than the dialog's saved or last-used theme.
+The imported book saves them with its source, so re-import and projects that reload data from their
+source use the same subset. No installed-Origin comparison is claimed for these checkboxes.
+
 ## 10. Import mode and naming (P0)
 
 Modes (option `FirstMode` for the first file, `Mode` for later files in a multi-file import):

@@ -12,6 +12,7 @@ pub mod cdf;
 pub mod cfb;
 pub mod chi;
 pub mod chi_bin;
+mod column_selection;
 pub mod docx;
 pub mod edf;
 mod error;
@@ -58,6 +59,7 @@ pub mod vamas;
 pub mod wav;
 pub mod window_file;
 
+pub use column_selection::apply_import_column_selection;
 pub use error::IoError;
 pub use excel::{is_excel_file, is_excel_workbook};
 pub use text::{decode_text, read_text_file};
@@ -269,16 +271,19 @@ pub fn import_file(
 /// Reads a replacement file with the settings saved by the workbook's importer.
 /// Old sources without settings use the reader defaults.
 pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -> Result<Imported, IoError> {
-    // The pages chosen (T601).
-    if source.importer == "pdf"
+    // The pages chosen (T601), followed by the shared checkbox selection for every reader.
+    let mut imported = if source.importer == "pdf"
         && let Some(options) = source.options.as_deref()
     {
         let saved: pdf_tables::PdfOptions = serde_json::from_str(options)
             .map_err(|e| IoError::InvalidOption(format!("saved pdf settings for '{}': {e}", source.path)))?;
-        return import_pdf(path, &saved);
-    }
-    let (chi, ascii, excel) = saved_options(source)?;
-    import_file_with_excel(path, kind, &chi, &ascii, &excel)
+        import_pdf(path, &saved)?
+    } else {
+        let (chi, ascii, excel) = saved_options(source)?;
+        import_file_with_excel(path, kind, &chi, &ascii, &excel)?
+    };
+    apply_import_column_selection(&mut imported, &source.excluded_columns)?;
+    Ok(imported)
 }
 
 /// The reader settings saved with an imported book's source (T98): those of its importer, the defaults for the
@@ -358,6 +363,13 @@ pub fn describe_subset(source: &ImportSource) -> Vec<String> {
             }
         },
         _ => {}
+    }
+    for (sheet, columns) in &source.excluded_columns {
+        if !columns.is_empty() {
+            let labels =
+                columns.iter().map(|&column| sheaf_core::column::default_short_name(column)).collect::<Vec<_>>();
+            out.push(format!("Unchecked columns in sheet {}: {}", sheet.saturating_add(1), labels.join(", ")));
+        }
     }
     if out.is_empty() {
         out.push("The whole file".to_string());

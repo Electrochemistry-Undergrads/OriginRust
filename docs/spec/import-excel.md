@@ -467,6 +467,13 @@ has not been seen (section 10).
   Excel holds them, with Excel's column letters and row numbers, and each row tagged Name, Units,
   Comment or Header as the importer will use it. A line above says how many columns and rows come out and
   from which column. The preview follows the header and partial-import options.
+- **Column checkboxes.** All parsed columns start checked in a separate list, including columns
+  beyond the 40-column cell-preview limit. Choices belong to each file and sheet. Unchecking leaves
+  the preview columns in place; OK removes unchecked columns and compacts the imported table. Source
+  labels, units and roles stay with the surviving data. Generated short names compact when no custom
+  names, formulas or scripts require them to remain stable. Reader-option changes reset these choices;
+  switching files or sheets preserves them. They are saved with the imported source for re-import and
+  restored when the source's subset settings reopen, but are not part of a last-used dialog theme.
 - **Result.** The import is one undo step, "Import data", as for text files. The status bar says
   "Imported N file(s), M Excel sheet(s)". Every warning of the reader (skipped hidden or chart sheets,
   formulas without a stored value, text among numbers, dates before 1900) goes to the Messages Log and to

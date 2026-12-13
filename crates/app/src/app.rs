@@ -5875,6 +5875,7 @@ impl SheafApp {
                     Ok((_, _, excel)) => {
                         let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
                         d.start_from_saved(excel, book);
+                        d.restore_columns(s.excluded_columns.clone());
                         self.import_excel = Some(d);
                     }
                     Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
@@ -8111,6 +8112,7 @@ impl SheafApp {
         let mut d = ImportDialog::new(vec![path]);
         let kind = if source.importer == "chi" { sheaf_io::ImportKind::Chi } else { sheaf_io::ImportKind::Ascii };
         d.start_from(kind, ascii, chi);
+        d.restore_columns(source.excluded_columns.clone());
         d.reimport_into = Some(book);
         self.import = Some(d);
     }

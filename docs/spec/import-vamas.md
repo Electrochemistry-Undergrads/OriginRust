@@ -24,6 +24,10 @@ use that reader.
   header facts and column comments. The workbook records the original file as a `vamas` source.
 - Re-Import Directly reads the source again. Existing project persistence and undo behavior apply
   to the imported worksheets.
+- The import preview has a sheet selector and column checkboxes, all checked initially. Unchecking
+  keeps the preview's columns in their original positions. Only the final table omits those columns
+  and shifts the remaining ones left. Each spectrum and file keeps its own choices; re-import retains
+  the saved subset.
 
 ## Supported layouts and limits
 

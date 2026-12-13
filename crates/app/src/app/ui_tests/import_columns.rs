@@ -1,0 +1,135 @@
+//! Import checkboxes keep the preview fixed and compact only the created table.
+
+use super::*;
+
+fn source(tag: &str, name: &str) -> PathBuf {
+    csv_file(tag, name, "time,discard,keep\n1,10,100\n2,20,200\n3,30,300\n")
+}
+
+fn open(h: &mut Harness<'static, SheafApp>, files: Vec<PathBuf>) {
+    h.state_mut().start_import(Some(files), ImportPick::Single);
+    settle(h);
+}
+
+fn checked(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+    h.get_by_label(label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn unchecked_columns_stay_in_preview_positions_then_compact_on_import_and_reimport() {
+    let path = source("column-checkbox-compact", "three");
+    let mut h = start(vec![]);
+    open(&mut h, vec![path.clone()]);
+    for label in ["Import A(X)", "Import B(Y)", "Import C(Y)"] {
+        assert!(checked(&h, label), "every column starts checked");
+    }
+    let third_x = h.get_by_label("Import C(Y)").rect().center().x;
+    click(&mut h, "Import B(Y)");
+    assert!(!checked(&h, "Import B(Y)"));
+    assert!(checked(&h, "Import C(Y)"));
+    assert!(
+        (h.get_by_label("Import C(Y)").rect().center().x - third_x).abs() < 0.5,
+        "unchecking must not move the preview's third column"
+    );
+    assert!(has_label(&h, "discard"), "the unchecked column remains in the preview");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let book = b.id;
+    assert_eq!(b.sheet().columns.len(), 2);
+    assert_eq!(b.sheet().columns[1].short_name, "B", "the third column becomes the second output column");
+    assert_eq!(b.sheet().columns[1].long_name, "keep");
+    assert_eq!(b.sheet().columns[1].numeric().unwrap(), [100.0, 200.0, 300.0]);
+    assert_eq!(b.source.as_ref().unwrap().excluded_columns.get(&0), Some(&vec![1]));
+    std::fs::write(&path, "time,discard,keep\n1,999,101\n2,999,201\n3,999,301\n").unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap(), [101.0, 201.0, 301.0]);
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap(), [100.0, 200.0, 300.0]);
+}
+
+#[test]
+fn selecting_none_requires_a_column_and_new_imports_start_with_all_checked() {
+    let path = source("column-checkbox-all", "three");
+    let mut h = start(vec![]);
+    open(&mut h, vec![path.clone()]);
+    click(&mut h, "Deselect all");
+    assert!(is_disabled(&h, "OK"));
+    for label in ["Import A(X)", "Import B(Y)", "Import C(Y)"] {
+        assert!(!checked(&h, label));
+    }
+    click(&mut h, "Select all");
+    assert!(!is_disabled(&h, "OK"));
+    for label in ["Import A(X)", "Import B(Y)", "Import C(Y)"] {
+        assert!(checked(&h, label));
+    }
+    click(&mut h, "Import B(Y)");
+    click(&mut h, "Cancel");
+    open(&mut h, vec![path]);
+    assert!(checked(&h, "Import B(Y)"));
+}
+
+#[test]
+fn xps_spectra_keep_independent_column_choices_while_switching_preview_sheets() {
+    let path = source("column-checkbox-xps", "placeholder").with_file_name("xps.vms");
+    std::fs::write(&path, include_bytes!("../../../../io/tests/fixtures/vamas/xps.vms")).unwrap();
+    let mut h = start(vec![]);
+    open(&mut h, vec![path]);
+    click(&mut h, "Import B(Y)");
+    h.get_by_value("Survey").click();
+    settle(&mut h);
+    click(&mut h, "C1s");
+    assert!(checked(&h, "Import B(Y)"), "C1s starts with its own columns checked");
+    h.get_by_value("C1s").click();
+    settle(&mut h);
+    click(&mut h, "Survey");
+    assert!(!checked(&h, "Import B(Y)"), "Survey remembers its own deselection");
+    assert!(checked(&h, "Import C(Y)"));
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    assert_eq!(b.sheets[0].columns.len(), 2);
+    assert_eq!(b.sheets[0].columns[1].long_name, "Transmission");
+    assert_eq!(b.sheets[1].columns.len(), 2);
+    assert_eq!(b.sheets[1].columns[1].numeric().unwrap(), [40.0, 50.0, 60.0]);
+}
+
+#[test]
+fn batch_files_keep_their_own_column_choices() {
+    let a = source("column-checkbox-batch", "first");
+    let b = source("column-checkbox-batch-second", "second");
+    let mut h = start(vec![]);
+    open(&mut h, vec![a.clone(), b.clone()]);
+    click(&mut h, "Import B(Y)");
+    click(&mut h, b.file_name().unwrap().to_str().unwrap());
+    assert!(checked(&h, "Import B(Y)"));
+    click(&mut h, "Import C(Y)");
+    click(&mut h, a.file_name().unwrap().to_str().unwrap());
+    assert!(!checked(&h, "Import B(Y)"));
+    assert!(checked(&h, "Import C(Y)"));
+    click(&mut h, "OK");
+    let books: Vec<_> = project(&h).workbooks().collect();
+    assert_eq!(books.len(), 2);
+    assert_eq!(books[0].sheet().columns[1].long_name, "keep");
+    assert_eq!(books[1].sheet().columns[1].long_name, "discard");
+}
+
+#[test]
+fn import_wizard_uses_the_same_column_checkboxes_and_compacts_only_at_finish() {
+    let path = source("column-checkbox-wizard", "three");
+    let mut h = start(vec![]);
+    let mut wizard = ImportWizard::new(vec![path]);
+    wizard.show_page(WizardPage::DataColumns);
+    h.state_mut().import_wizard = Some(wizard);
+    settle(&mut h);
+    assert!(checked(&h, "Import B(Y)"));
+    let third_x = h.get_by_label("Import C(Y)").rect().center().x;
+    click(&mut h, "Import B(Y)");
+    assert!((h.get_by_label("Import C(Y)").rect().center().x - third_x).abs() < 0.5);
+    click(&mut h, "Finish");
+    let b = project(&h).workbooks().next().unwrap();
+    assert_eq!(b.sheet().columns.len(), 2);
+    assert_eq!(b.sheet().columns[1].short_name, "B");
+    assert_eq!(b.sheet().columns[1].long_name, "keep");
+}

@@ -15,7 +15,7 @@
 //! - To `<new>` the copies are added after the last column; to `<new>!<new>` they fill a new sheet.
 
 use crate::analysis::{free_sheet_name, take_rows};
-use crate::column::{Column, ColumnData, RecalcMode};
+use crate::column::{Column, ColumnData, Designation, RecalcMode};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
@@ -120,19 +120,25 @@ impl Project {
                 Some(p) => &mut ws.columns[p],
                 None => {
                     let name = ws.next_short_name();
-                    ws.columns.push(Column::new(fresh, name, src.designation, ColumnData::default()));
+                    // A new column is Y unless Copy Format passes the source's designation on (measured).
+                    let designation = if parts.format { src.designation } else { Designation::Y };
+                    ws.columns.push(Column::new(fresh, name, designation, ColumnData::default()));
                     ws.columns.last_mut().expect("just pushed")
                 }
             };
-            target.designation = src.designation;
             if parts.data {
                 target.data = src.data.clone();
                 target.formula = None;
                 target.before_formula = None;
+            } else {
+                // Measured: with Copy Data cleared the destination column is emptied (its labels and format
+                // follow the other boxes).
+                target.data = ColumnData::default();
             }
             if parts.format {
+                // Copy Format carries the designation and the display format, not the column width (measured).
+                target.designation = src.designation;
                 target.format = src.format;
-                target.width = src.width;
             }
             if parts.long_name {
                 target.long_name = src.long_name.clone();
@@ -359,7 +365,7 @@ fn is_mirror_formula(formula: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::column::Designation;
+    use crate::format::NumberFormat;
 
     /// Origin's probe book Src: A 1..4 (X), B 10..40 (Bee, mA), C = i*2 (Y error), D 7..9.
     fn src() -> (Project, WindowId, Vec<ColumnId>) {
@@ -637,16 +643,83 @@ mod tests {
     }
 
     #[test]
-    fn unticked_parts_are_left_as_they_were() {
+    fn unticked_labels_are_left_as_they_were() {
+        // Measured 2026-12-12 (re-workspace/scratch/t89-copycols/b3): each of Long Name, Units and Comments
+        // unticked keeps the destination's own text; the other two are copied.
         let (mut p, _, c) = src();
+        p.column_mut(c[1]).unwrap().comments = "note".into();
         let dst = p.add_workbook("Dst");
         let keep = p.add_column(dst, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
-        p.column_mut(keep).unwrap().long_name = "Mine".into();
+        let reset = |p: &mut Project| {
+            let col = p.column_mut(keep).unwrap();
+            col.long_name = "DstLong".into();
+            col.units = "V".into();
+            col.comments = "own".into();
+        };
+        let into = CopyDestination::Sheet { book: dst, sheet: 0, at: Some(0) };
+        let labels = |p: &Project| {
+            let col = p.column(keep).unwrap();
+            (col.long_name.clone(), col.units.clone(), col.comments.clone())
+        };
+        let t = |a: &str, b: &str, c: &str| (a.to_string(), b.to_string(), c.to_string());
+        reset(&mut p);
         let parts = CopyParts { long_name: false, ..CopyParts::default() };
+        p.copy_columns_to(&[c[1]], into, parts).unwrap();
+        assert_eq!(labels(&p), t("DstLong", "mA", "note"));
+        assert_eq!(p.column(keep).unwrap().numeric().unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        reset(&mut p);
+        p.copy_columns_to(&[c[1]], into, CopyParts { units: false, ..CopyParts::default() }).unwrap();
+        assert_eq!(labels(&p), t("Bee", "V", "note"));
+        reset(&mut p);
+        p.copy_columns_to(&[c[1]], into, CopyParts { comments: false, ..CopyParts::default() }).unwrap();
+        assert_eq!(labels(&p), t("Bee", "mA", "own"));
+    }
+
+    #[test]
+    fn unticked_data_empties_the_destination_column_but_copies_the_rest() {
+        // Measured 2026-12-12 (b3, b4): data:=0 leaves the destination column empty (a new column too) with
+        // the labels and format of the other boxes.
+        let (mut p, _, c) = src();
+        let dst = p.add_workbook("Dst");
+        let keep = p.add_column(dst, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let parts = CopyParts { data: false, ..CopyParts::default() };
         p.copy_columns_to(&[c[1]], CopyDestination::Sheet { book: dst, sheet: 0, at: Some(0) }, parts).unwrap();
         let col = p.column(keep).unwrap();
-        assert_eq!((col.long_name.as_str(), col.units.as_str()), ("Mine", "mA"));
-        assert_eq!(col.numeric().unwrap(), [10.0, 20.0, 30.0, 40.0]);
+        assert_eq!(col.long_name, "Bee");
+        assert_eq!(col.data.len(), 0);
+        let (_, ids) = p.copy_columns_to(&[c[1]], CopyDestination::NewSheet(dst), parts).unwrap();
+        let new = p.column(ids[0]).unwrap();
+        assert_eq!((new.data.len(), new.long_name.as_str()), (0, "Bee"));
+    }
+
+    #[test]
+    fn copy_format_carries_designation_and_display_format_but_not_width() {
+        // Measured 2026-12-12 (b3-b6): Copy Format on passes the designation (an X source gives an X copy) and
+        // the display format (3 decimals) but not the width (15 stayed 8); off, a new column is Y with the
+        // default display and an overwritten column keeps its own designation and display.
+        let (mut p, _, c) = src();
+        let source = c[1];
+        {
+            let col = p.column_mut(source).unwrap();
+            col.designation = Designation::X;
+            col.width = Some(15);
+            col.format = NumberFormat::Decimal(3);
+        }
+        let dst = p.add_workbook("Dst");
+        let keep = p.add_column(dst, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+        p.column_mut(keep).unwrap().format = NumberFormat::Decimal(5);
+        let into = CopyDestination::Sheet { book: dst, sheet: 0, at: Some(0) };
+        let off = CopyParts { format: false, ..CopyParts::default() };
+        p.copy_columns_to(&[source], into, off).unwrap();
+        let kept = p.column(keep).unwrap();
+        assert_eq!((kept.designation, kept.format), (Designation::Y, NumberFormat::Decimal(5)));
+        let (_, ids) = p.copy_columns_to(&[source], CopyDestination::NewSheet(dst), off).unwrap();
+        let fresh = p.column(ids[0]).unwrap();
+        assert_eq!(fresh.designation, Designation::Y);
+        assert_eq!(fresh.format, NumberFormat::General);
+        p.copy_columns_to(&[source], into, CopyParts::default()).unwrap();
+        let on = p.column(keep).unwrap();
+        assert_eq!((on.designation, on.format, on.width), (Designation::X, NumberFormat::Decimal(3), None));
     }
 
     #[test]

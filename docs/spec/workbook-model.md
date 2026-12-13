@@ -1035,13 +1035,37 @@ and copied in `sheaf_core::copy_columns`:
   sheet grows to the copies' rows.
 - **`<new>` column**: added after the last column with the next letter (D). **`<new>!<new>`** in a book:
   a new sheet (Sheet2).
-- Sheaf's window (layout Sheaf's; Origin's not opened): New sheet in a workbook (the default, the source's
-  book) / New book / Columns of a
-  sheet (workbook, sheet, and the first column overwritten or `<new>` after the last), and the check boxes
-  Copy Data, Ignore Hidden Rows, Copy Format (display format and width), Long Name, Units, Comments and
-  User-Defined Parameters.
-  An unticked part leaves the destination's own (measured for the parameter rows; Sheaf's choice for the
-  others). One undo step ("Copy columns").
+- **Origin's window** (measured 2026-12-12 from the dialog, `re-workspace/scratch/t89-copycols/dlg2`, `dlg3`,
+  title "Copy Columns to: colcopy", description "Copy column data with format and column labels"): Recalculate
+  (None, Auto, Manual; default Manual), Source Column(s) (`[Book1]Sheet1!col(B)`), Destination Column(s)
+  (`<new>!<new>`), then Copy Data, Copy Format, Ignore Hidden Rows (all on), and the Copy Labels group
+  (starts collapsed) with Long Name, Units, Comments, Parameters, User-Defined Parameters. Clearing Copy Data
+  leaves Ignore Hidden Rows enabled (it then has no effect). Sheaf's window follows the order of the boxes and
+  the collapsed Copy Labels group; Parameters is shown greyed (Sheaf has no system Parameters row). Its
+  destination chooser is Sheaf's: New sheet in a workbook (the default, the source's book) / New book /
+  Columns of a sheet (workbook, sheet, and the first column overwritten or `<new>` after the last); the
+  Recalculate box is not copied (Sheaf's Mirror box takes the place of Recalculate Auto).
+- **What each box does** (measured 2026-12-12 from LabTalk `colcopy ... lname:=0` etc. into an existing
+  column and into `<new>!<new>`, `re-workspace/scratch/t89-copycols/b3`-`b6`; source B 10..40 with Long Name
+  Bee, Units mA, Comments note, width 15, 3 decimals; destination B 7..9 with DstLong, V, own, width 8, 5
+  decimals):
+  - Long Name, Units and Comments each copy their own label; unticked, an overwritten column keeps its own text
+    and a new column's is empty. The other two are unaffected.
+  - Copy Format carries the **designation** (an X source gives an X copy) and the display format (3 decimals)
+    but **not the column width** (stays 8). Unticked, an overwritten column keeps its own designation and
+    display format and a new column is Y with the default display (0 decimals); the labels and data still
+    copy.
+  - Copy Data unticked **empties** the destination column (an overwritten B ends with no cells, a new column
+    is empty); labels and format still copy as their boxes say. With Copy Data on, the data and the
+    source's rows replace the column's. Formula behaviour with Copy Data off was not measured
+    (`b7`, `b8`: LabTalk could not give the destination a readable formula); Sheaf keeps the destination's
+    formula in that case.
+  - Everything off leaves an overwritten column's labels, display format and designation as they were and
+    still copies the data (`b3` "all0").
+  - Setting a Y-error designation on a column right after A and copying it crashed Origin (LabTalk RPC
+    failure), so Copy Format with that designation was measured with an X source instead.
+  An unticked part leaves the destination's own for the parameter rows and, as measured above, for the
+  labels, format and designation. One undo step ("Copy columns").
 
 Ignore Hidden Rows starts checked. It copies only rows shown by each source sheet's active
 filter and compacts them in their original order. Clearing the option copies all stored rows.

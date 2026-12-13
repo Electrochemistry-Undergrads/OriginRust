@@ -552,6 +552,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
+| [T692](T692-constant-autoscale-review.md) | Review fixes: constant-data autoscale (extreme values, custom formula axes, .opj writer) and query comparisons (text branches, Not missing preset) | XS | done 2026-12-12 (graphing 4) |
 | [T689](T689-constant-data-autoscale.md) | Automatic axis range of constant data and single points as Origin 2016 | S | done 2026-12-12 (graphing 4) |
 | [T688](T688-ascii-number-spellings.md) | ASCII import: number spellings and Remove Leading Zeros as Origin 2016 | S | done 2026-12-12 (import-ascii 7) |
 | [T687](T687-query-missing-comparisons.md) | Row filter and worksheet query: comparisons with missing values false, as Origin 2016's wxt | S | done 2026-12-12 (workbook-model Column > Filter) |

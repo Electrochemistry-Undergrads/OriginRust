@@ -515,7 +515,12 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
   200000; the single point (3, 5) gives X 1.7..4.3 and Y 3.5..6.5. A log axis takes the same rule on log10 of the
   value with decade ticks (5 gives 0.42567..58.731, 1 gives 0.1..10, 1000 gives 50.119..19952.6, 0.03 gives
   0.0042600..0.21127). `autorange::constant_range` and `log_range`; Sheaf's earlier guard (half the value on each
-  side, then the margin) is gone.
+  side, then the margin) is kept only where the rule gives no usable range (T692): near -10 the two limits meet
+  (`0.9 c - 1 = 1.1 c + 1` at -10; Origin's answer there is not measured), beyond about 1.6e308 they overflow, and a
+  Custom Formula axis keeps the older widening so that its limits stay inside the formula's domain. A log axis falls
+  back to the decade around the value where the rule overflows or underflows (beyond about 1e279, below 1e-296); its
+  span in decades comes from the logarithms, so data whose ratio passes the largest double are a wide range, not
+  constant. The `.opj` writer stores the same limits (`nice_range`).
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 

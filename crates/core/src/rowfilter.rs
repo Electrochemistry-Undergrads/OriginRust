@@ -196,6 +196,11 @@ mod tests {
         for (condition, kept) in cases {
             assert_eq!(p.set_row_filter(book, 0, condition).unwrap(), kept, "{condition}");
         }
+        // The query rule holds where a ?: branch may be text too (T692), and the Not missing preset hides the gap
+        // and the rows past A's end.
+        assert_eq!(p.set_row_filter(book, 0, "(col(B) > 25 ? col(A) : \"none\") < 2").unwrap(), 2);
+        assert_eq!(p.set_row_filter(book, 0, "(col(B) > 25 ? col(A) : 0) < 2").unwrap(), 4);
+        assert_eq!(p.set_row_filter(book, 0, "!isna(col(A))").unwrap(), 5);
     }
 
     #[test]

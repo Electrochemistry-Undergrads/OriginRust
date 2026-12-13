@@ -17,7 +17,7 @@ const DELIMITER_SAMPLE_LINES: usize = 200;
 /// Consecutive numeric lines that mark the start of the data.
 const DATA_RUN: usize = 3;
 /// Longest worksheet name.
-const SHEET_NAME_MAX: usize = 31;
+const SHEET_NAME_MAX: usize = 32;
 /// How the fields of a line are separated.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Delimiter {
@@ -1728,8 +1728,13 @@ fn short_names_from(cells: &[String], ncols: usize) -> Vec<String> {
     out
 }
 
+/// The sheet name made from a file name without extension, as Origin 2016's import names it (measured, T691): the
+/// first 32 characters without trailing blanks, with brackets and parentheses replaced by `_` (`sheet[1]` gives
+/// `sheet_1_`, `(paren)` `_paren_`; blanks, `-`, `+` and `.` stay).
 fn sheet_name(stem: &str) -> String {
-    let name: String = stem.chars().take(SHEET_NAME_MAX).collect();
+    let name: String =
+        stem.chars().map(|c| if matches!(c, '[' | ']' | '(' | ')') { '_' } else { c }).take(SHEET_NAME_MAX).collect();
+    let name = name.trim_end().to_string();
     if name.trim().is_empty() { "Sheet1".to_string() } else { name }
 }
 
@@ -2241,6 +2246,30 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     }
 
     #[test]
+    fn sheet_and_book_long_names_come_from_the_file_name_as_origin_2016_makes_them() {
+        // T691 (re-workspace/scratch/t691, impasc): the sheet is the stem cut to 31 characters with brackets and
+        // parentheses replaced; the book's long name is the whole file name.
+        let cases = [
+            ("my data.txt", "my data"),
+            ("a-b+c.txt", "a-b+c"),
+            ("verylongfilename_abcdefghijklmnopqrstuvwxyz0123456789.txt", "verylongfilename_abcdefghijklmno"),
+            ("123start.txt", "123start"),
+            ("x.y.z.txt", "x.y.z"),
+            ("sheet[1].txt", "sheet_1_"),
+            ("(paren).txt", "_paren_"),
+            ("under_score.txt", "under_score"),
+            ("a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5.txt", "a b c d e f g h i j k l m n o p"),
+            (".hidden.txt", ".hidden"),
+            ("1.txt", "1"),
+        ];
+        for (file, sheet) in cases {
+            let imp = parse_ascii_named("x\ty\n1\t2\n3\t4\n5\t6\n", file, &AsciiOptions::default()).unwrap();
+            assert_eq!(imp.workbook.sheets[0].name, sheet, "{file}");
+            assert_eq!(imp.workbook.long_name, file, "{file}");
+        }
+    }
+
+    #[test]
     fn icp_oes_export_is_detected_without_any_option() {
         // Origin 2016 (T681, the same file through impasc): one header line; the Wavelength row fits the columns
         // (text, numbers) and starts the data, and the Units row stays a data row.
@@ -2648,7 +2677,8 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     #[test]
     fn long_sheet_names_are_truncated() {
         let imp = parse_ascii("1\n", &"x".repeat(50), &AsciiOptions::default()).unwrap();
-        assert_eq!(imp.workbook.sheets[0].name.chars().count(), 31);
+        // Origin 2016 keeps 32 characters (T691).
+        assert_eq!(imp.workbook.sheets[0].name.chars().count(), 32);
         assert_eq!(parse_ascii("1\n", "", &AsciiOptions::default()).unwrap().workbook.sheets[0].name, "Sheet1");
     }
 

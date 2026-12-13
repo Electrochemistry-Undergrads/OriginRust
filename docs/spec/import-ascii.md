@@ -415,7 +415,14 @@ Origin's `Yes(if less than 50 columns)`: the `.opj` writer does not keep sparkli
 import saved as `.opj` would always need a companion file. Auto column width (`nAutoSize`) and write
 protection (`DataWriteProtection`) are not implemented.
 
-Name limits apply after derivation (book short name max 13 chars of letters/digits; sheet name 64 per the limits page; see workbook-model.md). When a book is made from a file name with spaces, punctuation or length over the limit, the short name is auto-generated and the file name goes into the long name. **[I]**
+Names made from the file name, measured in Origin 2016 (T691, 2026-12-12, `re-workspace/scratch/t691`, 15 file names
+through `impasc` into a new book): the **book's long name** is the whole file name with its extension; the **sheet
+name** is the name without the extension, cut to 32 characters and stripped of trailing blanks, with `[`, `]`, `(` and `)` replaced by `_` (`sheet[1]`
+gives `sheet_1_`, `(paren)` gives `_paren_`; blanks, `-`, `+`, `_` and `.` stay: `my data`, `a-b+c`, `x.y.z`,
+`.hidden`); the **book's short name** keeps only letters and digits, at most 13, with `A` in front when it would start
+with a digit (`my data` gives `mydata`, `a-b+c` `abc`, `under_score` `underscore`, `x.y.z` `xyz`, `sheet[1]` `sheet1`,
+`123start` `A123start`, `1` `A1`, the 52-character name `verylongfilen`). Sheaf copies the sheet and long names
+(`sheet_name`); its imported book keeps a free `Book<n>` short name (not yet Origin's rule).
 
 ## 11. Encoding and misc (P1)
 

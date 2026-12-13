@@ -42,7 +42,7 @@ Algorithm (observed unless marked):
 * `x1`, `x2`: X of the first and last valid point of the range. `i1` is the first row of the range
   (also when that row is missing). Without a row range `i2 = i1 + (number of valid points) - 1`, so a
   missing value lowers it (10 rows with one gap give 9); with a row range `i2` is the range's last row
-  whatever its gaps (rows 3..8 give 8 with a gap at row 5, at row 8 or at rows 4 and 5; measured T707,
+  whatever its gaps (rows 3..8 give 8 with a gap at row 5, at row 8 or at rows 4 and 5; measured T710,
   `re-workspace/scratch/t707`).
 * One valid point: `integ1` fails (Sheaf: no result). No valid point at all: Origin reports every output as
   0 (area, `x1`, `i1`, ...); Sheaf gives no result there too.

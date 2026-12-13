@@ -1,4 +1,4 @@
-# T707: Integrate's i2 with a row range, and too few points, measured in Origin 2016
+# T710: Integrate's i2 with a row range, and too few points, measured in Origin 2016
 
 **Status:** done 2026-12-13 (Claude Windows "claude:gmail", `docs/spec/analysis-tools.md` section 1). Measured with
 `integ1` (`re-workspace/scratch/t707`, local only). From the spec survey of 2026-12-11.

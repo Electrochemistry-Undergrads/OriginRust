@@ -33,7 +33,7 @@ pub struct IntegrateResult {
     pub x1: f64,
     pub x2: f64,
     /// Row of the first point of the range (`i1`) and `i2`: the last row of a given row range, else `i1 + valid
-    /// points - 1` (measured T707: rows 3..8 with a gap give 8, also when the gap is row 8; the whole column of
+    /// points - 1` (measured T710: rows 3..8 with a gap give 8, also when the gap is row 8; the whole column of
     /// 10 rows with one gap gives 9).
     pub i1: usize,
     pub i2: usize,

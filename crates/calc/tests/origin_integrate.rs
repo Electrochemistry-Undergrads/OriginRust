@@ -617,7 +617,7 @@ fn absolute_area_is_independent_of_scale() {
 
 #[test]
 fn i2_is_the_last_row_of_a_row_range_whatever_its_gaps() {
-    // T707, measured in Origin 2016 (re-workspace/scratch/t707, integ1 on x = 1..10, y = 0 1 3 6 8 7 5 2 1 0).
+    // T710, measured in Origin 2016 (re-workspace/scratch/t707, integ1 on x = 1..10, y = 0 1 3 6 8 7 5 2 1 0).
     let x: Vec<f64> = (1..=10).map(f64::from).collect();
     let y = [0.0, 1.0, 3.0, 6.0, 8.0, 7.0, 5.0, 2.0, 1.0, 0.0];
     let with_gaps = |gaps: &[usize]| {

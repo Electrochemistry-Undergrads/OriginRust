@@ -160,3 +160,29 @@ fn triangles_flat_bottoms_and_sign_rules_match_origin() {
     );
     assert!(r.rows.is_empty());
 }
+
+#[test]
+fn the_automatic_height_threshold_is_a_fifth_of_the_largest_magnitude_and_a_given_zero_keeps_all() {
+    // T699, measured in Origin 2016 (re-workspace/scratch/t699, pkfind method:=max npts:=2 filter:=h): peaks of 1
+    // and 3 and a dip of -10, each three points wide, on x = 0..60. With no value the threshold is 2, a fifth of the
+    // largest |y| (not of the largest y), so the peak of 1 goes even when only positive peaks are searched; with
+    // value:=0 every peak stays.
+    let x: Vec<f64> = (0..61).map(f64::from).collect();
+    let mut y = vec![0.0; 61];
+    for (c, h) in [(10, 1.0), (30, 3.0), (50, -10.0)] {
+        y[c] = h;
+        y[c - 1] = h / 2.0;
+        y[c + 1] = h / 2.0;
+    }
+    let rows = |direction, filter| -> Vec<usize> {
+        let opts = PeakOptions { npts: 2, direction, filter, ..PeakOptions::default() };
+        find_peaks(&x, &y, &opts).rows
+    };
+    use PeakDirection::{Both, Negative, Positive};
+    assert_eq!(rows(Both, PeakFilter::Height(0.0)), [31, 51]);
+    assert_eq!(rows(Positive, PeakFilter::Height(0.0)), [31]);
+    assert_eq!(rows(Negative, PeakFilter::Height(0.0)), [51]);
+    assert_eq!(rows(Both, PeakFilter::at_least(0.0)), [11, 31, 51]);
+    assert_eq!(rows(Positive, PeakFilter::at_least(0.0)), [11, 31]);
+    assert_eq!(rows(Both, PeakFilter::at_least(2.5)), [31, 51]);
+}

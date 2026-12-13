@@ -690,7 +690,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 PeakKind::Negative => analysis::PeakDirection::Negative,
             };
             let filter = match (min_height, count, all) {
-                (Some(h), _, _) => analysis::PeakFilter::Height(h),
+                (Some(h), _, _) => analysis::PeakFilter::at_least(h),
                 (None, Some(n), _) => analysis::PeakFilter::Number(n),
                 (None, None, true) => analysis::PeakFilter::None,
                 (None, None, false) => analysis::PeakFilter::Height(0.0),

@@ -2698,7 +2698,7 @@ pub enum AnalyzeTool {
         /// A peak must stand out against this many neighbours on each side.
         #[arg(long, default_value_t = 2)]
         points: usize,
-        /// Keep peaks at least this high (default: 20 % of the largest magnitude).
+        /// Keep peaks at least this high (default: 20 % of the largest magnitude; 0 keeps every peak, as Origin).
         #[arg(long, group = "keep")]
         min_height: Option<f64>,
         /// Keep only this many of the highest peaks.

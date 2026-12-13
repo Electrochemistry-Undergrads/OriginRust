@@ -592,8 +592,10 @@ pub struct ReadOptions {
     /// recomputing them from the sampling interval in the header.
     #[arg(long)]
     pub keep_file_times: bool,
-    /// Delimited text: the separator. One of comma, tab, semicolon, space, a single character, or a
-    /// string of several characters that separates fields as a whole (for example "||").
+    /// Delimited text: the separator. One of comma, tab, semicolon, space (runs of spaces and tabs are one
+    /// separator, Origin's Tab/Space), single-space (each space separates, so two give an empty cell: Origin's
+    /// Space), a single character, or a string of several characters that separates fields as a whole (for
+    /// example "||").
     #[arg(long, value_name = "SEP")]
     pub delimiter: Option<String>,
     /// Delimited text: each character is a separator (for example "|;").
@@ -2696,7 +2698,7 @@ pub enum AnalyzeTool {
         /// A peak must stand out against this many neighbours on each side.
         #[arg(long, default_value_t = 2)]
         points: usize,
-        /// Keep peaks at least this high (default: 20 % of the largest magnitude).
+        /// Keep peaks at least this high (default: 20 % of the largest magnitude; 0 keeps every peak, as Origin).
         #[arg(long, group = "keep")]
         min_height: Option<f64>,
         /// Keep only this many of the highest peaks.

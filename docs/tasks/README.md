@@ -550,7 +550,31 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T718](T718-matlab-nd-arrays.md) | MATLAB arrays of more than two dimensions: Origin 2016 leaves them out as Sheaf does (measured) | XS | done 2026-12-13 (import-matlab 3) |
+| [T715](T715-excel-parameter-rows.md) | Excel import parameter rows measured (para/udp are from-to ranges; UserParam1 names) | XS | done 2026-12-13 (import-excel 2.1) |
+| [T713](T713-spc-subfile-exponents.md) | SPC multi-file spectra: each subfile's own Y exponent, measured as Sheaf reads it | XS | done 2026-12-13 (import-spc 1) |
+| [T707](T707-matlab-sparse.md) | MATLAB sparse arrays dense as Origin's plain import; 7.3 cell arrays by their elements (`c(1,2)`) | S | done 2026-12-13 (import-matlab 2, 3) |
+| [T701](T701-matlab-cells.md) | MATLAB cell arrays and 7.3 structures imported, named as Origin's hierarchical import (`c(1,2)`, `st.x`) | S | done 2026-12-13 (import-matlab 2) |
+| [T702](T702-shrinking-sources.md) | Column formulas with shorter sources: script ways tried in Origin 2016, none recalculates (no code change) | XS | done 2026-12-13 (workbook-model 10a) |
+| [T700](T700-crosstab-edges.md) | Cross tabulation: odds ratio with an empty cell, negative kappa p, Bowker df as Origin 2016 | XS | done 2026-12-13 (statistics 15) |
+| [T699](T699-peak-height-threshold.md) | Peak finding: automatic height threshold of the largest abs(y) and a given 0 keeps every peak, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 7) |
+| [T695](T695-matlab-structures.md) | MATLAB structures: their fields imported, named as Origin's hierarchical import (`Data1.aa`) | S | done 2026-12-12 (import-matlab 2) |
+| [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
+| [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
+| [T716](T716-flat-y-fits.md) | Linear fits of a constant y: Origin 2016 leaves r and R-square missing as Sheaf (no code change) | XS | done 2026-12-13 (fitting-linear) |
+| [T717](T717-km-quartile-limits.md) | Kaplan-Meier: a quartile that is not reached has no limits, as Origin 2016 | XS | done 2026-12-13 (statistics 20) |
+| [T712](T712-curve-math-gaps.md) | Curve math with gaps and one-point references measured in Origin 2016 (no code change) | XS | done 2026-12-13 (analysis-tools 9) |
+| [T711](T711-level-crossing-rows.md) | Level crossing: X indices count rows within the row range, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 14) |
+| [T710](T710-integrate-rows.md) | Integrate: i2 of a row range and too few points, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 1) |
+| [T706](T706-weibull-axis.md) | Weibull axis: limits and default increment of 15 ranges measured in Origin 2016 (no code change) | XS | done 2026-12-13 (graphing 4) |
+| [T705](T705-instrumental-bad-errors.md) | Fits with instrumental weights: a negative error counts as its size, an error of 0 stops the fit, as Origin 2016 | XS | done 2026-12-13 (fitting 3) |
+| [T704](T704-quoted-fields.md) | Quoted fields: impasc keeps quotes, impCSV reads them; measured in Origin 2016 (no code change) | XS | done 2026-12-13 (import-ascii 6, 7) |
+| [T703](T703-matrix-shrink-gaps.md) | Matrix Shrink: a missing cell counts as 0 in its block, as Origin 2016 | XS | done 2026-12-13 (matrices 4) |
+| [T697](T697-analysis-unknowns.md) | Differentiate order! edge quirk, percentile and mode ties measured in Origin 2016 | XS | done 2026-12-12 (analysis-tools 2-4) |
+| [T692](T692-constant-autoscale-review.md) | Review fixes: constant-data autoscale (extreme values, custom formula axes, .opj writer) and query comparisons (text branches, Not missing preset) | XS | done 2026-12-12 (graphing 4) |
+| [T698](T698-ascii-delimiters.md) | ASCII Space vs Tab/Space delimiters and blanks inside numbers as Origin 2016 | S | done 2026-12-13 (import-ascii 2) |
+| [T691](T691-import-names.md) | Import: sheet and book long names from the file name as Origin 2016 | XS | done 2026-12-12 (import-ascii 10) |
 | [T689](T689-constant-data-autoscale.md) | Automatic axis range of constant data and single points as Origin 2016 | S | done 2026-12-12 (graphing 4) |
 | [T688](T688-ascii-number-spellings.md) | ASCII import: number spellings and Remove Leading Zeros as Origin 2016 | S | done 2026-12-12 (import-ascii 7) |
 | [T687](T687-query-missing-comparisons.md) | Row filter and worksheet query: comparisons with missing values false, as Origin 2016's wxt | S | done 2026-12-12 (workbook-model Column > Filter) |

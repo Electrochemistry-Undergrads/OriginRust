@@ -395,8 +395,6 @@ pub(crate) fn fitting_pow(a: f64, b: f64) -> f64 {
     if a == 0.0 && b == 0.0 { 1.0 } else { pow(a, b) }
 }
 
-/// The power function a host asks for in place of `f`: [`fitting_pow`] for [`pow`] when `fitting` is true, `f`
-/// otherwise.
 /// An ordered comparison as a worksheet query condition computes it: a missing operand makes it false (T687).
 fn query_lt(a: f64, b: f64) -> f64 {
     f64::from(a < b)
@@ -426,6 +424,8 @@ pub(crate) fn query_compare(op: BinOp) -> Option<F2> {
     }
 }
 
+/// The power function a host asks for in place of `f`: [`fitting_pow`] for [`pow`] when `fitting` is true, `f`
+/// otherwise.
 pub(crate) fn power_for(f: F2, fitting: bool) -> F2 {
     if fitting && std::ptr::fn_addr_eq(f, pow as F2) { fitting_pow } else { f }
 }

@@ -59,9 +59,10 @@ fn sg_derivative(x: &[f64], y: &[f64], order: usize, poly: usize, npts: usize) -
         let ys = &y[lo..lo + w];
         if let Some((c, scale)) = polyfit_centered(xs, ys, x[i], poly) {
             let mut v = c[order] * factorial(order) / scale.powi(order as i32);
-            // Observed quirk: with order 2 the points of the outer half windows come out doubled.
-            if order == 2 && (i < half || i + half >= n) && w == 2 * half + 1 {
-                v *= 2.0;
+            // Measured quirk (T697): the points of the outer half windows come out multiplied by order! once
+            // more (twice the second derivative, 6 times the third, 24 times the fourth).
+            if (i < half || i + half >= n) && w == 2 * half + 1 {
+                v *= factorial(order);
             }
             out[i] = v;
         }

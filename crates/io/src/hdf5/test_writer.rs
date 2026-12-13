@@ -22,12 +22,14 @@ pub(crate) enum T {
     I4,
     I2,
     S(u32),
+    /// Object references (8-byte addresses).
+    Ref,
 }
 
 impl T {
     pub(crate) fn size(self) -> usize {
         match self {
-            T::F8 => 8,
+            T::F8 | T::Ref => 8,
             T::F4 | T::I4 => 4,
             T::I2 => 2,
             T::S(n) => n as usize,
@@ -40,6 +42,7 @@ impl T {
             T::F4 => vec![0x11, 0x20, 0x1f, 0],
             T::I4 | T::I2 => vec![0x10, 0x08, 0, 0],
             T::S(_) => vec![0x13, 0, 0, 0],
+            T::Ref => vec![0x17, 0, 0, 0],
         };
         b.extend((self.size() as u32).to_le_bytes());
         match self {
@@ -47,7 +50,7 @@ impl T {
             T::F4 => b.extend([0, 0, 32, 0, 23, 8, 0, 23, 127, 0, 0, 0]),
             T::I4 => b.extend([0, 0, 32, 0]),
             T::I2 => b.extend([0, 0, 16, 0]),
-            T::S(_) => {}
+            T::S(_) | T::Ref => {}
         }
         b
     }
@@ -59,6 +62,7 @@ impl T {
                 T::F4 => (x as f32).to_le_bytes().to_vec(),
                 T::I4 => (x as i32).to_le_bytes().to_vec(),
                 T::I2 => (x as i16).to_le_bytes().to_vec(),
+                T::Ref => (x as u64).to_le_bytes().to_vec(),
                 T::S(_) => unreachable!(),
             })
             .collect()
@@ -212,7 +216,12 @@ impl W {
     }
 
     /// A group held in a symbol table (local heap, one B-tree leaf, one SNOD). Returns (header, tree, heap).
-    pub(crate) fn group(&mut self, mut children: Vec<(&str, u64)>) -> (u64, u64, u64) {
+    pub(crate) fn group(&mut self, children: Vec<(&str, u64)>) -> (u64, u64, u64) {
+        self.group_with(children, Vec::new())
+    }
+
+    /// [`Self::group`] with attribute messages (as [`Self::attr_text`] gives) in its object header.
+    pub(crate) fn group_with(&mut self, mut children: Vec<(&str, u64)>, attrs: Vec<(u16, Vec<u8>)>) -> (u64, u64, u64) {
         children.sort();
         let mut heap = vec![0u8; 8];
         let mut offsets = Vec::new();
@@ -241,7 +250,9 @@ impl W {
         let tree_at = self.alloc(&tree);
         let mut st = u64s(&[tree_at, heap_at]);
         st.truncate(16);
-        (self.ohdr(vec![(0x11, st)]), tree_at, heap_at)
+        let mut msgs = vec![(0x11, st)];
+        msgs.extend(attrs);
+        (self.ohdr(msgs), tree_at, heap_at)
     }
 
     pub(crate) fn finish_v0(mut self, root: (u64, u64, u64)) -> Vec<u8> {

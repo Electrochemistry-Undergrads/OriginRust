@@ -17,7 +17,7 @@ const DELIMITER_SAMPLE_LINES: usize = 200;
 /// Consecutive numeric lines that mark the start of the data.
 const DATA_RUN: usize = 3;
 /// Longest worksheet name.
-const SHEET_NAME_MAX: usize = 31;
+const SHEET_NAME_MAX: usize = 32;
 /// How the fields of a line are separated.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Delimiter {
@@ -26,8 +26,12 @@ pub enum Delimiter {
     Comma,
     Tab,
     Semicolon,
-    /// Runs of spaces and tabs count as one separator.
+    /// Runs of spaces and tabs count as one separator (Origin's Tab/Space; blanks at either end of a line are no
+    /// fields).
     Whitespace,
+    /// Each space separates two fields, so a run of spaces gives empty cells and a space at the start of a line an
+    /// empty first cell; blanks at the end of a line are ignored (Origin 2016's Space, measured T698).
+    Space,
     /// Any other single character.
     Other(char),
     /// Each character is a delimiter (Origin's Other Delimiters). Optionally collapse a run
@@ -384,11 +388,14 @@ fn split_fields(line: &str, delim: &Delimiter) -> Vec<String> {
     if let Delimiter::Fixed(widths) = delim {
         return split_fixed(line, widths);
     }
+    // Origin's Space ignores the blanks at the end of a line (T698: `1 2 3  ` is three cells).
+    let line = if *delim == Delimiter::Space { line.trim_end_matches([' ', '\t', '\r', '\n']) } else { line };
     let whitespace = matches!(delim, Delimiter::Whitespace);
     let combine = matches!(delim, Delimiter::AnyOf { combine: true, .. });
     let sep: Vec<char> = match delim {
         Delimiter::Comma => vec![','],
         Delimiter::Semicolon => vec![';'],
+        Delimiter::Space => vec![' '],
         Delimiter::Other(c) => vec![*c],
         Delimiter::AnyOf { chars, .. } => chars.chars().collect(),
         Delimiter::Multi(s) if !s.is_empty() => s.chars().collect(),
@@ -490,6 +497,12 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
         let cleaned: String =
             t.chars().filter(|c| !is_group_char(*c, sep)).map(|c| if c == ns.decimal { '.' } else { c }).collect();
         return plain_number(&cleaned);
+    }
+    // Blanks and tabs inside a number are dropped (Origin 2016, T698: `-1 2` is -12, `1e 3` 1000, `1. 5` 1.5, `7  8`
+    // in a tab-separated file 78, `2<tab>3` in a space-separated one 23), before a decimal comma is read (`1, 5`).
+    if t.contains([' ', '\t']) {
+        let joined: String = t.chars().filter(|c| !matches!(c, ' ' | '\t')).collect();
+        return parse_number(&joined, ns);
     }
     if ns.decimal == ',' && t.contains(',') {
         return plain_number(&t.replace(',', "."));
@@ -780,6 +793,7 @@ fn split_records<'a>(text: &'a str, delimiter: &Delimiter) -> Vec<&'a str> {
                     Delimiter::Tab => c == '\t',
                     Delimiter::Semicolon => c == ';',
                     Delimiter::Whitespace => c == ' ' || c == '\t',
+                    Delimiter::Space => c == ' ',
                     Delimiter::Other(d) => c == *d,
                     Delimiter::AnyOf { chars, .. } => chars.contains(c),
                     Delimiter::Multi(_) => false,
@@ -1013,7 +1027,8 @@ fn detect_labels(
     text: Option<&Delimiter>,
 ) -> (usize, usize, usize, usize) {
     let header: Vec<&(usize, Vec<String>)> = rows.iter().take_while(|(i, _)| *i < header_lines).collect();
-    let blanks = matches!(text, Some(Delimiter::Whitespace));
+    // Blanks split a line of words as they split the data (Space too: not measured in Origin, T698).
+    let blanks = matches!(text, Some(Delimiter::Whitespace | Delimiter::Space));
     let label = |f: &[String]| f.len() > 1 && (!blanks || f.len() <= ncols);
     let mut block: Vec<usize> = if text.is_none() {
         let mut run: Vec<usize> = Vec::new();
@@ -1728,8 +1743,13 @@ fn short_names_from(cells: &[String], ncols: usize) -> Vec<String> {
     out
 }
 
+/// The sheet name made from a file name without extension, as Origin 2016's import names it (measured, T691): the
+/// first 32 characters without trailing blanks, with brackets and parentheses replaced by `_` (`sheet[1]` gives
+/// `sheet_1_`, `(paren)` `_paren_`; blanks, `-`, `+` and `.` stay).
 fn sheet_name(stem: &str) -> String {
-    let name: String = stem.chars().take(SHEET_NAME_MAX).collect();
+    let name: String =
+        stem.chars().map(|c| if matches!(c, '[' | ']' | '(' | ')') { '_' } else { c }).take(SHEET_NAME_MAX).collect();
+    let name = name.trim_end().to_string();
     if name.trim().is_empty() { "Sheet1".to_string() } else { name }
 }
 
@@ -2225,19 +2245,37 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     #[test]
     fn zero_padded_ids_kept_as_text_do_not_move_the_data_start() {
         // T688 review: with Remove Leading Zeros off, rows of 097-style IDs are still data rows.
-        let text = "Lot	Part	Value
-097	097	1.5
-098	098	2.5
-099	099	3.5
-100	100	4.5
-101	101	5.5
-";
+        let text = "Lot\tPart\tValue\n097\t097\t1.5\n098\t098\t2.5\n099\t099\t3.5\n100\t100\t4.5\n101\t101\t5.5\n";
         let opts = AsciiOptions { remove_leading_zeros: false, ..AsciiOptions::default() };
         let imp = parse_ascii(text, "ids", &opts).unwrap();
         assert_eq!(imp.detected.header_lines, 1);
         let c = &imp.workbook.sheets[0].columns;
         assert_eq!((c[0].long_name.as_str(), c[0].units.as_str()), ("Lot", ""));
         assert_eq!((c[0].len(), c[0].cell_text(0), c[0].cell_text(3)), (5, "097".to_string(), "100".to_string()));
+    }
+
+    #[test]
+    fn sheet_and_book_long_names_come_from_the_file_name_as_origin_2016_makes_them() {
+        // T691 (re-workspace/scratch/t691, impasc): the sheet is the stem cut to 31 characters with brackets and
+        // parentheses replaced; the book's long name is the whole file name.
+        let cases = [
+            ("my data.txt", "my data"),
+            ("a-b+c.txt", "a-b+c"),
+            ("verylongfilename_abcdefghijklmnopqrstuvwxyz0123456789.txt", "verylongfilename_abcdefghijklmno"),
+            ("123start.txt", "123start"),
+            ("x.y.z.txt", "x.y.z"),
+            ("sheet[1].txt", "sheet_1_"),
+            ("(paren).txt", "_paren_"),
+            ("under_score.txt", "under_score"),
+            ("a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5.txt", "a b c d e f g h i j k l m n o p"),
+            (".hidden.txt", ".hidden"),
+            ("1.txt", "1"),
+        ];
+        for (file, sheet) in cases {
+            let imp = parse_ascii_named("x\ty\n1\t2\n3\t4\n5\t6\n", file, &AsciiOptions::default()).unwrap();
+            assert_eq!(imp.workbook.sheets[0].name, sheet, "{file}");
+            assert_eq!(imp.workbook.long_name, file, "{file}");
+        }
     }
 
     #[test]
@@ -2648,7 +2686,8 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     #[test]
     fn long_sheet_names_are_truncated() {
         let imp = parse_ascii("1\n", &"x".repeat(50), &AsciiOptions::default()).unwrap();
-        assert_eq!(imp.workbook.sheets[0].name.chars().count(), 31);
+        // Origin 2016 keeps 32 characters (T691).
+        assert_eq!(imp.workbook.sheets[0].name.chars().count(), 32);
         assert_eq!(parse_ascii("1\n", "", &AsciiOptions::default()).unwrap().workbook.sheets[0].name, "Sheet1");
     }
 
@@ -2671,6 +2710,46 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         assert_eq!(Delimiter::from_text(""), None);
         let empty = AsciiOptions { delimiter: Delimiter::Multi(String::new()), ..AsciiOptions::default() };
         assert!(parse_ascii(text, "x", &empty).is_err());
+    }
+
+    #[test]
+    fn space_and_tab_space_delimiters_and_blanks_inside_numbers_as_origin_2016() {
+        // T698, measured in Origin 2016 (re-workspace/scratch/t698, impasc with FileStruct.Delimiter 7 space, 3 tab or
+        // space, 2 tab, 1 comma, 0 automatic).
+        let grid = |text: &str, delimiter: Delimiter| -> Vec<Vec<String>> {
+            let imp = parse_ascii(text, "f", &AsciiOptions { delimiter, ..AsciiOptions::default() }).unwrap();
+            let cols = &imp.workbook.sheets[0].columns;
+            let rows = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+            (0..rows).map(|r| cols.iter().map(|c| c.cell_text(r)).collect()).collect()
+        };
+        // An empty cell is missing (blank in Origin's sheet, `--` in Sheaf's cell text).
+        let want = |rows: &[&[&str]]| -> Vec<Vec<String>> {
+            rows.iter().map(|r| r.iter().map(|c| if c.is_empty() { "--" } else { c }.to_string()).collect()).collect()
+        };
+        let nine: &[&[&str]] = &[&["1", "2", "3"], &["4", "5", "6"], &["7", "8", "9"]];
+        // Space: two spaces give an empty cell, a leading space an empty first cell, trailing blanks nothing.
+        let space = Delimiter::Space;
+        let gap: &[&[&str]] = &[&["1", "", "2", "3"], &["4", "", "5", "6"], &["7", "", "8", "9"]];
+        assert_eq!(grid("1  2 3\n4  5 6\n7  8 9\n", space.clone()), want(gap));
+        let lead: &[&[&str]] = &[&["", "1", "2", "3"], &["", "4", "5", "6"], &["", "7", "8", "9"]];
+        assert_eq!(grid(" 1 2 3\n 4 5 6\n 7 8 9\n", space.clone()), want(lead));
+        assert_eq!(grid("1 2 3 \n4 5 6 \n7 8 9 \n", space.clone()), want(nine));
+        assert_eq!(grid("1 2 3  \r\n4 5 6  \r\n7 8 9  \r\n", space.clone()), want(nine));
+        // Tab or space, and the automatic choice, take any run of blanks as one separator.
+        let mixed = "1 \t 2\t3\n4\t \t5 6\n7  8\t\t9\n";
+        assert_eq!(grid("1  2 3\n4  5 6\n7  8 9\n", Delimiter::Auto), want(nine));
+        assert_eq!(grid(mixed, Delimiter::Whitespace), want(nine));
+        // A blank or a tab inside a number is dropped: `2<tab>3` with Space is 23, `5 6` and `7  8` with Tab 56 and 78.
+        assert_eq!(grid(mixed, space), want(&[&["1", "", "23"], &["4", "5", "6"], &["7", "", "89"]]));
+        assert_eq!(grid(mixed, Delimiter::Tab), want(&[&["1", "2", "3"], &["4", "", "56"], &["78", "", "9"]]));
+        assert_eq!(grid("x,y,z\n-1 2,1e 3,1. 5\n", Delimiter::Comma)[0], ["-12", "1000", "1.5"]);
+        // The same before a decimal comma (review of T698).
+        let comma = NumStyle::new(true, Thousands::Off);
+        assert_eq!([" - 1,5", "1, 5", "1 2,5"].map(|t| parse_number(t, comma)), [Some(-1.5), Some(1.5), Some(12.5)]);
+        assert_eq!(split_fields("1,,2,3", &Delimiter::Comma), ["1", "", "2", "3"]);
+        assert_eq!(split_fields("\t7\t8\t9", &Delimiter::Tab), ["", "7", "8", "9"]);
+        // Text keeps its blanks between words.
+        assert_eq!(grid("a b\t1\nc d\t2\n", Delimiter::Tab)[0][0], "a b");
     }
 
     #[test]

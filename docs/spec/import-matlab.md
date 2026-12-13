@@ -29,15 +29,23 @@ Numeric classes: double, single, int8 to uint64; char arrays hold UTF-8 or 16-bi
 | Integers | as numbers (int16, uint8) | the same |
 | Designation | the first column of the sheet X, the others Y | the same |
 | Compressed elements | read (b.mat was compressed) | the same |
+| Structures | skipped (an empty book for Origin's own `Matdata_Struct.mat`); its "Import into Hierarchical Structure" option lists the structure and its fields and gives a sheet per field named `Data1.aa`, the field's shape (T695) | each field's arrays in the sheet, named as Origin's hierarchical import names the field (`Data1.aa 1`, nested `s.in.x 1`, structure arrays `arr(2).v 1`) |
+| Sparse arrays | dense columns, the other cells 0 (`S 1`, `S 2`, `S 3` for a 2 x 3 sparse; measured T707) | the same |
+| Cell arrays | skipped; the hierarchical import names each element by its index, `c(1,2)`, a sheet each (measured on scipy-written files, T701) | each element's arrays in the sheet, column-major, `c(1,1) 1`, `c(2,1) 1` ..., nested `nest(1,1)(1,1)`, in a structure `s.cc(1,3)`; a character element as character codes, as level 5 character arrays |
 
 The import's header facts are the header text and the variables read.
 
 ## 3. Not done
 
-- Cell arrays, structures, objects, sparse arrays and arrays of more than two dimensions (left out with a warning;
-  not measured in Origin).
+- Objects and arrays of more than two dimensions (left out with a warning). Origin 2016 leaves them out too: on a
+  scipy-written file with a 2 x 2 x 3 and a 3 x 1 x 2 array beside a column, its plain import gave the column alone and
+  its hierarchical import did not even list them (measured T718).
 - Level 4 files (refused with that reason).
-- MATLAB 7.3: sparse, complex (compound), cell and structure arrays (left out with a warning).
+- MATLAB 7.3: sparse and complex (compound) arrays (left out with a warning). Cell arrays (datasets of object
+  references into `#refs#`) give their elements as `c(1,2) 1`, as Origin's hierarchical import names them (T707); the
+  plain HDF5 import leaves reference datasets out with a warning. Structures (groups whose
+  `MATLAB_class` is "struct") give their fields as `st.x 1`, as Origin's hierarchical import names them (T701; Origin
+  lists 7.3 variables and fields in reverse name order, Sheaf in name order).
 - Origin's import options.
 
 ## 4. MATLAB 7.3 files (T667)

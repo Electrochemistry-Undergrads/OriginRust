@@ -729,10 +729,10 @@ Statistic rows, in Origin's order:
 | Linear Association | `(N-1) r^2`, `r` the Pearson correlation of the numeric level values over the rows, df 1; only when both variables are numeric columns without a `--` level | a_num2x2: 1.6116071428571399 (p 0.20426603430054502); c07 of (a): 0.92295. Origin shows the row for any numeric table, not only 2 x 2; for a text table it notes that the test needs numbers |
 | Continuity Correction | Yates, 2 x 2 only, 0 where `|ad - bc| < N/2` | yates_0..9 (0 for 8 near-balanced tables, p 1; 10,9,9,11 gives 0.024375, p 0.87593453232953655; 20,10,8,22 gives 8.1026785714285712, p 0.0044199871461488849); a_num2x2: 0.63257334183673475. Sheaf's "move each count by 0.5 towards E, never past it" gives the same numbers |
 | Fisher Left-sided / Right-sided / Two-sided Prob | `P(X <= a)`, `P(X >= a)`, two-sided as below; 2 x 2 only | fisher_0..50 (below) |
-| Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when `b` is empty (c03 of (a), table [[5,0],[1,4]]); an empty a, c or d was not measured and Sheaf treats it alike | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
+| Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when `b` or `c` is empty, otherwise 0 with limits 0 and 0 when `a` or `d` is empty, as the relative risks (c03 of (a), table [[5,0],[1,4]]; T700: [[0,5],[3,4]] and [[5,3],[4,0]] give 0, [[5,3],[0,4]] `--`) | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
 | Relative Risk P(c1\|r1)/P(c1\|r2), P(c1\|r2)/P(c1\|r1), P(c2\|r1)/P(c2\|r2), P(c2\|r2)/P(c2\|r1), each with LCL, UCL | ratio of the row proportions, limits `exp(ln RR +- z sqrt(1/x1 - 1/n1 + 1/x2 - 1/n2))`; a zero numerator gives 0 with limits 0 and 0, a zero denominator `--` (NaN) | orrr_0..2 (e.g. 1.9047619047619047 [0.6938480384143443, 5.22898057350362]); zero cases from c03 of (a) |
-| Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z one-sided, Prob>\|z\| twice that. Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
-| Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = pairs with `n_ij + n_ji > 0` (Sheaf's rule; every measured table had only non-empty pairs), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
+| Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z the tail beyond \|Z\| (also for a negative kappa: T700, [[1,6],[5,2]] gives kappa -0.5714285714285714, Z -2.1602468994692865, Prob>z 0.015376780629637304), Prob>\|z\| twice that; `sig` sets the limits' level (sig 0.1: -0.92849148756662558 .. -0.21436565529051721). Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
+| Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = `k (k - 1) / 2`, every pair counted even when empty (an empty pair adds nothing to the sum; T700: [[4,2,0],[3,5,1],[0,2,6]] gives 0.5333333333333333, df 3, p 0.91150951672251934, and [[4,0,0],[0,5,1],[0,2,6]] 0.3333333333333333, df 3), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
 
 **Fisher's two-sided rule.** Origin's tails are not exact hypergeometric sums: against the exact values they carry a
 relative noise of 1e-12 to 2.5e-9 (table 3,1,1,3: left 0.98571428574962 against 0.98571428571428), so `left + right`
@@ -779,11 +779,7 @@ Cross tabulation:
 
 - The shown spelling of a merged level, the case order of text levels, a real column filter condition, the level limit
   above 260, and the rule of the small-expected-count warning (above).
-- The exact tie rule of Fisher's two-sided p (above). The odds ratio with an empty a, c or d (only an empty b was
-  measured, `--`; Origin may give 0 for an empty a or d, as the relative risk does).
-- Kappa with a negative value (every measured Z was positive; Sheaf's two-sided p is twice the tail beyond |Z|), the
-  effect of `alpha` on the kappa limits (only the odds-ratio limits were seen to follow it), Bowker's df when an
-  off-diagonal pair is empty (Sheaf drops the pair), a row range passed in another notation than
+- The exact tie rule of Fisher's two-sided p (above). A row range passed in another notation than
   `row:=col(1)[3:10]` (a range variable, the dialog; Sheaf ignores them all), and a text `--` against a blank cell
   (they merge here).
 - The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
@@ -1332,7 +1328,10 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
 - **Quartiles** (25, 50, 75 %): the estimate is the smallest event time with `S <= 1 - p`. Its lower and upper limits are
   the smallest event times at which the **linear** limits `S -/+ z se` are at or below `1 - p` (lower limit of the quartile
   from the lower limit of `S`, upper limit from the upper one; z for 95 %). When the upper limit is never reached Origin
-  gives the largest event time (seen once, for a quartile whose estimate is reached; for a quartile never reached Sheaf gives no limits, unmeasured).
+  gives the largest event time (seen twice, for a quartile whose estimate is reached). A quartile whose estimate is never
+  reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T717: events at
+  1 and 2 of ten cases leave the 25 % row empty although `S - z se` is 0.714 at time 1; events at 1..4 give 25 %: 3 with
+  limits 1 and 4, and empty 50 and 75 % rows).
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
   the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
@@ -1398,8 +1397,7 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
   `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, the quartile limits when the estimate itself or the
-  lower limit is never reached (Sheaf gives none), the mean variance factor when there is exactly one event, more than
+  options (1 - S, hazard, ln S) beyond their first column group, the mean variance factor when there is exactly one event, more than
   three groups, stratified and trend tests, left-truncated data, the Input Data and Notes tables (not written by
   Sheaf), text censor values, and the default confidence level.
 

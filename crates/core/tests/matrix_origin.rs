@@ -136,6 +136,31 @@ fn expand_and_shrink() {
 }
 
 #[test]
+fn shrink_counts_a_missing_cell_as_zero_in_its_blocks_mean() {
+    // T703, measured in Origin 2016 (re-workspace/scratch/t703, mshrink cols:=2 rows:=2 and 3 x 3, i*10+j).
+    let shrunk = |rows, cols, gaps: &[(usize, usize)], f| {
+        let mut m = base(rows, cols, "i*10+j", (1.0, cols as f64), (1.0, rows as f64));
+        for &(r, c) in gaps {
+            m.set_value(r, c, f64::NAN).unwrap();
+        }
+        let s: MatrixSheet = m.shrink(f, f).unwrap();
+        (0..s.rows).flat_map(|r| (0..s.cols).map(move |c| (r, c))).map(|(r, c)| s.value(r, c)).collect::<Vec<f64>>()
+    };
+    let close = |got: Vec<f64>, want: &[f64]| {
+        assert_eq!(got.len(), want.len());
+        for (g, w) in got.iter().zip(want) {
+            assert!(if w.is_nan() { g.is_nan() } else { (g - w).abs() < 1e-12 }, "{got:?} against {want:?}");
+        }
+    };
+    close(
+        shrunk(4, 5, &[(0, 0), (1, 1), (2, 2), (2, 3), (3, 2), (3, 3)], 2),
+        &[8.25, 18.5, 20.0, 36.5, f64::NAN, 40.0],
+    );
+    close(shrunk(3, 5, &[(0, 4), (2, 0)], 2), &[16.5, 18.5, 12.5, 16.0, 33.5, 35.0]);
+    close(shrunk(3, 4, &[(1, 1)], 3), &[176.0 / 9.0, 24.0]);
+}
+
+#[test]
 fn statistics_skip_missing_cells() {
     let mut m = base(3, 4, "i*10+j+x/7", (10.0, 40.0), (1.0, 3.0));
     m.set_value(1, 2, f64::NAN).unwrap();

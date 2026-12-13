@@ -209,7 +209,11 @@ pub fn registry() -> Vec<ToolDesc> {
         vec![
             choice("direction", "both", &["both", "positive", "negative"], "Which peaks."),
             int("points", 2, "Neighbours compared on each side."),
-            maybe("min_height", "number", "Keep peaks at least this high (default 0)."),
+            maybe(
+                "min_height",
+                "number",
+                "Keep peaks at least this high (left out: 20 % of the largest magnitude; 0 keeps every peak, as Origin).",
+            ),
             maybe("count", "integer", "Keep this many of the highest peaks."),
             flag("all", false, "Keep every candidate (no height filter)."),
         ],
@@ -793,7 +797,7 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 _ => analysis::PeakDirection::Negative,
             };
             let filter = match (o.opt_num("min_height")?, o.opt_usize("count")?, o.flag("all", false)?) {
-                (Some(h), _, _) => analysis::PeakFilter::Height(h),
+                (Some(h), _, _) => analysis::PeakFilter::at_least(h),
                 (None, Some(n), _) => analysis::PeakFilter::Number(n),
                 (None, None, true) => analysis::PeakFilter::None,
                 (None, None, false) => analysis::PeakFilter::Height(0.0),

@@ -116,8 +116,120 @@ impl Order {
 /// A variable's columns: its name and the values of each matrix column.
 type Variable = (String, Vec<Vec<f64>>);
 
-/// Reads a `miMATRIX` element's data; `Err` holds why the variable is left out.
-fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
+/// The most fields read from one structure array (elements times fields) and the deepest nesting.
+const MAX_FIELDS: usize = 10_000;
+const MAX_DEPTH: usize = 8;
+
+/// Reads a `miMATRIX` element's data: the variable's arrays, a structure's fields as `name.field` (`name(k).field`
+/// in a structure array; T695), a cell array's elements as `name(i,j)` (T701). Arrays left out are named in
+/// `warnings`.
+fn arrays(o: Order, data: &[u8], name: Option<&str>, depth: usize, warnings: &mut Vec<String>) -> Vec<Variable> {
+    let found = match structure(o, data, name, depth, warnings) {
+        Ok(Some(fields)) => return fields,
+        Ok(None) => match cell(o, data, name, depth, warnings) {
+            Ok(Some(elements)) => return elements,
+            Ok(None) => matrix(o, data, name).map(|v| vec![v]),
+            Err(e) => Err(e),
+        },
+        Err(e) => Err(e),
+    };
+    found.unwrap_or_else(|e| {
+        warnings.push(format!("not imported: {e}"));
+        Vec::new()
+    })
+}
+
+/// A cell array's elements in MATLAB's (column-major) order, each named by its index as Origin 2016's hierarchical
+/// import names it (`c(1,2)`, measured T701; its plain import skips cell arrays); `None` when the array is not one.
+fn cell(
+    o: Order,
+    data: &[u8],
+    name: Option<&str>,
+    depth: usize,
+    warnings: &mut Vec<String>,
+) -> Result<Option<Vec<Variable>>, String> {
+    let bad = || "a cell array element ends early".to_string();
+    let (_, flags, at) = o.element(data, 0).ok_or_else(bad)?;
+    if o.u32(flags, 0).ok_or_else(bad)? & 0xFF != 1 {
+        return Ok(None);
+    }
+    let (_, dims_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let dims: Vec<usize> = o.numbers(5, dims_raw).ok_or_else(bad)?.iter().map(|d| *d as usize).collect();
+    let (_, name_raw, mut at) = o.element(data, at).ok_or_else(bad)?;
+    let own = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let name = name.map_or(own, str::to_string);
+    if depth >= MAX_DEPTH {
+        return Err(format!("{name} nests cell arrays too deeply"));
+    }
+    let count = dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or_else(bad)?;
+    if count > MAX_FIELDS {
+        return Err(format!("{name} has {count} cells"));
+    }
+    let rows = dims.first().copied().unwrap_or(1).max(1);
+    let mut out = Vec::new();
+    for k in 0..count {
+        let (kind, sub, next) = o.element(data, at).ok_or_else(bad)?;
+        at = next;
+        if kind != MI_MATRIX {
+            return Err(format!("{name} holds a cell that is not an array"));
+        }
+        let full = format!("{name}({},{})", k % rows + 1, k / rows + 1);
+        out.extend(arrays(o, sub, Some(&full), depth + 1, warnings));
+    }
+    Ok(Some(out))
+}
+
+/// A structure's fields, in field order for each element (Origin 2016 skips structures in its plain import and reads
+/// them in its hierarchical one, a field named "Data1.aa", measured); `None` when the array is not a structure.
+fn structure(
+    o: Order,
+    data: &[u8],
+    name: Option<&str>,
+    depth: usize,
+    warnings: &mut Vec<String>,
+) -> Result<Option<Vec<Variable>>, String> {
+    let bad = || "a structure element ends early".to_string();
+    let (_, flags, at) = o.element(data, 0).ok_or_else(bad)?;
+    if o.u32(flags, 0).ok_or_else(bad)? & 0xFF != 2 {
+        return Ok(None);
+    }
+    let (_, dims_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let dims: Vec<usize> = o.numbers(5, dims_raw).ok_or_else(bad)?.iter().map(|d| *d as usize).collect();
+    let (_, name_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let own = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let name = name.map_or(own, str::to_string);
+    if depth >= MAX_DEPTH {
+        return Err(format!("{name} nests structures too deeply"));
+    }
+    let (_, width_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let width = o.numbers(5, width_raw).and_then(|v| v.first().copied()).ok_or_else(bad)?.max(0.0) as usize;
+    let (_, names_raw, mut at) = o.element(data, at).ok_or_else(bad)?;
+    let fields: Vec<String> = if width == 0 {
+        Vec::new()
+    } else {
+        names_raw.chunks(width).map(|c| String::from_utf8_lossy(c).trim_end_matches('\0').to_string()).collect()
+    };
+    let count = dims.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or_else(bad)?;
+    if count.saturating_mul(fields.len()) > MAX_FIELDS {
+        return Err(format!("{name} has {count} elements of {} fields", fields.len()));
+    }
+    let mut out = Vec::new();
+    for k in 0..count {
+        for field in &fields {
+            let (kind, sub, next) = o.element(data, at).ok_or_else(bad)?;
+            at = next;
+            if kind != MI_MATRIX {
+                return Err(format!("{name}.{field} is not an array"));
+            }
+            let full = if count == 1 { format!("{name}.{field}") } else { format!("{name}({}).{field}", k + 1) };
+            out.extend(arrays(o, sub, Some(&full), depth + 1, warnings));
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Reads a numeric `miMATRIX` element's data, named `name` when given; `Err` holds why it is left out.
+fn matrix(o: Order, data: &[u8], name: Option<&str>) -> Result<Variable, String> {
     let bad = || "a matrix element ends early".to_string();
     let (_, flags, at) = o.element(data, 0).ok_or_else(bad)?;
     let f0 = o.u32(flags, 0).ok_or_else(bad)?;
@@ -125,13 +237,13 @@ fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
     let (_, dims_raw, at) = o.element(data, at).ok_or_else(bad)?;
     let dims: Vec<usize> = o.numbers(5, dims_raw).ok_or_else(bad)?.iter().map(|d| *d as usize).collect();
     let (_, name_raw, at) = o.element(data, at).ok_or_else(bad)?;
-    let name = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let own = String::from_utf8_lossy(name_raw).trim_end_matches('\0').to_string();
+    let name = name.map_or(own, str::to_string);
     let what = match class {
         1 => Some("a cell array"),
         2 => Some("a structure"),
         3 => Some("an object"),
-        5 => Some("a sparse array"),
-        4 | 6..=15 => None,
+        4..=15 => None,
         _ => Some("of an unknown class"),
     };
     if let Some(what) = what {
@@ -147,12 +259,37 @@ fn matrix(o: Order, data: &[u8]) -> Result<Variable, String> {
     if rows.saturating_mul(cols) > MAX_VALUES {
         return Err(format!("{name} has {rows} x {cols} values"));
     }
+    if class == 5 {
+        return sparse(o, data, at, name, rows, cols);
+    }
     let (kind, real, _) = o.element(data, at).ok_or_else(bad)?;
     let values = o.numbers(kind, real).ok_or_else(|| format!("{name} has data type {kind}"))?;
     if values.len() < rows * cols {
         return Err(format!("{name} holds {} values for {rows} x {cols}", values.len()));
     }
     let columns = (0..cols).map(|j| values[j * rows..(j + 1) * rows].to_vec()).collect();
+    Ok((name, columns))
+}
+
+/// A sparse array (compressed columns: row indices, column starts, then the nonzero values; the real part of a complex
+/// one) laid out dense, the other cells 0, as Origin 2016's plain import gives it (`S 1`, `S 2` ..., measured T707).
+fn sparse(o: Order, data: &[u8], at: usize, name: String, rows: usize, cols: usize) -> Result<Variable, String> {
+    let bad = || format!("{name}: a sparse array element ends early");
+    let (_, ir_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let (_, jc_raw, at) = o.element(data, at).ok_or_else(bad)?;
+    let (kind, pr_raw, _) = o.element(data, at).ok_or_else(bad)?;
+    let ir = o.numbers(5, ir_raw).ok_or_else(bad)?;
+    let jc = o.numbers(5, jc_raw).ok_or_else(bad)?;
+    let pr = o.numbers(kind, pr_raw).ok_or_else(|| format!("{name} has data type {kind}"))?;
+    let mut columns = vec![vec![0.0; rows]; cols];
+    for (j, column) in columns.iter_mut().enumerate() {
+        let (Some(&from), Some(&to)) = (jc.get(j), jc.get(j + 1)) else { break };
+        for k in (from.max(0.0) as usize)..(to.max(0.0) as usize).min(ir.len()).min(pr.len()) {
+            if let Some(cell) = column.get_mut(ir[k].max(0.0) as usize) {
+                *cell = pr[k];
+            }
+        }
+    }
     Ok((name, columns))
 }
 
@@ -199,11 +336,8 @@ pub fn read_matlab(bytes: &[u8], source: &str) -> Result<MatlabImport, IoError> 
             (kind, data)
         };
         if kind == MI_MATRIX {
-            match matrix(o, data) {
-                Ok(v) if v.1.iter().all(Vec::is_empty) || v.1.is_empty() => {}
-                Ok(v) => variables.push(v),
-                Err(e) => warnings.push(format!("not imported: {e}")),
-            }
+            let found = arrays(o, data, None, 0, &mut warnings);
+            variables.extend(found.into_iter().filter(|v| !(v.1.is_empty() || v.1.iter().all(Vec::is_empty))));
         }
         at = next;
     }
@@ -239,19 +373,53 @@ fn sheet(variables: &[(String, Vec<Vec<f64>>)]) -> Worksheet {
 
 /// A MATLAB 7.3 file: the root group's datasets with a numeric, logical or char `MATLAB_class`.
 fn read_matlab73(bytes: &[u8], source: &str, fail: &dyn Fn(String) -> IoError) -> Result<MatlabImport, IoError> {
-    use crate::hdf5::format::{File, Values};
+    use crate::hdf5::format::File;
     let header = String::from_utf8_lossy(&bytes[..116]).trim_end_matches(['\0', ' ']).to_string();
     let (file, root) = File::open(bytes).map_err(|e| fail(format!("this MATLAB 7.3 file could not be read: {e}")))?;
     let mut warnings = Vec::new();
     let mut variables: Vec<(String, Vec<Vec<f64>>)> = Vec::new();
-    let mut links = file.group_links(root).map_err(fail)?;
-    links.sort_by(|a, b| a.name.cmp(&b.name));
+    let links = file.group_links(root).map_err(fail)?;
+    variables73(&file, links, "", 0, true, &mut variables, &mut warnings);
+    let sheet = sheet(&variables);
+    if sheet.columns.is_empty() {
+        let why = warnings.first().cloned().unwrap_or_else(|| "the file has no numeric or character arrays".into());
+        return Err(fail(why));
+    }
+    let mut workbook = Workbook::new(WindowId(0), "Book1");
+    workbook.sheets = vec![sheet];
+    workbook.source = Some(ImportSource::new(source, "matlab"));
+    Ok(MatlabImport { workbook, variables: variables.into_iter().map(|v| v.0).collect(), header, warnings })
+}
+
+/// The variables of a MATLAB 7.3 group's links (sorted by name when `sort`; a cell array's elements keep MATLAB's
+/// order), named `prefix` + the link's name.
+fn variables73(
+    file: &crate::hdf5::format::File,
+    mut links: Vec<crate::hdf5::format::Link>,
+    prefix: &str,
+    depth: usize,
+    sort: bool,
+    variables: &mut Vec<Variable>,
+    warnings: &mut Vec<String>,
+) {
+    use crate::hdf5::format::Values;
+    if sort {
+        links.sort_by(|a, b| a.name.cmp(&b.name));
+    }
     for link in links.into_iter().filter(|l| !l.name.starts_with('#')) {
-        let name = link.name;
+        let name = format!("{prefix}{}", link.name);
         let d = match file.dataset_at(link.addr, &name) {
             Ok(Some(d)) => d,
             Ok(None) => {
-                warnings.push(format!("not imported: {name} is a structure or object"));
+                // A group: a structure's fields (MATLAB_class "struct") as name.field, as level 5 structures (T701).
+                let attrs = file.object_attributes(link.addr).unwrap_or_default();
+                let class = attrs.iter().find(|(k, _)| k == "MATLAB_class").map_or("", |(_, v)| v.as_str());
+                match (class, file.group_links(link.addr)) {
+                    ("struct", Ok(fields)) if depth < MAX_DEPTH => {
+                        variables73(file, fields, &format!("{name}."), depth + 1, true, variables, warnings);
+                    }
+                    _ => warnings.push(format!("not imported: {name} is a structure or object")),
+                }
                 continue;
             }
             Err(e) => {
@@ -260,6 +428,26 @@ fn read_matlab73(bytes: &[u8], source: &str, fail: &dyn Fn(String) -> IoError) -
             }
         };
         let class = d.attrs.iter().find(|(k, _)| k == "MATLAB_class").map_or("", |(_, v)| v.as_str());
+        // A cell array: references (into #refs#) to its elements, each named by its index, `c(1,2)`, as Origin
+        // 2016's hierarchical import names them (measured T707); HDF5 [c, r] is MATLAB's r x c, column-major.
+        if class == "cell" && matches!(d.dtype, crate::hdf5::format::Dtype::Ref(_)) && depth < MAX_DEPTH {
+            let Values::Numbers(refs) = &d.values else { continue };
+            let rows = match d.dims.as_slice() {
+                [_, r] => (*r).max(1),
+                _ => 1,
+            };
+            let elements = refs
+                .iter()
+                .enumerate()
+                .map(|(k, &addr)| crate::hdf5::format::Link {
+                    name: format!("{name}({},{})", k % rows + 1, k / rows + 1),
+                    addr: addr as u64,
+                    order: None,
+                })
+                .collect();
+            variables73(file, elements, "", depth + 1, false, variables, warnings);
+            continue;
+        }
         let numeric = matches!(
             class,
             "double"
@@ -302,15 +490,6 @@ fn read_matlab73(bytes: &[u8], source: &str, fail: &dyn Fn(String) -> IoError) -
             variables.push((name, columns));
         }
     }
-    let sheet = sheet(&variables);
-    if sheet.columns.is_empty() {
-        let why = warnings.first().cloned().unwrap_or_else(|| "the file has no numeric or character arrays".into());
-        return Err(fail(why));
-    }
-    let mut workbook = Workbook::new(WindowId(0), "Book1");
-    workbook.sheets = vec![sheet];
-    workbook.source = Some(ImportSource::new(source, "matlab"));
-    Ok(MatlabImport { workbook, variables: variables.into_iter().map(|v| v.0).collect(), header, warnings })
 }
 
 #[cfg(test)]
@@ -446,15 +625,118 @@ mod tests {
         let r = read_matlab(&b, "be.mat").unwrap();
         assert_eq!(names(&r), ["u 1"]);
         assert_eq!(values(&r, 0), [70000.0, 3.0]);
-        // A cell array and a 3-D array are left out with a warning.
+        // An object and a 3-D array are left out with a warning.
         let mut b = header(false);
-        b.extend(mat(1, 0, &[1, 1], "c", 9, &[]));
+        b.extend(mat(3, 0, &[1, 1], "c", 9, &[]));
         b.extend(mat(6, 0, &[1, 1, 2], "d3", 9, &f64s(&[1.0, 2.0])));
         b.extend(mat(6, 0, &[1, 1], "ok", 9, &f64s(&[5.0])));
         let r = read_matlab(&b, "mixed.mat").unwrap();
         assert_eq!(names(&r), ["ok 1"]);
-        assert!(r.warnings.iter().any(|w| w.contains("c is a cell array")), "{:?}", r.warnings);
+        assert!(r.warnings.iter().any(|w| w.contains("c is an object")), "{:?}", r.warnings);
         assert!(r.warnings.iter().any(|w| w.contains("d3 has 3 dimensions (1 x 1 x 2)")), "{:?}", r.warnings);
+    }
+
+    /// A structure element: class 2, dimensions, name, field name width, field names, then each element's fields.
+    fn structure(dims: &[i32], name: &str, fields: &[&str], values: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = el(6, &[2u32.to_le_bytes(), 0u32.to_le_bytes()].concat());
+        body.extend(el(5, &dims.iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(1, name.as_bytes()));
+        body.extend(el(5, &32i32.to_le_bytes()));
+        let mut names = Vec::new();
+        for f in fields {
+            let mut n = f.as_bytes().to_vec();
+            n.resize(32, 0);
+            names.extend(n);
+        }
+        body.extend(el(1, &names));
+        for v in values {
+            body.extend(v);
+        }
+        el(MI_MATRIX, &body)
+    }
+
+    #[test]
+    fn structures_give_their_fields_named_as_origin() {
+        // As Origin 2016's own Matdata_Struct.mat (Data1: aa uint8 1 x 3, bb 3 x 2), which Origin's hierarchical
+        // import reads as "Data1.aa" and "Data1.bb" (its plain import skips structures; T695). A nested structure
+        // and a structure array name their fields "s.in.x" and "arr(2).v"; an object field is left out.
+        let mut b = header(false);
+        let aa = mat(9, 0, &[1, 3], "", 2, &[1, 2, 3]);
+        let bb = mat(6, 0, &[3, 2], "", 9, &f64s(&[1.0, 2.0, 3.0, 0.1, 0.21, 2.05]));
+        b.extend(structure(&[1, 1], "Data1", &["aa", "bb"], &[aa, bb]));
+        let inner = structure(&[1, 1], "", &["x"], &[mat(6, 0, &[1, 1], "", 9, &f64s(&[7.0]))]);
+        let cell = mat(3, 0, &[1, 1], "", 9, &[]);
+        b.extend(structure(&[1, 1], "s", &["in", "c"], &[inner, cell]));
+        let v1 = mat(6, 0, &[1, 1], "", 9, &f64s(&[10.0]));
+        let v2 = mat(6, 0, &[1, 1], "", 9, &f64s(&[20.0]));
+        b.extend(structure(&[1, 2], "arr", &["v"], &[v1, v2]));
+        let r = read_matlab(&b, "Matdata_Struct.mat").unwrap();
+        assert_eq!(
+            names(&r),
+            [
+                "Data1.aa 1",
+                "Data1.aa 2",
+                "Data1.aa 3",
+                "Data1.bb 1",
+                "Data1.bb 2",
+                "s.in.x 1",
+                "arr(1).v 1",
+                "arr(2).v 1"
+            ]
+        );
+        assert_eq!(values(&r, 2), [3.0]);
+        assert_eq!(values(&r, 4), [0.1, 0.21, 2.05]);
+        assert_eq!(values(&r, 5), [7.0]);
+        assert_eq!(values(&r, 7), [20.0]);
+        assert!(r.warnings.iter().any(|w| w.contains("s.c is an object")), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn cell_arrays_give_their_elements_named_by_index() {
+        // As Origin 2016's hierarchical import names them (c(1,1), c(1,2) ...; its plain import skips cell arrays,
+        // measured T701): elements in column-major order, nested cells and structures by path.
+        let mut b = header(false);
+        let e1 = mat(6, 0, &[1, 2], "", 9, &f64s(&[1.0, 2.0]));
+        let e2 = mat(6, 0, &[1, 1], "", 9, &f64s(&[3.0]));
+        let inner = {
+            let mut body = el(6, &[1u32.to_le_bytes(), 0u32.to_le_bytes()].concat());
+            body.extend(el(5, &[1i32, 1].iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+            body.extend(el(1, b""));
+            body.extend(mat(6, 0, &[1, 1], "", 9, &f64s(&[42.0])));
+            el(MI_MATRIX, &body)
+        };
+        let mut body = el(6, &[1u32.to_le_bytes(), 0u32.to_le_bytes()].concat());
+        body.extend(el(5, &[2i32, 2].iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(1, b"c"));
+        // A 2 x 2 cell: (1,1), (2,1), (1,2), (2,2) in the file; (2,2) is empty and gives nothing.
+        body.extend(e1);
+        body.extend(e2);
+        body.extend(inner);
+        body.extend(mat(6, 0, &[0, 0], "", 9, &[]));
+        b.extend(el(MI_MATRIX, &body));
+        let r = read_matlab(&b, "c.mat").unwrap();
+        assert_eq!(names(&r), ["c(1,1) 1", "c(1,1) 2", "c(2,1) 1", "c(1,2)(1,1) 1"]);
+        assert_eq!(values(&r, 1), [2.0]);
+        assert_eq!(values(&r, 3), [42.0]);
+    }
+
+    #[test]
+    fn a_sparse_array_is_laid_out_dense() {
+        // As Origin 2016's plain import (measured T707 on scipy's [[1, 0, 2], [0, 0, 3]]): S 1, S 2, S 3, zeros
+        // filled in. Compressed columns: row indices, column starts, nonzero values.
+        let mut b = header(false);
+        let mut body = el(6, &[5u32.to_le_bytes(), 3u32.to_le_bytes()].concat());
+        body.extend(el(5, &[2i32, 3].iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(1, b"S"));
+        body.extend(el(5, &[0i32, 0, 1].iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(5, &[0i32, 1, 1, 3].iter().flat_map(|d| d.to_le_bytes()).collect::<Vec<u8>>()));
+        body.extend(el(9, &f64s(&[1.0, 2.0, 3.0])));
+        b.extend(el(MI_MATRIX, &body));
+        let r = read_matlab(&b, "sp.mat").unwrap();
+        assert_eq!(names(&r), ["S 1", "S 2", "S 3"]);
+        assert_eq!(values(&r, 0), [1.0, 0.0]);
+        assert_eq!(values(&r, 1), [0.0, 0.0]);
+        assert_eq!(values(&r, 2), [2.0, 3.0]);
     }
 
     #[test]
@@ -511,5 +793,44 @@ mod tests73 {
         assert_eq!(cols[5].numeric().unwrap(), [1.0, 4.0]);
         assert_eq!(cols[7].numeric().unwrap(), [3.0, 6.0]);
         assert!(r.warnings.iter().any(|w| w.contains("c is a cell array")), "{:?}", r.warnings);
+    }
+
+    #[test]
+    fn a_73_cell_array_gives_its_elements() {
+        // A cell is a dataset of object references into #refs#, MATLAB_class "cell": elements named c(1,1),
+        // c(1,2) as Origin 2016's hierarchical import names them (measured T707), in MATLAB's order.
+        let f = mat73(|w| {
+            let cls = |c: &str| W::attr_text("MATLAB_class", c);
+            let a = w.contiguous(T::F8, &[3, 1], &[1.0, 2.0, 3.0], vec![cls("double")]);
+            let b = w.contiguous(T::F8, &[1, 2], &[10.0, 20.0], vec![cls("double")]);
+            let refs = w.group(vec![("a", a), ("b", b)]).0;
+            let c = w.contiguous(T::Ref, &[2, 1], &[a as f64, b as f64], vec![cls("cell")]);
+            vec![("#refs#", refs), ("c", c)]
+        });
+        let r = read_matlab(&f, "c73.mat").unwrap();
+        let cols = &r.workbook.sheets[0].columns;
+        let names: Vec<&str> = cols.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names, ["c(1,1) 1", "c(1,1) 2", "c(1,1) 3", "c(1,2) 1"]);
+        assert_eq!(cols[3].numeric().unwrap(), [10.0, 20.0]);
+    }
+
+    #[test]
+    fn a_73_structure_gives_its_fields() {
+        // A structure is a group whose MATLAB_class is "struct": its fields named "st.x" as Origin 2016's
+        // hierarchical import names them (measured, T701).
+        let f = mat73(|w| {
+            let cls = |c: &str| W::attr_text("MATLAB_class", c);
+            let x = w.contiguous(T::F8, &[3, 1], &[1.0, 2.0, 3.0], vec![cls("double")]);
+            let n = w.contiguous(T::F8, &[1, 2], &[10.0, 20.0], vec![cls("double")]);
+            let st = w.group_with(vec![("x", x), ("n", n)], vec![cls("struct")]).0;
+            let v = w.contiguous(T::F8, &[1, 2], &[5.0, 6.0], vec![cls("double")]);
+            vec![("st", st), ("v", v)]
+        });
+        let r = read_matlab(&f, "s73.mat").unwrap();
+        let cols = &r.workbook.sheets[0].columns;
+        let names: Vec<&str> = cols.iter().map(|c| c.long_name.as_str()).collect();
+        assert_eq!(names, ["st.n 1", "st.x 1", "st.x 2", "st.x 3", "v 1"]);
+        assert_eq!(cols[0].numeric().unwrap(), [10.0, 20.0]);
+        assert_eq!(cols[3].numeric().unwrap(), [3.0]);
     }
 }

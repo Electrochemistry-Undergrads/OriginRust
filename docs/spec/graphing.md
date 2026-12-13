@@ -435,6 +435,26 @@ then the limits are rounded outwards as below.
 | logit | ln(p/(100-p)) | 0 < p < 100 | as probability, within 0.1..99.9. 1..99 gives 0.1..99.9; 5..60 gives 1..75 | list 0.01, 0.1, 1, 5, 10, 25, 50, 75, 90, 95, 99, 99.9, 99.99; `inc` 1 by default; with `inc` 2 the labels are 0.1, 1, 10, 50, 90, 99 |
 | Weibull | ln(-ln(1 - p/100)) | 0 < p < 100 | as probability. 1..9 gives 0.5..50; 0.1..0.9 gives 0.01..5; 5..99 gives 1..99.9 | list 0.001, 0.01, 0.1, 0.5, 1, 5, 10, 50, 90, 99, 99.9; default `inc` 2 for limits 0.5..50, 1 for 0.01..5 and 0.001..5, 3 for 1..99.9 (ours: 1 below span 10, 2 below 60, else 3) |
 
+**Weibull limits and increment, 15 more ranges (Origin 2016, T706, 2026-12-13, `re-workspace/scratch/t706`:
+21-row ramps, `plotxy`, `layer.y.type=10`, `layer -a`; `minorticks` read 1 every time).** Data range: limits, `inc`.
+
+| Data | Limits | inc | Data | Limits | inc |
+|---|---|---|---|---|---|
+| 0.001..0.01 | 0.0001..0.1 | 1 | 10..90 | 5..99 | 3 |
+| 0.01..0.5 | 0.001..1 | 1 | 30..99 | 10..99.9 | 3 |
+| 0.1..0.9 | 0.01..5 | 1 | 50..99.9 | 10..99.99 | 3 |
+| 0.1..5 | 0.01..10 | 2 | 0.01..99 | 0.001..99.9 | 3 |
+| 1..9 | 0.5..50 | 2 | 5..99 | 1..99.9 | 3 |
+| 1..20 | 0.5..50 | 2 | 0.5..10 | 0.1..50 | 3 |
+| 2..40 | 1..50 | 3 | 20..80 | 10..90 | 3 |
+| 5..60 | 1..90 | 3 | | | |
+
+The limits come from a list that reaches 0.0001 and 99.99 (Sheaf's `WEIBULL_TICKS` stops at 0.001 and 99.9, so the
+first and the 50..99.9 rows differ; the list entries between 0.0001 and 0.001, and the major ticks they would shift,
+were not read). No rule on the limits' span, the transformed span or the list positions fits every `inc`: 0.5..50
+gives 2 but 1..50 and 0.1..50 give 3, and 0.01..10 gives 2. Sheaf's thresholds (span below 10: 1, below 60: 2,
+else 3) agree in 12 of the 15 rows (not 0.01..10, 1..50, 0.1..50).
+
 **Reciprocal increment follow-up (Origin 2016, 2026-11-14).** Generated 101-row ramps,
 Normal rescale and 8% margin, with idle pauses and repeated-rescale controls, give the following
 empirical model. Start with the **linear** increment for the original data span (section 4,
@@ -515,7 +535,12 @@ fixtures are the tests of those two files. Not measured: minor tick counts beyon
   200000; the single point (3, 5) gives X 1.7..4.3 and Y 3.5..6.5. A log axis takes the same rule on log10 of the
   value with decade ticks (5 gives 0.42567..58.731, 1 gives 0.1..10, 1000 gives 50.119..19952.6, 0.03 gives
   0.0042600..0.21127). `autorange::constant_range` and `log_range`; Sheaf's earlier guard (half the value on each
-  side, then the margin) is gone.
+  side, then the margin) is kept only where the rule gives no usable range (T692): near -10 the two limits meet
+  (`0.9 c - 1 = 1.1 c + 1` at -10; Origin's answer there is not measured), beyond about 1.6e308 they overflow, and a
+  Custom Formula axis keeps the older widening so that its limits stay inside the formula's domain. A log axis falls
+  back to the decade around the value where the rule overflows or underflows (beyond about 1e279, below 1e-296); its
+  span in decades comes from the logarithms, so data whose ratio passes the largest double are a wide range, not
+  constant. The `.opj` writer stores the same limits (`nice_range`).
 
 Sheaf's own earlier rule (`span / 5`, rounded out to the step, no margin) is gone for `AutoRange::Nice`; `Tight` and `SymmetricZero` (the CV rule) are unchanged.
 

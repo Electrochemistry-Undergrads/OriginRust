@@ -40,8 +40,12 @@ Algorithm (observed unless marked):
 * Baseline: `y - (ya + (yb - ya)(x - xa)/(xb - xa))` with `(xa, ya)`, `(xb, yb)` the first and last
   valid point; everything below (area, cumulative, peak figures) uses the corrected curve.
 * `x1`, `x2`: X of the first and last valid point of the range. `i1` is the first row of the range
-  and `i2 = i1 + (number of valid points) - 1` (so a missing value inside lowers `i2`; with a
-  missing value and a row range together this is inferred, not observed).
+  (also when that row is missing). Without a row range `i2 = i1 + (number of valid points) - 1`, so a
+  missing value lowers it (10 rows with one gap give 9); with a row range `i2` is the range's last row
+  whatever its gaps (rows 3..8 give 8 with a gap at row 5, at row 8 or at rows 4 and 5; measured T710,
+  `re-workspace/scratch/t707`).
+* One valid point: `integ1` fails (Sheaf: no result). No valid point at all: Origin reports every output as
+  0 (area, `x1`, `i1`, ...); Sheaf gives no result there too.
 * `y0`, `x0`: the point of largest magnitude `|y|` (after the baseline), with its sign; a tie (a flat
   top, or equal positive and negative extremes) goes to the first row.
 * `dx`, the width at half height. Level `lev = y0 / 2`. The direction of the peak is the sign of
@@ -83,17 +87,20 @@ missing, and the neighbours are joined (observed).
 Smoothing derivative (observed for order 1 with windows 7/poly 2 and 9/poly 3, and for order 2 with
 9/3): for each point a polynomial of order `poly` is fitted by least squares to the `2*(npts/2)+1`
 points around it (the window is slid inward at the ends so it always lies inside the data), and the
-derivative of the fit at that point is taken. Quirk for order 2: the points of the outer half windows
-(the first and last `npts/2` points) are exactly twice the true second derivative of the fit
-(observed once; whether the same holds for higher orders is unknown, we only double order 2). The
-default `npts` of 20 gives a window of 21 points (inferred from the even-window rule found for
-`smooth`).
+derivative of the fit at that point is taken. Quirk: the points of the outer half windows (the first
+and last `npts/2` points) are the derivative of the fit times `order!` (twice the second derivative,
+6 times the third, 24 times the fourth; order 1 is unchanged). Measured in Origin 2016 for orders 2, 3
+and 4 with windows 9 and 11 on polynomials whose derivatives are known (T697,
+`re-workspace/scratch/t697`). The default `npts` is 20, a window of 21 points (measured, T697: no
+`npts`, 20 and 21 give the same column, 19 does not). An order above `poly` is an error in Origin (the
+command fails and writes nothing); Sheaf gives a missing column.
 
 ## 3. Smooth (`smooth`)
 
 Options (defaults): `method` `sg` (Savitzky-Golay); `npts` 5; `polyorder` 2; `boundary` `none`;
 `weight` 0 (adjacent averaging); `percent` 50. Window: `2*(npts/2)+1` points, so an even `npts`
-acts like the next odd number (observed for 6 with averaging and Savitzky-Golay).
+acts like the next odd number (observed for 6 with averaging and Savitzky-Golay; measured for
+2, 4, 6, 8, 10 and 12 with the percentile filter, T697).
 
 * Missing values are removed, the rest is smoothed as one series, and the missing rows are put back
   as missing (observed for all three methods).
@@ -101,8 +108,9 @@ acts like the next odd number (observed for 6 with averaging and Savitzky-Golay)
   width `h` (5/9, 8/9, 1 for `h = 2`); observed by solving for the weights.
 * Savitzky-Golay: local polynomial fit evaluated at the centre.
 * Percentile: the window values sorted, element number `ceil(m p / 100)` (1-based) of the `m` sorted
-  values, no interpolation. `floor(m p / 100)` (0-based) fits the same data; they differ only when
-  `m p / 100` is a whole number (unknown which one Origin uses).
+  values, no interpolation (the first element at 0 %). When `m p / 100` is a whole number `k` it is
+  element `k`, not `k + 1` (measured, T697: 5 points at 20, 40, 60 and 80 %, 3 points at 0 and 100 %,
+  shrunk edge windows included).
 * Boundary `none`: averaging and percentile shrink the window symmetrically (the first and last point
   stay as they are); Savitzky-Golay fits the first (or last) full window and evaluates it at the edge
   point. `reflect`: mirror including the end point (`y[-1] = y[0]`), except for the percentile
@@ -170,8 +178,8 @@ acts like the next odd number (observed for 6 with averaging and Savitzky-Golay)
 Methods (all observed; statistics over valid points; missing stays missing): `specify` divide by a
 value; `range` `(y-min)/(max-min)`; `range100` the same times 100; `snd` `(y-mean)/sd` with the sample
 sd; `max`, `min`, `mean`, `median`, `sd` (sample), `norm` (Euclidean norm), `mode`, `sum`: divide by
-that statistic. `mode` is all missing when no value occurs twice (observed); with ties we take the
-smallest value (unknown). Division by a negative `min` flips the sign (observed).
+that statistic. `mode` is all missing when no value occurs twice (observed); when several values occur
+equally often it is the smallest of them, whatever the row order (measured, T697). Division by a negative `min` flips the sign (observed).
 
 `ref` and `cell` (T260 from OriginLab's X-Function page; measured in Origin 2016 on 2026-11-20, T269,
 `re-workspace/scratch/t269/norm.out.txt`). `ref` (method 11, variables `refcol` and `type`) "normalize[s] the input data by
@@ -302,8 +310,11 @@ Observed rules: the window is `npts` points on each side, and the whole window m
 neighbours and not below the right ones (a flat top reports its first point; the same for flat
 bottoms), and its value must be above 0; a negative peak is the mirror image and must be below 0, so
 the ripple minima of a positive curve are not negative peaks. Height filter with value `v`: keep peaks
-with `|y| >= v`; with `v = 0` the threshold is 20 % of the largest `|y|` of the data (fits two data
-sets; whether the maximum is of `|y|` or of `y` was not separated). Number filter: the `value`
+with `|y| >= v`. With no `value` the threshold is 20 % of the largest `|y|` of the data, measured (T699,
+`re-workspace/scratch/t699`): peaks of 1 and 3 and a dip of -10 keep only the 3 and the dip, and with `dir:=p` only
+the 3, so a deep dip raises the threshold for the positive peaks too. A given `value:=0` filters nothing: every peak
+stays (Sheaf: a typed height of 0 in the CLI `--min-height`, the MCP `min_height` and the window's Height field
+keeps every peak; leaving it out gives the 20 % threshold). Number filter: the `value`
 largest `|y|`, reported in row order. If no peak exists Origin stops the script with an error; our
 function returns an empty result. The other search methods and smoothing before the search are
 part of the peak chain (section 11); only the local maximum method is checked against `pkfind`.
@@ -427,8 +438,22 @@ Observed (Origin, scripts `curvemath-suite1..3.lines.txt`; the Rust test is
   reference was probed too, and Origin's result there is odd: inside the range it equals the
   sorted result, but outside the range it continued the ends differently (constant below the
   lowest X, a different slope above the highest). We do not reproduce this; we sort the reference
-  and continue its end segments, which is what Origin does for a sorted reference. Not compared:
-  missing values inside the data or the reference, a reference with fewer than two points.
+  and continue its end segments, which is what Origin does for a sorted reference. Missing values and short references, measured (T712, `re-workspace/scratch/t709`, Subtract with data
+  `y = 10 x` and reference `y = x` on X 1..6):
+  - Without "common range only": a data row with a missing X or Y gives a missing result in that row. A reference
+    row with a missing X is skipped and its neighbours joined (X 3 still gives 27). A reference point whose Y is
+    missing gives a missing result at exactly its X (X 3 gives `--`; the neighbouring X 2 and 4 are right), also at
+    the last point (X 6 gives `--`, no extrapolation from the previous segment). A reference of one point (or one
+    with a Y) is used at its own X only (27 at X 3) and every other row is missing.
+  - With "common range only": the X of a missing value does not enter the output grid, but the missing value
+    counts as 0 in the interpolation of its neighbours (data 10, 20, missing, 40 at X 1..4: at X 2.5 Origin
+    interpolates 10 between 20 and 0; a missing reference Y likewise).
+  - Sheaf joins the neighbours over every gap in both modes (X 3 gives 27, X 6 extrapolates the last valid
+    segment; with common range X 2.5 uses 25) and refuses a reference with fewer than two valid points. Origin's
+    rules turn gaps into zeros, which Sheaf does not copy: without common range too, a missing reference Y inside
+    the curve counts as 0 for the segments on either side (reference 1, 2, --, 4, 5 at X 1..5: X 2.5 gives 25 - 1
+    and X 3.5 gives 35 - 2) besides leaving the hole at its own X, while a missing first reference point is simply
+    dropped (reference --, 2, 3 at X 1..3: X 0, 0.5 and 1 follow the line through 2 and 3, so X 1 gives 9).
 
 Sheaf: `sheaf_calc::curve_math_ref`, `curve_math_const` and `CurveOp` (add, subtract, multiply,
 divide, power; non-finite results become missing values). The project operation is
@@ -1316,8 +1341,9 @@ Sheaf: `sheaf_calc::level_crossings`, `Tool::LevelCrossing(LevelCrossingSpec)`; 
 column as Origin, beside its input (ADR 0005) instead of at the end of the sheet. The switch "Also output
 directions, X indices and Y crossing values" (`details`) adds `Directions<n>`, `X Indices<n>` (rows of
 the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these names are Sheaf's, from
-the labels of Origin's outputs. Origin's index for a row range that does not start at row 1 was not
-measured. Command line: `sheaf analyze level-crossing FILE --y B [--level L] [--row any|left|right]
+the labels of Origin's outputs. With a row range the index counts rows within the range, from 1 (measured T711,
+`re-workspace/scratch/t708`: rows 4..9 of x 0..9, y 0 2 0 2 ... at level 1 give 3.5 .. 7.5 with indices 1..5,
+2..6 with Right); Sheaf numbers them the same way. Command line: `sheaf analyze level-crossing FILE --y B [--level L] [--row any|left|right]
 [--min-gap N] [--details]`.
 
 ## 15. FFT (`fft1`)

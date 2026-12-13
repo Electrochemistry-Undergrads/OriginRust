@@ -36,24 +36,38 @@ Option group name in Origin: `FileStruct`.
 | DataStruct | How a line is split into cells. | 0 fixed column widths; 1 delimited by a single character (or a set of single characters); 2 delimited by a multi-character string | 1 | [W] details-of-treenodes-in-import-ascii |
 | Delimiter | Which single-character delimiter (only when DataStruct=1). | 0 unknown (auto-detect); 1 comma; 2 tab; 3 tab or space; 4 semicolon; 5 other (user supplied); 7 space | 0 (auto) | [W] same |
 | OtherDelimiter | The user's set of delimiter characters when Delimiter=5. Several characters may be given; each one is separately a delimiter. | string | empty | [W] |
-| CombineDelimiters | Treat a run of consecutive delimiters as one. Documented as applying to the "Other" delimiter option. | 0 no; 1 yes | 0 | [W] |
+| CombineDelimiters | Treat a run of consecutive delimiters as one. Documented as applying to the "Other" delimiter option. Not in Origin 2016: `impasc` with this option fails and imports nothing (T698). | 0 no; 1 yes | 0 | [W] |
 | MultipleDelimiters | The ordered multi-character delimiter when DataStruct=2. | string | empty | [W] |
 | ColWidths | Widths in characters for fixed-width mode: comma list, applied in order; the last width repeats for remaining columns; a single width applies to all columns. | list of ints | none | [W] impasc-options |
 | TransposeData | Swap rows and columns while importing. | 0/1 | 0 | [W] |
 
 Observed in the legacy filter `ASCII.oif`: `iDelimited=1`, `iDelimiter=0`, `szFixedWidth` empty, `cDelimiters` empty. [F]
 
-Behavior notes:
-- Delimiter "tab or space" (3) means either character separates cells, and runs of spaces behave as one (I infer, since this mode exists to read space-aligned columns). **[I]**
-- With Delimiter = comma, empty cells between two commas are empty (missing) cells; consecutive-delimiter combining is documented only for "Other". For a plain comma/tab/semicolon, assume NOT combined. **[I]**
-- For space delimiting (7) and tab/space (3), whether runs collapse is **[?]**. Safest implementation: collapse runs of spaces for 3 and 7, because aligned-column text files are the common case.
+Behavior notes, measured in Origin 2016 (T698, 2026-12-13, `re-workspace/scratch/t698`, `impasc` with
+`options.FileStruct.Delimiter` on small files):
+- **Tab or space** (3): any run of spaces and tabs is one separator, and blanks at the start or end of a line make no
+  cell (`1 \t 2<tab>3`, `<tab>7<tab>8<tab>9` and `10 11 12  ` all give three cells). The automatic choice (0) on
+  space-aligned columns does the same.
+- **Space** (7): each space separates two cells, so `1  2 3` gives `1`, empty, `2`, `3` and ` 1 2 3` an empty first
+  cell; blanks at the end of a line are ignored (`1 2 3  ` is three cells). A tab is not a separator here.
+- **Comma** (1), **tab** (2) and **Other** (5, `|`): two delimiters in a row give an empty cell, and one at the start or
+  end of a line an empty first or last cell (`1,,2,3`, `,8,9,10`, `11,12,13,`; `<tab>7<tab>8<tab>9`). They are never
+  combined: Origin 2016 has no CombineDelimiters option.
+- **Blanks inside a number** are dropped: `-1 2` reads as -12, `1e 3` as 1000, `1. 5` as 1.5, `5 6` and `7  8` in a
+  tab-separated file as 56 and 78, `2<tab>3` in a space-separated one as 23. Text keeps them (`a b`).
+- **Blanks around text** (not copied in Sheaf, which trims both ends): in a tab-separated file Origin drops the
+  leading blanks of a text cell and keeps the trailing ones (` c ` gives `c `); fixed-width text keeps both.
 - Auto-detect (Delimiter=0) "searches the file for a repeating delimiter". The candidates it tries are presumably comma, tab, semicolon, space. **[I]** The exact scoring is **[?]**; see section 13 for a proposed algorithm.
 
 What Sheaf does (`Delimiter` in `crates/io/src/ascii.rs`, CLI `--delimiter`, `--fixed-width`, import window "Delimiter"):
 
+- **Tab/Space** (`Delimiter::Whitespace`, CLI `--delimiter space`, `whitespace` or `tab-space`) and **Space**
+  (`Delimiter::Space`, CLI `--delimiter single-space`) as measured above (T698); blanks inside a number are dropped
+  for every delimiter (`parse_number`).
+
 - **Character set** (`Delimiter::AnyOf { chars, combine }`, import window **Other**, CLI `--delimiter-chars '|;'`): every listed character separates fields. With the default `combine = false`, `a|;b` has an empty middle field. **Treat Consecutive Delimiters as One** (CLI `--combine-delimiters`) collapses each adjacent run, so the same input has two fields. Explicit quoted empty fields stay empty fields even with combining. A leading/trailing run creates one empty field at that edge; this is a Sheaf choice for an edge case not measured in Origin. Unicode separator characters are supported. An empty set is rejected; a set containing comma is rejected when decimal comma is in use.
 - **Multi-character delimiter** (`Delimiter::Multi`, import window **Multiple Characters**, CLI `--delimiter '||'`): fields split only at a complete, non-overlapping occurrence of the string (`||`, `::`). A lone character of the sequence is ordinary text. `Delimiter::from_text` and the existing CLI `--delimiter` keep their whole-string behavior. The import window now distinguishes this mode from **Other**, which uses a set. These options follow the published [FileStruct reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-import-ascii/); no new installed-Origin probe is claimed. An empty delimiter string is rejected.
-- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. Widths are taken from Origin's public documentation (`ColWidths`), not measured; measure on the Windows machine with tools/origin-ref.
+- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. The widths follow `ColWidths` as measured in Origin 2016 (T698: `2,3` cuts `123456789012` into `12`, `345`, `678`, `901`, `2`; `3,1,5` into `123`, `4`, `56789`, `12`; `4` into three cells of four), and a number cut with blanks inside is read without them (`1 2` is 12). Origin keeps the blanks of a text cell (` abc`, `ab  `); Sheaf trims them.
 
 Quoted fields in explicit delimiter modes use the selected delimiter for record boundaries too, so a custom separator can precede quoted multiline text. A partial or overlapping match of a whole-string delimiter does not open a new quoted field. CRLF inside quotes is normalized to LF. Quotes used as a separator are literal separators, and Fixed Width never groups physical lines by quotes. Detection, preview, block splitting, and final import use the same record rules. Auto mode retains its earlier generic quote-boundary bootstrap before choosing among built-in separators; explicit selection is available for ambiguous files.
 
@@ -202,6 +216,19 @@ Rust guidance: default to dot decimal, comma thousands, but let the profile spec
 
 The CSV import is expected to handle quoted fields natively; the CSV filter file has the qualifier node absent. **[?]** exactly which quote it assumes (double quote is the sensible default).
 
+Measured in Origin 2016 (T704, 2026-12-13, `re-workspace/scratch/t704`, five small .csv files):
+- **`impasc`** (comma delimiter, Text Qualifier left at its default NONE) reads quotes as ordinary characters: `"x",2`
+  gives the cell `"x"`, and a line break inside quotes ends the line (`"line1` becomes a header line, `line2"` a cell).
+- **`impCSV`** reads double quotes: a line break inside quotes stays in the cell (`line1` and `line2` in one cell, also
+  with CRLF), doubled quotes are one quote (`"say ""hi"""` gives `say "hi"`), `"a,b"` is one cell, and a blank after
+  the closing quote is dropped (`"d" ,4` gives `d`). A quote opens a field only directly after the delimiter or at
+  the start of the line: ` "c"` keeps its quotes (`"c"`), and `ab"c` is plain text. A quote left open to the end of
+  the file takes the rest of the file into that one cell (`"abc,1` then three more lines give one cell
+  `abc,1<LF>d,2<LF>e,3<LF>f,4`). `impCSV` also took the first line `name,val` as data, not as a header.
+- Sheaf reads quotes in every text import, as `impCSV` does, with two differences kept for now: a quote after
+  blanks still opens a field, and a quote left open to the end of the file makes Sheaf cut the file into plain lines
+  (a stray quote in a .txt file, which Origin's `impasc` would read literally, then does not swallow the file).
+
 ## 7. Non-numeric cells, missing values, leading zeros
 
 | Option | Meaning | Values | Default | Source |
@@ -251,12 +278,12 @@ text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built.
 
 ### What Sheaf implements (crates/io/src/ascii.rs)
 
-Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rules 3 and 4 were not checked against a running Origin.
+Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rule 3 was not checked against a running Origin; rule 4 was (T704, section 6).
 
 1. No-value markers. These are not numbers: `NA`, `N/A`, `#N/A`, `n.a.`, `n.d.`, `nd`, `bdl`, `#VALUE!`, `#DIV/0!`, `#REF!`, `#NUM!` (any letter case), any string made only of dashes (`-`, `--`, `----`, en and em dashes), and any string that starts with `<` followed by something (`<LOD`, `<0.05`). `NaN` and `inf` are real numbers. Since the measurement in section 15 a marker is a text cell like any other non-number: it stays in the cell as text (shown as typed) and the numeric views see it as missing. A column that holds only markers is a text column.
 2. Column type (changed, see section 15): a column with at least one number is a Text & Numeric column (`ColumnData::Mixed`); every cell that is not a number stays a text cell. There is no ratio. A column without any number is a text column. A text column is designated Label, except the first column when "first column is X" is on (the default): Origin designates the columns of a text file by position, so sample names in the first column are the X column and the Y columns are drawn against them (graphing.md section 14.6).
 3. Data start (see also 4.1: since T681 the start then moves up to the first line that fits the columns). Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
-4. Quoted fields may contain line breaks. The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record). If a quote is still open at the end of the file, the file is cut into plain lines instead. Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
+4. Quoted fields may contain line breaks (as Origin's `impCSV`, measured T704 in section 6). The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record; `impCSV` does not count the space). If a quote is still open at the end of the file, the file is cut into plain lines instead (`impCSV` keeps the rest of the file in that cell). Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
 
 Not decided (but see section 15, where Sheaf keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
 
@@ -415,7 +442,14 @@ Origin's `Yes(if less than 50 columns)`: the `.opj` writer does not keep sparkli
 import saved as `.opj` would always need a companion file. Auto column width (`nAutoSize`) and write
 protection (`DataWriteProtection`) are not implemented.
 
-Name limits apply after derivation (book short name max 13 chars of letters/digits; sheet name 64 per the limits page; see workbook-model.md). When a book is made from a file name with spaces, punctuation or length over the limit, the short name is auto-generated and the file name goes into the long name. **[I]**
+Names made from the file name, measured in Origin 2016 (T691, 2026-12-12, `re-workspace/scratch/t691`, 15 file names
+through `impasc` into a new book): the **book's long name** is the whole file name with its extension; the **sheet
+name** is the name without the extension, cut to 32 characters and stripped of trailing blanks, with `[`, `]`, `(` and `)` replaced by `_` (`sheet[1]`
+gives `sheet_1_`, `(paren)` gives `_paren_`; blanks, `-`, `+`, `_` and `.` stay: `my data`, `a-b+c`, `x.y.z`,
+`.hidden`); the **book's short name** keeps only letters and digits, at most 13, with `A` in front when it would start
+with a digit (`my data` gives `mydata`, `a-b+c` `abc`, `under_score` `underscore`, `x.y.z` `xyz`, `sheet[1]` `sheet1`,
+`123start` `A123start`, `1` `A1`, the 52-character name `verylongfilen`). Sheaf copies the sheet and long names
+(`sheet_name`); its imported book keeps a free `Book<n>` short name (not yet Origin's rule).
 
 ## 11. Encoding and misc (P1)
 

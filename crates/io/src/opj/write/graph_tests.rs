@@ -397,6 +397,10 @@ fn nice_ranges_have_round_limits() {
     assert_eq!((a, b), (0.2, 30.0));
     let (a, b, _) = graph::nice_range(2.0, 2.0, false, AutoRange::Nice, 8.0);
     assert!(a < 2.0 && b > 2.0);
+    // Constant data: the range the plot draws, Origin's own (T689, T692).
+    assert_eq!(graph::nice_range(5.0, 5.0, false, AutoRange::Nice, 8.0), (3.5, 6.5, 1.0));
+    let (a, b, _) = graph::nice_range(5.0, 5.0, true, AutoRange::Nice, 8.0);
+    assert!((a - 0.425669961260).abs() < 1e-11 && (b - 58.7309471544).abs() < 1e-9, "{a} {b}");
     let (a, b, _) = graph::nice_range(-3.0, 8.0, false, AutoRange::SymmetricZero, 8.0);
     assert!(a <= -8.0 && b >= 8.0 && close(a, -b));
     assert_eq!(graph::nice_range(1.0, 7.0, false, AutoRange::Tight, 8.0).0, 1.0);

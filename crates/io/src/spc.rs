@@ -327,6 +327,25 @@ mod tests {
     }
 
     #[test]
+    fn each_subfile_of_a_multi_file_spectrum_scales_by_its_own_exponent() {
+        // Origin 2016 (measured T713): file exponent 0, subfiles 8 and 16 gave 1, 3 and 256, 768; file exponent 8,
+        // subfiles 0 and 8 gave 0.00390625, 0.01171875 and 1, 3.
+        let v: Vec<u8> = [1i32 << 24, 3 << 24].iter().flat_map(|x| x.to_le_bytes()).collect();
+        for (file, subs, want) in
+            [(0i8, [8i8, 16], [[1.0, 3.0], [256.0, 768.0]]), (8, [0, 8], [[1.0 / 256.0, 3.0 / 256.0], [1.0, 3.0]])]
+        {
+            let mut b = header(0x04, file, 2, 0.0, 1.0, 2, (1, 2));
+            for (k, e) in subs.iter().enumerate() {
+                b.extend(sub(*e, 0, k as f32));
+                b.extend(&v);
+            }
+            let r = read_spc(&b, "m.spc").unwrap();
+            assert_eq!(values(&r, 0), want[0]);
+            assert_eq!(values(&r, 1), want[1]);
+        }
+    }
+
+    #[test]
     fn integer_y_values_scale_by_the_file_exponent() {
         // As Origin: 32-bit v * 2^8 / 2^32; 16-bit v * 2^16 / 2^16; a single spectrum uses the file's exponent (0),
         // not its subfile's (8).

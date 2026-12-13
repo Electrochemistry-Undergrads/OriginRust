@@ -163,10 +163,10 @@ fn zero_cells_follow_origin() {
     assert!(rr[0].value.is_finite() && rr[1].value.is_finite());
     assert_eq!((rr[2].value, rr[2].lcl, rr[2].ucl), (0.0, 0.0, 0.0));
     assert!(rr[3].value.is_nan());
-    // Unmeasured position (a empty): Sheaf's own choice.
+    // An empty a gives an odds ratio of 0 with limits 0 and 0 (T700, below).
     let t = table(&[&[0, 4], &[3, 5]]);
     let o = t.odds_ratio(0.05).unwrap();
-    assert!(o.value.is_nan() && o.lcl.is_nan() && o.ucl.is_nan());
+    assert_eq!((o.value, o.lcl, o.ucl), (0.0, 0.0, 0.0));
     let rr = t.relative_risks(0.05).unwrap();
     assert_eq!((rr[0].value, rr[0].lcl, rr[0].ucl), (0.0, 0.0, 0.0));
     assert!(rr[1].value.is_nan() && rr[1].lcl.is_nan());
@@ -207,12 +207,53 @@ fn residual_definitions() {
     assert!((t.adj_residual(0, 0) - 3.1053).abs() < 1e-4);
 }
 
-/// A negative kappa has Z below 0; the two-sided p is twice the tail beyond |Z| (Origin measured only positive
-/// Z, so this is Sheaf's choice, which keeps p within 0 and 1).
+/// T700, measured in Origin 2016 (re-workspace/scratch/t700, `crosstab` with the levels a and b in both columns, report
+/// cells at 17 digits).
 #[test]
-fn negative_kappa_two_sided_p_is_a_probability() {
-    let k = table(&[&[1, 5], &[5, 1]]).kappa(0.05).unwrap();
-    assert!(k.value < 0.0 && k.z < 0.0);
-    assert!(k.p_two_sided > 0.0 && k.p_two_sided <= 1.0, "{}", k.p_two_sided);
-    assert!((k.p_two_sided - 2.0 * (1.0 - k.p_one_sided)).abs() < 1e-12);
+fn empty_cells_negative_kappa_and_bowker_pairs_match_origin() {
+    // Odds ratio: an empty b or c is `--`, an empty a or d 0 with limits 0 and 0.
+    for (t, zero) in
+        [([[0, 5], [3, 4]], true), ([[5, 0], [1, 4]], false), ([[5, 3], [0, 4]], false), ([[5, 3], [4, 0]], true)]
+    {
+        let o = table(&[&t[0], &t[1]]).odds_ratio(0.05).unwrap();
+        if zero {
+            assert_eq!((o.value, o.lcl, o.ucl), (0.0, 0.0, 0.0), "{t:?}");
+        } else {
+            assert!(o.value.is_nan() && o.lcl.is_nan() && o.ucl.is_nan(), "{t:?}");
+        }
+    }
+    // A negative kappa: Prob>z is the tail beyond |Z|; sig 0.1 narrows the limits and the odds ratio's.
+    let t = table(&[&[1, 6], &[5, 2]]);
+    let k = t.kappa(0.05).unwrap();
+    let name = "kneg";
+    rel(name, "kappa", k.value, -0.5714285714285714, 1e-12);
+    rel(name, "se", k.se, 0.21707883928846922, 1e-12);
+    rel(name, "lcl", k.lcl, -0.99689527823972945, 1e-12);
+    rel(name, "ucl", k.ucl, -0.14596186461741334, 1e-12);
+    rel(name, "z", k.z, -2.1602468994692865, 1e-12);
+    rel(name, "p one", k.p_one_sided, 0.015376780629637304, 1e-8);
+    rel(name, "p two", k.p_two_sided, 0.030753561259274607, 1e-8);
+    let k = t.kappa(0.1).unwrap();
+    rel(name, "lcl 0.1", k.lcl, -0.92849148756662558, 1e-12);
+    rel(name, "ucl 0.1", k.ucl, -0.21436565529051721, 1e-12);
+    let o = t.odds_ratio(0.1).unwrap();
+    rel(name, "or", o.value, 0.066666666666666666, 1e-12);
+    rel(name, "or lcl 0.1", o.lcl, 0.0070456273723963981, 1e-12);
+    rel(name, "or ucl 0.1", o.ucl, 0.63080889884370572, 1e-12);
+    let b = t.bowker().unwrap();
+    rel(name, "mcnemar", b.statistic, 0.090909090909090912, 1e-12);
+    rel(name, "mcnemar p", b.p, 0.7630246006912752, 5e-6);
+    // Bowker counts every pair in its df, also the empty ones.
+    for (t, stat, p) in [
+        ([[4, 2, 0], [3, 5, 1], [0, 2, 6]], 0.53333333333333333, 0.91150951672251934),
+        ([[4, 0, 0], [0, 5, 1], [0, 2, 6]], 0.33333333333333331, 0.95364217714420718),
+    ] {
+        let b = table(&[&t[0], &t[1], &t[2]]).bowker().unwrap();
+        rel("bowker", "statistic", b.statistic, stat, 1e-12);
+        assert_eq!(b.df, 3.0, "{t:?}");
+        rel("bowker", "p", b.p, p, 5e-6);
+    }
+    let k = table(&[&[12, 4, 2], &[3, 10, 5], &[1, 6, 14]]).kappa(0.1).unwrap();
+    rel("kap3", "lcl 0.1", k.lcl, 0.28750480644119314, 1e-12);
+    rel("kap3", "ucl 0.1", k.ucl, 0.60416186022547336, 1e-12);
 }

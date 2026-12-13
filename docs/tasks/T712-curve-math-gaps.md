@@ -10,7 +10,5 @@ Without common range Origin leaves a hole at a reference point with a missing Y 
 its own X only; with common range it counts missing values as 0 while interpolating. Sheaf joins over gaps and needs
 two reference points; the differences are recorded in the spec.
 
-## Left
-
-- A data X between a valid and a missing reference point (does Origin's hole cover the segments next to it?), then
-  decide whether to copy the holes.
+Origin also counts a missing interior reference Y as 0 for the segments next to it, and drops a missing first
+point; Sheaf does not copy these zeros.

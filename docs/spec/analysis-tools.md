@@ -450,8 +450,10 @@ Observed (Origin, scripts `curvemath-suite1..3.lines.txt`; the Rust test is
     interpolates 10 between 20 and 0; a missing reference Y likewise).
   - Sheaf joins the neighbours over every gap in both modes (X 3 gives 27, X 6 extrapolates the last valid
     segment; with common range X 2.5 uses 25) and refuses a reference with fewer than two valid points. Origin's
-    common-range rule turns gaps into zeros, which Sheaf does not copy; its holes without common range were not
-    mapped between points (a data X between a valid and a missing reference point was not tried).
+    rules turn gaps into zeros, which Sheaf does not copy: without common range too, a missing reference Y inside
+    the curve counts as 0 for the segments on either side (reference 1, 2, --, 4, 5 at X 1..5: X 2.5 gives 25 - 1
+    and X 3.5 gives 35 - 2) besides leaving the hole at its own X, while a missing first reference point is simply
+    dropped (reference --, 2, 3 at X 1..3: X 0, 0.5 and 1 follow the line through 2 and 3, so X 1 gives 9).
 
 Sheaf: `sheaf_calc::curve_math_ref`, `curve_math_const` and `CurveOp` (add, subtract, multiply,
 divide, power; non-finite results become missing values). The project operation is

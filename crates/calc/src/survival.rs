@@ -14,8 +14,9 @@
 //!   smallest event times at which the **linear** limits `S -/+ z se` (z of the normal distribution for the
 //!   chosen confidence level) are at or below `1 - p/100`: the lower limit of the quartile uses the lower
 //!   limit of `S`, the upper limit of the quartile the upper limit of `S`. When the upper limit is never
-//!   reached Origin reports the largest event time (measured once, for a quartile whose estimate is reached; the
-//!   lower limit and a quartile whose estimate is never reached are `None`, which was not measured).
+//!   reached Origin reports the largest event time (measured once, for a quartile whose estimate is reached). A
+//!   quartile whose estimate is never reached has no limits at all, even where the lower limit of `S` reaches the
+//!   level (measured T715: events at 1 and 2 of 10 cases leave the 25 % row empty).
 //! - The confidence limits of the curve itself are the linear limits `S -/+ z se`, **not cut off** at 0 and 1 (Origin's
 //!   survival-function sheet holds `1.1163...` as an upper limit; measured with 90 and 95 percent, one and two
 //!   groups, `tools/origin-ref/kaplan-plots2.lines.txt`). They stand on the event rows; the start is `(0, 1, 1)`
@@ -210,9 +211,9 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         let level = 1.0 - percent / 100.0;
         let first = |f: &dyn Fn(&SurvivalStep) -> f64| steps.iter().find(|st| f(st) <= level).map(|st| st.time);
         let estimate = first(&|st| st.survival);
-        // The largest-event-time fallback only applies to a quartile that is reached.
-        let upper = first(&|st| st.upper).or_else(|| estimate.and(steps.last().map(|st| st.time)));
-        Quartile { percent, estimate, lower: first(&|st| st.lower), upper }
+        // A quartile that is not reached has no limits (T715); the largest-event-time fallback is for one that is.
+        let upper = estimate.and(first(&|st| st.upper).or_else(|| steps.last().map(|st| st.time)));
+        Quartile { percent, estimate, lower: estimate.and(first(&|st| st.lower)), upper }
     });
 
     // Mean: area under the curve up to the largest time; areas[k] is the area after step k.
@@ -371,6 +372,25 @@ mod tests {
         assert_eq!(marks.len(), 2);
         close(marks[0].1, 0.8);
         close(marks[1].1, 4.0 / 15.0);
+    }
+
+    #[test]
+    fn a_quartile_that_is_not_reached_has_no_limits() {
+        // T715, measured in Origin 2016 (re-workspace/scratch/t715, kaplanmeier on times 1..10).
+        let t: Vec<f64> = (1..=10).map(f64::from).collect();
+        let censored = |events: usize| (0..10).map(|i| i >= events).collect::<Vec<bool>>();
+        // Events at 1 and 2: S stops at 0.8; the lower limit of S reaches 0.75 at time 1, but the row stays empty.
+        let km = kaplan_meier(&t, &censored(2), 95.0).unwrap();
+        for q in &km.quartiles {
+            assert_eq!((q.estimate, q.lower, q.upper), (None, None, None), "{}", q.percent);
+        }
+        // Events at 1..4: the 25 % quartile is 3 with limits 1 and 4 (the largest event time); 50 and 75 % are empty.
+        let km = kaplan_meier(&t, &censored(4), 95.0).unwrap();
+        let q = &km.quartiles;
+        assert_eq!((q[0].estimate, q[0].lower, q[0].upper), (Some(3.0), Some(1.0), Some(4.0)));
+        for q in &q[1..] {
+            assert_eq!((q.estimate, q.lower, q.upper), (None, None, None), "{}", q.percent);
+        }
     }
 
     #[test]

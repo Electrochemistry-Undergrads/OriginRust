@@ -1030,7 +1030,7 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
                 UnOp::Not => f64::from(!truthy(x)),
             })
         }
-        V::Bin(op, a, b) => bin_value(*op, ev_v(host, a, row), ev_v(host, b, row)),
+        V::Bin(op, a, b) => bin_value(*op, ev_v(host, a, row), ev_v(host, b, row), host.query_comparisons()),
         V::Cond(c, a, b) => {
             if truthy(num(c)) {
                 ev_v(host, a, row)
@@ -1058,9 +1058,14 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
 
 /// A binary operator on values. Text is missing in arithmetic and ordered comparisons; `==` and
 /// `!=` compare two texts; `+` joins texts, and a number added to a text adds nothing (Origin).
-fn bin_value(op: BinOp, a: Value, b: Value) -> Value {
+/// `query`: the host's [`Host::query_comparisons`], so that an ordered comparison of two numbers follows the query
+/// rule here too (a comparison whose operand may be text is built as `V::Bin`, T692).
+fn bin_value(op: BinOp, a: Value, b: Value, query: bool) -> Value {
     match (a, b) {
-        (Value::Num(x), Value::Num(y)) => Value::Num(apply_bin(op, x, y)),
+        (Value::Num(x), Value::Num(y)) => Value::Num(match funcs::query_compare(op).filter(|_| query) {
+            Some(compare) => compare(x, y),
+            None => apply_bin(op, x, y),
+        }),
         (a, b) => match op {
             BinOp::Add => match (a, b) {
                 (Value::Text(x), Value::Text(y)) => Value::Text(x + &y),

@@ -24,7 +24,9 @@ pub fn presets(column: &str) -> [(&'static str, String); 4] {
         ("Above average", format!("{c} > mean({c})")),
         ("Below average", format!("{c} < mean({c})")),
         ("Within 3 sigma of the mean", format!("abs({c} - mean({c})) <= 3 * sd({c})")),
-        ("Not missing", format!("{c} == {c}")),
+        // A missing value equals itself in a formula (`col(A)==1/0` finds the gaps, T687), so `{c} == {c}` kept
+        // every row (T692).
+        ("Not missing", format!("!isna({c})")),
     ]
 }
 

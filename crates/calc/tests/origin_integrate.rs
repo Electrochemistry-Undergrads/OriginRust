@@ -614,3 +614,37 @@ fn absolute_area_is_independent_of_scale() {
         close(&format!("absolute area at scale {scale:e}"), area, unit, 1e-12);
     }
 }
+
+#[test]
+fn i2_is_the_last_row_of_a_row_range_whatever_its_gaps() {
+    // T710, measured in Origin 2016 (re-workspace/scratch/t707, integ1 on x = 1..10, y = 0 1 3 6 8 7 5 2 1 0).
+    let x: Vec<f64> = (1..=10).map(f64::from).collect();
+    let y = [0.0, 1.0, 3.0, 6.0, 8.0, 7.0, 5.0, 2.0, 1.0, 0.0];
+    let with_gaps = |gaps: &[usize]| {
+        let mut v = y.to_vec();
+        for &g in gaps {
+            v[g - 1] = f64::NAN;
+        }
+        v
+    };
+    let rows = |lo, hi| IntegrateOptions { rows: Some((lo, hi)), ..Default::default() };
+    // (gaps, row range, area, x1, x2, i1, i2)
+    let cases: [(&[usize], Option<(usize, usize)>, f64, f64, f64, usize, usize); 8] = [
+        (&[5], Some((3, 8)), 27.0, 3.0, 8.0, 3, 8),
+        (&[], Some((3, 8)), 28.5, 3.0, 8.0, 3, 8),
+        (&[3], Some((3, 8)), 24.0, 4.0, 8.0, 3, 8),
+        (&[8], Some((3, 8)), 25.0, 3.0, 7.0, 3, 8),
+        (&[4, 5], Some((3, 8)), 24.5, 3.0, 8.0, 3, 8),
+        (&[9], Some((2, 9)), 30.5, 2.0, 8.0, 2, 9),
+        (&[5], None, 31.5, 1.0, 10.0, 1, 9),
+        (&[1], None, 32.5, 2.0, 10.0, 1, 9),
+    ];
+    for (gaps, range, area, x1, x2, i1, i2) in cases {
+        let opts = range.map_or_else(IntegrateOptions::default, |(lo, hi)| rows(lo, hi));
+        let r = integrate(&x, &with_gaps(gaps), &opts).unwrap();
+        assert!((r.area - area).abs() < 1e-12, "{gaps:?} {range:?}: area {}", r.area);
+        assert_eq!((r.x1, r.x2, r.i1, r.i2), (x1, x2, i1, i2), "{gaps:?} {range:?}");
+    }
+    // One valid point: integ1 fails in Origin, and Sheaf refuses it too.
+    assert!(integrate(&[1.0, 2.0, 3.0], &[f64::NAN, 5.0, f64::NAN], &Default::default()).is_none());
+}

@@ -558,7 +558,7 @@ pub struct SimulateSurfaceArgs {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Format {
-    /// Decide from the file content; .xls, .xlsx and .xlsm files are Excel workbooks.
+    /// Detect instrument and workbook files, including VAMAS XPS (.vms, .vamas); otherwise delimited text.
     Auto,
     /// CH Instruments text export.
     Chi,

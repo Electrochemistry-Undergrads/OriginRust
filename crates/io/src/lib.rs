@@ -54,6 +54,7 @@ pub mod tdms;
 mod text;
 pub mod themes;
 pub mod user_templates;
+pub mod vamas;
 pub mod wav;
 pub mod window_file;
 
@@ -194,7 +195,7 @@ pub fn reimport_kind_of(source: &ImportSource) -> Option<ImportKind> {
     match source.importer.as_str() {
         "ascii" => Some(ImportKind::Ascii),
         "chi" => Some(ImportKind::Chi),
-        "excel" | "pdf" => Some(ImportKind::Auto),
+        "excel" | "pdf" | "vamas" => Some(ImportKind::Auto),
         _ => None,
     }
 }
@@ -225,7 +226,8 @@ pub fn read_skipped_books(project: &mut sheaf_core::Project, warnings: &mut Vec<
 /// Which importer to use.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ImportKind {
-    /// CHI when the file looks like a CH Instruments export, delimited text otherwise.
+    /// Detect supported instrument and workbook formats by content or extension,
+    /// including VAMAS XPS (.vms, .vamas); otherwise read delimited text.
     #[default]
     Auto,
     Chi,
@@ -240,7 +242,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670) or `"sie"` (T671).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670), `"sie"` (T671) or `"vamas"` (XPS).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -430,6 +432,22 @@ pub fn import_file_with_excel(
     let bytes = std::fs::read(path).map_err(|e| IoError::io(path, e))?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let shown = path.display().to_string();
+    // VAMAS surface-analysis spectra, commonly exported as .vms by XPS instruments.
+    // Route named files here too, so a malformed VAMAS file cannot become an ASCII table.
+    let vamas_name = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("vms") || e.eq_ignore_ascii_case("vamas"));
+    if kind == ImportKind::Auto && (vamas_name || vamas::looks_like_vamas(&bytes)) {
+        let r = vamas::read_vamas(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        let mut workbook = r.workbook;
+        workbook.source = Some(ImportSource::new(shown, "vamas"));
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "vamas",
+            suggested_template: Template::Line,
+            meta: r.header,
+            warnings: r.warnings,
+        });
+    }
     // A CH Instruments binary file is recognised by its first bytes, whatever its extension.
     if kind != ImportKind::Ascii && chi_bin::looks_like_chi_bin(&bytes) {
         let r = chi_bin::parse_chi_bin(&bytes, &stem, chi_opts).map_err(|e| name_file(e, &shown))?;

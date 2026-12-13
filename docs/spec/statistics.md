@@ -702,10 +702,15 @@ warning is not a cell, so labels and warnings come from (a) only.
   Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
   with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
   weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
-  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Sheaf's own choices (not
-  measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
-  Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
-  less is refused like an empty margin.
+  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Measured later (T721, `re-workspace/scratch/crosstab-weights`): weights that
+  are not whole numbers are rounded to the nearest whole number per cell (2.5 gives 3, 0.5 gives 1, 4.7 gives 5), but
+  Origin rounds the row and column totals and N separately from the raw sums, so they need not add up (weights 2.5,
+  3.5, 1.5, 0.5 give cells 3, 4, 2, 1 with row totals 6 and 2 and N 8; the expected counts and Pearson 1.33333 use
+  those totals); a row whose weights add up to 0 still gets its table, with the Pearson statistic missing and p 1.
+  Sheaf rounds each weight half away from zero and builds every total from the rounded cells (N 10 above), and
+  refuses a row or table whose weights add up to 0 or less like an empty margin; neither of Origin's two behaviours
+  is copied (its totals contradict its cells). Sheaf's own choices (not measured): a masked weight counts 0, a 2 x 2
+  table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
 - Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
   the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer

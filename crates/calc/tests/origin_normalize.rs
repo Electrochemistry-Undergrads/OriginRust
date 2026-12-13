@@ -695,3 +695,19 @@ fn missing_values_are_ignored_and_kept() {
         check(&format!("{m:?}"), &r, want, 1e-12);
     }
 }
+
+#[test]
+fn mode_with_tied_counts_divides_by_the_smallest_tied_value() {
+    // T697, measured in Origin 2016 (re-workspace/scratch/t697): whatever the order of the rows, the smallest of the
+    // values that occur most often is the divisor.
+    let cases: [(&[f64], f64); 4] = [
+        (&[5.0, 5.0, 2.0, 2.0, 9.0], 2.0),
+        (&[2.0, 2.0, 5.0, 5.0, 9.0], 2.0),
+        (&[7.0, 3.0, 3.0, 7.0, 7.0, 3.0], 3.0),
+        (&[9.0, 4.0, 4.0, 9.0, 1.0], 4.0),
+    ];
+    for (y, mode) in cases {
+        let want: Vec<f64> = y.iter().map(|v| v / mode).collect();
+        assert_eq!(normalize(y, NormalizeMethod::Mode), want, "{y:?}");
+    }
+}

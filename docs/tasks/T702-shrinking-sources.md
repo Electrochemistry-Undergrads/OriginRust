@@ -1,4 +1,4 @@
-# T701: Column formulas whose sources get shorter (tried in Origin 2016)
+# T702: Column formulas whose sources get shorter (tried in Origin 2016)
 
 **Status:** done 2026-12-13, no code change (Claude Windows "claude:gmail", `docs/spec/workbook-model.md` 10a). Four
 LabTalk runs in Origin 2016 (`re-workspace/scratch/t701`, local only). From the spec survey of 2026-12-11.

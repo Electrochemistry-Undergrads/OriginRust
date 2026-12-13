@@ -33,7 +33,7 @@ pub enum Dtype {
     VarText,
     /// A record of named members at byte offsets (nested records flattened as "parent->member").
     Compound(Vec<(String, usize, Dtype)>),
-    /// Object references (file addresses of this many bytes), as MATLAB 7.3 cell arrays hold (T706).
+    /// Object references (file addresses of this many bytes), as MATLAB 7.3 cell arrays hold (T707).
     Ref(usize),
     Other(u8),
 }

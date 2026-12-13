@@ -272,7 +272,7 @@ fn matrix(o: Order, data: &[u8], name: Option<&str>) -> Result<Variable, String>
 }
 
 /// A sparse array (compressed columns: row indices, column starts, then the nonzero values; the real part of a complex
-/// one) laid out dense, the other cells 0, as Origin 2016's plain import gives it (`S 1`, `S 2` ..., measured T706).
+/// one) laid out dense, the other cells 0, as Origin 2016's plain import gives it (`S 1`, `S 2` ..., measured T707).
 fn sparse(o: Order, data: &[u8], at: usize, name: String, rows: usize, cols: usize) -> Result<Variable, String> {
     let bad = || format!("{name}: a sparse array element ends early");
     let (_, ir_raw, at) = o.element(data, at).ok_or_else(bad)?;
@@ -429,7 +429,7 @@ fn variables73(
         };
         let class = d.attrs.iter().find(|(k, _)| k == "MATLAB_class").map_or("", |(_, v)| v.as_str());
         // A cell array: references (into #refs#) to its elements, each named by its index, `c(1,2)`, as Origin
-        // 2016's hierarchical import names them (measured T706); HDF5 [c, r] is MATLAB's r x c, column-major.
+        // 2016's hierarchical import names them (measured T707); HDF5 [c, r] is MATLAB's r x c, column-major.
         if class == "cell" && matches!(d.dtype, crate::hdf5::format::Dtype::Ref(_)) && depth < MAX_DEPTH {
             let Values::Numbers(refs) = &d.values else { continue };
             let rows = match d.dims.as_slice() {
@@ -722,7 +722,7 @@ mod tests {
 
     #[test]
     fn a_sparse_array_is_laid_out_dense() {
-        // As Origin 2016's plain import (measured T706 on scipy's [[1, 0, 2], [0, 0, 3]]): S 1, S 2, S 3, zeros
+        // As Origin 2016's plain import (measured T707 on scipy's [[1, 0, 2], [0, 0, 3]]): S 1, S 2, S 3, zeros
         // filled in. Compressed columns: row indices, column starts, nonzero values.
         let mut b = header(false);
         let mut body = el(6, &[5u32.to_le_bytes(), 3u32.to_le_bytes()].concat());
@@ -798,7 +798,7 @@ mod tests73 {
     #[test]
     fn a_73_cell_array_gives_its_elements() {
         // A cell is a dataset of object references into #refs#, MATLAB_class "cell": elements named c(1,1),
-        // c(1,2) as Origin 2016's hierarchical import names them (measured T706), in MATLAB's order.
+        // c(1,2) as Origin 2016's hierarchical import names them (measured T707), in MATLAB's order.
         let f = mat73(|w| {
             let cls = |c: &str| W::attr_text("MATLAB_class", c);
             let a = w.contiguous(T::F8, &[3, 1], &[1.0, 2.0, 3.0], vec![cls("double")]);

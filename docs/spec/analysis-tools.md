@@ -438,8 +438,20 @@ Observed (Origin, scripts `curvemath-suite1..3.lines.txt`; the Rust test is
   reference was probed too, and Origin's result there is odd: inside the range it equals the
   sorted result, but outside the range it continued the ends differently (constant below the
   lowest X, a different slope above the highest). We do not reproduce this; we sort the reference
-  and continue its end segments, which is what Origin does for a sorted reference. Not compared:
-  missing values inside the data or the reference, a reference with fewer than two points.
+  and continue its end segments, which is what Origin does for a sorted reference. Missing values and short references, measured (T712, `re-workspace/scratch/t709`, Subtract with data
+  `y = 10 x` and reference `y = x` on X 1..6):
+  - Without "common range only": a data row with a missing X or Y gives a missing result in that row. A reference
+    row with a missing X is skipped and its neighbours joined (X 3 still gives 27). A reference point whose Y is
+    missing gives a missing result at exactly its X (X 3 gives `--`; the neighbouring X 2 and 4 are right), also at
+    the last point (X 6 gives `--`, no extrapolation from the previous segment). A reference of one point (or one
+    with a Y) is used at its own X only (27 at X 3) and every other row is missing.
+  - With "common range only": the X of a missing value does not enter the output grid, but the missing value
+    counts as 0 in the interpolation of its neighbours (data 10, 20, missing, 40 at X 1..4: at X 2.5 Origin
+    interpolates 10 between 20 and 0; a missing reference Y likewise).
+  - Sheaf joins the neighbours over every gap in both modes (X 3 gives 27, X 6 extrapolates the last valid
+    segment; with common range X 2.5 uses 25) and refuses a reference with fewer than two valid points. Origin's
+    common-range rule turns gaps into zeros, which Sheaf does not copy; its holes without common range were not
+    mapped between points (a data X between a valid and a missing reference point was not tried).
 
 Sheaf: `sheaf_calc::curve_math_ref`, `curve_math_const` and `CurveOp` (add, subtract, multiply,
 divide, power; non-finite results become missing values). The project operation is

@@ -369,11 +369,7 @@ pub(super) fn crosstab(
         notes.push(format!(
             "Fisher's exact test: two-sided p = {}, odds ratio {}.",
             num(f.p_two_sided),
-            if or.is_nan() {
-                "not defined (the cell b or c is empty, as in Origin)".to_string()
-            } else {
-                num(or)
-            }
+            if or.is_nan() { "not defined (the cell b or c is empty, as in Origin)".to_string() } else { num(or) }
         ));
     }
     let small = t.cells_expected_below_5();

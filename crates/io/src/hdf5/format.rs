@@ -33,6 +33,8 @@ pub enum Dtype {
     VarText,
     /// A record of named members at byte offsets (nested records flattened as "parent->member").
     Compound(Vec<(String, usize, Dtype)>),
+    /// Object references (file addresses of this many bytes), as MATLAB 7.3 cell arrays hold (T707).
+    Ref(usize),
     Other(u8),
 }
 
@@ -430,6 +432,10 @@ impl<'a> File<'a> {
         let msgs = self.messages(addr)?;
         if msgs.iter().any(|m| m.kind == 0x08) {
             match self.dataset(&msgs, path) {
+                // References are addresses, not data: only the MATLAB 7.3 reader follows them (dataset_at).
+                Ok(Some(d)) if matches!(d.dtype, Dtype::Ref(_)) => {
+                    warnings.push(format!("{path}: object references are not read"));
+                }
                 Ok(Some(mut d)) => {
                     d.addr = addr;
                     out.push(d)
@@ -481,6 +487,7 @@ impl<'a> File<'a> {
             1 => (Dtype::Float { size, big: bits & 1 != 0 }, 12),
             3 => (Dtype::Text(size), 0),
             9 if bits & 0x0F == 1 => (Dtype::VarText, 0),
+            7 if bits & 0x0F == 0 && matches!(size, 4 | 8) => (Dtype::Ref(size), 0),
             6 => {
                 let count = (bits & 0xFFFF) as usize;
                 let mut p = 8;
@@ -515,6 +522,9 @@ impl<'a> File<'a> {
                         }
                         Dtype::Other(c) => {
                             return Err(format!("compound member {name} has type class {c}, which is not read"));
+                        }
+                        Dtype::Ref(_) => {
+                            return Err(format!("compound member {name} holds references, which are not read"));
                         }
                         t => members.push((name, offset, t)),
                     }
@@ -552,6 +562,8 @@ impl<'a> File<'a> {
             return Ok(Values::Records(out));
         }
         Ok(match *t {
+            // An object reference is a file address: decoded as a number (addresses fit in 53 bits).
+            Dtype::Ref(size) => Values::Numbers(raw.chunks_exact(size).take(n).map(|c| le(c) as f64).collect()),
             Dtype::Int { size, signed, big } if matches!(size, 1 | 2 | 4 | 8) => Values::Numbers(
                 raw.chunks_exact(size)
                     .take(n)
@@ -746,7 +758,7 @@ impl<'a> File<'a> {
     /// The bytes one element of `t` takes in the file.
     fn element_size(&self, t: &Dtype) -> usize {
         match t {
-            Dtype::Int { size, .. } | Dtype::Float { size, .. } | Dtype::Text(size) => *size,
+            Dtype::Int { size, .. } | Dtype::Float { size, .. } | Dtype::Text(size) | Dtype::Ref(size) => *size,
             Dtype::VarText => 8 + self.os,
             Dtype::Compound(m) => m.iter().map(|(_, o, t)| o + self.element_size(t)).max().unwrap_or(0),
             Dtype::Other(_) => 0,

@@ -304,3 +304,15 @@ fn a_continuation_block_too_short_for_its_checksum_is_refused() {
     let e = read_hdf5(&w.buf, "short.h5").unwrap_err().to_string();
     assert!(e.contains("too short"), "{e}");
 }
+
+#[test]
+fn object_references_are_left_out_with_a_warning() {
+    // A reference dataset (as MATLAB 7.3 cells hold) is addresses, not data: the HDF5 import names it and goes on.
+    let mut w = W::new();
+    let a = w.contiguous(T::F8, &[2], &[1.0, 2.0], vec![]);
+    let r = w.contiguous(T::Ref, &[1], &[a as f64], vec![]);
+    let root = w.group(vec![("a", a), ("r", r)]);
+    let imp = read_hdf5(&w.finish_v0(root), "refs.h5").unwrap();
+    assert_eq!(imp.datasets, ["/a"]);
+    assert!(imp.warnings.iter().any(|x| x.contains("/r") && x.contains("references")), "{:?}", imp.warnings);
+}

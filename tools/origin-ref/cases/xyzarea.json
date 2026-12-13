@@ -811,16 +811,16 @@
    "tool": "xyzarea",
    "book": "two",
    "args": {},
-   "origin_expect": "error",
-   "expect": "error"
+   "expect": "error",
+   "note": "Two points: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Sheaf refuses."
   },
   {
    "id": "collin",
    "tool": "xyzarea",
    "book": "collin",
    "args": {},
-   "origin_expect": "error",
-   "expect": "error"
+   "expect": "error",
+   "note": "Collinear points in XY: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Sheaf refuses."
   }
  ]
 }

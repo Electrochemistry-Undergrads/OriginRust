@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::origin_common::*;
 use serde_json::Value;
 use sheaf_calc::cwt::{CwtWavelet, cwt};
+use sheaf_calc::kde::{Kde2dMethod, density_2d_with};
 use sheaf_calc::wavelet::{self, Extension, Threshold, Wavelet};
 use sheaf_calc::xyzarea::xyz_surface_area;
 
@@ -17,6 +18,7 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
         "wtdenoise" => wtdenoise(book, args),
         "wtsmooth" => wtsmooth(book, args),
         "cwt" => cwt_coefficients(book, args),
+        "kde2d" => kde2d(book, args),
         _ => return None,
     })
 }
@@ -86,4 +88,21 @@ fn cwt_coefficients(book: &Book, args: &Value) -> Result<Outputs, String> {
         .map_err(|e| format!("{e:?}"))?;
     let rows = cols.first().map_or(0, Vec::len);
     Ok(one("coef", (0..rows).flat_map(|r| cols.iter().map(move |c| c[r])).collect()))
+}
+
+/// The 2D kernel density of two columns: the grid positions, the bandwidths and the matrix row by row.
+fn kde2d(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let method = match args["method"].as_str() {
+        Some("rot") => Kde2dMethod::RuleOfThumb,
+        Some("bivariate") => Kde2dMethod::Bivariate,
+        other => return Err(format!("2D density method {other:?}")),
+    };
+    let d = density_2d_with(&book.present(args, "x")?, &book.present(args, "y")?, method).ok_or("no density")?;
+    Ok(BTreeMap::from([
+        ("x".to_string(), d.x),
+        ("y".to_string(), d.y),
+        ("wx".to_string(), vec![d.wx]),
+        ("wy".to_string(), vec![d.wy]),
+        ("z".to_string(), d.z),
+    ]))
 }

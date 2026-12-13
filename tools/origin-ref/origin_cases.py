@@ -147,7 +147,20 @@ def gen(argv):
             lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
             for letter, vals in cols.items():
                 # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                lines.append(f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};')
+                items = ["NANUM" if v is None else repr(v) for v in vals]
+                # A LabTalk line of more than about 4000 characters closes Origin (measured: 5125 does, 3484 does not),
+                # so a long column is written in pieces of at most 2500 characters through a range.
+                pieces, cur, size = [], [], 0
+                for it in items:
+                    if cur and size + len(it) + 2 > 2500:
+                        pieces.append(cur); cur, size = [], 0
+                    cur.append(it); size += len(it) + 2
+                pieces.append(cur)
+                lines.append(f'col({letter}) = {{{", ".join(pieces[0])}}};')
+                done = len(pieces[0])
+                for piece in pieces[1:]:
+                    lines.append(f'range oc_r = col({letter})[{done + 1}:{done + len(piece)}]; oc_r = {{{", ".join(piece)}}};')
+                    done += len(piece)
             lines.append(f'#[{short}]Sheet1')
         for c in cases:
             key = f'{suite}/{c["id"]}'
@@ -221,6 +234,16 @@ def split_sections(raw_lines):
         cur[2].append(l)
     secs.append(cur)
     return secs, cut
+
+
+def held(got, sent):
+    """Whether Origin's cell holds the value sent. A number written with 17 digits is sometimes read one unit in the
+    last place off by Origin (measured: 4.6278420323600304 came back as 4.62784203236003), so 4e-16 relative is held."""
+    if got == sent:
+        return True
+    if got is None or sent is None:
+        return False
+    return abs(got - sent) <= 4e-16 * abs(sent)
 
 
 def sheets_in(lines):
@@ -316,7 +339,7 @@ def parse(argv):
             rows = dumps[0]
             for k, (letter, vals) in enumerate(cols.items()):
                 bad = [r for r, v in enumerate(vals)
-                       if (num(rows[r][k]) if r < len(rows) and k < len(rows[r]) else None) != v]
+                       if not held(num(rows[r][k]) if r < len(rows) and k < len(rows[r]) else None, v)]
                 if bad:
                     book_msgs[name].append(f'book {name}: column {letter} row {bad[0] + 1}: Origin does not hold the value sent')
         for c in s['cases']:

@@ -17633,7 +17633,7 @@
     "n": 128
    },
    "known": {
-    "out": "at exactly 100 percent Origin's rounding of 100/100 * max dropped the maximum at one level (spec 19.4); the old test skipped this case by design"
+    "out": "measured again with the port: at level 3 with a custom threshold of exactly 100 percent Origin's output differs from Sheaf's in 22 of 128 values (first at index 2: Sheaf 0.24580591030359344, Origin 0.29599974738994517; the same numbers as the old fixture t96-origin.json), while levels 1, 2 and 4 at 100 percent agree to 1e-12. Spec 19.4 explains it as Origin rounding 100/100 * max so that the maximum coefficient is not kept at this level (an inference from the outputs, not a measured rule); the old test skipped this case"
    }
   },
   {

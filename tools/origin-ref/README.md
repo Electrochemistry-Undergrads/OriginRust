@@ -73,6 +73,9 @@ The pieces:
 - **books**: our own deterministic inputs. Columns are named `A`, `B`, ... in order; a column is a list (`null` =
   missing) or a formula in `i` evaluated in Python (`math` functions; optional `"round"`). The values are written
   into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook.
+  A column is written to Origin in pieces of at most 2500 characters (the first with `col(A) = {...}`, the others through
+  a range): a LabTalk line of about 5000 characters closes Origin (measured), 3500 does not. After writing, the dump of
+  the sheet must hold each value; one unit in the last place off is accepted (Origin reads some 17-digit numbers that way).
 - **profiles**: what a case of one tool shares. A case takes the profile named by its `profile` key, or by its
   `tool`; `extends` merges another profile under it. Case keys override profile keys (dicts are merged).
 - **origin**: the Origin call, one line or a list. `{arg}` is replaced by the argument (`true`/`false` become 1/0),

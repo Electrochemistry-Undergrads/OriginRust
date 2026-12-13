@@ -15,6 +15,8 @@ The case format is documented in README.md, section "Data-driven comparisons".
 """
 import json, math, re, sys, os
 
+LITERAL_MAX = 3500  # longest list literal sent in one command; Origin fails on one of about 4000 characters
+CHUNK = 60  # values per piece of a longer column
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 
 
@@ -143,9 +145,27 @@ def gen(argv):
             book_names[name] = short
             lines.append(f'octag$ = "BOOK {suite} {name}";')
             lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
+            scratch = None
             for letter, vals in cols.items():
                 # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                lines.append(f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};')
+                items = ["NANUM" if v is None else repr(v) for v in vals]
+                if len(', '.join(items)) <= LITERAL_MAX:
+                    lines.append(f'col({letter}) = {{{", ".join(items)}}};')
+                    continue
+                # A literal of about 4000 characters or more makes Origin drop the connection (measured), so a
+                # long column goes in pieces through a scratch column that is removed again after the book is loaded.
+                if scratch is None:
+                    scratch = chr(ord('A') + len(cols))
+                    lines.append(f'wks.ncols = {len(cols) + 1};')
+                for k in range(0, len(items), CHUNK):
+                    part = items[k:k + CHUNK]
+                    if k == 0:
+                        lines.append(f'col({letter}) = {{{", ".join(part)}}};')
+                    else:
+                        lines.append(f'col({scratch}) = {{{", ".join(part)}}};')
+                        lines.append(f'range oc_r = col({letter})[{k + 1}:{k + len(part)}]; oc_r = col({scratch})[1:{len(part)}];')
+            if scratch is not None:
+                lines.append(f'wks.ncols = {len(cols)};')
             lines.append(f'#[{short}]Sheet1')
         for c in cases:
             key = f'{suite}/{c["id"]}'

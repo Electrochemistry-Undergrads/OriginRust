@@ -73,6 +73,8 @@ The pieces:
 - **books**: our own deterministic inputs. Columns are named `A`, `B`, ... in order; a column is a list (`null` =
   missing) or a formula in `i` evaluated in Python (`math` functions; optional `"round"`). The values are written
   into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook.
+  A column whose list literal would pass about 3500 characters is sent in pieces of 60 values through a scratch
+  column (Origin drops the connection on a literal of about 4000 characters); nothing changes in the case file.
 - **profiles**: what a case of one tool shares. A case takes the profile named by its `profile` key, or by its
   `tool`; `extends` merges another profile under it. Case keys override profile keys (dicts are merged).
 - **origin**: the Origin call, one line or a list. `{arg}` is replaced by the argument (`true`/`false` become 1/0),

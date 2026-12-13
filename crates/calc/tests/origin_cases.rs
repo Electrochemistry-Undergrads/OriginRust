@@ -11,6 +11,8 @@
 
 #[path = "origin_common/mod.rs"]
 mod origin_common;
+#[path = "origin_tools/peaks.rs"]
+mod peaks;
 
 use std::collections::BTreeMap;
 
@@ -499,7 +501,7 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
-const AREAS: &[AreaTool] = &[];
+const AREAS: &[AreaTool] = &[peaks::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

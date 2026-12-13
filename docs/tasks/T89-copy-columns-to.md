@@ -3,7 +3,9 @@
 **Status:** Copy Columns to landed 2026-11-16 (workbook-model 13g). Ignore Hidden Rows now
 defaults to on and compacts the visible source rows. Clearing it copies all stored rows.
 The parameter rows were measured 2026-12-02 (`para`, `usrdef`: user parameters copied by name) and the default
-destination corrected to a new sheet of the source's book; the Origin window layout remains open. Formatting, strict workspace Clippy, Nextest (4,509 passed and
+destination corrected to a new sheet of the source's book; the Origin window layout and what each unticked box leaves were measured 2026-12-12 (see the spec): control order and
+the collapsed Copy Labels group copied, Copy Format carries designation and display format but not width, Copy Data
+off empties the destination. Not measured: the formula of a destination when Copy Data is off, Recalculate. Formatting, strict workspace Clippy, Nextest (4,509 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 **Size:** S. **Source:** greyed inventory package B5 (the column header's Copy Columns to...).
 **Spec:** `docs/spec/workbook-model.md` (a new section).

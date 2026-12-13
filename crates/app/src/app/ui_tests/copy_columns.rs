@@ -82,3 +82,36 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
     assert_eq!(copied(&h), [2.5, 4.5, 6.5, 8.5]);
     assert_eq!(project(&h).workbook(book), Some(&source));
 }
+
+/// The window's check box with this label (the worksheet's own label rows also say "Long Name" and "Units").
+fn copy_box<'a>(h: &'a Harness<'static, SheafApp>, label: &'a str) -> Option<egui_kittest::Node<'a>> {
+    h.query(By::new().role(egui::accesskit::Role::CheckBox).label(label))
+}
+
+#[test]
+fn copy_columns_window_follows_origins_control_order() {
+    // Origin's Copy Columns to: Copy Data, Copy Format, Ignore Hidden Rows, then the collapsed Copy Labels group
+    // (Long Name, Units, Comments, Parameters, User-Defined Parameters). With Copy Data cleared Ignore Hidden
+    // Rows stays enabled (measured 2026-12-12, re-workspace/scratch/t89-copycols/dlg2 and dlg3).
+    let mut h = start(vec![data_file("copy-columns-layout")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = column_id(&h, "B");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::CopyColumnsTo(vec![b]), &ctx);
+    settle(&mut h);
+    for label in ["Copy Data", "Copy Format", "Ignore Hidden Rows"] {
+        assert!(copy_box(&h, label).is_some(), "{label}");
+    }
+    assert!(h.query_by_label("Copy Labels").is_some());
+    assert!(copy_box(&h, "Long Name").is_none(), "Copy Labels starts collapsed");
+    click(&mut h, "Copy Labels");
+    for label in ["Long Name", "Units", "Comments", "Parameters", "User-Defined Parameters"] {
+        assert!(copy_box(&h, label).is_some(), "{label}");
+    }
+    let disabled = |h: &Harness<'static, SheafApp>, l: &str| copy_box(h, l).unwrap().accesskit_node().is_disabled();
+    assert!(disabled(&h, "Parameters"), "Sheaf has no system Parameters row");
+    assert!(!disabled(&h, "User-Defined Parameters"));
+    h.get(By::new().role(egui::accesskit::Role::CheckBox).label("Copy Data")).click();
+    settle(&mut h);
+    assert!(!disabled(&h, "Ignore Hidden Rows"), "Origin keeps it enabled without Copy Data");
+}

@@ -62,7 +62,7 @@ fn one(out: &mut Outputs, name: &str, v: f64) {
     out.insert(name.to_string(), vec![v]);
 }
 
-/// Every normality test of one column. The Lilliefors p is reported as at most 0.2, as Origin does.
+/// Every normality test of one column.
 fn normtests_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let x = book.present(args, "x")?;
     let mut out = Outputs::new();
@@ -78,7 +78,7 @@ fn normtests_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
         one(&mut out, "ks_p", r.p);
     }
     if let Some(r) = lilliefors(&x) {
-        one(&mut out, "lf_p", r.p.min(0.2));
+        one(&mut out, "lf_p", r.p);
     }
     if let Some(r) = anderson_darling(&x) {
         one(&mut out, "ad_a2", r.statistic);

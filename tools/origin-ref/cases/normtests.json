@@ -253,9 +253,7 @@
     "x": "D",
     "at": 6
    },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p for 40 numbers is 0.971; the exact distribution of the statistic (which Sheaf uses) gives 0.864. Not copied (docs/spec/statistics.md)."
-   }
+   "known": {}
   },
   {
    "id": "lib_E",
@@ -266,7 +264,6 @@
     "at": 6
    },
    "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p for 5 numbers is 1; the exact distribution of the statistic (which Sheaf uses) gives 0.986. Not copied (docs/spec/statistics.md).",
     "ad_a2": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it).",
     "ad_p": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it)."
    },

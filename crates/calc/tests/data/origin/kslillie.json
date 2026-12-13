@@ -1,6 +1,6 @@
 {
  "suite": "kslillie",
- "about": "The kstest and lillietest X-Functions on 70 generated samples (n = 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100; five variants each): the distance D, the Kolmogorov-Smirnov p and the Lilliefors p. Port of ks-probe.lines.txt / ks-gen-probe.py and the test ks_and_lilliefors_p_follow_origin_where_origin_uses_the_exact_tail: sample i = 1..n is a*sin(b i) + c*cos(d i^1.3) + 0.05 v i with a = 1+0.7v, b = 0.9+0.37v+0.013n, c = 1.3+0.5(v mod 3), d = 0.21+0.17v (columns A..E are v = 0..4 of the book of that n). Tolerances of the old test, chosen by the value Origin gave then: D relative 1e-6; KS p relative 3 % (compared only below 0.5, above that known); Lilliefors p relative 1e-4 below 0.1, 8 % from 0.1 to 0.2, and exactly 0.2 where Origin caps it.",
+ "about": "The kstest and lillietest X-Functions on 70 generated samples (n = 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100; five variants each): the distance D, the Kolmogorov-Smirnov p and the Lilliefors p. Port of ks-probe.lines.txt / ks-gen-probe.py and the test ks_and_lilliefors_p_follow_origin_where_origin_uses_the_exact_tail: sample i = 1..n is a*sin(b i) + c*cos(d i^1.3) + 0.05 v i with a = 1+0.7v, b = 0.9+0.37v+0.013n, c = 1.3+0.5(v mod 3), d = 0.21+0.17v (columns A..E are v = 0..4 of the book of that n). Tolerances of the old test, chosen by the value Origin gave then: D relative 1e-6; KS p relative 1e-8 (Origin's rule found: twice the one-sided probability, docs/spec/statistics.md; the old test compared the p only below 0.5); Lilliefors p absolute 1e-8 (the old test: relative 1e-4 below 0.1, 8 % from 0.1 to 0.2, exactly 0.2 where Origin caps it).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/kslillie.json. Do not edit by hand.",
  "books": {
   "n5": {
@@ -2495,16 +2495,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2540,16 +2537,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2585,12 +2579,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -2627,16 +2621,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2672,16 +2663,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.08,
      "abs": 1e-12
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2717,16 +2705,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2762,16 +2747,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2807,16 +2789,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2852,16 +2831,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2897,16 +2873,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -2942,8 +2915,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -2984,16 +2957,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3029,16 +2999,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3074,16 +3041,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3119,16 +3083,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3164,8 +3125,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -3206,16 +3167,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3251,12 +3209,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -3293,8 +3251,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.08,
@@ -3335,16 +3293,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3380,8 +3335,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -3422,16 +3377,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3467,12 +3419,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -3509,16 +3461,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3554,16 +3503,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3599,16 +3545,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3644,16 +3587,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3689,12 +3629,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -3731,16 +3671,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3776,16 +3713,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3821,16 +3755,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3866,16 +3797,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3911,12 +3839,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -3953,16 +3881,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -3998,16 +3923,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4043,16 +3965,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4088,16 +4007,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4133,16 +4049,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4178,16 +4091,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4223,16 +4133,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4268,16 +4175,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4313,12 +4217,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -4355,16 +4259,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4400,16 +4301,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4445,16 +4343,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4490,16 +4385,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4535,16 +4427,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4580,8 +4469,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -4622,16 +4511,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4667,16 +4553,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4712,8 +4595,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -4754,12 +4637,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -4796,8 +4679,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.08,
@@ -4838,16 +4721,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4883,16 +4763,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -4928,12 +4805,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -4970,12 +4847,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -5012,16 +4889,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5057,16 +4931,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5102,8 +4973,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -5144,16 +5015,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5189,16 +5057,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5234,12 +5099,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -5276,8 +5141,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -5318,12 +5183,12 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
    },
    "origin_only": [
@@ -5360,16 +5225,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5405,8 +5267,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.08,
@@ -5447,8 +5309,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,
@@ -5489,16 +5351,13 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0,
-     "abs": 1e-12
+     "abs": 1e-08
     }
-   },
-   "known": {
-    "ks_p": "Origin's Kolmogorov-Smirnov p is above 0.5: its approximation is higher than the exact distribution (exactly 1 for small statistics), not copied (docs/spec/statistics.md); the old test compared the p only below 0.5"
    },
    "origin_only": [
     "ks_df",
@@ -5534,8 +5393,8 @@
      "abs": 1e-09
     },
     "ks_p": {
-     "rel": 0.03,
-     "abs": 1e-12
+     "rel": 1e-08,
+     "abs": 1e-10
     },
     "lf_p": {
      "rel": 0.0001,

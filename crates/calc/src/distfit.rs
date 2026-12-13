@@ -23,7 +23,7 @@
 //! quantile pairs of [`probplot`] are those of `scipy.stats.probplot` (Filliben's estimate of the
 //! uniform order statistic medians). The rules are written down in `docs/spec/statistics.md`, section 16.
 
-use crate::normality::{ad_normal_p, kolmogorov_cdf, lilliefors_p};
+use crate::normality::{ad_normal_p, kolmogorov_cdf, lilliefors_p, origin_kolmogorov_smirnov_p};
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
 
@@ -136,7 +136,8 @@ pub struct DistFit {
     /// `p exp(+-z se(p) / p)` with `se` from the inverse information matrix of the log-likelihood.
     /// NaN where the formula has no value (`2n - 3 <= 0`, a singular information matrix).
     pub limits: Vec<(f64, f64)>,
-    /// Origin's plain `K-S test` row: the distance and its p-value (the known-parameter p of `ks_p`). Normal,
+    /// Origin's plain `K-S test` row: the distance and its p-value (the known-parameter p, as Origin prints it:
+    /// `normality::origin_kolmogorov_smirnov_p`, not the exact `ks_p`). Normal,
     /// lognormal and exponential against the fitted distribution; the gamma against the method-of-moments gamma
     /// (shape `mean^2 / var`, scale `var / mean`, divisor `n - 1`), as measured. None for the Weibull (no such row
     /// in Origin) and for fewer than three numbers (Origin prints `--`).
@@ -513,9 +514,9 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
                 let var = x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (nf - 1.0);
                 let mom = [m * m / var, var / m];
                 let d = ks_distance_to(family, &mom, &x);
-                d.is_finite().then(|| (d, (1.0 - kolmogorov_cdf(n, d)).clamp(0.0, 1.0)))
+                d.is_finite().then(|| (d, origin_kolmogorov_smirnov_p(n, d)))
             }
-            _ => Some((ks_d, ks_p)),
+            _ => Some((ks_d, origin_kolmogorov_smirnov_p(n, ks_d))),
         }
     };
     // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
@@ -530,7 +531,7 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     let ks_modified = Some((
         d_mod,
         match family {
-            Family::Normal | Family::Lognormal => lilliefors_p(d_mod, n),
+            Family::Normal | Family::Lognormal if n >= 5 => lilliefors_p(d_mod, n),
             _ => None,
         },
     ));

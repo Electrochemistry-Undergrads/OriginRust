@@ -102,11 +102,11 @@ fn goodness_of_fit_statistics_match_origin() {
                     }
                     let (d, p) = r.ks_plain.unwrap_or_else(|| panic!("{what}: no plain K-S"));
                     text5(&format!("{what} D"), d, g.stat);
-                    // The p-value is the known-parameter p of Origin; ours is the exact one. They agree closely
-                    // where p is below 0.25 (the tail) and differ by up to 0.12 in the body (n = 200, lognormal
-                    // D = 0.04301: Origin 0.94731, exact 0.8374); the decision always agrees.
+                    // Origin's Kolmogorov-Smirnov p (twice the one-sided probability, at most 1; above 100 numbers
+                    // `2 exp(-2 (n + 2) D^2)`), compared with the five digits Origin prints (D is printed
+                    // rounded too, which moves p by up to 2e-4 for n = 200).
                     let origin_p: f64 = g.p.parse().unwrap();
-                    let tol = if origin_p < 0.25 { 1e-3 * origin_p.max(0.01) + 1e-4 } else { 0.12 };
+                    let tol = 2e-4;
                     assert!((p - origin_p).abs() <= tol, "{what}: p {p}, Origin {origin_p}");
                     assert_eq!(p < 0.05, origin_p < 0.05, "{what}: decision");
                     // The Weibull has no plain K-S row in Origin.

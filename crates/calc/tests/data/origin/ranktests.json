@@ -6127,9 +6127,6 @@
      "abs": 1e-12
     }
    },
-   "known": {
-    "p_kendall": "Kendall's p with missing values: Origin's tie bookkeeping differs from the textbook formula (up to 17 % in the pairs that lost a row); not copied, see docs/spec."
-   },
    "origin": {
     "status": "ok",
     "messages": [],

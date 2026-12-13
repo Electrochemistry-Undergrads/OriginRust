@@ -132,13 +132,50 @@ D'Agostino-Pearson; Sheaf computes all five for each column and reports the stat
 | Test | Needs | Statistic | Agreement with Origin |
 |---|---|---|---|
 | Shapiro-Wilk | 3 to 5000 numbers | W | W to 1e-9, p (Royston's approximation) to 1e-6 |
-| Kolmogorov-Smirnov | 2 numbers | D against a normal with the sample mean and SD | D exact; p is the exact distribution for given parameters. 70 further Origin runs (n = 5 to 100, `ks-probe.lines.txt`) show: Origin agrees with the exact p within 3 % wherever p < 0.5; above that its p is higher than the exact one (0.97 against 0.86 for n = 40) and is exactly 1 for a scaled statistic `(sqrt(n) + 0.12 + 0.11/sqrt(n)) D` below about 0.57. It is not a single function of that scaled statistic and none of the Kolmogorov series (1 to 100 terms, Stephens' or plain scaling) reproduced it, so the rule is not copied |
-| Lilliefors | 5 numbers | same D | p below 0.1 to six digits (Dallal and Wilkinson); above 0.1 Origin interpolates in a table we do not have, ours is within 8 % (checked on 70 more runs, n = 5 to 100); capped at 0.2 as in Origin |
+| Kolmogorov-Smirnov | 2 numbers | D against a normal with the sample mean and SD | D exact; p to 1e-13 (see "Origin's Kolmogorov-Smirnov and Lilliefors p-values" below). Origin's `kstest` refuses 2 numbers; Sheaf computes D from 2 |
+| Lilliefors | 4 numbers | same D | p to 1e-8 over about 1000 Origin runs, n = 4 to 250: Dallal and Wilkinson below 0.1, Origin's own interpolation above (below), at most 0.2. Origin's `lillietest` refuses 3 numbers |
 | Anderson-Darling | 8 numbers | A squared | A squared to 1e-9, p to 1e-6 |
 | D'Agostino-Pearson | 8 numbers (kurtosis part 5) | K squared with 2 DF | z-scores, K squared and p to 1e-6 |
 
 Normality is rejected when the p-value is below alpha (0.05 by default). Constant data and samples
 that are too small give no value for a test (shown as "--" and named in the sentence).
+
+
+### Origin's Kolmogorov-Smirnov and Lilliefors p-values (rules found 2026-12-13, T16 item 4)
+
+Found with case-file sweeps (`tools/origin-ref/cases/kssweep.json`, `lfsweep.json`, `ksthresh.json`, `lfsmall.json`;
+1014 cases of `kstest` and `lillietest` on generated samples for n = 2 to 250, many D on both sides of every
+threshold). The stated rules reproduce Origin's p to 1e-13 (Kolmogorov-Smirnov) and to 1e-8 (Lilliefors; the
+difference is below the tolerance of the case files, not measured further).
+
+**Kolmogorov-Smirnov p.** Origin prints the p of a fully specified distribution (the mean and SD of the sample
+are not allowed for) as twice the one-sided probability, at most 1:
+`p = min(1, 2 P(D+ >= d))` with `P(D+ >= d) = d sum_{j=0}^{floor(n (1 - d))} C(n,j) (1 - d - j/n)^(n-j) (d + j/n)^(j-1)`
+(Birnbaum and Tingey) for n up to 100, and `p = min(1, 2 exp(-2 (n + 2) d^2))` for n above 100. The switch is
+between 100 and 101 (11 values of n from 101 to 149 follow the second form). This is the exact two-sided
+probability where that is small and is larger than it in the body (0.97 against 0.86 for n = 40, exactly 1 for
+small D), which is what the earlier 70-run fixture showed and the rule could not explain: the `K-S test` row of the
+distribution fit uses the same p (n = 200, lognormal D = 0.04301: Origin 0.94731, this rule 0.94748 with D rounded
+to five digits). `df` is n. `kstest` answers for 3 numbers (it refuses 2); n above 250 was not measured: a
+case file sends the numbers as one LabTalk line and Origin ends the session on lines of about 2500 characters.
+
+**Lilliefors p.** With `pdw(d, n)` the Dallal and Wilkinson approximation (n above 100: d times `(n/100)^0.49`
+and n = 100): `p = pdw` where that is at most 0.1. Above 0.1 Origin interpolates linearly in d through three
+points: 0.2 at the critical distance `c20`, 0.15 at `c15`, and 0.1 at `c10`, the distance where `pdw` itself
+reaches 0.1; below `c20` the p is 0.2. `c20` and `c15` are Lilliefors' 1967 table (levels 0.20 and 0.15) for
+n = 4 to 20, 25 and 30, interpolated linearly in n for 21 to 24 and 26 to 29 (found: n = 21 gives 0.1564 and
+0.1622), and `0.736 / sqrt(n)` and `0.768 / sqrt(n)` above 30. `lillietest` answers from 4 numbers (df = n) and
+refuses 3. The table of Lilliefors' 0.10 level is not used. The old code (a polynomial in `(sqrt(n) - 0.01 + 0.85 /
+sqrt(n)) d` above 0.1) was within 8 %.
+
+**Kendall p with missing values.** Origin computes the p from `z = S' / sqrt(V)` with `S' = tau-b sqrt((n0 - T1)(n0 - T2))`
+and V of the textbook formula above, where n and `n0 = n (n - 1) / 2` count the rows where both columns have a
+number, but the tie groups (`T1`, `T2` and the t of V) are those of each whole column: every number the column has,
+also in the rows the other column lacks. The coefficient tau-b itself uses the tie groups of the pairs. Without
+ties, or without missing rows, this is the textbook p. It reproduces 48 Origin runs (`kendallmiss.json`: 10 to 30 rows,
+0 to 4 missing cells in each column, with and without ties) to 1e-15 (the earlier "full-column tie counts" trial
+had changed V but not the score S). Where V is not positive (many ties in a short pair list) Origin shows no p.
+Listwise deletion (only complete rows) was not measured; Sheaf uses the tie groups of the complete rows there.
 
 ## 7 Two-way ANOVA
 
@@ -258,9 +295,9 @@ Confirmed on four columns with ties and several missing-value layouts (agreement
 There is no p-value where r is exactly +1 or -1 (which includes every case of two pairs) and for the diagonal;
 a constant column has no coefficients at all (its row and column are empty, including the diagonal). Pairwise
 deletion uses, for each pair of columns, the rows where both have a number. With missing values Origin's
-Kendall p-value differs from this formula by up to 17 % (re-examined 2026-11-13: for the four pairs with a missing row the variance Origin implies is 127.7, 165.0, 162.9 and 160.7 against 124.0, 163.0, 159.1 and 158.4 here; the exact permutation p, the full-column tie counts and tau-b scaling variants did not reproduce them, and with only four rounded values the rule was not found) in the pairs that lost rows (its tie bookkeeping is not
-the textbook one and was not worked out); the coefficient itself agrees, and the Pearson and Spearman p-values
-agree in all cases. Sheaf keeps the textbook formula and the test does not compare those Kendall p-values.
+Kendall p takes the tie groups of the whole columns, not of the pairs (rule found 2026-12-13, section 4 "Origin's
+Kolmogorov-Smirnov and Lilliefors p-values"); Sheaf does the same since then, to 1e-15 over 48 runs. The Pearson
+and Spearman p-values agree in all cases.
 
 Sheaf's `Tool::Correlation` (coefficients chosen with flags, listwise or pairwise, alpha for the sentence that
 names the significant pairs) writes `Correlation1`: the descriptive table, and for each coefficient the matrix of r
@@ -855,8 +892,8 @@ column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reje
 
 | Row | Statistic | p-value |
 |---|---|---|
-| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p of the Kolmogorov distribution, not a Lilliefors p. Sheaf's value is the exact one (matrix method; asymptotic series for large n and tiny p, section 16.3). It agrees with Origin to 1e-3 where p < 0.25 (all tail cases) and differs by up to 0.016 (n = 30) and 0.11 (n = 200, lognormal D = 0.04301: Origin 0.94731, exact 0.8374) in the body; the decision never differs in the measured cases. Origin's formula was not identified (candidates tried: exact, asymptotic, Stephens-corrected asymptotic). |
-| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Sheaf has the Dallal and Wilkinson Lilliefors approximation for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p, not a Lilliefors p: Origin's `kstest` rule (twice the one-sided probability, at most 1; for n above 100 `2 exp(-2 (n + 2) d^2)`), section 4. Sheaf's `K-S test` row uses it since 2026-12-13 and reproduces the printed p to the five digits Origin shows (the `ks_p` field of the fit stays the exact distribution, section 16.3). |
+| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Sheaf has the Lilliefors p of section 4 (Dallal and Wilkinson below 0.1, Origin's interpolation above it) for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
 | `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Sheaf does not have (`--`, no decision). |
 
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Sheaf the same; the modified and
@@ -3085,7 +3122,7 @@ Not verified or not done:
 - Mann-Whitney and Kruskal-Wallis take one column per sample; Origin's indexed form (a group column and a
   data column) is not offered. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Sheaf's one
   result sheet, not separate sheets.
-- Origin's Kendall p-values with missing values, its empty-cell two-way table and its cell statistics for
+- Origin's empty-cell two-way table and its cell statistics for
   unsorted data differ from ours (see the sections) and were not copied.
 - Several of the new Origin numbers were produced with a normal tail that returned 0 at 8.5 standard
   deviations; those are compared with an absolute tolerance.

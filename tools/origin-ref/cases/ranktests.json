@@ -4041,9 +4041,6 @@
     "k": 4,
     "missing": "pairwise",
     "columns": "col(1),col(2),col(3),col(4)"
-   },
-   "known": {
-    "p_kendall": "Kendall's p with missing values: Origin's tie bookkeeping differs from the textbook formula (up to 17 % in the pairs that lost a row); not copied, see docs/spec."
    }
   },
   {

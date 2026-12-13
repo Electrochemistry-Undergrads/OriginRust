@@ -124,10 +124,18 @@ fn kendall_score(x: &[f64], y: &[f64]) -> (f64, Vec<usize>, Vec<usize>) {
 pub fn correlation(x: &[f64], y: &[f64], kind: CorrKind) -> Corr {
     let (xs, ys): (Vec<f64>, Vec<f64>) =
         x.iter().zip(y).filter(|(a, b)| !a.is_nan() && !b.is_nan()).map(|(a, b)| (*a, *b)).unzip();
-    correlation_of_pairs(&xs, &ys, kind)
+    let ties = |v: &[f64]| midranks(&v.iter().copied().filter(|a| !a.is_nan()).collect::<Vec<f64>>()).1;
+    correlation_with_ties(&xs, &ys, kind, Some((ties(x), ties(y))))
 }
 
 fn correlation_of_pairs(x: &[f64], y: &[f64], kind: CorrKind) -> Corr {
+    correlation_with_ties(x, y, kind, None)
+}
+
+/// The correlation of complete pairs. `column_ties` are the tie groups of each whole column (every number it
+/// has, also in rows the other column lacks); Kendall's p uses them (see `docs/spec/statistics.md`, 9). `None`
+/// takes the groups of the pairs, which is the same when no row was left out.
+fn correlation_with_ties(x: &[f64], y: &[f64], kind: CorrKind, column_ties: Option<(Vec<usize>, Vec<usize>)>) -> Corr {
     let n = x.len();
     let undefined = Corr { n, r: f64::NAN, p: f64::NAN };
     if n < 2 {
@@ -154,6 +162,10 @@ fn correlation_of_pairs(x: &[f64], y: &[f64], kind: CorrKind) -> Corr {
                 return undefined;
             }
             let r = (s / denominator).clamp(-1.0, 1.0);
+            // Origin takes the tie groups of the p-value from the whole columns: the score is rescaled with them
+            // (`r sqrt((n0 - Tx)(n0 - Ty))`, the same as `s` when no row was left out) and the variance uses them.
+            let (tx, ty) = column_ties.unwrap_or((tx, ty));
+            let s = r * ((pairs - tied(&tx)) * (pairs - tied(&ty))).max(0.0).sqrt();
             let sum = |g: &[usize], f: &dyn Fn(f64) -> f64| g.iter().map(|&t| f(t as f64)).sum::<f64>();
             let v0 = nf * (nf - 1.0) * (2.0 * nf + 5.0);
             let vt = sum(&tx, &|t| t * (t - 1.0) * (2.0 * t + 5.0));

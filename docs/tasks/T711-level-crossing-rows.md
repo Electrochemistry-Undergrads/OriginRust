@@ -1,4 +1,4 @@
-# T708: Level crossing indices in a row range, measured in Origin 2016
+# T711: Level crossing indices in a row range, measured in Origin 2016
 
 **Status:** done 2026-12-13 (Claude Windows "claude:gmail", `docs/spec/analysis-tools.md` section 14). Measured with
 `levelcrossing` (`re-workspace/scratch/t708`, local only). From the spec survey of 2026-12-11.

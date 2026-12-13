@@ -3956,7 +3956,7 @@ impl Project {
                             format!("X Indices{n}"),
                             "",
                             format!("{about}: the row of each crossing"),
-                            // Rows counted within the chosen row range, as Origin's xindex (measured T708:
+                            // Rows counted within the chosen row range, as Origin's xindex (measured T711:
                             // rows 4..9 number their first crossing 1, or 2 with Right).
                             found.iter().map(|c| c.row as f64).collect(),
                         ));

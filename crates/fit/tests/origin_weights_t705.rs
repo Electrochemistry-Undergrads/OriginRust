@@ -37,6 +37,11 @@ fn a_negative_error_weighs_as_its_size_and_an_error_of_zero_stops_the_fit() {
     // With an error of 0 Origin's fit does not run; Sheaf refuses it with the reason.
     let err = run(0.0).unwrap_err().to_string();
     assert!(err.contains("error of 0"), "{err}");
+    // A 0 error on a row that does not take part (its y is missing, as for a masked row) is no reason to stop.
+    let mut y = Y;
+    y[3] = f64::NAN;
+    let opts = FitOptions { weighting: Weighting::Instrumental(errors(0.0)), ..FitOptions::default() };
+    assert_eq!(fit(&line, &X, &y, &opts).unwrap().stats.n_points, 7);
     // A missing error leaves the point out (Sheaf's choice), the same fit as without the fourth row in Origin.
     let r = run(f64::NAN).unwrap();
     assert_eq!((r.stats.n_points, r.stats.dof), (7, 5));

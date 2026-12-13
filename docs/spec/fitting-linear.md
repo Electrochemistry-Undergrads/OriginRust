@@ -139,8 +139,10 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 
 - A confidence level that is not strictly between 0 and 1 is refused with an error.
 - When y does not vary (the total sum of squares is zero or only rounding noise), R-square,
-  adjusted R-square and Pearson's r are NaN and a warning is added. Origin's behaviour was not
-  checked.
+  adjusted R-square and Pearson's r are NaN and a warning is added. Origin 2016 agrees for `fitlr` (r missing) and
+  the nonlinear Line fit (R-square and adjusted R-square missing, chi-square and residual sum 0); `fitpoly` reports
+  r as 0 for the same data (measured T716, y = 5 at x 1..6, `re-workspace/scratch/t716`). Sheaf keeps NaN for the
+  polynomial too.
 - The confidence limits are value plus or minus the Student t critical value times the standard
   error, and the ANOVA F equals the squared t of a straight line's slope: these are checked against
   our own formulas only, not against an Origin dialog report.

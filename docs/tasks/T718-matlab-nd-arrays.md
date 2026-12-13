@@ -1,4 +1,4 @@
-# T717: MATLAB arrays of more than two dimensions
+# T718: MATLAB arrays of more than two dimensions
 
 **Status:** done 2026-12-13 (Claude Windows "claude:work", `docs/spec/import-matlab.md` section 3). Docs only.
 **Size:** XS.

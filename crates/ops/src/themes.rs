@@ -164,7 +164,7 @@ fn apply_delimiter(r: &mut ReadSettings, d: &Delimiter) {
         Delimiter::Tab => r.delimiter = Some("tab".into()),
         Delimiter::Semicolon => r.delimiter = Some("semicolon".into()),
         Delimiter::Whitespace => r.delimiter = Some("space".into()),
-        Delimiter::Other(_) | Delimiter::Multi(_) => r.delimiter_exact = Some(d.clone()),
+        Delimiter::Space | Delimiter::Other(_) | Delimiter::Multi(_) => r.delimiter_exact = Some(d.clone()),
         Delimiter::AnyOf { chars, combine } => {
             r.delimiter_chars = Some(chars.clone());
             r.combine_delimiters = *combine;

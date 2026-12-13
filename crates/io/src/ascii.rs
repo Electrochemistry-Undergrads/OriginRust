@@ -26,8 +26,12 @@ pub enum Delimiter {
     Comma,
     Tab,
     Semicolon,
-    /// Runs of spaces and tabs count as one separator.
+    /// Runs of spaces and tabs count as one separator (Origin's Tab/Space; blanks at either end of a line are no
+    /// fields).
     Whitespace,
+    /// Each space separates two fields, so a run of spaces gives empty cells and a space at the start of a line an
+    /// empty first cell; blanks at the end of a line are ignored (Origin 2016's Space, measured T698).
+    Space,
     /// Any other single character.
     Other(char),
     /// Each character is a delimiter (Origin's Other Delimiters). Optionally collapse a run
@@ -384,11 +388,14 @@ fn split_fields(line: &str, delim: &Delimiter) -> Vec<String> {
     if let Delimiter::Fixed(widths) = delim {
         return split_fixed(line, widths);
     }
+    // Origin's Space ignores the blanks at the end of a line (T698: `1 2 3  ` is three cells).
+    let line = if *delim == Delimiter::Space { line.trim_end_matches([' ', '\t', '\r', '\n']) } else { line };
     let whitespace = matches!(delim, Delimiter::Whitespace);
     let combine = matches!(delim, Delimiter::AnyOf { combine: true, .. });
     let sep: Vec<char> = match delim {
         Delimiter::Comma => vec![','],
         Delimiter::Semicolon => vec![';'],
+        Delimiter::Space => vec![' '],
         Delimiter::Other(c) => vec![*c],
         Delimiter::AnyOf { chars, .. } => chars.chars().collect(),
         Delimiter::Multi(s) if !s.is_empty() => s.chars().collect(),
@@ -493,6 +500,12 @@ fn parse_number(field: &str, ns: NumStyle) -> Option<f64> {
     }
     if ns.decimal == ',' && t.contains(',') {
         return plain_number(&t.replace(',', "."));
+    }
+    // Blanks and tabs inside a number are dropped (Origin 2016, T698: `-1 2` is -12, `1e 3` 1000, `1. 5` 1.5, `7  8`
+    // in a tab-separated file 78, `2<tab>3` in a space-separated one 23).
+    if t.contains([' ', '\t']) {
+        let joined: String = t.chars().filter(|c| !matches!(c, ' ' | '\t')).collect();
+        return parse_number(&joined, ns);
     }
     plain_number(t)
 }
@@ -780,6 +793,7 @@ fn split_records<'a>(text: &'a str, delimiter: &Delimiter) -> Vec<&'a str> {
                     Delimiter::Tab => c == '\t',
                     Delimiter::Semicolon => c == ';',
                     Delimiter::Whitespace => c == ' ' || c == '\t',
+                    Delimiter::Space => c == ' ',
                     Delimiter::Other(d) => c == *d,
                     Delimiter::AnyOf { chars, .. } => chars.contains(c),
                     Delimiter::Multi(_) => false,
@@ -2701,6 +2715,114 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         assert_eq!(Delimiter::from_text(""), None);
         let empty = AsciiOptions { delimiter: Delimiter::Multi(String::new()), ..AsciiOptions::default() };
         assert!(parse_ascii(text, "x", &empty).is_err());
+    }
+
+    #[test]
+    fn space_and_tab_space_delimiters_and_blanks_inside_numbers_as_origin_2016() {
+        // T698, measured in Origin 2016 (re-workspace/scratch/t698, impasc with FileStruct.Delimiter 7 space, 3 tab or
+        // space, 2 tab, 1 comma, 0 automatic).
+        let grid = |text: &str, delimiter: Delimiter| -> Vec<Vec<String>> {
+            let imp = parse_ascii(text, "f", &AsciiOptions { delimiter, ..AsciiOptions::default() }).unwrap();
+            let cols = &imp.workbook.sheets[0].columns;
+            let rows = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+            (0..rows).map(|r| cols.iter().map(|c| c.cell_text(r)).collect()).collect()
+        };
+        // An empty cell is missing (blank in Origin's sheet, `--` in Sheaf's cell text).
+        let want = |rows: &[&[&str]]| -> Vec<Vec<String>> {
+            rows.iter().map(|r| r.iter().map(|c| if c.is_empty() { "--" } else { c }.to_string()).collect()).collect()
+        };
+        let nine: &[&[&str]] = &[&["1", "2", "3"], &["4", "5", "6"], &["7", "8", "9"]];
+        // Space: two spaces give an empty cell, a leading space an empty first cell, trailing blanks nothing.
+        let space = Delimiter::Space;
+        assert_eq!(
+            grid(
+                "1  2 3
+4  5 6
+7  8 9
+",
+                space.clone()
+            ),
+            want(&[&["1", "", "2", "3"], &["4", "", "5", "6"], &["7", "", "8", "9"]])
+        );
+        assert_eq!(
+            grid(
+                " 1 2 3
+ 4 5 6
+ 7 8 9
+",
+                space.clone()
+            ),
+            want(&[&["", "1", "2", "3"], &["", "4", "5", "6"], &["", "7", "8", "9"]])
+        );
+        assert_eq!(
+            grid(
+                "1 2 3 
+4 5 6 
+7 8 9 
+",
+                space.clone()
+            ),
+            want(nine)
+        );
+        assert_eq!(
+            grid(
+                "1 2 3  
+4 5 6  
+7 8 9  
+",
+                space.clone()
+            ),
+            want(nine)
+        );
+        // Tab or space, and the automatic choice, take any run of blanks as one separator.
+        assert_eq!(
+            grid(
+                "1  2 3
+4  5 6
+7  8 9
+",
+                Delimiter::Auto
+            ),
+            want(nine)
+        );
+        assert_eq!(
+            grid(
+                "1 	 2	3
+4	 	5 6
+7  8		9
+",
+                Delimiter::Whitespace
+            ),
+            want(nine)
+        );
+        // A blank or a tab inside a number is dropped: `2<tab>3` with Space is 23, `5 6` and `7  8` with Tab 56 and 78.
+        let mixed = "1 	 2	3
+4	 	5 6
+7  8		9
+";
+        assert_eq!(grid(mixed, space), want(&[&["1", "", "23"], &["4", "5", "6"], &["7", "", "89"]]));
+        assert_eq!(grid(mixed, Delimiter::Tab), want(&[&["1", "2", "3"], &["4", "", "56"], &["78", "", "9"]]));
+        assert_eq!(
+            grid(
+                "x,y,z
+-1 2,1e 3,1. 5
+",
+                Delimiter::Comma
+            )[0],
+            ["-12", "1000", "1.5"]
+        );
+        assert_eq!(split_fields("1,,2,3", &Delimiter::Comma), ["1", "", "2", "3"]);
+        assert_eq!(split_fields("	7	8	9", &Delimiter::Tab), ["", "7", "8", "9"]);
+        // Text keeps its blanks between words.
+        assert_eq!(
+            grid(
+                "a b	1
+c d	2
+",
+                Delimiter::Tab
+            )[0][0],
+            "a b"
+        );
     }
 
     #[test]

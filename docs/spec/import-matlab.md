@@ -37,7 +37,9 @@ The import's header facts are the header text and the variables read.
 
 ## 3. Not done
 
-- Objects and arrays of more than two dimensions (left out with a warning).
+- Objects and arrays of more than two dimensions (left out with a warning). Origin 2016 leaves them out too: on a
+  scipy-written file with a 2 x 2 x 3 and a 3 x 1 x 2 array beside a column, its plain import gave the column alone and
+  its hierarchical import did not even list them (measured T718).
 - Level 4 files (refused with that reason).
 - MATLAB 7.3: sparse and complex (compound) arrays (left out with a warning). Cell arrays (datasets of object
   references into `#refs#`) give their elements as `c(1,2) 1`, as Origin's hierarchical import names them (T707); the

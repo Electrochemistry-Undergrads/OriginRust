@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T718](T718-matlab-nd-arrays.md) | MATLAB arrays of more than two dimensions: Origin 2016 leaves them out as Sheaf does (measured) | XS | done 2026-12-13 (import-matlab 3) |
 | [T715](T715-excel-parameter-rows.md) | Excel import parameter rows measured (para/udp are from-to ranges; UserParam1 names) | XS | done 2026-12-13 (import-excel 2.1) |
 | [T713](T713-spc-subfile-exponents.md) | SPC multi-file spectra: each subfile's own Y exponent, measured as Sheaf reads it | XS | done 2026-12-13 (import-spc 1) |
 | [T707](T707-matlab-sparse.md) | MATLAB sparse arrays dense as Origin's plain import; 7.3 cell arrays by their elements (`c(1,2)`) | S | done 2026-12-13 (import-matlab 2, 3) |

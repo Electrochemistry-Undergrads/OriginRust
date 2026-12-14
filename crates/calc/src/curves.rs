@@ -1122,6 +1122,33 @@ mod tests {
             assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "{k}: {m} vs Origin {o}");
         }
         assert_eq!(r.n, [2; 13]);
+        // The common range 1..5 in 9 points gives the same values (cm3.out.txt).
+        let common = AverageOptions { x: CommonX::Evenly(9), range: XRange::Intersection, ..o };
+        let r = average_curves(&[(&x1, &y1), (&x2, &y2)], &common).unwrap();
+        for (k, (m, o)) in r.mean.iter().zip(&origin[2..11]).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "common {k}: {m} vs Origin {o}");
+        }
+        // y = x^3 on 0..5 with the same line (cm3.out.txt).
+        let y3 = x1.map(|x: f64| x * x * x);
+        let r = average_curves(&[(&x1, &y3), (&x2, &y2)], &o).unwrap();
+        let origin = [
+            5.0,
+            4.8169856459330145,
+            5.0,
+            5.924043062200957,
+            8.0,
+            11.611842105263158,
+            17.0,
+            24.50358851674641,
+            35.0,
+            48.998803827751196,
+            65.0,
+            81.0011961722488,
+            95.0,
+        ];
+        for (k, (m, o)) in r.mean.iter().zip(origin).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "cubic {k}: {m} vs Origin {o}");
+        }
     }
 
     #[test]

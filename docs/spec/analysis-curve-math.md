@@ -40,8 +40,13 @@ Choices (defaults in bold, Origin's names):
   spline is a natural spline, as Origin 2016's Spline (`interp:=1`) is (measured T729: y = x^2 on 0..5 averaged
   with 10 - x on 1..6 over the full range 0..6 in 13 points gave 4.92105263157895 at 0.5, 17.0789473684211 at 5.5
   and 19 at 6: the natural spline through the curve's own points, continued past its end by its end cubic; a
-  not-a-knot spline gives 4.875 and a straight continuation 17.105). Origin's B-Spline (`interp:=2`) has no Sheaf
-  counterpart; Sheaf offers Akima instead.
+  not-a-knot spline gives 4.875 and a straight continuation 17.105). The common range gives the same values at its points,
+  and y = x^3 with the same line matched to 1e-12 as well (`re-workspace/scratch/t729/cm3.out.txt`, script
+  `tools/origin-ref/curvemath-suite5.lines.txt`). Origin's B-Spline (`interp:=2`) has no Sheaf counterpart (Sheaf
+  offers Akima): for the y = x^2 case it gave 4.875 at 0.5 (exact inside the curve) and 17 at 5.5 (the curve
+  continued along a straight line). `extrap:=` was refused by Origin 2016's `avecurves` (the call returned false).
+  After a run the result sheet is the active one, so a second call with `iy:=((1,2),(3,4))` reads that sheet's
+  columns; the probes name the sheet (`[Book1]Sheet1!(1,2)`).
 - Standard deviation: the sample standard deviation (divisor n - 1), missing where fewer than two curves
   contribute; the standard error is SD / sqrt(n). Mean and SD ignore curves that have no value at that X.
 

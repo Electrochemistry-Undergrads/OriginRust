@@ -1200,6 +1200,15 @@ for B (each variable's own blank cells), and case 3 has an empty row in the memb
 reported N as each variable's own count, 12 for A). Four clusters on six cases with three distinct values: Origin
 refuses (no report), as Sheaf does (an empty cluster).
 
+### 18.3b Repeated cases among the first k (T730, measured 2026-12-14)
+
+`tools/origin-ref/kmeans-suite3.lines.txt` (raw output `re-workspace/scratch/t730/km1.out.txt`): six one-variable sets
+whose first k cases repeat a value (1, 1, 5, 9, 9, 13 and 1, 1, 1, 5, 9 with k = 3; 1, 1, 2, 2, 3, 3 and 0, 10, 5, 5, 0,
+10 with k = 3; 5, 5, 5, 5, 1, 9 and 2, 2, 8, 8, 8, 3 with k = 2). Origin ran all six: the replacement rule of 18.1 swaps
+the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 10, 5; 9, 1; 2, 8), and Sheaf gives the
+same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Sheaf's refusal
+of an empty cluster is reached only when there are fewer distinct cases than clusters, which Origin refuses too (18.3a).
+
 ### 18.4 Not measured
 
 - The iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a

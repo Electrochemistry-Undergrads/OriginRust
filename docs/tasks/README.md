@@ -550,6 +550,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T725](T725-empty-graph-name.md) | A graph renamed to a name with nothing left becomes A, as Origin 2016's win -r | XS | done 2026-12-14 (workbook-model 1) |
 | [T724](T724-cross-sheet-filters.md) | Plots from two filtered sheets: Origin keeps only rows passing every filter, as Sheaf (measured) | XS | done 2026-12-14 (workbook-model 13.2a) |
 | [T723](T723-opj-panel-links-docs.md) | Docs: the .opj reader already reads panel links (roadmap, feature parity, graphing 15.8 corrected) | XS | done 2026-12-14 (docs) |
 | [T720](T720-damaged-files-3.md) | Damaged PDF, .sheaf project and CHI text files: measured to give errors, never crashes; project sweep kept as a test | XS | done 2026-12-13 (corruption sweep) |

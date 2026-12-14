@@ -189,8 +189,9 @@ used by the Short Name field of the window's Properties (rename) window. Graph w
 with `win -r` in Origin 2016 on 2026-12-02, `re-workspace/scratch/graph-names`, local only): letters, digits, `_` and
 `-` stay and every other character is dropped (`a.b`, `a#b`, `a(b)`, `a+b` give `ab`, `my graph` gives `mygraph`), a
 leading digit stays (`1abc`), and the result is cut to 24 characters without a message. Sheaf:
-`project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names; a graph name with nothing
-left is refused (Sheaf's rule, not measured).
+`project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names. A graph name with nothing
+left (`###`) becomes `A` in Origin's `win -r` (measured T725), and in Sheaf's rename; Batch Plotting falls back to
+`Graph` (Sheaf's rule). Renaming a window to a name another window has opens a dialog in Origin (the script stops there).
 - `.opj` writer: display formats are not stored (it counts them in `formats_dropped`); the new formats are kept only in the `.opj.sheaf` companion / project file.
 - The calendar is the proleptic Gregorian one; no time zone, no leap seconds. Display rounds to the millisecond and then truncates to the unit shown, like Origin.
 - Typing a date or time into a date column sets the number; the formula engine sees plain numbers, so `col(A) - col(A)[1]` gives days (times 1440 for minutes). Origin's `date()` and `time()` functions are not in the expression language yet.

@@ -625,16 +625,18 @@ impl Project {
 
     /// Gives window `id` the short name `wanted`, cleaned by Origin's rule ([`clean_window_name`], for a
     /// graph [`clean_graph_name`]). Refused (with a message) when another window has the cleaned name, in
-    /// any case, or when nothing of a graph name is left. Column
+    /// any case. A graph name with nothing left becomes `A`, as Origin 2016's `win -r` (`###` gave `A`, T725). Column
     /// formulas that name the old window (`[Old]...`) are changed to the new name. Returns the name
     /// the window got.
     pub fn rename_window(&mut self, id: WindowId, wanted: &str) -> Result<String, String> {
         let window = self.window(id).ok_or_else(|| "no such window".to_string())?;
         let old = window.name().to_string();
-        let new = if matches!(window, Window::Graph(_)) { clean_graph_name(wanted) } else { clean_window_name(wanted) };
-        if new.is_empty() {
-            return Err("A graph name needs letters, digits, _ or -.".to_string());
-        }
+        let new = match window {
+            Window::Graph(_) => {
+                Some(clean_graph_name(wanted)).filter(|n| !n.is_empty()).unwrap_or_else(|| "A".to_string())
+            }
+            _ => clean_window_name(wanted),
+        };
         if self.windows.iter().any(|w| w.id() != id && w.name().eq_ignore_ascii_case(&new)) {
             return Err(format!("The name {new} is already used by another window."));
         }
@@ -2957,8 +2959,9 @@ mod tests {
         let mut q = Project::new();
         let g = q.add_graph(Template::Line);
         assert_eq!(q.rename_window(g, "1st run-B").unwrap(), "1strun-B");
-        assert!(q.rename_window(g, "###").is_err());
-        assert_eq!(q.window(g).unwrap().name(), "1strun-B");
+        // Nothing left of the typed name: Origin 2016's win -r named the graph A (T725).
+        assert_eq!(q.rename_window(g, "###").unwrap(), "A");
+        assert_eq!(q.window(g).unwrap().name(), "A");
         // A file's name as a window name: cleaned, then numbered when taken (Origin's gray, gray1).
         let mut p = Project::new();
         assert_eq!(p.unique_name_from("my photo"), "myphoto");

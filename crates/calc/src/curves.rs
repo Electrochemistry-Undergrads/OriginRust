@@ -499,9 +499,11 @@ fn passes_through(a: (Option<(f64, f64)>, Option<(f64, f64)>), b: (Option<(f64, 
 
 /// The points where curve A meets curve B, both taken as polylines through their points in order
 /// (the curves need not be functions of X, so cyclic voltammograms work). They are sorted by
-/// position along A.
+/// position along A, or by X when A's X runs one way (as Origin 2016's `intersect` lists them, T722: a
+/// curve whose X falls gives its crossings from the smallest X up).
 ///
-/// With `include_touching` false only [`MeetKind::Crossing`] points are returned. Stretches where
+/// With `include_touching` false only [`MeetKind::Crossing`] points are returned, and an end of either
+/// curve that lies on the other (Origin lists that one too, T722; a touch inside the curves it does not). Stretches where
 /// the curves coincide are reported by their two ends as [`MeetKind::Touching`], whatever happens
 /// after them. A point on both curves that is a vertex of either one is found once.
 ///
@@ -618,7 +620,10 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
     };
     merged.retain(|h| !(h.overlap && inside_stretch(h)));
 
-    merged
+    let (last_a, last_b) = ((a.len() - 1) as f64, (b.len() - 1) as f64);
+    let at_an_end =
+        |h: &Hit| !h.overlap && (h.pa < 1e-9 || h.pa > last_a - 1e-9 || h.pb < 1e-9 || h.pb > last_b - 1e-9);
+    let mut found: Vec<Intersection> = merged
         .into_iter()
         .filter_map(|h| {
             let kind = if h.overlap {
@@ -628,7 +633,7 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
                 let rb = neighbours(&b, h.pb, (h.x, h.y));
                 if passes_through(ra, rb) { MeetKind::Crossing } else { MeetKind::Touching }
             };
-            (include_touching || kind == MeetKind::Crossing).then_some(Intersection {
+            (include_touching || kind == MeetKind::Crossing || at_an_end(&h)).then_some(Intersection {
                 x: h.x,
                 y: h.y,
                 kind,
@@ -636,7 +641,13 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
                 position_b: h.pb,
             })
         })
-        .collect()
+        .collect();
+    let rising = a.windows(2).all(|w| w[1].0 >= w[0].0);
+    let falling = a.windows(2).all(|w| w[1].0 <= w[0].0);
+    if falling && !rising {
+        found.sort_by(|p, q| p.x.total_cmp(&q.x));
+    }
+    found
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -966,7 +977,31 @@ mod tests {
         let r = intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], true);
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].kind, MeetKind::Touching);
-        assert!(intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], false).is_empty());
+        // Origin lists an end that lies on the other curve also without the touching points (T722).
+        assert_eq!(intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], false).len(), 1);
+    }
+
+    #[test]
+    fn intersections_as_origins_intersect() {
+        // T722, measured in Origin 2016 (re-workspace/scratch/intersect-touch, intersect with its defaults).
+        let line = |y: f64, to: f64| ([0.0, to], [y, y]);
+        let xs = |r: &[Intersection]| r.iter().map(|p| p.x).collect::<Vec<f64>>();
+        let x = [0.0, 1.0, 2.0, 3.0, 4.0];
+        let (lx, ly) = line(0.5, 4.0);
+        let zigzag = [0.0, 1.0, 0.0, 1.0, 0.0];
+        assert_eq!(xs(&intersections(&x, &zigzag, &lx, &ly, false)), [0.5, 1.5, 2.5, 3.5]);
+        // A curve whose X falls: the same points, from the smallest X up.
+        let back = [4.0, 3.0, 2.0, 1.0, 0.0];
+        assert_eq!(xs(&intersections(&back, &zigzag, &lx, &ly, false)), [0.5, 1.5, 2.5, 3.5]);
+        // A peak that touches the line is not listed.
+        let (lx, ly) = line(2.0, 4.0);
+        assert!(intersections(&x, &[0.0, 1.0, 2.0, 1.0, 0.0], &lx, &ly, false).is_empty());
+        // A crossing at a vertex of both curves, once.
+        assert_eq!(xs(&intersections(&x, &[0.0, 1.0, 2.0, 3.0, 4.0], &x, &[4.0, 3.0, 2.0, 1.0, 0.0], false)), [2.0]);
+        // Touch at x 1 (left out), crossing at the vertex x 3, and the curve ends on the line at x 5.
+        let (lx, ly) = line(1.0, 5.0);
+        let x6 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        assert_eq!(xs(&intersections(&x6, &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0], &lx, &ly, false)), [3.0, 5.0]);
     }
 
     #[test]

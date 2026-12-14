@@ -1,6 +1,7 @@
 //! The import window: choose how files are read, see a preview of the
 //! result, then import all chosen files with the same settings.
 
+use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
 use eframe::egui::{self, Color32, DragValue, RichText};
 use egui_extras::{Column as TableColumn, TableBuilder};
@@ -44,6 +45,8 @@ pub struct ImportDialog {
     /// What detection found for the file and options it was computed for, so that it is not
     /// repeated every frame.
     detection: Option<DetectionCache>,
+    pub(super) columns: ImportColumns,
+    pub(super) preview_sheet: usize,
     /// How many times detection has run (for tests).
     detect_runs: usize,
     /// The node of the tree at the left that is shown.
@@ -160,6 +163,8 @@ impl ImportDialog {
             template: None,
             preview: None,
             detection: None,
+            columns: ImportColumns::default(),
+            preview_sheet: 0,
             detect_runs: 0,
             page: ImportPage::Options,
             themes: ThemeRow::new("import_dialog"),
@@ -231,6 +236,7 @@ impl ImportDialog {
     /// Starts the window from a book's saved reader settings (T98, Re-Import...) instead of `<last used>`.
     pub fn start_from(&mut self, kind: ImportKind, ascii: AsciiOptions, chi: ChiOptions) {
         (self.kind, self.ascii, self.chi) = (kind, ascii, chi);
+        self.columns.clear();
         self.preview = None;
     }
 
@@ -238,6 +244,7 @@ impl ImportDialog {
     #[cfg(test)]
     pub fn edit_options(&mut self, change: impl FnOnce(&mut ImportKind, &mut AsciiOptions, &mut ChiOptions)) {
         change(&mut self.kind, &mut self.ascii, &mut self.chi);
+        self.columns.clear();
         self.preview = None;
     }
 
@@ -263,9 +270,23 @@ impl ImportDialog {
         self.ascii.delimiter.clone()
     }
 
-    pub(super) fn read(&self, index: usize) -> Result<Imported, String> {
+    pub(super) fn read_unfiltered(&self, index: usize) -> Result<Imported, String> {
         sheaf_io::import_file(&self.files[index], self.kind, &self.chi, &self.ascii_for_file(index))
             .map_err(|e| e.to_string())
+    }
+
+    pub(super) fn read(&self, index: usize) -> Result<Imported, String> {
+        let mut imported = self.read_unfiltered(index)?;
+        let selection = self.columns.selection_for_sheets(&self.files[index], 0..imported.workbook.sheets.len());
+        sheaf_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
+        Ok(imported)
+    }
+
+    /// Restore this source's choices when its reader settings are reopened.
+    pub fn restore_columns(&mut self, selection: std::collections::BTreeMap<usize, Vec<usize>>) {
+        if let Some(path) = self.files.first() {
+            self.columns.restore(path, selection);
+        }
     }
 
     fn ascii_for_file(&self, index: usize) -> AsciiOptions {
@@ -279,7 +300,12 @@ impl ImportDialog {
         }
         self.current = self.current.min(self.files.len() - 1);
         if self.preview.is_none() {
-            self.preview = Some(self.read(self.current));
+            self.preview = Some(self.read_unfiltered(self.current));
+        }
+        if let Some(Ok(imported)) = &self.preview {
+            for (sheet, data) in imported.workbook.sheets.iter().enumerate() {
+                self.columns.remember(&self.files[self.current], sheet, data.columns.len());
+            }
         }
         let before = (self.current, self.kind, self.chi.clone(), self.ascii.clone(), self.partial_except_first);
 
@@ -291,6 +317,8 @@ impl ImportDialog {
             .collapsible(false)
             .resizable(true)
             .default_size([760.0, 640.0])
+            .max_size((ctx.content_rect().size() - egui::vec2(24.0, 48.0)).max(egui::vec2(320.0, 260.0)))
+            .constrain_to(ctx.content_rect().shrink(8.0))
             .show(ctx, |ui| {
                 // Windows order at the bottom right: OK, Cancel.
                 egui::TopBottomPanel::bottom("import_buttons").show_inside(ui, |ui| {
@@ -300,7 +328,7 @@ impl ImportDialog {
                         if ui.button("Cancel").clicked() {
                             outcome = ImportOutcome::Cancelled;
                         }
-                        if ui.button("OK").clicked() {
+                        if ui.add_enabled(self.columns.can_import(&self.files), egui::Button::new("OK")).clicked() {
                             outcome = self.confirm();
                         }
                         if self.files.len() > 1 {
@@ -316,18 +344,25 @@ impl ImportDialog {
                     ui.separator();
                     // The tree of option groups at the left, the controls of the chosen group at
                     // the right.
+                    let options_height = (ui.available_height() - 190.0).clamp(85.0, 235.0);
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), 235.0),
+                        egui::vec2(ui.available_width(), options_height),
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(170.0);
-                                self.tree_ui(ui);
+                                ui.set_max_width(170.0);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("import_tree")
+                                    .max_height(options_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| self.tree_ui(ui));
                             });
                             ui.separator();
                             ui.vertical(|ui| {
-                                egui::ScrollArea::vertical()
+                                egui::ScrollArea::both()
                                     .id_salt("import_page")
+                                    .max_height(options_height)
                                     .auto_shrink([false, false])
                                     .show(ui, |ui| self.page_ui(ui));
                             });
@@ -339,6 +374,14 @@ impl ImportDialog {
             });
 
         if before != (self.current, self.kind, self.chi.clone(), self.ascii.clone(), self.partial_except_first) {
+            if (before.1, &before.2, &before.3, before.4)
+                != (self.kind, &self.chi, &self.ascii, self.partial_except_first)
+            {
+                self.columns.clear();
+            }
+            if before.0 != self.current {
+                self.preview_sheet = 0;
+            }
             self.preview = None;
             ctx.request_repaint();
         }
@@ -449,7 +492,11 @@ impl ImportDialog {
                 } else {
                     RichText::new(page.label())
                 };
-                if ui.selectable_label(self.page == page, text).clicked() {
+                if ui
+                    .add(egui::Button::selectable(self.page == page, text).truncate())
+                    .on_hover_text(page.label())
+                    .clicked()
+                {
                     self.page = page;
                 }
             });
@@ -800,10 +847,27 @@ impl ImportDialog {
             ui.colored_label(Color32::from_rgb(170, 100, 0), format!("Note: {w}"));
         }
         let book = &imported.workbook;
-        let Some(sheet) = book.sheets.first() else {
+        if book.sheets.is_empty() {
             ui.label("The file has no data.");
             return;
-        };
+        }
+        self.preview_sheet = self.preview_sheet.min(book.sheets.len() - 1);
+        if book.sheets.len() > 1 {
+            ui.horizontal(|ui| {
+                ui.label("Preview sheet");
+                egui::ComboBox::from_id_salt("import_preview_sheet")
+                    .selected_text(&book.sheets[self.preview_sheet].name)
+                    .show_ui(ui, |ui| {
+                        for (index, sheet) in book.sheets.iter().enumerate() {
+                            ui.selectable_value(&mut self.preview_sheet, index, &sheet.name);
+                        }
+                    });
+            });
+        }
+        let sheet = &book.sheets[self.preview_sheet];
+        let path = &self.files[self.current];
+        self.columns.batch_controls(ui, path, self.preview_sheet, self.files.len());
+        self.columns.controls(ui, path, self.preview_sheet, sheet.columns.len());
         let more_sheets = if book.sheets.len() > 1 { format!(", {} sheets", book.sheets.len()) } else { String::new() };
         ui.weak(format!(
             "Preview of sheet '{}': {} columns, {} rows{more_sheets}",
@@ -813,13 +877,14 @@ impl ImportDialog {
         ));
         let rows = sheet.row_count().min(PREVIEW_ROWS);
         egui::ScrollArea::horizontal().id_salt("import_preview_scroll").auto_shrink([false, false]).show(ui, |ui| {
-            let mut table = TableBuilder::new(ui).id_salt("import_preview").striped(true).min_scrolled_height(0.0);
+            let mut table =
+                TableBuilder::new(ui).id_salt("import_preview").striped(true).resizable(true).min_scrolled_height(0.0);
             for _ in &sheet.columns {
-                table = table.column(TableColumn::auto().at_least(70.0));
+                table = table.column(TableColumn::initial(160.0).range(110.0..=360.0).clip(true));
             }
             table
-                .header(64.0, |mut header| {
-                    for c in &sheet.columns {
+                .header(76.0, |mut header| {
+                    for (column, c) in sheet.columns.iter().enumerate() {
                         header.col(|ui| {
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 1.0;
@@ -829,10 +894,16 @@ impl ImportDialog {
                                 } else {
                                     format!("{}({tag})", c.short_name)
                                 };
-                                ui.label(RichText::new(head).strong());
-                                ui.label(&c.long_name);
-                                ui.label(&c.units);
-                                ui.weak(c.comments.lines().next().unwrap_or_default());
+                                self.columns.checkbox(ui, path, self.preview_sheet, column, &format!("Import {head}"));
+                                ui.add(egui::Label::new(&c.long_name).truncate()).on_hover_text(&c.long_name);
+                                ui.add(egui::Label::new(&c.units).truncate()).on_hover_text(&c.units);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(c.comments.lines().next().unwrap_or_default()).weak(),
+                                    )
+                                    .truncate(),
+                                )
+                                .on_hover_text(&c.comments);
                             });
                         });
                     }
@@ -842,7 +913,8 @@ impl ImportDialog {
                         let r = row.index();
                         for c in &sheet.columns {
                             row.col(|ui| {
-                                ui.label(if r < c.len() { c.cell_text(r) } else { String::new() });
+                                let text = if r < c.len() { c.cell_text(r) } else { String::new() };
+                                ui.add(egui::Label::new(&text).truncate()).on_hover_text(&text);
                             });
                         }
                     });
@@ -1033,6 +1105,7 @@ impl Themed for ImportDialog {
         self.mode = s.mode;
         self.plot = s.plot;
         self.chi = chi.chi;
+        self.columns.clear();
         self.preview = None;
         Ok(())
     }

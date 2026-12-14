@@ -55,6 +55,7 @@ pub mod graph_themes;
 pub mod grouped_hist;
 pub mod import;
 pub mod import_bin2d;
+mod import_columns;
 pub mod import_excel;
 pub mod import_theme;
 pub mod import_wizard;

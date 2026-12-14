@@ -1,0 +1,138 @@
+VAMAS Surface Chemical Analysis Standard Data Transfer Format 1988 May 4
+Synthetic laboratory
+Test instrument
+Test operator
+Synthetic XPS test
+1
+Generated for Sheaf tests; no research data
+NORM
+REGULAR
+0
+1
+Etch time
+s
+0
+0
+0
+0
+2
+Survey
+Synthetic sample
+2026
+1
+2
+3
+4
+5
+0
+1
+Synthetic block comment
+XPS
+0
+Al K alpha
+1486.6
+100
+1
+1
+45
+0
+FAT
+20
+1
+4.5
+0
+1
+1
+45
+0
+C
+1s
+-1
+Kinetic Energy
+eV
+100
+0.5
+2
+counts
+counts/s
+Transmission
+d
+pulse counting
+0.2
+2
+0
+0
+0
+0
+1
+Sensitivity
+d
+1
+6
+10
+30
+0.8
+1
+10
+1
+20
+0.9
+30
+0.8
+C1s
+Synthetic sample
+2026
+1
+2
+3
+4
+5
+0
+1
+Synthetic block comment
+XPS
+0
+Al K alpha
+1486.6
+100
+1
+1
+45
+0
+FAT
+20
+1
+4.5
+0
+1
+1
+45
+0
+C
+1s
+-1
+Binding Energy
+eV
+285
+-0.5
+1
+counts
+counts/s
+pulse counting
+0.2
+2
+0
+0
+0
+0
+1
+Sensitivity
+d
+1
+3
+40
+60
+40
+50
+60
+end of experiment

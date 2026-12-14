@@ -57,6 +57,61 @@ fn the_menu_item_and_the_toolbar_button_make_an_empty_graph_in_one_undo_step() {
 }
 
 #[test]
+fn the_standard_graph_icon_plots_selected_table_columns_and_undo_restores_the_table() {
+    let path = data_file("toolbar-plot-selection");
+    let mut h = start(vec![path]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let sheet = project(&h).workbook(book).unwrap().sheet();
+    let (x, y, other) = (sheet.columns[0].id, sheet.columns[1].id, sheet.columns[2].id);
+    click_text(&mut h, "B(Y1)");
+    assert_eq!(h.state().books[&book].selected, [y]);
+    let count = project(&h).graphs().count();
+    click(&mut h, "Standard toolbar: Plot Selected Columns");
+    assert_eq!(project(&h).graphs().count(), count + 1);
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(graph.layers[0].plots.len(), 1);
+    assert_eq!(graph.layers[0].plots[0].x, Some(x));
+    assert_eq!(graph.layers[0].plots[0].y, y);
+    assert_ne!(graph.layers[0].plots[0].y, other);
+    assert_eq!(h.state().workspace.active(), Some(graph.id));
+    assert_eq!(h.state().doc.undo_label(), Some("Plot columns"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(project(&h).graphs().count(), count);
+    assert_eq!(project(&h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap(), [2.5, 4.5, 6.5, 8.5]);
+}
+
+#[test]
+fn the_graph_icon_plots_multiple_columns_after_import_compaction_and_keeps_blank_menu_available() {
+    let path = csv_file("toolbar-plot-compacted", "table", "x,skip,first,second\n1,9,10,100\n2,9,20,200\n3,9,30,300\n");
+    let mut h = start(vec![]);
+    h.state_mut().start_import(Some(vec![path]), ImportPick::Single);
+    settle(&mut h);
+    click(&mut h, "Import B(Y)");
+    click(&mut h, "OK");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let label = project(&h).workbook(book).unwrap().title();
+    show_window(&mut h, &label);
+    click_text(&mut h, "A(X1)");
+    click_text_with(&mut h, "C(Y1)", egui::Modifiers::SHIFT);
+    let before = project(&h).graphs().count();
+    click(&mut h, "Standard toolbar: Plot Selected Columns");
+    let graph = project(&h).graphs().last().unwrap();
+    assert_eq!(project(&h).graphs().count(), before + 1);
+    let ys = graph.layers[0]
+        .plots
+        .iter()
+        .map(|plot| project(&h).column(plot.y).unwrap().long_name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(ys, ["first", "second"]);
+    show_window(&mut h, &label);
+    menu_path(&mut h, &["File", "New", "Graph"]);
+    assert!(project(&h).graphs().last().unwrap().layers[0].plots.is_empty());
+}
+
+#[test]
 fn the_two_project_items_are_enabled() {
     let dir = scratch("menu");
     let mut h = start_with(vec![], dir.join("recent.json"));

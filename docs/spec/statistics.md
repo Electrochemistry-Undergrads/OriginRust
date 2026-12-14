@@ -702,10 +702,15 @@ warning is not a cell, so labels and warnings come from (a) only.
   Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
   with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
   weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
-  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Sheaf's own choices (not
-  measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
-  Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
-  less is refused like an empty margin.
+  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Measured later (T721, `re-workspace/scratch/crosstab-weights`): weights that
+  are not whole numbers are rounded to the nearest whole number per cell (2.5 gives 3, 0.5 gives 1, 4.7 gives 5), but
+  Origin rounds the row and column totals and N separately from the raw sums, so they need not add up (weights 2.5,
+  3.5, 1.5, 0.5 give cells 3, 4, 2, 1 with row totals 6 and 2 and N 8; the expected counts and Pearson 1.33333 use
+  those totals); a row whose weights add up to 0 still gets its table, with the Pearson statistic missing and p 1.
+  Sheaf rounds each weight half away from zero and builds every total from the rounded cells (N 10 above), and
+  refuses a row or table whose weights add up to 0 or less like an empty margin; neither of Origin's two behaviours
+  is copied (its totals contradict its cells). Sheaf's own choices (not measured): a masked weight counts 0, a 2 x 2
+  table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
 - Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
   the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
@@ -1073,8 +1078,12 @@ The chosen columns are the variables (at least two), the chosen rows the cases. 
 listwise or pairwise, number of components (default 2, at most the number of columns), standardize scores, write
 scores, scree plot, loading plot, score plot, biplot and the two components on their axes. Result sheet `PCA1` (one
 row per variable, the rows beyond that only for the scores and plot data); its layout is given below. The table printed
-on the command line is the eigenvalue table; the loadings are in the notes. A column without spread, fewer than two columns or fewer than two usable rows is
-refused.
+on the command line is the eigenvalue table; the loadings are in the notes. Fewer than two columns or fewer than two usable rows is refused. A column without spread takes part
+as in Origin 2016 (measured T719, `re-workspace/scratch/pca-edges`): its variance is 0 and in a correlation analysis
+every correlation with it, its own diagonal included, is 0, so it has loadings 0 and an eigenvalue 0, and the shares of
+variance stay shares of the number of variables (data 1..6, 2 1 4 3 6 5, a constant and 1 3 2 5 4 6: eigenvalues
+2.479463, 0.515869, 0.004668, 0, i.e. 61.99 % and a total of 75 %). Fewer rows than columns works too (3 rows of 4
+columns: eigenvalues 2.377964, 1.622036, 0, 0).
 
 **Result sheet layout (follows Origin's tables, 17.1).** The columns appear in Origin's table order and carry
 Origin's labels; the title of each table is in the comment row of its columns: Variable, N analysis, N missing,
@@ -1112,8 +1121,7 @@ switches: the tests of the same file, `crates/cli/tests/analyze.rs` and the two 
   biplot of a covariance analysis with pairwise exclusion, the remark under the eigenvalue table when no group of
   eigenvalues is equal or for a correlation analysis (Sheaf writes the remark only in the measured form), what Origin
   does when `xcomp` or `ycomp` is beyond `npc`, other output options (the component-number selection by Kaiser or
-  percent rule, the "Quantities to Compute" ticks), the behaviour of Origin on a column without spread or with fewer
-  rows than columns, and a sign rule for a component whose sum is exactly zero. One vertical axis differed: the
+  percent rule, the "Quantities to Compute" ticks), and a sign rule for a component whose sum is exactly zero. One vertical axis differed: the
   automatic range of the scores in the covariance run (scores -6.33..7.33) is -7.5 to 10 with step 5 in Origin and
   -8 to 9 in Sheaf's automatic range (`autorange.rs`); the loading axes then follow Sheaf's limits there.
 

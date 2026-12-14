@@ -159,16 +159,16 @@ pub fn pca(columns: &[Vec<f64>], options: &PcaOptions) -> Result<Pca, PcaError> 
                 return Err(PcaError::TooFewRows);
             }
             let (c, r) = cov_corr(&a, &b);
+            // A column without spread takes part, as in Origin 2016 (T719): its variance is 0 and every correlation
+            // with it, its own included, is 0.
             if i == j {
-                cov[i][i] = c;
-                cor[i][i] = 1.0;
-                if c <= 0.0 || !c.is_finite() {
+                if !c.is_finite() {
                     return Err(PcaError::NoSpread(i));
                 }
+                cov[i][i] = c;
+                cor[i][i] = if c > 0.0 { 1.0 } else { 0.0 };
             } else {
-                if !r.is_finite() {
-                    return Err(PcaError::NoSpread(if sd[i] > 0.0 { j } else { i }));
-                }
+                let r = if r.is_finite() { r } else { 0.0 };
                 cov[i][j] = c;
                 cov[j][i] = c;
                 cor[i][j] = r;
@@ -181,7 +181,9 @@ pub fn pca(columns: &[Vec<f64>], options: &PcaOptions) -> Result<Pca, PcaError> 
     let mut order: Vec<usize> = (0..p).collect();
     order.sort_by(|&a, &b| eig.eigenvalues[b].total_cmp(&eig.eigenvalues[a]));
     let eigenvalues: Vec<f64> = order.iter().map(|&k| eig.eigenvalues[k]).collect();
-    let total: f64 = eigenvalues.iter().sum();
+    // Shares of the variance: of the number of variables for a correlation analysis, also when a column without
+    // spread makes the trace smaller (T719: 2.479 of 4 is 61.99 %, the total reaches 75 %), else of the trace.
+    let total: f64 = if options.correlation { p as f64 } else { eigenvalues.iter().sum() };
     let percent: Vec<f64> = eigenvalues.iter().map(|l| 100.0 * l / total).collect();
     let cumulative: Vec<f64> = percent
         .iter()
@@ -218,7 +220,15 @@ pub fn pca(columns: &[Vec<f64>], options: &PcaOptions) -> Result<Pca, PcaError> 
                 let z: f64 = (0..p)
                     .map(|c| {
                         let d = at(c, r) - mean[c];
-                        (if options.correlation { d / sd[c] } else { d }) * v[c]
+                        // A column without spread adds nothing (its loadings are 0).
+                        let d = if !options.correlation {
+                            d
+                        } else if sd[c] > 0.0 {
+                            d / sd[c]
+                        } else {
+                            0.0
+                        };
+                        d * v[c]
                     })
                     .sum();
                 s[r] = z / scale;
@@ -347,10 +357,53 @@ mod tests {
     }
 
     #[test]
+    fn a_column_without_spread_and_fewer_rows_than_columns_as_origin() {
+        // T719, measured in Origin 2016 (re-workspace/scratch/pca-edges, pca npc:=2).
+        let flat = [
+            vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            vec![2.0, 1.0, 4.0, 3.0, 6.0, 5.0],
+            vec![5.0; 6],
+            vec![1.0, 3.0, 2.0, 5.0, 4.0, 6.0],
+        ];
+        let opts = PcaOptions { components: 2, ..PcaOptions::default() };
+        let r = pca(&flat, &opts).unwrap();
+        for (got, want) in r.eigenvalues.iter().zip([2.479463, 0.515869, 0.004668, 0.0]) {
+            near(*got, want, 5e-7);
+        }
+        for (got, want) in r.percent.iter().zip([61.99, 12.90, 0.12, 0.0]) {
+            near(*got, want, 5e-3);
+        }
+        near(r.cumulative[3], 75.0, 1e-9);
+        let pc1 = [0.6339334726333811, 0.537573262222333, 0.0, 0.5560066006969893];
+        let pc2 = [-0.03911639039617696, 0.7402901784538694, 0.0, -0.6711485377225466];
+        for (k, want) in [pc1, pc2].iter().enumerate() {
+            for (got, w) in r.loadings[k].iter().zip(want) {
+                near(*got, *w, 1e-9);
+            }
+        }
+        assert_eq!((r.correlation[2][2], r.correlation[0][2]), (0.0, 0.0));
+        assert!(r.scores[0].iter().all(|s| s.is_finite()));
+        // Covariance: the flat column's variance is 0; shares of the trace (8.678119 is 82.65 %).
+        let c = pca(&flat, &PcaOptions { correlation: false, ..opts }).unwrap();
+        for (got, want) in c.eigenvalues.iter().zip([8.678119, 1.805543, 0.016338, 0.0]) {
+            near(*got, want, 5e-7);
+        }
+        near(c.percent[0], 82.65, 5e-3);
+        // Three rows, four columns: two components carry everything.
+        let short = [vec![1.0, 2.0, 3.0], vec![2.0, 1.0, 4.0], vec![5.0, 7.0, 6.0], vec![1.0, 3.0, 2.0]];
+        let s = pca(&short, &opts).unwrap();
+        for (got, want) in s.eigenvalues.iter().zip([2.377964, 1.622036, 0.0, 0.0]) {
+            near(*got, want, 5e-7);
+        }
+        let pc1 = [0.412950032352378, -0.10762521851076506, 0.6394877180684085, 0.6394877180684084];
+        for (got, w) in s.loadings[0].iter().zip(pc1) {
+            near(*got, w, 1e-9);
+        }
+    }
+
+    #[test]
     fn errors() {
         assert_eq!(pca(&[vec![1.0, 2.0]], &PcaOptions::default()), Err(PcaError::TooFewColumns));
-        let e = pca(&[vec![1.0, 2.0, 3.0], vec![5.0, 5.0, 5.0]], &PcaOptions::default());
-        assert_eq!(e, Err(PcaError::NoSpread(1)));
         assert_eq!(pca(&[vec![1.0], vec![2.0]], &PcaOptions::default()), Err(PcaError::TooFewRows));
     }
 }

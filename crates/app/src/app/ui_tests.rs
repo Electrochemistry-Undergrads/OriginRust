@@ -46,6 +46,7 @@ mod graph_scale;
 mod graph_zoom;
 mod grouped_indexed;
 mod hexbin;
+mod import_columns;
 mod import_themes;
 mod label_frames;
 mod label_whiteout;
@@ -862,7 +863,7 @@ fn a_dropped_data_file_goes_through_the_import_window() {
     assert!(h.state().import.is_some(), "the import window is open");
     assert_eq!(project(&h).windows.len(), 0, "nothing is imported before the user confirms");
     // The preview shows the detected columns.
-    assert!(h.query_by_label("B(Y)").is_some());
+    assert!(h.query_by_label("Import B(Y)").is_some());
     click(&mut h, "Import Mode");
     click(&mut h, "Make a graph of each file");
     click(&mut h, "OK");

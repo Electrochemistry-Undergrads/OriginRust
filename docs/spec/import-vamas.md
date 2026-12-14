@@ -28,6 +28,9 @@ use that reader.
   keeps the preview's columns in their original positions. Only the final table omits those columns
   and shifts the remaining ones left. Each spectrum and file keeps its own choices; re-import retains
   the saved subset.
+  When importing multiple files, **Apply the same column selection to all files** shares the displayed
+  column positions across all files and spectra, including those not previewed. It is off initially;
+  missing positions in narrower spectra are ignored.
 
 ## Supported layouts and limits
 

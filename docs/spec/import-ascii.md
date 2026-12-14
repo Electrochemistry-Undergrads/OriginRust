@@ -333,7 +333,11 @@ without gaps. For example, removing column B moves the original C data into the 
 column. Generated A/B/C short names compact too; explicit names and names used by formulas or scripts
 stay unchanged. Long names, units, values and X/Y roles stay with their data.
 
-Choices are independent for each file and sheet. A sheet selector exposes multi-spectrum files.
+Choices are independent for each file and sheet by default. With multiple files, **Apply the same
+column selection to all files** starts from the displayed sheet's choices and keeps later checkbox
+changes synchronized across every file and sheet, including files not yet previewed. It applies by
+parsed column position: positions absent from a narrower table are ignored, and extra columns stay
+checked. Turning the option off restores the individual choices. A sheet selector exposes multi-spectrum files.
 Select all and Deselect all operate on the displayed sheet; at least one column must remain checked
 in each imported data sheet. The choices apply after the existing range/pattern settings. Changing
 reader settings resets the checkboxes to all selected; switching files or sheets preserves them.

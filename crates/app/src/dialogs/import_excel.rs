@@ -347,7 +347,7 @@ impl ExcelImportDialog {
             Ok(list) => list.iter().map(|c| (c.info.name.clone(), c.info.index)).collect(),
             Err(e) => return Err(e.clone()),
         };
-        let source_selection = self.columns.selection(&path);
+        let source_selection = self.columns.selection_for_sheets(&path, source_sheets.iter().map(|(_, index)| *index));
         let selection = imported
             .workbook
             .sheets
@@ -736,6 +736,7 @@ impl ExcelImportDialog {
         if let Some(cache) = &self.preview {
             match &cache.columns {
                 Ok(columns) if !columns.is_empty() => {
+                    self.columns.batch_controls(ui, &cache.key.0, cache.key.1, self.files.len());
                     self.columns.controls(ui, &cache.key.0, cache.key.1, columns.len());
                     egui::ScrollArea::vertical().id_salt("excel_import_columns").max_height(110.0).show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
@@ -1019,6 +1020,40 @@ mod tests {
         assert_eq!(column_letters(702), "ZZ");
         assert_eq!(column_letters(703), "AAA");
         assert_eq!(column_letters(16384), "XFD");
+    }
+
+    #[test]
+    fn shared_excel_column_selection_reaches_unvisited_files_and_sheets() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let first = selection_file("shared-first", 4);
+        let second = selection_file("shared-second", 3);
+        let mut dialog = ExcelImportDialog::new(vec![first.clone(), second.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 850.0)).build_state(
+            |ctx, dialog: &mut ExcelImportDialog| {
+                let _ = dialog.show(ctx, None);
+            },
+            dialog,
+        );
+        h.run_steps(6);
+        h.get_by_label("B: Signal 1").click();
+        h.run_steps(6);
+        h.get_by_label("Apply the same column selection to all files").click();
+        h.run_steps(6);
+        for index in 0..2 {
+            let imported = h.state_mut().read(index).unwrap();
+            assert_eq!(imported.workbook.sheets[0].columns.len(), if index == 0 { 3 } else { 2 });
+            assert_eq!(imported.workbook.sheets[1].columns.len(), 2);
+            assert_eq!(imported.workbook.sheets[0].columns[1].numeric().unwrap(), [2.0, 3.0]);
+            assert_eq!(
+                imported.workbook.source.unwrap().excluded_columns,
+                BTreeMap::from([(0, vec![1]), (1, vec![1])])
+            );
+        }
+        let _ = std::fs::remove_dir_all(first.parent().unwrap());
+        let _ = std::fs::remove_dir_all(second.parent().unwrap());
     }
 
     #[test]

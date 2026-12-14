@@ -133,3 +133,90 @@ fn import_wizard_uses_the_same_column_checkboxes_and_compacts_only_at_finish() {
     assert_eq!(b.sheet().columns[1].short_name, "B");
     assert_eq!(b.sheet().columns[1].long_name, "keep");
 }
+
+const ALL_FILES: &str = "Apply the same column selection to all files";
+
+#[test]
+fn a_shared_column_selection_reaches_unvisited_files_with_different_widths() {
+    let a = source("columns-all-first", "first");
+    let b = csv_file("columns-all-wide", "wide", "time,discard,keep,extra\n1,10,100,7\n2,20,200,8\n3,30,300,9\n");
+    let c = csv_file("columns-all-narrow", "narrow", "time,discard\n1,10\n2,20\n3,30\n");
+    let mut h = start(vec![]);
+    open(&mut h, vec![a, b, c]);
+    assert!(!checked(&h, ALL_FILES), "independent selection remains the default");
+    click(&mut h, "Import B(Y)");
+    click(&mut h, ALL_FILES);
+    assert!(checked(&h, ALL_FILES));
+    click(&mut h, "OK");
+    let books: Vec<_> = project(&h).workbooks().collect();
+    assert_eq!(books.iter().map(|b| b.sheet().columns.len()).collect::<Vec<_>>(), [2, 3, 1]);
+    assert_eq!(books[1].sheet().columns[1].long_name, "keep");
+    assert_eq!(books[1].sheet().columns[2].long_name, "extra");
+    for book in books {
+        assert_eq!(book.source.as_ref().unwrap().excluded_columns.get(&0), Some(&vec![1]));
+    }
+}
+
+#[test]
+fn shared_choices_update_from_any_file_and_turning_off_restores_individual_choices() {
+    let a = source("columns-share-toggle-first", "first");
+    let b = source("columns-share-toggle-second", "second");
+    let mut h = start(vec![]);
+    open(&mut h, vec![a.clone(), b.clone()]);
+    click(&mut h, "Import B(Y)");
+    click(&mut h, ALL_FILES);
+    click(&mut h, b.file_name().unwrap().to_str().unwrap());
+    assert!(!checked(&h, "Import B(Y)"));
+    click(&mut h, "Import C(Y)");
+    click(&mut h, a.file_name().unwrap().to_str().unwrap());
+    assert!(!checked(&h, "Import C(Y)"));
+    click(&mut h, ALL_FILES);
+    assert!(!checked(&h, "Import B(Y)"));
+    assert!(checked(&h, "Import C(Y)"));
+    click(&mut h, b.file_name().unwrap().to_str().unwrap());
+    assert!(checked(&h, "Import B(Y)"));
+    assert!(checked(&h, "Import C(Y)"));
+}
+
+#[test]
+fn shared_xps_selection_covers_every_spectrum_even_when_a_column_is_missing() {
+    let a = source("columns-share-xps-first", "placeholder").with_file_name("first.vms");
+    let b = source("columns-share-xps-second", "placeholder").with_file_name("second.vms");
+    let fixture = include_bytes!("../../../../io/tests/fixtures/vamas/xps.vms");
+    std::fs::write(&a, fixture).unwrap();
+    std::fs::write(&b, fixture).unwrap();
+    let mut h = start(vec![]);
+    open(&mut h, vec![a, b]);
+    click(&mut h, ALL_FILES);
+    let third_x = h.get_by_label("Import C(Y)").rect().center().x;
+    click(&mut h, "Import C(Y)");
+    assert!((h.get_by_label("Import C(Y)").rect().center().x - third_x).abs() < 0.5);
+    click(&mut h, "OK");
+    let books: Vec<_> = project(&h).workbooks().collect();
+    assert_eq!(books.len(), 2);
+    for book in books {
+        assert_eq!(book.sheets.iter().map(|s| s.columns.len()).collect::<Vec<_>>(), [2, 2]);
+        assert_eq!(book.sheets[0].columns[1].long_name, "counts");
+        assert_eq!(book.sheets[1].columns[1].numeric().unwrap(), [40.0, 50.0, 60.0]);
+    }
+}
+
+#[test]
+fn wizard_shares_column_choices_across_all_files_at_finish() {
+    let a = source("columns-share-wizard-first", "first");
+    let b = source("columns-share-wizard-second", "second");
+    let mut h = start(vec![]);
+    let mut wizard = ImportWizard::new(vec![a, b]);
+    wizard.show_page(WizardPage::DataColumns);
+    h.state_mut().import_wizard = Some(wizard);
+    settle(&mut h);
+    click(&mut h, "Import B(Y)");
+    click(&mut h, ALL_FILES);
+    click(&mut h, "Finish");
+    let books: Vec<_> = project(&h).workbooks().collect();
+    assert_eq!(books.len(), 2);
+    for book in books {
+        assert_eq!(book.sheet().columns.len(), 2);
+        assert_eq!(book.sheet().columns[1].long_name, "keep");
+    }
+}

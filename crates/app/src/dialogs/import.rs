@@ -277,8 +277,8 @@ impl ImportDialog {
 
     pub(super) fn read(&self, index: usize) -> Result<Imported, String> {
         let mut imported = self.read_unfiltered(index)?;
-        sheaf_io::apply_import_column_selection(&mut imported, &self.columns.selection(&self.files[index]))
-            .map_err(|e| e.to_string())?;
+        let selection = self.columns.selection_for_sheets(&self.files[index], 0..imported.workbook.sheets.len());
+        sheaf_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
         Ok(imported)
     }
 
@@ -847,6 +847,7 @@ impl ImportDialog {
         }
         let sheet = &book.sheets[self.preview_sheet];
         let path = &self.files[self.current];
+        self.columns.batch_controls(ui, path, self.preview_sheet, self.files.len());
         self.columns.controls(ui, path, self.preview_sheet, sheet.columns.len());
         let more_sheets = if book.sheets.len() > 1 { format!(", {} sheets", book.sheets.len()) } else { String::new() };
         ui.weak(format!(

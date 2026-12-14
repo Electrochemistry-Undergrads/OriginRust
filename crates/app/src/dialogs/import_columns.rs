@@ -9,12 +9,15 @@ use std::path::{Path, PathBuf};
 pub(super) struct ImportColumns {
     excluded: BTreeMap<PathBuf, BTreeMap<usize, Vec<usize>>>,
     counts: BTreeMap<PathBuf, BTreeMap<usize, usize>>,
+    /// While enabled, one set of unchecked positions is used for every file and sheet.
+    all_files: Option<Vec<usize>>,
 }
 
 impl ImportColumns {
     pub fn clear(&mut self) {
         self.excluded.clear();
         self.counts.clear();
+        self.all_files = None;
     }
 
     pub fn selection(&self, path: &Path) -> BTreeMap<usize, Vec<usize>> {
@@ -25,6 +28,39 @@ impl ImportColumns {
             .filter(|(_, columns)| !columns.is_empty())
             .map(|(&sheet, columns)| (sheet, columns.clone()))
             .collect()
+    }
+
+    pub fn selection_for_sheets(
+        &self,
+        path: &Path,
+        sheets: impl IntoIterator<Item = usize>,
+    ) -> BTreeMap<usize, Vec<usize>> {
+        match &self.all_files {
+            Some(columns) if columns.is_empty() => BTreeMap::new(),
+            Some(columns) => sheets.into_iter().map(|sheet| (sheet, columns.clone())).collect(),
+            None => self.selection(path),
+        }
+    }
+
+    fn exclusions_mut(&mut self, path: &Path, sheet: usize) -> &mut Vec<usize> {
+        match &mut self.all_files {
+            Some(columns) => columns,
+            None => self.excluded.entry(path.to_path_buf()).or_default().entry(sheet).or_default(),
+        }
+    }
+
+    pub fn batch_controls(&mut self, ui: &mut egui::Ui, path: &Path, sheet: usize, files: usize) {
+        if files < 2 {
+            return;
+        }
+        let mut enabled = self.all_files.is_some();
+        if ui.checkbox(&mut enabled, "Apply the same column selection to all files").changed() {
+            self.all_files =
+                enabled.then(|| self.excluded.get(path).and_then(|s| s.get(&sheet)).cloned().unwrap_or_default());
+        }
+        if enabled {
+            ui.weak("Uses these column positions in every file and sheet.");
+        }
     }
 
     pub fn restore(&mut self, path: &Path, mut selection: BTreeMap<usize, Vec<usize>>) {
@@ -40,7 +76,8 @@ impl ImportColumns {
     }
 
     fn selected(&self, path: &Path, sheet: usize, col: usize) -> bool {
-        !self.excluded.get(path).and_then(|s| s.get(&sheet)).is_some_and(|c| c.binary_search(&col).is_ok())
+        let excluded = self.all_files.as_ref().or_else(|| self.excluded.get(path).and_then(|s| s.get(&sheet)));
+        !excluded.is_some_and(|c| c.binary_search(&col).is_ok())
     }
 
     pub fn checkbox(
@@ -54,7 +91,7 @@ impl ImportColumns {
         let mut selected = self.selected(path, sheet, col);
         let response = ui.push_id((path, sheet, col), |ui| ui.checkbox(&mut selected, label)).inner;
         if response.changed() {
-            let excluded = self.excluded.entry(path.to_path_buf()).or_default().entry(sheet).or_default();
+            let excluded = self.exclusions_mut(path, sheet);
             match (selected, excluded.binary_search(&col)) {
                 (true, Ok(at)) => {
                     excluded.remove(at);
@@ -71,10 +108,10 @@ impl ImportColumns {
         ui.horizontal(|ui| {
             ui.label("Columns to import:");
             if ui.small_button("Select all").clicked() {
-                self.excluded.entry(path.to_path_buf()).or_default().remove(&sheet);
+                self.exclusions_mut(path, sheet).clear();
             }
             if ui.small_button("Deselect all").clicked() {
-                self.excluded.entry(path.to_path_buf()).or_default().insert(sheet, (0..count).collect());
+                *self.exclusions_mut(path, sheet) = (0..count).collect();
             }
             let selected = (0..count).filter(|&col| self.selected(path, sheet, col)).count();
             ui.weak(format!("{selected} of {count} selected"));

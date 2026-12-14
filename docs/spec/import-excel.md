@@ -474,6 +474,10 @@ has not been seen (section 10).
   names, formulas or scripts require them to remain stable. Reader-option changes reset these choices;
   switching files or sheets preserves them. They are saved with the imported source for re-import and
   restored when the source's subset settings reopen, but are not part of a last-used dialog theme.
+  With multiple files, **Apply the same column selection to all files** uses the displayed choices
+  for every file and sheet, including ones not previewed. Changes made while enabled update the shared
+  choices. Missing positions are ignored and extra columns stay checked. Turning it off restores
+  individual choices. Each imported source saves its resulting selection for re-import.
 - **Result.** The import is one undo step, "Import data", as for text files. The status bar says
   "Imported N file(s), M Excel sheet(s)". Every warning of the reader (skipped hidden or chart sheets,
   formulas without a stored value, text among numbers, dates before 1900) goes to the Messages Log and to

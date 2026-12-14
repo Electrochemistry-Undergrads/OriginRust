@@ -1,0 +1,39 @@
+newbook;
+col(1) = {1, 2, 3, 4, 5};
+wks.addcol(); col(2) = {1, 1, 1, 1, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF1> rt:=<new name:=RT1>;
+#[Book1]RT1
+newbook;
+col(1) = {1, 2, 3, 4, 5};
+wks.addcol(); col(2) = {0, 1, 1, 1, 1};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF2> rt:=<new name:=RT2>;
+#[Book2]RT2
+newbook;
+col(1) = {2, 4, 4, 7, 9, 11, 11, 14, 16, 19, 23, 23, 5, 6, 10, 12, 12, 18, 21, 3, 8, 13, 20, 22};
+wks.addcol(); col(2) = {0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1};
+wks.addcol(); col(3) = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 4};
+kaplanmeier irng:=(1,2,3) censor:=1 quartile:=1 mean:=1 logrank:=1 breslow:=1 tarone:=1 rd:=<new name:=SF3> rt:=<new name:=RT3>;
+#[Book3]RT3
+newbook;
+col(1) = {2, 4, 4, 7, 9, 11};
+wks.addcol(); col(2)[1]$="c"; col(2)[2]$="e"; col(2)[3]$="e"; col(2)[4]$="c"; col(2)[5]$="e"; col(2)[6]$="e";
+kaplanmeier irng:=(1,2) censor:=c quartile:=1 mean:=1 rd:=<new name:=SF4> rt:=<new name:=RT4>;
+#[Book4]RT4
+kaplanmeier irng:=(1,2) censor:="c" quartile:=1 mean:=1 rd:=<new name:=SF5> rt:=<new name:=RT5>;
+#[Book4]RT5
+newbook;
+col(1) = {2, 4, 4, 7, 9, 11, 3, 5, 8};
+wks.addcol(); col(2) = {0, 0, 1, 0, 0, 1, 1, 1, 1};
+wks.addcol(); col(3) = {1, 1, 1, 1, 1, 1, 2, 2, 2};
+kaplanmeier irng:=(1,2,3) censor:=1 quartile:=1 mean:=1 logrank:=1 breslow:=1 tarone:=1 rd:=<new name:=SF6> rt:=<new name:=RT6>;
+#[Book5]RT6
+newbook;
+col(1) = {-2, 1, 3, 4, 6};
+wks.addcol(); col(2) = {0, 0, 1, 0, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF7> rt:=<new name:=RT7>;
+#[Book6]RT7
+newbook;
+col(1) = {1, 2, 3, 4, 5, 6};
+wks.addcol(); col(2) = {0, 0, 1, 0, 1, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF8> rt:=<new name:=RT8>;
+#[Book7]RT8

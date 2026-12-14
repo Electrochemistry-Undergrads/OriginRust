@@ -36,7 +36,12 @@ Choices (defaults in bold, Origin's names):
 - Number of points of the evenly spaced choices: **Auto** (five times the mean number of points per curve,
   at most 1000), or a number.
 - Interpolation: **linear**, cubic spline, Akima spline (the same interpolators as Interpolate/Extrapolate;
-  splines continue their end cubic in Full X Range and are missing outside a curve's range otherwise).
+  splines continue their end cubic in Full X Range and are missing outside a curve's range otherwise). The cubic
+  spline is a natural spline, as Origin 2016's Spline (`interp:=1`) is (measured T729: y = x^2 on 0..5 averaged
+  with 10 - x on 1..6 over the full range 0..6 in 13 points gave 4.92105263157895 at 0.5, 17.0789473684211 at 5.5
+  and 19 at 6: the natural spline through the curve's own points, continued past its end by its end cubic; a
+  not-a-knot spline gives 4.875 and a straight continuation 17.105). Origin's B-Spline (`interp:=2`) has no Sheaf
+  counterpart; Sheaf offers Akima instead.
 - Standard deviation: the sample standard deviation (divisor n - 1), missing where fewer than two curves
   contribute; the standard error is SD / sqrt(n). Mean and SD ignore curves that have no value at that X.
 
@@ -149,8 +154,8 @@ Polygon Area (`polyarea`, Area Type Mathematical Area or Absolute Area (default)
 
 Each item is what Origin has to be asked; Sheaf's current choice is stated above.
 
-1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared: T729). Still open:
-   spline interpolation next to a curve's end, Origin's Custom X choice and Follow Curve Trace (an X that turns
+1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared, and the spline next to
+   a curve's end: T729). Still open: Origin's B-Spline numbers, Origin's Custom X choice and Follow Curve Trace (an X that turns
    back is sorted, measured in T325).
 7. Intersect: more or fewer than two input curves (Origin may accept a reference curve or a range of several);
    (measured T722, `re-workspace/scratch/intersect-touch`: Origin lists the points by X from the smallest up, also

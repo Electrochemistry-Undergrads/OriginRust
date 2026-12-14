@@ -8,7 +8,7 @@
 //! All functions take parallel `x` and `y` slices. A point with a missing (non-finite) X or Y is
 //! dropped before anything else.
 
-use crate::interp::{Extrapolation, InterpMethod, InterpOptions, interp1};
+use crate::interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, interp1};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -297,7 +297,14 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
                 let xs: Vec<f64> = curve.iter().map(|p| p.0).collect();
                 let ys: Vec<f64> = curve.iter().map(|p| p.1).collect();
                 let extrapolation = if full { Extrapolation::Extrapolate } else { Extrapolation::Missing };
-                let opts = InterpOptions { method, extrapolation, ..InterpOptions::default() };
+                // Origin 2016's Spline is a natural cubic spline, continued past the ends by its end cubic (T729: y = x^2
+                // on 0..5 averaged with a line gave 0.342105 at 0.5 and 29.657895 at 5.5).
+                let opts = InterpOptions {
+                    method,
+                    extrapolation,
+                    boundary: SplineBoundary::Natural,
+                    ..InterpOptions::default()
+                };
                 for (&k, v) in inside.iter().zip(interp1(&xs, &ys, &at, &opts)) {
                     out[k] = v;
                 }
@@ -1087,6 +1094,37 @@ mod tests {
     }
 
     #[test]
+    fn full_range_spline_is_natural_and_continues_its_end_cubic_as_origin() {
+        // Origin 2016 (T729, re-workspace/scratch/t729/cm2.out.txt): avecurves avex:=full interp:=1 (Spline) npts:=13
+        // of y = x^2 on 0..5 and y = 10 - x on 1..6.
+        let x1 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        let y1 = x1.map(|x: f64| x * x);
+        let x2 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let y2 = x2.map(|x: f64| 10.0 - x);
+        let o = AverageOptions { x: CommonX::Evenly(13), range: XRange::Full, method: AverageMethod::CubicSpline };
+        let r = average_curves(&[(&x1, &y1), (&x2, &y2)], &o).unwrap();
+        let origin = [
+            5.0,
+            4.9210526315789478,
+            5.0,
+            5.3618421052631575,
+            6.0,
+            6.8815789473684212,
+            8.0,
+            9.3618421052631575,
+            11.0,
+            12.921052631578947,
+            15.0,
+            17.078947368421055,
+            19.0,
+        ];
+        for (k, (m, o)) in r.mean.iter().zip(origin).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "{k}: {m} vs Origin {o}");
+        }
+        assert_eq!(r.n, [2; 13]);
+    }
+
+    #[test]
     fn same_as_source_x_pools_the_points_as_origin() {
         // Measured in Origin 2016 (T729, re-workspace/scratch/t729/cm1.out.txt): avecurves avex:=same with X 0..4
         // and 0.5..4.5 lists every X with the one curve that has it; X 3 and 3.0000000001 are one X.
@@ -1174,16 +1212,22 @@ mod tests {
     }
 
     #[test]
-    fn spline_method_reproduces_a_cubic_exactly_enough() {
-        // A cubic spline (not-a-knot) is exact for a cubic: y = x^3 on two different grids.
+    fn spline_method_reproduces_a_line_and_is_smooth_between_points() {
+        // The natural cubic spline of Origin's Spline (T729) is exact for a straight line and close for a smooth curve.
         let xa: Vec<f64> = (0..=8).map(|k| f64::from(k) * 0.5).collect();
         let xb: Vec<f64> = (0..=6).map(|k| f64::from(k) * 0.7).collect();
-        let ya: Vec<f64> = xa.iter().map(|x| x * x * x).collect();
-        let yb: Vec<f64> = xb.iter().map(|x| x * x * x).collect();
+        let line = |x: &f64| 3.0 * x - 1.0;
+        let (ya, yb): (Vec<f64>, Vec<f64>) = (xa.iter().map(line).collect(), xb.iter().map(line).collect());
         let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::CubicSpline, ..sheaf_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         for (x, m) in r.x.iter().zip(&r.mean) {
-            assert!((m - x * x * x).abs() < 1e-9, "{x} {m}");
+            assert!((m - line(x)).abs() < 1e-12, "{x} {m}");
+        }
+        let (ya, yb): (Vec<f64>, Vec<f64>) =
+            (xa.iter().map(|x| x.sin()).collect(), xb.iter().map(|x| x.sin()).collect());
+        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
+        for (x, m) in r.x.iter().zip(&r.mean) {
+            assert!((m - x.sin()).abs() < 2e-2, "{x} {m}");
         }
     }
 

@@ -3388,6 +3388,24 @@ mod tests {
     }
 
     #[test]
+    fn a_window_appended_twice_takes_the_next_free_names_and_keeps_its_long_name() {
+        // Origin 2016 (T732, re-workspace/scratch/t732/wf2.out.txt): a workbook file opened twice next to Book1 gave
+        // Book2 and Book3, both with the long name "My data".
+        let mut here = Project::new();
+        let book = here.add_workbook("");
+        here.workbook_mut(book).unwrap().long_name = "My data".into();
+        for _ in 0..2 {
+            let mut other = Project::new();
+            let ob = other.add_workbook("");
+            other.workbook_mut(ob).unwrap().long_name = "My data".into();
+            here.append_windows(other);
+        }
+        let names: Vec<(String, String)> = here.workbooks().map(|b| (b.name.clone(), b.long_name.clone())).collect();
+        let want = ["Book1", "Book2", "Book3"].map(|n| (n.to_string(), "My data".to_string()));
+        assert_eq!(names, want);
+    }
+
+    #[test]
     fn append_renames_the_books_that_formulas_of_the_appended_windows_read() {
         let mut here = Project::new();
         here.add_workbook("");

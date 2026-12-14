@@ -45,9 +45,25 @@ Attempt on 2026-11-15 (Windows, Origin 2016, `re-workspace/scratch/t54`, local o
 driven through File > Save Window As with `tools/origin-ref/origin-dialog.ps1` (the T30 probe of 2026-11-14
 did get `save -i` to write a `.ogw` once, with a file name that had another extension).
 
-Until then every choice below is Sheaf's own.
+**Measured 2026-12-14 (T732, Origin 2016, `tools/origin-ref/window-files-suite1.lines.txt` and `-suite2`, raw output
+`re-workspace/scratch/t732/wf1.out.txt`, `wf2.out.txt`).** This time `save -i %WORK%g1.ogg` and `save -i %WORK%b1.ogw`
+wrote the files from a script (15.9 and 8.7 kB) and `doc -a file` opened them:
 
-## 3. Sheaf's choices (labelled as such; none measured)
+- Question 1, data: a graph file carries the plotted data itself, not the workbook. With every workbook deleted,
+  opening the graph file made `Graph1` and no workbook; its plot read a loose dataset `Book1_B` (the source column's
+  dataset name) and still had its plot. Opening it again made `Graph2` reading `Book1A_B` (a renamed copy). With the
+  source book still open, the opened graph read its own copy too (`Book1A_B`), not the open book.
+- Question 4, name clashes: a workbook file opened next to `Book1` became `Book2`, a second time `Book3`; a graph file
+  next to `Graph1` became `Graph2`, then `Graph3`: the smallest free name of the kind, without asking. The long name
+  stays ("My data", "My graph").
+- Question 8: a file opened twice makes two windows.
+
+Questions 2, 3, 5, 6 and 7 stay open (the dialog, folders, formulas, recent lists).
+
+Sheaf has no loose datasets, so its graph file holds the source workbooks whole (table below); the names and the
+second copy follow Origin.
+
+## 3. Sheaf's choices (labelled as such; renames and opening twice as measured in T732)
 
 | Choice | Value |
 |---|---|
@@ -65,7 +81,7 @@ Until then every choice below is Sheaf's own.
 | Opening | the windows are added with `Project::append_windows`: ids moved past the open project's, names that are taken replaced by free `Book<n>` / `Graph<n>` names (smallest free number), column ids fresh, graphs keep plotting their own columns |
 | Where opened windows go | the root folder of the open project, no new folder (File > Append makes a folder named after the file; one window does not need one) |
 | Formulas after a rename | a renamed book is followed: `[Book1]` in the formulas of the opened workbooks becomes `[Book3]` when `Book1` was renamed to `Book3` (the same fix applies to File > Append, which dropped these references before) |
-| Opening twice | two copies, the second renamed |
+| Opening twice | two copies, the second renamed (as Origin, T732; long names kept) |
 | Never a project | `project_file::load` and `open_project` refuse a window file (`IoError::IsAWindowFile`); `window_file::load_window` refuses a project (`IoError::NotAWindowFile`); `is_project_file` is false for a window file, also one renamed to `.sheaf` |
 | Writing | to a temporary file next to the target, renamed over it (as a project); a failed save leaves the old file |
 | Unknown marker, version 99, damaged archive, missing data member | an error that names the file and the member; nothing is added to the project |

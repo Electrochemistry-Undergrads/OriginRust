@@ -1,0 +1,41 @@
+newbook name:=Data;
+string bk$=page.name$;
+$bk$
+page.longname$="My data";
+col(1) = {1, 2, 3, 4};
+col(2) = {2, 4, 6, 8};
+plotxy iy:=(1,2) plot:=202 ogl:=<new>;
+string gr$=page.name$;
+$gr$
+page.longname$="My graph";
+save -i %WORK%g1.ogg;
+win -a %(bk$);
+save -i %WORK%b1.ogw;
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+doc -a %WORK%b1.ogw;
+string pn$=page.name$;
+$pn$
+$page.longname$
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+doc -a %WORK%b1.ogw;
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+doc -a %WORK%g1.ogg;
+string pn$=page.name$;
+$pn$
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+layer -c;
+?count
+string ds$="%C";
+$ds$
+win -cd %(bk$);
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+doc -a %WORK%g1.ogg;
+string L$=""; doc -e P { L$ = L$ + "%H(" + page.longname$ + ") "; };
+$L$
+layer -c;
+?count

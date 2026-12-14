@@ -95,13 +95,17 @@ def fmt_arg(v):
 PLACE = re.compile(r'\{(@?)([A-Za-z_][A-Za-z0-9_]*)(\|index)?\}')
 
 
-def render(template, args, var_prefix, outs):
-    """Fill {arg}, {arg|index} (column letter -> 1-based number) and {@output} (a fresh LabTalk variable)."""
+def render(template, args, var_prefix, outs, book=None):
+    """Fill {arg}, {arg|index} (column letter -> 1-based number), {@output} (a fresh LabTalk variable) and {book}
+    (the short name of the case's Origin workbook, for ranges such as `[{book}]Sheet1!B`; an argument called
+    `book` wins)."""
     def sub(m):
         at, name, idx = m.groups()
         if at:
             outs.append(name)
             return f'{var_prefix}{name}'
+        if name == 'book' and book and name not in args:
+            return book
         if name not in args:
             raise KeyError(f'placeholder {{{name}}} has no argument')
         v = args[name]
@@ -158,12 +162,12 @@ def gen(argv):
             prefix = f'c{cn}_'
             outs = []
             call = c['origin']
-            body = [render(l, c.get('args', {}), prefix, outs) for l in (call if isinstance(call, list) else [call])]
             short = book_names[c['book']]
+            body = [render(l, c.get('args', {}), prefix, outs, short) for l in (call if isinstance(call, list) else [call])]
             lines.append(f'octag$ = "CASE {key}";')
             lines.append(f'win -a {short};')
             for l in c.get('pre', []):
-                lines.append(render(l, c.get('args', {}), prefix, []))
+                lines.append(render(l, c.get('args', {}), prefix, [], short))
             if outs:
                 lines.append(' '.join(f'double {prefix}{o} = NANUM;' for o in dict.fromkeys(outs)))
             lines.extend(body)

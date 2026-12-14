@@ -78,6 +78,8 @@ The pieces:
 - **origin**: the Origin call, one line or a list. `{arg}` is replaced by the argument (`true`/`false` become 1/0),
   `{arg|index}` turns a column letter into its number, and `{@name}` is an output read back from a LabTalk variable
   (declared as missing before the call, so a failed call reads as missing, never a stale value).
+- **{book}** in a line (not an argument of the case): the short name of the case's Origin workbook, for ranges that
+  must name it, such as `fitMR dep:=[{book}]Sheet1!C ...` or `result1:=[{book}]FitNL1`. An argument called `book` wins.
 - **pre**: LabTalk lines run before the call (e.g. `wks.ncols = 3;` to clear the previous run's results).
 - **sheet**: outputs read from a dump of one sheet of the case's book after the call (`sheet_name`, default
   `Sheet1`; a report sheet made with `rt:=<new name:=R>` is `R`):

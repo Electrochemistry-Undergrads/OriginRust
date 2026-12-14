@@ -377,8 +377,16 @@ pub(crate) fn load_template_file(path: &Path) -> Result<(Project, String), IoErr
 /// refused when a project is wanted, a file without the wanted marker otherwise. Returns the marker.
 fn load_any(path: &Path, want: Want) -> Result<(Project, Option<String>), IoError> {
     let file = File::open(path).map_err(|e| IoError::io(path, e))?;
-    let mut archive =
-        ZipArchive::new(BufReader::new(file)).map_err(|source| IoError::Zip { path: path.to_path_buf(), source })?;
+    load_from(BufReader::new(file), path, want)
+}
+
+/// [`load_any`] from any reader; `path` names the file in errors (tests read damaged copies from memory, T720).
+fn load_from<R: Read + std::io::Seek>(
+    reader: R,
+    path: &Path,
+    want: Want,
+) -> Result<(Project, Option<String>), IoError> {
+    let mut archive = ZipArchive::new(reader).map_err(|source| IoError::Zip { path: path.to_path_buf(), source })?;
 
     let manifest_bytes =
         read_member(&mut archive, path, MANIFEST)?.ok_or_else(|| IoError::NotAProject { path: path.to_path_buf() })?;
@@ -577,6 +585,30 @@ mod tests {
 
     fn same_data(a: &Project, b: &Project) {
         assert_eq!(a, b, "project description and column data are equal");
+    }
+
+    #[test]
+    fn damaged_bytes_give_errors_not_panics() {
+        // Every byte of a saved project set to 0x00 and 0xFF in turn, read from memory (T720): an error or a
+        // project, never a panic. (Writing each copy to disk instead took seconds a file here: the scanner.)
+        let dir = TempDir::new("damaged");
+        let path = dir.file("demo.sheaf");
+        save(&sample(), &path).unwrap();
+        let file = std::fs::read(&path).unwrap();
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let mut panics = Vec::new();
+        for at in 0..file.len() {
+            for v in [0x00u8, 0xFF] {
+                let mut b = file.clone();
+                b[at] = v;
+                if std::panic::catch_unwind(|| drop(load_from(Cursor::new(b), &path, Want::Project))).is_err() {
+                    panics.push((at, v));
+                }
+            }
+        }
+        std::panic::set_hook(hook);
+        assert!(panics.is_empty(), "{} of {} bytes: {:?}", panics.len(), file.len(), &panics[..panics.len().min(12)]);
     }
 
     #[test]

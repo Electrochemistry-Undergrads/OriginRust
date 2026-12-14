@@ -335,6 +335,73 @@ fn worksheet_rows(ws: &sheaf_core::Worksheet) -> Vec<Vec<f64>> {
         .collect()
 }
 
+/// A sheet as Origin's T726 probes built it: X values in the first data row of each data column,
+/// Y values 100, 200, 300 in the first column.
+fn x_in_row1(xs: &[f64]) -> Vec<Column> {
+    let mut data: Vec<Vec<f64>> = vec![vec![0.0, 100.0, 200.0, 300.0]];
+    for (k, x) in xs.iter().enumerate() {
+        let k = k as f64;
+        data.push(vec![*x, 1.0 + k, 2.0 + k, 3.0 + k]);
+    }
+    cols(&data.iter().map(Vec::as_slice).collect::<Vec<_>>())
+}
+
+/// The even-spacing tolerance as Origin 2016's w2m applies it (T726): for every set, the largest
+/// tolerance Origin refused and the smallest it accepted, swept in steps of 1, 0.1, 0.05, 0.01 or
+/// 0.005 percent. Origin counts only steps above the mean step (signed), relative to the size of the
+/// mean step, and rounds the percentage to two decimals.
+#[test]
+fn the_even_spacing_tolerance_counts_only_steps_above_the_mean() {
+    let x = XyLayout::XAcrossColumns;
+    let o = opts(x, LabelSource::FirstRow, true);
+    let cases: &[(&str, &[f64], f64, f64)] = &[
+        ("A", &[0.0, 1.0, 2.0, 3.1], 6.445, 6.45),
+        ("B", &[0.0, 1000.0, 2000.0, 3100.0], 6.0, 7.0),
+        ("J", &[0.0, 1.2, 2.4, 3.2, 4.0], 19.0, 20.0),
+        ("K", &[0.0, 1.0, 2.0, 3.0, 4.0, 5.5], 36.35, 36.36),
+        ("L", &[0.0, 0.8, 1.6, 2.8, 4.0], 19.0, 20.0),
+        ("N", &[3.1, 2.0, 1.0, 0.0], 3.225, 3.23),
+        ("Q", &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0], 79.0, 80.0),
+        ("R", &[0.0, 1.0, 2.0, 2.5, 3.5, 4.5], 11.1, 11.11),
+        ("S", &[4.5, 3.5, 2.5, 2.0, 1.0, 0.0], 44.0, 45.0),
+        ("T", &[0.0, -1.0, -2.0, -3.1], 3.0, 4.0),
+        ("U", &[10.0, 9.0, 8.0, 6.8], 6.24, 6.25),
+    ];
+    for (name, xs, refused, accepted) in cases {
+        let d = x_in_row1(xs);
+        for lr in [false, true] {
+            let at = |t: f64| convert(&d, &W2mOptions { tolerance_percent: t, linear_fit: lr, ..o.clone() });
+            assert!(at(*refused).is_err(), "{name} (lr {lr}): Origin refuses at {refused} %");
+            assert!(at(*accepted).is_ok(), "{name} (lr {lr}): Origin accepts at {accepted} %");
+        }
+    }
+    // The Y values in the first column follow the same rule (Origin: refused at 19, accepted at 20).
+    let ys = [0.0, 1.2, 2.4, 3.2, 4.0];
+    let mut data = vec![[0.0].iter().chain(&ys).copied().collect::<Vec<f64>>()];
+    for k in 0..3 {
+        data.push((0..=ys.len()).map(|r| if r == 0 { 10.0 * (k + 1) as f64 } else { (k + r - 1) as f64 }).collect());
+    }
+    let d = cols(&data.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    assert!(convert(&d, &W2mOptions { tolerance_percent: 19.0, ..o.clone() }).is_err());
+    assert!(convert(&d, &W2mOptions { tolerance_percent: 20.0, ..o.clone() }).is_ok());
+}
+
+/// `lr` places the first and last coordinate on the least-squares line through all of them:
+/// Origin 2016 gave X from -0.02 to 3.07 for 0, 1, 2, 3.1 (T726).
+#[test]
+fn the_linear_fit_estimate_is_the_least_squares_line() {
+    let o = W2mOptions {
+        tolerance_percent: 10.0,
+        linear_fit: true,
+        ..opts(XyLayout::XAcrossColumns, LabelSource::FirstRow, true)
+    };
+    let m = convert(&x_in_row1(&[0.0, 1.0, 2.0, 3.1]), &o).unwrap();
+    let want = [-0.02, 1.01, 2.04, 3.07];
+    for (c, w) in want.iter().enumerate() {
+        same(m.x_at(c), Some(*w), &format!("lr x[{c}]"));
+    }
+}
+
 fn check_sheet(ws: &sheaf_core::Worksheet, name: &str) {
     let fx = fixture();
     let rows = fx[name]["rows"].as_array().unwrap_or_else(|| panic!("case {name}"));
@@ -379,4 +446,42 @@ fn matrix_to_worksheet_direct_and_xyz() {
     check_sheet(&to_ws(&gap, &xyz(XyzOrder::XConstFirst, false)), "m2w-xyz-missing-notrim");
     check_sheet(&to_ws(&gap, &xyz(XyzOrder::XConstFirst, true)), "m2w-xyz-missing-trim");
     let _ = matrix_convert::XyzOrder::default();
+}
+
+/// m2w into a user-defined parameter row and the designation of the coordinate column, as Origin
+/// 2016 gave them (T726): the coordinates go into the row of the data columns only (`[] [10] [20]
+/// [30] [40]`), and the first column is Y for X across columns but X for Y across columns.
+#[test]
+fn matrix_to_worksheet_writes_coordinates_into_a_parameter_row() {
+    let m = std_base();
+    let freq = LabelSource::Parameter(ColumnParam::User("Freq".into()));
+    let ws =
+        to_ws(&m, &M2wMethod::Direct { layout: XyLayout::XAcrossColumns, labels: freq, coords_in_first_column: true });
+    let row: Vec<String> = ws.columns.iter().map(|c| c.params.get("Freq").cloned().unwrap_or_default()).collect();
+    assert_eq!(row, ["", "10", "20", "30", "40"]);
+    assert!(ws.columns.iter().all(|c| c.designation == Designation::Y), "Origin: types 1 1 1 1 1");
+    assert_eq!(ws.columns[0].numeric().unwrap(), &[1.0, 2.0, 3.0]);
+
+    let temp = LabelSource::Parameter(ColumnParam::User("Temp".into()));
+    let ws =
+        to_ws(&m, &M2wMethod::Direct { layout: XyLayout::YAcrossColumns, labels: temp, coords_in_first_column: true });
+    let row: Vec<String> = ws.columns.iter().map(|c| c.params.get("Temp").cloned().unwrap_or_default()).collect();
+    assert_eq!(row, ["", "1", "2", "3"]);
+    let kinds: Vec<Designation> = ws.columns.iter().map(|c| c.designation).collect();
+    assert_eq!(kinds, [Designation::X, Designation::Y, Designation::Y, Designation::Y], "Origin: types 4 1 1 1");
+    assert_eq!(ws.columns[0].numeric().unwrap(), &[10.0, 20.0, 30.0, 40.0]);
+
+    // Fractional coordinates: Origin wrote [0] [0.33333333333333] [0.66666666666667] [1] for X 0 to 1
+    // and [0] [3.3333333333333E-8] [6.6666666666667E-8] [1E-7] for X 0 to 1E-7.
+    for (to, want) in [
+        (1.0, ["0", "0.33333333333333", "0.66666666666667", "1"]),
+        (1e-7, ["0", "3.3333333333333E-8", "6.6666666666667E-8", "1E-7"]),
+    ] {
+        let m = base(3, 4, "i*10+j", (0.0, to), (0.5, 2.5));
+        let p = LabelSource::Parameter(ColumnParam::User("P".into()));
+        let ws =
+            to_ws(&m, &M2wMethod::Direct { layout: XyLayout::XAcrossColumns, labels: p, coords_in_first_column: true });
+        let row: Vec<String> = ws.columns[1..].iter().map(|c| c.params["P"].clone()).collect();
+        assert_eq!(row, want);
+    }
 }

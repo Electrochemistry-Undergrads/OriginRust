@@ -1,0 +1,30 @@
+newbook;
+col(1) = {1, 1, 5, 9, 9, 13};
+kmeans ir:=(1:1) num:=3 rt:=<new name:=K1> rd:=<new name:=M1>;
+#[Book1]K1
+#[Book1]M1
+newbook;
+col(1) = {1, 1, 1, 5, 9};
+kmeans ir:=(1:1) num:=3 rt:=<new name:=K2> rd:=<new name:=M2>;
+#[Book2]K2
+#[Book2]M2
+newbook;
+col(1) = {1, 1, 2, 2, 3, 3};
+kmeans ir:=(1:1) num:=3 rt:=<new name:=K3> rd:=<new name:=M3>;
+#[Book3]K3
+#[Book3]M3
+newbook;
+col(1) = {5, 5, 5, 5, 1, 9};
+kmeans ir:=(1:1) num:=2 rt:=<new name:=K4> rd:=<new name:=M4>;
+#[Book4]K4
+#[Book4]M4
+newbook;
+col(1) = {2, 2, 8, 8, 8, 3};
+kmeans ir:=(1:1) num:=2 rt:=<new name:=K5> rd:=<new name:=M5>;
+#[Book5]K5
+#[Book5]M5
+newbook;
+col(1) = {0, 10, 5, 5, 0, 10};
+kmeans ir:=(1:1) num:=3 rt:=<new name:=K6> rd:=<new name:=M6>;
+#[Book6]K6
+#[Book6]M6

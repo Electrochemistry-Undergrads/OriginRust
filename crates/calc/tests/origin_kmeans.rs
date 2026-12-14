@@ -198,3 +198,30 @@ fn a_case_with_a_missing_number_is_left_out() {
     let same = vec![vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0], vec![1.0, 1.0, 2.0, 2.0, 3.0, 3.0]];
     assert!(kmeans(&same, &KmeansOptions { clusters: 4, max_passes: 100 }).is_err());
 }
+
+/// Repeated cases among the first k (T730, Origin 2016 `kmeans ir:=(1:1) num:=k`, raw output
+/// `re-workspace/scratch/t730/km1.out.txt`, script `tools/origin-ref/kmeans-suite3.lines.txt`): the replacement rule
+/// leaves distinct initial centres, so Origin runs every set and Sheaf gives the same initial and final centres,
+/// sizes and memberships.
+#[test]
+fn repeated_cases_among_the_first_k_as_origin() {
+    type Case = (&'static [f64], usize, &'static [f64], &'static [f64], &'static [usize], &'static [usize]);
+    let cases: [Case; 6] = [
+        (&[1., 1., 5., 9., 9., 13.], 3, &[1., 13., 5.], &[1., 10.333333333333334, 5.], &[2, 3, 1], &[1, 1, 3, 2, 2, 2]),
+        (&[1., 1., 1., 5., 9.], 3, &[1., 5., 9.], &[1., 5., 9.], &[3, 1, 1], &[1, 1, 1, 2, 3]),
+        (&[1., 1., 2., 2., 3., 3.], 3, &[1., 3., 2.], &[1., 3., 2.], &[2, 2, 2], &[1, 1, 3, 3, 2, 2]),
+        (&[5., 5., 5., 5., 1., 9.], 2, &[9., 1.], &[5.8, 1.], &[5, 1], &[1, 1, 1, 1, 2, 1]),
+        (&[2., 2., 8., 8., 8., 3.], 2, &[2., 8.], &[2.3333333333333335, 8.], &[3, 3], &[1, 1, 2, 2, 2, 1]),
+        (&[0., 10., 5., 5., 0., 10.], 3, &[0., 10., 5.], &[0., 10., 5.], &[2, 2, 2], &[1, 2, 3, 3, 1, 2]),
+    ];
+    for (data, k, initial, centre, sizes, members) in cases {
+        let r = kmeans(&[data.to_vec()], &KmeansOptions { clusters: k, max_passes: 100 }).unwrap();
+        for (c, cluster) in r.clusters.iter().enumerate() {
+            assert_eq!(cluster.initial, [initial[c]], "{data:?} initial {c}");
+            assert!((cluster.centre[0] - centre[c]).abs() < 1e-12, "{data:?} centre {c}: {:?}", cluster.centre);
+            assert_eq!(cluster.count, sizes[c], "{data:?} size {c}");
+        }
+        let got: Vec<usize> = r.membership.iter().map(|m| m.expect("every case is used").0 + 1).collect();
+        assert_eq!(got, members, "{data:?} membership");
+    }
+}

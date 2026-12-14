@@ -5010,7 +5010,7 @@ and its range moves so that the value under the right-click becomes the middle (
 
 ### 15.8 Origin project files
 
-The `.opj` reader reads the layers of a panel graph as independent layers with the limits stored in the file, so the owner's panel graphs already draw at Origin's ranges without links (only the second layer of a double-Y graph is linked, by the rule of section 12.7). Where Origin stores `layer.link`, `x.link` and `y.link` was not found in the layer header (section 12.7 lists bytes that differ for the linked layer of a double-Y graph); reading panel links, and writing panel graphs, needs that first.
+The `.opj` reader reads a panel graph's links (opj-format.md 13.13): a layer header's byte `0xAB` names its parent layer, the frame becomes a fraction of the parent's, and the `X1`/`Y1` objects of the linked layer give its straight X and Y scale links (`graph.rs` `link_panels`); the writer stores them the same way, and Origin 2016 reported `layer.link`, `layer.x.link` and `layer.y.link` as written. The second layer of a double-Y graph is linked by the rule of section 12.7.
 
 ### 15.9 Deliberate differences from Origin
 

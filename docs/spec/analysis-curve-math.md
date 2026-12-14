@@ -27,8 +27,9 @@ Input: two or more curves. Output, as Origin's (section 4): a new sheet `Average
 
 Choices (defaults in bold, Origin's names):
 
-- Averaged X: Same as Source X (row by row for a shared X, below; otherwise every X value of the curves,
-  sorted, no repeats, over the range every curve covers), Common X Range (evenly spaced over the range every
+- Averaged X: Same as Source X (row by row for a shared X, below; otherwise, as Origin 2016 (T729), every X
+  value of every curve, sorted, over the whole range and without interpolation: at each X only the curves with a
+  point there count, and X values closer than 1e-8 are one X, their mean), Common X Range (evenly spaced over the range every
   curve covers), **Full X Range** (evenly spaced from the smallest start to the largest end, each curve
   continued along its end segments), and Sheaf's own: the X values of one chosen curve (counted from 1), or
   `--x any` on the command line (the full range without continuation; a curve counts only where it has data).
@@ -77,8 +78,10 @@ bounding-box rejection first).
 ## 3. Polygon Area (`polyarea`)
 
 Input: one or more curves; each is taken as a closed polygon, the last point joined to the first (a last point
-equal to the first is not counted twice). Fewer than three different points in a column refuses the whole run, with a message that names that column (no
-partial table).
+equal to the first is not counted twice). One or two points, or points on a line, have the area 0, as Origin's
+`polyarea` gives (T729); a column with no point that has numbers refuses the whole run, with a message that names
+that column (no partial table). Origin's `polyarea` takes one curve: given several ranges it returned the area of
+the first; Sheaf's table with a row per curve is its own.
 
 Output: a table with one row per input column: `Area` (absolute value), `Signed area` (positive when the curve
 runs counterclockwise with Y up), `Centroid X`, `Centroid Y`, `Perimeter` (length of the closed boundary),
@@ -102,7 +105,10 @@ Average Multiple Curves (`avecurves`):
   curves, each curve continued past its ends by the straight line of its end segment, so every curve
   counts at every X (a curve 0..5 with y = 2x and a flat curve 0.5..6.5 gave, at X = 6.5, a mean of 7
   from 13 and 1). Common X Range spaces the X values over the range every curve covers. Same as Source
-  X needs curves with the same X (two curves with different X were refused).
+  X with curves of different X (measured T729, `re-workspace/scratch/t729/cm1.out.txt`, script
+  `tools/origin-ref/curvemath-suite4.lines.txt`; an earlier run of 2026-11-13 was refused): X 0..4 and
+  0.5..4.5 gave all ten X values, each with the one curve that has a point there (Count 1, no interpolation),
+  from 0 to 4.5; X 3 and 3.0000000001 of two curves became one row at X 3.00000000005 with Count 2.
 - Auto number of points: five times the mean number of points per curve, rounded down, at most 1000
   (3 and 3 points gave 15, 7 and 20 gave 65, 6 and 7 gave 30, 1000 and 400 gave 1000, three curves of 250
   gave 1000). Curves with exactly the same X are also regridded (6 and 6 points gave 30 rows).
@@ -129,7 +135,8 @@ Intersect (`intersect`, Method Linear, Sampling Points 1000):
   "New sheet" in the window's Output and the touching-points option (which adds a text Type column) still
   write a new sheet.
 - `polyarea` writes nothing to the sheet: its result is a number (`polyarea.area` read 12 for the 4 x 3
-  rectangle). Sheaf's table of area, centroid and perimeter on a result sheet is its own addition.
+  rectangle). Measured T729 (`area:=` output): one point 0, two points 0, three points on a line 0, the rectangle
+  with one Y missing 6 (the point is left out), the ranges `((1,2),(5,6))` 12 (the first range only). Sheaf's table of area, centroid and perimeter on a result sheet is its own addition.
 
 Polygon Area (`polyarea`, Area Type Mathematical Area or Absolute Area (default)):
 
@@ -142,8 +149,9 @@ Polygon Area (`polyarea`, Area Type Mathematical Area or Absolute Area (default)
 
 Each item is what Origin has to be asked; Sheaf's current choice is stated above.
 
-1-6. Average: measured, see section 4. Still open: spline interpolation next to a curve's end, Origin's
-   Custom X choice and Follow Curve Trace (an X that turns back is sorted, measured in T325), and what Same as Source X does with X values that are not shared.
+1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared: T729). Still open:
+   spline interpolation next to a curve's end, Origin's Custom X choice and Follow Curve Trace (an X that turns
+   back is sorted, measured in T325).
 7. Intersect: more or fewer than two input curves (Origin may accept a reference curve or a range of several);
    (measured T722, `re-workspace/scratch/intersect-touch`: Origin lists the points by X from the smallest up, also
    for a curve whose X falls; it leaves out a touch such as a peak on the other curve, but lists an end of a curve
@@ -154,8 +162,7 @@ Each item is what Origin has to be asked; Sheaf's current choice is stated above
    back, such as cyclic voltammograms.)
 8-9. Intersect output names and Polygon Area sign and self-crossing rule: measured, section 4. Still open:
    whether Origin reports a centroid and perimeter (its X-Function outputs only the area).
-10. Polygon Area: input of a single polyline given as an X and a Y column versus a selection of several
-    curves; behaviour with fewer than three points.
+10. Polygon Area: measured T729 (section 4): fewer than three points give 0, several ranges give the first.
 11. How Recalculate (Auto, Manual) treats these tools in Origin, and whether results go to a new sheet or next
     to the input by default.
 12. The dialog layout and wording (ours is the shared analysis window frame with the options of each tool).

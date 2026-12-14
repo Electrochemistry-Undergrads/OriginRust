@@ -19,10 +19,12 @@ use std::fmt;
 /// Where [`average_curves`] evaluates the curves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CommonX {
-    /// Every X value of every curve inside the range, sorted and without repeats. When all curves
-    /// have exactly the same X values (the usual case of scans of one voltammogram that share an X
-    /// column) the X values are used as they are, row by row, in their original order and without
-    /// interpolation; that case also accepts X values that are not monotonic (a cyclic sweep).
+    /// Origin's Same as Source X. When all curves have exactly the same X values (the usual case of
+    /// scans of one voltammogram that share an X column) the X values are used as they are, row by
+    /// row, in their original order and without interpolation; that case also accepts X values that
+    /// are not monotonic (a cyclic sweep). Otherwise every X value of every curve, sorted, over the
+    /// whole range and without interpolation: at each X only the curves with a point there count, and
+    /// X values closer than 1e-8 are one (measured T729). The range is not used.
     Points,
     /// This many evenly spaced X values from the start to the end of the range.
     Evenly(usize),
@@ -227,6 +229,9 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
 
     let ordered: Vec<Vec<(f64, f64)>> =
         raw.iter().enumerate().map(|(i, c)| monotonic_increasing(c, i)).collect::<Result<_, _>>()?;
+    if options.x == CommonX::Points {
+        return Ok(pooled_points_average(&ordered));
+    }
     let starts = ordered.iter().map(|c| c[0].0);
     let ends = ordered.iter().map(|c| c[c.len() - 1].0);
     let (lo, hi) = match options.range {
@@ -238,12 +243,7 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
     }
 
     let grid: Vec<f64> = match options.x {
-        CommonX::Points => {
-            let mut all: Vec<f64> = ordered.iter().flatten().map(|p| p.0).filter(|&x| x >= lo && x <= hi).collect();
-            all.sort_by(f64::total_cmp);
-            all.dedup();
-            all
-        }
+        CommonX::Points => unreachable!("Same as Source X is averaged above"),
         CommonX::Evenly(_) | CommonX::Auto => {
             let n = match options.x {
                 CommonX::Evenly(n) => n,
@@ -337,6 +337,33 @@ fn linear_extended(pts: &[(f64, f64)], x: f64) -> f64 {
     } else {
         linear_at(pts, x)
     }
+}
+
+/// Origin's Same as Source X for curves whose X values differ (measured in Origin 2016, T729): every X value of
+/// every curve, over the whole range (not only where all curves have data), with no interpolation. At each X only the
+/// curves that have a point there count; X values closer than 1e-8 (Origin's Tolerance for Common X Values) are one
+/// X, the mean of those values (`3` and `3.0000000001` gave `3.00000000005`).
+fn pooled_points_average(curves: &[Vec<(f64, f64)>]) -> AverageResult {
+    const TOLERANCE: f64 = 1e-8;
+    let mut all: Vec<(f64, f64)> = curves.iter().flatten().copied().collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (mut xs, mut mean, mut sd, mut n, mut min, mut max) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < all.len() {
+        let j = all[i..].iter().position(|p| (p.0 - all[i].0).abs() >= TOLERANCE).map_or(all.len(), |k| i + k);
+        let group = &all[i..j];
+        let (m, s, count) = mean_sd(group.iter().map(|p| p.1));
+        let (lo, hi) = min_max(group.iter().map(|p| p.1));
+        xs.push(group.iter().map(|p| p.0).sum::<f64>() / group.len() as f64);
+        mean.push(m);
+        sd.push(s);
+        n.push(count);
+        min.push(lo);
+        max.push(hi);
+        i = j;
+    }
+    AverageResult { x: xs, mean, sd, n, min, max }
 }
 
 /// Row-by-row mean of curves that share their X values, decided from the raw X slices so a missing
@@ -675,7 +702,8 @@ pub struct PolygonArea {
 }
 
 /// The area enclosed by a curve, closed by a straight line from its last point back to its first
-/// (Gauss's shoelace formula). Returns `None` when fewer than three different points remain.
+/// (Gauss's shoelace formula). One or two points, or points on a line, give an area of 0 as in Origin 2016's
+/// `polyarea` (T729); `None` only when no point has numbers.
 ///
 /// `signed_area = 1/2 * sum(x_i*y_{i+1} - x_{i+1}*y_i)` over the closed point list, and the
 /// centroid is `sum((x_i + x_{i+1}) * c_i) / (6 * signed_area)` (and the same for y) with
@@ -686,7 +714,7 @@ pub fn polygon_area(x: &[f64], y: &[f64]) -> Option<PolygonArea> {
     if pts.len() > 1 && pts.first() == pts.last() {
         pts.pop();
     }
-    if pts.len() < 3 {
+    if pts.is_empty() {
         return None;
     }
     let origin = pts[0];
@@ -711,7 +739,7 @@ pub fn polygon_area(x: &[f64], y: &[f64]) -> Option<PolygonArea> {
         area: signed_area.abs(),
         centroid,
         perimeter,
-        self_intersecting: is_self_intersecting(&q),
+        self_intersecting: n >= 3 && is_self_intersecting(&q),
     })
 }
 
@@ -894,8 +922,13 @@ mod tests {
 
     #[test]
     fn degenerate_inputs() {
-        assert!(polygon_area(&[0.0, 1.0], &[0.0, 1.0]).is_none());
-        assert!(polygon_area(&[0.0, 0.0, 0.0], &[1.0, 1.0, 1.0]).is_none());
+        // Origin 2016's polyarea gives 0 for one point, two points and three on a line (T729).
+        for (x, y) in [(&[1.0][..], &[1.0][..]), (&[0.0, 2.0], &[0.0, 2.0]), (&[0.0, 0.0, 0.0], &[1.0, 1.0, 1.0])] {
+            let p = polygon_area(x, y).unwrap();
+            assert_eq!((p.area, p.signed_area, p.centroid), (0.0, 0.0, None));
+            assert!(!p.self_intersecting);
+        }
+        assert!(polygon_area(&[f64::NAN], &[1.0]).is_none());
         // Three points on a line: area zero, no centroid, folds back.
         let p = polygon_area(&[0.0, 1.0, 2.0], &[0.0, 1.0, 2.0]).unwrap();
         assert!(close(p.area, 0.0) && p.centroid.is_none());
@@ -1054,25 +1087,28 @@ mod tests {
     }
 
     #[test]
-    fn different_x_on_the_union_of_points() {
-        // y = 2x on x = 0, 2, 4 and y = 2x + 2 on x = 1, 3, 5. Intersection range is 1..=4.
-        let (xa, ya) = ([0.0, 2.0, 4.0], [0.0, 4.0, 8.0]);
-        let (xb, yb) = ([1.0, 3.0, 5.0], [4.0, 8.0, 12.0]);
+    fn same_as_source_x_pools_the_points_as_origin() {
+        // Measured in Origin 2016 (T729, re-workspace/scratch/t729/cm1.out.txt): avecurves avex:=same with X 0..4
+        // and 0.5..4.5 lists every X with the one curve that has it; X 3 and 3.0000000001 are one X.
+        let (xa, ya) = ([0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 2.0, 5.0, 4.0]);
+        let (xb, yb) = ([0.5, 1.5, 2.5, 3.5, 4.5], [2.0, 2.0, 6.0, 6.0, 2.0]);
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
-        assert_eq!(r.x, [1.0, 2.0, 3.0, 4.0]);
-        // Means of 2x and 2x + 2 are 2x + 1.
-        for (x, m) in r.x.iter().zip(&r.mean) {
-            assert!(close(*m, 2.0 * x + 1.0), "{x} {m}");
-        }
-        assert!(r.sd.iter().all(|s| close(*s, 2.0_f64.sqrt()))); // values differ by 2: SD = 2/sqrt(2)
-        assert_eq!(r.n, [2; 4]);
+        assert_eq!(r.x, [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]);
+        assert_eq!(r.mean, [1.0, 2.0, 3.0, 2.0, 2.0, 6.0, 5.0, 6.0, 4.0, 2.0]);
+        assert_eq!(r.n, [1; 10]);
+        let (xc, yc) = ([0.0, 1.0, 2.0, 3.0000000001, 4.0], [5.0; 5]);
+        let r = average_curves(&[(&xa, &ya), (&xc, &yc)], &sheaf_points()).unwrap();
+        assert_eq!(r.x.len(), 5);
+        assert!(close(r.x[3], 3.00000000005));
+        assert_eq!(r.mean, [3.0, 4.0, 3.5, 5.0, 4.5]);
+        assert_eq!(r.n, [2; 5]);
     }
 
     #[test]
     fn union_range_uses_fewer_curves_at_the_ends() {
         let (xa, ya) = ([0.0, 2.0, 4.0], [0.0, 4.0, 8.0]);
         let (xb, yb) = ([1.0, 3.0, 5.0], [4.0, 8.0, 12.0]);
-        let o = AverageOptions { range: XRange::Union, ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(6), range: XRange::Union, ..sheaf_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
         assert_eq!(r.n, [1, 2, 2, 2, 2, 1]);
@@ -1103,7 +1139,8 @@ mod tests {
         let (xb, yb) = ([0.0, 0.25, 0.5, 1.0], [2.0, 2.0, 2.0, 2.0]);
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
         assert_eq!(r.x, [0.0, 0.25, 0.5, 1.0]);
-        assert_eq!(r.mean, [1.0, 2.25, 3.5, 6.0]);
+        // At 0.25 only the second curve has a point (no interpolation in Same as Source X).
+        assert_eq!(r.mean, [1.0, 2.0, 3.5, 6.0]);
     }
 
     #[test]

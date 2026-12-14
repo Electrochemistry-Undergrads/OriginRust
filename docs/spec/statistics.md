@@ -1339,13 +1339,27 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   gives the largest event time (seen twice, for a quartile whose estimate is reached). A quartile whose estimate is never
   reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T717: events at
   1 and 2 of ten cases leave the 25 % row empty although `S - z se` is 0.714 at time 1; events at 1..4 give 25 %: 3 with
-  limits 1 and 4, and empty 50 and 75 % rows).
+  limits 1 and 4, and empty 50 and 75 % rows). The step where the curve drops to 0 (every case left fails there, so
+  Greenwood's term is 1/0) takes no part in the limits, and the largest-event-time fallback of the upper limit is given
+  only when the lower limit was found (measured T728 with `tools/origin-ref/kaplan-suite3.lines.txt` and `kaplan-suite4.lines.txt`, raw output `re-workspace/scratch/t728/`: events at
+  1 and 10 of ten cases give 25 %: 10, limits 1 and 10; 50 % and 75 %: 10 with no limits; events at 1 and 10 of five
+  cases give 25 % and 50 %: 10, 1, 10 and 75 %: 10 with no limits; a single event at the largest of five times gives
+  5 with no limits in all three rows).
+- **Cases** (T728): a negative time leaves its case out (times -1, -2, 3, 4, 5 give N = 3); 0 is a time like any other
+  (an event at 0 makes the first step). A sample of one case gets no estimate: the table shows `--` for the survival and
+  its error, the quartile rows are empty and the mean row reads 0, 0, 0, 0. A censor column of text is refused:
+  `censor:=c` and `censor:="c"` both return false with nothing written.
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
   the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
+  With a single event that ends the curve `f` is 1/0 and the standard error and both limits are empty (the mean is
+  still the area, 5 for times 1..5 with the event at 5); with two tied events ending the curve the error is 0 (T728).
+  Without any event Origin writes 0, 0, 0, 0 (twice) or once `-2.5463556813472676E-212` as the mean and 0 as its
+  error: no value was computed.
 - **Tests of groups** (two or more groups): log-rank (weight 1), Breslow (generalised Wilcoxon, weight `n`) and
   Tarone-Ware (weight `sqrt(n)`); chi-square with `groups - 1` degrees of freedom, hypergeometric variance. Measured with
-  two and three groups; the probability agrees with the exact chi-square tail to 4e-8 (Origin's own tail routine).
+  two, three and four groups (T728: also three groups of which two are a single case, one censored and one an event,
+  and a group with no event); the probability agrees with the exact chi-square tail to 4e-8 (Origin's own tail routine).
 - **Confidence limits of the curve** (`sfci:=1`; measured with 90, 95 and 99 percent, one and two groups, runs
   `kaplan-plots2.lines.txt`, `kaplan-plots3.lines.txt`): the survival-function sheet (`rd`) has per group the columns
   "Time", "Survival(g)", "95% UCI" and "95% LCI" (the level is the `conf` option; comment "Survival Function"), on the
@@ -1390,7 +1404,11 @@ running to the largest time, the censored cases at their survival and, optionall
 limits of the curve `S -/+ z se` **not cut off**, as Origin's). The printed table keeps Sheaf's own headers. The graph
 has one step line per group, a symbol at every censored case (Origin draws none) and optionally the limits as dotted
 lines; its vertical axis runs from -0.02 to 1.02 like Origin's; one undo removes sheet and graph. Tests with fewer than
-two groups say so in the notes. A time that is negative or infinite, a confidence level outside 0 to 100, or other than two
+two groups say so in the notes. A negative time leaves its case out, as in Origin (T728). Without an event, or with a
+single case, a group has no mean (Origin prints 0 or an uninitialised number) and a single case has no survival estimate
+or quartiles; a single event that ends the curve has no standard error or limits of the mean. Sheaf also takes a
+censor column of text (compared as text), which Origin 2016's `kaplanmeier` refuses. A time that is infinite, a
+confidence level outside 0 to 100, or other than two
 or three columns is refused.
 
 ### 20.3 Fixtures and tolerances
@@ -1405,9 +1423,9 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
   `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, the mean variance factor when there is exactly one event, more than
-  three groups, stratified and trend tests, left-truncated data, the Input Data and Notes tables (not written by
-  Sheaf), text censor values, and the default confidence level.
+  options (1 - S, hazard, ln S) beyond their first column group, stratified and trend tests, left-truncated data, the
+  Input Data and Notes tables (not written by Sheaf), and the default confidence level (T728 measured one event, four
+  groups, single-case groups, negative times and text censor values: 20.1).
 
 ## 21 Variance and proportion tests
 

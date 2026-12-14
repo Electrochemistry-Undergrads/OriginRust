@@ -195,3 +195,143 @@ fn curve_limits_are_linear_and_not_cut_off() {
     let last = km.steps.last().unwrap();
     close(last.lower, -0.0, 1e-12, "lower at 25");
 }
+
+type Q = (Option<f64>, Option<f64>, Option<f64>);
+
+/// One sample as Origin 2016's `kaplanmeier` reported it (T728, `re-workspace/scratch/t728/km1.out.txt` and
+/// `km2.out.txt`, local): quartiles 25, 50 and 75 % as (estimate, lower, upper) and the mean, its standard error and
+/// limits (NaN where Origin's cell is empty).
+fn check_sample(name: &str, t: &[f64], cens: &[u8], quartiles: [Q; 3], mean: [f64; 4]) {
+    let c: Vec<bool> = cens.iter().map(|&v| v == 1).collect();
+    let km = kaplan_meier(t, &c, 95.0).unwrap();
+    for (q, want) in km.quartiles.iter().zip(quartiles) {
+        assert_eq!((q.estimate, q.lower, q.upper), want, "{name}: {} %", q.percent);
+    }
+    let got = [km.mean, km.mean_se, km.mean_lower, km.mean_upper];
+    for (g, w) in got.iter().zip(mean) {
+        if w.is_nan() {
+            assert!(g.is_nan(), "{name}: mean values {got:?}, Origin {mean:?}");
+        } else {
+            close(*g, w, 1e-12, name);
+        }
+    }
+}
+
+/// The step where the curve drops to 0 takes no part in the quartile limits, and the largest-event-time fallback of
+/// the upper limit needs a lower limit; one event that ends the curve leaves the standard error of the mean empty;
+/// negative times are left out, 0 is a time; one case or no event gives no estimate or mean (T728).
+#[test]
+fn edge_cases_follow_origin_2016() {
+    let nan = f64::NAN;
+    let none = (None, None, None);
+    let q = |e: f64, l: Option<f64>, u: Option<f64>| (Some(e), l, u);
+    // Events at 1 and 10 of ten cases.
+    let t10: Vec<f64> = (1..=10).map(f64::from).collect();
+    check_sample(
+        "events 1, 10",
+        &t10,
+        &[0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [q(10.0, Some(1.0), Some(10.0)), q(10.0, None, None), q(10.0, None, None)],
+        [9.1, 1.2074767078498865, 6.7333891404432293, 11.46661085955677],
+    );
+    check_sample(
+        "events 1, 10 of five",
+        &[1.0, 2.0, 3.0, 4.0, 10.0],
+        &[0, 1, 1, 1, 0],
+        [q(10.0, Some(1.0), Some(10.0)), q(10.0, Some(1.0), Some(10.0)), q(10.0, None, None)],
+        [8.2, 2.2768399153212333, 3.7374757674071564, 12.662524232592842],
+    );
+    // A single event, at the largest time: D / (D - 1) is 1/0.
+    check_sample(
+        "one event last",
+        &[1.0, 2.0, 3.0, 4.0, 5.0],
+        &[1, 1, 1, 1, 0],
+        [q(5.0, None, None), q(5.0, None, None), q(5.0, None, None)],
+        [5.0, nan, nan, nan],
+    );
+    // A single event, first: the curve does not reach 0 and the factor is 1.
+    check_sample(
+        "one event first",
+        &[1.0, 2.0, 3.0, 4.0, 5.0],
+        &[0, 1, 1, 1, 1],
+        [none, none, none],
+        [4.2, 0.71554175279993282, 2.79756393507747, 5.60243606492253],
+    );
+    // Two tied events end the curve: factor 2 times a variance of 0.
+    check_sample(
+        "tied events last",
+        &[1.0, 2.0, 3.0, 5.0, 5.0],
+        &[1, 1, 1, 0, 0],
+        [q(5.0, None, None), q(5.0, None, None), q(5.0, None, None)],
+        [5.0, 0.0, 5.0, 5.0],
+    );
+    check_sample(
+        "two events",
+        &[1.0, 2.0],
+        &[0, 0],
+        [q(1.0, Some(1.0), Some(2.0)), q(1.0, Some(1.0), Some(2.0)), q(2.0, Some(1.0), Some(2.0))],
+        [1.5, 0.5, 0.5200180077299732, 2.4799819922700266],
+    );
+    // Time 0 is a time; negative times are left out (N = 3 of five).
+    check_sample(
+        "event at 0",
+        &[0.0, 1.0, 2.0, 3.0, 4.0],
+        &[0, 0, 1, 0, 1],
+        [q(1.0, Some(0.0), Some(3.0)), q(3.0, Some(0.0), Some(3.0)), none],
+        [2.3, 0.70498226928058272, 0.91826014247074, 3.6817398575292595],
+    );
+    check_sample(
+        "negative times",
+        &[-1.0, -2.0, 3.0, 4.0, 5.0],
+        &[0, 0, 0, 1, 0],
+        [q(3.0, Some(3.0), Some(5.0)), q(5.0, Some(3.0), Some(5.0)), q(5.0, Some(3.0), Some(5.0))],
+        [4.333333333333333, 0.769800358919501, 2.8245523545651041, 5.842114312101562],
+    );
+    let km = kaplan_meier(&[-2.0, 1.0, 3.0, 4.0, 6.0], &[false, false, true, false, false], 95.0).unwrap();
+    assert_eq!((km.n, km.events, km.censored), (4, 3, 1));
+    // One case, or no event: Origin prints 0 for the mean (once -2.5E-212); Sheaf gives none.
+    check_sample("one case", &[5.0], &[0], [none, none, none], [nan, nan, nan, nan]);
+    let km = kaplan_meier(&[5.0], &[false], 95.0).unwrap();
+    assert_eq!(km.rows[0].survival, None, "Origin's table shows -- for the one case");
+    check_sample("no event", &[1.0, 2.0, 3.0], &[1, 1, 1], [none, none, none], [nan, nan, nan, nan]);
+}
+
+/// Rank tests of three groups, two of them a single case (one censored, one event), and of four groups (T728).
+#[test]
+fn rank_tests_of_more_groups_and_single_case_groups() {
+    let three = vec![
+        (vec![1.0, 2.0, 3.0, 4.0], vec![false, true, false, false]),
+        (vec![6.0], vec![true]),
+        (vec![7.0], vec![false]),
+    ];
+    for (test, chi, p) in [
+        (RankTest::LogRank, 3.24, 0.19789869908361468),
+        (RankTest::Breslow, 2.5714285714285712, 0.27645304627333767),
+        (RankTest::TaroneWare, 2.9426707739260274, 0.22961864828192036),
+    ] {
+        let r = rank_test(&three, test).unwrap();
+        close(r.chi_square, chi, 1e-12, "chi-square");
+        assert_eq!(r.df, 2);
+        close(r.p, p, 1e-6, "p");
+    }
+    let t =
+        [2., 4., 4., 7., 9., 11., 11., 14., 16., 19., 23., 23., 5., 6., 10., 12., 12., 18., 21., 3., 8., 13., 20., 22.];
+    let c = [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1];
+    let g = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 4];
+    let four: Vec<(Vec<f64>, Vec<bool>)> = (1..=4)
+        .map(|k| {
+            let rows = (0..t.len()).filter(|&i| g[i] == k);
+            (rows.clone().map(|i| t[i]).collect(), rows.map(|i| c[i] == 1).collect())
+        })
+        .collect();
+    for (test, chi, p) in [
+        (RankTest::LogRank, 1.9555167386990713, 0.58169053949052851),
+        (RankTest::Breslow, 1.427270384503565, 0.699155054649724),
+        (RankTest::TaroneWare, 1.693173394608456, 0.63845265597958079),
+    ] {
+        let r = rank_test(&four, test).unwrap();
+        close(r.chi_square, chi, 1e-12, "chi-square");
+        assert_eq!(r.df, 3);
+        close(r.p, p, 1e-6, "p");
+    }
+}

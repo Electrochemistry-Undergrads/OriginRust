@@ -1550,8 +1550,10 @@ Origin 2016 (scripted clicks and pictures, scratch `re-workspace/scratch/t60/zoo
   changes nothing.
 - View > Zoom All: corrected in graphing 23.1 (a zoom of the active graph so that all objects, also those outside the page, fit; the "Hit ESC" reminder belongs to Full Screen).
 
-Scroll range and the wheel (T65, measured 2026-12-13, Origin, scratch `re-workspace/scratch/t65-scroll`, runs
-`f` to `j`; a graph window of about 472 x 307 px, the page 4:3 fitted by height, and again maximised):
+Scroll range and the wheel (T65, measured 2026-12-13, Origin, evidence kept local only (not committed) in the main checkout at
+`<repo root>/re-workspace/scratch/t65-scroll/` (absent from other worktrees), runs `f` to `j`, `s1`
+to `s10` and the bar screenshots; a graph window of about 472 x 307 px with the page fitted by height
+at the page's own shape, 400 x 307 px, aspect 1.30 (not 4:3), and again maximised):
 - **No margin round the page at 100 %.** The fitted page sits flush at the top left of the window
   (400 x 307 px of 472 x 307; the rest of the window is grey, on the right here and below for a
   window taller than the page). No scroll bars at 25 to 100 %. Below 100 % the page is centred in

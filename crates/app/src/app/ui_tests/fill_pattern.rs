@@ -88,7 +88,7 @@ fn type_into(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
 
 #[test]
 fn numbers_window_has_origins_rows_defaults_and_enabling() {
-    // Origin's patternN window (measured 2026-12-12, re-workspace/scratch/t74-windows/n1..n3): Dialog Theme,
+    // Origin's patternN window (measured 2026-12-12, re-workspace/scratch/t74-windows/n1 (first, n2, n3, n4)): Dialog Theme,
     // Description, From 1, To 10, Increment 1, Mode Repeat/Random, the two repeat counts, the Total.
     use crate::dialogs::fill_pattern::FillKind;
     let mut h = start(vec![data_file("fill-window-n")]);
@@ -133,7 +133,7 @@ fn numbers_window_has_origins_rows_defaults_and_enabling() {
 #[test]
 fn date_window_starts_on_hours_and_counts_its_total() {
     // Origin's patternD window: Format Date/Time, Display, From today, To ten days on, Increment 1, Increment
-    // Unit Hour, Mode, the repeat counts; 241 values (measured 2026-12-12, scratch d1).
+    // Unit Hour, Mode, the repeat counts; 241 values (captured 2026-12-14, re-workspace/scratch/t74-windows/d1).
     use crate::dialogs::fill_pattern::FillKind;
     let mut h = start(vec![data_file("fill-window-d")]);
     open_fill(&mut h, FillKind::Dates);

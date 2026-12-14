@@ -1,0 +1,56 @@
+newbook;
+col(A) = {0, 1, 2, 3, 4, 5};
+col(B) = col(A)^2;
+wks.addcol(); col(C) = {1, 2, 3, 4, 5, 6};
+wks.addcol(); col(D) = 10 - col(C);
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=full interp:=linear npts:=13 n:=1 rd:=[<input>]<new name:="FullLin">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=full interp:=spline npts:=13 n:=1 rd:=[<input>]<new name:="FullSpl">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=full interp:=bspline npts:=13 n:=1 rd:=[<input>]<new name:="FullBsp">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=common interp:=spline npts:=9 n:=1 rd:=[<input>]<new name:="ComSpl">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=common interp:=bspline npts:=9 n:=1 rd:=[<input>]<new name:="ComBsp">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=common interp:=spline extrap:=0 npts:=9 n:=1 rd:=[<input>]<new name:="ComSplE">!;
+#[Book1]FullLin
+#[Book1]FullSpl
+#[Book1]FullBsp
+#[Book1]ComSpl
+#[Book1]ComBsp
+#[Book1]ComSplE
+newbook;
+col(A) = {0, 1, 2, 3, 4};
+col(B) = {1, 3, 2, 5, 4};
+wks.addcol(); col(C) = {0.5, 1.5, 2.5, 3.5, 4.5};
+wks.addcol(); col(D) = {2, 2, 6, 6, 2};
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=same n:=1 rd:=[<input>]<new name:="Same">!;
+avecurves iy:=((1,2),(3,4)) method:=ave avex:=same toler:=0.6 n:=1 rd:=[<input>]<new name:="SameTol">!;
+#[Book2]Same
+#[Book2]SameTol
+wks.addcol(); col(E) = {0, 1, 2, 3.0000000001, 4};
+wks.addcol(); col(F) = {5, 5, 5, 5, 5};
+avecurves iy:=((1,2),(5,6)) method:=ave avex:=same n:=1 rd:=[<input>]<new name:="SameNear">!;
+#[Book2]SameNear
+newbook;
+col(A) = {0, 4, 4, 0};
+col(B) = {0, 0, 3, 3};
+double a1 = -999; polyarea iy:=(1,2) type:=math area:=a1;
+?a1
+wks.addcol(); col(C) = {1};
+wks.addcol(); col(D) = {1};
+double a2 = -999; polyarea iy:=(3,4) type:=math area:=a2;
+?a2
+wks.addcol(); col(E) = {0, 2};
+wks.addcol(); col(F) = {0, 2};
+double a3 = -999; polyarea iy:=(5,6) type:=math area:=a3;
+?a3
+wks.addcol(); col(G) = {0, 1, 2};
+wks.addcol(); col(H) = {0, 1, 2};
+double a4 = -999; polyarea iy:=(7,8) type:=math area:=a4;
+?a4
+wks.addcol(); col(I) = {0, 4, 4, 0};
+wks.addcol(); col(J) = {0, 0, 3, 3};
+col(J)[3] = 0/0;
+double a5 = -999; polyarea iy:=(9,10) type:=math area:=a5;
+?a5
+double a6 = -999; polyarea iy:=((1,2),(5,6)) type:=math area:=a6;
+?a6
+double a = 0; polyarea iy:=((1,2),(1,2)) type:=math area:=a;
+?a

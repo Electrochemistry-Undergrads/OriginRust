@@ -407,7 +407,9 @@ worksheet and analysis. This change uses the public reference, not a new install
 `Project::plot_row_filters` collects active filters on a plot's X, Y and auxiliary source columns
 from worksheets whose Ignore Hidden Rows setting is on. When sources span worksheets, Sheaf
 requires a row to pass every collected filter.
-That intersection is Sheaf's explicit rule; the cross-sheet case was not measured in Origin.
+That intersection is Origin's too (measured T724, Origin 2016: X from Sheet1 filtered by `col(A) > 2` (rows 3-6), Y from
+Sheet2 filtered by `col(B) < 25` (rows 1-4); `plotxy` across the two sheets and `layer -a` gave X 12.75..14.25 and
+Y 22.75..24.25, the scale of rows 3 and 4 alone).
 `PlotData::rows` skips hidden rows without compacting or renumbering the underlying data. Lines
 and filled areas join the remaining points, while real missing values still break them. Labels,
 error bars and masks retain their original source-row references. Hidden masked cells disappear;

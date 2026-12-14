@@ -7,3 +7,5 @@
 *.sh text eol=lf
 *.command text eol=lf
 *.cmd text eol=crlf
+# VAMAS test files: the reader tests compare exact bytes, so keep LF on Windows checkouts too.
+*.vms text eol=lf

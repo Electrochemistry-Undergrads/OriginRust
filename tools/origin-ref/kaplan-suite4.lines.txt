@@ -1,0 +1,66 @@
+newbook;
+col(1) = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+wks.addcol(); col(2) = {0, 1, 1, 1, 1, 1, 1, 1, 1, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF1> rt:=<new name:=RT1>;
+#[Book1]RT1
+#[Book1]SF1
+newbook;
+col(1) = {1, 2, 3, 5, 5};
+wks.addcol(); col(2) = {1, 1, 1, 0, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF2> rt:=<new name:=RT2>;
+#[Book2]RT2
+#[Book2]SF2
+newbook;
+col(1) = {0, 1, 2, 3, 4};
+wks.addcol(); col(2) = {0, 0, 1, 0, 1};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF3> rt:=<new name:=RT3>;
+#[Book3]RT3
+#[Book3]SF3
+newbook;
+col(1) = {5};
+wks.addcol(); col(2) = {0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF4> rt:=<new name:=RT4>;
+#[Book4]RT4
+#[Book4]SF4
+newbook;
+col(1) = {1, 2};
+wks.addcol(); col(2) = {0, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF5> rt:=<new name:=RT5>;
+#[Book5]RT5
+#[Book5]SF5
+newbook;
+col(1) = {1, 2, 3};
+wks.addcol(); col(2) = {1, 1, 1};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF6> rt:=<new name:=RT6>;
+#[Book6]RT6
+#[Book6]SF6
+newbook;
+col(1) = {5};
+wks.addcol(); col(2) = {1};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF7> rt:=<new name:=RT7>;
+#[Book7]RT7
+#[Book7]SF7
+newbook;
+col(1) = {1, 2, 3, 4, 10};
+wks.addcol(); col(2) = {0, 1, 1, 1, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF8> rt:=<new name:=RT8>;
+#[Book8]RT8
+#[Book8]SF8
+newbook;
+col(1) = {0, 0, 1, 2, 3};
+wks.addcol(); col(2) = {0, 1, 0, 0, 1};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF9> rt:=<new name:=RT9>;
+#[Book9]RT9
+#[Book9]SF9
+newbook;
+col(1) = {-1, -2, 3, 4, 5};
+wks.addcol(); col(2) = {0, 0, 0, 1, 0};
+kaplanmeier irng:=(1,2) censor:=1 quartile:=1 mean:=1 rd:=<new name:=SF10> rt:=<new name:=RT10>;
+#[Book10]RT10
+#[Book10]SF10
+newbook;
+col(1) = {1, 2, 3, 4, 6, 7};
+wks.addcol(); col(2) = {0, 1, 0, 0, 1, 0};
+wks.addcol(); col(3) = {1, 1, 1, 1, 2, 3};
+kaplanmeier irng:=(1,2,3) censor:=1 quartile:=1 mean:=1 logrank:=1 breslow:=1 tarone:=1 rd:=<new name:=SF20> rt:=<new name:=RT20>;
+#[Book11]RT20

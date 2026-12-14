@@ -58,7 +58,15 @@ wrote the files from a script (15.9 and 8.7 kB) and `doc -a file` opened them:
   stays ("My data", "My graph").
 - Question 8: a file opened twice makes two windows.
 
-Questions 2, 3, 5, 6 and 7 stay open (the dialog, folders, formulas, recent lists).
+- Question 6, formulas (T733, `tools/origin-ref/window-files-suite3.lines.txt`, raw output
+  `re-workspace/scratch/t732/wf5.out.txt`): a workbook with `csetvalue ... formula:="col(A)*2" recalc:=1` (values 2, 4,
+  6) and `formula:="[Book2]Sheet1!col(A)*2" recalc:=1` was saved, both books deleted and the file opened: the
+  workbook came back with both formula texts (`wks.col3.formula$`, `wks.col2.formula$`) and its values. Origin 2016's
+  column formula did not evaluate the cross-book reference at all (the column stayed empty when it was set), so what
+  such a formula does after opening could not be compared. Whether the opened formula still recalculates was not
+  settled (a change of column A by script did not update column C before the next probe line).
+
+Questions 2, 3, 5 and 7 stay open (the dialog, folders, recent lists).
 
 Sheaf has no loose datasets, so its graph file holds the source workbooks whole (table below); the names and the
 second copy follow Origin.
@@ -75,7 +83,7 @@ second copy follow Origin.
 | Ids | window and column ids are kept as in the project; opening shifts them past the open project's ids |
 | Folders | flattened: the file has no folders and no window places; windows that were in folders are saved without them |
 | Project settings | page setup, mask colour, hide masked and masking switch are not saved (the columns keep their own mask state) |
-| Formulas that read a book outside the file | `[Book2]Sheet1!col(A)` where `Book2` is not one of the saved workbooks (by short or long name): the formula, its Recalculate mode, row range and state are removed from the column; its values stay; a note is made per column |
+| Formulas that read a book outside the file | `[Book2]Sheet1!col(A)` where `Book2` is not one of the saved workbooks (by short or long name): the formula, its Recalculate mode, row range and state are removed from the column; its values stay; a note is made per column (Origin 2016 keeps the formula text, T733; Sheaf drops it because it would fail at the next recalculation) |
 | Formulas that read a book inside the file | kept (a graph file holds all the source books, so formulas between them stay) |
 | Analysis results that recalculate | no link is kept (as File > Append keeps none): the lock marks on the result columns are cleared, the values stay, one note says how many links touched the saved columns. Links that lie wholly inside the saved window could be kept; they are not, because a link's tool options hold column ids of several kinds |
 | Opening | the windows are added with `Project::append_windows`: ids moved past the open project's, names that are taken replaced by free `Book<n>` / `Graph<n>` names (smallest free number), column ids fresh, graphs keep plotting their own columns |

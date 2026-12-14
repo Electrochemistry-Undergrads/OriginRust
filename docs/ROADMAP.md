@@ -156,7 +156,8 @@ owners finish their claimed work without waiting for these waves.
       (`8a3de72`)
 - [x] Read plot groups (including member list colours) and legend frames (`opj-groups-frames`,
       merged 2026-11-13); imported text placement and group colours corrected (`e908922`)
-- [ ] Read panel links
+- [x] Read panel links (`graph.rs` `link_panels`: layer header byte `0xAB` and the `X1`/`Y1` link objects, opj-format.md
+      13.13; checked by round trip through the writer and in Origin; corrected in the roadmap 2026-12-14, T723)
 - [ ] (Later, if needed) `.opju`
 
 ## Owner's requests of 2026-11-11 (they come before milestone 6)

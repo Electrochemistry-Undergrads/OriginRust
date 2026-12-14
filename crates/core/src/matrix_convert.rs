@@ -72,8 +72,10 @@ pub struct W2mOptions {
     pub labels: LabelSource,
     /// The first column holds the other coordinate (Y for X across columns, X for Y across).
     pub coords_in_first_column: bool,
-    /// How unevenly spaced the coordinates may be, as a percentage: the largest deviation of a step
-    /// from the mean step, divided by the mean step. Matrix coordinates are always even, so
+    /// How unevenly spaced the coordinates may be, as a percentage: by how much the largest step
+    /// exceeds the mean step, divided by the size of the mean step (measured in Origin 2016: a step
+    /// shorter than the mean does not count, and for descending coordinates the largest step is the
+    /// numerically largest, the shortest step down), rounded to two decimals. Matrix coordinates are always even, so
     /// coordinates that are uneven by more than this make the conversion fail.
     pub tolerance_percent: f64,
     /// Place the first and last coordinate on a straight line fitted through all of them instead
@@ -117,10 +119,15 @@ fn even_range(coords: &[f64], tolerance: f64, linear_fit: bool, what: &str) -> R
     if mean == 0.0 {
         return Err(MatrixError::Invalid(format!("the {what} coordinates are all equal")));
     }
-    let deviation = steps.iter().map(|s| (s - mean).abs()).fold(0.0, f64::max) / mean.abs() * 100.0;
+    // Origin 2016's measure (T726): only steps above the mean count, signed, so a short step, or the
+    // long first step of a descending run, is not a deviation. The percentage is rounded to two
+    // decimals before it is compared (Origin accepts 6.4516 % at a tolerance of 6.45 and refuses
+    // 3.2258 % at 3.225).
+    let deviation = steps.iter().map(|s| s - mean).fold(0.0, f64::max) / mean.abs() * 100.0;
+    let deviation = (deviation * 100.0).round() / 100.0;
     if deviation > tolerance {
         return Err(MatrixError::Invalid(format!(
-            "the {what} coordinates are not evenly spaced (steps differ from the mean step by up to {deviation:.1} %, \
+            "the {what} coordinates are not evenly spaced (the largest step exceeds the mean step by {deviation:.2} %, \
              more than the tolerance of {tolerance} %)"
         )));
     }
@@ -365,8 +372,10 @@ impl Default for M2wMethod {
     }
 }
 
+/// The text m2w writes for a coordinate in a label row: 14 significant digits, as Origin 2016 wrote
+/// them (T726: `0.33333333333333`, `3.3333333333333E-8`, `1E-4`, `100000000000000`).
 fn label_text(v: f64) -> String {
-    format!("{v}")
+    crate::format::format_origin_digits(v, 14)
 }
 
 /// Writes a matrix sheet as worksheet columns (Origin's `m2w`). `new_id` gives each column an
@@ -403,7 +412,10 @@ pub fn matrix_to_worksheet(
                     col.push(f64::NAN);
                 }
                 col.extend(&along);
-                push(&mut ws, Designation::X, col);
+                // Origin 2016 (T726): the X values of Y across columns make an X column, but the
+                // Y values of X across columns stay a Y column like the data.
+                let d = if layout == XyLayout::XAcrossColumns { Designation::Y } else { Designation::X };
+                push(&mut ws, d, col);
             }
             for (k, line) in lines.into_iter().enumerate() {
                 let mut col = Vec::new();

@@ -317,6 +317,8 @@ impl ImportDialog {
             .collapsible(false)
             .resizable(true)
             .default_size([760.0, 640.0])
+            .max_size((ctx.content_rect().size() - egui::vec2(24.0, 48.0)).max(egui::vec2(320.0, 260.0)))
+            .constrain_to(ctx.content_rect().shrink(8.0))
             .show(ctx, |ui| {
                 // Windows order at the bottom right: OK, Cancel.
                 egui::TopBottomPanel::bottom("import_buttons").show_inside(ui, |ui| {
@@ -342,18 +344,25 @@ impl ImportDialog {
                     ui.separator();
                     // The tree of option groups at the left, the controls of the chosen group at
                     // the right.
+                    let options_height = (ui.available_height() - 190.0).clamp(85.0, 235.0);
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), 235.0),
+                        egui::vec2(ui.available_width(), options_height),
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(170.0);
-                                self.tree_ui(ui);
+                                ui.set_max_width(170.0);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("import_tree")
+                                    .max_height(options_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| self.tree_ui(ui));
                             });
                             ui.separator();
                             ui.vertical(|ui| {
-                                egui::ScrollArea::vertical()
+                                egui::ScrollArea::both()
                                     .id_salt("import_page")
+                                    .max_height(options_height)
                                     .auto_shrink([false, false])
                                     .show(ui, |ui| self.page_ui(ui));
                             });
@@ -483,7 +492,11 @@ impl ImportDialog {
                 } else {
                     RichText::new(page.label())
                 };
-                if ui.selectable_label(self.page == page, text).clicked() {
+                if ui
+                    .add(egui::Button::selectable(self.page == page, text).truncate())
+                    .on_hover_text(page.label())
+                    .clicked()
+                {
                     self.page = page;
                 }
             });
@@ -858,12 +871,13 @@ impl ImportDialog {
         ));
         let rows = sheet.row_count().min(PREVIEW_ROWS);
         egui::ScrollArea::horizontal().id_salt("import_preview_scroll").auto_shrink([false, false]).show(ui, |ui| {
-            let mut table = TableBuilder::new(ui).id_salt("import_preview").striped(true).min_scrolled_height(0.0);
+            let mut table =
+                TableBuilder::new(ui).id_salt("import_preview").striped(true).resizable(true).min_scrolled_height(0.0);
             for _ in &sheet.columns {
-                table = table.column(TableColumn::auto().at_least(70.0));
+                table = table.column(TableColumn::initial(160.0).range(110.0..=360.0).clip(true));
             }
             table
-                .header(64.0, |mut header| {
+                .header(76.0, |mut header| {
                     for (column, c) in sheet.columns.iter().enumerate() {
                         header.col(|ui| {
                             ui.vertical(|ui| {
@@ -875,9 +889,15 @@ impl ImportDialog {
                                     format!("{}({tag})", c.short_name)
                                 };
                                 self.columns.checkbox(ui, path, self.preview_sheet, column, &format!("Import {head}"));
-                                ui.label(&c.long_name);
-                                ui.label(&c.units);
-                                ui.weak(c.comments.lines().next().unwrap_or_default());
+                                ui.add(egui::Label::new(&c.long_name).truncate()).on_hover_text(&c.long_name);
+                                ui.add(egui::Label::new(&c.units).truncate()).on_hover_text(&c.units);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(c.comments.lines().next().unwrap_or_default()).weak(),
+                                    )
+                                    .truncate(),
+                                )
+                                .on_hover_text(&c.comments);
                             });
                         });
                     }
@@ -887,7 +907,8 @@ impl ImportDialog {
                         let r = row.index();
                         for c in &sheet.columns {
                             row.col(|ui| {
-                                ui.label(if r < c.len() { c.cell_text(r) } else { String::new() });
+                                let text = if r < c.len() { c.cell_text(r) } else { String::new() };
+                                ui.add(egui::Label::new(&text).truncate()).on_hover_text(&text);
                             });
                         }
                     });

@@ -390,6 +390,8 @@ impl ExcelImportDialog {
             .collapsible(false)
             .resizable(true)
             .default_size([780.0, 640.0])
+            .max_size((ctx.content_rect().size() - egui::vec2(24.0, 48.0)).max(egui::vec2(320.0, 260.0)))
+            .constrain_to(ctx.content_rect().shrink(8.0))
             .show(ctx, |ui| {
                 egui::TopBottomPanel::bottom("import_excel_buttons").show_inside(ui, |ui| {
                     ui.add_space(6.0);
@@ -411,18 +413,24 @@ impl ExcelImportDialog {
                     }
                     self.files_ui(ui);
                     ui.separator();
+                    let options_height = (ui.available_height() - 250.0).clamp(85.0, 215.0);
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), 215.0),
+                        egui::vec2(ui.available_width(), options_height),
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(150.0);
-                                self.tree_ui(ui);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("import_excel_tree")
+                                    .max_height(options_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| self.tree_ui(ui));
                             });
                             ui.separator();
                             ui.vertical(|ui| {
-                                egui::ScrollArea::vertical()
+                                egui::ScrollArea::both()
                                     .id_salt("import_excel_page")
+                                    .max_height(options_height)
                                     .auto_shrink([false, false])
                                     .show(ui, |ui| self.page_ui(ui));
                             });
@@ -1009,6 +1017,17 @@ mod tests {
         h.run_steps(6);
         assert!(!h.get_by_label("OK").accesskit_node().is_disabled());
         assert_eq!(h.state().preview_runs(), runs);
+        for size in [egui::vec2(800.0, 600.0), egui::vec2(640.0, 480.0)] {
+            h.set_size(size);
+            h.run_steps(6);
+            for label in ["OK", "Cancel"] {
+                let rect = h.get_by_label(label).rect();
+                assert!(
+                    rect.left() >= 0.0 && rect.right() <= size.x && rect.bottom() <= size.y,
+                    "{label} must remain visible after resizing: {rect:?}"
+                );
+            }
+        }
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

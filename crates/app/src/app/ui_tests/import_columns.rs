@@ -137,6 +137,46 @@ fn import_wizard_uses_the_same_column_checkboxes_and_compacts_only_at_finish() {
 const ALL_FILES: &str = "Apply the same column selection to all files";
 
 #[test]
+fn long_import_labels_stay_inside_the_header_and_controls_remain_reachable_after_resizing() {
+    let long = "Long instrument metadata ".repeat(35);
+    let path = csv_file(
+        "import-preview-layout",
+        "labels",
+        &format!(
+            "{long},signal,other\neV,counts/s,d\n{long},comment,comment\n1001,2001,3001\n1002,2002,3002\n1003,2003,3003\n"
+        ),
+    );
+    let mut h = start(vec![]);
+    open(&mut h, vec![path]);
+    h.state_mut().import.as_mut().unwrap().edit_options(|kind, ascii, _| {
+        *kind = sheaf_io::ImportKind::Ascii;
+        ascii.header_lines = Some(3);
+        ascii.long_name_line = Some(1);
+        ascii.units_line = Some(2);
+        ascii.comments_line = Some(3);
+    });
+    settle(&mut h);
+    let checkbox = h.get_by_label("Import A(X)").rect();
+    let first = grid_text(&h, "1001").rect();
+    assert!(first.top() > checkbox.bottom());
+    assert!(first.top() - checkbox.top() < 100.0, "long labels must not stretch the header");
+    for size in [egui::vec2(800.0, 600.0), egui::vec2(640.0, 480.0), egui::vec2(1280.0, 800.0)] {
+        h.set_size(size);
+        settle(&mut h);
+        let ok = h.get_by_label("OK").rect();
+        let cancel = h.get_by_label("Cancel").rect();
+        assert!(ok.left() >= 0.0 && ok.right() <= size.x && ok.bottom() <= size.y, "OK must remain visible: {ok:?}");
+        assert!(cancel.left() >= ok.right() && cancel.bottom() <= size.y);
+    }
+    click(&mut h, "Import B(Y)");
+    assert!(has_label(&h, "Import C(Y)"));
+    click(&mut h, "OK");
+    let book = project(&h).workbooks().next().unwrap();
+    assert_eq!(book.sheet().columns.len(), 2);
+    assert_eq!(book.sheet().columns[0].numeric().unwrap(), [1001.0, 1002.0, 1003.0]);
+}
+
+#[test]
 fn a_shared_column_selection_reaches_unvisited_files_with_different_widths() {
     let a = source("columns-all-first", "first");
     let b = csv_file("columns-all-wide", "wide", "time,discard,keep,extra\n1,10,100,7\n2,20,200,8\n3,30,300,9\n");

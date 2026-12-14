@@ -7390,6 +7390,13 @@ Sheaf: `Project::add_graph(Template::default())` (the Line template, which carri
 axes with nothing to plot run 0 to 1. The graph is one undo step ("New graph") and is shown in front.
 UNMEASURED Sheaf choices: the axis ranges and the look of an empty layer.
 
+User-requested toolbar behavior (2026-12-13): when a worksheet is active with columns selected,
+the Standard graph icon is labelled **Plot Selected Columns** and creates a Line graph using the
+selected numeric Y/Z columns and their associated X columns. This uses the same selection rules and
+one Undo step as Plot > Line. File > New > Graph always creates an empty graph; the toolbar icon also
+creates an empty graph when there is no worksheet selection. This selection-sensitive shortcut is
+Sheaf behavior, not a claim of Origin parity.
+
 ## 26. Copy Format and Paste Format (T72, measured 2026-11-15/16, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graphs). One styled source graph ("Src": axis colours, tick-label sizes and colours, layer background yellow, x scale 2 to 8, layer width 40 % and top 5 %, page width 5200, a text label of size 40 in red, plot colours, symbol size and shape) and untouched targets of the same data; clicks, right-clicks and menu choices sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` (`@CLICK`, `@RCLICK`, `@MOVE`, `@KEY`, `@SHOT`), the layer, axis, page and text-object properties read back with `?layer.x.color`, `?layer.x.label.pt`, `?layer.color`, `?layer.x.from`, `?layer.width`, `?txName.fsize` and so on (raw outputs and pictures are local: `re-workspace/scratch/t72/`). Anything not listed is **unmeasured**.

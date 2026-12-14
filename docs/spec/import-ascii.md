@@ -342,6 +342,11 @@ Select all and Deselect all operate on the displayed sheet; at least one column 
 in each imported data sheet. The choices apply after the existing range/pattern settings. Changing
 reader settings resets the checkboxes to all selected; switching files or sheets preserves them.
 Checkbox choices belong to the current import, rather than the dialog's saved or last-used theme.
+Preview columns have resizable widths. Long names, units, comments and cell values are kept on a
+single line with truncation and a full-text hover, so metadata cannot stretch the header or overlap
+the data. Column-selection controls wrap when the dialog is narrow.
+The dialog fits within the app viewport; its options panes scroll independently so the confirmation
+buttons remain reachable after resizing to a smaller window.
 The imported book saves them with its source, so re-import and projects that reload data from their
 source use the same subset. No installed-Origin comparison is claimed for these checkboxes.
 

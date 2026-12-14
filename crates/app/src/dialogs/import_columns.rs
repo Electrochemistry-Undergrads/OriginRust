@@ -105,7 +105,7 @@ impl ImportColumns {
 
     pub fn controls(&mut self, ui: &mut egui::Ui, path: &Path, sheet: usize, count: usize) {
         self.remember(path, sheet, count);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Columns to import:");
             if ui.small_button("Select all").clicked() {
                 self.exclusions_mut(path, sheet).clear();

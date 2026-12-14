@@ -478,6 +478,8 @@ has not been seen (section 10).
   for every file and sheet, including ones not previewed. Changes made while enabled update the shared
   choices. Missing positions are ignored and extra columns stay checked. Turning it off restores
   individual choices. Each imported source saves its resulting selection for re-import.
+  The dialog is constrained to the app viewport and the options panes scroll independently to keep
+  OK/Cancel visible after resizing.
 - **Result.** The import is one undo step, "Import data", as for text files. The status bar says
   "Imported N file(s), M Excel sheet(s)". Every warning of the reader (skipped hidden or chart sheets,
   formulas without a stored value, text among numbers, dates before 1900) goes to the Messages Log and to

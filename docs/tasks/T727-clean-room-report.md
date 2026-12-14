@@ -26,6 +26,14 @@ learn Origin only by running it, never from files under `C:\Program Files\Origin
 Origin's sample data files (`Samples/...`: `.dat`, `.opj`, `.mat`, `.sie`) were used as test input only; reading data
 files is not reading Origin's code.
 
+## Where it stands (checked 2026-12-14)
+
+Every importer's workbook table (section 2 of `import-abf/famos/hdf5/heka/jnb/kgraph/mdf/mzxml/opus/sas/sie/netcdf/
+matlab.md`) is now "Origin 2016 (measured ...)": the layouts were re-measured by running Origin. What still comes from
+the installed source is file-format knowledge in some section 1 texts, chiefly the SigmaPlot worksheet stream
+(`import-jnb.md`: "Origin's reader is the description followed here"; no public description of the format) and the
+parts of `import-sas.md` taken from Origin's reader rather than the community sas7bdat description.
+
 ## Open (lead / owner)
 
 Whether the T653-T672 importer layouts that are not yet re-measured should be re-derived by running Origin (the probe

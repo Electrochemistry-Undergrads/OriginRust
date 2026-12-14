@@ -564,7 +564,7 @@ to 0 is filled.
 
 ## 8. What was not verified, and what is left
 
-- Not run in Origin: `mdim` on a matrix that holds data; shrink with missing values; XYZ gridding of scattered data
+- Not run in Origin: XYZ gridding of scattered data
   by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
   colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix

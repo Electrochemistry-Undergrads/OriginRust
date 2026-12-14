@@ -4368,7 +4368,7 @@
     "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
     "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
     "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
+    "p2": "Sheaf's adapter outputs p2 = the asymptotic p (1.0) for this group of one; Origin's report shows no p2."
    },
    "origin": {
     "status": "ok",

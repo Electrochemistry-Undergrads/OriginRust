@@ -157,3 +157,38 @@ fn books_of_the_other_importers_reimport_too() {
     settle(&mut h);
     assert_eq!(ys(&h), [0.75, 0.125]);
 }
+
+#[test]
+fn vamas_xps_books_reimport_all_spectra_and_undo() {
+    let dir = std::env::temp_dir().join(format!("sheaf-reimport-vamas-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("xps.vms");
+    let original = include_str!("../../../../io/tests/fixtures/vamas/xps.vms");
+    std::fs::write(&path, original).unwrap();
+    let mut h = start(vec![path.clone()]);
+    settle(&mut h);
+    let book = h.state().books.keys().next().copied().unwrap();
+    let wb = project(&h).workbook(book).unwrap();
+    assert_eq!(wb.source.as_ref().unwrap().importer, "vamas");
+    assert_eq!(wb.sheets.len(), 2);
+    let label = format!("{} - {}", wb.name, wb.long_name);
+    show_window(&mut h, &label);
+    let menu = h.state().menu_context();
+    assert!(crate::menus::resolve(&crate::menus::Cmd::Reimport(false), &menu).is_ok());
+    let ys = |h: &Harness<'static, SheafApp>| {
+        project(h).workbook(book).unwrap().sheets[0].columns[1].numeric().unwrap().to_vec()
+    };
+    assert_eq!(ys(&h), [10.0, 20.0, 30.0]);
+    // Only the first block's signal changes; all spectra still come from this source.
+    let changed = original.replacen("\n10\n1\n20\n", "\n11\n1\n20\n", 1);
+    assert_ne!(changed, original);
+    std::fs::write(&path, changed).unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    assert_eq!(ys(&h), [11.0, 20.0, 30.0]);
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), 2);
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert_eq!(ys(&h), [10.0, 20.0, 30.0]);
+}

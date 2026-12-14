@@ -37,7 +37,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>Bring your data</h3>
-      Import CH Instruments text and binary files, CSV, other delimited text and Excel workbooks (.xls, .xlsx, .xlsm) into workbooks.
+      Import CH Instruments text and binary files, CSV, other delimited text, Excel workbooks (.xls, .xlsx, .xlsm), and VAMAS XPS spectra (.vms, .vamas) into workbooks.
     </td>
     <td width="50%" valign="top">
       <h3>Make your figures</h3>
@@ -128,6 +128,9 @@ the full path. In a source clone, type `cargo run --release -p sheaf-cli --` in 
 ```sh
 # Import data into a project
 sheaf import run1.txt -o experiment.sheaf --plot
+
+# Import XPS spectra (VAMAS)
+sheaf import sample.vms -o xps.sheaf --plot
 
 # Export a figure
 sheaf plot run1.txt -o figure.png --dpi 300

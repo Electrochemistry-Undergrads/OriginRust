@@ -328,6 +328,15 @@ pub(crate) fn draw_level_bar(
     (lo, hi): (f64, f64),
     shift: (f64, f64),
 ) {
+    // All values equal: Origin 2016 widens the levels to 10 % of the value on each side (Z 4: 3.6 to 4.4, T737); a
+    // zero gets -1 to 1 (Sheaf's choice, not measured).
+    let (lo, hi) = if hi > lo {
+        (lo, hi)
+    } else if lo != 0.0 {
+        (lo - 0.1 * lo.abs(), lo + 0.1 * lo.abs())
+    } else {
+        (-1.0, 1.0)
+    };
     let levels = crate::plots::SYMBOL_LEVELS.len();
     let blocks = levels + 2;
     let ticks: Vec<(f64, String)> = (0..=levels)

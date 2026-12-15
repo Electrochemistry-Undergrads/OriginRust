@@ -1384,7 +1384,9 @@ does not read places: an Origin project can list hundreds of windows, and every 
 - Bar overlap: `layer.gap`, `.overlap`, `.barGap`, `.barOverlap`, `.bar.gap`, `.bar.overlap`, `.plot.overlap`, `.group.overlap`,
   `.spacing`, `.groupGap`, `.barSpace`, `.columnGap`, `.plotOverlap`, `.gapBetweenBars`, `.gapInGroup`, `.groupSpacing`,
   `.groupOverlap`, `.barWidth`, `.bargap` set to 37 changed no byte (they are accepted and ignored).
-- Group colours that differ from Origin's list: not tried beyond 13.13.
+- Group colours that differ from Origin's list: not tried beyond 13.13. Tried 2026-12-15 (T06, `re-workspace/scratch/t06b/g5.lines.txt`):
+  `set GSrc_C -c 4` on the second line of a two-line group left it red (the group's colour list wins), and `layer.plot2.color = 4`
+  is refused, so Origin made no file with such a group from a script.
 - Error bars on grouped columns: `plotxy` over a range with a Y error column (designation 3) plots that column as another column plot
   and no Y error plot (type 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
   `re-workspace/scratch/t06b`): `plotxy iy:=([GSrc]1!(1,2,4),[GSrc]1!(1,3,5)) plot:=203` with D and E designated Y error makes

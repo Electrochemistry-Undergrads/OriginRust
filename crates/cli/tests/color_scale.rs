@@ -75,8 +75,10 @@ fn color_scale_flag_adds_a_saved_scale_and_renders_its_mapped_column() {
     assert_eq!(graph.layers[0].scales, vec![LayerScale::new(LayerScaleKind::Color)]);
     assert!(!graph.layers[0].legend.visible);
     let svg = std::fs::read_to_string(svg).unwrap();
-    assert!(svg.contains("Intensity"), "the independent scale names its mapped column");
-    assert!(svg.contains(">10</text>") && svg.contains(">30</text>"), "the scale spans the source Z values");
+    // Origin 2016's colour scale (T80): no title by default, labels at the eight level bounds over Z 10..30.
+    assert!(!svg.contains("Intensity"), "no default title");
+    assert!(svg.contains(">10.00</text>") && svg.contains(">30.00</text>"), "the scale spans the source Z values");
+    assert!(svg.contains(">12.50</text>"), "eight equal levels");
 }
 
 fn project_with_layers() -> Project {

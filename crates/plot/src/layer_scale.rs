@@ -10,7 +10,7 @@
 use crate::LayerGeometry;
 use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
-use crate::hexbin::{BAR_GAP_PT, LABEL_GAP_PT, draw_color_bar, scale_reserve};
+use crate::hexbin::{BAR_GAP_PT, LABEL_GAP_PT, scale_reserve};
 use crate::hit;
 use crate::plots::{BUBBLE_MAX_PT, BUBBLE_MIN_PT, symbol_item, symbol_path, z_fraction, z_range};
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject};
@@ -55,10 +55,14 @@ fn drawable<'a, 'b>(
     (lo.is_finite() && hi.is_finite()).then_some((pd, (lo, hi)))
 }
 
-/// The title: the scale's own, or the name of the Z column of the plot.
+/// The title: the scale's own, or the name of the Z column of the plot for a bubble scale. A colour scale has none
+/// unless one is given: Origin 2016's New Color Scale shows no title (measured T80).
 fn title_of(project: &Project, layer: &Layer, s: &LayerScale) -> Option<String> {
     if let Some(t) = &s.title {
         return Some(t.clone());
+    }
+    if s.kind == LayerScaleKind::Color {
+        return None;
     }
     let plot = LayerScale::plot_of(layer, s.kind)?;
     let id = match s.kind {
@@ -89,10 +93,9 @@ pub(crate) fn draw(
     for (k, s) in layer.scales.iter().enumerate() {
         let Some((pd, (lo, hi))) = drawable(layer, s.kind, pds) else { continue };
         let title = title_of(project, layer, s).unwrap_or_default();
-        let ticks = (s.kind == LayerScaleKind::Color).then(|| crate::sunburst::scale_ticks(lo, hi));
-        let draw_at = |items: &mut Vec<Item>, shift| match &ticks {
-            Some(ticks) => draw_color_bar(items, layer, geom, m, &title, ticks, shift),
-            None => draw_bubbles(items, layer, pd, geom, m, &title, (lo, hi), shift),
+        let draw_at = |items: &mut Vec<Item>, shift| match s.kind {
+            LayerScaleKind::Color => crate::hexbin::draw_level_bar(items, layer, geom, m, &title, (lo, hi), shift),
+            LayerScaleKind::Bubble => draw_bubbles(items, layer, pd, geom, m, &title, (lo, hi), shift),
         };
         let shift = if let Some((x, y)) = s.position.filter(|(x, y)| x.is_finite() && y.is_finite()) {
             measured.clear();

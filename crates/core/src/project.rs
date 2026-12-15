@@ -1614,6 +1614,15 @@ impl Project {
         if template == Template::Lollipop {
             self.make_lollipop(graph, ys);
         }
+        // Origin's radar steps the symbol shape through the plots (black square, red circle; graphing 14.19, T739):
+        // the template sets the increment, applied here once the plots are in.
+        if template == Template::Radar
+            && let Some(g) = self.graph_mut(graph)
+        {
+            for l in &mut g.layers {
+                l.apply_group_increments();
+            }
+        }
         // Origin's DROPLINE and ColumnLabel templates (graphing 18.12): the scatter with vertical drop lines,
         // the column plot with its values written above.
         if matches!(template, Template::VerticalDropLine | Template::ColumnLabel)

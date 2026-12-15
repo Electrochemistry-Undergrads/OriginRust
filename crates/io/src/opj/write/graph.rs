@@ -776,11 +776,16 @@ impl Writer {
                 };
                 *g != Group::None && !r.plot.auto_color && palette_position(c) != Some((at % PALETTE.len()) as u8)
             });
-            let bars_with_errors =
-                plots.iter().zip(&places).any(|(r, g)| *g != Group::None && r.plot.kind.is_bar() && r.err.is_some());
+            // Origin 2016 opens grouped columns with error bars on their own bars when the columns have an X column
+            // (T06, compared with its own file of the case); against row numbers it draws the error bars at the X
+            // column of the sheet instead.
+            let bars_with_errors = plots
+                .iter()
+                .zip(&places)
+                .any(|(r, g)| *g != Group::None && r.plot.kind.is_bar() && r.err.is_some() && r.x == 0);
             if bars_with_errors {
                 notes.push(
-                    "error bars on column plots that stand side by side were written, but Origin did not place them on their bars"
+                    "error bars on column plots that stand side by side against row numbers were written, but Origin did not place them on their bars"
                         .into(),
                 );
             }

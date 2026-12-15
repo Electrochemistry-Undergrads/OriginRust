@@ -1384,10 +1384,17 @@ does not read places: an Origin project can list hundreds of windows, and every 
 - Bar overlap: `layer.gap`, `.overlap`, `.barGap`, `.barOverlap`, `.bar.gap`, `.bar.overlap`, `.plot.overlap`, `.group.overlap`,
   `.spacing`, `.groupGap`, `.barSpace`, `.columnGap`, `.plotOverlap`, `.gapBetweenBars`, `.gapInGroup`, `.groupSpacing`,
   `.groupOverlap`, `.barWidth`, `.bargap` set to 37 changed no byte (they are accepted and ignored).
-- Group colours that differ from Origin's list: not tried beyond 13.13.
+- Group colours that differ from Origin's list: not tried beyond 13.13. Tried 2026-12-15 (T06, `re-workspace/scratch/t06b/g5.lines.txt`):
+  `set GSrc_C -c 4` on the second line of a two-line group left it red (the group's colour list wins), and `layer.plot2.color = 4`
+  is refused, so Origin made no file with such a group from a script.
 - Error bars on grouped columns: `plotxy` over a range with a Y error column (designation 3) plots that column as another column plot
-  and no Y error plot (type 487) comes out, so no Origin file with the case was made; the record order seen (columns first, then the other
-  records) is what the writer already does.
+  and no Y error plot (type 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
+  `re-workspace/scratch/t06b`): `plotxy iy:=([GSrc]1!(1,2,4),[GSrc]1!(1,3,5)) plot:=203` with D and E designated Y error makes
+  grouped columns with error bars. Origin stores the two column records, then one error record (0x06 = 0x09, 0x25 = 0x30, 0x23
+  the data set of its column) per column, as the writer does; a byte diff of the writer's file of the same graph differs only in
+  serials (0x1E2) and fixed bytes (0x1B, 0x1E, 0xC2, 0x1E9), and Origin opens the writer's file with each column's error bars on
+  its own bar. The note is now only for columns plotted against row numbers in a sheet that has an X column: Origin then draws
+  the error bars at that X column's values.
 - Hidden end tick label: twenty property names (`layer.x.label.hideEnd`, `.hideFirst`, `.hideLast`, `.endLabel`, ...) changed no byte;
   Origin's own Vertical 2 Panel template differs from a plain graph in many axis bytes, none identified as this flag.
 

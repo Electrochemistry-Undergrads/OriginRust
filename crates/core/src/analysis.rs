@@ -6428,10 +6428,10 @@ mod tests {
         assert_eq!(area, [t.rows[0].1[3], t.rows[1].1[3]]);
         assert_eq!(ws[1].columns[1].units, "C");
         // The running area of each peak ends at its area.
-        for k in 0..2 {
+        for (k, a) in area.iter().enumerate() {
             let running = ws[2].columns[2 * k + 1].numeric().unwrap();
             assert_eq!(running[0], 0.0);
-            assert!((running[running.len() - 1] - area[k]).abs() < 1e-12, "{running:?}");
+            assert!((running[running.len() - 1] - a).abs() < 1e-12, "{running:?}");
         }
         // Not a constant baseline: every row of it.
         assert_eq!(ws[3].columns[0].numeric().unwrap().len(), 400);
@@ -6494,7 +6494,7 @@ mod tests {
         assert!((col(3, 3)[0] - 1.26).abs() < 1e-12 && (col(3, 3)[1] - 0.94).abs() < 1e-12, "{:?}", col(3, 3));
         let (mx, my) = (col(3, 4), col(3, 5));
         assert_eq!(mx.len(), 4);
-        assert!((mx[1] - 7.8).abs() < 1e-12 && (my[1] - 0.27953381067932448).abs() < 1e-12, "{mx:?} {my:?}");
+        assert!((mx[1] - 7.8).abs() < 1e-12 && (my[1] - 0.279_533_810_679_324_5).abs() < 1e-12, "{mx:?} {my:?}");
         assert_eq!((mx[2], my[2]), (mx[1], my[1]));
     }
 

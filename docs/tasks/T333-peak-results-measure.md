@@ -14,4 +14,6 @@ found). **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 11.8.
   `origin_peakchain` integ1 reference re-run over the new rows); the left-edge rule. T336 measured
   Origin on rippled data (analysis-tools 11.8): its limits there fit no single local-minimum rule, so
   nothing was changed.
-- Write Origin's three sheets (names, columns) for the Integrate goal.
+
+Done 2026-12-15 (claude:3): the Integrate goal writes Origin's three sheets (names, columns, comments,
+running-area curves and plot data; analysis-tools 11.8), branch `t333-sheets`.

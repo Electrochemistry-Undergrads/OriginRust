@@ -590,7 +590,9 @@ Steps, in order:
 Output (ADR 0005): a new sheet `PeakAnalysis1` with one row per peak and column, headers Row, Center,
 Height, then (with integration) Area, Area %, FWHM, Left limit, Right limit, then (with a fit) Fit
 center, Fit height, Fit FWHM, Fit area, Fit area %. A baseline column and, with a fit, a fitted-curve
-column are added beside each source column. No peaks found, or a baseline that cannot be made, is an
+column are added beside each source column. The Integrate goal (integration without a fit) writes
+Origin's three sheets instead, per source column, and nothing beside it (11.8, T333); the command
+line still prints the table above. No peaks found, or a baseline that cannot be made, is an
 error and changes nothing. One undo step named "Analyze peaks".
 
 Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
@@ -764,8 +766,9 @@ Analysis Using Theme... (11.1). Neither window was measured; Sheaf's are its own
 - **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes
   and the curves it runs on: the selected numeric columns of the active workbook, else the columns a plot
   of the active sheet would show; on a graph the active layer's curves. OK runs Peak Analyzer with the
-  theme on all of them at once, the results in one new sheet as an ordinary Peak Analyzer run on several
-  columns, one undo step ("Batch peak analysis"). Not done: Origin's per-dataset summary options, running
+  theme on all of them at once, the results as an ordinary Peak Analyzer run on several columns (one
+  new sheet, or with the Integrate goal Origin's three sheets per curve, 11.8), one undo step ("Batch
+  peak analysis"). Not done: Origin's per-dataset summary options, running
   on several books or files (use File > Batch Processing, workbook-model 13p).
 
 ### 11.5 Create Baseline and Subtract Baseline goals, User Defined anchors (measured 2026-11-14)
@@ -821,7 +824,8 @@ command line `analyze peaks ... --regions 2:8,10:15`. Each region is the first u
 X lies inside it (as the X-range row choice), and runs the whole chain on its own: baseline (each region's
 own, so a step in the background is followed), search, integration (Area % of the region's corrected
 curve) and fit. The result table has one row per peak labelled "Peak k of B, region r", with the sheet's
-row numbers; each region writes its own baseline (and fit) column, "Baseline of B (region r)". A region
+row numbers; each region writes its own baseline (and fit) column, "Baseline of B (region r)" (with the
+Integrate goal its own three sheets, comments "... of B, rows a to b"). A region
 with no rows or fewer than 3 is refused with its number; the note says how many regions ran.
 
 ### 11.6 Use Existing Dataset and Asymmetric Least Squares Smoothing (T318)
@@ -930,8 +934,19 @@ Next to Find Peaks, Finish.
   minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
 - Sheaf's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
   centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Sheaf walks until the corrected
-  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951; one sheet PeakAnalysis1 with
-  Row, Center, Height, Area, Area %, FWHM, Left limit, Right limit and the baseline column beside the data.
+  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951.
+- Sheaf writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
+  `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
+  Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an
+  empty long name), Integrated_Curve_Data1 with an X and a Y column per peak (comments "Peak1 of B"; the
+  limit, the rows between the limits and the other limit, Y the running trapezoid area of the corrected
+  curve from 0 to the peak's area, as Origin's), and Plot_Data1 (Baseline, Peak Centers and Base Markers
+  of B, the last two with the data's Y at the centre and at each limit, Origin's 1.26 and 0.2795 at the
+  valley 7.8). Each source column gets its own three sheets (Origin's analyzer takes one at a time); no
+  baseline column goes beside the data. Sheaf's choices where Origin was not measured: units from the
+  data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
+  constant one is two points at the first and last X, as Sheaf), a limit between rows interpolated on the
+  data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
 
 ## 12. Data manipulation tools and Median Filter (Sheaf's own rules, not measured, except 12.1 to 12.3)
 

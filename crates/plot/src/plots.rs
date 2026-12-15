@@ -1521,7 +1521,13 @@ impl<'a> VariedSymbols<'a> {
             style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
         }
         if let Some((z, range)) = self.color {
-            style.color = value_at(z).map(|v| symbol_level_color(z_fraction(range, v))).or(fallback_color)?;
+            // A row without a colour value is drawn in the colour below the levels (black), as Origin 2016 draws it
+            // (T737); only a legend sample that names no row takes the plot's own colour.
+            style.color = match (row, value_at(z)) {
+                (_, Some(v)) => symbol_level_color(z_fraction(range, v)),
+                (Some(_), None) => BELOW_LEVELS,
+                (None, None) => fallback_color?,
+            };
         }
         Some(style)
     }
@@ -1926,5 +1932,28 @@ mod step_center_tests {
             line_to(&mut want, x, y);
         }
         assert_eq!(v, want);
+    }
+}
+
+#[cfg(test)]
+mod symbol_level_tests {
+    use super::*;
+
+    #[test]
+    fn a_row_without_a_colour_value_is_black_and_levels_follow_origin() {
+        // Origin 2016 (T80, T737): eight levels from red to blue; a missing Z draws its symbol black.
+        let mut p = sheaf_core::Project::new();
+        let book = p.add_workbook("");
+        let y = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
+        let g = p.add_graph(sheaf_core::template::Template::Scatter);
+        p.add_plot(g, 0, y).unwrap();
+        let base = p.graph(g).unwrap().layers[0].plots[0].symbol.clone();
+        let z = [1.0, f64::NAN, 3.0, 9.0];
+        let v = VariedSymbols { base: &base, size: None, color: Some((&z, (1.0, 9.0))) };
+        assert_eq!(v.at(0).unwrap().color, SYMBOL_LEVELS[0]);
+        assert_eq!(v.at(1).unwrap().color, BELOW_LEVELS);
+        assert_eq!(v.at(2).unwrap().color, SYMBOL_LEVELS[2]);
+        assert_eq!(v.at(3).unwrap().color, SYMBOL_LEVELS[7]);
+        assert_eq!(v.for_legend(None).unwrap().color, base.color, "a legend sample without a row");
     }
 }

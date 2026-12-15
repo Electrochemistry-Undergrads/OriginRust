@@ -7921,6 +7921,11 @@ the menu's placement; where the menu puts it stays unmeasured, and Sheaf keeps i
 plot (plot 193) gets its bubble scale `BUBBLELEGEND1` when it is made (right of the frame near the top, title the Z
 column, labels 1.00, 3.66, 6.32, 8.98, as 14.16), and `Bubble -s` then adds no second one.
 
+T737 (`tools/origin-ref/color-scale-suite3.lines.txt`): with every Z equal to 4 the symbols were green (the middle
+level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %); Sheaf widens the same way (a
+zero to -1..1, its own choice). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
+below the levels), not left out; Sheaf does the same.
+
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 
 With a graph active, Origin 2016's Window menu has Duplicate (Batch Plotting) > **Duplicate with New

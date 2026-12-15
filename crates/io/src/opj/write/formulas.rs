@@ -81,6 +81,8 @@ mod tests {
     fn a_bare_col_j_reads_the_tenth_column_when_there_is_one_called_j() {
         let p = sheet_of(11);
         assert_eq!(first_sheet(&p).columns[9].short_name, "J");
-        assert_eq!(inputs_of(first_sheet(&p), "col(A)+wcol(j)*0"), Some(vec![0, 9]));
+        assert_eq!(inputs_of(first_sheet(&p), "col(A)+col(j)*0"), Some(vec![0, 9]));
+        // `wcol(j)` is the formula column's own position (T734), not the column called J.
+        assert_eq!(inputs_of(first_sheet(&p), "col(A)+wcol(j)*0"), None);
     }
 }

@@ -243,6 +243,24 @@ fn col_j_reads_the_column_called_j_and_is_the_position_only_when_there_is_none()
 }
 
 #[test]
+fn wcol_j_is_the_position_even_where_a_column_is_called_j() {
+    // Origin 2016 (T734, re-workspace/scratch/t734/j1.out.txt): on a sheet with columns A to J, J = 100, 200, 300,
+    // `col(j)` on B read J, but `wcol(j)+0` on D read D itself (a self read, so nothing) and `j` on F was 6.
+    let (mut d, _, c) = book(9); // A to J
+    let tenth = c[9];
+    d.edit("tenth", |p| p.set_column_values_with(tenth, "col(A)*100", None, RecalcMode::None)).unwrap();
+    d.edit("b", |p| p.set_column_values_with(c[1], "col(j)", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[1]), [100.0, 200.0, 300.0], "col(j) is the column called J");
+    d.edit("d", |p| p.set_column_values_with(c[3], "wcol(j)+0", None, RecalcMode::None)).unwrap();
+    assert!(values(&d, c[3]).iter().all(|v| v.is_nan()), "wcol(j) is D itself: {:?}", values(&d, c[3]));
+    d.edit("f", |p| p.set_column_values_with(c[5], "j", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[5]), [6.0, 6.0, 6.0]);
+    // A filled column reads itself once: wcol(j)*2 on the tenth column doubles J.
+    d.edit("j", |p| p.set_column_values_with(tenth, "wcol(j)*2", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, tenth), [200.0, 400.0, 600.0]);
+}
+
+#[test]
 fn a_column_named_j_keeps_the_name_for_col_j() {
     let (mut d, _, c) = book(2);
     d.apply("name", |p| {

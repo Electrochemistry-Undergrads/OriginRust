@@ -54,6 +54,7 @@ fn a_peak_analyzer_theme_is_saved_and_run_on_every_curve_of_the_sheet() {
     h.get_by_label("Batch Peak Analysis").get_by_label("OK").click();
     settle(&mut h);
     assert!(h.state().batch_peaks.is_none(), "OK runs and closes");
-    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets + 1, "one result sheet");
+    // The theme's goal is Integrate: Origin's three sheets per curve (T333).
+    assert_eq!(project(&h).workbook(book).unwrap().sheets.len(), sheets + 6, "three result sheets per curve");
     assert_eq!(h.state().doc.undo_label(), Some("Batch peak analysis"));
 }

@@ -1,0 +1,18 @@
+newbook;
+col(A) = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+col(B) = {3, 1, 4, 1, 5, 9, 2, 6, 5};
+wks.addcol();
+col(C) = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+worksheet -s 2 0 3 0;
+worksheet -p 247 scatter;
+Spectrum -s;
+expGraph type:=png path:=%WORK% filename:=cmap1 overwrite:=replace;
+expGraph type:=png path:=%WORK% filename:=cmap2 overwrite:=replace tr1.unit:=2 tr1.width:=1200;
+?Spectrum1.x1
+?Spectrum1.y1
+?Spectrum1.dx
+?Spectrum1.dy
+win -a Book1;
+worksheet -s 2 0 3 0;
+worksheet -p 193 bubble;
+expGraph type:=png path:=%WORK% filename:=bub0 overwrite:=replace;

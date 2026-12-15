@@ -1451,6 +1451,30 @@ pub(crate) fn map_color(t: f64) -> sheaf_core::Color {
     )
 }
 
+/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels from the smallest to
+/// the largest Z, red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
+/// its lower bound and the last one also the largest Z.
+pub(crate) const SYMBOL_LEVELS: [sheaf_core::Color; 8] = [
+    sheaf_core::Color::rgb(0xFF, 0x00, 0x00),
+    sheaf_core::Color::rgb(0xFF, 0x84, 0x00),
+    sheaf_core::Color::rgb(0xFF, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x84, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x00, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x00, 0xFF, 0xFF),
+    sheaf_core::Color::rgb(0x00, 0x84, 0xFF),
+    sheaf_core::Color::rgb(0x00, 0x00, 0xFF),
+];
+
+/// The colour scale's blocks below and above the levels (black, light grey).
+pub(crate) const BELOW_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0x00, 0x00, 0x00);
+pub(crate) const ABOVE_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0xC6, 0xC6, 0xC6);
+
+/// The level colour of a colour-mapped symbol at `t` in 0..1 (see [`SYMBOL_LEVELS`]).
+pub(crate) fn symbol_level_color(t: f64) -> sheaf_core::Color {
+    let k = ((t.clamp(0.0, 1.0) * SYMBOL_LEVELS.len() as f64).floor() as usize).min(SYMBOL_LEVELS.len() - 1);
+    SYMBOL_LEVELS[k]
+}
+
 /// The position of `v` between the smallest and largest finite value of `z[from..to]`, 0..1; 0.5
 /// when all values are equal.
 pub(crate) fn z_range(z: &[f64], pd: &PlotData) -> (f64, f64) {
@@ -1497,7 +1521,7 @@ impl<'a> VariedSymbols<'a> {
             style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
         }
         if let Some((z, range)) = self.color {
-            style.color = value_at(z).map(|v| map_color(z_fraction(range, v))).or(fallback_color)?;
+            style.color = value_at(z).map(|v| symbol_level_color(z_fraction(range, v))).or(fallback_color)?;
         }
         Some(style)
     }

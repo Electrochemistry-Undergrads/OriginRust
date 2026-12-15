@@ -50,10 +50,13 @@ fn a_colour_mapped_plot_draws_no_scale_until_one_is_added() {
     let f2 = frame(&p, g);
     let _ = (f, &before);
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
-    assert_eq!(strips(&scene, f2), 64, "the same 64 strip ramp as the hexbin scale");
+    // Origin 2016 (T80): black, eight level colours, grey; labels at the level bounds, no title.
+    assert_eq!(strips(&scene, f2), 10, "ten blocks");
     let t = texts(&doc(&svg_of(&p, g)));
-    assert!(t.iter().any(|s| s == "Depth"), "titled with the Z column: {t:?}");
-    assert!(t.iter().any(|s| s == "8"), "ticks over 1..9: {t:?}");
+    assert!(!t.iter().any(|s| s == "Depth"), "no title by default: {t:?}");
+    for label in ["1.000", "2.000", "5.000", "9.000"] {
+        assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
+    }
     let obj = &scene.layers[0].objects;
     assert!(obj.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)));
     let o = obj.iter().find(|o| o.kind == scene::ObjectKind::Scale(0)).unwrap();

@@ -341,12 +341,13 @@ fn sample_rows_use_the_plot_marker_scales_and_follow_color() {
         })
         .collect();
     let first_fraction = 4.0 / 7.0;
-    let first_color = crate::plots::map_color(first_fraction);
+    let first_color = crate::plots::symbol_level_color(first_fraction);
     let expected = [
         (first_color, 2.0 + 18.0 * first_fraction),
-        (Color::RED, 20.0),
-        (Color::RED, 20.0),
-        (Color::BLUE, 5.0),
+        // Origin's levels: the largest Z is blue, the smallest red (T80).
+        (Color::BLUE, 20.0),
+        (Color::BLUE, 20.0),
+        (Color::RED, 5.0),
         (Color::BLACK, 2.0 + 18.0 * 2.0 / 7.0),
     ];
     assert_eq!(samples.len(), expected.len());
@@ -366,9 +367,9 @@ fn sample_rows_use_the_plot_marker_scales_and_follow_color() {
         [
             ("Heading", Color::BLACK),
             ("Default", first_color),
-            ("OutsideStart", Color::RED),
-            ("Last", Color::RED),
-            ("Sized", Color::BLUE),
+            ("OutsideStart", Color::BLUE),
+            ("Last", Color::BLUE),
+            ("Sized", Color::RED),
             ("MissingColor", Color::BLACK),
             ("Absent", Color::BLACK),
         ]

@@ -358,3 +358,24 @@ fn a_column_read_past_the_last_column_is_refused_and_nothing_changes() {
     assert!(r.is_err(), "column 4 does not exist: {r:?}");
     assert_eq!(d.project(), &before);
 }
+
+#[test]
+fn letter_case_does_not_matter_in_column_formulas_as_in_origin() {
+    // Origin 2016 (T736, re-workspace/scratch/t736/c1.out.txt): with A = 1, 2, 3, `I*10` gave 10, 20, 30, `J` on C 3,
+    // `SIN(col(A))` the sines, `COL(A)*2` 2, 4, 6, `PI` and `pi` pi, `Col(a)+1` 2, 3, 4 and `i*100` 100, 200, 300.
+    let (mut d, _, c) = book(8);
+    let cases: [(usize, &str, [f64; 3]); 8] = [
+        (1, "I*10", [10.0, 20.0, 30.0]),
+        (2, "J", [3.0, 3.0, 3.0]),
+        (3, "SIN(col(A))", [1f64.sin(), 2f64.sin(), 3f64.sin()]),
+        (4, "COL(A)*2", [2.0, 4.0, 6.0]),
+        (5, "PI", [std::f64::consts::PI; 3]),
+        (6, "pi", [std::f64::consts::PI; 3]),
+        (7, "Col(a)+1", [2.0, 3.0, 4.0]),
+        (8, "i*100", [100.0, 200.0, 300.0]),
+    ];
+    for (k, formula, want) in cases {
+        d.edit(formula, |p| p.set_column_values_with(c[k], formula, None, RecalcMode::None)).unwrap();
+        assert_eq!(values(&d, c[k]), want, "{formula}");
+    }
+}

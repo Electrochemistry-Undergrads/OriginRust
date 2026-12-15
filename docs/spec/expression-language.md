@@ -427,7 +427,10 @@ Not done: project-wide names, renaming in the manager, the `.opj` and Excel roun
 - `e` is the constant 2.718...; a parameter literally named `e` in a fit function cannot be used (rename it).
 - `i` is read-only and always the 1-based row number of the output row.
 - `j` exists only where the host supplies the column position (a worksheet column formula); it is the position in the sheet, not the position within a multi-column selection **[choice, not measured]**. See section 7.
-- Names of variables are case-sensitive; function names are not.
+- Names of variables are case-sensitive, except `i` and `j`, which may be written `I` and `J`; function names, `col`,
+  `wcol`, `pi` and `e` are not (measured in Origin 2016, T736, `tools/origin-ref/formula-case-suite1.lines.txt`: with
+  A = 1, 2, 3, `I*10` gave 10, 20, 30, `J` on column C 3, `SIN(col(A))`, `COL(A)*2`, `PI`, `pi` and `Col(a)+1` worked;
+  Sheaf refused `I` and `J` before T736). A column short name is matched in any case, as before.
 - Unknown names are errors at evaluation time, not silently zero.
 
 ### 6.1 Before Formula Scripts (T307, Sheaf's subset of Origin's LabTalk box)

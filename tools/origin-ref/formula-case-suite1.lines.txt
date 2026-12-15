@@ -1,0 +1,12 @@
+newbook;
+wks.ncols = 9;
+col(A) = {1, 2, 3};
+csetvalue col:=col(B) formula:="I*10" recalc:=0;
+csetvalue col:=col(C) formula:="J" recalc:=0;
+csetvalue col:=col(D) formula:="SIN(col(A))" recalc:=0;
+csetvalue col:=col(E) formula:="COL(A)*2" recalc:=0;
+csetvalue col:=col(F) formula:="PI" recalc:=0;
+csetvalue col:=col(G) formula:="pi" recalc:=0;
+csetvalue col:=col(H) formula:="Col(a)+1" recalc:=0;
+csetvalue col:=col(I) formula:="i*100" recalc:=0;
+#[Book1]Sheet1

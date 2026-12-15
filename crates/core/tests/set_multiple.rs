@@ -261,6 +261,20 @@ fn wcol_j_is_the_position_even_where_a_column_is_called_j() {
 }
 
 #[test]
+fn col_j_reads_a_column_whose_long_name_is_j() {
+    // Origin 2016 (T735, re-workspace/scratch/t734/j2.out.txt): with D = 40, 50, 60 and the long name "j", col(j) on B
+    // gave 40, 50, 60 and col(j)*2 gave 80, 100, 120.
+    let (mut d, _, c) = book(3);
+    d.apply("long name", |p| {
+        let col = p.column_mut(c[3]).unwrap();
+        col.long_name = "j".into();
+    });
+    d.edit("fill", |p| p.set_column_values_with(c[3], "col(A)*10+30", None, RecalcMode::None)).unwrap();
+    d.edit("read", |p| p.set_column_values_with(c[1], "col(j)*2", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[1]), [80.0, 100.0, 120.0]);
+}
+
+#[test]
 fn a_column_named_j_keeps_the_name_for_col_j() {
     let (mut d, _, c) = book(2);
     d.apply("name", |p| {

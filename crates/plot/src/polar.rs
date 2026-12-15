@@ -197,7 +197,8 @@ pub(crate) fn draw_grid(out: &mut Vec<Item>, layer: &Layer, geom: &LayerGeometry
         let mut d = String::new();
         for &v in ticks {
             let u = geom.radius_unit(v);
-            if u.is_finite() && u > 1e-9 && u < 1.0 - 1e-9 {
+            // A radar chart's outer polygon is a ring of the grid (Origin draws it in the ring style, T739).
+            if u.is_finite() && u > 1e-9 && (u < 1.0 - 1e-9 || (map.radar && u <= 1.0 + 1e-9)) {
                 if map.radar {
                     polygon(&mut d, &map, &geom.x.major, u);
                 } else {
@@ -258,13 +259,12 @@ pub(crate) fn draw_angle_axis(
     if axis.side == AxisSide::Hidden {
         return edges;
     }
-    let mut d = String::new();
-    if map.radar {
-        polygon(&mut d, &map, &geom.x.major, 1.0);
-    } else {
+    // A radar chart has no outline of its own: its outer polygon is the outermost grid ring (T739).
+    if !map.radar {
+        let mut d = String::new();
         circle(&mut d, map.cx, map.cy, map.radius);
+        out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(paint.line, axis.line_width_pt)) });
     }
-    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(paint.line, axis.line_width_pt)) });
     // Ticks across the circle.
     if let Some((a, b)) = tick_span(axis.major_tick, axis.major_tick_len_pt) {
         let mut d = String::new();

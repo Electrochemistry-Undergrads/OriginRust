@@ -1433,6 +1433,11 @@ fn radar(id: WindowId, name: &str) -> Graph {
     l.legend.position = LegendPosition::Manual { x: 1.0116, y: -0.0208 };
     l.x_axis.major_tick = TickDirection::None;
     l.y_axis.major_tick_len_pt = 5.0;
+    // Measured T739 (re-workspace/scratch/t739/radar.png): the spokes are black, the rings (the outer one too)
+    // Gray, and the plots step through the symbol shapes (black square, red circle).
+    l.x_axis.major_grid = Some(LineStyle::solid(Color::BLACK, 0.5));
+    l.y_axis.major_grid = Some(LineStyle::solid(Color::rgb(128, 128, 128), 0.5));
+    l.group_style.symbol_type = Increment::ByOne;
     g
 }
 

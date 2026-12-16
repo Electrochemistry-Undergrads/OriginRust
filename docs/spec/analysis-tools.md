@@ -811,8 +811,8 @@ points a few rows away. Those anchors lie on flat baseline, so the baseline hard
 Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
 Find 8, or Sheaf's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
 Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
-to Spectrum, anchor editing, XPS and End Points Weighted are greyed (Asymmetric Least Squares and Use
-Existing Dataset: 11.6). User Defined in
+to Spectrum, anchor editing and XPS are greyed (Asymmetric Least Squares and Use
+Existing Dataset: 11.6; End Points Weighted: 11.7). User Defined in
 the peak goals uses the same anchors with straight lines. Command line: `sheaf analyze peaks FILE --baseline-goal
 create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
@@ -868,7 +868,7 @@ list, and the reader goes off when the picking stops or the window closes. The a
 the other anchors are (straight lines for the peak goals, the Create Baseline page's method for the baseline
 goals: `ChainBaseline::Anchors`). At least two anchors are needed.
 
-### 11.7 End Points Weighted, measured but not built (T328)
+### 11.7 End Points Weighted, measured and built (T328)
 
 Measured in Origin 2016 (2026-11-21, `re-workspace/scratch/baseline-als/run-epw.sh NAME STEP FORMULA
 PCT`: Create Baseline goal, Baseline Mode End Points Weighted, the End Points(%) box set, Finish; the
@@ -930,8 +930,36 @@ fraction x 2m (5.77 by default; the window is a fraction of both stretches toget
   45..48 on the left. The kept pairs sit at extremes of the wiggle (rows 7-8, 24-25, 41-42 at its tops,
   29-30 at a bottom) but other extremes of the same phase (rows 12, 46) are dropped.
 
-Sheaf does not offer End Points Weighted (greyed in the Peak Analyzer) until the anchor rule is known;
-Straight Line, User Defined and Asymmetric Least Squares cover the use.
+Third round (2026-12-15, `tools/origin-ref/epw/p6.txt`: outlier sizes 2e-3..2e-2, the data x10 and +100,
+two outliers, a step, ripple amplitudes 0.001..0.03 and frequencies 11, 20, 50, pseudo-random noise;
+`pack.py` / `evalrule.py` score a rule against all 73 probed cases) found the rule's shape:
+
+- Residual: each row's value less the mean of W rows centred on it, W = floor(P) made odd (5 by
+  default; an even window loses the steep right end, which Origin keeps).
+- A candidate row j is kept when the residuals of rows j, j+1 and j+2 are all at most a tolerance T.
+  In every probed case Origin's anchors are exactly the candidates under one T, so the shape is right.
+- The candidates are the rows of the smooth-data bullets above.
+- T on smooth data, outliers and steps is 0.00104 .. 0.00107 x the data range (one outlier of 5e-3 in
+  a range of 1.04 removes rows i-2..i, one of 7e-3 removes i-4..i+2; the same with the data x10 and
+  the outlier x10; adding 100 changes nothing).
+- On rippled or noisy data (few rows pass that T) Origin uses a larger T: 1.05, 3.28, 10.9 and 32.2 e-3
+  x the range for a ripple 0.001, 0.003, 0.01 and 0.03 sin(37 x); 7.2e-3, 6.8e-3 and 1.7e-3 for 0.01
+  sin(20 x), sin(50 x) and sin(11 x); about 3e-3 for noise of +/-0.0025. Its rule was not found: T is
+  no fixed multiple of the residuals' spread, largest or mean size, of the smallest candidate value, nor
+  a multiplicative or additive ladder from the smooth-data T (the closest leaves 46 rows wrong).
+- Origin's baseline is the straight lines through the kept rows; before the first and after the last
+  kept row it follows the line through the two outermost kept rows on smooth data, but not on rippled
+  data (W12: slope 0.0096 left of row 7, where rows 7 and 8 give 0.094); that rule was not found either.
+
+Sheaf (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
+Mode "End Points Weighted" with End Points(%) 12, all goals; command line `--baseline end-points-weighted
+--end-points 12`): the rule above with T = 0.0011 x the data range, the smoothing fraction fixed at 0.06
+as Origin's (the page has no box for it). It reproduces Origin's rows on smooth curves, outliers, steps,
+rescaled and offset data (`crates/calc/tests/origin_epw.rs`); on some curves Origin's right stretch
+starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Sheaf's own
+choice where Origin was not matched: when fewer than five rows pass, T is raised by half its start value
+until five do (rippled and noisy data then keep pairs at the ripple's tops and bottoms as Origin does,
+but not always the same ones), and the lines continue through the two outermost kept rows at both ends.
 
 ### 11.8 Integrate Peaks output and limits, measured (T333)
 

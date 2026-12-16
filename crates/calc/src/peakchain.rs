@@ -107,6 +107,12 @@ pub enum ChainBaseline {
     },
     /// Origin's Baseline Mode "Asymmetric Least Squares Smoothing" (T318, [`crate::als_baseline`]).
     Als(crate::baseline::AlsOptions),
+    /// Origin's Baseline Mode "End Points Weighted" (T328): straight lines through the data points
+    /// of the two end stretches that [`end_points_weighted_anchors`] keeps; `end_percent` is the
+    /// End Points(%) box (12 in Origin).
+    EndPointsWeighted {
+        end_percent: f64,
+    },
 }
 
 /// Which value of the data a constant baseline takes (Origin's Constant choices).
@@ -267,6 +273,71 @@ pub fn auto_minima_anchors(x: &[f64], y: &[f64], n: usize) -> Vec<(f64, f64)> {
     out
 }
 
+/// Origin's smoothing window of End Points Weighted, as a fraction of the points of both end
+/// stretches (the default of `ocmath_create_baseline_end_weighted_linear`, analysis-tools 11.7).
+const EPW_SMOOTH: f64 = 0.06;
+
+/// The anchor rows of Origin 2016's End Points Weighted baseline (T328, analysis-tools 11.7; Origin
+/// computes it in `ocmath_create_baseline_end_weighted_linear`). With `n` rows, m = `end_fraction` n
+/// and P = 0.06 x 2m:
+///
+/// - each row's residual is its value less the mean of the W = floor(P) (made odd) rows centred on it;
+/// - the candidates are the rows floor(P) .. floor(m) - 1 - floor(ceil(P)/2) of the start (up to
+///   floor(m) when ceil(P) <= 3) and (n-1-floor(m)) + floor(ceil(P)/2) .. n-1-(floor(P)+2) of the end;
+/// - a candidate j is kept when the residuals of rows j, j+1 and j+2 are all within the tolerance
+///   T = 0.0011 x the data range.
+///
+/// This reproduces Origin's rows exactly on smooth curves and with single outliers, two outliers or
+/// steps of any size, on rescaled or offset data (`tests/origin_epw.rs`), except that on some curves
+/// Origin's end stretch starts one or two rows earlier. On rippled or noisy data, where few rows pass,
+/// Origin raises the tolerance by a rule that was not found; Sheaf then raises T by half its start
+/// value until at least five rows are kept, which keeps rows of the same kind (pairs at the ripple's
+/// tops and bottoms) but not always the same ones.
+pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
+    let n = y.len();
+    if n < 3 || end_fraction.is_nan() || end_fraction <= 0.0 {
+        return Vec::new();
+    }
+    let m = end_fraction * n as f64;
+    let l = m.floor() as usize;
+    let p = EPW_SMOOTH * 2.0 * m;
+    let floor_p = p.floor() as usize;
+    let w = (floor_p.max(1)) | 1;
+    let h = w / 2;
+    let mut r = vec![f64::NAN; n];
+    for k in h..n.saturating_sub(h) {
+        let win = &y[k - h..=k + h];
+        r[k] = y[k] - win.iter().sum::<f64>() / w as f64;
+    }
+    let ceil_p = p.ceil() as usize;
+    let b = ceil_p / 2;
+    let start = floor_p.max(1);
+    let left_end = if ceil_p > 3 { (l + 1).saturating_sub(b + 2) } else { l };
+    let right_start = (n - 1).saturating_sub(l) + b;
+    let right_end = (n - 1).saturating_sub(floor_p + 2);
+    let mut q: Vec<(usize, f64)> = Vec::new();
+    for j in (start..=left_end.min(n - 1)).chain(right_start..=right_end) {
+        if j + 2 < n {
+            let v = r[j..j + 3].iter().fold(0.0_f64, |a, &x| a.max(x.abs()));
+            if r[j..j + 3].iter().all(|x| x.is_finite()) {
+                q.push((j, v));
+            }
+        }
+    }
+    q.dedup_by_key(|e| e.0);
+    let finite = y.iter().copied().filter(|v| v.is_finite());
+    let range = finite.clone().fold(f64::NEG_INFINITY, f64::max) - finite.fold(f64::INFINITY, f64::min);
+    let step = 0.0011 * range;
+    let mut tol = step;
+    loop {
+        let kept: Vec<usize> = q.iter().filter(|e| e.1 <= tol).map(|e| e.0).collect();
+        if kept.len() >= 5 || kept.len() == q.len() || step.is_nan() || step <= 0.0 {
+            return kept;
+        }
+        tol += 0.5 * step;
+    }
+}
+
 fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMethod> {
     let n = x.len().min(y.len());
     Some(match b {
@@ -294,6 +365,17 @@ fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMe
             BaselineMethod::Anchors { points: p, method: *method, boundary: SplineBoundary::NotAKnot }
         }
         ChainBaseline::Als(o) => BaselineMethod::Als(*o),
+        ChainBaseline::EndPointsWeighted { end_percent } => {
+            let p: Vec<(f64, f64)> = end_points_weighted_anchors(&y[..n], end_percent / 100.0)
+                .into_iter()
+                .map(|i| (x[i], y[i]))
+                .filter(|(a, b)| a.is_finite() && b.is_finite())
+                .collect();
+            if p.len() < 2 {
+                return None;
+            }
+            BaselineMethod::Anchors { points: p, method: InterpMethod::Linear, boundary: SplineBoundary::NotAKnot }
+        }
         ChainBaseline::AutoMinima(k) => {
             let mut p = auto_minima_anchors(x, y, *k);
             p.dedup_by(|a, b| a.0 == b.0);

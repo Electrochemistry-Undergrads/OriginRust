@@ -1,0 +1,94 @@
+int rc = run.LoadOC(%WORK%epw-ref.c, 16);
+?rc
+newbook name:=LIN;
+col(A)=data(0,20,0.05);
+col(B)=col(A);
+double rLIN = sheaf_epw(0.12, 0, 0.06);
+?rLIN
+#[LIN]Sheet1
+newbook name:=CON;
+col(A)=data(0,20,0.05);
+col(B)=1+0*col(A);
+double rCON = sheaf_epw(0.12, 0, 0.06);
+?rCON
+#[CON]Sheet1
+newbook name:=CAV;
+col(A)=data(0,20,0.05);
+col(B)=1-0.002*col(A)^2;
+double rCAV = sheaf_epw(0.12, 0, 0.06);
+?rCAV
+#[CAV]Sheet1
+newbook name:=MIR;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.002*(20-col(A))^2;
+double rMIR = sheaf_epw(0.12, 0, 0.06);
+?rMIR
+#[MIR]Sheet1
+newbook name:=SW02;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rSW02 = sheaf_epw(0.12, 0, 0.02);
+?rSW02
+#[SW02]Sheet1
+newbook name:=SW12;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rSW12 = sheaf_epw(0.12, 0, 0.12);
+?rSW12
+#[SW12]Sheet1
+newbook name:=SW00;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rSW00 = sheaf_epw(0.12, 0, 0.0);
+?rSW00
+#[SW00]Sheet1
+newbook name:=SG;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rSG = sheaf_epw(0.12, 1, 0.06);
+?rSG
+#[SG]Sheet1
+newbook name:=MED;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rMED = sheaf_epw(0.12, 2, 0.06);
+?rMED
+#[MED]Sheet1
+newbook name:=N1001;
+col(A)=data(0,20,0.02);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rN1001 = sheaf_epw(0.12, 0, 0.06);
+?rN1001
+#[N1001]Sheet1
+newbook name:=N101;
+col(A)=data(0,20,0.2);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rN101 = sheaf_epw(0.12, 0, 0.06);
+?rN101
+#[N101]Sheet1
+newbook name:=DIP;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]-0.05;
+double rDIP = sheaf_epw(0.12, 0, 0.06);
+?rDIP
+#[DIP]Sheet1
+newbook name:=BUMP;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.05;
+double rBUMP = sheaf_epw(0.12, 0, 0.06);
+?rBUMP
+#[BUMP]Sheet1
+newbook name:=W12N;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*sin(37*col(A));
+double rW12N = sheaf_epw(0.12, 0, 0.06);
+?rW12N
+#[W12N]Sheet1
+newbook name:=E25;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rE25 = sheaf_epw(0.25, 0, 0.06);
+?rE25
+#[E25]Sheet1

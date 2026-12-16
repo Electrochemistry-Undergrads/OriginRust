@@ -1,0 +1,14 @@
+int rc = run.LoadOC(%WORK%sm-ref.c, 16);
+?rc
+newbook name:=W12;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2+0.01*sin(37*col(A));
+double r1 = sheaf_smooths(48);
+?r1
+#[W12]Sheet1
+newbook name:=WH;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2+0.01*sin(37*col(A));
+double r2 = sheaf_smooths(0);
+?r2
+#[WH]Sheet1

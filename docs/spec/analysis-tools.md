@@ -901,6 +901,35 @@ baseline read back from `Baseline_Data X1/Y1`):
   average) was not found: the pairs are not where the data crosses the smoothed curve, and not the rows
   nearest to it.
 
+Probed further on 2026-12-15 (T328, `tools/origin-ref/epw/`): the mode is Origin's library function
+`ocmath_create_baseline_end_weighted_linear(n, x, y, n, bx, by, dEndSize, nMethod, dSmoothWin)` (declared
+in OriginC/system/ocmath.h with defaults 0.125, SMOOTH_ADJAVE, 0.06; Origin C's
+`find_baseline_by_end_points_weighted` passes End Points(%) / 100). Called from Origin C through
+`run-labtalk-safe.ps1` (`epw-ref.c`, no dialog needed) with 0.12, adjacent averaging and 0.06 it gives
+exactly the dialog's rows above, smooth and wiggled, so it can be probed directly. The compiled function
+(ocMath9_64.dll) does not load outside Origin. Findings, with m = End Points fraction x rows (48.12 at
+401 rows and 12 %), the stretches rows 0..floor(m) and the matching rows at the end, and P = smoothing
+fraction x 2m (5.77 by default; the window is a fraction of both stretches together):
+
+- On any smooth curve (quadratic up, down, mirrored, symmetric) the anchors are every row from floor(P)
+  (at least 1) to floor(m) - 1 - floor(ceil(P) / 2) on the left, and on the right from about the
+  stretch's start plus ceil(P) / 2 (355 by default, 354 on a curve symmetric about the middle, so this
+  end depends a little on the data) to the last row less floor(P) + 2. Checked for smoothing 0.03 to
+  0.2, End Points 12 and 25 %, 101, 401 and 1001 rows. Windows with ceil(P) <= 3 (smoothing 0 to 0.03)
+  keep the left stretch up to its last row. Savitzky-Golay (nMethod 1) gives the same rows as adjacent
+  averaging; the median filter (2) does not (5..48, 353..393).
+- One row raised or lowered by 0.05 (data range about 1) removes rows i - floor(ceil(P)/2) - 1 ..
+  i + floor(ceil(P)/2) - 1 (i - 4 .. i + 2 by default, i - 7 .. i + 5 at 0.12), in either stretch and
+  next to its ends; a change of 1e-9 to 1e-3 removes nothing. So a row is kept while something within
+  that window stays under a tolerance between about 1e-3 and 1e-2 of the data range.
+- Ruled out as the rule on the wiggled data: |y - s| <= tol with s any of Origin's own smoothings of the
+  two stretches (ocmath_smooth adjacent averaging with 2 or 3 points each side, ocmath_adjave_smooth with
+  2 or 3, every edge padding, weighted or not, the row or its neighbour: `sm-ref.c`, `p5.txt`); the
+  slope of a segment against the smoothed slope; the spread of the first differences in the window. The
+  two stretches are not smoothed as one joined series: data that join without a step still lose rows
+  45..48 on the left. The kept pairs sit at extremes of the wiggle (rows 7-8, 24-25, 41-42 at its tops,
+  29-30 at a bottom) but other extremes of the same phase (rows 12, 46) are dropped.
+
 Sheaf does not offer End Points Weighted (greyed in the Peak Analyzer) until the anchor rule is known;
 Straight Line, User Defined and Asymmetric Least Squares cover the use.
 

@@ -2296,6 +2296,18 @@ fn run_peak_baseline(
                 let n = calc::second_derivative_anchors(inp.xs(), inp.ys(), *points).len();
                 format!(" through {n} anchor points")
             }
+            ChainBaseline::EndPointsWeighted { end_percent } => {
+                // On the rows the chain uses: those with a finite X and Y.
+                let ys: Vec<f64> = inp
+                    .xs()
+                    .iter()
+                    .zip(inp.ys())
+                    .filter(|(x, y)| x.is_finite() && y.is_finite())
+                    .map(|(_, y)| *y)
+                    .collect();
+                let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
+                format!(" through {n} anchor points of the end stretches")
+            }
             _ => String::new(),
         };
         notes.push(format!("baseline of {}{anchors}", inp.short));
@@ -6645,6 +6657,31 @@ mod tests {
         assert!((t.rows[1].1[h("Fit center")] - 13.0).abs() < 1e-4);
         let exact = 0.6 * 0.5 * (2.0 * std::f64::consts::PI).sqrt();
         assert!((t.rows[1].1[h("Fit area")] - exact).abs() < 1e-3, "{}", t.rows[1].1[h("Fit area")]);
+    }
+
+    /// T328: End Points Weighted through the Create Baseline goal on Origin's smooth test curve: the
+    /// baseline passes through the data on rows 5..44 and 355..393 and is straight between them.
+    #[test]
+    fn end_points_weighted_baseline_goes_through_origins_rows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| f64::from(i) * 0.05).collect();
+        let y: Vec<f64> =
+            x.iter().map(|&v| 0.2 + 0.01 * v + 0.002 * v * v + 0.5 * (-(v - 10.0).powi(2)).exp()).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y.clone())).unwrap();
+        let tool = Tool::PeakBaseline(PeakBaselineSpec {
+            baseline: ChainBaseline::EndPointsWeighted { end_percent: 12.0 },
+            subtract: false,
+        });
+        let r = p.analyze(&request(&[yc], tool)).unwrap();
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        for i in (5..=44).chain(355..=393) {
+            assert!((base[i] - y[i]).abs() < 1e-12, "row {i}");
+        }
+        let line = |v: f64| y[44] + (y[355] - y[44]) * (v - x[44]) / (x[355] - x[44]);
+        assert!((base[200] - line(x[200])).abs() < 1e-12);
+        assert!(r.notes.iter().any(|n| n.contains("79 anchor points of the end stretches")), "{:?}", r.notes);
     }
 
     #[test]

@@ -678,6 +678,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             als_threshold,
             als_smoothing,
             als_iterations,
+            end_points,
             limits,
             integrate,
             fit,
@@ -766,6 +767,12 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                         };
                         o.check().map_err(anyhow::Error::msg)?;
                         analysis::ChainBaseline::Als(o)
+                    }
+                    (Some(PeakBaselineKind::EndPointsWeighted), _) => {
+                        if end_points.is_nan() || end_points <= 0.0 || end_points > 50.0 {
+                            bail!("--end-points must be a percentage above 0 and at most 50, not {end_points}");
+                        }
+                        analysis::ChainBaseline::EndPointsWeighted { end_percent: end_points }
                     }
                     (Some(PeakBaselineKind::None) | None, None) => analysis::ChainBaseline::None,
                 };

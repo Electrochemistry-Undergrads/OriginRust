@@ -2297,7 +2297,15 @@ fn run_peak_baseline(
                 format!(" through {n} anchor points")
             }
             ChainBaseline::EndPointsWeighted { end_percent } => {
-                let n = calc::end_points_weighted_anchors(inp.ys(), end_percent / 100.0).len();
+                // On the rows the chain uses: those with a finite X and Y.
+                let ys: Vec<f64> = inp
+                    .xs()
+                    .iter()
+                    .zip(inp.ys())
+                    .filter(|(x, y)| x.is_finite() && y.is_finite())
+                    .map(|(_, y)| *y)
+                    .collect();
+                let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
                 format!(" through {n} anchor points of the end stretches")
             }
             _ => String::new(),

@@ -289,20 +289,22 @@ const EPW_SMOOTH: f64 = 0.06;
 ///
 /// This reproduces Origin's rows exactly on smooth curves and with single outliers, two outliers or
 /// steps of any size, on rescaled or offset data (`tests/origin_epw.rs`), except that on some curves
-/// Origin's end stretch starts one or two rows earlier. On rippled or noisy data, where few rows pass,
-/// Origin raises the tolerance by a rule that was not found; Sheaf then raises T by half its start
-/// value until at least five rows are kept, which keeps rows of the same kind (pairs at the ripple's
-/// tops and bottoms) but not always the same ones.
+/// Origin's right stretch starts one or two rows earlier. On rippled or noisy data, where few rows
+/// pass, Origin raises the tolerance by a rule that was not found; Sheaf then raises T by half its
+/// start value until at least five rows are kept (all of them if there are fewer), which keeps rows of
+/// the same kind (pairs at the ripple's tops and bottoms) but not always the same ones. Flat data keep
+/// every candidate row. The rows come back sorted, each once.
 pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
     let n = y.len();
     if n < 3 || end_fraction.is_nan() || end_fraction <= 0.0 {
         return Vec::new();
     }
-    let m = end_fraction * n as f64;
-    let l = m.floor() as usize;
+    // Each end stretch is at most half the rows (Origin's End Points(%) box stops at 50).
+    let m = end_fraction.min(0.5) * n as f64;
+    let l = (m.floor() as usize).min(n - 1);
     let p = EPW_SMOOTH * 2.0 * m;
     let floor_p = p.floor() as usize;
-    let w = (floor_p.max(1)) | 1;
+    let w = floor_p.max(1) | 1;
     let h = w / 2;
     let mut r = vec![f64::NAN; n];
     for k in h..n.saturating_sub(h) {
@@ -313,29 +315,37 @@ pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
     let b = ceil_p / 2;
     let start = floor_p.max(1);
     let left_end = if ceil_p > 3 { (l + 1).saturating_sub(b + 2) } else { l };
-    let right_start = (n - 1).saturating_sub(l) + b;
-    let right_end = (n - 1).saturating_sub(floor_p + 2);
-    let mut q: Vec<(usize, f64)> = Vec::new();
-    for j in (start..=left_end.min(n - 1)).chain(right_start..=right_end) {
-        if j + 2 < n {
-            let v = r[j..j + 3].iter().fold(0.0_f64, |a, &x| a.max(x.abs()));
-            if r[j..j + 3].iter().all(|x| x.is_finite()) {
-                q.push((j, v));
-            }
-        }
-    }
-    q.dedup_by_key(|e| e.0);
+    let right_start = (n - 1 - l).saturating_add(b);
+    let right_end = (n - 1).saturating_sub(floor_p.saturating_add(2));
+    // The two ranges can overlap when the stretches are half the data: keep each row once, in order.
+    let rows: std::collections::BTreeSet<usize> =
+        (start..=left_end.min(n - 1)).chain(right_start..=right_end).filter(|&j| j + 2 < n).collect();
+    let q: Vec<(usize, f64)> = rows
+        .into_iter()
+        .filter(|&j| r[j..j + 3].iter().all(|v| v.is_finite()))
+        .map(|j| (j, r[j..j + 3].iter().fold(0.0_f64, |a, &v| a.max(v.abs()))))
+        .collect();
     let finite = y.iter().copied().filter(|v| v.is_finite());
     let range = finite.clone().fold(f64::NEG_INFINITY, f64::max) - finite.fold(f64::INFINITY, f64::min);
     let step = 0.0011 * range;
-    let mut tol = step;
-    loop {
-        let kept: Vec<usize> = q.iter().filter(|e| e.1 <= tol).map(|e| e.0).collect();
-        if kept.len() >= 5 || kept.len() == q.len() || step.is_nan() || step <= 0.0 {
-            return kept;
-        }
-        tol += 0.5 * step;
+    // Flat data (or a range too small to scale): every candidate lies on the baseline.
+    if !step.is_finite() || step <= 0.0 || 0.5 * step <= 0.0 {
+        return q.into_iter().map(|e| e.0).collect();
     }
+    // T = step, raised by half a step at a time until five rows pass (or all of them).
+    let k = q.len().min(5);
+    if k == 0 {
+        return Vec::new();
+    }
+    let mut values: Vec<f64> = q.iter().map(|e| e.1).collect();
+    values.sort_by(f64::total_cmp);
+    let needed = values[k - 1];
+    let half = 0.5 * step;
+    let mut tol = step + ((needed - step) / half).ceil().max(0.0) * half;
+    if tol < needed {
+        tol += half;
+    }
+    q.into_iter().filter(|e| e.1 <= tol).map(|e| e.0).collect()
 }
 
 fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMethod> {
@@ -366,11 +376,12 @@ fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMe
         }
         ChainBaseline::Als(o) => BaselineMethod::Als(*o),
         ChainBaseline::EndPointsWeighted { end_percent } => {
-            let p: Vec<(f64, f64)> = end_points_weighted_anchors(&y[..n], end_percent / 100.0)
+            let mut p: Vec<(f64, f64)> = end_points_weighted_anchors(&y[..n], end_percent / 100.0)
                 .into_iter()
                 .map(|i| (x[i], y[i]))
                 .filter(|(a, b)| a.is_finite() && b.is_finite())
                 .collect();
+            p.dedup_by(|a, b| a.0 == b.0);
             if p.len() < 2 {
                 return None;
             }

@@ -937,11 +937,14 @@ two outliers, a step, ripple amplitudes 0.001..0.03 and frequencies 11, 20, 50, 
 - Residual: each row's value less the mean of W rows centred on it, W = floor(P) made odd (5 by
   default; an even window loses the steep right end, which Origin keeps).
 - A candidate row j is kept when the residuals of rows j, j+1 and j+2 are all at most a tolerance T.
-  In every probed case Origin's anchors are exactly the candidates under one T, so the shape is right.
+  In every probed case with adjacent averaging, Origin's anchors among these candidate rows are exactly
+  those under one T; Origin also keeps a few rows outside them (the right stretch's first row on some
+  curves, rows 46..48 and 353 of the untrended ripple W12N).
 - The candidates are the rows of the smooth-data bullets above.
-- T on smooth data, outliers and steps is 0.00104 .. 0.00107 x the data range (one outlier of 5e-3 in
-  a range of 1.04 removes rows i-2..i, one of 7e-3 removes i-4..i+2; the same with the data x10 and
-  the outlier x10; adding 100 changes nothing).
+- T on smooth data, outliers and steps lies between 0.00101 and 0.00141 x the data range (one outlier
+  of 5e-3 in a range of 1.04 removes rows i-2..i, one of 7e-3 removes i-4..i+2; the same with the data
+  x10 and the outlier x10; adding 100 changes nothing). If the small ripple WA1 uses the same T, it is
+  0.00105 .. 0.00107.
 - On rippled or noisy data (few rows pass that T) Origin uses a larger T: 1.05, 3.28, 10.9 and 32.2 e-3
   x the range for a ripple 0.001, 0.003, 0.01 and 0.03 sin(37 x); 7.2e-3, 6.8e-3 and 1.7e-3 for 0.01
   sin(20 x), sin(50 x) and sin(11 x); about 3e-3 for noise of +/-0.0025. Its rule was not found: T is
@@ -959,7 +962,11 @@ rescaled and offset data (`crates/calc/tests/origin_epw.rs`); on some curves Ori
 starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Sheaf's own
 choice where Origin was not matched: when fewer than five rows pass, T is raised by half its start value
 until five do (rippled and noisy data then keep pairs at the ripple's tops and bottoms as Origin does,
-but not always the same ones), and the lines continue through the two outermost kept rows at both ends.
+but not always the same ones; on the small ripple WA1 the start T already passes two pairs more than
+Origin's), flat data keep every candidate row, and the lines continue through the two outermost kept
+rows at both ends. Scored against all 73 probed cases (`final.py`, the same rule): 54 rows differ, 42 on
+rippled or noisy data, 4 at the right stretch's first row, 2 with smoothing 0 and 6 with the median
+method (the last two are settings Sheaf does not offer).
 
 ### 11.8 Integrate Peaks output and limits, measured (T333)
 

@@ -578,6 +578,10 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
     if !objective(&start).is_finite() {
         // A non-stationary CSS fit: the lag coefficients start at 0.
         start[usize::from(order.constant)..].iter_mut().for_each(|v| *v = 0.0);
+        // Near a unit root the mean of that fit can be anywhere.
+        if order.constant {
+            start[0] = crate::util::mean(&w);
+        }
     }
     if !objective(&start).is_finite() {
         return Err(ArimaError::NoConvergence);

@@ -65,7 +65,8 @@ fn trial(p: f64, h: f64, f0: &[f64], values: &mut dyn FnMut(f64) -> Vec<f64>) ->
         bent.max(missed)
     };
     let largest = first.max(second);
-    let noise = if largest > 0.0 { 2.0 * f64::EPSILON * size / largest } else { 0.0 };
+    // Values that do not move at all say nothing: such a step is never better than another.
+    let noise = if largest > 0.0 { 2.0 * f64::EPSILON * size / largest } else { f64::INFINITY };
     Trial { up, down, h: (hi - p, p - lo), bend, change: if size > 0.0 { first / size } else { 0.0 }, noise }
 }
 
@@ -73,7 +74,7 @@ fn trial(p: f64, h: f64, f0: &[f64], values: &mut dyn FnMut(f64) -> Vec<f64>) ->
 /// near `step`; `f0` are the values at `p`. Where the model is not defined on one side, the other side is used.
 pub(crate) fn central(p: f64, step: f64, f0: &[f64], mut values: impl FnMut(f64) -> Vec<f64>) -> Vec<f64> {
     let mut best = trial(p, step, f0, &mut values);
-    if best.bend > BENT && best.bend > 100.0 * best.noise {
+    if best.bend > BENT && (best.bend.is_infinite() || best.bend > 100.0 * best.noise) {
         // Too long. A kink in the model bends at every step; then nothing gets better and the first step stays.
         let shortest = (64.0 * f64::EPSILON * p.abs()).max(step * 1e-15);
         let mut h = step;
@@ -85,10 +86,12 @@ pub(crate) fn central(p: f64, step: f64, f0: &[f64], mut values: impl FnMut(f64)
             h = (h * (AIM / bend).clamp(1e-3, 0.1)).max(shortest);
             let next = trial(p, h, f0, &mut values);
             bend = next.bend;
+            let lost = next.noise > best.error();
             if next.error() < 0.5 * best.error() {
                 best = next;
             }
-            if bend <= BENT {
+            // Good enough, or so short that rounding is all that is left of the change.
+            if bend <= BENT || lost {
                 break;
             }
         }
@@ -169,6 +172,38 @@ mod tests {
         let at = |v: f64| vec![(1000.0 - v).max(0.0), 1000.0 + (2000.0 - v).max(0.0)];
         let d = central(1000.0, 6e-3, &at(1000.0), at);
         assert!((d[0] + 0.5).abs() < 1e-6 && (d[1] + 1.0).abs() < 1e-6, "{d:?}");
+    }
+
+    #[test]
+    fn a_kink_on_a_high_level_keeps_its_first_derivative() {
+        // Shorter and shorter steps end where the values no longer move: that is not a derivative of 0.
+        let xs: Vec<f64> = (0..=20).map(f64::from).collect();
+        for level in [0.0, 1e3, 1e4, 1e6] {
+            let at = |c: f64| xs.iter().map(|x| level + 3.0 * (x - c).max(0.0)).collect::<Vec<f64>>();
+            let d = central(1.0, 6e-6, &at(1.0), at);
+            for (x, d) in xs.iter().zip(&d) {
+                let want = if *x > 1.0 {
+                    -3.0
+                } else if *x < 1.0 {
+                    0.0
+                } else {
+                    -1.5
+                };
+                assert!((d - want).abs() < 1e-3, "level {level}, x {x}: {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_model_undefined_on_both_sides_of_the_first_step_gets_a_shorter_one() {
+        // A sigmoid at 1.7e9 whose exponential overflows 1e4 away counts as undefined there.
+        let xs: Vec<f64> = (0..61).map(|i| 1.7e9 + f64::from(i) / 6.0).collect();
+        let sigmoid = |c: f64, x: f64| {
+            let e = ((x - c) / 0.8).exp();
+            if e.is_finite() && e > 0.0 { 1.0 / (1.0 + e) } else { f64::NAN }
+        };
+        let e = error(1.7e9 + 5.0, &xs, sigmoid, |c, x| sigmoid(c, x) * (1.0 - sigmoid(c, x)) / 0.8);
+        assert!(e < 1e-6, "{e:e}");
     }
 
     #[test]

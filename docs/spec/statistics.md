@@ -3098,6 +3098,11 @@ else. To keep that for a calendar year, a date (45000) or 1e-9 A:
 - The mean of equal values is exactly that value, so a column of 0.1 has a variance of 0: its correlations are empty, its
   PCA variance is 0, and tools that need spread refuse it. Cox names a covariate that is the same in every case.
 
+- Percentile lives and residuals of the life-data regression are computed on the centred covariates too.
+
+Quantile regression ends with a walk along the edges of the linear programme from the best interior point, so tied and
+grouped data reach the exact smallest loss. Where several lines share it, any of them may be given.
+
 Tests: `crates/calc/tests/independent_offsets.rs`.
 
 ## 5 Where results go (ADR 0005)

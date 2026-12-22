@@ -58,6 +58,11 @@ known rule.
 - Rise time failed on a missing point inside the step. Bilinear matrix resizing spread a missing
   cell to points where it has no weight.
 
+- Quantile regression refused or left blank many data sets with tied or grouped values. It now ends with an exact walk to
+  the optimum (600 random data sets against every possible line, and scipy's linear programme).
+- Exact ARIMA of a series with a trend ended at a mean of millions. Life-data regression gave up when one censored case
+  had a far-out covariate.
+
 A fit that ends with R-Square below 0 now gives a warning.
 
 ## Not covered
@@ -67,6 +72,10 @@ A fit that ends with R-Square below 0 now gives a warning.
 - Automatic starting values in other units or far from zero: [T747](T747-start-values-any-unit.md).
 - The fitted curve drawn for a Box-Cox model with lambda of -3 or below and values far from 1: the indices are right, the
   curve loses digits.
+- Circle and ellipse fits of noisy points that lie almost on a line stop before the least-squares minimum, with only the
+  dependency warning.
+- A stability study with dates for times and both limits stops with "already beyond a limit at time 0": time 0 is the day
+  0 of the dates. Times since the first sample work.
 - Three-way ANOVA: Levene's test with two values per cell has a denominator of 0 (rounding noise decides).
 
 ## Done when

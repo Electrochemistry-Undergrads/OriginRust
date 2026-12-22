@@ -39,6 +39,30 @@ pub struct LifeRegression {
     pub failures: usize,
     /// The covariance of `(b, ln sigma)` (`b` alone for the exponential), the inverse observed information (T437).
     pub cov: Vec<Vec<f64>>,
+    centred: Centred,
+}
+
+/// The fit on the covariates minus their means and over their sizes: predictions far from 0 keep their digits there.
+#[derive(Debug, Clone, PartialEq)]
+struct Centred {
+    means: Vec<f64>,
+    sizes: Vec<f64>,
+    /// `(b, ln sigma)` and its covariance.
+    theta: Vec<f64>,
+    cov: Vec<Vec<f64>>,
+}
+
+impl Centred {
+    /// `1` and the covariates `x` in this frame.
+    fn row(&self, x: &[f64]) -> Vec<f64> {
+        let near = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s);
+        std::iter::once(1.0).chain(near).collect()
+    }
+
+    /// The fitted log time (location) at a row of [`Centred::row`].
+    fn location(&self, row: &[f64]) -> f64 {
+        row.iter().zip(&self.theta).map(|(a, b)| a * b).sum()
+    }
 }
 
 /// A predicted percentile life (T437).
@@ -62,8 +86,7 @@ impl LifeRegression {
         x.iter()
             .zip(t)
             .map(|(row, &ti)| {
-                let mu =
-                    self.coefficients[0] + row.iter().zip(&self.coefficients[1..]).map(|(a, b)| a * b).sum::<f64>();
+                let mu = self.centred.location(&self.centred.row(row));
                 let e = (ti.ln() - mu) / self.scale;
                 let cs = match self.dist {
                     LifeDist::Lognormal => -std_normal().sf(e).ln(),
@@ -80,13 +103,14 @@ impl LifeRegression {
             LifeDist::Lognormal => std_normal().inverse_cdf(p),
             _ => (-(-p).ln_1p()).ln(),
         };
-        let mut g: Vec<f64> = std::iter::once(1.0).chain(x.iter().copied()).collect();
-        let eta: f64 = self.coefficients.iter().zip(&g).map(|(b, v)| b * v).sum();
+        let mut g = self.centred.row(x);
+        let eta = self.centred.location(&g);
         if self.dist != LifeDist::Exponential {
             g.push(self.scale * w);
         }
         let log = eta + self.scale * w;
-        let var: f64 = (0..g.len()).map(|i| (0..g.len()).map(|j| g[i] * self.cov[i][j] * g[j]).sum::<f64>()).sum();
+        let var: f64 =
+            (0..g.len()).map(|i| (0..g.len()).map(|j| g[i] * self.centred.cov[i][j] * g[j]).sum::<f64>()).sum();
         let se_log = var.max(0.0).sqrt();
         let z = std_normal().inverse_cdf(0.5 + confidence / 2.0);
         Percentile { p, estimate: log.exp(), se_log, lower: (log - z * se_log).exp(), upper: (log + z * se_log).exp() }
@@ -327,7 +351,56 @@ pub fn life_regression_arbitrary(
     fit(data, &start, &fitted)
 }
 
-/// The maximization shared by both entry points: `start_lt` are the log times of the start's least squares over the
+/// Climbs from `theta` to the maximum of the likelihood: the parameters, the log-likelihood and the inverse of the
+/// observed information there. `None` when the likelihood or the information gives nothing usable.
+fn maximize(data: &Data<'_>, mut theta: Vec<f64>) -> Option<(Vec<f64>, f64, Vec<Vec<f64>>)> {
+    let (n, free) = (data.lt.len(), theta.len());
+    let (mut ll, mut g) = data.eval(&theta);
+    for _ in 0..500 {
+        let gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
+        if gnorm < 1e-10 * (n as f64) {
+            break;
+        }
+        let h = data.hessian(&theta);
+        let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
+        let newton: Option<Vec<f64>> = invert(&neg)
+            .map(|inv| (0..free).map(|i| (0..free).map(|j| inv[i][j] * g[j]).sum()).collect::<Vec<f64>>())
+            // Away from the maximum the Hessian need not be negative definite: only an uphill Newton step is used.
+            .filter(|s| s.iter().zip(&g).map(|(a, b)| a * b).sum::<f64>() > 0.0);
+        // The gradient direction, scaled to a step of at most 1 in any parameter.
+        let gradient: Vec<f64> = g.iter().map(|v| v / gnorm.max(1.0)).collect();
+        let mut moved = false;
+        for step in newton.iter().chain(std::iter::once(&gradient)) {
+            let mut scale = 1.0;
+            for _ in 0..60 {
+                let cand: Vec<f64> = theta.iter().zip(step).map(|(a, d)| a + scale * d).collect();
+                let (lc, gc) = data.eval(&cand);
+                if lc.is_finite() && lc > ll {
+                    theta = cand;
+                    ll = lc;
+                    g = gc;
+                    moved = true;
+                    break;
+                }
+                scale *= 0.5;
+            }
+            if moved {
+                break;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    if !ll.is_finite() {
+        return None;
+    }
+    let h = data.hessian(&theta);
+    let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
+    invert(&neg).map(|cov| (theta, ll, cov))
+}
+
+/// The fit shared by both entry points: `start_lt` are the log times of the start's least squares over the
 /// rows where `used` holds (the failures, or every row that is not right-censored).
 ///
 /// The covariates are taken about their means and scaled; the intercept, the coefficients and their covariance are
@@ -370,54 +443,23 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         Some((b, (ss / rows.len() as f64).sqrt().max(0.1)))
     };
     let all: Vec<usize> = (0..n).collect();
-    let (b0, s0) = ls_fit(&rows).or_else(|| ls_fit(&all)).ok_or(LifeRegError::NoConvergence)?;
-    let mut theta = b0;
-    if data.sigma_free() {
-        theta.push(s0.ln());
-    }
-    let (mut ll, mut g) = data.eval(&theta);
-    for _ in 0..500 {
-        let gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
-        if gnorm < 1e-10 * (n as f64) {
-            break;
+    // Or no effect of the covariates at all: one far-out covariate can make the straight line useless.
+    let flat = || {
+        let v: Vec<f64> = rows.iter().map(|&r| start_lt[r]).collect();
+        let m = crate::util::mean(&v);
+        let sd = (v.iter().map(|a| (a - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let b: Vec<f64> = std::iter::once(m).chain(std::iter::repeat_n(0.0, p)).collect();
+        Some((b, sd.max(0.1)))
+    };
+    let climb = |start: Option<(Vec<f64>, f64)>| {
+        let (mut theta, s0) = start?;
+        if data.sigma_free() {
+            theta.push(s0.ln());
         }
-        let h = data.hessian(&theta);
-        let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
-        let newton: Option<Vec<f64>> = invert(&neg)
-            .map(|inv| (0..free).map(|i| (0..free).map(|j| inv[i][j] * g[j]).sum()).collect::<Vec<f64>>())
-            // Away from the maximum the Hessian need not be negative definite: only an uphill Newton step is used.
-            .filter(|s| s.iter().zip(&g).map(|(a, b)| a * b).sum::<f64>() > 0.0);
-        // The gradient direction, scaled to a step of at most 1 in any parameter.
-        let gradient: Vec<f64> = g.iter().map(|v| v / gnorm.max(1.0)).collect();
-        let mut moved = false;
-        for step in newton.iter().chain(std::iter::once(&gradient)) {
-            let mut scale = 1.0;
-            for _ in 0..60 {
-                let cand: Vec<f64> = theta.iter().zip(step).map(|(a, d)| a + scale * d).collect();
-                let (lc, gc) = data.eval(&cand);
-                if lc.is_finite() && lc > ll {
-                    theta = cand;
-                    ll = lc;
-                    g = gc;
-                    moved = true;
-                    break;
-                }
-                scale *= 0.5;
-            }
-            if moved {
-                break;
-            }
-        }
-        if !moved {
-            break;
-        }
-    }
-    if !ll.is_finite() {
-        return Err(LifeRegError::NoConvergence);
-    }
-    let h = data.hessian(&theta);
-    let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
-    let near = invert(&neg).ok_or(LifeRegError::NoConvergence)?;
+        maximize(&data, theta)
+    };
+    let (near_theta, ll, near) =
+        climb(ls_fit(&rows).or_else(|| ls_fit(&all))).or_else(|| climb(flat())).ok_or(LifeRegError::NoConvergence)?;
     // b_j = g_j / s_j and b_0 = g_0 - sum g_j m_j / s_j.
     let back: Vec<Vec<f64>> = (0..free)
         .map(|i| {
@@ -430,7 +472,7 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
                 .collect()
         })
         .collect();
-    let theta: Vec<f64> = back.iter().map(|r| r.iter().zip(&theta).map(|(a, b)| a * b).sum()).collect();
+    let theta: Vec<f64> = back.iter().map(|r| r.iter().zip(&near_theta).map(|(a, b)| a * b).sum()).collect();
     let cov: Vec<Vec<f64>> = (0..free)
         .map(|i| {
             let left: Vec<f64> = (0..free).map(|c| (0..free).map(|r| back[i][r] * near[r][c]).sum()).collect();
@@ -458,6 +500,7 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         n,
         failures,
         cov,
+        centred: Centred { means, sizes, theta: near_theta, cov: near },
     })
 }
 

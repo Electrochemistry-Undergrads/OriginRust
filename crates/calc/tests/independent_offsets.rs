@@ -213,3 +213,83 @@ fn bins_of_large_values_take_the_values_inside_them() {
     let bins = binned_scatter(&x, &[1.0, 2.0, 3.0], BinRule::Width(1.0)).unwrap();
     assert_eq!(bins.iter().map(|b| b.n).collect::<Vec<_>>(), [1, 2]);
 }
+
+#[test]
+fn life_percentiles_do_not_depend_on_the_origin_of_a_covariate() {
+    let (x, failed) = cases(0.0, 1.0);
+    let base = life_regression(&x, &LIFE_T, &failed, LifeDist::Weibull).unwrap();
+    for offset in [2015.0, 1.7e9, 1e12] {
+        let (x, _) = cases(offset, 1.0);
+        let r = life_regression(&x, &LIFE_T, &failed, LifeDist::Weibull).unwrap();
+        for p in [0.1, 0.5, 0.9] {
+            let (near, far) = (base.percentile(&[4.0], p, 0.95), r.percentile(&[offset + 4.0], p, 0.95));
+            close(far.estimate, near.estimate, 1e-6, &format!("life, offset {offset}"));
+            close(far.lower, near.lower, 1e-6, &format!("lower limit, offset {offset}"));
+            close(far.upper, near.upper, 1e-6, &format!("upper limit, offset {offset}"));
+        }
+    }
+}
+
+#[test]
+fn life_regression_with_one_far_out_covariate() {
+    // The likelihood maximised with scipy (Nelder-Mead, six starts).
+    let (mut x, failed) = cases(0.0, 1.0);
+    x[3][0] = 1000.0;
+    let r = life_regression(&x, &LIFE_T, &failed, LifeDist::Weibull).unwrap();
+    close(r.log_likelihood, -70.71268743123775, 1e-9, "log-likelihood");
+    close(r.coefficients[1], 0.06970960828694, 1e-5, "coefficient");
+}
+
+/// The smallest sum of check losses of a straight line, by trying the line through every two points and every level
+/// line: one of them is always an optimum.
+fn best_loss(x: &[f64], y: &[f64], tau: f64) -> f64 {
+    let loss = |a: f64, b: f64| -> f64 {
+        x.iter().zip(y).map(|(x, y)| y - a - b * x).map(|r| if r > 0.0 { tau * r } else { (tau - 1.0) * r }).sum()
+    };
+    let mut best = f64::INFINITY;
+    for i in 0..x.len() {
+        for j in 0..i {
+            if x[i] != x[j] {
+                let b = (y[i] - y[j]) / (x[i] - x[j]);
+                best = best.min(loss(y[i] - b * x[i], b));
+            }
+        }
+    }
+    best
+}
+
+#[test]
+fn quantile_regression_of_tied_and_grouped_data_is_the_exact_optimum() {
+    let mut state = 7u64;
+    let mut whole = |n: u64| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((state >> 33) % n) as f64
+    };
+    for case in 0..600 {
+        let (n, levels) = (5 + case % 14, 2 + case as u64 % 4);
+        let mut x: Vec<f64> = (0..n).map(|_| whole(levels)).collect();
+        (x[0], x[1]) = (0.0, 1.0);
+        let y: Vec<f64> = (0..n).map(|_| whole(8)).collect();
+        for tau in [0.25, 0.5, 0.75] {
+            let want = best_loss(&x, &y, tau);
+            let r = quantile_regression(&[&x], &y, tau, true)
+                .unwrap_or_else(|e| panic!("case {case}, tau {tau}: {e}; x {x:?}, y {y:?}"));
+            assert!((r.loss - want).abs() <= 1e-9 * want.max(1.0), "case {case}, tau {tau}: {} vs {want}", r.loss);
+        }
+    }
+    // One value far out among ordinary ones.
+    let x: Vec<f64> = (0..20).map(|i| if i == 5 { 1e8 } else { (f64::from(i) * 1.7).sin() }).collect();
+    let y: Vec<f64> = (0..20).map(|i| (f64::from(i) * 2.9).cos()).collect();
+    let r = quantile_regression(&[&x], &y, 0.5, true).unwrap();
+    close(r.loss, best_loss(&x, &y, 0.5), 1e-6, "loss with an outlier");
+}
+
+#[test]
+fn exact_arima_of_a_series_with_a_trend_keeps_its_mean() {
+    // statsmodels ARIMA(1, 0, 0) with a constant.
+    let y: Vec<f64> = (0..150).map(|i| f64::from(i) + f64::from(i * i).sin()).collect();
+    let order = ArimaOrder { p: 1, constant: true, ..Default::default() };
+    let r = arima::fit_with(&y, order, 1, Method::Ml).unwrap();
+    assert!((r.params[0] - 74.5).abs() < 2.0 && r.params[1] < 1.0, "{:?}", r.params);
+    assert!((r.loglik + 271.80457).abs() < 0.05, "{}", r.loglik);
+}

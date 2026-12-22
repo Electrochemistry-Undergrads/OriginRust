@@ -55,7 +55,7 @@ pub(crate) enum StrFn {
     NumExtract,
     /// `NumBreak(s[, offset, decimal])` (Origin 2026 SR1, T265): where number and text first change.
     NumBreak,
-    /// `token(s, n)` (Sheaf's own, T430 Flash Fill): the n-th word of `s`, a word being a run of letters and
+    /// `token(s, n)` (Argos's own, T430 Flash Fill): the n-th word of `s`, a word being a run of letters and
     /// digits; a negative n counts from the end (-1 the last); empty text when there is no such word.
     Token,
     /// Internal lowering of %([Book]Sheet,column,row[,format]); evaluated against the host.
@@ -127,7 +127,7 @@ fn start_of(n: f64) -> usize {
 
 /// Which characters of `s` belong to a number (T265): the digits, and the decimal separator when it
 /// stands between two digits. The separator is the period, or the comma when `comma` is set (Origin's
-/// `decimal` argument: the separator opposite to the system's, which is the period for Sheaf).
+/// `decimal` argument: the separator opposite to the system's, which is the period for Argos).
 fn numeric_mask(s: &[char], comma: bool) -> Vec<bool> {
     let sep = if comma { ',' } else { '.' };
     (0..s.len())

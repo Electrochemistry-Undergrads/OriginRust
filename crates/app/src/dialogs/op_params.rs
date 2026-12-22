@@ -3,9 +3,10 @@
 //! (`Project::set_operation_tool`). A choice is the name of one of the tool's options; one that is not leaves the
 //! window open with the reason.
 
+use crate::buttons::PushButton as _;
+use argos_core::analysis_link::LinkTool;
 use eframe::egui;
 use serde_json::Value;
-use sheaf_core::analysis_link::LinkTool;
 
 pub enum ParamsOutcome {
     Open,
@@ -120,13 +121,13 @@ impl OpParamsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         match self.tool() {
                             Ok(tool) => outcome = ParamsOutcome::Apply { index: self.index, tool: Box::new(tool) },
                             Err(e) => self.error = Some(format!("These settings cannot be used: {e}")),
                         }
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = ParamsOutcome::Closed;
                     }
                 });

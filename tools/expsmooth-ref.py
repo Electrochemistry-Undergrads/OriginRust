@@ -1,10 +1,10 @@
-"""Prints crates/calc/tests/fixtures/expsmooth_reference.rs: exponential smoothing for `sheaf_calc::expsmooth`
+"""Prints crates/calc/tests/fixtures/expsmooth_reference.rs: exponential smoothing for `argos_calc::expsmooth`
 (T374), from numpy and scipy.
 
 The recursions (statsmodels' Holt-Winters equations with its "legacy-heuristic" initial states) are written out in
 plain Python on numpy arrays; at fixed constants the fitted values, SSE, final states and forecasts are exact
 references. The fitted constants come from scipy.optimize.minimize (L-BFGS-B on [0, 1], many starts, then Powell
-polish); the test only requires Sheaf's SSE to be no worse than scipy's.
+polish); the test only requires Argos's SSE to be no worse than scipy's.
 
 Usage: python3 tools/expsmooth-ref.py > crates/calc/tests/fixtures/expsmooth_reference.rs
 None of these numbers come from Origin.

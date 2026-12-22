@@ -13,7 +13,7 @@ fn displayed_and_full_precision_clipboard_text_both_paste_the_exact_numbers() {
             }
             let c = p.column_mut(a).unwrap();
             c.data = ColumnData::numeric(vec![0.30000000000000004, f64::NAN, 1.2345678901234567]);
-            c.format = sheaf_core::format::NumberFormat::Decimal(2);
+            c.format = argos_core::format::NumberFormat::Decimal(2);
             c.long_name = "Potential".into();
             c.units = "V".into();
         });
@@ -85,7 +85,7 @@ fn copying_a_label_clears_the_previous_worksheet_payload_even_when_the_text_matc
     h.state_mut().doc.apply("Label clipboard fixture", |p| {
         let c = p.column_mut(a).unwrap();
         c.data = ColumnData::numeric(vec![0.30000000000000004]);
-        c.format = sheaf_core::format::NumberFormat::Decimal(2);
+        c.format = argos_core::format::NumberFormat::Decimal(2);
         c.units = "0.30".into();
     });
     settle(&mut h);
@@ -110,7 +110,7 @@ fn native_copy_events_keep_alt_precision_and_shift_labels() {
     h.state_mut().doc.apply("Copy modifier fixture", |p| {
         let c = p.column_mut(a).unwrap();
         c.data = ColumnData::numeric(vec![0.30000000000000004]);
-        c.format = sheaf_core::format::NumberFormat::Decimal(2);
+        c.format = argos_core::format::NumberFormat::Decimal(2);
         c.long_name = "Potential".into();
     });
     settle(&mut h);

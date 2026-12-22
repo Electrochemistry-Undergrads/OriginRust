@@ -4,14 +4,14 @@
 //! `matrix-make-fixture.py`). Origin printed 15 significant digits; every value is compared
 //! to a relative 1e-12.
 
-use serde_json::Value;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::matrix::{FlipDirection, MatrixSheet, Rotation};
-use sheaf_core::matrix_convert::{
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::matrix::{FlipDirection, MatrixSheet, Rotation};
+use argos_core::matrix_convert::{
     ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder, matrix_to_worksheet, worksheet_to_matrix,
     xyz_to_matrix,
 };
-use sheaf_core::{ColumnId, matrix_convert};
+use argos_core::{ColumnId, matrix_convert};
+use serde_json::Value;
 
 fn fixture() -> Value {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/origin_matrix.json"))
@@ -191,7 +191,7 @@ fn cols(data: &[&[f64]]) -> Vec<Column> {
         .collect()
 }
 
-fn convert(cs: &[Column], opts: &W2mOptions) -> Result<MatrixSheet, sheaf_core::matrix::MatrixError> {
+fn convert(cs: &[Column], opts: &W2mOptions) -> Result<MatrixSheet, argos_core::matrix::MatrixError> {
     let refs: Vec<&Column> = cs.iter().collect();
     worksheet_to_matrix(&refs, opts, "MSheet1")
 }
@@ -328,7 +328,7 @@ fn scattered_points_are_not_a_regular_grid() {
     assert!(xyz_to_matrix(&x, &y, &z, "MSheet1").is_err());
 }
 
-fn worksheet_rows(ws: &sheaf_core::Worksheet) -> Vec<Vec<f64>> {
+fn worksheet_rows(ws: &argos_core::Worksheet) -> Vec<Vec<f64>> {
     let n = ws.row_count();
     (0..n)
         .map(|r| ws.columns.iter().map(|c| c.numeric().unwrap().get(r).copied().unwrap_or(f64::NAN)).collect())
@@ -402,7 +402,7 @@ fn the_linear_fit_estimate_is_the_least_squares_line() {
     }
 }
 
-fn check_sheet(ws: &sheaf_core::Worksheet, name: &str) {
+fn check_sheet(ws: &argos_core::Worksheet, name: &str) {
     let fx = fixture();
     let rows = fx[name]["rows"].as_array().unwrap_or_else(|| panic!("case {name}"));
     let got = worksheet_rows(ws);
@@ -416,7 +416,7 @@ fn check_sheet(ws: &sheaf_core::Worksheet, name: &str) {
     }
 }
 
-fn to_ws(m: &MatrixSheet, method: &M2wMethod) -> sheaf_core::Worksheet {
+fn to_ws(m: &MatrixSheet, method: &M2wMethod) -> argos_core::Worksheet {
     let mut next = 0;
     matrix_to_worksheet(m, method, "Sheet1", || {
         next += 1;

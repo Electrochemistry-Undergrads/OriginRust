@@ -1,8 +1,8 @@
 //! Plot > Specialized > Zoom (T112, graphing spec "Zoom graph").
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 #[test]
 fn the_lower_layer_shows_the_region_of_the_rectangle_and_follows_it() {
@@ -55,7 +55,7 @@ fn the_lower_layer_shows_the_region_of_the_rectangle_and_follows_it() {
 /// leave rows out, and the size sets the length of the bar at the point (T390: Origin's red full-height lines).
 #[test]
 fn analysis_markers_hide_partial_and_size() {
-    use sheaf_core::data_markers::{MarkerShow, MarkerSize};
+    use argos_core::data_markers::{MarkerShow, MarkerSize};
     let mut p = Project::new();
     let b = p.add_workbook("");
     p.add_column(b, 0, Designation::X, ColumnData::numeric((0..10).map(f64::from).collect())).unwrap();
@@ -76,7 +76,7 @@ fn analysis_markers_hide_partial_and_size() {
     let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let beam = s.layers[0].plots.iter().rev().find_map(|it| match it {
         scene::Item::Path { d, fill: None, stroke: Some(st) }
-            if st.width == 1.0 && st.color == sheaf_core::Color::rgb(255, 0, 0) =>
+            if st.width == 1.0 && st.color == argos_core::Color::rgb(255, 0, 0) =>
         {
             Some(d.split(['M', 'L', ' ']).filter_map(|t| t.parse::<f64>().ok()).collect::<Vec<_>>())
         }
@@ -95,7 +95,7 @@ fn a_table_label_is_drawn_as_a_grid_and_picked_inside() {
     let g = p.add_graph(Template::Line);
     let font = p.graph(g).unwrap().layers[0].new_label_font();
     let cells = vec![vec!["a".to_string(), "bb".to_string()], vec!["1".to_string(), String::new()]];
-    p.graph_mut(g).unwrap().layers[0].labels.push(sheaf_core::graph::TextLabel::table(&cells, 0.2, 0.2, font));
+    p.graph_mut(g).unwrap().layers[0].labels.push(argos_core::graph::TextLabel::table(&cells, 0.2, 0.2, font));
     let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let texts: Vec<String> = s.layers[0]
         .overlay

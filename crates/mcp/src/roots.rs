@@ -95,7 +95,7 @@ impl Roots {
 
     pub fn check_path(&self, path: &Path, shown: &str) -> Result<PathBuf, String> {
         let Some(first) = self.dirs.first() else {
-            return Err("no folder is allowed: start sheaf-mcp with --root DIR".to_string());
+            return Err("no folder is allowed: start argos-mcp with --root DIR".to_string());
         };
         // Network shares and device names are refused before anything touches the file system:
         // resolving them could connect to another machine or open a device.
@@ -107,10 +107,10 @@ impl Roots {
         if self.dirs.iter().any(|r| resolved.starts_with(r)) { Ok(plain(resolved)) } else { Err(Self::outside(shown)) }
     }
 
-    /// A project file to read: the file and, when it exists, its companion `<name>.opj.sheaf`.
+    /// A project file to read: the file and, when it exists, its companion `<name>.opj.argos`.
     pub fn check_open(&self, text: &str) -> Result<PathBuf, String> {
         let path = self.check(text)?;
-        let companion = with_suffix(&path, ".sheaf");
+        let companion = with_suffix(&path, ".argos");
         if companion.exists() {
             self.check_path(&companion, &companion.display().to_string())?;
         }
@@ -121,8 +121,8 @@ impl Roots {
     /// companion and the `.bak` copy.
     pub fn check_save(&self, text: &str) -> Result<PathBuf, String> {
         let path = self.check(text)?;
-        let target = sheaf_io::save::default_extension(&path);
-        for extra in [with_suffix(&target, ".sheaf"), with_suffix(&target, ".bak")] {
+        let target = argos_io::save::default_extension(&path);
+        for extra in [with_suffix(&target, ".argos"), with_suffix(&target, ".bak")] {
             self.check_path(&extra, &extra.display().to_string()).map_err(|e| {
                 if extra.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
                     format!("the path is a symbolic link; remove it first: {}", extra.display())
@@ -159,7 +159,7 @@ fn local_name(path: &Path) -> bool {
     })
 }
 
-/// `path` with `suffix` appended to the whole file name (`a.opj` to `a.opj.sheaf`).
+/// `path` with `suffix` appended to the whole file name (`a.opj` to `a.opj.argos`).
 pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
@@ -173,7 +173,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new(tag: &str) -> Dir {
-            let p = std::env::temp_dir().join(format!("sheaf-mcp-{tag}-{}", std::process::id()));
+            let p = std::env::temp_dir().join(format!("argos-mcp-{tag}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&p);
             fs::create_dir_all(&p).unwrap();
             Dir(p)

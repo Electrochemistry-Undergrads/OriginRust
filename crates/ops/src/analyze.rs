@@ -7,10 +7,10 @@ use crate::pick::{named_columns, pick_book, pick_sheet};
 use crate::read::{ReadSettings, read_data_file};
 use crate::session::{is_project, load_project};
 use anyhow::{Result, anyhow, bail};
+use argos_core::analysis::{self, Tool};
+use argos_core::template::Template;
+use argos_core::{Project, WindowId};
 use serde::{Deserialize, Serialize};
-use sheaf_core::analysis::{self, Tool};
-use sheaf_core::template::Template;
-use sheaf_core::{Project, WindowId};
 use std::path::PathBuf;
 
 /// Reads "FROM:TO" as two numbers.
@@ -62,13 +62,13 @@ pub enum Job {
     /// Wavelet reconstruction; the detail column is looked up once the project is loaded.
     WaveletReconstruct {
         detail: String,
-        wavelet: sheaf_core::analysis::Wavelet,
-        extension: sheaf_core::analysis::WaveletExtension,
+        wavelet: argos_core::analysis::Wavelet,
+        extension: argos_core::analysis::WaveletExtension,
     },
     /// Continuous wavelet; the scale column is looked up once the project is loaded.
     ContinuousWavelet {
         scales: String,
-        wavelet: sheaf_core::analysis::CwtWavelet,
+        wavelet: argos_core::analysis::CwtWavelet,
         param: f64,
     },
     /// Normalize with a reference column (T260); the column is looked up once the project is
@@ -161,7 +161,7 @@ pub enum Outcome {
 #[derive(Clone, Debug)]
 pub struct ComparisonPlotRequest {
     pub path: PathBuf,
-    pub options: sheaf_core::compplot::ComparisonPlotOptions,
+    pub options: argos_core::compplot::ComparisonPlotOptions,
 }
 
 /// Makes the multiple comparisons plot of the report `run` wrote and writes it to the request's file (the

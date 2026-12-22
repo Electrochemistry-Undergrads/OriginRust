@@ -1,8 +1,8 @@
 //! Heat maps and contour plots: golden images and what the pictures must contain.
 
 use super::*;
-use sheaf_core::template::FieldTemplate;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::FieldTemplate;
+use argos_core::{ColumnData, Designation};
 
 /// A project with a 14 x 11 matrix whose values use only plain arithmetic (so that the golden
 /// images do not depend on the platform's math library).
@@ -240,7 +240,7 @@ fn a_polar_contour_is_drawn_inside_the_circle() {
     let polar = l.coords.polar().unwrap();
     assert!(polar.zero_deg == 90.0 && polar.clockwise);
     let field = l.field.as_ref().unwrap();
-    assert!(!field.lines && field.palette == sheaf_core::graph::FieldPalette::RainbowReversed);
+    assert!(!field.lines && field.palette == argos_core::graph::FieldPalette::RainbowReversed);
     assert_eq!(l.y_axis.min, Some(1.0));
     let grid = data::collect(&p, l).field.unwrap();
     assert_eq!((grid.cols, grid.x_from, grid.x_to), (13, 0.0, 360.0));
@@ -285,10 +285,10 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
     assert!(graph.layers[0].coords.ternary().is_some() && graph.layers[0].field.is_some());
     // Origin 2016 (T401): values above the scale light gray; the scale's top box shows it.
     let field = graph.layers[0].field.as_ref().unwrap();
-    assert_eq!(field.above_color, Some(sheaf_core::Color::rgb(192, 192, 192)));
+    assert_eq!(field.above_color, Some(argos_core::Color::rgb(192, 192, 192)));
     let svg = crate::tests::svg_of(&p, g);
     assert!(svg.contains("#C0C0C0"), "the light gray box above the scale");
-    // Ticks every quarter of each side, as Origin's every 25 (Sheaf writes fractions).
+    // Ticks every quarter of each side, as Origin's every 25 (Argos writes fractions).
     let texts = crate::tests::texts(&crate::tests::doc(&svg));
     assert!(texts.iter().filter(|t| *t == "0.25").count() == 3, "{texts:?}");
     let geom = crate::layout_geometry(&p, g).unwrap();

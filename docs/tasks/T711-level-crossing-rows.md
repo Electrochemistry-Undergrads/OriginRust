@@ -6,7 +6,7 @@
 
 ## What it does
 
-The `X Indices` output counts rows within the chosen row range, from 1, as Origin's `xindex` (Sheaf gave rows of the
+The `X Indices` output counts rows within the chosen row range, from 1, as Origin's `xindex` (Argos gave rows of the
 sheet).
 
 ## Tests

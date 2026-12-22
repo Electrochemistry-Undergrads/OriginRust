@@ -1,6 +1,6 @@
 //! Compare Datasets: two fits of one model to two datasets, and whether one parameter set fits both.
 //!
-//! **Sheaf's own test, not Origin's** (Origin's report was not measured, `docs/spec/fitting.md` section 17). The
+//! **Argos's own test, not Origin's** (Origin's report was not measured, `docs/spec/fitting.md` section 17). The
 //! datasets are fitted separately and pooled into one fit with every parameter shared. With `p` parameters and
 //! `n1 + n2` points the F-test of "one parameter set fits both datasets" is
 //!

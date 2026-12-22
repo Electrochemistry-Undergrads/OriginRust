@@ -8,14 +8,14 @@
 //! length). `fmt ` holds the format tag (1 integer PCM, 3 IEEE float, 0xFFFE extensible, whose sub-format's first two
 //! bytes are the tag), the channels, the sample rate, the block size and the bits per sample; `data` holds the frames,
 //! one sample per channel each. Origin reads 8, 16 and 32-bit PCM of one or two channels (8-bit values unsigned, 0 to
-//! 255) and refuses 24-bit, float and more channels; Sheaf reads those too.
+//! 255) and refuses 24-bit, float and more channels; Argos reads those too.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::sampling::SamplingInterval;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::sampling::SamplingInterval;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most frames read.

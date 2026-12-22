@@ -4,10 +4,10 @@
 //! (which click leads to which change), not the look.
 
 use super::*;
+use argos_core::graph::{LegendPosition, PlotKind, ScaleKind, ScaleLink, Stack};
+use argos_plot::scene::ObjectKind;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, NodeT, Queryable};
-use sheaf_core::graph::{LegendPosition, PlotKind, ScaleKind, ScaleLink, Stack};
-use sheaf_plot::scene::ObjectKind;
 
 mod autosave;
 mod axis_center;
@@ -117,7 +117,7 @@ mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.
 fn data_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -128,33 +128,33 @@ fn data_file(tag: &str) -> PathBuf {
 /// Starts the application with the Project Explorer docked, so that its rows are on screen for
 /// the tests that click them (a panel in the auto-hide strip is only on screen while the mouse is
 /// on its tab; the tests of that behaviour use `start_auto_hide`).
-fn start(paths: Vec<PathBuf>) -> Harness<'static, SheafApp> {
+fn start(paths: Vec<PathBuf>) -> Harness<'static, ArgosApp> {
     let mut h = start_auto_hide(paths);
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     h
 }
 
-fn start_auto_hide(paths: Vec<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_auto_hide(paths: Vec<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths, ..Default::default() };
     // Short frames: a double click needs both clicks within 0.3 s of simulated time, and every
     // pointer event of a click is a frame of its own.
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
 
 /// Runs a few frames so that clicks are handled and the result is drawn.
-fn settle(h: &mut Harness<'static, SheafApp>) {
+fn settle(h: &mut Harness<'static, ArgosApp>) {
     h.run_steps(6);
 }
 
 /// Shows and activates a window by a double click on its row in the project explorer (a single
 /// click only selects the row, as in Origin).
-fn show_window(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn show_window(h: &mut Harness<'static, ArgosApp>, label: &str) {
     let at = h.get_by_label(label).rect().center();
     double_click_at(h, at);
     // So that the next click is not counted with these two.
@@ -162,13 +162,13 @@ fn show_window(h: &mut Harness<'static, SheafApp>, label: &str) {
 }
 
 /// Chooses a scale type in the axis dialog's list (the list shows the current type, Linear here).
-fn pick_scale(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn pick_scale(h: &mut Harness<'static, ArgosApp>, name: &str) {
     h.get_by_value("Linear").click();
     settle(h);
     click(h, name);
 }
 
-fn click(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn click(h: &mut Harness<'static, ArgosApp>, label: &str) {
     h.get_by_label(label).click();
     settle(h);
 }
@@ -176,33 +176,33 @@ fn click(h: &mut Harness<'static, SheafApp>, label: &str) {
 /// Clicks the text drawn in the grid (a column head such as "C(Y1)" or a cell such as "4.5").
 /// Plain labels expose their text as a value, not as a label; the click lands in the middle of
 /// the text, where the grid has its click area for the header or cell.
-fn click_text(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn click_text(h: &mut Harness<'static, ArgosApp>, text: &str) {
     pause(h);
     grid_text(h, text).click();
     settle(h);
 }
 
-fn right_click_text(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn right_click_text(h: &mut Harness<'static, ArgosApp>, text: &str) {
     grid_text(h, text).click_secondary();
     settle(h);
 }
 
 /// The label node that shows this text (the text run inside it has the same value, so the
 /// role is part of the query).
-fn grid_text<'a>(h: &'a Harness<'static, SheafApp>, text: &'a str) -> egui_kittest::Node<'a> {
+fn grid_text<'a>(h: &'a Harness<'static, ArgosApp>, text: &'a str) -> egui_kittest::Node<'a> {
     h.get(By::new().role(egui::accesskit::Role::Label).value(text))
 }
 
 /// Clicks the one widget whose label contains the text (menu entries carry
 /// their keyboard shortcut in the label, for example "Undo Import data Ctrl+Z").
-fn click_containing(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn click_containing(h: &mut Harness<'static, ArgosApp>, label: &str) {
     not_toolbar(h, label).into_iter().next().unwrap_or_else(|| panic!("nothing is labelled {label:?}")).click();
     settle(h);
 }
 
 /// The widgets whose label contains the text, leaving out toolbar buttons, whose labels
 /// ("Standard toolbar: Copy") carry the names of the menu entries they stand for.
-fn not_toolbar<'a>(h: &'a Harness<'static, SheafApp>, text: &'a str) -> Vec<egui_kittest::Node<'a>> {
+fn not_toolbar<'a>(h: &'a Harness<'static, ArgosApp>, text: &'a str) -> Vec<egui_kittest::Node<'a>> {
     h.query_all_by_label_contains(text)
         .filter(|n| !n.accesskit_node().label().unwrap_or_default().contains(" toolbar: "))
         .collect()
@@ -212,7 +212,7 @@ fn not_toolbar<'a>(h: &'a Harness<'static, SheafApp>, text: &'a str) -> Vec<egui
 /// whose label contains it (entries with a shortcut carry it in the label, "Undo Import data
 /// Ctrl+Z"). When a submenu and its first entry have the same name, the one further right is the
 /// entry.
-fn menu_entry<'a>(h: &'a Harness<'static, SheafApp>, text: &'a str) -> egui_kittest::Node<'a> {
+fn menu_entry<'a>(h: &'a Harness<'static, ArgosApp>, text: &'a str) -> egui_kittest::Node<'a> {
     // The label without the arrow egui draws after a submenu and without a trailing shortcut.
     let name = |n: &egui_kittest::Node<'_>| {
         let label = n.accesskit_node().label().unwrap_or_default().to_string();
@@ -238,7 +238,7 @@ fn menu_entry<'a>(h: &'a Harness<'static, SheafApp>, text: &'a str) -> egui_kitt
 
 /// Opens the menus along the path and clicks the last entry:
 /// `menu_path(h, &["Plot", "Symbol", "Scatter"])`.
-fn menu_path(h: &mut Harness<'static, SheafApp>, path: &[&str]) {
+fn menu_path(h: &mut Harness<'static, ArgosApp>, path: &[&str]) {
     for text in path {
         menu_entry(h, text).click();
         settle(h);
@@ -246,21 +246,21 @@ fn menu_path(h: &mut Harness<'static, SheafApp>, path: &[&str]) {
 }
 
 /// Opens a menu of the menu bar and clicks one of its entries.
-fn menu(h: &mut Harness<'static, SheafApp>, menu: &str, entry: &str) {
+fn menu(h: &mut Harness<'static, ArgosApp>, menu: &str, entry: &str) {
     menu_path(h, &[menu, entry]);
 }
 
-fn right_click(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn right_click(h: &mut Harness<'static, ArgosApp>, label: &str) {
     h.get_by_label(label).click_secondary();
     settle(h);
 }
 
-fn project<'a>(h: &'a Harness<'static, SheafApp>) -> &'a Project {
+fn project<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a Project {
     h.state().doc.project()
 }
 
 /// The numbers of the column with this short name in the first workbook.
-fn column(h: &Harness<'static, SheafApp>, short: &str) -> Vec<f64> {
+fn column(h: &Harness<'static, ArgosApp>, short: &str) -> Vec<f64> {
     let book = project(h).workbooks().next().unwrap();
     book.sheet().column_by_name(short).unwrap().numeric().unwrap().to_vec()
 }
@@ -379,7 +379,7 @@ fn enter_then_clicking_elsewhere_leaves_the_next_cell_alone() {
 
 #[test]
 fn editing_a_cell_starts_from_the_full_precision_value_and_unchanged_text_stores_nothing() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-precise-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-precise-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -424,7 +424,7 @@ fn the_column_menu_changes_the_designation() {
 }
 
 /// Opens the Recalculate drop-down of the Set Values window (showing `from`) and picks `to`.
-fn choose_recalc(h: &mut Harness<'static, SheafApp>, from: &str, to: &str) {
+fn choose_recalc(h: &mut Harness<'static, ArgosApp>, from: &str, to: &str) {
     h.get_by_value(from).click();
     settle(h);
     h.get_all_by_label(to).last().unwrap().click();
@@ -499,7 +499,7 @@ fn an_auto_column_follows_an_edited_source_cell_and_a_manual_one_waits_to_be_rec
     click(&mut h, "OK");
     assert_eq!(column(&h, "C"), [5.0, 9.0, 13.0, 17.0]);
     let mark = project(&h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().recalc;
-    assert_eq!(mark, sheaf_core::RecalcMode::Auto);
+    assert_eq!(mark, argos_core::RecalcMode::Auto);
     h.get_by_label("Lock of column C: auto, current");
 
     // Edit a source cell: the Auto column changes in the same undo step. (The double click
@@ -530,7 +530,7 @@ fn an_auto_column_follows_an_edited_source_cell_and_a_manual_one_waits_to_be_rec
 }
 
 /// Stores text in a cell the way the cell editor does when it is left.
-fn edit_cell(h: &mut Harness<'static, SheafApp>, short: &str, row: usize, text: &str) {
+fn edit_cell(h: &mut Harness<'static, ArgosApp>, short: &str, row: usize, text: &str) {
     let book = project(h).workbooks().next().unwrap();
     let column = book.sheet().column_by_name(short).unwrap().id;
     let ctx = h.ctx.clone();
@@ -544,7 +544,7 @@ fn graph_settings_change_the_axis_live_and_undo_as_one_step() {
     show_window(&mut h, "Graph1 - sample");
     menu_path(&mut h, &["Format", "Axes", "Y Axis..."]);
     assert!(h.state().graph_props.is_some());
-    let scale = |h: &Harness<'static, SheafApp>| project(h).graphs().next().unwrap().layers[0].y_axis.scale;
+    let scale = |h: &Harness<'static, ArgosApp>| project(h).graphs().next().unwrap().layers[0].y_axis.scale;
     assert_eq!(scale(&h), ScaleKind::Linear);
     pick_scale(&mut h, "Log10");
     assert_eq!(scale(&h), ScaleKind::Log10, "the change applies while the window is open");
@@ -565,7 +565,7 @@ fn the_axis_position_can_be_at_a_value_of_the_other_axis() {
     show_window(&mut h, "Graph1 - sample");
     menu_path(&mut h, &["Format", "Axes", "Y Axis..."]);
     click(&mut h, "Line and Ticks");
-    let axis = |h: &Harness<'static, SheafApp>| project(h).graphs().next().unwrap().layers[0].y_axis.clone();
+    let axis = |h: &Harness<'static, ArgosApp>| project(h).graphs().next().unwrap().layers[0].y_axis.clone();
     h.get_by_value("Left").click();
     settle(&mut h);
     click(&mut h, "At Position =");
@@ -576,12 +576,12 @@ fn the_axis_position_can_be_at_a_value_of_the_other_axis() {
     // "Right" also names other controls of the window: the popup's entry is the last one.
     h.query_all_by_label("Right").last().expect("the Right entry").click();
     settle(&mut h);
-    assert_eq!((axis(&h).at_position, axis(&h).side), (None, sheaf_core::graph::AxisSide::Opposite));
+    assert_eq!((axis(&h).at_position, axis(&h).side), (None, argos_core::graph::AxisSide::Opposite));
     menu(&mut h, "Edit", "Undo Change graph settings");
-    assert_eq!((axis(&h).at_position, axis(&h).side), (None, sheaf_core::graph::AxisSide::Normal));
+    assert_eq!((axis(&h).at_position, axis(&h).side), (None, argos_core::graph::AxisSide::Normal));
 }
 
-fn open_props(h: &mut Harness<'static, SheafApp>, layer: usize, tab: PropsTab, plot: Option<usize>) {
+fn open_props(h: &mut Harness<'static, ArgosApp>, layer: usize, tab: PropsTab, plot: Option<usize>) {
     let (_, graph) = window_ids(h);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphProperties { graph, layer, tab, plot }, &ctx);
@@ -700,7 +700,7 @@ fn the_layer_size_speed_and_display_tabs_show_origins_controls() {
 #[test]
 fn data_on_top_of_axes_can_be_cancelled_applied_and_undone() {
     let mut h = start(vec![data_file("data-on-top")]);
-    let open_display = |h: &mut Harness<'static, SheafApp>| {
+    let open_display = |h: &mut Harness<'static, ArgosApp>| {
         open_props(h, 0, PropsTab::Plots, None);
         click(h, "Layer 1");
         click(h, "Display");
@@ -809,7 +809,7 @@ fn the_page_node_has_origins_tabs() {
     click(&mut h, "Connect line across Missing Data");
     click(&mut h, "OK");
     assert!(graph(&h).page.style.connect_across_missing);
-    assert!(graph(&h).layers.iter().all(|l| l.legend.scope == sheaf_core::graph::LegendScope::Graph));
+    assert!(graph(&h).layers.iter().all(|l| l.legend.scope == argos_core::graph::LegendScope::Graph));
     assert!(graph(&h).page.style.connect_across_breaks);
 }
 
@@ -914,7 +914,7 @@ fn an_analysis_tool_runs_from_its_window_and_shows_the_result_sheet() {
 }
 
 /// The FFT filter is chosen in the Smooth window's method list; OK adds a smoothed column that
-/// equals what sheaf-calc computes for the same options (the window's own default of 5 points).
+/// equals what argos-calc computes for the same options (the window's own default of 5 points).
 #[test]
 fn the_fft_filter_is_chosen_in_the_smooth_window_and_runs() {
     let mut h = start(vec![data_file("fft")]);
@@ -934,8 +934,8 @@ fn the_fft_filter_is_chosen_in_the_smooth_window_and_runs() {
     let t = column(&h, "A");
     let up = column(&h, "B");
     let options =
-        sheaf_calc::SmoothOptions { method: sheaf_calc::SmoothMethod::FftFilter, npts: 5, ..Default::default() };
-    let want = sheaf_calc::smooth_xy(&t, &up, &options);
+        argos_calc::SmoothOptions { method: argos_calc::SmoothMethod::FftFilter, npts: 5, ..Default::default() };
+    let want = argos_calc::smooth_xy(&t, &up, &options);
     let got = smoothed.numeric().unwrap();
     assert_eq!(got.len(), want.len());
     for (g, w) in got.iter().zip(&want) {
@@ -996,7 +996,7 @@ fn the_fit_window_offers_bands_and_iteration_controls() {
 
 /// A CSV with X, two decaying columns of one time constant and a weight column.
 fn decays_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("decays.csv");
@@ -1021,8 +1021,8 @@ fn the_fit_window_offers_direct_weighting_and_the_scale_errors_switch() {
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::Linear }, &ctx);
     settle(&mut h);
-    use sheaf_core::fitting::FitWeighting;
-    let request = |h: &Harness<'static, SheafApp>| h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    use argos_core::fitting::FitWeighting;
+    let request = |h: &Harness<'static, ArgosApp>| h.state().fit.as_ref().unwrap().request_for_test().unwrap();
     assert_eq!((request(&h).weighting, request(&h).scale_errors), (FitWeighting::None, true));
     click(&mut h, "Data Selection");
     h.get_by_label("Direct");
@@ -1118,7 +1118,7 @@ fn the_fit_window_fits_several_columns_independently_or_as_a_global_fit() {
     assert!(names.contains(&"FitNL2".to_string()), "{names:?}");
 }
 
-fn sheet_names(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn sheet_names(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     project(h).workbooks().next().unwrap().sheets.iter().map(|s| s.name.clone()).collect()
 }
 
@@ -1140,7 +1140,7 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
         let at = ws.column_by_name("B").map(|c| ws.column_index(c.id).unwrap()).unwrap() + 1;
         let name = ws.next_short_name();
         ws.columns
-            .insert(at, sheaf_core::Column::new(id, name, Designation::XError, ColumnData::numeric(vec![0.05; 30])));
+            .insert(at, argos_core::Column::new(id, name, Designation::XError, ColumnData::numeric(vec![0.05; 30])));
     });
     click(&mut h, "Done");
     assert!(h.state().fit.is_none(), "{:?}", h.state().fit.as_ref().map(|d| d.problem_for_test()));
@@ -1316,7 +1316,7 @@ fn the_fit_window_has_origins_tabs_pages_and_lower_panel() {
 
 #[test]
 fn fit_finishes_the_iterations_and_writes_done_writes_the_table_as_it_is() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-fitbuttons-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitbuttons-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("decay.csv");
@@ -1333,7 +1333,7 @@ fn fit_finishes_the_iterations_and_writes_done_writes_the_table_as_it_is() {
         );
     }
     std::fs::write(&path, csv).unwrap();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         let book = project(h).workbooks().next().unwrap().id;
         let ctx = h.ctx.clone();
         h.state_mut().apply(Action::Fit { book, column: None, kind: FitKind::BuiltIn }, &ctx);
@@ -1341,7 +1341,7 @@ fn fit_finishes_the_iterations_and_writes_done_writes_the_table_as_it_is() {
         h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
         settle(h);
     };
-    let sheet_count = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets.len();
+    let sheet_count = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
 
     // Fit after one iteration finishes the rest, writes the results and closes, in one undo step.
     let mut h = start(vec![path.clone()]);
@@ -1378,7 +1378,7 @@ fn fit_finishes_the_iterations_and_writes_done_writes_the_table_as_it_is() {
 
 #[test]
 fn the_fit_window_steps_one_iteration_runs_to_convergence_and_reverts() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-fitsteps-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fitsteps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("decay.csv");
@@ -1402,7 +1402,7 @@ fn the_fit_window_steps_one_iteration_runs_to_convergence_and_reverts() {
     settle(&mut h);
     h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
     settle(&mut h);
-    let rows = |h: &Harness<'static, SheafApp>| h.state().fit.as_ref().unwrap().rows_for_test();
+    let rows = |h: &Harness<'static, ArgosApp>| h.state().fit.as_ref().unwrap().rows_for_test();
     let start_rows = rows(&h);
     assert_eq!(start_rows.len(), 3);
     assert!(start_rows.iter().all(|r| !r.1), "no starting value typed yet");
@@ -1480,7 +1480,7 @@ fn file_export_graphs_opens_the_export_window_and_close_closes_it() {
     assert!(h.state().export.is_some(), "the export window is open");
     assert!(h.query_by_label("Apply").is_some());
     // T251: the preview's Image and Graph tabs.
-    let tab = |h: &Harness<'static, SheafApp>| h.state().export.as_ref().unwrap().preview_tab;
+    let tab = |h: &Harness<'static, ArgosApp>| h.state().export.as_ref().unwrap().preview_tab;
     assert_eq!(tab(&h), crate::dialogs::export::PreviewTab::Image);
     h.get_by_label("Export Graphs").get_by_label("Graph").click();
     settle(&mut h);
@@ -1491,7 +1491,7 @@ fn file_export_graphs_opens_the_export_window_and_close_closes_it() {
 
 #[test]
 fn file_page_setup_changes_the_project_setup_as_an_undo_step() {
-    use sheaf_core::page_setup::Orientation;
+    use argos_core::page_setup::Orientation;
     let mut h = start(vec![data_file("page-setup")]);
     show_window(&mut h, "Graph1 - sample");
     menu_path(&mut h, &["File", "Page Setup..."]);
@@ -1499,7 +1499,7 @@ fn file_page_setup_changes_the_project_setup_as_an_undo_step() {
     for label in ["Paper", "Size:", "Orientation", "Portrait", "Landscape", "Margins (inches)", "OK", "Cancel"] {
         assert!(h.query_by_label(label).is_some(), "{label}");
     }
-    assert_eq!(project(&h).page_setup, sheaf_core::page_setup::PageSetup::default());
+    assert_eq!(project(&h).page_setup, argos_core::page_setup::PageSetup::default());
     click(&mut h, "Landscape");
     click(&mut h, "OK");
     assert!(h.state().page_setup.is_none());
@@ -1514,7 +1514,7 @@ fn file_page_setup_changes_the_project_setup_as_an_undo_step() {
 
 #[test]
 fn print_preview_of_a_workbook_pages_through_the_sheet() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-print-sheet-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-print-sheet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("long.csv");
@@ -1630,7 +1630,7 @@ fn export_graphs_apply_writes_the_file_and_asks_before_replacing_it() {
     let mut h = start(vec![data_file("export-write")]);
     show_window(&mut h, "Graph1 - sample");
     menu_path(&mut h, &["File", "Export Graphs..."]);
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-export-out-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-export-out-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     h.state_mut().export.as_mut().unwrap().set_path(&dir);
     settle(&mut h);
@@ -1675,7 +1675,7 @@ fn export_graphs_multipage_pdf_writes_all_graphs_into_one_file() {
     assert!(!h.get_by_label(label).accesskit_node().is_disabled());
     click(&mut h, label);
     assert!(h.query_by_label("File will be saved as sample.pdf (2 pages)").is_some());
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-export-multipage-out-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-export-multipage-out-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     h.state_mut().export.as_mut().unwrap().set_path(&dir);
     settle(&mut h);
@@ -1705,7 +1705,7 @@ fn export_graphs_psd_picker_writes_rgb_grey_and_indexed_images() {
     assert!(h.query_by_label("File will be saved as sample.psd").is_some());
     assert!(h.query_by_label("Resolution").is_some());
     assert!(h.query_by_label("Color Depth").is_some());
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-psd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-psd-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     h.state_mut().export.as_mut().unwrap().set_path(&dir);
     let mut current = "24-bit Color";
@@ -1742,7 +1742,7 @@ fn export_graphs_tiff_palette_and_compression_choices_write_indexed_files() {
     h.get_by_value("24-bit Color").click();
     settle(&mut h);
     click(&mut h, "256 Colors");
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-tiff-palette-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-tiff-palette-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     h.state_mut().export.as_mut().unwrap().set_path(&dir);
     let mut current = "LZW";
@@ -1804,7 +1804,7 @@ fn subtract_reference_data_runs_from_the_analysis_menu_in_one_undo_step() {
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");
     // The reference is the "up" column of the other workbook (the first column not used as input).
-    let added: Vec<&sheaf_core::Column> = project(&h)
+    let added: Vec<&argos_core::Column> = project(&h)
         .workbooks()
         .flat_map(|b| b.sheet().columns.iter())
         .filter(|c| c.comments.contains("minus reference"))
@@ -1828,7 +1828,7 @@ fn simple_math_with_a_constant_adds_a_column_for_each_y_column() {
     // With no other column to use as reference the operand is the constant, 1 for a start.
     click(&mut h, "OK");
     let b = project(&h).workbooks().next().unwrap();
-    let plus: Vec<&sheaf_core::Column> = b.sheet().columns.iter().filter(|c| c.comments.contains("plus 1")).collect();
+    let plus: Vec<&argos_core::Column> = b.sheet().columns.iter().filter(|c| c.comments.contains("plus 1")).collect();
     assert_eq!(plus.len(), 2);
     assert_eq!(plus[0].numeric().unwrap(), [3.5, 5.5, 7.5, 9.5]);
     assert_eq!(h.state().doc.undo_label(), Some("Curve math"));
@@ -1874,7 +1874,7 @@ fn deconvolution_and_stft_open_from_signal_processing_and_write_a_new_sheet() {
 
     // STFT's default window has 256 points and overlap 128 (Origin's): 600 samples give segments at 0, 128
     // and 256, each with 129 frequencies.
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-stft-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-stft-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("long.csv");
@@ -1967,7 +1967,7 @@ fn decimation_opens_from_signal_processing_and_writes_the_kept_points_to_a_new_s
 }
 
 /// Opens Analysis > Signal Processing > Wavelet > `item` on a fresh sample sheet (4 rows) and presses OK.
-fn run_wavelet_item(item: &str) -> Harness<'static, SheafApp> {
+fn run_wavelet_item(item: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(&format!("wavelet-{}", item.trim_end_matches('.')))]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "Wavelet", item]);
@@ -2045,7 +2045,7 @@ fn fft_filters_open_from_signal_processing_and_add_a_column_per_input() {
 
 /// A sheet of 60 rows (X 0..59, two signals), enough for the default FIR order.
 fn long_data_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -2089,7 +2089,7 @@ fn fir_filter_opens_from_signal_processing_and_adds_a_column_per_input() {
 #[test]
 fn envelope_opens_from_signal_processing_and_puts_its_curves_in_a_new_sheet() {
     // Two peaks and two troughs with the default two points on each side.
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-envelope-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-envelope-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -2143,7 +2143,7 @@ fn trace_interpolation_opens_from_mathematics_and_writes_a_sheet_with_its_own_x(
     click(&mut h, "OK");
     // T326: as Origin's interp1trace, an X and a Y column for each input at the end of the input sheet.
     let b = project(&h).workbooks().next().unwrap();
-    let added: Vec<&sheaf_core::Column> =
+    let added: Vec<&argos_core::Column> =
         b.sheets[0].columns.iter().filter(|c| c.long_name.starts_with("Interpolated")).collect();
     assert_eq!(added.len(), 4, "an X and a Y column for each of the two inputs");
     assert_eq!(added[0].long_name, "InterpolatedX1");
@@ -2202,7 +2202,7 @@ fn level_crossing_matches_origins_numbers_and_optional_outputs() {
 }
 
 fn date_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("icp.csv");
@@ -2213,7 +2213,7 @@ fn date_file(tag: &str) -> PathBuf {
 
 #[test]
 fn the_import_window_imports_dates_as_numbers_or_keeps_them_as_text() {
-    use sheaf_core::format::NumberFormat;
+    use argos_core::format::NumberFormat;
     // Default: a date column with a date-time format, shown as text in the cells.
     let mut h = start(Vec::new());
     h.input_mut().dropped_files.push(egui::DroppedFile { path: Some(date_file("dates")), ..Default::default() });
@@ -2238,8 +2238,8 @@ fn the_import_window_imports_dates_as_numbers_or_keeps_them_as_text() {
 
 #[test]
 fn column_properties_switch_a_date_time_column_to_a_date_only_format() {
-    use sheaf_core::datetime::DatePattern;
-    use sheaf_core::format::NumberFormat;
+    use argos_core::datetime::DatePattern;
+    use argos_core::format::NumberFormat;
     let mut h = start(Vec::new());
     h.input_mut().dropped_files.push(egui::DroppedFile { path: Some(date_file("dates-props")), ..Default::default() });
     settle(&mut h);
@@ -2334,7 +2334,7 @@ fn the_import_tree_nodes_reach_the_options_and_ok_applies_them() {
 /// opens from the menu, OK adds the baseline column and the result sheet, one undo removes both.
 #[test]
 fn analyze_peaks_runs_from_the_analysis_menu_and_undoes_in_one_step() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-peakchain-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-peakchain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("peaks.csv");
@@ -2427,7 +2427,7 @@ fn peak_analyzer_anchors_are_picked_on_the_graph() {
 /// the found peaks with them.
 #[test]
 fn peak_analyzer_fits_the_found_peaks_with_voigt() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-peakvoigt-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-peakvoigt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("peaks.csv");
@@ -2476,13 +2476,13 @@ fn peak_analyzer_fits_the_found_peaks_with_voigt() {
 
 /// A folder for the project files of one save test.
 fn save_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-save-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn ctrl_s(h: &mut Harness<'static, SheafApp>) {
+fn ctrl_s(h: &mut Harness<'static, ArgosApp>) {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
     settle(h);
 }
@@ -2491,11 +2491,11 @@ fn ctrl_s(h: &mut Harness<'static, SheafApp>) {
 /// store (only the values are written), so saving needs the companion.
 /// Gives the first layer a bar overlap, which the .opj writer cannot store (so the save needs the
 /// companion).
-fn add_lossy(h: &mut Harness<'static, SheafApp>) {
+fn add_lossy(h: &mut Harness<'static, ArgosApp>) {
     set_overlap(h, 40.0);
 }
 
-fn set_overlap(h: &mut Harness<'static, SheafApp>, pct: f64) {
+fn set_overlap(h: &mut Harness<'static, ArgosApp>, pct: f64) {
     h.state_mut().doc.apply("Change bar overlap", |p| {
         if let Some(g) = p.windows.iter_mut().find_map(|w| if let Window::Graph(g) = w { Some(g) } else { None }) {
             g.layers[0].bars.overlap_pct = pct;
@@ -2512,12 +2512,12 @@ fn ctrl_s_saves_an_opj_with_a_companion_for_what_it_cannot_hold_and_reopening_us
     add_lossy(&mut h);
     h.state_mut().path = Some(opj.clone());
     ctrl_s(&mut h);
-    let companion = dir.join("lab.opj.sheaf");
+    let companion = dir.join("lab.opj.argos");
     assert!(opj.exists(), "the .opj is written");
     assert!(companion.exists(), "the companion is written");
-    assert!(!dir.join("lab.sheaf").exists(), "a user's own lab.sheaf name is not used");
+    assert!(!dir.join("lab.argos").exists(), "a user's own lab.argos name is not used");
     assert!(!h.state().doc.dirty);
-    assert!(h.state().status.contains("lab.opj.sheaf"), "{}", h.state().status);
+    assert!(h.state().status.contains("lab.opj.argos"), "{}", h.state().status);
     let (title, text) = h.state().message.clone().expect("a message says what only the companion holds");
     assert!(title.contains("companion") && text.contains("overlap"), "{title}: {text}");
     assert_eq!(h.state().path.as_deref(), Some(opj.as_path()));
@@ -2543,7 +2543,7 @@ fn a_graph_is_saved_inside_the_opj_without_a_companion() {
     h.state_mut().path = Some(opj.clone());
     ctrl_s(&mut h);
     assert!(opj.exists());
-    assert!(!dir.join("lab.opj.sheaf").exists(), "graphs need no companion any more");
+    assert!(!dir.join("lab.opj.argos").exists(), "graphs need no companion any more");
     let h2 = start(vec![opj.clone()]);
     assert_eq!(project(&h2).graphs().count(), 1, "the graph is read back from the .opj");
     assert_eq!(project(&h2).workbooks().count(), 1);
@@ -2557,7 +2557,7 @@ fn a_save_that_loses_nothing_writes_no_companion_and_deletes_an_old_one() {
     add_lossy(&mut h);
     h.state_mut().path = Some(opj.clone());
     ctrl_s(&mut h);
-    assert!(dir.join("lab.opj.sheaf").exists());
+    assert!(dir.join("lab.opj.argos").exists());
     // No overlap: now the .opj holds everything.
     h.state_mut().message = None;
     set_overlap(&mut h, 0.0);
@@ -2568,7 +2568,7 @@ fn a_save_that_loses_nothing_writes_no_companion_and_deletes_an_old_one() {
     });
     ctrl_s(&mut h);
     assert!(opj.exists());
-    assert!(!dir.join("lab.opj.sheaf").exists(), "the companion Sheaf wrote is deleted");
+    assert!(!dir.join("lab.opj.argos").exists(), "the companion Argos wrote is deleted");
     assert!(h.state().message.is_none(), "nothing to report");
     assert!(h.state().status.starts_with("Saved"), "{}", h.state().status);
 }
@@ -2587,25 +2587,25 @@ fn a_project_origin_refuses_is_saved_as_the_companion_only_with_an_explanation()
     h.state_mut().path = Some(opj.clone());
     ctrl_s(&mut h);
     assert!(!opj.exists(), "no half-written .opj");
-    assert!(dir.join("lab.opj.sheaf").exists());
+    assert!(dir.join("lab.opj.argos").exists());
     let (title, text) = h.state().message.clone().expect("the refusal is explained");
     assert!(title.contains("could not be written") && text.contains("too long"), "{title}: {text}");
     assert!(!h.state().doc.dirty, "the data is safe in the companion");
 }
 
 #[test]
-fn a_project_opened_from_sheaf_keeps_saving_to_sheaf() {
-    let dir = save_dir("keep-sheaf");
-    let sheaf = dir.join("lab.sheaf");
+fn a_project_opened_from_argos_keeps_saving_to_argos() {
+    let dir = save_dir("keep-argos");
+    let argos = dir.join("lab.argos");
     let mut h = start(vec![data_file("save-keep")]);
-    h.state_mut().save_to(sheaf.clone());
-    assert!(sheaf.exists());
+    h.state_mut().save_to(argos.clone());
+    assert!(argos.exists());
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no .opj and no companion");
-    let mut h2 = start(vec![sheaf.clone()]);
-    assert_eq!(h2.state().path.as_deref(), Some(sheaf.as_path()));
+    let mut h2 = start(vec![argos.clone()]);
+    assert_eq!(h2.state().path.as_deref(), Some(argos.as_path()));
     h2.state_mut().doc.apply("Touch", |_| {});
     ctrl_s(&mut h2);
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "Ctrl+S wrote the same .sheaf");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "Ctrl+S wrote the same .argos");
 }
 
 #[test]
@@ -2634,7 +2634,7 @@ fn saving_over_an_imported_origin_file_keeps_a_copy_of_the_original() {
 }
 
 /// A mouse click at a point of the screen.
-fn click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn click_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     pause(h);
     h.event(egui::Event::PointerMoved(at));
     for pressed in [true, false] {
@@ -2649,7 +2649,7 @@ fn click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
     settle(h);
 }
 
-fn window_ids(h: &Harness<'static, SheafApp>) -> (WindowId, WindowId) {
+fn window_ids(h: &Harness<'static, ArgosApp>) -> (WindowId, WindowId) {
     let p = project(h);
     (p.workbooks().next().unwrap().id, p.graphs().next().unwrap().id)
 }
@@ -2674,7 +2674,7 @@ fn clicking_a_window_makes_it_the_active_one_and_brings_it_to_the_front() {
 #[test]
 fn maximise_fills_the_workspace_and_restore_gives_the_old_size_back() {
     let mut h = start(vec![data_file("maximise")]);
-    let width = |h: &Harness<'static, SheafApp>| h.get_by_label("Title Graph1 - sample").rect().width();
+    let width = |h: &Harness<'static, ArgosApp>| h.get_by_label("Title Graph1 - sample").rect().width();
     let (_, graph) = window_ids(&h);
     let normal = width(&h);
     assert!(normal < 700.0);
@@ -2720,7 +2720,7 @@ fn closing_a_window_hides_it_and_keeps_its_data_until_it_is_shown_again() {
 
 #[test]
 fn a_million_row_workbook_scrolls_quickly_inside_a_window() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-big-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-big-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("big.csv");
@@ -2767,7 +2767,7 @@ fn a_million_row_workbook_scrolls_quickly_inside_a_window() {
 // ----- menu bars per window type, the Window menu, shortcuts -----------------------------
 
 /// The names of the top-level menus on screen, left to right.
-fn bar_names(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn bar_names(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     let mut nodes: Vec<_> = h
         .query_all(By::new().role(egui::accesskit::Role::Button))
         .filter(|n| n.rect().min.y < 20.0 && n.rect().min.x < 800.0)
@@ -2797,12 +2797,12 @@ const GRAPH_BAR: [&str; 11] =
 const NO_WINDOW_BAR: [&str; 5] = ["File", "View", "Tools", "Window", "Help"];
 
 /// True when the entry is drawn and can be clicked.
-fn entry_enabled(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn entry_enabled(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     !menu_entry(h, text).accesskit_node().is_disabled()
 }
 
 /// Closes open menus.
-fn close_menus(h: &mut Harness<'static, SheafApp>) {
+fn close_menus(h: &mut Harness<'static, ArgosApp>) {
     for _ in 0..4 {
         h.key_press(egui::Key::Escape);
         settle(h);
@@ -2830,7 +2830,7 @@ fn activating_a_workbook_and_then_a_graph_swaps_the_menu_bar() {
 
 /// Opens the menus along the path, checks that the last entry is there and can be used, and
 /// closes the menus again.
-fn assert_reachable(h: &mut Harness<'static, SheafApp>, path: &[&str]) {
+fn assert_reachable(h: &mut Harness<'static, ArgosApp>, path: &[&str]) {
     let (last, parents) = path.split_last().unwrap();
     for text in parents {
         menu_entry(h, text).click();
@@ -2906,7 +2906,7 @@ fn every_command_of_a_workbook_is_reachable_from_its_origin_menu() {
         &["Window", "Tile Horizontally"],
         &["Window", "Tile Vertically"],
         &["Window", "Properties..."],
-        &["Help", "About Sheaf..."],
+        &["Help", "About Argos..."],
     ];
     for path in paths {
         assert_reachable(&mut h, path);
@@ -2928,7 +2928,7 @@ fn every_command_of_a_graph_is_reachable_from_its_origin_menu() {
         &["Format", "Axes", "Y Axis..."],
         &["Window", "Cascade"],
         &["Window", "Properties..."],
-        &["Help", "About Sheaf..."],
+        &["Help", "About Argos..."],
     ];
     for path in paths {
         assert_reachable(&mut h, path);
@@ -2936,7 +2936,7 @@ fn every_command_of_a_graph_is_reachable_from_its_origin_menu() {
 }
 
 #[test]
-fn menu_items_sheaf_lacks_are_greyed_with_origins_name_and_a_tooltip() {
+fn menu_items_argos_lacks_are_greyed_with_origins_name_and_a_tooltip() {
     let mut h = start(vec![data_file("grey")]);
     click(&mut h, "Title Book1 - sample.csv");
     menu_path(&mut h, &["Plot", "Column/Bar/Pie"]);
@@ -2951,10 +2951,10 @@ fn menu_items_sheaf_lacks_are_greyed_with_origins_name_and_a_tooltip() {
     close_menus(&mut h);
     // A greyed item with a shortcut still shows the key.
     click(&mut h, "View");
-    assert!(!entry_enabled(&h, "Command Window Alt+3"), "an item Sheaf lacks is greyed");
+    assert!(!entry_enabled(&h, "Command Window Alt+3"), "an item Argos lacks is greyed");
     menu_entry(&h, "Command Window Alt+3").hover();
     h.run_steps(30);
-    assert!(h.query_by_label_contains("Not available in Sheaf yet").is_some(), "the tooltip says why");
+    assert!(h.query_by_label_contains("Not available in Argos yet").is_some(), "the tooltip says why");
     close_menus(&mut h);
     // Print is live with a workbook active (it prints the sheet).
     click(&mut h, "File");
@@ -2992,7 +2992,7 @@ fn window_menu_lists_the_windows_in_order_and_choosing_one_activates_it() {
 #[test]
 fn cascade_and_tile_arrange_the_windows() {
     let mut h = start(vec![data_file("tile")]);
-    let rect = |h: &Harness<'static, SheafApp>, title: &str| h.get_by_label(&format!("Title {title}")).rect();
+    let rect = |h: &Harness<'static, ArgosApp>, title: &str| h.get_by_label(&format!("Title {title}")).rect();
     menu_path(&mut h, &["Window", "Tile Vertically"]);
     let (a, b) = (rect(&h, "Book1 - sample.csv"), rect(&h, "Graph1 - sample"));
     assert!((a.min.y - b.min.y).abs() < 1.0, "side by side: same top");
@@ -3018,7 +3018,7 @@ fn origins_keys_run_the_commands_they_belong_to() {
     h.get_all_by_label("Cancel").last().unwrap().click();
     settle(&mut h);
     // ... Ctrl+D opens Add New Columns, whose OK adds one column (T305) ...
-    let columns = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
+    let columns = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
     let before = columns(&h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::D);
     settle(&mut h);
@@ -3056,12 +3056,12 @@ fn alt_and_the_underlined_letter_opens_a_top_level_menu() {
 // ----- the workbook window as in Origin: selection, clipboard, label cells, right-click menus -----
 
 /// The centre of the text drawn in the grid.
-fn text_pos(h: &Harness<'static, SheafApp>, text: &str) -> egui::Pos2 {
+fn text_pos(h: &Harness<'static, ArgosApp>, text: &str) -> egui::Pos2 {
     grid_text(h, text).rect().center()
 }
 
 /// Press at one point, drag to another and release.
-fn drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+fn drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -3083,12 +3083,12 @@ fn drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
 
 /// Lets more than a double-click interval of simulated time pass, so that the next click is not
 /// counted as the second click of a double click (egui counts clicks by time only).
-fn pause(h: &mut Harness<'static, SheafApp>) {
+fn pause(h: &mut Harness<'static, ArgosApp>) {
     h.run_steps(25);
 }
 
 /// A click on the text drawn in the grid with Shift, Ctrl or both held.
-fn click_text_with(h: &mut Harness<'static, SheafApp>, text: &str, modifiers: egui::Modifiers) {
+fn click_text_with(h: &mut Harness<'static, ArgosApp>, text: &str, modifiers: egui::Modifiers) {
     pause(h);
     let at = text_pos(h, text);
     h.event(egui::Event::PointerMoved(at));
@@ -3103,7 +3103,7 @@ fn click_text_with(h: &mut Harness<'static, SheafApp>, text: &str, modifiers: eg
 }
 
 /// Two quick clicks at one point (a double click).
-fn double_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn double_click_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     // Long enough after the last click that this is not counted as part of it.
     h.run_steps(25);
     h.event(egui::Event::PointerMoved(at));
@@ -3119,16 +3119,16 @@ fn double_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
     settle(h);
 }
 
-fn book_ui<'a>(h: &'a Harness<'static, SheafApp>) -> &'a BookUi {
+fn book_ui<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a BookUi {
     h.state().books.values().next().expect("a workbook window was drawn")
 }
 
-fn sheet<'a>(h: &'a Harness<'static, SheafApp>) -> &'a sheaf_core::Worksheet {
+fn sheet<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a argos_core::Worksheet {
     project(h).workbooks().next().unwrap().sheet()
 }
 
 /// Exercise the owner's two entry points without selecting cells through internal state.
-fn cell_regression_table(imported: bool, tag: &str) -> Harness<'static, SheafApp> {
+fn cell_regression_table(imported: bool, tag: &str) -> Harness<'static, ArgosApp> {
     if imported {
         let mut h = start(vec![data_file(tag)]);
         show_window(&mut h, "Book1 - sample.csv");
@@ -3142,7 +3142,7 @@ fn cell_regression_table(imported: bool, tag: &str) -> Harness<'static, SheafApp
 }
 
 /// Coordinates also work for the empty cells in a brand-new workbook.
-fn worksheet_cell_pos(h: &Harness<'static, SheafApp>, column: usize, row: usize) -> egui::Pos2 {
+fn worksheet_cell_pos(h: &Harness<'static, ArgosApp>, column: usize, row: usize) -> egui::Pos2 {
     let x = text_pos(h, &grid::head_name(sheet(h), column)).x;
     let height = text_pos(h, "Comments").y - text_pos(h, "Units").y;
     egui::pos2(x, text_pos(h, "F(x)=").y + height * (row + 1) as f32)
@@ -3358,22 +3358,22 @@ fn owner_regression_quick_mouse_drag_keeps_its_start_cell_in_new_and_imported_ta
     }
 }
 
-fn column_id(h: &Harness<'static, SheafApp>, short: &str) -> ColumnId {
+fn column_id(h: &Harness<'static, ArgosApp>, short: &str) -> ColumnId {
     sheet(h).column_by_name(short).unwrap().id
 }
 
 /// Drags over the cells showing these two texts.
-fn select_block(h: &mut Harness<'static, SheafApp>, from: &str, to: &str) {
+fn select_block(h: &mut Harness<'static, ArgosApp>, from: &str, to: &str) {
     let (a, b) = (text_pos(h, from), text_pos(h, to));
     drag(h, a, b);
 }
 
-fn paste(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn paste(h: &mut Harness<'static, ArgosApp>, text: &str) {
     h.event(egui::Event::Paste(text.to_string()));
     settle(h);
 }
 
-fn ctrl(h: &mut Harness<'static, SheafApp>, key: egui::Key) {
+fn ctrl(h: &mut Harness<'static, ArgosApp>, key: egui::Key) {
     h.key_press_modifiers(egui::Modifiers::COMMAND, key);
     settle(h);
 }
@@ -3484,7 +3484,7 @@ fn owner_regression_clipboard_text_keeps_its_cells_through_copy_cut_paste_and_un
         click_at(&mut h, at);
         paste(&mut h, &copied);
         let texts =
-            |h: &Harness<'static, SheafApp>| (0..4).map(|r| sheet(h).columns[1].cell_text(r)).collect::<Vec<_>>();
+            |h: &Harness<'static, ArgosApp>| (0..4).map(|r| sheet(h).columns[1].cell_text(r)).collect::<Vec<_>>();
         assert_eq!(texts(&h), values);
         assert_eq!(sheet(&h).columns.len(), column_count, "commas must not grow the sheet");
         assert_eq!(book_ui(&h).sel, Sel::Cells { anchor: (1, 0), end: (1, 3) });
@@ -3506,7 +3506,7 @@ fn owner_regression_clipboard_text_keeps_its_cells_through_copy_cut_paste_and_un
 
 #[test]
 fn plain_copy_and_copy_full_precision_both_write_every_digit() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-fullprec-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fullprec-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -3696,7 +3696,7 @@ fn the_lock_mark_shows_the_recalculate_mode_and_the_state_of_a_formula_column() 
 }
 
 /// The y positions of these entries of an open menu, which must grow in this order.
-fn assert_in_order(h: &Harness<'static, SheafApp>, names: &[&str]) {
+fn assert_in_order(h: &Harness<'static, ArgosApp>, names: &[&str]) {
     let ys: Vec<f32> = names.iter().map(|n| menu_entry(h, n).rect().min.y).collect();
     assert!(ys.windows(2).all(|w| w[0] < w[1]), "{names:?} are not in this order on the menu: {ys:?}");
 }
@@ -3747,7 +3747,7 @@ fn the_column_header_menu_has_origins_items_in_origins_order_and_runs_them() {
             "Properties...",
         ],
     );
-    // What Sheaf has is enabled, the rest is greyed.
+    // What Argos has is enabled, the rest is greyed.
     for have in [
         "Plot",
         "Cut",
@@ -3794,7 +3794,7 @@ fn the_column_header_menu_has_origins_items_in_origins_order_and_runs_them() {
 }
 
 #[test]
-fn the_cell_and_row_menus_copy_and_clear_and_grey_what_sheaf_lacks() {
+fn the_cell_and_row_menus_copy_and_clear_and_grey_what_argos_lacks() {
     let mut h = start(vec![data_file("cellmenu")]);
     h.set_size(egui::vec2(1280.0, 1400.0));
     show_window(&mut h, "Book1 - sample.csv");
@@ -3839,7 +3839,7 @@ fn the_cell_and_row_menus_copy_and_clear_and_grey_what_sheaf_lacks() {
 }
 
 /// Right-clicks the tab of a sheet.
-fn right_click_tab(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn right_click_tab(h: &mut Harness<'static, ArgosApp>, name: &str) {
     right_click(h, name);
 }
 
@@ -3919,12 +3919,12 @@ fn worksheet_comments_apply_and_undo_from_the_sheet_tab_dialog() {
     show_window(&mut h, "Book1 - sample.csv");
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Add second sheet", |p| {
-        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::Worksheet::new("Other"));
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::Worksheet::new("Other"));
     });
     settle(&mut h);
     let before = project(&h).workbook(book).unwrap().clone();
     let tab = before.sheets[0].name.clone();
-    let open_info = |h: &mut Harness<'static, SheafApp>| {
+    let open_info = |h: &mut Harness<'static, ArgosApp>| {
         let at =
             h.query_all_by_label(&tab).map(|node| node.rect().center()).max_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
         right_click_at(h, at);
@@ -3932,7 +3932,7 @@ fn worksheet_comments_apply_and_undo_from_the_sheet_tab_dialog() {
         settle(h);
         assert!(h.state().sheet_name.is_some());
     };
-    let write_comments = |h: &mut Harness<'static, SheafApp>, text: &str| {
+    let write_comments = |h: &mut Harness<'static, ArgosApp>, text: &str| {
         h.get_by_role(egui::accesskit::Role::MultilineTextInput).focus();
         settle(h);
         h.event(egui::Event::Text(text.to_string()));
@@ -4004,7 +4004,7 @@ fn the_corner_menu_lists_origins_view_switches() {
 
 #[test]
 fn the_grid_shows_five_decimals_and_blank_for_missing_values() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-five-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-five-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -4024,7 +4024,7 @@ macro_rules! bar_button {
     };
 }
 
-fn bar_button_shown(h: &Harness<'static, SheafApp>, bar: &str, tip: &str) -> bool {
+fn bar_button_shown(h: &Harness<'static, ArgosApp>, bar: &str, tip: &str) -> bool {
     h.query_by_label(&format!("{bar} toolbar: {tip}")).is_some()
 }
 
@@ -4098,7 +4098,7 @@ fn toolbar_buttons_follow_the_window_type() {
 
 // ----- the side panels (ADR 0007, step 7) -------------------------------------------------
 
-fn move_pointer(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn move_pointer(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     h.event(egui::Event::PointerMoved(at));
     settle(h);
 }
@@ -4109,12 +4109,12 @@ fn empty_workspace_point() -> egui::Pos2 {
 }
 
 /// True when a plain label (the status bar boxes, the log lines) shows exactly this text.
-fn label_text(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn label_text(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query(By::new().role(egui::accesskit::Role::Label).value(text)).is_some()
 }
 
 /// True when some plain label shows text that contains this.
-fn label_containing(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn label_containing(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query_all(By::new().role(egui::accesskit::Role::Label))
         .any(|n| n.accesskit_node().value().is_some_and(|v| v.contains(text)))
 }
@@ -4329,8 +4329,8 @@ fn dragging_a_row_onto_a_folder_moves_the_window_into_it() {
 }
 
 /// How many pixels of the rendered graph are close to this colour.
-fn pixels_like(h: &Harness<'static, SheafApp>, graph: WindowId, c: sheaf_core::Color) -> usize {
-    let raster = sheaf_plot::render_raster(project(h), graph, 1.0).expect("the graph renders");
+fn pixels_like(h: &Harness<'static, ArgosApp>, graph: WindowId, c: argos_core::Color) -> usize {
+    let raster = argos_plot::render_raster(project(h), graph, 1.0).expect("the graph renders");
     let near = |a: u8, b: u8| a.abs_diff(b) < 24;
     raster
         .rgba
@@ -4381,7 +4381,7 @@ fn the_object_manager_lists_the_plots_and_a_tick_box_hides_one_from_the_graph() 
 
 /// Where the row of the docked Object Manager with this label is (the same name can also be in
 /// a dialog, which lies further left).
-fn in_right_panel(h: &Harness<'static, SheafApp>, label: &str) -> egui::Pos2 {
+fn in_right_panel(h: &Harness<'static, ArgosApp>, label: &str) -> egui::Pos2 {
     h.query_all_by_label(label)
         .max_by(|a, b| a.rect().min.x.total_cmp(&b.rect().min.x))
         .unwrap_or_else(|| panic!("no {label:?}"))
@@ -4418,7 +4418,7 @@ fn plot_details_drop_lines_label_and_fill_tabs_change_the_plot() {
     h.state_mut().panels.set_pinned(PanelId::Objects, true);
     settle(&mut h);
     let plots = project(&h).graph(graph).unwrap().layers[0].plots.clone();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         let at = in_right_panel(h, &project(h).plot_label(&plots[0]));
         double_click_at(h, at);
         assert!(h.state().graph_props.is_some(), "Plot Details is open");
@@ -4445,7 +4445,7 @@ fn plot_details_symbol_tab_offers_origins_shapes_interiors_and_fill_colour() {
     h.state_mut().doc.apply("Scatter", |p| {
         let layer = &mut p.graph_mut(graph).unwrap().layers[0];
         layer.group_style.dependent = false;
-        layer.plots[0].kind = sheaf_core::graph::PlotKind::Scatter;
+        layer.plots[0].kind = argos_core::graph::PlotKind::Scatter;
     });
     h.state_mut().panels.set_pinned(PanelId::Objects, true);
     settle(&mut h);
@@ -4461,8 +4461,8 @@ fn plot_details_symbol_tab_offers_origins_shapes_interiors_and_fill_colour() {
     choose_recalc(&mut h, interior, "Half Up");
     click(&mut h, "OK");
     let sym = &project(&h).graph(graph).unwrap().layers[0].plots[0].symbol;
-    assert_eq!(sym.interior, Some(sheaf_core::graph::SymbolInterior::HalfUp));
-    assert_eq!(sym.shape, sheaf_core::graph::SymbolShape::Hexagon);
+    assert_eq!(sym.interior, Some(argos_core::graph::SymbolInterior::HalfUp));
+    assert_eq!(sym.shape, argos_core::graph::SymbolShape::Hexagon);
 }
 
 #[test]
@@ -4480,8 +4480,8 @@ fn the_group_tab_chooses_one_of_origins_named_colour_lists() {
     click(&mut h, "OK");
     let layer = &project(&h).graph(graph).unwrap().layers[0];
     assert_eq!(layer.palette.list.as_deref(), Some("Q03 Rainbow7"));
-    let colors: Vec<sheaf_core::Color> = layer.plots.iter().map(|q| q.line.color).collect();
-    let want = sheaf_core::template::color_list("Q03").unwrap().1;
+    let colors: Vec<argos_core::Color> = layer.plots.iter().map(|q| q.line.color).collect();
+    let want = argos_core::template::color_list("Q03").unwrap().1;
     assert_eq!(colors, want[..colors.len()], "the plots take the list's colours in order");
 }
 
@@ -4493,7 +4493,7 @@ fn a_dependent_group_shares_a_change_and_an_independent_one_does_not() {
     settle(&mut h);
     let plots = project(&h).graph(graph).unwrap().layers[0].plots.clone();
     assert!(plots.len() >= 2);
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         let at = in_right_panel(h, &project(h).plot_label(&plots[0]));
         double_click_at(h, at);
         assert!(h.state().graph_props.is_some(), "Plot Details is open");
@@ -4753,7 +4753,7 @@ fn the_statistics_menu_makes_a_histogram_graph() {
     let p = project(&h);
     assert_eq!(p.graphs().count(), graphs_before + 1);
     let g = p.graphs().last().unwrap();
-    assert_eq!(g.layers[0].plots[0].kind, sheaf_core::graph::PlotKind::Column);
+    assert_eq!(g.layers[0].plots[0].kind, argos_core::graph::PlotKind::Column);
     assert!(p.workbooks().next().unwrap().sheets[1].name.starts_with("Histogram"));
 }
 
@@ -4815,15 +4815,15 @@ fn the_statistics_menu_makes_2d_frequency_counts() {
 
 // ----- graph window: picking objects with the mouse (gui-look.md section 4) -----------------------
 
-fn graph_ui<'a>(h: &'a Harness<'static, SheafApp>) -> &'a crate::graph_view::GraphUi {
+fn graph_ui<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a crate::graph_view::GraphUi {
     h.state().graphs.values().next().expect("a graph window was drawn")
 }
 
-fn on(h: &Harness<'static, SheafApp>, layer: usize, kind: ObjectKind) -> egui::Pos2 {
+fn on(h: &Harness<'static, ArgosApp>, layer: usize, kind: ObjectKind) -> egui::Pos2 {
     graph_ui(h).point_on(layer, kind).unwrap_or_else(|| panic!("{kind:?} is not drawn"))
 }
 
-fn right_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn right_click_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     pause(h);
     h.event(egui::Event::PointerMoved(at));
     for pressed in [true, false] {
@@ -4838,7 +4838,7 @@ fn right_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
     settle(h);
 }
 
-fn graph<'a>(h: &'a Harness<'static, SheafApp>) -> &'a sheaf_core::Graph {
+fn graph<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a argos_core::Graph {
     project(h).graphs().next().unwrap()
 }
 
@@ -4879,10 +4879,10 @@ fn a_drawn_rectangle_extracts_the_data_points_inside_it() {
         (l.x_axis.min, l.x_axis.max, l.y_axis.min, l.y_axis.max) = (Some(0.0), Some(10.0), Some(0.0), Some(10.0));
         l.legend.visible = false;
         // Data 2.5..6.5 by 2..7: the points 3, 4, 5 and 6.
-        let mut r = sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Rectangle, (0.25, 0.3), (0.65, 0.8));
-        r.fill = Some(sheaf_core::Color::rgb(200, 220, 255));
+        let mut r = argos_core::shape::Shape::new(argos_core::shape::ShapeKind::Rectangle, (0.25, 0.3), (0.65, 0.8));
+        r.fill = Some(argos_core::Color::rgb(200, 220, 255));
         l.shapes.push(r);
-        l.shapes.push(sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Line, (0.8, 0.1), (0.95, 0.2)));
+        l.shapes.push(argos_core::shape::Shape::new(argos_core::shape::ShapeKind::Line, (0.8, 0.1), (0.95, 0.2)));
     });
     settle(&mut h);
     let books = project(&h).workbooks().count();
@@ -4925,8 +4925,8 @@ fn a_drawn_rectangle_extracts_the_data_points_inside_it() {
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     h.state_mut().doc.apply("Second region", |p| {
-        let mut e = sheaf_core::shape::Shape::new(sheaf_core::shape::ShapeKind::Ellipse, (0.75, 0.05), (0.95, 0.25));
-        e.fill = Some(sheaf_core::Color::rgb(255, 220, 200));
+        let mut e = argos_core::shape::Shape::new(argos_core::shape::ShapeKind::Ellipse, (0.75, 0.05), (0.95, 0.25));
+        e.fill = Some(argos_core::Color::rgb(255, 220, 200));
         p.graph_mut(gid).unwrap().layers[0].shapes.push(e);
     });
     settle(&mut h);
@@ -5081,7 +5081,7 @@ fn the_legend_is_dragged_to_a_manual_position_in_one_undo_step() {
 fn an_axis_title_is_dragged_to_a_new_place_in_one_undo_step() {
     let mut h = start(vec![data_file("dragtitle")]);
     for (kind, y) in [(ObjectKind::XTitle, false), (ObjectKind::YTitle, true)] {
-        let axis = |h: &Harness<'static, SheafApp>| {
+        let axis = |h: &Harness<'static, ArgosApp>| {
             let l = &graph(h).layers[0];
             if y { l.y_axis.title_offset_pt } else { l.x_axis.title_offset_pt }
         };
@@ -5175,7 +5175,7 @@ fn after_a_click_into_a_graph_the_next_click_reaches_the_window_title_under_it()
 #[test]
 fn a_saved_project_reopens_with_its_windows_where_they_were() {
     let dir = save_dir("places");
-    let file = dir.join("arranged.sheaf");
+    let file = dir.join("arranged.argos");
     let mut h = start(vec![data_file("places")]);
     let (book, graph_id) = window_ids(&h);
     click(&mut h, "Minimise Book1 - sample.csv");
@@ -5229,7 +5229,7 @@ fn the_integrate_gadget_shows_a_range_and_new_output_writes_the_area_to_a_sheet(
     right_click_at(&mut h, range.center());
     click(&mut h, "Baseline: Line Through End Points");
     assert!(graph_ui(&h).gadget.unwrap().end_point_baseline);
-    let sheets = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets.len();
+    let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
     let before = sheets(&h);
     right_click_at(&mut h, range.center());
     click(&mut h, "New Output");
@@ -5280,8 +5280,8 @@ fn copy_page_puts_the_graph_on_the_clipboard_at_40_percent_with_a_border() {
     let mut h = start(vec![data_file("copypage")]);
     menu(&mut h, "Edit", "Copy Page");
     // Origin: size factor 40 %, margin auto (border round everything drawn), 300 dpi.
-    let layout = sheaf_plot::ExportLayout { margin: sheaf_plot::Margin::Auto, border_px: None };
-    let area = sheaf_plot::export_area(h.state().doc.project(), graph(&h).id, layout, Some(300.0)).unwrap();
+    let layout = argos_plot::ExportLayout { margin: argos_plot::Margin::Auto, border_px: None };
+    let area = argos_plot::export_area(h.state().doc.project(), graph(&h).id, layout, Some(300.0)).unwrap();
     let page = &graph(&h).page;
     assert!(area.w < page.width_pt, "a border box is smaller than the page");
     let expected = [(area.w / 72.0 * 300.0 * 0.4).round() as usize, (area.h / 72.0 * 300.0 * 0.4).round() as usize];
@@ -5314,7 +5314,7 @@ fn the_data_reader_pins_a_point_and_steps_through_the_rows() {
 
 /// Writes `text` as `<name>.csv` in a fresh folder.
 fn csv_file(tag: &str, name: &str, text: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(format!("{name}.csv"));
@@ -5323,7 +5323,7 @@ fn csv_file(tag: &str, name: &str, text: &str) -> PathBuf {
 }
 
 /// The result sheet that the last tool added to the first workbook: its name and the numbers of a column.
-fn result_column(h: &Harness<'static, SheafApp>, column: &str) -> (String, Vec<f64>) {
+fn result_column(h: &Harness<'static, ArgosApp>, column: &str) -> (String, Vec<f64>) {
     // The last sheet that has the column: a result sheet, or the input sheet for tools that write there.
     let b = project(h).workbooks().next().unwrap();
     let (ws, c) = b
@@ -5477,7 +5477,7 @@ fn applying_a_cross_tabulation_again_with_more_levels_replaces_its_sheet() {
     let mut h = start(vec![csv_file("crosstab-again", "survey", CROSSTAB_DATA)]);
     show_window(&mut h, "Book1 - survey.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Cross Tabulation..."]);
-    let sheets = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets.len();
+    let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
     click(&mut h, "Apply");
     assert_eq!(sheets(&h), 2);
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("B")).click();
@@ -5775,14 +5775,14 @@ fn the_statistics_menu_runs_a_quantile_regression() {
 /// File > Find in Project Files... (T361): the projects of a folder are searched and Open opens the chosen one.
 #[test]
 fn find_in_project_files_lists_the_matching_projects_and_opens_one() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-findfiles-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-findfiles-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    for (name, long) in [("one.sheaf", "Cyclic voltammetry run"), ("two.sheaf", "Impedance run")] {
-        let mut p = sheaf_core::Project::new();
+    for (name, long) in [("one.argos", "Cyclic voltammetry run"), ("two.argos", "Impedance run")] {
+        let mut p = argos_core::Project::new();
         let b = p.add_workbook(long);
         p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
-        sheaf_io::project_file::save(&p, &dir.join(name)).unwrap();
+        argos_io::project_file::save(&p, &dir.join(name)).unwrap();
     }
     // An empty project: nothing to save, so Open does not ask.
     let mut h = start(vec![]);
@@ -5814,7 +5814,7 @@ fn find_in_project_files_lists_the_matching_projects_and_opens_one() {
         .iter()
         .map(|f| f.path.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(found, ["one.sheaf"]);
+    assert_eq!(found, ["one.argos"]);
     click(&mut h, "Open");
     assert!(h.state().find_files.is_none());
     let books: Vec<String> = project(&h).workbooks().map(|b| b.long_name.clone()).collect();
@@ -5834,7 +5834,7 @@ fn repeat_last_analysis_runs_the_last_tool_on_the_new_selection() {
     let data = csv_file("repeat", "ab", "x,a,b\n0,1,2\n1,1,2\n2,1,2\n");
     let mut h = start(vec![data]);
     show_window(&mut h, "Book1 - ab.csv");
-    let steps = |h: &Harness<'static, SheafApp>| h.state().doc.undo_label().map(str::to_string);
+    let steps = |h: &Harness<'static, ArgosApp>| h.state().doc.undo_label().map(str::to_string);
     let before = steps(&h);
     menu_path(&mut h, &["Analysis", "Repeat Last Analysis"]);
     assert_eq!(steps(&h), before, "nothing to repeat yet");
@@ -5842,7 +5842,7 @@ fn repeat_last_analysis_runs_the_last_tool_on_the_new_selection() {
     menu_path(&mut h, &["Analysis", "Mathematics", "Integrate..."]);
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
-    let areas = |h: &Harness<'static, SheafApp>| {
+    let areas = |h: &Harness<'static, ArgosApp>| {
         project(h)
             .workbooks()
             .next()
@@ -5890,7 +5890,7 @@ fn add_column_to_all_sheets_reaches_every_sheet_of_the_workbook() {
     show_window(&mut h, "Book1 - ab.csv");
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Second sheet", |p| {
-        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("Second"));
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::worksheet::Worksheet::new("Second"));
         p.add_column(book, 1, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
         p.add_column(book, 1, Designation::Y, ColumnData::numeric(vec![10.0, 20.0])).unwrap();
     });
@@ -5926,7 +5926,7 @@ fn add_column_to_all_sheets_reaches_every_sheet_of_the_workbook() {
     assert_eq!(b.sheets[0].columns[1].long_name, "Beside");
     assert_eq!(b.sheets[1].columns[1].long_name, "Beside");
     // T418: only the ticked sheets; the second sheet is unticked.
-    let counts = |h: &Harness<'static, SheafApp>| {
+    let counts = |h: &Harness<'static, ArgosApp>| {
         project(h).workbook(book).unwrap().sheets.iter().map(|s| s.columns.len()).collect::<Vec<_>>()
     };
     let before = counts(&h);
@@ -6594,12 +6594,12 @@ fn the_statistics_menu_computes_correlation_coefficients() {
 
 // ----- free text labels ---------------------------------------------------------------------
 
-fn labels<'a>(h: &'a Harness<'static, SheafApp>) -> &'a [sheaf_core::graph::TextLabel] {
+fn labels<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a [argos_core::graph::TextLabel] {
     &graph(h).layers[0].labels
 }
 
 /// Types into the text box of the Text window (it has the keyboard when the window opens).
-fn type_into_text_window(h: &mut Harness<'static, SheafApp>, text: &str, replace: bool) {
+fn type_into_text_window(h: &mut Harness<'static, ArgosApp>, text: &str, replace: bool) {
     if replace {
         h.event(egui::Event::Key {
             key: egui::Key::A,
@@ -6663,7 +6663,7 @@ fn the_text_tool_places_a_label_where_the_page_is_clicked() {
     bar_button!(h, "Tools", "Text").click();
     settle(&mut h);
     assert!(graph_ui(&h).text_tool, "the tool is on");
-    let frame = sheaf_plot::layout_geometry(project(&h), graph(&h).id).unwrap()[0].frame;
+    let frame = argos_plot::layout_geometry(project(&h), graph(&h).id).unwrap()[0].frame;
     // A quarter of the way across and down the frame.
     let at = graph_ui(&h).page_point(frame.x + frame.w * 0.25, frame.y + frame.h * 0.75).unwrap();
     click_at(&mut h, at);
@@ -6708,7 +6708,7 @@ fn the_analysis_menu_on_a_graph_works_on_its_data_plot() {
         (p.workbooks().next().unwrap().id, g.id, g.layers[0].plots.iter().map(|pl| pl.y).collect::<Vec<_>>())
     };
     assert_eq!(h.state().menu_context().curve, Some((book, ys[0])), "the first plot of the active layer");
-    h.state_mut().graphs.get_mut(&gid).unwrap().selected = Some((0, sheaf_plot::scene::ObjectKind::Plot(1)));
+    h.state_mut().graphs.get_mut(&gid).unwrap().selected = Some((0, argos_plot::scene::ObjectKind::Plot(1)));
     assert_eq!(h.state().menu_context().curve, Some((book, ys[1])), "a selected plot wins");
     menu_path(&mut h, &["Analysis", "Mathematics", "Integrate..."]);
     let dialog =
@@ -6842,7 +6842,7 @@ fn integrate_ranges_on_a_graph_picks_the_limits() {
 
 /// Types into the n-th text box of the window that is open (in the order they are drawn), replacing
 /// what it holds.
-fn type_into_box(h: &mut Harness<'static, SheafApp>, n: usize, text: &str) {
+fn type_into_box(h: &mut Harness<'static, ArgosApp>, n: usize, text: &str) {
     h.query_all_by_role(egui::accesskit::Role::TextInput)
         .filter(|node| {
             // Not the toolbars' boxes, nor the Project Explorer's search box (T288).
@@ -6861,20 +6861,20 @@ fn type_into_box(h: &mut Harness<'static, SheafApp>, n: usize, text: &str) {
 }
 
 /// Whether at least one widget carries this label (a label can appear in several places).
-fn has_label(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+fn has_label(h: &Harness<'static, ArgosApp>, label: &str) -> bool {
     h.query_all_by_label(label).next().is_some()
 }
 
-fn is_disabled(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+fn is_disabled(h: &Harness<'static, ArgosApp>, label: &str) -> bool {
     h.get_by_label(label).accesskit_node().is_disabled()
 }
 
 /// The x position of a button, to check the order in which buttons are drawn.
-fn button_x(h: &Harness<'static, SheafApp>, label: &str) -> f32 {
+fn button_x(h: &Harness<'static, ArgosApp>, label: &str) -> f32 {
     h.get_by_label(label).rect().center().x
 }
 
-fn open_column_props(h: &mut Harness<'static, SheafApp>, short: &str) -> ColumnId {
+fn open_column_props(h: &mut Harness<'static, ArgosApp>, short: &str) -> ColumnId {
     let id = column_id(h, short);
     let dialog = ColumnPropsDialog::new(project(h), id);
     h.state_mut().column_props = dialog;
@@ -6883,7 +6883,7 @@ fn open_column_props(h: &mut Harness<'static, SheafApp>, short: &str) -> ColumnI
 }
 
 /// Opens an analysis window on the named columns of the first workbook.
-fn open_analysis_on(h: &mut Harness<'static, SheafApp>, kind: AnalysisKind, shorts: &[&str]) {
+fn open_analysis_on(h: &mut Harness<'static, ArgosApp>, kind: AnalysisKind, shorts: &[&str]) {
     let book = project(h).workbooks().next().unwrap().id;
     let columns = shorts.iter().map(|s| column_id(h, s)).collect();
     let ctx = h.ctx.clone();
@@ -6891,7 +6891,7 @@ fn open_analysis_on(h: &mut Harness<'static, SheafApp>, kind: AnalysisKind, shor
     settle(h);
 }
 
-fn open_analysis(h: &mut Harness<'static, SheafApp>, kind: AnalysisKind) {
+fn open_analysis(h: &mut Harness<'static, ArgosApp>, kind: AnalysisKind) {
     let book = project(h).workbooks().next().unwrap().id;
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::Analyze { book, columns: Vec::new(), kind }, &ctx);
@@ -6976,7 +6976,7 @@ fn column_properties_next_and_prev_move_along_the_sheet_and_keep_the_changes() {
 
 #[test]
 fn column_properties_apply_to_all_columns_to_the_right_copies_designation_and_format() {
-    use sheaf_core::format::NumberFormat;
+    use argos_core::format::NumberFormat;
     let mut h = start(vec![data_file("colprops-right")]);
     let b = open_column_props(&mut h, "B");
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Automatic")).click();
@@ -7037,7 +7037,7 @@ fn smoothing_offers_lowess_loess_and_binomial_with_their_own_fields() {
 
 #[test]
 fn find_peaks_has_smoothing_and_foot_options_and_writes_the_feet() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pkfeet-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-pkfeet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("feet.csv");
@@ -7071,7 +7071,7 @@ fn find_peaks_has_smoothing_and_foot_options_and_writes_the_feet() {
 }
 
 /// The column a Smooth run added next to B.
-fn smoothed_column(h: &Harness<'static, SheafApp>) -> ColumnId {
+fn smoothed_column(h: &Harness<'static, ArgosApp>) -> ColumnId {
     let sheet = project(h).workbooks().next().unwrap().sheet();
     sheet.columns.iter().find(|c| c.long_name == "Smoothed up").expect("the smoothed column").id
 }
@@ -7102,11 +7102,11 @@ fn recalculate_offers_manual_and_auto_for_smoothing_only_and_a_manual_result_wai
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "100".into() }, &ctx);
     settle(&mut h);
     assert_eq!(project(&h).numeric(out).unwrap(), before.as_slice(), "a Manual result waits");
-    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, sheaf_core::FormulaState::Pending);
+    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, argos_core::FormulaState::Pending);
     h.state_mut().apply(Action::Recalculate(vec![out]), &ctx);
     settle(&mut h);
     assert_ne!(project(&h).numeric(out).unwrap(), before.as_slice(), "Recalculate ran the tool again");
-    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, sheaf_core::FormulaState::Current);
+    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, argos_core::FormulaState::Current);
     assert_eq!(project(&h).workbooks().next().unwrap().sheets[0].columns.len(), 4, "the column was reused");
 }
 
@@ -7126,7 +7126,7 @@ fn an_auto_result_follows_its_input_in_the_same_undo_step() {
     settle(&mut h);
     let up = project(&h).numeric(b).unwrap().to_vec();
     let x = project(&h).numeric(column_id(&h, "A")).unwrap().to_vec();
-    let want = sheaf_calc::smooth_xy(&x, &up, &sheaf_calc::SmoothOptions::default());
+    let want = argos_calc::smooth_xy(&x, &up, &argos_calc::SmoothOptions::default());
     assert_eq!(project(&h).numeric(out).unwrap(), want.as_slice());
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);
@@ -7354,7 +7354,7 @@ fn auto_apply_runs_the_tool_again_after_each_change_and_replaces_its_result() {
     assert!(has_label(&h, "Auto Apply"));
     click(&mut h, "Auto Apply");
     settle(&mut h);
-    let cols = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets[0].columns.len();
+    let cols = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets[0].columns.len();
     assert_eq!(cols(&h), 4, "ticking the box ran the tool once");
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Savitzky-Golay")).click();
     settle(&mut h);
@@ -7413,7 +7413,7 @@ fn the_analysis_window_options_change_the_result() {
     click(&mut h, "To the range 0 to 1");
     click(&mut h, "OK");
     let b = project(&h).workbooks().next().unwrap();
-    let added: Vec<&sheaf_core::Column> =
+    let added: Vec<&argos_core::Column> =
         b.sheet().columns.iter().filter(|c| !["A", "B", "C"].contains(&c.short_name.as_str())).collect();
     assert_eq!(added.len(), 2, "one normalized column for each Y column");
     let v = added[0].numeric().unwrap();
@@ -7426,7 +7426,7 @@ fn normalize_can_match_a_reference_columns_mean() {
     // T260: Origin's normalize method ref: B scaled so that its mean is C's.
     let mut h = start(vec![data_file("frame-normalize-ref")]);
     open_analysis_on(&mut h, AnalysisKind::Normalize, &["B"]);
-    h.state_mut().analysis.as_mut().unwrap().choose_normalize_reference(Some(sheaf_core::analysis::RefStat::Mean), 1);
+    h.state_mut().analysis.as_mut().unwrap().choose_normalize_reference(Some(argos_core::analysis::RefStat::Mean), 1);
     settle(&mut h);
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Match a statistic of a reference column"));
     h.get_by_value("Statistic");
@@ -7437,7 +7437,7 @@ fn normalize_can_match_a_reference_columns_mean() {
         ok.iter().sum::<f64>() / ok.len() as f64
     };
     let c = b.sheet().column_by_name("C").unwrap().numeric().unwrap().to_vec();
-    let added: Vec<&sheaf_core::Column> =
+    let added: Vec<&argos_core::Column> =
         b.sheet().columns.iter().filter(|c| !["A", "B", "C"].contains(&c.short_name.as_str())).collect();
     assert_eq!(added.len(), 1, "one normalized column for B");
     assert!((mean(added[0].numeric().unwrap()) - mean(&c)).abs() < 1e-9);
@@ -7563,7 +7563,7 @@ fn typing_a_path_enables_the_wizard_buttons_and_the_pages_follow_next_and_back()
 #[test]
 fn the_wizard_pages_drive_the_import_options_and_finish_imports() {
     let mut h = start(Vec::new());
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-wizard-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-wizard-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("scan.csv");
@@ -7638,7 +7638,7 @@ fn a_path_that_is_not_a_file_disables_next_and_finish_until_it_is_valid() {
 #[test]
 fn the_wizard_lists_the_files_previews_the_chosen_one_and_removes_one() {
     let mut h = start(Vec::new());
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-wizard-files-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-wizard-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (a, b) = (dir.join("a.csv"), dir.join("b.csv"));
@@ -7673,17 +7673,17 @@ fn ctrl_3_with_the_wizard_open_keeps_it_and_its_file() {
 
 // ----- worksheet keyboard navigation and drag selection -----------------------------------------------
 
-fn key(h: &mut Harness<'static, SheafApp>, key: egui::Key) {
+fn key(h: &mut Harness<'static, ArgosApp>, key: egui::Key) {
     h.key_press(key);
     settle(h);
 }
 
-fn key_with(h: &mut Harness<'static, SheafApp>, modifiers: egui::Modifiers, key: egui::Key) {
+fn key_with(h: &mut Harness<'static, ArgosApp>, modifiers: egui::Modifiers, key: egui::Key) {
     h.key_press_modifiers(modifiers, key);
     settle(h);
 }
 
-fn cells(h: &Harness<'static, SheafApp>) -> Sel {
+fn cells(h: &Harness<'static, ArgosApp>) -> Sel {
     book_ui(h).sel.clone()
 }
 
@@ -7812,7 +7812,7 @@ fn dragging_over_row_numbers_selects_the_rows_in_between() {
 // ----- menu items that were greyed although the code existed (brief T01) -----
 
 /// Selects the columns B and C of the first workbook with the mouse and returns their ids.
-fn select_b_and_c(h: &mut Harness<'static, SheafApp>) -> (ColumnId, ColumnId) {
+fn select_b_and_c(h: &mut Harness<'static, ArgosApp>) -> (ColumnId, ColumnId) {
     show_window(h, "Book1 - sample.csv");
     click_text(h, "B(Y1)");
     click_text_with(h, "C(Y1)", egui::Modifiers::COMMAND);
@@ -7839,7 +7839,7 @@ fn multi_panel_items_make_one_panel_per_selected_column() {
     let mut h = start(vec![data_file("panels2")]);
     select_b_and_c(&mut h);
     menu_path(&mut h, &["Plot", "Multi-Panel", "Vertical 2 Panel"]);
-    let f = |h: &Harness<'static, SheafApp>, i: usize| project(h).graphs().last().unwrap().layers[i].frame;
+    let f = |h: &Harness<'static, ArgosApp>, i: usize| project(h).graphs().last().unwrap().layers[i].frame;
     assert!((f(&h, 0).left - f(&h, 1).left).abs() < 1e-9 && f(&h, 0).top != f(&h, 1).top, "stacked");
     select_b_and_c(&mut h);
     menu_path(&mut h, &["Plot", "Multi-Panel", "Horizontal 2 Panel"]);
@@ -7874,7 +7874,7 @@ fn stacked_histograms_item_makes_independent_panels_from_the_bottom() {
 
 #[test]
 fn waterfall_colour_mapping_items_make_colour_mapped_waterfalls() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     for (item, want) in
         [("Waterfall Y:Color Mapping", WaterfallColor::Y), ("Waterfall Z:Color Mapping", WaterfallColor::Z)]
     {
@@ -7896,7 +7896,7 @@ fn y_error_plots_a_scatter_with_the_error_bars_of_the_error_column() {
         .state_mut()
         .doc
         .edit("Add error column", |p| {
-            p.add_column(book, 0, Designation::YError, sheaf_core::ColumnData::numeric(vec![0.5; 4]))
+            p.add_column(book, 0, Designation::YError, argos_core::ColumnData::numeric(vec![0.5; 4]))
         })
         .unwrap();
     settle(&mut h);
@@ -7928,7 +7928,7 @@ fn add_error_bars_chooses_one_plot_and_commits_only_on_ok() {
         .state_mut()
         .doc
         .edit("Add error column", |p| {
-            p.add_column(book, 0, Designation::YError, sheaf_core::ColumnData::numeric(vec![0.5; 4]))
+            p.add_column(book, 0, Designation::YError, argos_core::ColumnData::numeric(vec![0.5; 4]))
         })
         .unwrap();
     settle(&mut h);
@@ -8030,20 +8030,20 @@ fn window_refresh_recalculates_the_waiting_columns_of_the_workbook() {
     };
     h.state_mut()
         .doc
-        .edit("Formula", |p| p.set_column_values_with(c, "col(B) * 2", None, sheaf_core::RecalcMode::Manual))
+        .edit("Formula", |p| p.set_column_values_with(c, "col(B) * 2", None, argos_core::RecalcMode::Manual))
         .unwrap();
     h.state_mut().doc.apply("Change B", |p| {
         p.column_mut(b).unwrap().set_cell_text(0, "10");
     });
     settle(&mut h);
-    let state = |h: &Harness<'static, SheafApp>| project(h).column(c).unwrap().formula_state;
-    assert_eq!(state(&h), sheaf_core::FormulaState::Pending, "Manual: waits for the user");
+    let state = |h: &Harness<'static, ArgosApp>| project(h).column(c).unwrap().formula_state;
+    assert_eq!(state(&h), argos_core::FormulaState::Pending, "Manual: waits for the user");
     show_window(&mut h, "Book1 - sample.csv");
     assert_eq!(h.state().active, Some(book));
     // F5 is the key of Window > Refresh.
     h.key_press(egui::Key::F5);
     settle(&mut h);
-    assert_eq!(state(&h), sheaf_core::FormulaState::Current);
+    assert_eq!(state(&h), argos_core::FormulaState::Current);
     assert_eq!(project(&h).numeric(c).unwrap()[0], 20.0);
     assert_eq!(h.state().doc.undo_label(), Some("Refresh"));
     // From the menu, with nothing waiting: no new undo step.
@@ -8177,7 +8177,7 @@ fn column_label_formula_recalculates_after_a_grid_header_edit() {
     choose_recalc(&mut h, "Manual", "Auto");
     click(&mut h, "OK");
     assert!(h.state().set_values.is_none(), "a valid header formula closes the dialog");
-    let result = |h: &Harness<'static, SheafApp>| {
+    let result = |h: &Harness<'static, ArgosApp>| {
         project(h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().cell_text(0)
     };
     assert_eq!(result(&h), "up []");
@@ -8269,7 +8269,7 @@ fn set_values_apply_waits_for_a_change_and_recalculate_defaults_to_manual() {
     assert!(h.state().set_values.is_some());
     assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
     let book = project(&h).workbooks().next().unwrap();
-    assert_eq!(book.sheet().column_by_name("C").unwrap().recalc, sheaf_core::RecalcMode::Manual);
+    assert_eq!(book.sheet().column_by_name("C").unwrap().recalc, argos_core::RecalcMode::Manual);
 }
 
 #[test]
@@ -8358,7 +8358,7 @@ fn power_and_sample_size_menu_opens_a_dialog_that_makes_a_workbook() {
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "Two-Sample t-Test..."]);
     let d = h.state().power.as_ref().expect("the dialog opened");
-    assert_eq!(d.kind(), sheaf_core::analysis::PowerKind::TwoSampleT);
+    assert_eq!(d.kind(), argos_core::analysis::PowerKind::TwoSampleT);
     let spec = d.spec().unwrap();
     // The defaults: means 0 and 1, sd 1, sizes 50 100 200.
     let books = project(&h).workbooks().count();
@@ -8408,15 +8408,15 @@ fn plot_categorical_sankey_uses_the_sheets_text_columns_and_the_flow() {
     let book = project(&h).locate(down).unwrap().0.id;
     let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
     h.state_mut().doc.apply("text", |p| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
     });
     // Nothing selected: the sheet's numeric Y columns, the last (C) the flow; its text columns the ends.
     let graphs = project(&h).graphs().count();
     menu_path(&mut h, &["Plot", "Categorical", "Sankey Diagram"]);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!((plot.kind, plot.y), (sheaf_core::graph::PlotKind::Sankey, down));
+    assert_eq!((plot.kind, plot.y), (argos_core::graph::PlotKind::Sankey, down));
     assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
 }
 
@@ -8427,14 +8427,14 @@ fn plot_categorical_alluvial_takes_the_sheets_text_columns_as_stages() {
     let book = project(&h).workbooks().next().unwrap().id;
     let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
     h.state_mut().doc.apply("text", |p| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "b"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
     });
     let graphs = project(&h).graphs().count();
     menu_path(&mut h, &["Plot", "Categorical", "Alluvial Diagram"]);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!((plot.kind, plot.sankey.stages.len()), (sheaf_core::graph::PlotKind::Sankey, 2));
+    assert_eq!((plot.kind, plot.sankey.stages.len()), (argos_core::graph::PlotKind::Sankey, 2));
 }
 
 #[test]
@@ -8444,14 +8444,14 @@ fn plot_categorical_network_joins_the_sheets_first_two_text_columns() {
     let book = project(&h).workbooks().next().unwrap().id;
     let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
     h.state_mut().doc.apply("text", |p| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
-        p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "d"])).unwrap();
     });
     let graphs = project(&h).graphs().count();
     menu_path(&mut h, &["Plot", "Categorical", "Network Plot"]);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Network);
+    assert_eq!(plot.kind, argos_core::graph::PlotKind::Network);
     assert!(plot.sankey.source.is_some() && plot.sankey.target.is_some());
 }
 
@@ -8463,9 +8463,9 @@ fn plot_categorical_upset_plot_uses_the_selected_columns_or_the_flag_columns() {
     let book = project(&h).workbooks().next().unwrap().id;
     let (a, b) = h.state_mut().doc.apply("flags", |p| {
         let a =
-            p.add_column(book, 0, sheaf_core::Designation::Y, ColumnData::numeric(vec![1.0, 0.0, 1.0, 1.0])).unwrap();
+            p.add_column(book, 0, argos_core::Designation::Y, ColumnData::numeric(vec![1.0, 0.0, 1.0, 1.0])).unwrap();
         let b =
-            p.add_column(book, 0, sheaf_core::Designation::Y, ColumnData::numeric(vec![0.0, 1.0, 1.0, 0.0])).unwrap();
+            p.add_column(book, 0, argos_core::Designation::Y, ColumnData::numeric(vec![0.0, 1.0, 1.0, 0.0])).unwrap();
         (a, b)
     });
     let graphs = project(&h).graphs().count();
@@ -8474,7 +8474,7 @@ fn plot_categorical_upset_plot_uses_the_selected_columns_or_the_flag_columns() {
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::UpSet);
+    assert_eq!(plot.kind, argos_core::graph::PlotKind::UpSet);
     assert_eq!(plot.sankey.stages, [a, b]);
     // The menu entry is there.
     show_window(&mut h, "Book1 - sample.csv");
@@ -8490,22 +8490,22 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     let book = project(&h).workbooks().next().unwrap().id;
     let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
     let (s, t) = h.state_mut().doc.apply("text", |p| {
-        let s = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
-        let t = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["b", "c", "c", "a"])).unwrap();
+        let s = p.add_column(book, 0, argos_core::Designation::Y, text(&["a", "a", "b", "c"])).unwrap();
+        let t = p.add_column(book, 0, argos_core::Designation::Y, text(&["b", "c", "c", "a"])).unwrap();
         (s, t)
     });
     let graphs = project(&h).graphs().count();
     menu_path(&mut h, &["Plot", "Categorical", "Chord Diagram"]);
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Chord);
+    assert_eq!(plot.kind, argos_core::graph::PlotKind::Chord);
     assert_eq!((plot.sankey.source, plot.sankey.target), (Some(s), Some(t)));
     assert!(h.state().status.contains("Chord Diagram"), "{}", h.state().status);
     // T598, T599: Plot Details has a Ring tab that turns the ring's ticks off and the names along the radius, with
     // Undo.
     let id = project(&h).graphs().last().unwrap().id;
     let ticks_off =
-        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_no_ticks;
+        |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_no_ticks;
     assert!(!ticks_off(&h));
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
@@ -8518,7 +8518,7 @@ fn plot_categorical_chord_diagram_joins_the_sheets_first_two_text_columns() {
     click(&mut h, "OK");
     assert!(project(&h).graph(id).unwrap().layers[0].plots[0].sankey.directed, "T600");
     let radial =
-        |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_radial_names;
+        |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sankey.chord_radial_names;
     assert!(ticks_off(&h) && radial(&h));
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert!(!ticks_off(&h) && !radial(&h));
@@ -8531,15 +8531,15 @@ fn a_sunburst_of_selected_text_columns_counts_the_rows() {
     let book = project(&h).workbooks().next().unwrap().id;
     let text = |v: &[&str]| ColumnData::text(v.iter().map(|s| s.to_string()).collect());
     let (a, b) = h.state_mut().doc.apply("text", |p| {
-        let a = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["x", "x", "y", "y"])).unwrap();
-        let b = p.add_column(book, 0, sheaf_core::Designation::Y, text(&["p", "q", "p", "p"])).unwrap();
+        let a = p.add_column(book, 0, argos_core::Designation::Y, text(&["x", "x", "y", "y"])).unwrap();
+        let b = p.add_column(book, 0, argos_core::Designation::Y, text(&["p", "q", "p", "p"])).unwrap();
         (a, b)
     });
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::PlotColumns { book, columns: vec![a, b], template: Template::Sunburst }, &ctx);
     settle(&mut h);
     let plot = &project(&h).graphs().last().unwrap().layers[0].plots[0];
-    assert_eq!((plot.kind, plot.y), (sheaf_core::graph::PlotKind::Sunburst, a));
+    assert_eq!((plot.kind, plot.y), (argos_core::graph::PlotKind::Sunburst, a));
 }
 
 #[test]
@@ -8653,10 +8653,10 @@ fn the_import_items_differ_in_what_the_chooser_takes_and_csv_presets_the_comma()
     let file = data_file("import-picks-file");
     let ctx = h.ctx.clone();
     h.state_mut().start_import(Some(vec![file.clone()]), ImportPick::Csv);
-    assert_eq!(h.state().import.as_ref().unwrap().delimiter(), sheaf_io::ascii::Delimiter::Comma);
+    assert_eq!(h.state().import.as_ref().unwrap().delimiter(), argos_io::ascii::Delimiter::Comma);
     h.state_mut().import = None;
     h.state_mut().start_import(Some(vec![file]), ImportPick::Multiple);
-    assert_ne!(h.state().import.as_ref().unwrap().delimiter(), sheaf_io::ascii::Delimiter::Comma);
+    assert_ne!(h.state().import.as_ref().unwrap().delimiter(), argos_io::ascii::Delimiter::Comma);
     let _ = ctx;
 }
 
@@ -8691,13 +8691,13 @@ fn ctrl_and_shift_clicks_in_the_explorer_pick_several_windows() {
         p.add_workbook("third");
     });
     settle(&mut h);
-    let at = |h: &Harness<'static, SheafApp>, t: &str| h.get_by_label(t).rect().center();
+    let at = |h: &Harness<'static, ArgosApp>, t: &str| h.get_by_label(t).rect().center();
     // The rows from the top of the list down.
     let mut rows: Vec<String> = project(&h).windows.iter().map(|w| w.title()).collect();
     rows.sort_by(|a, b| at(&h, a).y.total_cmp(&at(&h, b).y));
     let before = rows.len();
     assert!(before >= 3);
-    let modified_click = |h: &mut Harness<'static, SheafApp>, pos: egui::Pos2, m: egui::Modifiers| {
+    let modified_click = |h: &mut Harness<'static, ArgosApp>, pos: egui::Pos2, m: egui::Modifiers| {
         pause(h);
         h.event(egui::Event::PointerMoved(pos));
         h.step();
@@ -8772,12 +8772,12 @@ fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
 #[test]
 fn the_main_title_and_the_status_reference_follow_origins_pattern() {
     use std::path::Path;
-    assert_eq!(main_title(None, false, None, None), "Sheaf - UNTITLED");
-    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None, None), "Sheaf - C:/a/p.opj *");
-    assert_eq!(main_title(Some(Path::new("p.opj")), true, None, Some("Book1".into())), "Sheaf - p.opj * - [Book1 *]");
+    assert_eq!(main_title(None, false, None, None), "Argos - UNTITLED");
+    assert_eq!(main_title(Some(Path::new("C:/a/p.opj")), true, None, None), "Argos - C:/a/p.opj *");
+    assert_eq!(main_title(Some(Path::new("p.opj")), true, None, Some("Book1".into())), "Argos - p.opj * - [Book1 *]");
     assert_eq!(
         main_title(Some(Path::new("p.opj")), false, Some("/Runs/June/"), Some("Book1".into())),
-        "Sheaf - p.opj - /Runs/June/ - [Book1]"
+        "Argos - p.opj - /Runs/June/ - [Book1]"
     );
     let mut h = start(vec![data_file("status-ref")]);
     show_window(&mut h, "Book1 - sample.csv");
@@ -8918,7 +8918,7 @@ fn cumulative_is_disabled_on_a_layer_without_a_line_scatter_or_symbol_plot() {
     assert_eq!(graph(&h).layers[0].stack, Stack::None);
     assert_eq!(h.state().doc.undo_label().map(str::to_string), undo, "no undo step");
     // The same in Plot Details.
-    assert!(!sheaf_core::stack::layer_cumulates(&graph(&h).layers[0]));
+    assert!(!argos_core::stack::layer_cumulates(&graph(&h).layers[0]));
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     open_props(&mut h, 0, PropsTab::Plots, None);
@@ -8939,7 +8939,7 @@ fn the_offset_menu_and_plot_details_stay_in_sync() {
     open_props(&mut h, 0, PropsTab::Plots, None);
     click(&mut h, "Layer 1");
     click(&mut h, "Stack");
-    let radio = |h: &Harness<'static, SheafApp>, label: &str| {
+    let radio = |h: &Harness<'static, ArgosApp>, label: &str| {
         h.get(By::new().role(egui::accesskit::Role::RadioButton).label(label)).accesskit_node().toggled()
     };
     assert_eq!(radio(&h, "Cumulative"), Some(egui::accesskit::Toggled::True));
@@ -9041,11 +9041,11 @@ fn insert_and_delete_rows_and_columns_from_the_selection_and_undo() {
 
 #[test]
 fn columns_move_hide_and_unhide_and_each_step_undoes() {
-    use sheaf_core::sheetops::MoveTo;
+    use argos_core::sheetops::MoveTo;
     let mut h = start(vec![data_file("movehide")]);
     let ctx = h.ctx.clone();
     let ids: Vec<ColumnId> = project(&h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.id).collect();
-    let names = |h: &Harness<'static, SheafApp>| -> String {
+    let names = |h: &Harness<'static, ArgosApp>| -> String {
         project(h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.short_name.clone()).collect()
     };
     assert_eq!(names(&h), "ABC");
@@ -9127,7 +9127,7 @@ fn a_label_with_latex_math_shows_its_letters_and_scripts() {
 #[test]
 fn masking_cells_marks_them_for_analysis_and_undoes() {
     use crate::actions::CellOp;
-    use sheaf_core::sheetops::MaskOp;
+    use argos_core::sheetops::MaskOp;
     let mut h = start(vec![data_file("mask")]);
     let book = project(&h).workbooks().next().unwrap().id;
     let ctx = h.ctx.clone();
@@ -9147,7 +9147,7 @@ fn masking_cells_marks_them_for_analysis_and_undoes() {
 }
 
 fn mask_data_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("values.csv");
@@ -9171,14 +9171,14 @@ fn mask_data_file(tag: &str) -> PathBuf {
 }
 
 /// Selects the only column of the first workbook and returns the book.
-fn select_only_column(h: &mut Harness<'static, SheafApp>) -> WindowId {
+fn select_only_column(h: &mut Harness<'static, ArgosApp>) -> WindowId {
     let book = project(h).workbooks().next().unwrap().id;
     let id = project(h).workbooks().next().unwrap().sheet().columns[0].id;
     h.state_mut().books.entry(book).or_default().selected = vec![id];
     book
 }
 
-fn mask_rows(h: &Harness<'static, SheafApp>) -> Vec<usize> {
+fn mask_rows(h: &Harness<'static, ArgosApp>) -> Vec<usize> {
     project(h).workbooks().next().unwrap().sheet().columns[0].mask.iter().copied().collect()
 }
 
@@ -9223,8 +9223,8 @@ fn mask_change_color_and_disable_masking_are_project_wide_undoable_steps() {
     let sheet = project(&h).workbooks().next().unwrap().sheet().clone();
     h.state_mut().books.entry(book).or_default().select_cells(&sheet, (0, 0), (0, 1));
     h.state_mut()
-        .apply(Action::Cells { book, op: crate::actions::CellOp::Mask(sheaf_core::sheetops::MaskOp::Apply) }, &ctx);
-    let col = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheet().columns[0].clone();
+        .apply(Action::Cells { book, op: crate::actions::CellOp::Mask(argos_core::sheetops::MaskOp::Apply) }, &ctx);
+    let col = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheet().columns[0].clone();
     assert_eq!(col(&h).numeric_unmasked().unwrap().iter().filter(|v| v.is_nan()).count(), 2);
     menu_path(&mut h, &["Column", "Mask"]);
     assert!(entry_enabled(&h, "Disable Masking"));
@@ -9303,9 +9303,9 @@ fn worksheet_filter_dialog_updates_the_graph_and_disable_undo_redo_restore_it() 
     let book = project(&h).workbooks().next().unwrap().id;
     let g = graph(&h).id;
     let svg =
-        |h: &Harness<'static, SheafApp>| sheaf_plot::render_svg_with(project(h), g, &sheaf_plot::FixedMetrics).unwrap();
+        |h: &Harness<'static, ArgosApp>| argos_plot::render_svg_with(project(h), g, &argos_plot::FixedMetrics).unwrap();
     let original = svg(&h);
-    assert!(sheaf_plot::layout_geometry(project(&h), g).unwrap()[0].y.max >= 30.5);
+    assert!(argos_plot::layout_geometry(project(&h), g).unwrap()[0].y.max >= 30.5);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::RowFilterDialog { book, column: None }, &ctx);
     settle(&mut h);
@@ -9313,7 +9313,7 @@ fn worksheet_filter_dialog_updates_the_graph_and_disable_undo_redo_restore_it() 
     settle(&mut h);
     click(&mut h, "OK");
     settle(&mut h);
-    assert!(sheaf_plot::layout_geometry(project(&h), g).unwrap()[0].y.max < 20.0);
+    assert!(argos_plot::layout_geometry(project(&h), g).unwrap()[0].y.max < 20.0);
     let filtered = svg(&h);
     assert_ne!(filtered, original);
     assert_eq!(column(&h, "A"), [1.0, 2.0, 3.0, 4.0]);
@@ -9411,7 +9411,7 @@ fn transpose_and_reduce_rows_write_a_new_sheet_and_undo() {
 
 #[test]
 fn set_as_categorical_toggles_and_group_and_subject_are_designations() {
-    use sheaf_core::Designation;
+    use argos_core::Designation;
     let mut h = start(vec![data_file("categorical")]);
     let ctx = h.ctx.clone();
     let b = project(&h).workbooks().next().unwrap().sheet().column_by_name("B").unwrap().id;
@@ -9509,10 +9509,10 @@ fn ctrl_page_down_and_up_step_through_the_sheets() {
     let (book, _) = window_ids(&h);
     h.state_mut()
         .doc
-        .apply("Test", |p| p.workbook_mut(book).unwrap().sheets.push(sheaf_core::Worksheet::new("Sheet2")));
+        .apply("Test", |p| p.workbook_mut(book).unwrap().sheets.push(argos_core::Worksheet::new("Sheet2")));
     settle(&mut h);
     click_text(&mut h, "4.5");
-    let active = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().active_sheet;
+    let active = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().active_sheet;
     key_with(&mut h, egui::Modifiers::COMMAND, egui::Key::PageDown);
     assert_eq!(active(&h), 1);
     key_with(&mut h, egui::Modifiers::COMMAND, egui::Key::PageDown);
@@ -9538,7 +9538,7 @@ fn clear_worksheet_empties_every_column_in_one_undo_step() {
 
 #[test]
 fn plot_specialized_polar_makes_a_polar_graph_of_the_selected_columns() {
-    use sheaf_core::graph::RadiusColumn;
+    use argos_core::graph::RadiusColumn;
     let mut h = start(vec![data_file("polar-menu")]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
@@ -9577,7 +9577,7 @@ fn the_polar_button_of_the_2d_graphs_bar_makes_a_polar_graph() {
 #[test]
 fn the_import_window_reads_fixed_width_columns_and_has_ok_and_cancel_only() {
     use crate::actions::ImportPick;
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-fixed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fixed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("aligned.txt");
@@ -9608,7 +9608,7 @@ fn the_import_window_reads_fixed_width_columns_and_has_ok_and_cancel_only() {
 #[test]
 fn the_import_window_distinguishes_character_sets_and_whole_strings() {
     use crate::actions::ImportPick;
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-delimiter-sets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-delimiter-sets-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("delimiters.txt");
     std::fs::write(&file, "t|;i\n1|;2\n2|;3\n3|;4\n4|;5\n").unwrap();
@@ -9644,7 +9644,7 @@ fn the_import_window_distinguishes_character_sets_and_whole_strings() {
 #[test]
 fn partial_import_controls_select_rows_columns_and_keep_their_headers() {
     use crate::actions::ImportPick;
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-partial-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-partial-import-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("partial.csv");
     std::fs::write(&file, "t,a,b,c\n1,11,21,31\n2,12,22,32\n3,13,23,33\n4,14,24,34\n5,15,25,35\n").unwrap();
@@ -9688,7 +9688,7 @@ fn partial_import_controls_select_rows_columns_and_keep_their_headers() {
 #[test]
 fn except_first_partial_import_is_available_in_the_window_and_wizard() {
     use crate::actions::ImportPick;
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-except-first-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-except-first-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let files: Vec<_> = ["first.csv", "second.csv"].iter().map(|n| dir.join(n)).collect();
     for file in &files {
@@ -9750,13 +9750,13 @@ fn the_naming_page_and_the_short_name_line_control_the_names() {
 
 #[test]
 fn column_properties_offers_month_day_of_week_and_text_and_converts_the_cells() {
-    use sheaf_core::column::Storage;
-    use sheaf_core::format::{NameStyle, NumberFormat};
+    use argos_core::column::Storage;
+    use argos_core::format::{NameStyle, NumberFormat};
     let mut h = start(vec![data_file("colprops-kinds")]);
     let b = open_column_props(&mut h, "B");
     let start_kind = project(&h).column(b).unwrap().storage();
     // The Format list names Origin's kinds.
-    fn combo<'a>(h: &'a Harness<'static, SheafApp>, v: &'a str) -> egui_kittest::Node<'a> {
+    fn combo<'a>(h: &'a Harness<'static, ArgosApp>, v: &'a str) -> egui_kittest::Node<'a> {
         h.get(By::new().role(egui::accesskit::Role::ComboBox).value(v))
     }
     let kind_name = if start_kind == Storage::Mixed { "Text & Numeric" } else { "Numeric" };
@@ -9811,7 +9811,7 @@ fn plot_specialized_radar_and_its_toolbar_button_make_a_radar_graph() {
     let layer = &graphs[before].layers[0];
     assert!(layer.coords.polar().is_some_and(|p| p.radar));
     assert_eq!(layer.plots.len(), 1);
-    assert_eq!(layer.plots[0].kind, sheaf_core::graph::PlotKind::LineSymbol);
+    assert_eq!(layer.plots[0].kind, argos_core::graph::PlotKind::LineSymbol);
 
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "C(Y1)");
@@ -9827,7 +9827,7 @@ fn plot_specialized_ternary_and_its_button_make_a_ternary_graph_of_the_selected_
     let mut h = start(vec![data_file("ternary-menu")]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
-    let column = |h: &Harness<'static, SheafApp>, name: &str| {
+    let column = |h: &Harness<'static, ArgosApp>, name: &str| {
         project(h).workbooks().next().unwrap().sheet().column_by_name(name).unwrap().id
     };
     let (b, c) = (column(&h, "B"), column(&h, "C"));
@@ -9852,17 +9852,17 @@ fn plot_specialized_ternary_and_its_button_make_a_ternary_graph_of_the_selected_
 
 // ----- drawn objects: Line, Arrow, Rectangle, Circle tools ------------------------------------------
 
-fn shapes(h: &Harness<'static, SheafApp>) -> Vec<sheaf_core::shape::Shape> {
+fn shapes(h: &Harness<'static, ArgosApp>) -> Vec<argos_core::shape::Shape> {
     graph(h).layers[0].shapes.clone()
 }
 
 /// A page point at the given fractions of the first layer's frame, on screen.
-fn frame_point(h: &Harness<'static, SheafApp>, fx: f64, fy: f64) -> egui::Pos2 {
-    let f = sheaf_plot::layout_geometry(project(h), graph(h).id).unwrap()[0].frame;
+fn frame_point(h: &Harness<'static, ArgosApp>, fx: f64, fy: f64) -> egui::Pos2 {
+    let f = argos_plot::layout_geometry(project(h), graph(h).id).unwrap()[0].frame;
     graph_ui(h).page_point(f.x + f.w * fx, f.y + f.h * fy).unwrap()
 }
 
-fn drag_frame(h: &mut Harness<'static, SheafApp>, a: (f64, f64), b: (f64, f64)) {
+fn drag_frame(h: &mut Harness<'static, ArgosApp>, a: (f64, f64), b: (f64, f64)) {
     let (from, to) = (frame_point(h, a.0, a.1), frame_point(h, b.0, b.1));
     drag(h, from, to);
 }
@@ -9876,7 +9876,7 @@ fn a_drag_with_the_rectangle_tool_draws_one_object_and_the_tool_ends() {
     drag_frame(&mut h, (0.2, 0.2), (0.5, 0.4));
     let s = shapes(&h);
     assert_eq!(s.len(), 1);
-    assert_eq!(s[0].kind, sheaf_core::shape::ShapeKind::Rectangle);
+    assert_eq!(s[0].kind, argos_core::shape::ShapeKind::Rectangle);
     assert!((s[0].x1 - 0.2).abs() < 0.01 && (s[0].y2 - 0.4).abs() < 0.01, "{:?}", s[0]);
     assert!(graph_ui(&h).shape_tool.is_none(), "the tool returns to the Pointer");
     assert_eq!(graph_ui(&h).selected, Some((0, ObjectKind::Shape(0))));
@@ -9891,7 +9891,7 @@ fn a_drawn_arrow_is_moved_and_deleted_with_undo() {
     bar_button!(h, "Tools", "Arrow").click();
     settle(&mut h);
     drag_frame(&mut h, (0.2, 0.2), (0.6, 0.2));
-    assert_eq!(shapes(&h)[0].kind, sheaf_core::shape::ShapeKind::Arrow);
+    assert_eq!(shapes(&h)[0].kind, argos_core::shape::ShapeKind::Arrow);
     let before = shapes(&h)[0].clone();
     // Pick it in the middle of the line and drag it down.
     let at = frame_point(&h, 0.4, 0.2);
@@ -9921,7 +9921,7 @@ fn double_clicking_a_drawn_object_opens_its_properties() {
     bar_button!(h, "Tools", "Circle").click();
     settle(&mut h);
     drag_frame(&mut h, (0.3, 0.3), (0.7, 0.7));
-    assert_eq!(shapes(&h)[0].kind, sheaf_core::shape::ShapeKind::Ellipse);
+    assert_eq!(shapes(&h)[0].kind, argos_core::shape::ShapeKind::Ellipse);
     // The top of the ellipse is on its outline.
     let at = frame_point(&h, 0.5, 0.3);
     double_click_at(&mut h, at);
@@ -9933,7 +9933,7 @@ fn double_clicking_a_drawn_object_opens_its_properties() {
 }
 
 /// Presses at the first point, moves through the others and lets go at the last.
-fn drag_through(h: &mut Harness<'static, SheafApp>, points: &[egui::Pos2]) {
+fn drag_through(h: &mut Harness<'static, ArgosApp>, points: &[egui::Pos2]) {
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -9972,7 +9972,7 @@ fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
     settle(&mut h);
     bar_button!(h, "Tools", "Region").click();
     settle(&mut h);
-    assert_eq!(graph_ui(&h).shape_tool, Some(sheaf_core::shape::ShapeKind::Region));
+    assert_eq!(graph_ui(&h).shape_tool, Some(argos_core::shape::ShapeKind::Region));
     // a triangle from just left of the top left corner, down the left edge, along the bottom to the right
     let mut path = Vec::new();
     for k in 0..=10 {
@@ -9988,7 +9988,7 @@ fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
     drag_through(&mut h, &path);
     let s = shapes(&h);
     assert_eq!(s.len(), 1);
-    assert_eq!(s[0].kind, sheaf_core::shape::ShapeKind::Region);
+    assert_eq!(s[0].kind, argos_core::shape::ShapeKind::Region);
     assert!(s[0].outline.len() >= 10, "{}", s[0].outline.len());
     assert!(graph_ui(&h).shape_tool.is_none(), "the tool returns to the Pointer");
     assert_eq!(h.state().doc.undo_label(), Some("Add drawn object"));
@@ -10005,7 +10005,7 @@ fn the_region_tool_draws_a_lasso_whose_points_can_be_extracted() {
 }
 
 /// An arrow (object 0) and a rectangle (object 1), drawn with the tools.
-fn draw_arrow_and_rectangle(h: &mut Harness<'static, SheafApp>) {
+fn draw_arrow_and_rectangle(h: &mut Harness<'static, ArgosApp>) {
     bar_button!(h, "Tools", "Arrow").click();
     settle(h);
     drag_frame(h, (0.2, 0.2), (0.6, 0.2));
@@ -10017,12 +10017,12 @@ fn draw_arrow_and_rectangle(h: &mut Harness<'static, SheafApp>) {
 
 #[test]
 fn the_drawn_object_window_closes_when_delete_removes_its_object() {
-    use sheaf_core::shape::ShapeKind;
+    use argos_core::shape::ShapeKind;
     let mut h = start(vec![data_file("shapestaledel")]);
     draw_arrow_and_rectangle(&mut h);
     let id = graph(&h).id;
     h.state_mut().doc.apply("Fill", |p| {
-        p.graph_mut(id).unwrap().layers[0].shapes[1].fill = Some(sheaf_core::Color::rgba(1, 2, 3, 255));
+        p.graph_mut(id).unwrap().layers[0].shapes[1].fill = Some(argos_core::Color::rgba(1, 2, 3, 255));
     });
     let at = frame_point(&h, 0.4, 0.2);
     double_click_at(&mut h, at);
@@ -10107,7 +10107,7 @@ fn a_drag_shorter_than_the_minimum_draws_nothing_and_keeps_the_tool_on() {
 }
 
 /// A drag from `from` to `to` with Shift held (the whole gesture).
-fn drag_shifted(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+fn drag_shifted(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     let shift = egui::Modifiers::SHIFT;
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -10130,9 +10130,9 @@ fn drag_shifted(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::
 
 #[test]
 fn shift_while_drawing_snaps_a_line_and_squares_a_rectangle() {
-    use sheaf_core::shape::ShapeKind;
+    use argos_core::shape::ShapeKind;
     let mut h = start(vec![data_file("drawshift")]);
-    let f = sheaf_plot::layout_geometry(project(&h), graph(&h).id).unwrap()[0].frame;
+    let f = argos_plot::layout_geometry(project(&h), graph(&h).id).unwrap()[0].frame;
     // A line that is about 10 degrees off horizontal becomes horizontal; the length is kept.
     bar_button!(h, "Tools", "Line").click();
     settle(&mut h);
@@ -10329,12 +10329,12 @@ fn a_median_filter_made_with_recalculate_auto_follows_the_edited_input() {
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "100".into() }, &ctx);
     settle(&mut h);
     assert_eq!(project(&h).numeric(out).unwrap(), [100.0, 6.5, 6.5, 8.5], "the same column was updated");
-    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, sheaf_core::FormulaState::Current);
+    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, argos_core::FormulaState::Current);
 }
 
 #[test]
 fn the_interpolation_items_open_the_interpolate_window_with_their_method() {
-    use sheaf_core::analysis::InterpMethod;
+    use argos_core::analysis::InterpMethod;
     let mut h = start(vec![data_file("interpitems")]);
     show_window(&mut h, "Book1 - sample.csv");
     for (label, method) in [
@@ -10444,10 +10444,10 @@ fn window_duplicate_copies_the_workbook_with_its_own_columns() {
 #[test]
 fn file_append_brings_another_projects_windows_in_one_undo_step() {
     let mut h = start(vec![data_file("appendproj")]);
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-append-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-append-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let other = dir.join("other.sheaf");
-    sheaf_io::save::save_project(project(&h), &other).unwrap();
+    let other = dir.join("other.argos");
+    argos_io::save::save_project(project(&h), &other).unwrap();
     let before = project(&h).windows.len();
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::AppendProject(Some(other)), &ctx);
@@ -10530,14 +10530,14 @@ fn a_drag_over_cells_selects_the_block_whatever_the_event_timing() {
 
 // ----- Plot Details: the look settings ported from the `plot-details` branch (brief T13) ----------
 
-fn edit_graph(h: &mut Harness<'static, SheafApp>, edit: impl FnOnce(&mut sheaf_core::Graph) + 'static) {
+fn edit_graph(h: &mut Harness<'static, ArgosApp>, edit: impl FnOnce(&mut argos_core::Graph) + 'static) {
     let (_, id) = window_ids(h);
     h.state_mut().doc.apply("Test edit", move |p| edit(p.graph_mut(id).unwrap()));
     settle(h);
 }
 
 /// Types `text` into the n-th number box of the dialog (a click enters its text edit).
-fn type_into_number(h: &mut Harness<'static, SheafApp>, nth: usize, text: &str) {
+fn type_into_number(h: &mut Harness<'static, ArgosApp>, nth: usize, text: &str) {
     let node = h.query_all_by_role(egui::accesskit::Role::SpinButton).nth(nth).expect("a number box");
     node.click();
     settle(h);
@@ -10552,7 +10552,7 @@ fn type_into_number(h: &mut Harness<'static, SheafApp>, nth: usize, text: &str) 
 fn add_new_columns_asks_how_many_and_the_toolbar_adds_one() {
     let mut h = start(vec![data_file("add-columns")]);
     show_window(&mut h, "Book1 - sample.csv");
-    let columns = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
+    let columns = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheet().columns.len();
     let before = columns(&h);
     menu_path(&mut h, &["Column", "Add New Columns..."]);
     assert!(h.query_by_label("Number of columns to add").is_some());
@@ -10562,7 +10562,7 @@ fn add_new_columns_asks_how_many_and_the_toolbar_adds_one() {
     assert!(h.state().add_columns.is_none(), "the window closes");
     assert_eq!(h.state().doc.undo_label(), Some("Add columns"), "one undo step");
     let sheet = project(&h).workbooks().next().unwrap().sheet().clone();
-    assert!(sheet.columns[before..].iter().all(|c| c.designation == sheaf_core::Designation::Y));
+    assert!(sheet.columns[before..].iter().all(|c| c.designation == argos_core::Designation::Y));
     bar_button!(h, "Standard", "Add New Columns").click();
     settle(&mut h);
     assert_eq!(columns(&h), before + 4, "the toolbar button adds one without asking");
@@ -10571,7 +10571,7 @@ fn add_new_columns_asks_how_many_and_the_toolbar_adds_one() {
 
 #[test]
 fn deleting_a_column_resets_the_data_labels_and_x_error_that_name_it() {
-    use sheaf_core::graph::LabelForm;
+    use argos_core::graph::LabelForm;
     let mut p = Project::new();
     let book = p.add_workbook("w");
     let names = p.add_column(book, 0, Designation::X, ColumnData::text(vec!["a".into(), "b".into()])).unwrap();
@@ -10596,7 +10596,7 @@ fn deleting_a_column_resets_the_data_labels_and_x_error_that_name_it() {
 
 #[test]
 fn the_pattern_tab_of_columns_and_areas_sets_pattern_and_gradient_and_a_line_has_none() {
-    use sheaf_core::graph::FillPattern;
+    use argos_core::graph::FillPattern;
     let mut h = start(vec![data_file("pd-pattern")]);
     open_props(&mut h, 0, PropsTab::Plots, Some(0));
     assert!(!has_label(&h, "Pattern"), "a line plot has no Pattern tab");
@@ -10614,7 +10614,7 @@ fn the_pattern_tab_of_columns_and_areas_sets_pattern_and_gradient_and_a_line_has
     click(&mut h, "OK");
     // The figure draws the hatch and the bands.
     let (_, id) = window_ids(&h);
-    let scene = sheaf_plot::graph_scene(project(&h), id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), id).unwrap();
     assert!(scene.layers[0].plots.len() > 8, "bands and hatch lines: {}", scene.layers[0].plots.len());
     // An area plot has the tab too.
     edit_graph(&mut h, |g| g.layers[0].plots[0].kind = PlotKind::Area);
@@ -10651,13 +10651,13 @@ fn the_spacing_tab_sets_the_bar_width_in_percent() {
     click(&mut h, "OK");
     let (_, id) = window_ids(&h);
     // The bars are narrower than the default width of 80 % once the width is 40 %.
-    let widest = |h: &Harness<'static, SheafApp>| {
-        let scene = sheaf_plot::graph_scene(project(h), id).unwrap();
+    let widest = |h: &Harness<'static, ArgosApp>| {
+        let scene = argos_plot::graph_scene(project(h), id).unwrap();
         scene.layers[0]
             .plots
             .iter()
             .filter_map(|i| match i {
-                sheaf_plot::scene::Item::Rect { rect, .. } => Some(rect.w),
+                argos_plot::scene::Item::Rect { rect, .. } => Some(rect.w),
                 _ => None,
             })
             .fold(0.0, f64::max)
@@ -10669,7 +10669,7 @@ fn the_spacing_tab_sets_the_bar_width_in_percent() {
 
 #[test]
 fn the_label_tab_reads_a_column_and_sets_decimals_rows_and_offsets() {
-    use sheaf_core::graph::LabelForm;
+    use argos_core::graph::LabelForm;
     let mut h = start(vec![data_file("pd-label")]);
     open_props(&mut h, 0, PropsTab::Plots, Some(0));
     click(&mut h, "Label");
@@ -10688,7 +10688,7 @@ fn the_label_tab_reads_a_column_and_sets_decimals_rows_and_offsets() {
 
 #[test]
 fn the_group_tab_has_subgrouping_and_use_this_style_copies_the_look_settings() {
-    use sheaf_core::graph::{FillPattern, Subgrouping};
+    use argos_core::graph::{FillPattern, Subgrouping};
     let mut h = start(vec![data_file("pd-subgroup")]);
     edit_graph(&mut h, |g| {
         let p = &mut g.layers[0].plots[0];
@@ -10696,8 +10696,8 @@ fn the_group_tab_has_subgrouping_and_use_this_style_copies_the_look_settings() {
         p.decor.labels.enable = true;
         p.decor.drop.vertical.on = true;
         // The second plot has its own fill colour under the curve.
-        g.layers[0].plots[1].decor.fill_under = Some(sheaf_core::Color::rgb(1, 2, 3));
-        g.layers[0].plots[0].decor.fill_under = Some(sheaf_core::Color::rgb(9, 9, 9));
+        g.layers[0].plots[1].decor.fill_under = Some(argos_core::Color::rgb(1, 2, 3));
+        g.layers[0].plots[0].decor.fill_under = Some(argos_core::Color::rgb(9, 9, 9));
     });
     open_props(&mut h, 0, PropsTab::Plots, Some(0));
     click(&mut h, "Group");
@@ -10716,9 +10716,9 @@ fn the_group_tab_has_subgrouping_and_use_this_style_copies_the_look_settings() {
 fn the_display_tab_switches_the_x_and_y_axes_and_the_background_has_gradient_and_border() {
     let mut h = start(vec![data_file("pd-display")]);
     let (_, id) = window_ids(&h);
-    let texts = |h: &Harness<'static, SheafApp>| {
-        let scene = sheaf_plot::graph_scene(project(h), id).unwrap();
-        scene.layers[0].overlay.iter().filter(|i| matches!(i, sheaf_plot::scene::Item::Text(_))).count()
+    let texts = |h: &Harness<'static, ArgosApp>| {
+        let scene = argos_plot::graph_scene(project(h), id).unwrap();
+        scene.layers[0].overlay.iter().filter(|i| matches!(i, argos_plot::scene::Item::Text(_))).count()
     };
     let full = texts(&h);
     open_props(&mut h, 0, PropsTab::Plots, None);
@@ -10733,7 +10733,7 @@ fn the_display_tab_switches_the_x_and_y_axes_and_the_background_has_gradient_and
     click(&mut h, "Layer 1");
     click(&mut h, "Background");
     assert!(is_disabled(&h, "Fill with a gradient"), "a gradient needs a colour");
-    edit_graph(&mut h, |g| g.layers[0].background = Some(sheaf_core::Color::rgb(200, 220, 255)));
+    edit_graph(&mut h, |g| g.layers[0].background = Some(argos_core::Color::rgb(200, 220, 255)));
     click(&mut h, "Fill with a gradient");
     assert!(graph(&h).layers[0].background_style.gradient.is_some());
     click(&mut h, "Draw a border line");
@@ -10742,7 +10742,7 @@ fn the_display_tab_switches_the_x_and_y_axes_and_the_background_has_gradient_and
 
 #[test]
 fn the_page_tabs_have_miscellaneous_title_and_border_and_the_layer_icons_can_be_hidden() {
-    use sheaf_core::graph::TitleDisplay;
+    use argos_core::graph::TitleDisplay;
     let mut h = start(vec![data_file("pd-page2")]);
     edit_graph(&mut h, |g| g.long_name = "Scan".into());
     open_props(&mut h, 0, PropsTab::Page, None);
@@ -10855,7 +10855,7 @@ fn the_size_tab_links_the_axis_lengths_to_the_scale_and_shrinks_the_frame() {
     assert_eq!(graph(&h).layers[0].xy_ratio, None);
 }
 
-fn has_label_containing(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn has_label_containing(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query_all_by_label_contains(text).next().is_some()
 }
 
@@ -11025,7 +11025,7 @@ mod multi_y_legend_position;
 fn the_step_and_spline_line_items_and_the_2d_toolbar_types_make_graphs() {
     // T63 groups A and B: Plot > Line > Horizontal Step, Vertical Step, Spline Connected, and the
     // 2D Graphs toolbar's Bar, Stacked Area, Box Chart, Histogram and Bubble buttons.
-    use sheaf_core::graph::Connect;
+    use argos_core::graph::Connect;
     let mut h = start(vec![data_file("t63-ab")]);
     show_window(&mut h, "Book1 - sample.csv");
     for (item, connect) in [
@@ -11073,7 +11073,7 @@ fn axis_tick_labels_open_the_axis_dialog_on_its_tick_labels_tab() {
 /// Origin's columns Subtracted_Data Y1 and Baseline_Data Y1 beside the data.
 #[test]
 fn the_peak_analyzer_subtracts_a_baseline_with_origins_anchors() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pabase-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-pabase-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.csv");
@@ -11203,7 +11203,7 @@ fn histogram_probabilities_reports_the_observations_in_the_graph() {
         sheet.columns[0].data = ColumnData::numeric((1..=8).map(f64::from).collect());
         let column = &mut sheet.columns[1];
         column.data = ColumnData::numeric(vec![99.0, 2.0, 4.0, 6.0, 300.0, 700.0, f64::NAN, 900.0]);
-        column.data_range = Some(sheaf_core::data_range::DataRange { begin: 1, end: Some(6) });
+        column.data_range = Some(argos_core::data_range::DataRange { begin: 1, end: Some(6) });
         column.mask.insert(4);
         p.hide_masked = true;
         p.set_row_filter(book, 0, "col(A) != 6").unwrap();

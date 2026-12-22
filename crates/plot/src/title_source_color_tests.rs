@@ -1,7 +1,7 @@
 //! Indexed axis-title text and its followed plot colour (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn indexed_titles() -> (Project, WindowId) {
     let (mut p, g) =
@@ -140,7 +140,7 @@ fn inserted_title_metadata_is_not_substituted_again_or_used_as_a_colour_referenc
 fn referenced_scatter_title_uses_its_symbol_colour() {
     let (mut p, g) = indexed_titles();
     let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[1];
-    plot.kind = sheaf_core::graph::PlotKind::Scatter;
+    plot.kind = argos_core::graph::PlotKind::Scatter;
     plot.line.color = Color::RED;
     plot.symbol.color = Color::BLUE;
     let items = title_items(&p, g, ObjectKind::YTitle);
@@ -239,8 +239,8 @@ fn a_facing_title_keeps_its_source_when_the_primary_title_is_hidden() {
 fn separate_opposed_layers_resolve_their_own_different_title_sources() {
     let (mut p, g) = indexed_titles();
     let mut facing = p.graph(g).unwrap().layers[0].clone();
-    facing.x_axis.side = sheaf_core::graph::AxisSide::Opposite;
-    facing.y_axis.side = sheaf_core::graph::AxisSide::Opposite;
+    facing.x_axis.side = argos_core::graph::AxisSide::Opposite;
+    facing.y_axis.side = argos_core::graph::AxisSide::Opposite;
     facing.x_axis.title = Some("%(1,@LL)".into());
     facing.y_axis.title = Some("%(1,@LG)".into());
     p.graph_mut(g).unwrap().layers.push(facing);

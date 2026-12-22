@@ -1,7 +1,7 @@
 """Prints crates/fit/tests/fixtures/rout_reference.rs: the ROUT robust fit and outlier test (T535) for
-`sheaf_fit::rout::rout`, from numpy and scipy.
+`argos_fit::rout::rout`, from numpy and scipy.
 
-Independent of Sheaf's iteratively reweighted least squares: the robust fit alternates scipy.optimize.least_squares
+Independent of Argos's iteratively reweighted least squares: the robust fit alternates scipy.optimize.least_squares
 with `loss="cauchy"` and `f_scale = RSDR` (which minimizes sum ln(1 + (r / RSDR)^2) at that scale) with recomputing
 RSDR (numpy.percentile(|r|, 68.27) * N / (N - K)) until RSDR stops changing; the outliers are those of the
 Benjamini-Hochberg procedure at Q on the two-sided P values of |r| / RSDR (scipy.stats.t, N - K df); the final fit is

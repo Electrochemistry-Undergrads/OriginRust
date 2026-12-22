@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{Connect, Plot, PlotKind};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{Connect, Plot, PlotKind};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 const LINE: Color = Color::RED;
 const FILL: Color = Color::BLUE;

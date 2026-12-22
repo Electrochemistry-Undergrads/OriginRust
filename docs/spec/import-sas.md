@@ -1,17 +1,17 @@
 # Importing SAS data sets
 
 T669. Origin 2016 has a SAS filter (`Filters/SAS.oif`, X-Function `impSAS`, `*.sas7bdat`; its reader is the Origin C
-file `OriginC/OriginLab/ImportFiles_SAS.cpp`). Sheaf reads SAS data sets through the ordinary import (`sheaf import
-FILE`, File > Import, whose chooser lists `.sas7bdat`, drag and drop; `sheaf_io::sas`), recognised by "SAS FILE" at
+file `OriginC/OriginLab/ImportFiles_SAS.cpp`). Argos reads SAS data sets through the ordinary import (`argos import
+FILE`, File > Import, whose chooser lists `.sas7bdat`, drag and drop; `argos_io::sas`), recognised by "SAS FILE" at
 byte 84. SAS publishes no description of the format; Origin's reader, with the community description of sas7bdat for
 what it skips, is the description followed here. Measured in Origin 2016 on 2026-12-12 (T686, `impSAS fname:=...`
-on 26 hand-written data sets, `re-workspace/scratch/t685-imports/sas`): every value Sheaf reads equals Origin's except
+on 26 hand-written data sets, `re-workspace/scratch/t685-imports/sas`): every value Argos reads equals Origin's except
 where the table below says otherwise.
 
 ## 1. File
 
 - **Header**: "SAS FILE" at 84; byte 32 = 0x33 marks a 64-bit file (8-byte words, page count of 8 bytes); byte 35 =
-  0x33 shifts the next fields by 4; byte 37 is 1 for little-endian (0 big-endian, which Origin refuses and Sheaf reads).
+  0x33 shifts the next fields by 4; byte 37 is 1 for little-endian (0 big-endian, which Origin refuses and Argos reads).
   The header length, page size and page count follow at 196, 200 and 204 (after the shift).
 - **Pages**: after the header, each the page size. The page type sits at 32 (64-bit) or 16: 0 meta, 256 data, 512 and
   640 mix; then the data row count (+2) and the subheader count (+4), then a pointer table (offset, length, compression
@@ -27,7 +27,7 @@ where the table below says otherwise.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured, T686) | Sheaf |
+| | Origin 2016 (measured, T686) | Argos |
 |---|---|---|
 | Book, sheet | book and sheet named after the file (stem), book long name the file name, comment the path | sheet named after the file, book long name the file name |
 | Columns | one per SAS column, Text & Numeric, the first X; long name the column name (padding trimmed), comment its label (padding kept) | the same (label padding trimmed) |
@@ -50,4 +50,4 @@ where the table below says otherwise.
 
 - `crates/io/src/sas/tests.rs`: a 64-bit data set with a meta page and a data page, a 32-bit one on a mix page (numbers
   of 8 and 4 bytes, text, DATE and TIME formats, a label), refusals including a compressed set.
-- `crates/cli/tests/import_sas.rs`: `sheaf import` of a data set.
+- `crates/cli/tests/import_sas.rs`: `argos import` of a data set.

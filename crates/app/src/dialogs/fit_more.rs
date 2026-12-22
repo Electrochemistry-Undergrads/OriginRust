@@ -3,14 +3,15 @@
 //! runs the tool on OK; a problem is shown in the window, which stays open.
 
 use super::frame::{DialogButton, button_row};
-use eframe::egui;
-use sheaf_core::analysis::RowRange;
-use sheaf_core::fitting::{
+use crate::buttons::PushButton as _;
+use argos_core::analysis::RowRange;
+use argos_core::fitting::{
     BestSubsetOutcome, BestSubsetRequest, CompareDatasetsOptions, CompareDatasetsOutcome, CompareOutcome, FitModel,
     FitRequest, FitRequestError, ImplicitOutcome, ImplicitRequest, MultiRegOutcome, MultiRegRequest, RankOutcome,
     builtin_functions,
 };
-use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
+use argos_core::{ColumnId, Designation, Document, Project, WindowId};
+use eframe::egui;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FitMoreKind {
@@ -111,7 +112,7 @@ impl FitMoreDialog {
             Some(id) => b.sheets.iter().find(|s| s.column(id).is_some())?,
             None => b.sheets.get(b.active_sheet.min(b.sheets.len().checked_sub(1)?))?,
         };
-        let label = |c: &sheaf_core::Column| format!("{}: {}", c.short_name, c.axis_title());
+        let label = |c: &argos_core::Column| format!("{}: {}", c.short_name, c.axis_title());
         let y_choices: Vec<(ColumnId, String)> = sheet
             .columns
             .iter()
@@ -195,7 +196,7 @@ impl FitMoreDialog {
     #[cfg(test)]
     pub(crate) fn choose_implicit_for_test(&mut self, name: &str) {
         self.implicit_function =
-            sheaf_fit::implicit::NAMES.iter().position(|n| n.eq_ignore_ascii_case(name)).expect("implicit function");
+            argos_fit::implicit::NAMES.iter().position(|n| n.eq_ignore_ascii_case(name)).expect("implicit function");
     }
 
     #[cfg(test)]
@@ -259,7 +260,7 @@ impl FitMoreDialog {
                     .map(|o| FitMoreOutcome::CompareDatasets(Box::new(o)))
             }
             FitMoreKind::Implicit => {
-                let name = sheaf_fit::implicit::NAMES[self.implicit_function];
+                let name = argos_fit::implicit::NAMES[self.implicit_function];
                 let mut r = ImplicitRequest::new(self.implicit_x, self.y, name);
                 r.confidence_level = self.confidence / 100.0;
                 doc.edit("Nonlinear Implicit Curve Fit", |p| p.fit_implicit(&r))
@@ -405,7 +406,7 @@ impl FitMoreDialog {
                         ui.checkbox(&mut self.parameters, "Fit Parameters");
                         ui.checkbox(&mut self.statistics, "Fit Statistics");
                         ui.weak(
-                            "Both datasets are fitted with one function; the F-test of one parameter set for both is Sheaf's own (Origin's report is not measured).",
+                            "Both datasets are fitted with one function; the F-test of one parameter set for both is Argos's own (Origin's report is not measured).",
                         );
                     }
                     FitMoreKind::Implicit => {
@@ -415,15 +416,15 @@ impl FitMoreDialog {
                             ui.add_enabled(false, egui::TextEdit::singleline(&mut category).desired_width(90.0));
                             ui.label("Function");
                             egui::ComboBox::from_id_salt("fit_more_implicit_function")
-                                .selected_text(sheaf_fit::implicit::NAMES[self.implicit_function])
+                                .selected_text(argos_fit::implicit::NAMES[self.implicit_function])
                                 .show_ui(ui, |ui| {
-                                    for (k, n) in sheaf_fit::implicit::NAMES.iter().enumerate() {
+                                    for (k, n) in argos_fit::implicit::NAMES.iter().enumerate() {
                                         ui.selectable_value(&mut self.implicit_function, k, *n);
                                     }
                                 });
                         });
-                        let name = sheaf_fit::implicit::NAMES[self.implicit_function];
-                        if let Some(f) = sheaf_fit::implicit::ImplicitFunction::by_name(name) {
+                        let name = argos_fit::implicit::NAMES[self.implicit_function];
+                        if let Some(f) = argos_fit::implicit::ImplicitFunction::by_name(name) {
                             ui.add(egui::Label::new(egui::RichText::new(f.equation()).monospace()).wrap());
                         }
                         ui.weak("Orthogonal distance regression: the sum of squared distances from the points to the curve is minimised. Starting values are estimated from the data.");
@@ -440,10 +441,10 @@ impl FitMoreDialog {
                                     }
                                 });
                             let category = self.category.clone();
-                            if ui.small_button("Select all").clicked() {
+                            if ui.small_push_button("Select all").clicked() {
                                 self.functions.iter_mut().filter(|f| f.1 == category).for_each(|f| f.2 = true);
                             }
-                            if ui.small_button("Clear").clicked() {
+                            if ui.small_push_button("Clear").clicked() {
                                 self.functions.iter_mut().for_each(|f| f.2 = false);
                             }
                         });
@@ -481,7 +482,7 @@ impl FitMoreDialog {
 #[cfg(test)]
 mod default_tests {
     use super::*;
-    use sheaf_core::ColumnData;
+    use argos_core::ColumnData;
 
     fn book(designations: &[Designation]) -> (Project, WindowId, Vec<ColumnId>) {
         let mut p = Project::default();

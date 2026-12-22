@@ -3,7 +3,7 @@ use super::*;
 const QUERY: &str = "Find what (Enter -- for missing value):";
 const RANGE: &str = "Find/Replace in selected range";
 
-fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
     h.get_by_label(label).focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -11,7 +11,7 @@ fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
     settle(h);
 }
 
-fn selected_book(name: &str) -> (Harness<'static, SheafApp>, WindowId) {
+fn selected_book(name: &str) -> (Harness<'static, ArgosApp>, WindowId) {
     let mut h = start(vec![data_file(name)]);
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Selection fixture", |p| {

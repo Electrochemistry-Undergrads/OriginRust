@@ -2,9 +2,10 @@
 //! and its size. OK adds it centred at the top of the page, or changes the clicked item (its box
 //! takes the new text's size, its top left corner stays), as one undo step.
 
+use crate::buttons::PushButton as _;
+use argos_core::layout_page::LayoutContent;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::layout_page::LayoutContent;
-use sheaf_core::{Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -32,7 +33,7 @@ pub fn set_text(
         return Err("type some text".into());
     }
     let size = size.clamp(4, 200);
-    let (_, box_pt) = sheaf_plot::layout_text_svg(text, size);
+    let (_, box_pt) = argos_plot::layout_text_svg(text, size);
     let label = if index.is_some() { "Edit layout text" } else { "Add text to layout" };
     doc.edit(label, |p| {
         let l = p.layout_mut(layout).ok_or("the layout page is gone")?;
@@ -86,8 +87,8 @@ impl LayoutText {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

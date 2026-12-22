@@ -1,12 +1,12 @@
-//! A read-only snapshot of the desktop focus and selections for `sheaf://app`.
+//! A read-only snapshot of the desktop focus and selections for `argos://app`.
 
 use crate::actions::LabelRow;
 use crate::graph_view::GraphUi;
 use crate::grid::{BookUi, Sel};
+use argos_core::project::Window;
+use argos_core::{Column, Document, WindowId, Worksheet};
+use argos_plot::scene::ObjectKind;
 use serde_json::{Value, json};
-use sheaf_core::project::Window;
-use sheaf_core::{Column, Document, WindowId, Worksheet};
-use sheaf_plot::scene::ObjectKind;
 use std::collections::{HashMap, HashSet};
 
 /// Bounds metadata for a very wide worksheet; the reply still reports the full count.
@@ -204,7 +204,7 @@ fn worksheet_selection(sheet: &Worksheet, state: &BookUi) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn app_context_does_not_reuse_a_selection_after_an_earlier_job_switches_sheets() {

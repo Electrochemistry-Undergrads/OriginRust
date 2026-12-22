@@ -6,7 +6,7 @@
   graph feature (area plots, number formats, plot groups, panels).
 
 .DESCRIPTION
-  System-wide lock Global\SheafOriginReference, own hidden Origin through COM, closed at the end.
+  System-wide lock Global\ArgosOriginReference, own hidden Origin through COM, closed at the end.
   The output file is never overwritten. A line "?name" prints the LabTalk number, "$name$" the
   LabTalk string, into -Report.
 #>
@@ -23,7 +23,7 @@ if ($Out -ne '' -and (Test-Path -LiteralPath $Out)) { throw "Refusing to overwri
 if ($Out -ne '') { $Out = [IO.Path]::GetFullPath($Out) }
 $rep = New-Object IO.StreamWriter($Report, $false, (New-Object Text.UTF8Encoding($false)))
 $rep.NewLine = "`n"
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'lock timeout' }
 $o = $null

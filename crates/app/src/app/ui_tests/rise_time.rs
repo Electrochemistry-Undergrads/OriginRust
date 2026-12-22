@@ -5,7 +5,7 @@ use crate::gadget::GadgetKind;
 
 #[test]
 fn the_rise_time_gadget_measures_the_step_inside_its_range() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-rise-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-rise-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("step.csv");

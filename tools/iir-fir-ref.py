@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/scipy_filters.rs: reference numbers from scipy.signal for the IIR and FIR
-filter design and application of `sheaf-calc` (`iir.rs`, `fir.rs`; T55).
+filter design and application of `argos-calc` (`iir.rs`, `fir.rs`; T55).
 
 Usage: python3 tools/iir-fir-ref.py > crates/calc/tests/fixtures/scipy_filters.rs
 Needs numpy and scipy (the numbers in the repository were made with scipy 1.18.1). The input signal is made here
@@ -8,7 +8,7 @@ options but no formulas (see docs/spec/analysis-tools.md 17).
 
 What is taken from scipy:
   IIR design   scipy.signal.iirfilter (zeros, poles and gain; numerator and denominator), sosfreqz (the magnitude of
-               the sections), sosfilt and sosfiltfilt of the sections scipy pairs (Sheaf pairs the sections its own
+               the sections), sosfilt and sosfiltfilt of the sections scipy pairs (Argos pairs the sections its own
                way, so the sections themselves are not compared, only what they compute).
   IIR order    scipy.signal.buttord, cheb1ord, cheb2ord, ellipord (order and natural frequencies).
   FIR design   scipy.signal.firwin (every window of scipy.signal.get_window), firls, kaiserord, kaiser_beta.

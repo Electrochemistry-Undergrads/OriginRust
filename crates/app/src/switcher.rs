@@ -6,8 +6,8 @@
 //! a worksheet has the keyboard; plain Tab is left alone and still moves the cell.
 
 use crate::theme;
+use argos_core::{Project, Window, WindowId};
 use eframe::egui::{self, Color32, Event, Key, Rect, Sense, Stroke, TextureHandle, TextureOptions, vec2};
-use sheaf_core::{Project, Window, WindowId};
 use std::collections::HashMap;
 
 const CARD_W: f32 = 168.0;
@@ -324,7 +324,7 @@ fn graph_thumb(ctx: &egui::Context, project: &Project, id: WindowId, ppp: f32) -
         return Thumb::Icon;
     }
     let scale = (THUMB_W / w).min(THUMB_H / h) * ppp;
-    match sheaf_plot::render_raster(project, id, f64::from(scale)) {
+    match argos_plot::render_raster(project, id, f64::from(scale)) {
         Ok(r) => {
             let image = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
             let aspect = r.width as f32 / r.height.max(1) as f32;

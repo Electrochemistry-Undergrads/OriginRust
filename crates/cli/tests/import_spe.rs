@@ -1,10 +1,10 @@
-//! `sheaf import` of a Princeton Instruments SPE file (T654): one Y column of the strip's values, as Origin 2016.
+//! `argos import` of a Princeton Instruments SPE file (T654): one Y column of the strip's values, as Origin 2016.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-spe-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-spe-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -24,13 +24,13 @@ fn an_spe_strip_imports_as_one_y_column() {
     let dir = scratch("import");
     let path = dir.join("strip.spe");
     std::fs::write(&path, bytes).unwrap();
-    let out_path = dir.join("strip.sheaf");
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let out_path = dir.join("strip.argos");
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()])
         .output()
         .expect("the program starts");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!(s.name, "strip");
     assert_eq!(s.columns.len(), 1);

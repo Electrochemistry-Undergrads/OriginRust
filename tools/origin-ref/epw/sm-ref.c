@@ -12,7 +12,7 @@ static void addcol(Worksheet &wks, const vector<double> &v)
 		ds[i] = v[i];
 }
 
-double sheaf_smooths(int m)
+double argos_smooths(int m)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset dy(wks, 1);

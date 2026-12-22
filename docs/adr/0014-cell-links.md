@@ -6,7 +6,7 @@ Status: accepted (2026-11-20, Windows). Task T211 (B5).
 
 Origin's Edit > Paste Link, Paste Link Transpose and Remove Links (and the same items on a data cell and
 a column header) make worksheet cells that show other cells: a linked cell follows its source when the
-source changes. PLAN.md (B5) asked for a decision on the link model before building, because Sheaf had
+source changes. PLAN.md (B5) asked for a decision on the link model before building, because Argos had
 no cell that "shows another cell": every value lives in its column's data, and formulas exist only per
 column (Set Column Values). Origin's own storage (cell formulas such as `=[Book1]Sheet1!B2`) and its
 exact paste rules could not be measured (Origin COM was unavailable on 2026-11-20).
@@ -30,7 +30,7 @@ Facts from the code:
    where it differs. `Document::edit` runs it before the formula and analysis recalculation, and again
    after them when those changed a source, all inside the same undo step. Everything that reads column
    data therefore sees linked values, and Undo restores source and links together.
-3. Paste Link links the block last copied in Sheaf (Copy, not Cut) cell by cell, from the clicked cell
+3. Paste Link links the block last copied in Argos (Copy, not Cut) cell by cell, from the clicked cell
    down and right; Paste Link Transpose swaps rows and columns. Cells that would fall right of the
    sheet's last column are left out (with a message). Remove Links drops the links of the selected cells
    (or whole selected columns from the column header) and keeps their values. Typing into a linked cell

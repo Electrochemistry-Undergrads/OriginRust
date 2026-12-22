@@ -1,8 +1,8 @@
 # Importing HEKA PatchMaster files
 
 T664. Origin 2016 has a HEKA filter (`Filters/HEKA.oif`, X-Function `impHEKA`, `*.dat`; its Origin C in
-`OriginC/OriginLab/hekaFile.cpp`, with the parsing in native code). Sheaf reads PatchMaster bundle files (`DAT2`, pulse
-tree version 9) through the ordinary import (`sheaf import FILE`, File > Import, drag and drop; `sheaf_io::heka`),
+`OriginC/OriginLab/hekaFile.cpp`, with the parsing in native code). Argos reads PatchMaster bundle files (`DAT2`, pulse
+tree version 9) through the ordinary import (`argos import FILE`, File > Import, drag and drop; `argos_io::heka`),
 recognised by their first bytes. The workbook follows what Origin 2016 gave a hand-made bundle (2026-12-08, hidden
 Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impHEKA fname:=...`; files and probe scripts in
 `re-workspace/scratch/t664`, not committed).
@@ -19,7 +19,7 @@ Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impHEKA fname:=...`; f
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Books | by default a project folder named after the file with a book per group, long name "1_Exp1"; "single book" mode: one book, a sheet per group | one book, long name the file name |
 | Sheets | a sheet per series, "1_IV", "2_Ramp" (series number in its group and label) | the same; with several groups "<group>_<series>_<label>" |
@@ -38,4 +38,4 @@ Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impHEKA fname:=...`; f
 
 - `crates/io/src/heka/tests.rs`: series laid out as Origin's a.dat, several groups with float32 and big-endian int32
   traces and a byte-swapped tree, refusals.
-- `crates/cli/tests/import_heka.rs`: `sheaf import` of a bundle.
+- `crates/cli/tests/import_heka.rs`: `argos import` of a bundle.

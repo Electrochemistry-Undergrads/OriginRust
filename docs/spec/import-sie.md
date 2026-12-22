@@ -1,11 +1,11 @@
 # Importing nCode / Somat SIE files
 
 T671. Origin 2016 has a Somat SIE filter (`Filters/SIE.oif`, X-Function `impSIE`, `*.sie`; its Origin C
-`OriginC/OriginLab/SomatSIE.C` on SoMat's libsie). Sheaf reads SIE files through the ordinary import (`sheaf import
-FILE`, File > Import, whose chooser lists `.sie`, drag and drop; `sheaf_io::sie`), recognised by the block magic. The
-file describes itself (decoder programs in its XML); Sheaf runs those programs itself (no libsie). Measured in Origin
+`OriginC/OriginLab/SomatSIE.C` on SoMat's libsie). Argos reads SIE files through the ordinary import (`argos import
+FILE`, File > Import, whose chooser lists `.sie`, drag and drop; `argos_io::sie`), recognised by the block magic. The
+file describes itself (decoder programs in its XML); Argos runs those programs itself (no libsie). Measured in Origin
 2016 on 2026-12-12 (T686, `impSIE fname:=...`, `re-workspace/scratch/t685-imports/sie`): on Origin's 12 sample files
-(`Samples/Import and Export/nCode Somat SIE`) every value Sheaf reads equals Origin's, and hand-made files settled the
+(`Samples/Import and Export/nCode Somat SIE`) every value Argos reads equals Origin's, and hand-made files settled the
 test order, channel order, tags, messages and padding below.
 
 ## 1. File
@@ -23,14 +23,14 @@ test order, channel order, tags, messages and padding below.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured, T686) | Sheaf |
+| | Origin 2016 (measured, T686) | Argos |
 |---|---|---|
 | Book | one per file, renamed by the filter's options | long name the file name |
 | Sheets | one per test in test id order (whatever the file's order), "Test id 0_sequential.sie" numbered from 0; a name over 32 characters cut, the whole name as long name | the same, cut to 31 characters |
 | Columns | for each test channel in the test's order, a column per dimension in index order; base and bin channels are not imported | the same |
 | Long name, units | `core:label`, `core:units` | the same |
 | X | a column labelled exactly "Time" (and the first column, the template's X) | the same |
-| Parameters | "Channel Name" and each other dimension tag (namespace dropped up to the first colon; values over 100 characters empty; a repeated tag keeps its last value), rows in the order met | the same values; rows in name order (Sheaf keeps column parameters sorted) |
+| Parameters | "Channel Name" and each other dimension tag (namespace dropped up to the first colon; values over 100 characters empty; a repeated tag keeps its last value), rows in the order met | the same values; rows in name order (Argos keeps column parameters sorted) |
 | Histograms, rainflow | flat columns: counts, then the lower and upper bound of each axis | the same |
 | Messages | raw values as lowercase hexadecimal text in a text-and-numeric column (so "414243" or "1e10" become numbers, an empty message a missing value), over 252 bytes "Raw data too long, Not supported" | hexadecimal text of any length, kept as text |
 | Column length | padded with zeros to `core:output_samples` (for a histogram the input count: 76000 rows for 27 bins) | the decoded rows |
@@ -44,4 +44,4 @@ test order, channel order, tags, messages and padding below.
 
 - `crates/io/src/sie/tests.rs`: a time history over two blocks, messages with variable-length fields, a histogram with
   bin lookups, two tests, expressions, refusals.
-- `crates/cli/tests/import_sie.rs`: `sheaf import` of an SIE file.
+- `crates/cli/tests/import_sie.rs`: `argos import` of an SIE file.

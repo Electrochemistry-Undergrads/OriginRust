@@ -2,9 +2,9 @@
 //! silhouette standing at 1, 2, 3, ... like the box chart, with marks inside that depend on the
 //! kind ([`ViolinInner`]).
 //!
-//! Origin documents the Gaussian kernel and the bandwidth rule (Scott, `sheaf_calc::kde`) and
+//! Origin documents the Gaussian kernel and the bandwidth rule (Scott, `argos_calc::kde`) and
 //! that the curve extends past the data by a number of bandwidths; the look is not documented.
-//! Every choice below that Origin does not give is Sheaf's own and unmeasured: they are named
+//! Every choice below that Origin does not give is Argos's own and unmeasured: they are named
 //! `VIOLIN_*` and listed in the spec.
 
 use crate::LayerGeometry;
@@ -12,12 +12,12 @@ use crate::data::{BoxStats, PlotData};
 use crate::fill::fill_polygon;
 use crate::plots::{symbol_item, symbol_path};
 use crate::scene::{Item, Stroke, line_to, move_to};
-use sheaf_calc::kde::{Bandwidth, kernel_density};
-use sheaf_core::Color;
-use sheaf_core::graph::{PlotKind, SymbolShape, SymbolStyle, ViolinInner};
+use argos_calc::kde::{Bandwidth, kernel_density};
+use argos_core::Color;
+use argos_core::graph::{PlotKind, SymbolShape, SymbolStyle, ViolinInner};
 
 /// Width of the widest part of a violin, in X axis units: the same 0.8 of the spacing as a box
-/// (Sheaf's choice, unmeasured). Every violin is scaled to this width (Origin's "Width" scaling,
+/// (Argos's choice, unmeasured). Every violin is scaled to this width (Origin's "Width" scaling,
 /// where all violins have the same width; its default is not documented).
 pub(crate) const VIOLIN_WIDTH: f64 = crate::data::BOX_WIDTH;
 /// How far the curve reaches past the smallest and largest value, in percent of the bandwidth
@@ -88,7 +88,7 @@ impl ViolinData {
 /// The fill of the silhouette: the plot colour toward white while the Fill settings are plain
 /// (Origin's Auto fill is not documented), the plot colour itself once the plot has a
 /// transparency, pattern or gradient, which then apply to it.
-pub(crate) fn violin_fill_color(plot: &sheaf_core::graph::Plot) -> Color {
+pub(crate) fn violin_fill_color(plot: &argos_core::graph::Plot) -> Color {
     if plot.decor.fill.is_plain() { plot.symbol.color.lerp(&Color::WHITE, VIOLIN_FILL_TINT) } else { plot.symbol.color }
 }
 

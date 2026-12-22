@@ -1,6 +1,6 @@
 //! Excel workbooks: import of `.xls`, `.xlsx` and `.xlsm`, export of `.xlsx`.
 //!
-//! One Excel file is one Sheaf workbook and each Excel sheet is a worksheet of it. The sheet's
+//! One Excel file is one Argos workbook and each Excel sheet is a worksheet of it. The sheet's
 //! rows are read like the lines of a text file: the same detection finds the first data row and
 //! the Long Name, Units and Comments lines above it, and the same options choose them
 //! ([`ExcelOptions`] holds the ones that apply to cells). What is stored in a cell decides its type:
@@ -16,11 +16,11 @@ mod write;
 
 use crate::ascii::{self, AsciiOptions, DateImport, ImportSelection, NumStyle, Thousands};
 use crate::error::IoError;
+use argos_core::datetime::{self, DateOrder, DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
+use argos_core::{ColumnData, WindowId, Workbook, Worksheet};
 use calamine::{Cell, Data, Range, Reader, SheetType, SheetVisible, Sheets, StyleRange};
 use dates::{Converted, DateKind};
-use sheaf_core::datetime::{self, DateOrder, DatePattern, TimePattern};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{ColumnData, WindowId, Workbook, Worksheet};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -1013,16 +1013,16 @@ fn keep_formulas(
             Some(expr) => {
                 let c = &mut sheet.columns[j];
                 c.formula = Some(expr);
-                c.recalc = sheaf_core::column::RecalcMode::Auto;
+                c.recalc = argos_core::column::RecalcMode::Auto;
             }
             None => {
-                // T464: each cell keeps its own formula as a cell formula where Sheaf can read it.
+                // T464: each cell keeps its own formula as a cell formula where Argos can read it.
                 let data_row = |r: usize| a.row_lines.iter().position(|&x| x == r);
                 let column_id = sheet.columns[j].id;
                 let mut missed = None;
                 for &(r, t) in &with {
                     match (formulas::translate_cell(t, &data_row, &name_of), data_row(r)) {
-                        (Some(formula), Some(row)) => sheet.cell_formulas.push(sheaf_core::cell_formula::CellFormula {
+                        (Some(formula), Some(row)) => sheet.cell_formulas.push(argos_core::cell_formula::CellFormula {
                             column: column_id,
                             row,
                             formula,
@@ -1034,7 +1034,7 @@ fn keep_formulas(
                 }
                 if let Some((r, t)) = missed {
                     warnings.push(format!(
-                        "column {}: some of its Excel formulas (the first is {}: ={}) cannot be read as Sheaf formulas; those cells keep only their stored values",
+                        "column {}: some of its Excel formulas (the first is {}: ={}) cannot be read as Argos formulas; those cells keep only their stored values",
                         shorts[j],
                         address(r, col),
                         t.trim().trim_start_matches('=')

@@ -8,7 +8,7 @@ fn symbol_line_order_obeys_gap_dependencies_and_group_apply_cancel_and_history()
             p.kind = PlotKind::LineSymbol;
         }
     });
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         open_props(h, 0, PropsTab::Plots, Some(0));
         click(h, "Line");
     };

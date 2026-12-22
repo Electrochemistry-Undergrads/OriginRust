@@ -1,14 +1,14 @@
 use super::*;
-use sheaf_core::graph::{Dash, Font, SymbolShape, TextLabel};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{Dash, Font, SymbolShape, TextLabel};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 use std::io::Write;
 
 struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sheaf-io-usertemplates-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-io-usertemplates-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Scratch(dir)
@@ -62,7 +62,7 @@ fn a_saved_template_comes_back_with_every_look_setting() {
     let t = sample("CV look");
     let saved = save(&dir, &t).unwrap();
     assert_eq!((saved.name.as_str(), saved.replaced), ("CV look", false));
-    assert_eq!(saved.path, dir.join("CV look.sheaftemplate"));
+    assert_eq!(saved.path, dir.join("CV look.argostemplate"));
 
     let back = load(&dir, "cv LOOK").unwrap();
     assert_eq!(back.name, "CV look");
@@ -145,18 +145,18 @@ fn the_list_is_sorted_by_name_and_leaves_out_what_is_not_a_template() {
         save(&dir, &sample(name)).unwrap();
     }
     std::fs::write(dir.join("notes.txt"), "hello").unwrap();
-    std::fs::write(dir.join("broken.sheaftemplate"), "not an archive").unwrap();
-    std::fs::create_dir(dir.join("folder.sheaftemplate")).unwrap();
+    std::fs::write(dir.join("broken.argostemplate"), "not an archive").unwrap();
+    std::fs::create_dir(dir.join("folder.argostemplate")).unwrap();
     // A project and a window file with the template extension are not templates.
     let mut p = Project::new();
     let ys = book(&mut p, "A", 1);
-    project_file::save(&p, &dir.join("project.sheaftemplate")).unwrap();
+    project_file::save(&p, &dir.join("project.argostemplate")).unwrap();
     let g = p.plot_columns(Template::Line, &ys).unwrap();
-    crate::window_file::save_window(&p, g, &dir.join("window.sheaftemplate")).unwrap();
+    crate::window_file::save_window(&p, g, &dir.join("window.argostemplate")).unwrap();
 
     assert_eq!(names(&dir), ["Alpha", "beta", "gamma"]);
     assert!(exists(&dir, "ALPHA") && !exists(&dir, "delta") && !exists(&dir, "project"));
-    assert_eq!(find(&dir, " beta ").unwrap().path, dir.join("beta.sheaftemplate"));
+    assert_eq!(find(&dir, " beta ").unwrap().path, dir.join("beta.argostemplate"));
 }
 
 #[test]
@@ -166,10 +166,10 @@ fn a_template_file_is_never_taken_for_a_project_or_a_window_file() {
     let saved = save(&dir, &sample("look")).unwrap();
     let mut p = Project::new();
     let ys = book(&mut p, "A", 1);
-    let project = scratch.0.join("p.sheaf");
+    let project = scratch.0.join("p.argos");
     project_file::save(&p, &project).unwrap();
     let g = p.plot_columns(Template::Line, &ys).unwrap();
-    let window = scratch.0.join("w.sheafgraph");
+    let window = scratch.0.join("w.argosgraph");
     crate::window_file::save_window(&p, g, &window).unwrap();
 
     assert!(matches!(project_file::load(&saved.path), Err(IoError::IsATemplateFile { .. })));
@@ -180,8 +180,8 @@ fn a_template_file_is_never_taken_for_a_project_or_a_window_file() {
     assert!(is_template_file(&saved.path) && !is_template_file(&project) && !is_template_file(&window));
     assert!(!crate::window_file::is_window_file(&saved.path));
 
-    // Renamed to .sheaf it is still a template and still no project.
-    let renamed = scratch.0.join("renamed.sheaf");
+    // Renamed to .argos it is still a template and still no project.
+    let renamed = scratch.0.join("renamed.argos");
     std::fs::copy(&saved.path, &renamed).unwrap();
     assert!(is_template_file(&renamed) && !crate::is_project_file(&renamed));
     assert!(load_file(&renamed).is_ok());
@@ -268,13 +268,13 @@ fn a_damaged_or_newer_file_is_reported_for_itself_and_hides_no_other_template() 
     save(&dir, &sample("good")).unwrap();
     let empty = serde_json::to_string(&Project::new()).unwrap();
     let manifest = |version: u32, marker: &str| {
-        format!(r#"{{"format":"sheaf-project","version":{version},"template":"{marker}"}}"#)
+        format!(r#"{{"format":"argos-project","version":{version},"template":"{marker}"}}"#)
     };
-    archive(&dir.join("nograph.sheaftemplate"), &manifest(1, "graph"), Some(&empty));
-    archive(&dir.join("chart.sheaftemplate"), &manifest(1, "chart"), Some(&empty));
-    archive(&dir.join("newer.sheaftemplate"), &manifest(99, "graph"), Some(&empty));
-    archive(&dir.join("noproject.sheaftemplate"), &manifest(1, "graph"), None);
-    archive(&dir.join("badjson.sheaftemplate"), &manifest(1, "graph"), Some("{ not json"));
+    archive(&dir.join("nograph.argostemplate"), &manifest(1, "graph"), Some(&empty));
+    archive(&dir.join("chart.argostemplate"), &manifest(1, "chart"), Some(&empty));
+    archive(&dir.join("newer.argostemplate"), &manifest(99, "graph"), Some(&empty));
+    archive(&dir.join("noproject.argostemplate"), &manifest(1, "graph"), None);
+    archive(&dir.join("badjson.argostemplate"), &manifest(1, "graph"), Some("{ not json"));
 
     assert!(load(&dir, "good").is_ok());
     assert!(matches!(load(&dir, "nograph"), Err(TemplateError::Io(IoError::Corrupt { .. }))));
@@ -295,8 +295,8 @@ fn a_template_written_by_a_later_version_with_more_fields_still_loads() {
     let project: serde_json::Value = serde_json::from_str(&project_file_text(&saved.path)).unwrap();
     let mut project = project;
     project["windows"][0]["future_field"] = serde_json::json!(true);
-    let manifest = r#"{"format":"sheaf-project","version":1,"template":"graph","future":1}"#;
-    archive(&dir.join("later.sheaftemplate"), manifest, Some(&project.to_string()));
+    let manifest = r#"{"format":"argos-project","version":1,"template":"graph","future":1}"#;
+    archive(&dir.join("later.argostemplate"), manifest, Some(&project.to_string()));
     let t = load(&dir, "later").unwrap();
     assert_eq!(t.plot_count(), 2);
 }
@@ -317,7 +317,7 @@ fn book_template(name: &str) -> BookTemplate {
     c.long_name = "Current".into();
     c.units = "uA".into();
     c.formula = Some("col(A)^2".into());
-    p.workbook_mut(b).unwrap().sheets.push(sheaf_core::Worksheet::new("Notes"));
+    p.workbook_mut(b).unwrap().sheets.push(argos_core::Worksheet::new("Notes"));
     BookTemplate::from_workbook(name, p.workbook(b).unwrap())
 }
 
@@ -372,7 +372,7 @@ fn workbook_templates_are_replaced_renamed_and_deleted_by_kind() {
 
 #[test]
 fn an_analysis_template_keeps_its_runs_in_the_file() {
-    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
     let scratch = Scratch::new("analysis");
     let dir = scratch.folder();
     let mut p = Project::new();
@@ -386,7 +386,7 @@ fn an_analysis_template_keeps_its_runs_in_the_file() {
         boundary: Boundary::None,
     };
     let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
-    p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Manual).unwrap();
+    p.analyze_linked(&request, &OutputTarget::NextToInput, argos_core::RecalcMode::Manual).unwrap();
     let t = BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
     save_book(&dir, &t).unwrap();
     let back = load_book(&dir, "assay").unwrap();

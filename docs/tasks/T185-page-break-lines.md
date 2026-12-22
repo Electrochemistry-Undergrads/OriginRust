@@ -15,5 +15,5 @@
   moved the column break out of the viewport and brought a row break into view. Portrait showed the
   cut after A.
   [Origin worksheet PDF export](https://docs.originlab.com/user-guide/publishing-and-export/#as-multipage-pdf-file)
-- Sheaf uses the project's page setup and the same paginator as worksheet printing. Tests cover
+- Argos uses the project's page setup and the same paginator as worksheet printing. Tests cover
   the single-page outline, dashed splits, filtered rows, hidden columns, margins, and orientation.

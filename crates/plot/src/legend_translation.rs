@@ -1,8 +1,8 @@
 //! The page rule for implicit plot names in legends (T72).
 
 use crate::layout::legend_name;
-use sheaf_core::Project;
-use sheaf_core::graph::{LegendTranslation, LegendTranslationMode, Plot};
+use argos_core::Project;
+use argos_core::graph::{LegendTranslation, LegendTranslationMode, Plot};
 
 pub(crate) fn name(project: &Project, plot: &Plot, option: &str, translation: &LegendTranslation) -> String {
     use LegendTranslationMode::*;
@@ -70,8 +70,8 @@ mod tests {
     use crate::FixedMetrics;
     use crate::layout::build_scene;
     use crate::scene::{Item, ObjectKind};
-    use sheaf_core::graph::LegendScope;
-    use sheaf_core::{ColumnData, Designation, template::Template};
+    use argos_core::graph::LegendScope;
+    use argos_core::{ColumnData, Designation, template::Template};
 
     #[test]
     fn page_format_expands_the_recipients_legend_with_its_own_labels() {

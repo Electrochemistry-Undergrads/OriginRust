@@ -1,9 +1,9 @@
 """Prints crates/calc/tests/fixtures/arima_reference.rs: ARIMA by conditional sum of squares for
-`sheaf_calc::arima` (T376), from numpy and scipy.
+`argos_calc::arima` (T376), from numpy and scipy.
 
 The conditional errors and forecasts are written out in plain Python on numpy arrays; the psi weights come from
 numpy polynomial products. scipy.optimize.minimize (Nelder-Mead with tight tolerances, then BFGS, then Nelder-Mead
-again) gives the reference minimum; the test requires Sheaf's sum of squares to be no worse, and checks errors and
+again) gives the reference minimum; the test requires Argos's sum of squares to be no worse, and checks errors and
 forecasts exactly at scipy's parameters.
 
 Usage: python3 tools/arima-ref.py > crates/calc/tests/fixtures/arima_reference.rs

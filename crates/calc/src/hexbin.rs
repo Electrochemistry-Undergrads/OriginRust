@@ -5,7 +5,7 @@
 //! Origin documents the controls, not the algorithm: per axis a Min Center, Max Center and either
 //! a Bin Spacing or a Number of Bins; "Prefer Regular Hexagons" (for a square layer frame) and
 //! "Derive Y from X" (the default) or "Derive X from Y". Everything below that Origin does not give is
-//! Sheaf's own and unmeasured, and is listed in the spec:
+//! Argos's own and unmeasured, and is listed in the spec:
 //!
 //! - The lattice is pointy-top. Row `r` holds centres at `y0 + r dy`; even rows hold centres at
 //!   `x0 + c sx`, odd rows at `x0 + (c + 1/2) sx`.

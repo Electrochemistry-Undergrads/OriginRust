@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/expsmooth_init_reference.rs: exponential smoothing with estimated initial states
-for `sheaf_calc::expsmooth::smooth_with_init(.., Init::Estimated)` (T528), from numpy and statsmodels.
+for `argos_calc::expsmooth::smooth_with_init(.., Init::Estimated)` (T528), from numpy and statsmodels.
 
 For given constants the script runs its own recursions (additive models, damped or not) and finds the initial states
 by numpy.linalg.lstsq on the columns the one-step forecasts gain per unit of each state (the last seasonal minus the
@@ -7,8 +7,8 @@ others' sum). The SSE must agree with statsmodels' ExponentialSmoothing(initiali
 the same fixed constants (its optimizer then moves the initial states only) to 1e-6 relative, and so must the
 forecasts, except those that use the season the last value updated (T529 adds the multiplicative season, whose
 initial states scipy.optimize.least_squares finds from the heuristic ones, the seasonals averaging 1): statsmodels' forecasts read a different value
-there (even with known initial states, whose fitted values agree with these recursions to 1e-14), while Sheaf and
-this script use the component-form update `s = gamma (y - l - phi b) + (1 - gamma) s` for the last value too. With fitted constants statsmodels' full optimum is written too: Sheaf's SSE may not exceed it by more than
+there (even with known initial states, whose fitted values agree with these recursions to 1e-14), while Argos and
+this script use the component-form update `s = gamma (y - l - phi b) + (1 - gamma) s` for the last value too. With fitted constants statsmodels' full optimum is written too: Argos's SSE may not exceed it by more than
 1e-6 relative.
 
 Usage: python3 tools/expsmooth-init-ref.py > crates/calc/tests/fixtures/expsmooth_init_reference.rs

@@ -2,9 +2,9 @@
 
 **Status:** all five tools merged on 2026-11-16 from branch `wavelets`. Origin 2016 measured
 the same day (`docs/spec/analysis-tools.md` section 19, fixtures `tools/origin-ref/t96/t96-origin.json`). Built: Decompose, Reconstruction, Denoise, Smooth
-(`crates/calc/src/wavelet.rs`, `crates/core/src/analysis/wavelet.rs`, `crates/app/src/dialogs/wavelet.rs`, `sheaf analyze wavelet-decompose | wavelet-reconstruct |
+(`crates/calc/src/wavelet.rs`, `crates/core/src/analysis/wavelet.rs`, `crates/app/src/dialogs/wavelet.rs`, `argos analyze wavelet-decompose | wavelet-reconstruct |
 wavelet-denoise | wavelet-smooth`, MCP `wavelet_decompose | wavelet_denoise | wavelet_smooth`; tests `crates/calc/tests/origin_wavelet.rs`) and Continuous Wavelet
-(`crates/calc/src/cwt.rs`, `Tool::ContinuousWavelet` in the same core module, `sheaf analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`,
+(`crates/calc/src/cwt.rs`, `Tool::ContinuousWavelet` in the same core module, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`,
 the window in `dialogs/wavelet.rs`; test `crates/calc/tests/origin_cwt.rs`: 43 Origin runs, all three wavelets, 1e-12; the formula is the integrated, sampled mother
 wavelet of 19.6). Not built, no script route in Origin and not measured: Continuous Wavelet's pseudo-frequency output, coefficient matrix and image plot, and the MCP
 tool for `cwt` and `wavelet_reconstruct` (they need a second column). Denoise now uses the documented
@@ -14,13 +14,13 @@ additional lengths, wavelets, deeper boundaries and large-length depth limits re
 **Periodic Smooth follow-up (2026-11-30).** Origin 2016 outputs for odd and even
 inputs fit padding in 128-point blocks, depth selected from the original length
 up to six levels, and a minimum cutoff count equal to the final approximation
-length. Sheaf applies that rule for Periodic Smooth and returns the original
+length. Argos applies that rule for Periodic Smooth and returns the original
 sample count. Zero-padded Smooth uses the same padding and cutoff floor, matching
 all six archived DB2 cases at lengths 100 and 128. Analysis Tools 19.5 records
 the measurements and the remaining reference coverage.
 
 **Denoise follow-up (2026-12-01).** Padding before the periodic transform reproduces
-all 13 archived sixteen-point DB2 boundary outputs, including their endpoints. Sheaf
+all 13 archived sixteen-point DB2 boundary outputs, including their endpoints. Argos
 uses Smooth's 128-point blocks and keeps the original output length. The short fixtures
 do not distinguish that block size from other sufficiently long padding. The documented
 `sqrt(2 log10(detail count))` threshold replaces the `sqtwolog` fit and matches every
@@ -79,7 +79,7 @@ when it matches the spec:
 - `crates/app/src/menus.rs`: the `grey_sub("Wavelet", ...)` block becomes a `sub("Wavelet", [item(..)...])` with five
   `Cmd::Analyze(AnalysisKind::...)` items; `crates/app/src/dialogs/analysis.rs` (new `AnalysisKind` values and one option
   function each, like `decimate_options`; put the five windows in a new file `crates/app/src/dialogs/wavelet.rs` and call it
-  from there); `crates/ops/src` (`sheaf analyze wavelet-decompose | wavelet-reconstruct | wavelet-denoise | wavelet-smooth | cwt`);
+  from there); `crates/ops/src` (`argos analyze wavelet-decompose | wavelet-reconstruct | wavelet-denoise | wavelet-smooth | cwt`);
   `crates/mcp`. **Another session (T57, branch `deconv-stft`) edits the same menu block, `analysis.rs` and `dialogs/analysis.rs`:
   keep edits additive and local, merge `main` often.**
 - Tests: `crates/calc/tests/origin_wavelet.rs` reading `tools/origin-ref/t96/t96-origin.json` (or a small Rust fixture file in

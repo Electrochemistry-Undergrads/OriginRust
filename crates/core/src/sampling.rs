@@ -45,7 +45,7 @@ pub struct IncrementCheck {
     pub uniform: bool,
 }
 
-/// The relative tolerance Set Sampling Interval's From X Column uses: Sheaf's choice, far below Origin's
+/// The relative tolerance Set Sampling Interval's From X Column uses: Argos's choice, far below Origin's
 /// default, because the interval then replaces the X values exactly.
 pub const INCREMENT_TOLERANCE: f64 = 1e-6;
 

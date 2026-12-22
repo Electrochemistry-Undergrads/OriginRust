@@ -1,11 +1,11 @@
 use super::*;
-use sheaf_core::graph::{TrendKind, Trendline};
+use argos_core::graph::{TrendKind, Trendline};
 
-fn trends(h: &Harness<'static, SheafApp>, plot: usize) -> Vec<Trendline> {
+fn trends(h: &Harness<'static, ArgosApp>, plot: usize) -> Vec<Trendline> {
     graph(h).layers[0].plots[plot].decor.trendlines.clone()
 }
 
-fn open_menu(h: &mut Harness<'static, SheafApp>, plot: usize) {
+fn open_menu(h: &mut Harness<'static, ArgosApp>, plot: usize) {
     let at = on(h, 0, ObjectKind::Plot(plot));
     click_at(h, at);
     right_click_at(h, at);
@@ -82,7 +82,7 @@ fn label_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
 }
 
-fn begin_label_drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+fn begin_label_drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     pause(h);
     for event in [egui::Event::PointerMoved(from), label_button(from, true), egui::Event::PointerMoved(to)] {
         h.event(event);
@@ -106,7 +106,7 @@ fn dragging_a_trendline_label_moves_only_that_label_and_undo_restores_the_export
     h.get_by_label("50%").click();
     settle(&mut h);
     let before = graph(&h).clone();
-    let svg_before = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let svg_before = argos_plot::render_svg(project(&h), before.id).unwrap();
     let from = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 1 });
     let page_zero = graph_ui(&h).page_point(0.0, 0.0).unwrap();
     let screen_delta = graph_ui(&h).page_point(24.0, -20.0).unwrap() - page_zero;
@@ -121,15 +121,15 @@ fn dragging_a_trendline_label_moves_only_that_label_and_undo_restores_the_export
     expected.layers[0].plots[1].decor.trendlines[1].label_offset_pt = offset;
     assert_eq!(*graph(&h), expected, "source points, fit options and every other label stay unchanged");
     assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
-    let svg_after = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let svg_after = argos_plot::render_svg(project(&h), before.id).unwrap();
     assert_ne!(svg_after, svg_before);
     menu(&mut h, "Edit", "Undo Move objects");
     assert_eq!(*graph(&h), before);
-    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+    assert_eq!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
     assert_eq!(h.state().doc.undo_label(), Some("Test edit"), "one history step for the complete drag");
     menu(&mut h, "Edit", "Redo Move objects");
     assert_eq!(*graph(&h), expected);
-    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
+    assert_eq!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
     let label = on(&h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 1 });
     right_click_at(&mut h, label);
     assert!(h.query_by_label("Edit Trendline...").is_some(), "label context belongs to its plot");
@@ -162,7 +162,7 @@ fn escape_and_document_edits_cancel_a_trendline_label_drag() {
     assert_eq!(h.state().doc.revision(), revision);
 }
 
-fn show_plot_toolbar(h: &mut Harness<'static, SheafApp>, plot: usize) {
+fn show_plot_toolbar(h: &mut Harness<'static, ArgosApp>, plot: usize) {
     pause(h);
     let at = on(h, 0, ObjectKind::Plot(plot));
     click_at(h, at);
@@ -239,7 +239,7 @@ fn clicking_a_fitted_curve_edits_its_own_plot_last_trendline_in_one_step() {
     assert_ne!(trends(&h, 1)[0].label_offset_pt, (0.0, 0.0));
     let before = graph(&h).clone();
     let revision = h.state().doc.revision();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         pause(h);
         let page = graph_ui(h).page_and_content().unwrap();
         let at = on(h, 0, ObjectKind::TrendlineCurve { plot: 1, trendline: 0 });
@@ -265,7 +265,7 @@ fn clicking_a_fitted_curve_edits_its_own_plot_last_trendline_in_one_step() {
     assert_eq!(*graph(&h), expected);
 }
 
-fn earlier_curve_editor() -> Harness<'static, SheafApp> {
+fn earlier_curve_editor() -> Harness<'static, ArgosApp> {
     let path = data_file("trend-earlier-curve");
     std::fs::write(&path, "t,up,down\n0,0,3\n1,1,4\n2,4,5\n3,9,6\n4,16,7\n5,25,8\n").unwrap();
     let mut h = start(vec![path]);
@@ -279,7 +279,7 @@ fn earlier_curve_editor() -> Harness<'static, SheafApp> {
     h
 }
 
-fn open_earlier_curve(h: &mut Harness<'static, SheafApp>) {
+fn open_earlier_curve(h: &mut Harness<'static, ArgosApp>) {
     pause(h);
     let page = graph_ui(h).page_and_content().unwrap();
     let at = on(h, 0, ObjectKind::TrendlineCurve { plot: 0, trendline: 0 });
@@ -295,7 +295,7 @@ fn open_earlier_curve(h: &mut Harness<'static, SheafApp>) {
 fn an_earlier_fitted_curve_edits_only_its_own_settings_with_cancel_and_undo() {
     let mut h = earlier_curve_editor();
     let before = graph(&h).clone();
-    let svg_before = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let svg_before = argos_plot::render_svg(project(&h), before.id).unwrap();
     let revision = h.state().doc.revision();
     open_earlier_curve(&mut h);
     click(&mut h, "Cancel");
@@ -308,14 +308,14 @@ fn an_earlier_fitted_curve_edits_only_its_own_settings_with_cancel_and_undo() {
     expected.layers[0].plots[0].decor.trendlines[0].show_r2 = false;
     assert_eq!(*graph(&h), expected, "the last curve, other plot and dragged label offset are preserved");
     assert_eq!(h.state().doc.undo_label(), Some("Edit trendline"));
-    let svg_after = sheaf_plot::render_svg(project(&h), before.id).unwrap();
+    let svg_after = argos_plot::render_svg(project(&h), before.id).unwrap();
     assert_ne!(svg_after, svg_before);
     menu(&mut h, "Edit", "Undo Edit trendline");
     assert_eq!(*graph(&h), before);
-    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
+    assert_eq!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_before);
     menu(&mut h, "Edit", "Redo Edit trendline");
     assert_eq!(*graph(&h), expected);
-    assert_eq!(sheaf_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
+    assert_eq!(argos_plot::render_svg(project(&h), before.id).unwrap(), svg_after);
 }
 
 #[test]

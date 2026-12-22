@@ -7,7 +7,7 @@ record and `0x25`/`0x2D` of the data-set header, and the column belongs to no X 
 header's `0x52` are 0; `0x33` is 0xFFFF beside an X column). The `.opj` reader now gives such a column
 its `Column::sampling`; the writer writes the interval instead of warning (only the interval's own X
 long name and units are still named in the warnings), and Origin read the values back from a file
-Sheaf wrote. Interpolate's results (T302) keep their grid through an `.opj` save.
+Argos wrote. Interpolate's results (T302) keep their grid through an `.opj` save.
 **Size:** S. **Spec:** `docs/spec/opj-format.md` 4.3.
 
 ## Tests

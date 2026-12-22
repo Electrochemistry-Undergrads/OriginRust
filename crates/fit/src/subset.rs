@@ -1,4 +1,4 @@
-//! Best subset selection (T347, Origin 2025b's Best Subset Selection app; Sheaf's own definitions,
+//! Best subset selection (T347, Origin 2025b's Best Subset Selection app; Argos's own definitions,
 //! Origin's app was not run): every non-empty subset of the candidate predictors is fitted by
 //! ordinary least squares with an intercept, on the rows where Y and every candidate are numbers (the
 //! same rows for all subsets, so the criteria compare), and scored by

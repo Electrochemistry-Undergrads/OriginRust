@@ -1,18 +1,18 @@
-//! `sheaf plot -t sunburst` (T51): rings by category columns, angles by the value column, coloured by value.
+//! `argos plot -t sunburst` (T51): rings by category columns, angles by the value column, coloured by value.
 
-use sheaf_core::graph::{PlotKind, SunburstOrder};
+use argos_core::graph::{PlotKind, SunburstOrder};
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-sunburst-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-sunburst-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -45,8 +45,8 @@ pub fn csv(dir: &std::path::Path) -> PathBuf {
 fn a_three_level_sunburst_draws_wedges_labels_and_a_colour_scale_and_saves_its_settings() {
     let dir = scratch("plot");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -73,7 +73,7 @@ fn a_three_level_sunburst_draws_wedges_labels_and_a_colour_scale_and_saves_its_s
     for t in [">Asia<", ">China<", ">population<"] {
         assert!(text.contains(t), "{t}");
     }
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert_eq!(layer.plots.len(), 1);
     assert_eq!(layer.plots[0].kind, PlotKind::Sunburst);
@@ -86,8 +86,8 @@ fn a_three_level_sunburst_draws_wedges_labels_and_a_colour_scale_and_saves_its_s
 fn text_columns_are_the_default_categories_and_options_and_refusals() {
     let dir = scratch("opts");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -104,7 +104,7 @@ fn text_columns_are_the_default_categories_and_options_and_refusals() {
         saved.to_str().unwrap(),
     ]);
     assert!(ok, "{e}");
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let s = &project.graphs().next().unwrap().layers[0].plots[0].sunburst;
     assert_eq!((s.categories.len(), s.start_angle_deg, s.ring_gap_pt, s.order), (3, 0.0, 2.0, SunburstOrder::BySize));
     let o = svg.to_str().unwrap();
@@ -119,7 +119,7 @@ fn text_columns_are_the_default_categories_and_options_and_refusals() {
         let mut a = vec!["plot", csv.to_str().unwrap()];
         a.extend(args.iter());
         a.extend(["-o", o]);
-        let (ok, e) = sheaf(&a);
+        let (ok, e) = argos(&a);
         assert!(!ok && e.contains(want), "{args:?}: {e}");
     }
 }

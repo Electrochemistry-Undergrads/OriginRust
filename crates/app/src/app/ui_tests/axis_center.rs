@@ -1,8 +1,8 @@
 use super::*;
 
-fn geometry(h: &Harness<'static, SheafApp>) -> sheaf_plot::LayerGeometry {
+fn geometry(h: &Harness<'static, ArgosApp>) -> argos_plot::LayerGeometry {
     let id = *h.state().graphs.keys().next().expect("a graph window");
-    sheaf_plot::layout_geometry(h.state().doc.project(), id).unwrap().remove(0)
+    argos_plot::layout_geometry(h.state().doc.project(), id).unwrap().remove(0)
 }
 
 fn close(a: f64, b: f64, span: f64) -> bool {

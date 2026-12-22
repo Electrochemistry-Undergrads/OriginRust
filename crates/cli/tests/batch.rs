@@ -1,20 +1,20 @@
-//! Checks of `sheaf batch` (T235): File > Batch Processing... without a window.
+//! Checks of `argos batch` (T235): File > Batch Processing... without a window.
 
-use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
-use sheaf_core::column::{ColumnData, Designation, RecalcMode};
-use sheaf_core::{BookTemplate, Project};
+use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+use argos_core::column::{ColumnData, Designation, RecalcMode};
+use argos_core::{BookTemplate, Project};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-batch-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-batch-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -41,7 +41,7 @@ fn setup(dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
     p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
     p.workbook_mut(b).unwrap().sheets[0].name = "Data".into();
     let t = BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
-    let saved = sheaf_io::user_templates::save_book(dir, &t).unwrap();
+    let saved = argos_io::user_templates::save_book(dir, &t).unwrap();
     let run1 = dir.join("run1.csv");
     let run2 = dir.join("run2.csv");
     std::fs::write(&run1, "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
@@ -54,11 +54,11 @@ fn batch_makes_one_book_per_file_and_saves_the_project() {
     let dir = scratch("books");
     let (template, run1, run2) = setup(&dir);
     let missing = dir.join("missing.csv");
-    let out = dir.join("runs.sheaf");
-    let (ok, stdout, stderr) = sheaf(&["batch", s(&run1), s(&run2), s(&missing), "-t", s(&template), "-o", s(&out)]);
+    let out = dir.join("runs.argos");
+    let (ok, stdout, stderr) = argos(&["batch", s(&run1), s(&run2), s(&missing), "-t", s(&template), "-o", s(&out)]);
     assert!(ok, "{stdout}{stderr}");
     assert!(stderr.contains("skipped") && stderr.contains("missing.csv"), "{stderr}");
-    let p = sheaf_io::project_file::load(&out).unwrap();
+    let p = argos_io::project_file::load(&out).unwrap();
     let books: Vec<_> = p.workbooks().collect();
     assert_eq!(books.len(), 2);
     assert_eq!(books[0].long_name, "run1.csv");
@@ -72,7 +72,7 @@ fn batch_makes_one_book_per_file_and_saves_the_project() {
 fn batch_writes_a_summary_and_can_delete_the_books() {
     let dir = scratch("summary");
     let (template, run1, run2) = setup(&dir);
-    let out = dir.join("summary.sheaf");
+    let out = dir.join("summary.argos");
     let csv = dir.join("summary.csv");
     let args = [
         "batch",
@@ -90,10 +90,10 @@ fn batch_writes_a_summary_and_can_delete_the_books() {
         "-o",
         s(&out),
     ];
-    let (ok, stdout, stderr) = sheaf(&args);
+    let (ok, stdout, stderr) = argos(&args);
     assert!(ok, "{stdout}{stderr}");
     assert!(stdout.contains("8 row(s)") && stdout.contains("the books were deleted"), "{stdout}");
-    let p = sheaf_io::project_file::load(&out).unwrap();
+    let p = argos_io::project_file::load(&out).unwrap();
     let books: Vec<_> = p.workbooks().collect();
     assert_eq!(books.len(), 1, "only the summary is left");
     assert_eq!(books[0].long_name, "Batch Summary");
@@ -105,11 +105,11 @@ fn batch_writes_a_summary_and_can_delete_the_books() {
     assert!(lines.iter().filter(|l| l.contains("run2.csv")).count() == 3, "{text}");
 
     // A sheet the template does not have is refused before anything is written.
-    let other = dir.join("other.sheaf");
-    let (ok, _, stderr) = sheaf(&["batch", s(&run1), "-t", s(&template), "--summary", "Stats", "-o", s(&other)]);
+    let other = dir.join("other.argos");
+    let (ok, _, stderr) = argos(&["batch", s(&run1), "-t", s(&template), "--summary", "Stats", "-o", s(&other)]);
     assert!(!ok && stderr.contains("no sheet 'Stats'") && stderr.contains("Data"), "{stderr}");
     assert!(!other.exists());
     // Nowhere to put the result.
-    let (ok, _, stderr) = sheaf(&["batch", s(&run1), "-t", s(&template)]);
+    let (ok, _, stderr) = argos(&["batch", s(&run1), "-t", s(&template)]);
     assert!(!ok && stderr.contains("--output"), "{stderr}");
 }

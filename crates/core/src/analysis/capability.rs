@@ -1,6 +1,6 @@
 //! Statistics > Process Capability as a tool of `Project::analyze` (T365; Origin 2027's Quality improvement apps
-//! add nonnormal capability, and Sheaf has no Origin 2016 capability window to copy, so the layout is Sheaf's own).
-//! The numerics are in `sheaf_calc::capability`; `docs/spec/statistics.md` section 36 says what is computed and
+//! add nonnormal capability, and Argos has no Origin 2016 capability window to copy, so the layout is Argos's own).
+//! The numerics are in `argos_calc::capability`; `docs/spec/statistics.md` section 36 says what is computed and
 //! written.
 //!
 //! Every chosen column is a process of its own, in row order with missing values left out.

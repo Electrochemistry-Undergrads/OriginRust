@@ -1,8 +1,8 @@
 # Importing Igor Pro waves and experiments
 
-T652. Origin 2016 has an IgorPro filter (`Filters/Igorpro.oif`, X-Function `impIgorPro`, `*.pxp;*.ibw`). Sheaf reads
-Igor binary waves (`.ibw`, `.bwav`) and packed experiments (`.pxp`) through the ordinary import (`sheaf import FILE`,
-File > Import, whose chooser lists `.ibw` and `.pxp` among the data files, drag and drop; `sheaf_io::igor`), tried on
+T652. Origin 2016 has an IgorPro filter (`Filters/Igorpro.oif`, X-Function `impIgorPro`, `*.pxp;*.ibw`). Argos reads
+Igor binary waves (`.ibw`, `.bwav`) and packed experiments (`.pxp`) through the ordinary import (`argos import FILE`,
+File > Import, whose chooser lists `.ibw` and `.pxp` among the data files, drag and drop; `argos_io::igor`), tried on
 those extensions (the first bytes alone are too weak to recognise them). The reading follows WaveMetrics' public
 binary-wave layout; the workbook is the one Origin 2016 gave hand-made files (2026-12-04, hidden Origin through
 `tools/origin-ref/run-labtalk-lines.ps1`, `impIgorPro fname:=...`).
@@ -24,7 +24,7 @@ binary-wave layout; the workbook is the one Origin 2016 gave hand-made files (20
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Book | a new book with the default name and no long name | the same |
 | Sheet | one, named Sheet1 | the same |
@@ -45,4 +45,4 @@ The import's header fact is the list of waves read.
 
 - `crates/io/src/igor.rs`: a wave as Origin read it, integer types and big-endian, a version 2 wave, a packed
   experiment with a 2-D wave left out, waves that are not read.
-- `crates/cli/tests/import_igor.rs`: `sheaf import` of a version 5 wave.
+- `crates/cli/tests/import_igor.rs`: `argos import` of a version 5 wave.

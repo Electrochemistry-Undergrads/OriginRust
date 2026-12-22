@@ -5,7 +5,7 @@
 sheet. The note shows as a strip at the top of the window, with the text, five colours, Collapse and Delete Note.
 Collapsed, it is a one-line indicator showing the note's first line. Typing is one undo step, and so is each other
 change. Notes save with the project and Find in Project finds them with the notes (attribute "Sticky Note").
-Sheaf's own design (Origin 2016 has none).
+Argos's own design (Origin 2016 has none).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Sticky Notes".
 
 ## Left

@@ -24,7 +24,7 @@ buttons OK, Apply, Cancel; Apply always enabled; resizable.
 
 - Title `Set Values - [Book1]Sheet1!Col("Signal")`; about 425x335, not resizable.
 - Menu line: Formula, wcol, Col(A), Function, Variables, Options. Function menu inserts a function;
-  a description pane shows its help (write Sheaf's own text, not Origin's).
+  a description pane shows its help (write Argos's own text, not Origin's).
 - Formula navigation buttons (previous/next column) and a collapse arrow for the "Before Formula
   Scripts" box.
 - Recalculate: a drop-down, default Manual. Rows: "From <auto> To <auto>".

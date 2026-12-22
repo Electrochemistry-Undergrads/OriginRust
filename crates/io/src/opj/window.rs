@@ -3,11 +3,11 @@
 //! are kept; annotations, axis blocks and everything else are stepped over.
 
 use super::frame::{Extent, FrameError, FrameResult, Frames};
-use super::strings::{field_text, visible_part};
+use super::strings::{TextCode, c_bytes, column_labels, field_text, visible_part};
 use std::io::{Read, Seek};
 
-const WIN_NAME_AT: usize = 0x02;
-const WIN_NAME_WIDTH: usize = 25;
+pub(crate) const WIN_NAME_AT: usize = 0x02;
+pub(crate) const WIN_NAME_WIDTH: usize = 25;
 const WIN_LABEL_AT: usize = 0xC3;
 const LAYER_NAME_AT: usize = 0xD2;
 const LAYER_NAME_WIDTH: usize = 32;
@@ -36,6 +36,15 @@ pub(crate) struct WinColumn {
     pub note: Vec<u8>,
     /// The whole record; for the curves of a graph this holds the plot settings.
     pub record: Vec<u8>,
+    /// How the text of `note` is stored.
+    pub code: TextCode,
+}
+
+impl WinColumn {
+    /// The long name, the units and the comments of the column.
+    pub fn labels(&self) -> (String, String, String) {
+        column_labels(&self.note, self.code)
+    }
 }
 
 /// One annotation of a layer (a graph's titles, texts and legend; for a workbook sheet its
@@ -46,6 +55,30 @@ pub(crate) struct WinAnnotation {
     pub block1: Vec<u8>,
     pub block2: Vec<u8>,
     pub block3: Vec<u8>,
+    /// How the texts of the annotation are stored.
+    pub code: TextCode,
+}
+
+/// Offset and width of the name in an annotation header.
+pub(crate) const ANN_NAME_AT: usize = 0x46;
+const ANN_NAME_WIDTH: usize = 28;
+
+impl WinAnnotation {
+    /// The object name, up to `width` bytes of it.
+    pub fn name(&self, width: usize) -> String {
+        let end = self.header.len().min(ANN_NAME_AT + width.min(ANN_NAME_WIDTH));
+        self.header.get(ANN_NAME_AT..end).map_or_else(String::new, |b| self.code.decode(c_bytes(b)))
+    }
+
+    /// The first block as text (the formulas, long names and coordinates that a sheet stores).
+    pub fn first_text(&self) -> String {
+        self.code.decode(c_bytes(&self.block1))
+    }
+
+    /// The second block as text (the text of a text object).
+    pub fn text(&self) -> String {
+        self.code.decode(c_bytes(&self.block2))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -97,8 +130,7 @@ fn scan_one<R: Read + Seek>(f: &mut Frames<R>) -> FrameResult<Option<Window>> {
         return Err(FrameError::BadDelimiter { at: f.pos() });
     }
     let name = field_text(&header, WIN_NAME_AT, WIN_NAME_WIDTH);
-    let label = window_label(&header);
-    let comments = window_comments(&header);
+    let (label, comments) = label_parts(&header_label(&header));
     let mut layers = Vec::new();
     loop {
         let layer_header = f.block()?;
@@ -123,7 +155,7 @@ fn scan_one<R: Read + Seek>(f: &mut Frames<R>) -> FrameResult<Option<Window>> {
                 break;
             }
             let note = f.block()?;
-            columns.push(parse_column(&record, note));
+            columns.push(parse_column(&record, note, TextCode::Cp1252));
         }
         f.skip_block()?;
         let mut axes = Vec::new();
@@ -143,34 +175,24 @@ fn scan_one<R: Read + Seek>(f: &mut Frames<R>) -> FrameResult<Option<Window>> {
     Ok(Some(Window { name, label, comments, layers, header }))
 }
 
-/// The long name of a window: the first line of its label, without the storage tail.
-fn window_label(header: &[u8]) -> String {
-    if header.len() <= WIN_LABEL_AT {
-        return String::new();
-    }
-    let text = field_text(header, WIN_LABEL_AT, header.len() - WIN_LABEL_AT);
-    let visible = visible_part(&text);
-    visible.split(['\r', '\n']).next().unwrap_or("").to_string()
+/// The label of a window: what follows the fixed part of its header.
+fn header_label(header: &[u8]) -> String {
+    field_text(header, WIN_LABEL_AT, header.len().saturating_sub(WIN_LABEL_AT))
 }
 
-/// The Comments of a window: its label after the first CR LF (the long name comes before it),
-/// without the storage tail. Measured in Origin 2016 (T283): `Book1\r\nfirst comment` for a book,
-/// `\r\nnote` for a window without a long name; line breaks inside come back as `\n`.
-fn window_comments(header: &[u8]) -> String {
-    if header.len() <= WIN_LABEL_AT {
-        return String::new();
-    }
-    let text = field_text(header, WIN_LABEL_AT, header.len() - WIN_LABEL_AT);
-    let visible = visible_part(&text);
-    match visible.find("\r\n") {
-        Some(at) => visible[at + 2..].replace("\r\n", "\n"),
-        None => String::new(),
-    }
+/// The long name and the Comments of a window from its label, without the storage tail: the first line,
+/// and what follows the first CR LF. Measured in Origin 2016 (T283): `Book1\r\nfirst comment` for a
+/// book, `\r\nnote` for a window without a long name; line breaks inside come back as `\n`.
+pub(crate) fn label_parts(label: &str) -> (String, String) {
+    let visible = visible_part(label);
+    let long_name = visible.split(['\r', '\n']).next().unwrap_or("").to_string();
+    let comments = visible.find("\r\n").map_or_else(String::new, |at| visible[at + 2..].replace("\r\n", "\n"));
+    (long_name, comments)
 }
 
 /// Blocks up to this size are kept for graph reading; larger ones (embedded storage of
 /// workbook sheets) are stepped over and read as empty.
-const KEEP_LIMIT: u32 = 1 << 16;
+pub(crate) const KEEP_LIMIT: u32 = 1 << 16;
 
 fn keep<R: Read + Seek>(f: &mut Frames<R>, ext: Extent) -> FrameResult<Vec<u8>> {
     if ext.len == 0 || ext.len > KEEP_LIMIT { Ok(Vec::new()) } else { f.read_extent(ext) }
@@ -192,18 +214,18 @@ fn read_annotation<R: Read + Seek>(
         if GROUP_BLOCK1_SIZES.contains(&first.len) && second.len == 4 {
             let size = f.read_extent(second)?;
             let n = u32::from_le_bytes([size[0], size[1], size[2], size[3]]);
-            out.push(WinAnnotation { header, block1, block2, block3: Vec::new() });
+            out.push(WinAnnotation { header, block1, block2, ..WinAnnotation::default() });
             header = f.raw(n)?;
             continue;
         }
         let third = f.skip_block()?;
         let block3 = keep(f, third)?;
-        out.push(WinAnnotation { header, block1, block2, block3 });
+        out.push(WinAnnotation { header, block1, block2, block3, code: TextCode::Cp1252 });
         return Ok(());
     }
 }
 
-fn parse_column(record: &[u8], note: Vec<u8>) -> WinColumn {
+pub(crate) fn parse_column(record: &[u8], note: Vec<u8>, code: TextCode) -> WinColumn {
     let get = |at: usize| record.get(at).copied().unwrap_or(0);
     let long_enough = record.len() >= COL_MIN_LEN;
     WinColumn {
@@ -217,6 +239,7 @@ fn parse_column(record: &[u8], note: Vec<u8>) -> WinColumn {
         value_type: get(COL_TYPE_AT),
         note,
         record: record.to_vec(),
+        code,
     }
 }
 
@@ -319,24 +342,24 @@ mod tests {
 
     #[test]
     fn short_records_do_not_panic() {
-        let c = parse_column(&[1, 2, 3], Vec::new());
+        let c = parse_column(&[1, 2, 3], Vec::new(), TextCode::Cp1252);
         assert_eq!((c.dataset, c.short_name.as_str()), (0, ""));
-        let c = parse_column(&[], Vec::new());
+        let c = parse_column(&[], Vec::new(), TextCode::Cp1252);
         assert_eq!(c.designation, 0);
-        assert_eq!(window_label(&[0; 10]), "");
-        assert_eq!(window_label(&[]), "");
-        assert_eq!(window_comments(&[]), "");
+        assert_eq!(header_label(&[0; 10]), "");
+        assert_eq!(header_label(&[]), "");
+        assert_eq!(label_parts(""), (String::new(), String::new()));
     }
 
     #[test]
     fn the_label_holds_the_long_name_then_the_comments() {
         // T283: as Origin 2016 writes them (re-workspace/scratch/t282/wc3.opj).
         let book = window_header("BKA", "BKA\r\nZQXbookA@${[0|4|Script|119|1137941886]}<OriginStorage>");
-        assert_eq!((window_label(&book), window_comments(&book)), ("BKA".into(), "ZQXbookA".into()));
+        assert_eq!(label_parts(&header_label(&book)), ("BKA".into(), "ZQXbookA".into()));
         let matrix = window_header("MXA", "\r\nZQXmatrix");
-        assert_eq!((window_label(&matrix), window_comments(&matrix)), (String::new(), "ZQXmatrix".into()));
+        assert_eq!(label_parts(&header_label(&matrix)), (String::new(), "ZQXmatrix".into()));
         let two = window_header("G", "Long\r\nfirst\r\nsecond");
-        assert_eq!(window_comments(&two), "first\nsecond");
-        assert_eq!(window_comments(&window_header("G", "Only a long name")), "");
+        assert_eq!(label_parts(&header_label(&two)).1, "first\nsecond");
+        assert_eq!(label_parts(&header_label(&window_header("G", "Only a long name"))).1, "");
     }
 }

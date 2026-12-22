@@ -1,7 +1,7 @@
 # T518: Standard errors and confidence limits of the Turnbull estimate
 
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 53). T409's "Left": Statistics > Survival
-Analysis > Nonparametric Analysis (Arbitrary Censoring)... and `sheaf analyze turnbull` give each interval's
+Analysis > Nonparametric Analysis (Arbitrary Censoring)... and `argos analyze turnbull` give each interval's
 probability and survival a standard error from the observed information (intervals with no probability held at
 zero; Greenwood's with exact and right-censored rows), survival limits at a chosen level clipped to 0..1, and an
 optional dotted band on the survival graph. Not measured in Origin.

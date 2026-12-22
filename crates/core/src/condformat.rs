@@ -5,7 +5,7 @@
 //! Evaluation is a pure function ([`evaluate`]): the sheet and its rules give a [`CellStyles`]
 //! that the grid reads. Origin's documentation names the two rule kinds, the default colours of
 //! Min Max and that the upper rule wins where rules overlap; everything else here (ties, masked
-//! cells, how N % rounds, Top Bottom working on each column alone) is Sheaf's own choice and
+//! cells, how N % rounds, Top Bottom working on each column alone) is Argos's own choice and
 //! unmeasured, see docs/spec/gui-look.md.
 
 use crate::color::Color;
@@ -26,13 +26,13 @@ pub const MAX_FILL: Color = Color::rgb(255, 202, 202);
 pub const MAX_FONT: Color = Color::rgb(204, 51, 51);
 pub const MIN_FILL: Color = Color::rgb(188, 214, 248);
 pub const MIN_FONT: Color = Color::rgb(17, 74, 151);
-/// Sheaf's own defaults for Top Bottom (Origin's are not documented): the Min Max "max" colours
+/// Argos's own defaults for Top Bottom (Origin's are not documented): the Min Max "max" colours
 /// for the top, the "min" colours for the bottom.
 pub const TOP_FILL: Color = MAX_FILL;
 pub const TOP_FONT: Color = MAX_FONT;
 pub const BOTTOM_FILL: Color = MIN_FILL;
 pub const BOTTOM_FONT: Color = MIN_FONT;
-/// Sheaf's default N of Top Bottom ("Top 10 Items").
+/// Argos's default N of Top Bottom ("Top 10 Items").
 pub const DEFAULT_N: f64 = 10.0;
 
 /// What one class of highlighted cells looks like; `None` leaves that part as it was.
@@ -90,12 +90,12 @@ impl Rule {
         }
     }
 
-    /// Conditional Heatmap with Sheaf's defaults (see [`heatmap::Heatmap::default`]).
+    /// Conditional Heatmap with Argos's defaults (see [`heatmap::Heatmap::default`]).
     pub fn heatmap() -> Rule {
         Rule::Heatmap(Heatmap::default())
     }
 
-    /// Conditional Outliers with Origin's default IQR and Coef 1.5, Sheaf's colours.
+    /// Conditional Outliers with Origin's default IQR and Coef 1.5, Argos's colours.
     pub fn outliers() -> Rule {
         Rule::Outliers {
             method: OutlierMethod::Iqr,
@@ -114,7 +114,7 @@ impl Rule {
         }
     }
 
-    /// Conditional Pareto with Sheaf's defaults: Most Frequent 10 Items.
+    /// Conditional Pareto with Argos's defaults: Most Frequent 10 Items.
     pub fn pareto() -> Rule {
         Rule::Pareto {
             most: true,
@@ -124,7 +124,7 @@ impl Rule {
         }
     }
 
-    /// Highlight Top Bottom with Sheaf's defaults: Top 10 Items.
+    /// Highlight Top Bottom with Argos's defaults: Top 10 Items.
     pub fn top_bottom() -> Rule {
         Rule::TopBottom {
             top: true,

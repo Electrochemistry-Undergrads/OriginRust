@@ -1,17 +1,17 @@
-//! `sheaf import` of an Axon ABF file (T663): a column per channel of a gap-free recording, scaled to its units.
+//! `argos import` of an Axon ABF file (T663): a column per channel of a gap-free recording, scaled to its units.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-abf-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-abf-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -41,10 +41,10 @@ fn an_abf_file_imports_its_channel() {
     let dir = scratch("import");
     let path = dir.join("cell.abf");
     std::fs::write(&path, b).unwrap();
-    let out_path = dir.join("cell.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("cell.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let c = &p.workbooks().next().unwrap().sheets[0].columns[0];
     assert_eq!((c.short_name.as_str(), c.long_name.as_str(), c.units.as_str()), ("Ch0", "IN 0", "pA"));
     let v = c.numeric().unwrap();

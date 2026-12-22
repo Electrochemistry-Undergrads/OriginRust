@@ -5,8 +5,8 @@
 use crate::data::PlotData;
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
-use sheaf_core::Project;
-use sheaf_core::windrose::{WindRoseSpec, sector_of};
+use argos_core::Project;
+use argos_core::windrose::{WindRoseSpec, sector_of};
 
 pub(crate) struct WindRoseData {
     /// The centre of each sector in degrees.
@@ -56,7 +56,7 @@ impl WindRoseData {
             }
         };
         // Origin 2016 draws Binned Data wedges 22.5 degrees wide whatever the number of rows (measured on 8
-        // directions 45 degrees apart, T327); more than 16 rows share the circle evenly (Sheaf's choice).
+        // directions 45 degrees apart, T327); more than 16 rows share the circle evenly (Argos's choice).
         let width = if spec.speed.is_some() {
             360.0 / angles.len().max(1) as f64
         } else {

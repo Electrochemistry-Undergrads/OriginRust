@@ -1,7 +1,7 @@
 //! Writes sample projects with graphs as Origin project files, for checking them in Origin itself
-//! with `tools/origin-ref/opj-verify-graphs.ps1` (and for comparing the pictures with `sheaf export`).
+//! with `tools/origin-ref/opj-verify-graphs.ps1` (and for comparing the pictures with `argos export`).
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_graphs -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_graphs -- <output folder>`
 //!
 //! - `g-basic.opj`: a line plot with two curves, a scatter plot on logarithmic axes, a line and
 //!   symbol plot with a moved frame, and a column plot with error bars, a text label and a legend.
@@ -13,13 +13,13 @@
 //!   cyclic voltammogram overlay, a current against time curve, and a column chart with station
 //!   names, error bars and text labels), built from data made up here.
 
-use sheaf_core::Project;
-use sheaf_core::color::Color;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::color::Color;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::template::Template;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::path::Path;
 
 fn col(short: &str, d: Designation, data: ColumnData, long: &str, units: &str) -> Column {
@@ -404,7 +404,7 @@ fn main() {
         ("g-scales", scales()),
     ] {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("wrote {}", path.display());
                 for w in warnings {

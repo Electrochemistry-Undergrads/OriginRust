@@ -1,6 +1,6 @@
 {
  "suite": "bin2d",
- "about": "2D frequency counts and binning (twoDBinning, worksheet output): the bin ends of X, one column per Y bin, and the cells. Port of stats4/g3.py, g4.py, g5.py and origin_bin2d.rs; the inputs and options are those of stats4/cases3..5.json (the cases the old fixture holds: no periodic bins, no iz). Each case renames Origin's result sheet (TwoDBin1, ...) to its own name and reads it. Not compared: the range text of the Y bins (column comments) and the long names, which are text; the old test keeps those. The numbers of rows and columns read (`nx`, `ny`) are those the old run dumped; `ncols` is Origin's real column count and `labels` is read one row past `nx`, so a bin Sheaf adds or drops shows.",
+ "about": "2D frequency counts and binning (twoDBinning, worksheet output): the bin ends of X, one column per Y bin, and the cells. Port of stats4/g3.py, g4.py, g5.py and origin_bin2d.rs; the inputs and options are those of stats4/cases3..5.json (the cases the old fixture holds: no periodic bins, no iz). Each case renames Origin's result sheet (TwoDBin1, ...) to its own name and reads it. Not compared: the range text of the Y bins (column comments) and the long names, which are text; the old test keeps those. The numbers of rows and columns read (`nx`, `ny`) are those the old run dumped; `ncols` is Origin's real column count and `labels` is read one row past `nx`, so a bin Argos adds or drops shows.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/bin2d.json. Do not edit by hand.",
  "books": {
   "d1": {
@@ -5112,7 +5112,7 @@
     }
    },
    "known": {
-    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Sheaf's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
+    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Argos's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
    },
    "origin": {
     "status": "ok",
@@ -5242,8 +5242,8 @@
     }
    },
    "known": {
-    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Sheaf's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES).",
-    "labels": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Sheaf's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
+    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Argos's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES).",
+    "labels": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Argos's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
    },
    "origin": {
     "status": "ok",
@@ -5608,8 +5608,8 @@
     }
    },
    "known": {
-    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Sheaf's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES).",
-    "labels": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Sheaf's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
+    "cells": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Argos's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES).",
+    "labels": "Origin picks the range of an axis with only a number of intervals (or one limit) by a rule we did not find; Argos's automatic range differs on this axis (statistics.md 13, the old test's KNOWN_MISSES)."
    },
    "origin": {
     "status": "ok",

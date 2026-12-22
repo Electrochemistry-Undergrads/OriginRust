@@ -2,12 +2,12 @@
 
 T662. Origin 2016 has an ETAS INCA MDF filter (`Filters/MDF.oif`, X-Function `impMDF`, `*.dat; *.mdf`, "supports INCA
 5.4 (file version 3.0)"; its reader is the Origin C file `OriginC/OriginLab/MDFFile.c`, shipped as source, with the
-byte decoding and formulas in native code). Sheaf reads MDF 2.x and 3.x files through the ordinary import
-(`sheaf import FILE`, File > Import, whose chooser lists `.dat` and `.mdf`, drag and drop; `sheaf_io::mdf`), recognised
+byte decoding and formulas in native code). Argos reads MDF 2.x and 3.x files through the ordinary import
+(`argos import FILE`, File > Import, whose chooser lists `.dat` and `.mdf`, drag and drop; `argos_io::mdf`), recognised
 by their ID block (`MDF     `). The bytes are read as the ASAM MDF 3.3 specification says. The workbook is the one
 Origin 2016 gave its own sample (`Samples/Import and Export/ETAS INCA MDF/ZZP164_..._151554.dat`: 24 data groups, 53
 channels; 2026-12-08, hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impMDF fname:=...`; probe
-scripts in `re-workspace/scratch/t662`, not committed). Sheaf's import of that sample matched Origin's 53 columns (names,
+scripts in `re-workspace/scratch/t662`, not committed). Argos's import of that sample matched Origin's 53 columns (names,
 units, designations, text and values).
 
 ## 1. File
@@ -27,7 +27,7 @@ units, designations, text and values).
 
 ## 2. Workbook
 
-| | Origin 2016 (measured on its sample) | Sheaf |
+| | Origin 2016 (measured on its sample) | Argos |
 |---|---|---|
 | Book | named after the file (s), long name the file name (s.dat), comments the path | long name the file name |
 | Sheet | one, named after the file, holding every channel of every data group | the same |
@@ -57,4 +57,4 @@ units, designations, text and values).
 - `crates/io/src/mdf/tests.rs`: channels laid out as Origin's sample, packed bits with a text table, a string and
   linear conversions, tabular, polynomial, rational and range conversions, unsorted records with IDs and an empty
   group, refusals.
-- `crates/cli/tests/import_mdf.rs`: `sheaf import` of an MDF file.
+- `crates/cli/tests/import_mdf.rs`: `argos import` of an MDF file.

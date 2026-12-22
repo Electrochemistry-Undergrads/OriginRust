@@ -14,7 +14,7 @@ column chart, from Open, High, Low, Close and Volume columns) and Stock > Line.
 
 1. Measure both in Origin 2016 with tools/origin-ref: the columns they take and refuse, the layers,
    the drawing, colours, axes and titles.
-2. Build them on the T108 stock plot kinds (`sheaf_core::stock`, `sheaf-plot` `stock_plot.rs`), with
+2. Build them on the T108 stock plot kinds (`argos_core::stock`, `argos-plot` `stock_plot.rs`), with
    templates and the menu items enabled.
 3. Tests, graphing.md 31, greyed inventory recount.
 

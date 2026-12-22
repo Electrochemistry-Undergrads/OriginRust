@@ -6,7 +6,7 @@ importer list (SigmaPlot JNB, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::cfb` reads OLE compound files; `sheaf_io::jnb` reads each `JNBContents` worksheet stream of a SigmaPlot
+`argos_io::cfb` reads OLE compound files; `argos_io::jnb` reads each `JNBContents` worksheet stream of a SigmaPlot
 notebook as Origin 2016's reader does: a sheet per worksheet named from its summary, Text & Numeric columns up to the
 highest column index, A as X, NAME records as long names.
 

@@ -27,9 +27,9 @@ use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item};
 use crate::text::{ASCENT, DESCENT};
-use sheaf_core::Color;
-use sheaf_core::compplot::SignificanceBracket;
-use sheaf_core::graph::{Layer, LineStyle, ScaleKind};
+use argos_core::Color;
+use argos_core::compplot::SignificanceBracket;
+use argos_core::graph::{Layer, LineStyle, ScaleKind};
 
 /// One level step as a fraction of the data range: the minimum, when labels need no more.
 pub(crate) const STEP_FRACTION: f64 = 0.06;
@@ -283,9 +283,9 @@ mod tests {
     use super::*;
     use crate::fonts::FixedMetrics;
     use crate::layout;
-    use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
-    use sheaf_core::compplot::{ComparisonPlotOptions, ComparisonPlotType};
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+    use argos_core::compplot::{ComparisonPlotOptions, ComparisonPlotType};
+    use argos_core::{ColumnData, Designation, Project};
 
     fn br(a: usize, b: usize) -> SignificanceBracket {
         SignificanceBracket { group_a: a, group_b: b, p: 0.001, label: "**".into() }
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(plan.placed[0].level, plan.placed[1].level);
     }
 
-    fn report_graph(kind: ComparisonPlotType) -> (Project, sheaf_core::WindowId) {
+    fn report_graph(kind: ComparisonPlotType) -> (Project, argos_core::WindowId) {
         let mut p = Project::new();
         let b = p.add_workbook("data");
         let g: [&[f64]; 3] = [&[1.0, 2.0, 1.5, 1.2], &[2.1, 2.4, 2.9, 2.2], &[5.0, 5.5, 6.1, 5.2]];
@@ -380,10 +380,10 @@ mod tests {
         out
     }
 
-    fn graph_with<F: FnOnce(&mut sheaf_core::graph::Layer)>(
+    fn graph_with<F: FnOnce(&mut argos_core::graph::Layer)>(
         kind: ComparisonPlotType,
         f: F,
-    ) -> (Project, sheaf_core::WindowId) {
+    ) -> (Project, argos_core::WindowId) {
         let (mut p, g) = report_graph(kind);
         f(&mut p.graph_mut(g).unwrap().layers[0]);
         (p, g)
@@ -434,7 +434,7 @@ mod tests {
             let (p, g) = graph_with(ComparisonPlotType::Bar, |l| {
                 l.y_axis.max = Some(8.0);
                 if top_axis {
-                    l.x_axis.side = sheaf_core::graph::AxisSide::Opposite;
+                    l.x_axis.side = argos_core::graph::AxisSide::Opposite;
                     l.x_axis.title = Some("Treatment".to_string());
                     l.x_axis.show_title = true;
                 }
@@ -496,7 +496,7 @@ mod tests {
         let o = ComparisonPlotOptions {
             plot_type: ComparisonPlotType::Box,
             significant_only: false,
-            labels: sheaf_core::compplot::BracketLabels::PValues,
+            labels: argos_core::compplot::BracketLabels::PValues,
             ..Default::default()
         };
         let g = p.comparison_plot(b, r.new_sheet.unwrap(), &o).unwrap();
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn a_one_sample_mark_is_a_label_over_its_group_without_a_line() {
-        use sheaf_core::analysis::{TTestKind, TTestSpec};
+        use argos_core::analysis::{TTestKind, TTestSpec};
         let mut p = Project::new();
         let b = p.add_workbook("data");
         let g: [&[f64]; 2] = [&[1.0, 2.0, 1.5, 1.2], &[5.0, 5.5, 6.1, 5.2]];

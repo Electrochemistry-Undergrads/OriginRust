@@ -1,9 +1,9 @@
 //! Graph > Add Function Graph... (T119). Built from Origin's documented behaviour, **not measured**
 //! (Origin's COM automation was unregistered on the test machine on 2026-11-16; `docs/spec/graphing.md`,
-//! "Add Function Graph"): the curve of y = f(x), written in Sheaf's expression language with the
+//! "Add Function Graph"): the curve of y = f(x), written in Argos's expression language with the
 //! variable `x`, at evenly spaced points over an X range, drawn as a line in a layer of the graph.
 //!
-//! Origin keeps such a curve as a function dataset; Sheaf writes its points to a new worksheet (`FuncN`,
+//! Origin keeps such a curve as a function dataset; Argos writes its points to a new worksheet (`FuncN`,
 //! columns x and y, the y column's long name the function) so that the curve is an ordinary plot.
 
 use crate::column::{ColumnData, Designation};
@@ -17,11 +17,11 @@ pub fn sample(expr: &str, from: f64, to: f64, points: usize) -> Result<(Vec<f64>
     if points < 2 || !from.is_finite() || !to.is_finite() || from == to {
         return Err(ProjectError::FunctionGraph("give two or more points over an X range of some width".into()));
     }
-    let f = sheaf_expr::Expr::parse(expr).map_err(|e| ProjectError::FunctionGraph(e.to_string()))?;
+    let f = argos_expr::Expr::parse(expr).map_err(|e| ProjectError::FunctionGraph(e.to_string()))?;
     let xs: Vec<f64> = (0..points).map(|k| from + (to - from) * k as f64 / (points - 1) as f64).collect();
     let mut ys = Vec::with_capacity(points);
     for &x in &xs {
-        let host = sheaf_expr::SimpleHost::new().var("x", x);
+        let host = argos_expr::SimpleHost::new().var("x", x);
         ys.push(f.eval(&host).map_err(|e| ProjectError::FunctionGraph(e.to_string()))?);
     }
     Ok((xs, ys))

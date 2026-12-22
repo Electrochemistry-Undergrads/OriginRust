@@ -1,12 +1,13 @@
-//! Graph > Add Function Graph... (T119): y = f(x) in Sheaf's expression language with the variable `x`,
+//! Graph > Add Function Graph... (T119): y = f(x) in Argos's expression language with the variable `x`,
 //! the X range and the number of points; OK adds the curve to the active layer
 //! (`Project::add_function_graph`). Rules in `docs/spec/graphing.md`, "Add Function Graph". As Origin 2016's
 //! (measured by T322): 100 points, the range of the layer's X axis to start with (Origin's Auto), and a Plot
 //! Type of Line, Scatter, Line + Symbol or Column / Bar.
 
+use crate::buttons::PushButton as _;
+use argos_core::WindowId;
+use argos_core::graph::PlotKind;
 use eframe::egui;
-use sheaf_core::WindowId;
-use sheaf_core::graph::PlotKind;
 
 /// Origin's Plot Type choices of a function plot (measured).
 pub const PLOT_TYPES: [(PlotKind, &str); 4] = [
@@ -99,10 +100,10 @@ impl FunctionGraphDialog {
                     ui.end_row();
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = self.outcome();
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = FunctionOutcome::Closed;
                     }
                 });

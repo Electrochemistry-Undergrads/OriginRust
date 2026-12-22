@@ -2,7 +2,7 @@
 //! combination of values, of the row source columns, one column per distinct value of the column
 //! source, and in each cell the count of the rows or the sum, mean, minimum or maximum of a data
 //! column over them. The table goes to a new sheet of the same workbook (one undo step). The
-//! options and their defaults are `wpivot`'s; the output's layout details are Sheaf's own and
+//! options and their defaults are `wpivot`'s; the output's layout details are Argos's own and
 //! unmeasured (docs/spec/workbook-model.md "Pivot Table").
 
 use crate::analysis::AnalysisError;

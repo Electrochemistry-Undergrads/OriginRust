@@ -13,7 +13,7 @@ use crate::scene::{Anchor, Cap, Item, Stroke, line_to, move_to, push_num};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, Rect};
-use sheaf_core::graph::{
+use argos_core::graph::{
     AngleUnit, Axis, AxisSide, Layer, LineStyle, PolarCoords, ScaleKind, TickDirection, TickLabelSource,
 };
 
@@ -120,7 +120,7 @@ pub(crate) fn angle_axis(axis: &Axis, unit: AngleUnit) -> ResolvedAxis {
         special_ticks_only: false,
         tick_label_source: TickLabelSource::Numbers,
         tick_label_divisor: 1.0,
-        tick_format: sheaf_core::graph::TickFormat::Auto,
+        tick_format: argos_core::graph::TickFormat::Auto,
         tick_prefix: String::new(),
         tick_suffix: String::new(),
         rug: Default::default(),

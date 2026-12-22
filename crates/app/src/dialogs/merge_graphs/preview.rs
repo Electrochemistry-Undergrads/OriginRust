@@ -1,8 +1,9 @@
 //! Render a draft merge without allocating IDs or history in the real document.
 use super::MergeDraft;
+use crate::buttons::PushButton as _;
+use argos_core::{Document, Project};
+use argos_plot::Raster;
 use eframe::egui;
-use sheaf_core::{Document, Project};
-use sheaf_plot::Raster;
 
 #[derive(Clone, PartialEq)]
 struct Key {
@@ -30,7 +31,7 @@ fn render(project: &Project, draft: &MergeDraft, pixels_per_point: f32) -> Resul
     let scale =
         (640.0 / graph.page.width_pt).min(480.0 / graph.page.height_pt) * f64::from(pixels_per_point.clamp(1.0, 2.0));
     let layers = graph.layers.len();
-    let raster = sheaf_plot::render_raster(&project, id, scale).map_err(|e| e.to_string())?;
+    let raster = argos_plot::render_raster(&project, id, scale).map_err(|e| e.to_string())?;
     Ok((raster, layers))
 }
 
@@ -55,7 +56,7 @@ impl Preview {
         }
         let mut requested = false;
         ui.horizontal(|ui| {
-            requested = ui.button("Preview").clicked();
+            requested = ui.push_button("Preview").clicked();
             if ui.checkbox(&mut self.auto, "Auto Preview").changed() && self.auto {
                 requested = true;
             }
@@ -108,9 +109,9 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::graph::{Font, LayerLink, ScaleLink, TextLabel};
-    use sheaf_core::merge::MergeOptions;
-    use sheaf_core::template::Template;
+    use argos_core::graph::{Font, LayerLink, ScaleLink, TextLabel};
+    use argos_core::merge::MergeOptions;
+    use argos_core::template::Template;
 
     #[test]
     fn preview_matches_the_committed_multilayer_page_without_changing_sources_or_ids() {
@@ -140,7 +141,7 @@ mod tests {
         assert_eq!(committed.graphs().count(), 1);
         let page = &committed.graph(id).unwrap().page;
         let expected =
-            sheaf_plot::render_raster(&committed, id, (640.0 / page.width_pt).min(480.0 / page.height_pt)).unwrap();
+            argos_plot::render_raster(&committed, id, (640.0 / page.width_pt).min(480.0 / page.height_pt)).unwrap();
         assert_eq!(raster, expected);
         assert!(raster.height > raster.width);
         assert!(raster.rgba.as_chunks::<4>().0.iter().any(|p| p[0..3] != [255, 255, 255]));

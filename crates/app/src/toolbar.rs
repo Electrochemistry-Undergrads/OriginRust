@@ -8,7 +8,7 @@
 //! A button is an icon, a tooltip with Origin's name for the button and a [`Cmd`], the same
 //! command the menu entry of that name sends: a click is resolved with [`menus::resolve`], so it
 //! does exactly what the menu does, and is greyed for the same reasons (wrong window type, nothing
-//! selected). A button without a command is a feature Sheaf lacks; it is drawn greyed and does
+//! selected). A button without a command is a feature Argos lacks; it is drawn greyed and does
 //! nothing. The Pointer of the Tools bar is always the tool in use. The Format bar uses
 //! its own selected-target dispatch for supported whole-object controls: `text_format` for fonts and
 //! `object_format` for Underline, Superscript, Subscript, Greek, Fill Color and Line Color (each
@@ -21,16 +21,16 @@
 mod format;
 
 use crate::actions::{Action, GraphTool, ViewOp};
+use crate::buttons;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::menus::{self, Cmd, MenuContext, NOT_YET};
 use crate::obj_align::Arrange;
 use crate::panels::PanelId;
-use crate::theme;
+use argos_core::layers::NewLayerKind;
+use argos_core::shape::ShapeKind;
+use argos_core::template::Template;
+use argos_core::{Designation, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, vec2};
-use sheaf_core::layers::NewLayerKind;
-use sheaf_core::shape::ShapeKind;
-use sheaf_core::template::Template;
-use sheaf_core::{Designation, WindowId};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -212,7 +212,7 @@ pub struct Button {
     pub icon: Icon,
     /// Origin's name of the button, shown as the tooltip.
     pub tip: &'static str,
-    /// The command of the menu entry the button stands for; `None` when Sheaf lacks it.
+    /// The command of the menu entry the button stands for; `None` when Argos lacks it.
     pub cmd: Option<Cmd>,
     /// The name of that menu entry (without Alt letter and dots), for the test that compares the two.
     #[allow(dead_code)] // read by the test that compares buttons with menu entries
@@ -293,7 +293,7 @@ fn b_group(icon: Icon, tip: &'static str, ungroup: bool) -> Item {
     Item::Button(Button { icon, tip, cmd: Some(Cmd::GroupSelected { ungroup }), menu: "", on: false })
 }
 
-/// A button for a feature Sheaf lacks.
+/// A button for a feature Argos lacks.
 fn g(icon: Icon, tip: &'static str) -> Item {
     Item::Button(Button { icon, tip, cmd: None, menu: "", on: false })
 }
@@ -542,13 +542,15 @@ fn zoom_box(ui: &mut Ui, target: Option<(WindowId, f32)>, actions: &mut Vec<Acti
         ui.data_mut(|d| d.remove::<String>(id));
     }
     response.on_hover_text("Graph zoom percentage");
-    let presets = egui::ComboBox::from_id_salt(("graph_zoom_presets", graph)).width(22.0).show_ui(ui, |ui| {
-        for percent in [25, 50, 75, 100, 200] {
-            if ui.selectable_label(current == percent, format!("{percent}%")).clicked() {
-                actions.push(Action::GraphView { graph, op: ViewOp::SetZoom(percent) });
-                ui.close();
+    let presets = buttons::as_push(ui, |ui| {
+        egui::ComboBox::from_id_salt(("graph_zoom_presets", graph)).width(22.0).show_ui(ui, |ui| {
+            for percent in [25, 50, 75, 100, 200] {
+                if ui.selectable_label(current == percent, format!("{percent}%")).clicked() {
+                    actions.push(Action::GraphView { graph, op: ViewOp::SetZoom(percent) });
+                    ui.close();
+                }
             }
-        }
+        })
     });
     presets
         .response
@@ -643,22 +645,8 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &label));
 
     let painter = ui.painter();
-    let frame = if on || (enabled && response.is_pointer_button_down_on()) {
-        Some((Color32::from_rgb(204, 228, 247), Color32::from_rgb(0, 84, 153)))
-    } else if enabled && response.hovered() {
-        Some((Color32::from_rgb(229, 241, 251), theme::ACCENT))
-    } else {
-        None
-    };
-    if let Some((fill, line)) = frame {
-        let r = rect.shrink(1.0);
-        painter.rect_filled(r, 0.0, fill);
-        painter.add(Shape::closed_line(
-            vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()],
-            Stroke::new(1.0_f32, line),
-        ));
-    }
-    paint_icon(painter, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), button.icon, enabled);
+    buttons::tool_face(painter, rect, buttons::Tool::of(&response, enabled, on));
+    paint_icon(painter, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), bar, button.icon, enabled);
 
     let reason = match &resolved {
         Some(Err(why)) => Some(*why),
@@ -692,18 +680,19 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
 
 // ----- the icons ---------------------------------------------------------------------------
 
-const MAIN: Color32 = Color32::from_rgb(52, 58, 75);
-const ACCENT: Color32 = Color32::from_rgb(0, 120, 215);
-const MAIN_OFF: Color32 = Color32::from_rgb(168, 170, 176);
-const ACCENT_OFF: Color32 = Color32::from_rgb(196, 204, 214);
+/// The second colour of an icon: the buttons of the bar take turns, so that neighbours differ.
+fn accent(bar: Bar, icon: Icon) -> Color32 {
+    let mut icons = items(bar).iter().filter_map(|i| if let Item::Button(b) = i { Some(b.icon) } else { None });
+    buttons::ACCENTS[icons.position(|i| i == icon).unwrap_or(0) % buttons::ACCENTS.len()]
+}
 
-/// Draws in a 16 by 16 box with the two colours (washed out when `enabled` is false).
-pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, enabled: bool) {
+/// Draws in a 16 by 16 box with the two colours (grey when `enabled` is false).
+fn paint_icon(painter: &Painter, rect: Rect, bar: Bar, icon: Icon, enabled: bool) {
     let pen = Pen {
         p: painter,
         o: rect.min,
-        main: if enabled { MAIN } else { MAIN_OFF },
-        accent: if enabled { ACCENT } else { ACCENT_OFF },
+        main: if enabled { buttons::ICON } else { buttons::ICON_OFF },
+        accent: if enabled { accent(bar, icon) } else { buttons::ACCENT_OFF },
         mirror: false,
     };
     pen.icon(icon);
@@ -1354,6 +1343,15 @@ mod tests {
                 Some(_) => assert!(!button.menu.is_empty(), "{}: {} has no menu name", bar.name(), button.tip),
                 None => {}
             }
+        }
+    }
+
+    #[test]
+    fn neighbouring_buttons_of_a_bar_have_different_accents() {
+        for bar in Bar::ALL {
+            let colours: Vec<Color32> =
+                buttons().into_iter().filter(|(b, _)| *b == bar).map(|(b, button)| accent(b, button.icon)).collect();
+            assert!(colours.windows(2).all(|w| w[0] != w[1]), "{}: {colours:?}", bar.name());
         }
     }
 

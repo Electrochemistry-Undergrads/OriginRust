@@ -1,8 +1,8 @@
 //! Tests of the multi-page PDF writer (graphing.md 9.7).
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 /// A project with `n` line graphs; graph `i` is `(i + 1)` points wider than the first.
 fn project(n: usize) -> (Project, Vec<WindowId>) {
@@ -128,7 +128,7 @@ fn print_pages_are_paper_sized_and_placed_by_page_setup() {
 #[test]
 fn the_file_is_written() {
     let (p, g) = project(2);
-    let dir = std::env::temp_dir().join(format!("sheaf-multipage-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-multipage-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("all.pdf");
     export_multipage_pdf_file(&p, &g, &path, ExportSize::default(), ExportLayout::default()).unwrap();

@@ -1,6 +1,6 @@
 use super::*;
 
-fn page_and_frame(h: &Harness<'static, SheafApp>) -> ((f64, f64), sheaf_core::graph::Frame) {
+fn page_and_frame(h: &Harness<'static, ArgosApp>) -> ((f64, f64), argos_core::graph::Frame) {
     let g = graph(h);
     ((g.page.width_pt, g.page.height_pt), g.layers[0].frame)
 }

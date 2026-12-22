@@ -1,6 +1,6 @@
-use sheaf_core::graph::{FillUnderMode, PlotDecor};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::graph::{FillUnderMode, PlotDecor};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn fill_sidelines_keep_old_defaults_and_copy_the_saved_mode_in_dependent_groups() {

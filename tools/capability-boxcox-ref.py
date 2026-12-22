@@ -1,10 +1,10 @@
 """Prints crates/calc/tests/fixtures/capability_boxcox_reference.rs: Box-Cox process capability and Cpm for
-`sheaf_calc::capability::capability_with` (T419), from numpy and scipy.
+`argos_calc::capability::capability_with` (T419), from numpy and scipy.
 
 - lambda: scipy.stats.boxcox_llf maximized by scipy.optimize.minimize_scalar (bounded to [-5, 5], xatol 1e-13);
   checked against scipy.stats.boxcox_normmax(method="mle") to 1e-5.
 - The transform and the normal indices of the transformed values against the transformed limits; d2 integrated
-  numerically (scipy.integrate.quad), so values from the within deviation agree to Sheaf's six-decimal d2 table.
+  numerically (scipy.integrate.quad), so values from the within deviation agree to Argos's six-decimal d2 table.
 - Cpm = (USL - LSL) / 6 sqrt(s^2 + (mean - T)^2) with the overall deviation, on the transformed scale.
 
 Usage: python3 tools/capability-boxcox-ref.py > crates/calc/tests/fixtures/capability_boxcox_reference.rs

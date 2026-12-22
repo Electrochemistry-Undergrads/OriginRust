@@ -11,7 +11,7 @@
 - An end of either curve that lies on the other is listed also without "touching points", as Origin does; a touch
   inside the curves is still left out.
 - Measured, unchanged: a crossing at a vertex of both curves comes once. Not copied: Origin lists a coincident
-  stretch at every point of its interpolation grid; Sheaf keeps the stretch's two ends.
+  stretch at every point of its interpolation grid; Argos keeps the stretch's two ends.
 
 ## Tests
 

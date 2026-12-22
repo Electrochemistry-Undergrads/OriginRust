@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{PlotKind, SymbolShape};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{PlotKind, SymbolShape};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 fn project() -> (Project, WindowId, ColumnId) {
     let mut p = Project::new();

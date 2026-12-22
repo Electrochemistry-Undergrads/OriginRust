@@ -4,7 +4,7 @@
 #[path = "fixtures/power_rate_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::{PowerError, rate_powers, rate_sample_sizes};
+use argos_calc::{PowerError, rate_powers, rate_sample_sizes};
 
 #[test]
 fn rate_powers_and_sizes_match_scipy() {

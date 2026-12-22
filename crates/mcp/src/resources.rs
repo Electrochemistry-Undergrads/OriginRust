@@ -3,14 +3,14 @@
 use crate::b64;
 use crate::server::{INVALID_PARAMS, RESOURCE_NOT_FOUND, RpcError};
 use crate::tools::{CELL_CAP, cell_value, contents};
+use argos_core::Project;
+use argos_ops::render::ExportSettings;
 use serde_json::{Value, json};
-use sheaf_core::Project;
-use sheaf_ops::render::ExportSettings;
 
-const PROJECT_URI: &str = "sheaf://project";
+const PROJECT_URI: &str = "argos://project";
 
 /// The desktop app's current UI context. Headless servers do not list or serve it.
-pub const APP_URI: &str = "sheaf://app";
+pub const APP_URI: &str = "argos://app";
 
 pub fn app_descriptor() -> Value {
     json!({
@@ -56,12 +56,12 @@ fn decode(text: &str) -> Option<String> {
 pub fn templates() -> Vec<Value> {
     vec![
         json!({
-            "uriTemplate": "sheaf://column/{book}/{sheet}/{column}", "name": "column",
+            "uriTemplate": "argos://column/{book}/{sheet}/{column}", "name": "column",
             "description": "One column with its X column as CSV, at most 10000 cells; a longer column is cut with a last comment line giving the total, and read_columns pages through it. Names are percent-encoded.",
             "mimeType": "text/csv"
         }),
         json!({
-            "uriTemplate": "sheaf://graph/{name}.png", "name": "graph",
+            "uriTemplate": "argos://graph/{name}.png", "name": "graph",
             "description": "A graph rendered as a PNG at 150 dpi.",
             "mimeType": "image/png"
         }),
@@ -75,7 +75,7 @@ pub fn list(p: &Project) -> Vec<Value> {
     })];
     for g in p.graphs() {
         out.push(json!({
-            "uri": format!("sheaf://graph/{}.png", encode(&g.name)), "name": g.name,
+            "uri": format!("argos://graph/{}.png", encode(&g.name)), "name": g.name,
             "description": "The graph as a PNG.", "mimeType": "image/png"
         }));
     }
@@ -84,7 +84,7 @@ pub fn list(p: &Project) -> Vec<Value> {
         let ws = b.sheet();
         for c in &ws.columns {
             out.push(json!({
-                "uri": format!("sheaf://column/{}/{}/{}", encode(&b.name), encode(&ws.name), encode(&c.short_name)),
+                "uri": format!("argos://column/{}/{}/{}", encode(&b.name), encode(&ws.name), encode(&c.short_name)),
                 "name": format!("{}:{}:{}", b.name, ws.name, c.short_name),
                 "description": c.long_name, "mimeType": "text/csv"
             }));
@@ -114,15 +114,15 @@ pub fn read(p: &Project, uri: &str) -> Result<Value, RpcError> {
         let text = serde_json::to_string_pretty(&contents(p, None)).unwrap_or_default();
         return Ok(json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": text}]}));
     }
-    if let Some(rest) = uri.strip_prefix("sheaf://graph/") {
+    if let Some(rest) = uri.strip_prefix("argos://graph/") {
         let name = rest.strip_suffix(".png").and_then(decode).ok_or_else(|| not_found(uri))?;
         let graph = p.graphs().find(|g| g.name.eq_ignore_ascii_case(&name)).ok_or_else(|| not_found(uri))?;
         let settings = ExportSettings { dpi: 150.0, ..ExportSettings::default() };
-        let png = sheaf_ops::render::render_graph(p, graph.id, &settings, "png")
+        let png = argos_ops::render::render_graph(p, graph.id, &settings, "png")
             .map_err(|e| RpcError::new(INVALID_PARAMS, crate::tools::clean_message(&format!("{e:#}"))))?;
         return Ok(json!({"contents": [{"uri": uri, "mimeType": "image/png", "blob": b64::encode(&png)}]}));
     }
-    if let Some(rest) = uri.strip_prefix("sheaf://column/") {
+    if let Some(rest) = uri.strip_prefix("argos://column/") {
         let parts: Vec<Option<String>> = rest.split('/').map(decode).collect();
         let [Some(book), Some(sheet), Some(column)] = parts.as_slice() else { return Err(not_found(uri)) };
         let wb = p.workbooks().find(|b| b.name.eq_ignore_ascii_case(book)).ok_or_else(|| not_found(uri))?;
@@ -131,7 +131,7 @@ pub fn read(p: &Project, uri: &str) -> Result<Value, RpcError> {
             ws.columns.iter().position(|c| c.short_name.eq_ignore_ascii_case(column)).ok_or_else(|| not_found(uri))?;
         let y = &ws.columns[index];
         let x = ws.x_for(index).filter(|x| x.id != y.id);
-        let head = |c: &sheaf_core::column::Column| {
+        let head = |c: &argos_core::column::Column| {
             let mut h = if c.long_name.is_empty() { c.short_name.clone() } else { c.long_name.clone() };
             if !c.units.is_empty() {
                 h.push_str(&format!(" ({})", c.units));
@@ -164,7 +164,7 @@ pub fn read(p: &Project, uri: &str) -> Result<Value, RpcError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::column::{ColumnData, Designation};
+    use argos_core::column::{ColumnData, Designation};
 
     #[test]
     fn app_context_is_not_advertised_or_served_by_a_headless_server() {
@@ -197,19 +197,19 @@ mod tests {
         project.column_mut(y).unwrap().units = "mA".into();
         let listed = list(&project);
         assert!(listed.iter().any(|r| r["uri"] == PROJECT_URI));
-        assert!(listed.iter().any(|r| r["uri"] == "sheaf://column/Book1/Sheet1/B"));
-        let r = read(&project, "sheaf://column/Book1/Sheet1/B").unwrap();
+        assert!(listed.iter().any(|r| r["uri"] == "argos://column/Book1/Sheet1/B"));
+        let r = read(&project, "argos://column/Book1/Sheet1/B").unwrap();
         assert_eq!(r["contents"][0]["text"], "A,B (mA)\n1.0,10.0\n2.0,\n");
         let p = read(&project, PROJECT_URI).unwrap();
         assert!(p["contents"][0]["text"].as_str().unwrap().contains("Book1"));
         let long: Vec<f64> = (0..20000).map(|i| i as f64).collect();
         let z = project.add_column(book, 0, Designation::Y, ColumnData::numeric(long)).unwrap();
         project.column_mut(z).unwrap().short_name = "C".into();
-        let t = read(&project, "sheaf://column/Book1/Sheet1/C").unwrap();
+        let t = read(&project, "argos://column/Book1/Sheet1/C").unwrap();
         let text = t["contents"][0]["text"].as_str().unwrap();
         assert!(text.contains("# truncated: 5000 of 20000 rows"), "{}", &text[text.len().saturating_sub(120)..]);
-        assert_eq!(read(&project, "sheaf://column/Book1/Sheet1/Q").unwrap_err().code, RESOURCE_NOT_FOUND);
-        assert_eq!(read(&project, "sheaf://graph/Nope.png").unwrap_err().code, RESOURCE_NOT_FOUND);
+        assert_eq!(read(&project, "argos://column/Book1/Sheet1/Q").unwrap_err().code, RESOURCE_NOT_FOUND);
+        assert_eq!(read(&project, "argos://graph/Nope.png").unwrap_err().code, RESOURCE_NOT_FOUND);
         assert_eq!(read(&project, "file:///etc/passwd").unwrap_err().code, RESOURCE_NOT_FOUND);
     }
 }

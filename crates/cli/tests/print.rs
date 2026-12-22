@@ -1,7 +1,7 @@
 //! Printing is tested with a vector PDF and a fake lp, never a physical printer.
-use sheaf_core::page_setup::{Margins, Orientation, Paper};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::page_setup::{Margins, Orientation, Paper};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -13,7 +13,7 @@ impl Dir {
 }
 fn tempfile_for_tests() -> PathBuf {
     let p =
-        std::env::temp_dir().join(format!("sheaf-print-test-{}-{:?}", std::process::id(), std::thread::current().id()));
+        std::env::temp_dir().join(format!("argos-print-test-{}-{:?}", std::process::id(), std::thread::current().id()));
     std::fs::create_dir_all(&p).unwrap();
     p
 }
@@ -35,12 +35,12 @@ fn fixture(dir: &Path) -> PathBuf {
     p.page_setup.paper = Paper::Letter;
     p.page_setup.orientation = Orientation::Auto;
     p.page_setup.margins = Margins::all(72.);
-    let path = dir.join("project.sheaf");
-    sheaf_io::project_file::save(&p, &path).unwrap();
+    let path = dir.join("project.argos");
+    argos_io::project_file::save(&p, &path).unwrap();
     path
 }
 fn cli(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().unwrap()
 }
 fn text(p: &Path) -> &str {
     p.to_str().unwrap()
@@ -81,9 +81,9 @@ fn paper_sized_pdf_selects_graph_and_refuses_invalid_inputs() {
     let streams = decoded_streams(&bytes);
     assert!(streams.contains(" re") || streams.contains(" m"), "PDF needs vector drawing: {streams}");
     assert!(streams.contains("1.62 0 0 1.62 72 144 cm"), "incorrect placement: {streams}");
-    let mut changed = sheaf_io::project_file::load(&project).unwrap();
+    let mut changed = argos_io::project_file::load(&project).unwrap();
     changed.page_setup.margins = Margins { left: 36., right: 72., top: 100., bottom: 80. };
-    sheaf_io::project_file::save(&changed, &project).unwrap();
+    argos_io::project_file::save(&changed, &project).unwrap();
     let o = cli(&["print", text(&project), "--output", text(&pdf)]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let streams = decoded_streams(&std::fs::read(&pdf).unwrap());
@@ -92,7 +92,7 @@ fn paper_sized_pdf_selects_graph_and_refuses_invalid_inputs() {
     assert!(!o.status.success());
     let o = cli(&["print", text(&project), "--output", text(&project)]);
     assert!(!o.status.success());
-    assert!(sheaf_io::project_file::load(&project).is_ok());
+    assert!(argos_io::project_file::load(&project).is_ok());
     let o = cli(&["print", text(&project), "--output", text(&pdf), "--printer", "office"]);
     assert!(!o.status.success());
 }
@@ -102,9 +102,9 @@ fn relative_output_and_hardlinked_target_preserve_the_project() {
     let dir = Dir::new();
     let project = fixture(&dir.0);
     let before = std::fs::read(&project).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .current_dir(&dir.0)
-        .args(["print", "project.sheaf", "--output", "relative.pdf"])
+        .args(["print", "project.argos", "--output", "relative.pdf"])
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -129,7 +129,7 @@ fn fake_lp_gets_one_printer_argument_and_temp_is_removed_on_success_and_failure(
     std::fs::write(&lp, script).unwrap();
     std::fs::set_permissions(&lp, std::fs::Permissions::from_mode(0o700)).unwrap();
     for fail in [false, true] {
-        let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+        let out = Command::new(env!("CARGO_BIN_EXE_argos"))
             .args(["print", text(&project), "--printer", "office;touch injected"])
             .env("PATH", &dir.0)
             .env("TMPDIR", &dir.0)

@@ -1,9 +1,9 @@
 //! Combine resolved worksheet styles with Excel number formats, without changing the sheet.
+use argos_core::cellformat::{FormatIndex, FormatTarget, HAlign, LabelKind, ResolvedStyle, clamp_cell_pt};
+use argos_core::color::Color;
+use argos_core::condformat::{self, CellStyles};
+use argos_core::{ColumnId, Worksheet};
 use rust_xlsxwriter::{Color as XlsxColor, Format, FormatAlign, FormatUnderline};
-use sheaf_core::cellformat::{FormatIndex, FormatTarget, HAlign, LabelKind, ResolvedStyle, clamp_cell_pt};
-use sheaf_core::color::Color;
-use sheaf_core::condformat::{self, CellStyles};
-use sheaf_core::{ColumnId, Worksheet};
 use std::ops::Range;
 
 pub(super) struct Formats<'a> {

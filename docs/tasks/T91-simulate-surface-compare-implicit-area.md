@@ -1,7 +1,7 @@
 # T91: Simulate Surface, Compare Datasets, Nonlinear Implicit Curve Fit, XYZ Surface Area (B8 slice)
 
 **Status:** done 2026-11-16 (Claude Windows, branch `fit-surface-more`). Origin 2016 measured the same day
-(`docs/spec/fitting.md` 16-18, `docs/spec/analysis-tools.md` 18). **Built:** XYZ Surface Area (calc `xyzarea`, `Tool::XyzArea`, window, `sheaf analyze xyz-area`); Simulate Surface (`sheaf_fit::simsurface`, `Tool::SimulateSurface`, window, `sheaf simulate-surface`, MCP `simulate_surface`); Nonlinear Implicit Curve Fit (`sheaf_fit::implicit`, `Project::fit_implicit`, window, `sheaf fit-implicit`; Circle and Ellipse, orthogonal distance regression); Compare Datasets (`sheaf_fit::compare_data`, `Project::compare_datasets`, window, `sheaf compare-datasets`). **Open:** PlaneMod (three-variable implicit function), MCP tools for the implicit fit and Compare Datasets, Origin's Compare Datasets report (needs two fits made in the NLFit window).
+(`docs/spec/fitting.md` 16-18, `docs/spec/analysis-tools.md` 18). **Built:** XYZ Surface Area (calc `xyzarea`, `Tool::XyzArea`, window, `argos analyze xyz-area`); Simulate Surface (`argos_fit::simsurface`, `Tool::SimulateSurface`, window, `argos simulate-surface`, MCP `simulate_surface`); Nonlinear Implicit Curve Fit (`argos_fit::implicit`, `Project::fit_implicit`, window, `argos fit-implicit`; Circle and Ellipse, orthogonal distance regression); Compare Datasets (`argos_fit::compare_data`, `Project::compare_datasets`, window, `argos compare-datasets`). **Open:** PlaneMod (three-variable implicit function), MCP tools for the implicit fit and Compare Datasets, Origin's Compare Datasets report (needs two fits made in the NLFit window).
 **Size:** L. **Spec:** `docs/spec/fitting.md` sections 16 (Simulate Surface), 17 (Compare Datasets), 18 (Nonlinear
 Implicit Curve Fit); `docs/spec/analysis-tools.md` section 18 (XYZ Surface Area).
 **Inventory:** Analysis > Fitting > Simulate Surface...; Compare Datasets...; Nonlinear Implicit Curve Fit...;
@@ -38,7 +38,7 @@ enables its own menu item only when it works):
   ODRPACK's, about 0.1 % from the exact distance sum. Full numbers in fitting.md 18.
 - **Compare Datasets** (`fitcmpdata`, not scriptable, window measured): defaults Recalculate Manual, Fit Parameters and
   Fit Statistics ticked, names Data1/Data2, Results `<new>`; the report-picker lists only fits made in the NLFit window,
-  so the **test and the report layout are unmeasured** and Sheaf starts from its own pooled-fit F-test (fitting.md 17).
+  so the **test and the report layout are unmeasured** and Argos starts from its own pooled-fit F-test (fitting.md 17).
 
 ## Where
 
@@ -50,8 +50,8 @@ enables its own menu item only when it works):
 - `crates/core/src/analysis.rs` (additive `Tool` variants) and new modules under `crates/core/src/analysis/`.
 - `crates/app/src/menus.rs` (the four `grey(...)` items become actions), new dialog files under
   `crates/app/src/dialogs/` (Simulate Surface in the layout of fitting.md 16.1, Compare Datasets as 17, the XYZ Surface
-  Area window, implicit fit as a category of the existing NLFit window); `crates/ops/src` (`sheaf simulate --surface`,
-  `sheaf fit --implicit`, `sheaf analyze xyz-area`, `sheaf fit --compare-datasets`), `crates/mcp`.
+  Area window, implicit fit as a category of the existing NLFit window); `crates/ops/src` (`argos simulate --surface`,
+  `argos fit --implicit`, `argos analyze xyz-area`, `argos fit --compare-datasets`), `crates/mcp`.
 
 ## Steps
 
@@ -65,8 +65,8 @@ enables its own menu item only when it works):
    Plane, Lorentz2D where the formula is already Origin-verified in fitting.md 14).
 4. Implicit fit: circle fixture from `tools/origin-ref/t91/circle-data.json` (parameters 1e-6, statistics 2e-3, label "ODRPACK,
    Origin within 0.2 %"), Ellipse checked against scipy and labelled "scipy-checked, not Origin" unless measured.
-5. Compare Datasets as in fitting.md 17 (Sheaf's layout, labelled) or Origin's if measured in step 1.
-6. Each tool: one undo step, `.sheaf` storage in ordinary sheets (no `.opj` warning needed unless a new object type),
+5. Compare Datasets as in fitting.md 17 (Argos's layout, labelled) or Origin's if measured in step 1.
+6. Each tool: one undo step, `.argos` storage in ordinary sheets (no `.opj` warning needed unless a new object type),
    inventory lines deleted, `python tools/greyed-count.py --write` (revert its change to `HANDOFF.md`).
 
 ## Done when
@@ -77,7 +77,7 @@ inventory lines are removed; the README row says done.
 
 ## Don't
 
-- Do not describe Sheaf's own Compare Datasets report or the noise generator as Origin's.
+- Do not describe Argos's own Compare Datasets report or the noise generator as Origin's.
 - Do not use `simsurface` or `fitcmpdata` as scripts (they return false); the window is the only way.
 - Do not treat the algebraic least-squares fit of `f = 0` as the implicit fit; Origin fits orthogonal distances.
 - Do not edit `HANDOFF.md` beyond your own claim; keep edits to `analysis.rs`, `menus.rs`, `dialogs/analysis.rs` and

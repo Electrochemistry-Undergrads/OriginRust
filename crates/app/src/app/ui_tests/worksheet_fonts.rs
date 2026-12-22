@@ -1,20 +1,20 @@
 use super::*;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, LabelKind};
+use argos_core::cellformat::{CellFormat, FormatTarget, LabelKind};
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     h.key_press(egui::Key::F4);
     settle(h);
     assert!(h.state().worksheet_fonts.is_some());
     assert!(h.state().cell_format.is_none(), "worksheet scope has a separate dialog");
 }
 
-fn size(h: &mut Harness<'static, SheafApp>, pt: &str) {
+fn size(h: &mut Harness<'static, ArgosApp>, pt: &str) {
     let at = h.get_by_label("Worksheet font size").rect().center();
     double_click_at(h, at);
     ctrl(h, egui::Key::A);
@@ -24,7 +24,7 @@ fn size(h: &mut Harness<'static, SheafApp>, pt: &str) {
     settle(h);
 }
 
-fn painted_size(h: &Harness<'static, SheafApp>, text: &str) -> Vec<f32> {
+fn painted_size(h: &Harness<'static, ArgosApp>, text: &str) -> Vec<f32> {
     fn walk(shape: &egui::Shape, text: &str, out: &mut Vec<f32>) {
         match shape {
             egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, text, out)),
@@ -41,12 +41,12 @@ fn painted_size(h: &Harness<'static, SheafApp>, text: &str) -> Vec<f32> {
     sizes
 }
 
-fn properties_tab(h: &mut Harness<'static, SheafApp>, tab: &str) {
+fn properties_tab(h: &mut Harness<'static, ArgosApp>, tab: &str) {
     h.get(By::new().role(egui::accesskit::Role::Window).label("Worksheet Properties")).get_by_label(tab).click();
     settle(h);
 }
 
-fn size_count(h: &mut Harness<'static, SheafApp>, field: &str, value: usize) {
+fn size_count(h: &mut Harness<'static, ArgosApp>, field: &str, value: usize) {
     let at = h.get(By::new().role(egui::accesskit::Role::SpinButton).label(field)).rect().center();
     double_click_at(h, at);
     ctrl(h, egui::Key::A);
@@ -60,7 +60,7 @@ fn size_count(h: &mut Harness<'static, SheafApp>, field: &str, value: usize) {
 fn f4_size_header_measurements_resize_the_grid_and_undo() {
     let mut h = start_sheet("worksheet-header-measurements");
     let before = project(&h).clone();
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
     let center = h.get_by_label(&heading).rect().center();
 
     open(&mut h);
@@ -90,7 +90,7 @@ fn f4_size_header_measurements_resize_the_grid_and_undo() {
 #[test]
 fn f4_size_zero_hides_headings_and_explicit_sizes_apply_after_font_scaling() {
     let mut h = start_sheet("worksheet-header-measurements-font");
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
     open(&mut h);
     properties_tab(&mut h, "Size");
     size_count(&mut h, "Column Header Height", 0);
@@ -127,7 +127,7 @@ fn f4_bulk_measurements_resize_data_and_clear_individual_widths() {
     settle(&mut h);
     let before = project(&h).clone();
     let row_spacing =
-        |h: &Harness<'static, SheafApp>| grid_text(h, "4.5").rect().center().y - grid_text(h, "2.5").rect().center().y;
+        |h: &Harness<'static, ArgosApp>| grid_text(h, "4.5").rect().center().y - grid_text(h, "2.5").rect().center().y;
     let before_spacing = row_spacing(&h);
 
     open(&mut h);
@@ -143,15 +143,15 @@ fn f4_bulk_measurements_resize_data_and_clear_individual_widths() {
     assert_eq!(set.columns[1].width, None);
     assert_eq!(set.row_count(), 4);
     assert!((row_spacing(&h) - 2.0 * before_spacing).abs() < 1.0);
-    let first = sheaf_core::sheet_print::head_name(set, 0);
-    let second = sheaf_core::sheet_print::head_name(set, 1);
+    let first = argos_core::sheet_print::head_name(set, 0);
+    let second = argos_core::sheet_print::head_name(set, 1);
     let spacing = h.get_by_label(&second).rect().center().x - h.get_by_label(&first).rect().center().x;
     assert!((spacing - 80.0).abs() < 1.0, "{spacing}");
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet size"));
     click(&mut h, "OK");
 
     let column = open_column_props(&mut h, "B");
-    let width = usize::from(sheaf_core::column::DEFAULT_WIDTH);
+    let width = usize::from(argos_core::column::DEFAULT_WIDTH);
     size_count(&mut h, "Column Width", width);
     click(&mut h, "OK");
     assert_eq!(project(&h).column(column).unwrap().width, Some(width as u16));
@@ -174,7 +174,7 @@ fn f4_bulk_measurements_resize_data_and_clear_individual_widths() {
 fn f4_top_gap_moves_the_grid_and_survives_a_standard_font_edit() {
     let mut h = start_sheet("worksheet-top-gap");
     let before = project(&h).clone();
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
     let heading_center = h.get_by_label(&heading).rect().center();
     let data_center = grid_text(&h, "2.5").rect().center();
 
@@ -341,14 +341,14 @@ fn f4_ignore_hidden_rows_changes_data_use_without_revealing_rows() {
 
 #[test]
 fn f4_resize_cells_fits_content_and_limits_the_selection() {
-    use sheaf_core::sheet_print::{RowHeights, SheetTable};
+    use argos_core::sheet_print::{RowHeights, SheetTable};
 
     let mut h = start_sheet("worksheet-resize-cells");
     let book = project(&h).workbooks().next().unwrap().id;
     let text = "A long data value that needs a wider column";
     h.state_mut().doc.apply("Prepare worksheet contents", |project| {
         let sheet = project.workbook_mut(book).unwrap().sheet_mut();
-        sheet.columns[0].data = sheaf_core::column::ColumnData::text(vec![text.into(), "a".into()]);
+        sheet.columns[0].data = argos_core::column::ColumnData::text(vec![text.into(), "a".into()]);
         sheet.columns[0].width = Some(10);
         sheet.columns[1].width = Some(20);
         let column = sheet.columns[0].id;
@@ -479,7 +479,7 @@ fn f4_size_shrinks_trailing_cells_and_regrowth_is_blank() {
 
 #[test]
 fn f4_column_reduction_keeps_the_row_count() {
-    use sheaf_core::ColumnData;
+    use argos_core::ColumnData;
 
     let mut h = start_sheet("worksheet-size-column-reduction");
     let book = project(&h).workbooks().next().unwrap().id;
@@ -501,7 +501,7 @@ fn f4_column_reduction_keeps_the_row_count() {
 
 #[test]
 fn f4_size_respects_locked_rows_and_supports_zero_counts() {
-    use sheaf_core::column::RecalcMode;
+    use argos_core::column::RecalcMode;
 
     let mut h = start_sheet("worksheet-size-empty");
     let book = project(&h).workbooks().next().unwrap().id;
@@ -534,7 +534,7 @@ fn f4_size_respects_locked_rows_and_supports_zero_counts() {
 fn f4_view_switches_share_the_corner_settings_and_apply_with_format() {
     let mut h = start_sheet("worksheet-properties-view");
     let before = project(&h).clone();
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
 
     open(&mut h);
     size(&mut h, "14");
@@ -609,7 +609,7 @@ fn f4_applies_to_data_without_a_selection_and_rebuilds_the_grid_cache() {
     menu(&mut h, "Edit", "Redo");
     assert_eq!(painted_size(&h, "4.5"), [24.0]);
     h.state_mut().doc.apply("Add future column", |p| {
-        p.add_column(id, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![101.0])).unwrap();
+        p.add_column(id, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![101.0])).unwrap();
     });
     settle(&mut h);
     let c = sheet(&h).columns.last().unwrap().id;
@@ -683,7 +683,7 @@ fn cancel_escape_unchanged_ok_and_stale_targets_do_not_change_the_document() {
 fn worksheet_fonts_survive_native_project_and_opj_companion_reopen() {
     let mut h = start_sheet("worksheet-fonts-save");
     let file = data_file("worksheet-fonts-output");
-    let names: Vec<_> = sheaf_plot::SystemFonts::shared()
+    let names: Vec<_> = argos_plot::SystemFonts::shared()
         .database()
         .faces()
         .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
@@ -704,18 +704,18 @@ fn worksheet_fonts_survive_native_project_and_opj_companion_reopen() {
     assert!(h.query_by_label("Worksheet font search").is_none(), "choosing a family closes the popup");
     click(&mut h, "OK");
     assert_eq!(sheet(&h).font_defaults.data.as_ref().unwrap().family, chosen);
-    let svg = sheaf_plot::sheet_image_svg(sheet(&h)).unwrap();
+    let svg = argos_plot::sheet_image_svg(sheet(&h)).unwrap();
     assert!(svg.contains(&chosen), "worksheet image uses the resolved default face");
-    let opj = sheaf_io::opj::write(project(&h)).unwrap();
+    let opj = argos_io::opj::write(project(&h)).unwrap();
     assert!(
         opj.warnings.iter().any(|w| w.contains("cell formatting")),
         "default fonts alone are reported as unsupported OPJ formatting"
     );
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = file.with_extension(extension);
         h.state_mut().save_to(path.clone());
         if extension == "opj" {
-            assert!(sheaf_io::save::companion_path(&path).exists(), "defaults alone require a companion");
+            assert!(argos_io::save::companion_path(&path).exists(), "defaults alone require a companion");
         }
         let back = start(vec![path]);
         let s = sheet(&back);
@@ -726,7 +726,7 @@ fn worksheet_fonts_survive_native_project_and_opj_companion_reopen() {
     }
 }
 
-fn category(h: &mut Harness<'static, SheafApp>, current: &str, next: &str) {
+fn category(h: &mut Harness<'static, ArgosApp>, current: &str, next: &str) {
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(current)).click();
     settle(h);
     h.get_by_role_and_label(egui::accesskit::Role::Button, next).click();
@@ -742,7 +742,7 @@ fn worksheet_header_fonts_reach_titles_and_row_numbers_with_one_undo() {
     });
     settle(&mut h);
     let before = project(&h).clone();
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
     let before_heading = painted_size(&h, &heading);
     let before_caption = painted_size(&h, "Long Name");
     let before_row = painted_size(&h, "2");
@@ -772,7 +772,7 @@ fn worksheet_header_fonts_reach_titles_and_row_numbers_with_one_undo() {
 
 #[test]
 fn f4_heading_colors_keep_separate_drafts_and_paint_the_corner_and_captions() {
-    use sheaf_core::color::Color;
+    use argos_core::color::Color;
 
     let mut h = start_sheet("worksheet-heading-colors");
     let id = project(&h).workbooks().next().unwrap().id;
@@ -823,9 +823,9 @@ fn standard_font_scales_the_grid_and_data_can_reset_to_it() {
     });
     settle(&mut h);
     let before = project(&h).clone();
-    let heading = sheaf_core::sheet_print::head_name(sheet(&h), 0);
+    let heading = argos_core::sheet_print::head_name(sheet(&h), 0);
 
-    let heading_center = |h: &Harness<'static, SheafApp>| h.get_by_label(&heading).rect().center().x;
+    let heading_center = |h: &Harness<'static, ArgosApp>| h.get_by_label(&heading).rect().center().x;
     let before_x = heading_center(&h);
     open(&mut h);
     size(&mut h, "12");
@@ -852,8 +852,8 @@ fn standard_font_scales_the_grid_and_data_can_reset_to_it() {
 
 #[test]
 fn f4_data_colors_keep_drafts_across_categories_and_restore_with_undo() {
-    use sheaf_core::cellformat::DataColors;
-    use sheaf_core::color::Color;
+    use argos_core::cellformat::DataColors;
+    use argos_core::color::Color;
 
     let mut h = start_sheet("worksheet-data-colors");
     let before = project(&h).clone();
@@ -877,7 +877,7 @@ fn f4_data_colors_keep_drafts_across_categories_and_restore_with_undo() {
 
 #[test]
 fn f4_data_missing_display_controls_numeric_markers_and_can_be_undone() {
-    use sheaf_core::ColumnData;
+    use argos_core::ColumnData;
 
     let mut h = start_sheet("worksheet-missing-display");
     let book = project(&h).workbooks().next().unwrap().id;
@@ -914,8 +914,8 @@ fn f4_data_missing_display_controls_numeric_markers_and_can_be_undone() {
 
 #[test]
 fn f4_standard_colors_keep_their_draft_and_clear_independently() {
-    use sheaf_core::cellformat::CategoryColors;
-    use sheaf_core::color::Color;
+    use argos_core::cellformat::CategoryColors;
+    use argos_core::color::Color;
 
     let mut h = start_sheet("worksheet-standard-colors");
     let before = project(&h).clone();
@@ -948,7 +948,7 @@ fn f4_standard_colors_keep_their_draft_and_clear_independently() {
 
 #[test]
 fn f4_column_label_colors_keep_a_separate_draft_and_repaint_the_grid() {
-    use sheaf_core::color::Color;
+    use argos_core::color::Color;
 
     let mut h = start_sheet("worksheet-column-label-colors");
     let before = project(&h).clone();
@@ -976,8 +976,8 @@ fn f4_column_label_colors_keep_a_separate_draft_and_repaint_the_grid() {
 
 #[test]
 fn f4_individual_label_colors_keep_independent_drafts_and_clear_to_inherited_colors() {
-    use sheaf_core::cellformat::CategoryColors;
-    use sheaf_core::color::Color;
+    use argos_core::cellformat::CategoryColors;
+    use argos_core::color::Color;
 
     let mut h = start_sheet("worksheet-individual-label-colors");
     let id = project(&h).workbooks().next().unwrap().id;
@@ -1043,7 +1043,7 @@ fn f4_formula_font_overrides_label_defaults_and_undo_restores_the_sheet() {
 }
 
 fn label_family_fixture() -> String {
-    let names: Vec<_> = sheaf_plot::SystemFonts::shared()
+    let names: Vec<_> = argos_plot::SystemFonts::shared()
         .database()
         .faces()
         .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
@@ -1056,7 +1056,7 @@ fn label_family_fixture() -> String {
         .clone()
 }
 
-fn family(h: &mut Harness<'static, SheafApp>, current: &str, next: &str) {
+fn family(h: &mut Harness<'static, ArgosApp>, current: &str, next: &str) {
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(current)).click();
     settle(h);
     if next != "Automatic" {
@@ -1095,7 +1095,7 @@ fn label_family_drafts_keep_sizes_sparse_and_apply_undo_cancel_and_automatic() {
     assert!(s.cell_formats.is_empty());
     assert!(s.font_defaults.data.is_none());
     assert_eq!(painted_size(&h, "4.5"), [12.0]);
-    let svg = sheaf_plot::sheet_image_svg(s).unwrap();
+    let svg = argos_plot::sheet_image_svg(s).unwrap();
     assert!(svg.contains(&chosen) && svg.contains("Alpha"));
     let applied = project(&h).clone();
     let rev = h.state().doc.revision();
@@ -1133,7 +1133,7 @@ fn label_family_only_defaults_save_reopen_and_reach_new_columns_without_data_fon
     click(&mut h, "OK");
     h.state_mut().doc.apply("Future label", |p| {
         let col =
-            p.add_column(id, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![101.0])).unwrap();
+            p.add_column(id, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![101.0])).unwrap();
         let c = p.workbook_mut(id).unwrap().sheet_mut().column_mut(col).unwrap();
         c.long_name = "Gamma".into();
         c.width = Some(20);
@@ -1143,12 +1143,12 @@ fn label_family_only_defaults_save_reopen_and_reach_new_columns_without_data_fon
     assert_eq!(painted_size(&h, "101"), [12.0]);
     let c = sheet(&h).columns.last().unwrap().id;
     assert_eq!(sheet(&h).format_index().resolve_label(sheet(&h), c, &LabelKind::LongName).font, Some(chosen.as_str()));
-    assert!(sheaf_io::opj::write(project(&h)).unwrap().warnings.iter().any(|w| w.contains("cell formatting")));
-    for extension in ["sheaf", "opj"] {
+    assert!(argos_io::opj::write(project(&h)).unwrap().warnings.iter().any(|w| w.contains("cell formatting")));
+    for extension in ["argos", "opj"] {
         let path = data_file("worksheet-label-family-output").with_extension(extension);
         h.state_mut().save_to(path.clone());
         if extension == "opj" {
-            assert!(sheaf_io::save::companion_path(&path).exists());
+            assert!(argos_io::save::companion_path(&path).exists());
         }
         let back = start(vec![path]);
         assert_eq!(sheet(&back).font_defaults, sheet(&h).font_defaults);
@@ -1262,7 +1262,7 @@ fn label_only_defaults_reopen_in_both_project_formats_and_style_future_columns()
     click(&mut h, "OK");
     h.state_mut().doc.apply("New column", |p| {
         let col =
-            p.add_column(id, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![101.0])).unwrap();
+            p.add_column(id, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![101.0])).unwrap();
         let column = p.workbook_mut(id).unwrap().sheet_mut().column_mut(col).unwrap();
         column.long_name = "Gamma".into();
         column.width = Some(20);
@@ -1270,15 +1270,15 @@ fn label_only_defaults_reopen_in_both_project_formats_and_style_future_columns()
     settle(&mut h);
     assert_eq!(painted_size(&h, "Gamma"), [24.0]);
     assert_eq!(painted_size(&h, "101"), [12.0]);
-    let out = sheaf_io::opj::write(project(&h)).unwrap();
+    let out = argos_io::opj::write(project(&h)).unwrap();
     assert!(out.warnings.iter().any(|w| w.contains("cell formatting")));
-    let svg = sheaf_plot::sheet_image_svg(sheet(&h)).unwrap();
+    let svg = argos_plot::sheet_image_svg(sheet(&h)).unwrap();
     assert!(svg.contains("Gamma"));
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = data_file("worksheet-label-font-output").with_extension(extension);
         h.state_mut().save_to(path.clone());
         if extension == "opj" {
-            assert!(sheaf_io::save::companion_path(&path).exists());
+            assert!(argos_io::save::companion_path(&path).exists());
         }
         let back = start(vec![path]);
         assert_eq!(sheet(&back).font_defaults, sheet(&h).font_defaults);

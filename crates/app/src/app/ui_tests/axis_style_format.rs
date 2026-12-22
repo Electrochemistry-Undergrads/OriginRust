@@ -1,19 +1,19 @@
 //! Axis Styles context entries reuse the published typed style group without scales.
 use super::*;
-use sheaf_core::{
+use argos_core::{
     Color,
     format_clip::AxisPart,
     graph::{Axis, Font, TickDirection},
     layers::NewLayerKind,
 };
 
-fn axis(g: &sheaf_core::Graph, layer: usize, y: bool) -> &Axis {
+fn axis(g: &argos_core::Graph, layer: usize, y: bool) -> &Axis {
     if y { &g.layers[layer].y_axis } else { &g.layers[layer].x_axis }
 }
-fn axis_mut(g: &mut sheaf_core::Graph, layer: usize, y: bool) -> &mut Axis {
+fn axis_mut(g: &mut argos_core::Graph, layer: usize, y: bool) -> &mut Axis {
     if y { &mut g.layers[layer].y_axis } else { &mut g.layers[layer].x_axis }
 }
-fn fixture(tag: &str, layer: usize, y: bool) -> (Harness<'static, SheafApp>, WindowId) {
+fn fixture(tag: &str, layer: usize, y: bool) -> (Harness<'static, ArgosApp>, WindowId) {
     let mut h = start(vec![data_file(&format!("axis-styles-{tag}-{layer}-{y}"))]);
     show_window(&mut h, "Graph1 - sample");
     let id = graph(&h).id;
@@ -48,11 +48,11 @@ fn fixture(tag: &str, layer: usize, y: bool) -> (Harness<'static, SheafApp>, Win
     settle(&mut h);
     (h, id)
 }
-fn pick(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn pick(h: &mut Harness<'static, ArgosApp>, label: &str) {
     menu_entry(h, label).click();
     settle(h);
 }
-fn axis_menu(h: &mut Harness<'static, SheafApp>, layer: usize, y: bool) {
+fn axis_menu(h: &mut Harness<'static, ArgosApp>, layer: usize, y: bool) {
     let at = on(h, layer, if y { ObjectKind::YAxis } else { ObjectKind::XAxis });
     right_click_at(h, at);
 }
@@ -129,7 +129,7 @@ fn exercise(copy: &str, paste: &str) {
         h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
         settle(&mut h);
         assert_eq!(project(&h), &expected);
-        assert!(sheaf_plot::render_svg(project(&h), id).unwrap().contains("#FF0000"));
+        assert!(argos_plot::render_svg(project(&h), id).unwrap().contains("#FF0000"));
     }
 }
 #[test]

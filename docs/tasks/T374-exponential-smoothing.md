@@ -1,7 +1,7 @@
 # T374: Exponential smoothing forecast
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 42). HANDOFF C (Origin 2024b Pro Time Series
-Analysis app, "forecast future observations"): Statistics > Exponential Smoothing Forecast... and `sheaf analyze
+Analysis app, "forecast future observations"): Statistics > Exponential Smoothing Forecast... and `argos analyze
 forecast` smooth each series by simple, Holt or additive or multiplicative Holt-Winters exponential smoothing with
 fitted or given constants, and forecast a number of steps, with the one-step forecasts, residuals and a graph. Not
 measured in Origin.

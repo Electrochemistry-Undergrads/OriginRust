@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Sheaf's application icon from the owner's logo, docs/brand/sheaf.png.
+"""Build Argos's application icon from the owner's logo, docs/brand/sheaf.png.
 
     python3 tools/make-icon.py                 # writes crates/app/assets/icon/ (rust tile, the chosen look)
     python3 tools/make-icon.py --style paper   # the logo's rust S on a paper-white tile instead
@@ -7,14 +7,14 @@
 The logo (the bronze S) is kept as drawn: its outline comes from the logo's alpha channel, cleaned of
 the faint specks around it and smoothed. It is set in paper white on a rounded tile in the logo's rust
 (the owner chose this look on 2026-11-14), in the macOS icon grid (an 824 of 1024 body with a shadow),
-over a faint graph-paper grid, since Sheaf is a plotting program. Sizes
+over a faint graph-paper grid, since Argos is a plotting program. Sizes
 of 32 pixels and less use a plainer tile with a larger S and no grid, so the letter stays readable.
 
 Outputs (all in crates/app/assets/icon/):
-  sheaf-1024.png   master image
-  sheaf-256.png    the window and Dock icon the app embeds (crates/app/src/main.rs)
-  sheaf.ico        Windows icon, 16 to 256 pixels
-  Sheaf.icns       macOS icon (only when `iconutil` exists, that is on macOS)
+  argos-1024.png   master image
+  argos-256.png    the window and Dock icon the app embeds (crates/app/src/main.rs)
+  argos.ico        Windows icon, 16 to 256 pixels
+  Argos.icns       macOS icon (only when `iconutil` exists, that is on macOS)
 
 Needs Pillow and NumPy.
 """
@@ -159,23 +159,23 @@ def main() -> int:
     big, small = tile(mask, small=False), tile(mask, small=True)
     pick = lambda px: sized(small if px <= 32 else big, px)  # noqa: E731
 
-    pick(1024).save(OUT / "sheaf-1024.png", optimize=True)
-    pick(256).save(OUT / "sheaf-256.png", optimize=True)
+    pick(1024).save(OUT / "argos-1024.png", optimize=True)
+    pick(256).save(OUT / "argos-256.png", optimize=True)
 
     ico_sizes = [16, 24, 32, 48, 64, 128, 256]
     imgs = [pick(px) for px in ico_sizes]
-    imgs[-1].save(OUT / "sheaf.ico", sizes=[(s, s) for s in ico_sizes], append_images=imgs[:-1])
+    imgs[-1].save(OUT / "argos.ico", sizes=[(s, s) for s in ico_sizes], append_images=imgs[:-1])
 
     if shutil.which("iconutil"):
         with tempfile.TemporaryDirectory() as tmp:
-            iconset = Path(tmp) / "Sheaf.iconset"
+            iconset = Path(tmp) / "Argos.iconset"
             iconset.mkdir()
             for pt in (16, 32, 128, 256, 512):
                 pick(pt).save(iconset / f"icon_{pt}x{pt}.png")
                 pick(pt * 2).save(iconset / f"icon_{pt}x{pt}@2x.png")
-            subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(OUT / "Sheaf.icns")], check=True)
+            subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(OUT / "Argos.icns")], check=True)
     else:
-        print("iconutil not found (not macOS): Sheaf.icns left as it was", file=sys.stderr)
+        print("iconutil not found (not macOS): Argos.icns left as it was", file=sys.stderr)
 
     for f in sorted(OUT.iterdir()):
         print(f"{f.relative_to(ROOT)}  {f.stat().st_size // 1024} KB")

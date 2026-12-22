@@ -1,13 +1,13 @@
-# Sheaf MCP server (`sheaf-mcp`)
+# Argos MCP server (`argos-mcp`)
 
-Sheaf's own interface for AI assistants. Design: ADR 0011 (headless server) and ADR 0013 (attach to the
-open desktop app). Clean-room: the tool names and shapes are Sheaf's. Status: sections 1 to 10 are
-T25 phase 1 (done); section 11 specifies phase 2, `sheaf-mcp --attach` (built). The tools
+Argos's own interface for AI assistants. Design: ADR 0011 (headless server) and ADR 0013 (attach to the
+open desktop app). Clean-room: the tool names and shapes are Argos's. Status: sections 1 to 10 are
+T25 phase 1 (done); section 11 specifies phase 2, `argos-mcp --attach` (built). The tools
 that exist at any time are the ones `tools/list` returns.
 
 ## 1. Process and framing
 
-- Binary `sheaf-mcp`, stdio transport. Options: `--root DIR` (repeatable), `--attach` (phase 2, section
+- Binary `argos-mcp`, stdio transport. Options: `--root DIR` (repeatable), `--attach` (phase 2, section
   11), `--version`, `--help`.
 - Messages are JSON-RPC 2.0, UTF-8, one per line, no embedded newlines, on stdin and stdout.
 - Stdout carries protocol messages only. Logs go to stderr. End of stdin ends the process, exit code 0.
@@ -30,7 +30,7 @@ None of the three changes a message used here, except that `structuredContent` i
 
 | Method | Behaviour |
 | --- | --- |
-| `initialize` | Result: `protocolVersion`, `capabilities` = `{"tools":{"listChanged":false},"resources":{"subscribe":false,"listChanged":false},"prompts":{"listChanged":false}}`, `serverInfo` = `{"name":"sheaf-mcp","version":<crate version>}`, `instructions` (short text on names as handles and on the roots). |
+| `initialize` | Result: `protocolVersion`, `capabilities` = `{"tools":{"listChanged":false},"resources":{"subscribe":false,"listChanged":false},"prompts":{"listChanged":false}}`, `serverInfo` = `{"name":"argos-mcp","version":<crate version>}`, `instructions` (short text on names as handles and on the roots). |
 | `notifications/initialized` | Accepted, no reply. |
 | `ping` | Result `{}`. |
 | `tools/list` | `{"tools":[{name, description, inputSchema, annotations}]}`. No paging. `annotations.readOnlyHint` is true for tools that change neither the project nor any file. |
@@ -86,13 +86,13 @@ nothing to say.
 
 **`new_project`** `{}`. Replaces the project with an empty one. Result `{summary}` (as `list_contents`).
 
-**`open_project`** `{path}` for `.opj`, `.opju`, `.sheaf`. Result
+**`open_project`** `{path}` for `.opj`, `.opju`, `.argos`. Result
 `{path, foreign, companion_used, warnings, summary}`. `foreign` is true for an Origin file; saving over
 it later first copies it to `.bak` (ADR 0008).
 
 **`save_project`** `{path?}`. Default: the path the project was opened from or last saved to;
 required for a new project. `.opj` (or no extension) writes the Origin project, plus
-`<name>.opj.sheaf` when something cannot be stored. `.sheaf` writes a Sheaf project. `.opju` is
+`<name>.opj.argos` when something cannot be stored. `.argos` writes an Argos project. `.opju` is
 refused. Result `{path, companion?, companion_removed, backup?, warnings}`. When the `.opj` writer
 refuses the project, only the companion is written: the call is a tool error whose text names the
 companion and the reason, and `structuredContent` has `{companion, refusal}`.
@@ -117,14 +117,14 @@ companion and the reason, and `structuredContent` has `{companion, refusal}`.
 
 `files` takes files, folders and wildcards. `layout` defaults to `books` (one workbook per file);
 `sheets` puts each file in a sheet of one workbook. `format` and the option defaults are those of
-`sheaf import`. An Excel file (`.xls`, `.xlsx`, `.xlsm`) becomes one workbook with a sheet per Excel
+`argos import`. An Excel file (`.xls`, `.xlsx`, `.xlsm`) becomes one workbook with a sheet per Excel
 sheet; `excel.sheets` picks sheets, `excel.include_hidden` adds hidden ones, and the header and row
 settings of `ascii` apply too (see `docs/spec/import-excel.md`). `plot` adds a default graph per book. Result
 `{imported:[{file, book, format, suggested_template, warnings}], errors:[string], graphs:[string]}`.
 A file that fails is listed in `errors` and the others are imported; the call is a tool error only
 when no file was imported.
 
-**`list_contents`** `{book?}` (everything when omitted). The same facts as `sheaf info`:
+**`list_contents`** `{book?}` (everything when omitted). The same facts as `argos info`:
 
 ```json
 {"folders":[{"name":"","windows":["Book1"],"folders":[]}],
@@ -153,15 +153,15 @@ it to continue.
 
 **`set_column_values`** `{book?, sheet?, column, formula, rows?, create?: {designation?, long_name?, units?}}` (`rows` is
 "FROM:TO", counted from 1, an end may be empty).
-Sets a column from a formula of Sheaf's expression language (`docs/spec/expression-language.md`, for
+Sets a column from a formula of Argos's expression language (`docs/spec/expression-language.md`, for
 example `col(B)*1000`). A column that does not exist is created when `create` is given. Result
 `{book, sheet, column, created, rows, recalculate: "none|auto|manual"}` (`book` and `sheet` name what was used). A column made by `create` is removed again when
 the formula fails. Limit: 10 000 000 rows. Nothing changes on error.
 
 **`batch_process`** `{files, template, summary?, identifier?, delete_books?}` (T238, workbook-model 13p):
-File > Batch Processing... and `sheaf batch` on the session project: one workbook per data file (files,
+File > Batch Processing... and `argos batch` on the session project: one workbook per data file (files,
 folders and wildcards as `import_files`, read with the default options) made from the workbook or
-analysis template file `template` (`.sheafbooktemplate`, checked against the roots), the template's
+analysis template file `template` (`.argosbooktemplate`, checked against the roots), the template's
 analysis runs and formulas run again; with `summary` a new Batch Summary book stacks that template
 sheet of every book, led by a column of file names named `identifier` (default `Dataset`);
 `delete_books` (only with `summary`) removes the books made. A summary sheet the template lacks, or
@@ -198,12 +198,12 @@ summary: {book, sheet, rows} | null, deleted, errors}`. Attached, one undo step
  "options": {}}
 ```
 
-`template` takes the names of `sheaf plot --template` (`Template::from_name`). `y` defaults to the
+`template` takes the names of `argos plot --template` (`Template::from_name`). `y` defaults to the
 sheet's Y columns. `graph` restyles that graph instead of creating one; omit `template`, `y` and `y2` with it. `panels` fields and values are
-those of `sheaf plot --panels` and its panel flags. `overlay_files` imports each file and overlays
+those of `argos plot --panels` and its panel flags. `overlay_files` imports each file and overlays
 each file's Y columns. `text_labels` and `draw` positions are fractions of the layer frame, (0,0) the
 top left; `size` sets the page size (the same as `style.width` and `style.height`, not both). The
-`style` fields are those of `sheaf plot`'s style flags. Result `{graph, created, plots, book, sheet, warnings}` (`book` and `sheet` name the data plotted, and are
+`style` fields are those of `argos plot`'s style flags. Result `{graph, created, plots, book, sheet, warnings}` (`book` and `sheet` name the data plotted, and are
 `null` when an existing graph was restyled). Rules kept from the CLI: panels do not
 combine with double-Y or waterfall templates; a waterfall takes no `y2`; `graph` and `panels` are
 exclusive; `y2` and `graph` are exclusive; `overlay_files` excludes `book` and `sheet`. Style values
@@ -247,7 +247,7 @@ keeps its full size. Result `{graph, path?, format, width_px, height_px, bytes}`
 `graphs` (names, in page order) or `all_graphs` (every graph, in project order) put several graphs
 into one PDF, one page per graph, as Origin 2018b's multi-page PDF export (expGraph `multipage`).
 Each page is the one-graph PDF export of that graph with the same size and margin settings, and
-each passes the pixel cap. Neither goes with `graph`; names resolve as `graph` does. Sheaf's own
+each passes the pixel cap. Neither goes with `graph`; names resolve as `graph` does. Argos's own
 rules, not measured in Origin: with more than one graph a `path` is required, the format must be
 pdf (by `format` or the extension), `return_image: true` is refused (no image is returned), and
 more than 500 pages (a repeated name counts each time) is refused, writing no file.
@@ -265,7 +265,7 @@ extension is written as `NAME.xlsx` (the reply says so), headless and attached.
 **`list_analysis_tools`** `{}`. Result
 `{tools:[{name, summary, options:[{name, type, default, description, required, choices?}], second_column, bridged?, input_schema?}]}`.
 It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then every other tool of
-`sheaf analyze` with `bridged: true` and the JSON Schema of its options in `input_schema`.
+`argos analyze` with `bridged: true` and the JSON Schema of its options in `input_schema`.
 
 **`analyze`**
 
@@ -278,7 +278,7 @@ It names exactly what `analyze` accepts: the 21 hand-mapped tools first, then ev
  "output": "next_to_input"}
 ```
 
-`analyze` reaches every tool of `sheaf analyze`: the CLI command has 64 subcommands and all of them
+`analyze` reaches every tool of `argos analyze`: the CLI command has 64 subcommands and all of them
 are tools here (`peaks` and `stats` are also accepted under their command-line names). Names are the
 command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannwhitney`, `anova2`,
 `signal_correlation`); a name with `-` is accepted too, and so is any case. Two kinds:
@@ -293,7 +293,7 @@ command name with `_` for `-` (`fft_filter`, `reduce_dup`, `column_math`, `mannw
   signrank, rowstats, grubbs, dixon, sign, ks2, mediantest, friedman, kruskal, corr, histogram, crosstab,
   discfreq, bin2d, normality, distfit, probplot, qqplot, pca, roc, kmeans, kaplan_meier, graphsummary,
   sort, filter). Their options are generated
-  from the command line's own option definitions (`sheaf_ops::args`, clap), so a new option or
+  from the command line's own option definitions (`argos_ops::args`, clap), so a new option or
   a changed default of the CLI appears here without new code and the values are checked by the same
   rules. Each option key is the long option name with `_` for `-` (`--no-graph` is `no_graph`,
   `--row-ranges` is `row_ranges`); the kebab form is accepted. A flag is a boolean (`false` is the same as
@@ -327,7 +327,7 @@ The result names the new sheet and fully qualified result columns. The result is
 ```
 
 `table` is null when a tool writes columns only; the values are then in the new columns (read them
-with `read_columns`). Missing values are `null`. The numbers equal those of `sheaf analyze` for the
+with `read_columns`). Missing values are `null`. The numbers equal those of `argos analyze` for the
 same file and options. Bridged `sort` answers `{sheet, sorted_by, rows}` and `filter` answers
 `{sheet, rows, before}`. A long name that two workbooks or two columns share is refused with the
 short names to use instead of being resolved to the first.
@@ -427,10 +427,10 @@ The text names only tools and options of this server.
 
 | URI | Content |
 | --- | --- |
-| `sheaf://project` | `application/json`: the `list_contents` result. |
-| `sheaf://app` | `application/json`: current desktop window, selection, Data Reader pin and dialog/edit state; listed only by an attached desktop host (section 11.18). |
-| `sheaf://column/{book}/{sheet}/{column}` | `text/csv` (template): the column with its X column, at most 10 000 rows; a header line carries the long name and unit. |
-| `sheaf://graph/{name}.png` | `image/png` blob (template), 150 dpi. |
+| `argos://project` | `application/json`: the `list_contents` result. |
+| `argos://app` | `application/json`: current desktop window, selection, Data Reader pin and dialog/edit state; listed only by an attached desktop host (section 11.18). |
+| `argos://column/{book}/{sheet}/{column}` | `text/csv` (template): the column with its X column, at most 10 000 rows; a header line carries the long name and unit. |
+| `argos://graph/{name}.png` | `image/png` blob (template), 150 dpi. |
 
 `resources/list` lists the project, each graph, and each column of the active sheet. Resource reads obey
 the limits of section 7. No resource reads a file by path.
@@ -439,9 +439,9 @@ the limits of section 7. No resource reads a file by path.
 
 - **Roots.** Only `--root` folders. A path is made absolute and canonical (links and `..` resolved; for
   a file not yet written, its nearest existing parent plus the file name) and must lie under a root.
-  Wildcard matches, the `.opj.sheaf` companion and the `.bak` copy are checked the same way. Refused
+  Wildcard matches, the `.opj.argos` companion and the `.bak` copy are checked the same way. Refused
   with `path is outside the allowed folders: <path>`. Without `--root` nothing is allowed: a tool that
-  names a file fails with `no folder is allowed: start sheaf-mcp with --root DIR`. A link that points
+  names a file fails with `no folder is allowed: start argos-mcp with --root DIR`. A link that points
   nowhere is refused (a write through it could land anywhere). Network shares (`\\host\share`,
   `//host/share`, `\\?\UNC\...`), device paths (`\\.\...`, `\\?\GLOBALROOT\...`) and reserved Windows
   device names in any part (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, with or without an
@@ -459,7 +459,7 @@ the limits of section 7. No resource reads a file by path.
 ## 8. Errors
 
 A failing tool returns `{"content":[{"type":"text","text":"<message>"}],"isError":true}`. The message
-is the CLI's, produced by `sheaf-ops`, with the cause chain joined by `: ` and without the `error: `
+is the CLI's, produced by `argos-ops`, with the cause chain joined by `: ` and without the `error: `
 prefix. Where a shared message names a CLI flag, the request from JSON names the parameter instead
 (`x_min and x_max must differ`, not `--x-min ...`); the rest of the text is identical. Argument
 errors name the field (`missing field "formula"`). Partial success (some files not imported) is not
@@ -467,13 +467,13 @@ an error; see `import_files`.
 
 ## 9. Setup
 
-Build: `cargo build --release -p sheaf-mcp`. The binary is `target/release/sheaf-mcp` (`.exe` on
-Windows). On macOS `tools/make-macos-app.sh` copies it into `Sheaf.app/Contents/MacOS/`.
+Build: `cargo build --release -p argos-mcp`. The binary is `target/release/argos-mcp` (`.exe` on
+Windows). On macOS `tools/make-macos-app.sh` copies it into `Argos.app/Contents/MacOS/`.
 
 **Claude Code**
 
 ```
-claude mcp add sheaf -- /path/to/sheaf-mcp --root ~/Data
+claude mcp add argos -- /path/to/argos-mcp --root ~/Data
 ```
 
 Add `--scope project` to share the entry through `.mcp.json`. Check with `claude mcp list`.
@@ -481,26 +481,26 @@ Add `--scope project` to share the entry through `.mcp.json`. Check with `claude
 **Claude Desktop** (`claude_desktop_config.json`, Settings > Developer > Edit Config)
 
 ```json
-{"mcpServers":{"sheaf":{"command":"C:\\Program Files\\Sheaf\\sheaf-mcp.exe",
+{"mcpServers":{"argos":{"command":"C:\\Program Files\\Argos\\argos-mcp.exe",
                         "args":["--root","C:\\Users\\me\\Data"]}}}
 ```
 
 Restart Claude Desktop after editing.
 
-**Other stdio clients.** Start `sheaf-mcp --root <folder>` as a child process with pipes, send
+**Other stdio clients.** Start `argos-mcp --root <folder>` as a child process with pipes, send
 `initialize`, then `notifications/initialized`, then use the methods of section 3. A quick test:
 
 ```
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | sheaf-mcp --root .
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | argos-mcp --root .
 ```
 
 ## 10. Tests
 
 `crates/mcp/tests/` starts the binary with pipes and runs `initialize`, `tools/list` and a
 `tools/call` chain import, plot, analyze, fit, export, save on synthetic files (`gen_chi.js` or the
-fixtures). It compares the numbers with `sheaf-ops` called directly, which the CLI also calls. Unit
+fixtures). It compares the numbers with `argos-ops` called directly, which the CLI also calls. Unit
 tests cover the root check (`..`, links, companion and backup paths), paging of `read_columns`, and
-that every tool's schema accepts its documented example. `tests/analyze_bridge.rs` enumerates the subcommands of `sheaf analyze` from clap and checks that each is reachable by name through `analyze` and survives empty options, and compares the numbers of ten bridged tools with the CLI code run in-process. `tests/hardening.rs` covers links inside a root that point outside, shared long names and notifications. The tests of phase 2 are listed in section 11.15.
+that every tool's schema accepts its documented example. `tests/analyze_bridge.rs` enumerates the subcommands of `argos analyze` from clap and checks that each is reachable by name through `analyze` and survives empty options, and compares the numbers of ten bridged tools with the CLI code run in-process. `tests/hardening.rs` covers links inside a root that point outside, shared long names and notifications. The tests of phase 2 are listed in section 11.15.
 
 Phase 2 also changes the headless server (section 11.10): it runs its project in a `Document`, so a
 formula column follows `set_column_values`, `fit` is atomic (a failed plot write undoes the fit), and
@@ -514,34 +514,34 @@ says otherwise. The tool names, arguments and result shapes do not change, excep
 
 ### 11.1 Overview
 
-The desktop app (`sheaf-app`) can listen on a local endpoint. `sheaf-mcp --attach` does not open a
+The desktop app (`argos-app`) can listen on a local endpoint. `argos-mcp --attach` does not open a
 project of its own: it forwards the tool calls of the assistant to the running app. Each change is one
 undo step of the app's project, windows the assistant creates open as usual, and the owner sees every
 change and can undo it within the undo limit (100 steps; files written to disk are not undone). Results
-equal those of the headless server and the CLI, because the app runs the same `sheaf-mcp` and `sheaf-ops`
+equal those of the headless server and the CLI, because the app runs the same `argos-mcp` and `argos-ops`
 code (section 11.10).
 
-Options of `sheaf-mcp` added: `--attach`. With `--attach`, `--root DIR` (repeatable) lists the folders the
+Options of `argos-mcp` added: `--attach`. With `--attach`, `--root DIR` (repeatable) lists the folders the
 assistant may touch. The proxy makes each root absolute and canonical (the code of section 7) and sends
 absolute paths only. The process still speaks MCP on stdio.
 
 The app side is off by default. The owner turns it on with Tools > `AI Assistants (MCP)` or with
-`sheaf-app --mcp`. The menu tick is the owner's consent to the link; the roots are chosen by the client
+`argos-app --mcp`. The menu tick is the owner's consent to the link; the roots are chosen by the client
 (section 11.13).
 
 ### 11.2 Run folder and discovery
 
-- **Candidates**, in this order. The first is the variable `SHEAF_MCP_RUN_DIR`, when set (tests and
-  unusual systems). On Linux `$XDG_RUNTIME_DIR/sheaf`, when that variable is set and absolute. Then the
-  data-directory fallback: `~/Library/Application Support/Sheaf/run` on macOS, `$XDG_DATA_HOME/sheaf/run`
-  or `~/.local/share/sheaf/run` on Linux, `%LOCALAPPDATA%\Sheaf\run` on Windows. The list is
-  `sheaf_io::recovery::run_dir_candidates()`. There is no `/tmp` fallback.
+- **Candidates**, in this order. The first is the variable `ARGOS_MCP_RUN_DIR`, when set (tests and
+  unusual systems). On Linux `$XDG_RUNTIME_DIR/argos`, when that variable is set and absolute. Then the
+  data-directory fallback: `~/Library/Application Support/Argos/run` on macOS, `$XDG_DATA_HOME/argos/run`
+  or `~/.local/share/argos/run` on Linux, `%LOCALAPPDATA%\Argos\run` on Windows. The list is
+  `argos_io::recovery::run_dir_candidates()`. There is no `/tmp` fallback.
 - **The app** listens in the first candidate that passes the checks below. **The client** probes every
   candidate, in order, because an assistant started by another program can have another environment
   than the app.
 - **Files.** `mcp.lock`, `mcp.json`, and on Unix `mcp.sock`.
   - `mcp.lock` is held with an exclusive `File::try_lock` for as long as the app listens, as
-    `sheaf_io::recovery::Session` does. The system drops the lock when the process ends, even after a crash.
+    `argos_io::recovery::Session` does. The system drops the lock when the process ends, even after a crash.
   - `mcp.json` is written atomically (mode 0600) after the endpoint is bound:
     `{"v":1,"pid":N,"app":"<version>","endpoint":{"kind":"unix","path":"/.../mcp.sock"}}` or
     `{"kind":"tcp","addr":"127.0.0.1:49152","token":"<64 hex>"}`.
@@ -562,7 +562,7 @@ The app side is off by default. The owner turns it on with Tools > `AI Assistant
   Only the selected runtime folder/files are changed, not the profile or parent folder. Restart
   an older Windows listener with the updated app if its public/inherited descriptor is refused.
 - **Unix socket.** A `UnixListener` on `mcp.sock`, set to mode 0600. A path longer than 100 bytes is
-  refused with a message that names `SHEAF_MCP_RUN_DIR`. The peer's user is not asked (`peer_cred` is
+  refused with a message that names `ARGOS_MCP_RUN_DIR`. The peer's user is not asked (`peer_cred` is
   unstable): the 0700 folder is the access control.
 - **Windows.** A `TcpListener` on `127.0.0.1`, port 0 (the system picks one), and a 256-bit token from
   `getrandom` (64 hex digits). The same TCP code is built on every platform and tested on all; Unix
@@ -573,15 +573,15 @@ The app side is off by default. The owner turns it on with Tools > `AI Assistant
   call `try_lock_shared`. If it gets the lock, no app listens there: unlock and go on. If the lock would
   block, read `mcp.json` (if it is missing, retry for 2 seconds, since the app writes it after the lock)
   and connect. A connection that fails goes on to the next folder. When nothing answers, the error names
-  the folders and the reason for each: `no Sheaf is listening (looked in: /run/user/1000/sheaf: no lock;
-  /home/me/.local/share/sheaf/run: does not exist); turn on Tools > AI Assistants (MCP) in Sheaf, or start
+  the folders and the reason for each: `no Argos is listening (looked in: /run/user/1000/argos: no lock;
+  /home/me/.local/share/argos/run: does not exist); turn on Tools > AI Assistants (MCP) in Argos, or start
   it with --mcp`. The proxy answers `initialize` and `tools/list` without the app, connects when the first
   call needs it, and connects again for a later call.
 
 ### 11.3 Framing and handshake
 
 JSON, one message per line, UTF-8, on the socket. A request line is at most 8 MiB. A reply line is at
-most 64 MiB (a PNG in base64 plus text). The reader is the one `sheaf-mcp` uses for stdin
+most 64 MiB (a PNG in base64 plus text). The reader is the one `argos-mcp` uses for stdin
 (`link/frame.rs`). An oversize request line is answered with an error and the connection is closed.
 
 The first line of a connection must be a hello, within 10 seconds. The clock runs whatever the peer sends:
@@ -606,7 +606,7 @@ exist or is not a folder gives an error reply and the connection is closed. An e
 behaviour: no folder is allowed.
 
 Up to 8 connections may be open (a connection that has not finished its hello counts). A ninth gets the
-error `Sheaf is busy with other assistants; try again` and is closed.
+error `Argos is busy with other assistants; try again` and is closed.
 
 ### 11.4 Requests and replies
 
@@ -618,7 +618,7 @@ Each request has a number `id` chosen by the client. One call may be in flight p
 | `{"id":1,"op":"call","name":"plot","args":{...},"structured":true}` | A `tools/call`. `structured` is true when the negotiated protocol is `2025-06-18`. |
 | `{"id":2,"op":"cancel","target":1}` | Cancel the call `1` if it has not started. The reply is `{"id":2,"result":{"cancelled":true}}` or `false`. When it is `true`, call `1` is answered with the error `-32800` `cancelled`. |
 | `{"id":3,"op":"resources_list"}` | The `resources/list` result of section 6 for the live project. |
-| `{"id":4,"op":"resource_read","uri":"sheaf://project"}` | The `resources/read` result. |
+| `{"id":4,"op":"resource_read","uri":"argos://project"}` | The `resources/read` result. |
 
 Replies: `{"id":1,"result":{...}}` where `result` is exactly what `tools/call` (or the resource method)
 returns in section 3, or `{"id":1,"error":{"code":-32602,"message":"..."}}` for a protocol failure
@@ -628,17 +628,17 @@ turned off, the change limit). A failing tool is still a `result` with `isError:
 again and refuses an unknown one.
 
 The app can also write a line that answers no request, then closes the connection:
-`{"notice":{"kind":"replaced","message":"the project in Sheaf was replaced"}}` or
+`{"notice":{"kind":"replaced","message":"the project in Argos was replaced"}}` or
 `{"notice":{"kind":"closed","message":"the owner turned the link off"}}`.
 
 ### 11.5 What the proxy answers by itself
 
 `initialize`, `ping`, `tools/list`, `prompts/list`, `prompts/get`, `resources/templates/list` and
-notifications are answered in `sheaf-mcp` with no app. `tools/list` shows 15 tools: the 18 of section 5
+notifications are answered in `argos-mcp` with no app. `tools/list` shows 15 tools: the 18 of section 5
 minus the three with `headless_only` (`new_project`, `open_project`, `save_project`). A call to one of
 the three is answered by the proxy with the tool error `not available while attached: the person using
-Sheaf opens and saves projects` (the app refuses it too, whatever the client). The `instructions` text of
-`initialize` is replaced: the assistant is attached to a project that a person has open in Sheaf; every
+Argos opens and saves projects` (the app refuses it too, whatever the client). The `instructions` text of
+`initialize` is replaced: the assistant is attached to a project that a person has open in Argos; every
 change appears in the person's undo list as "AI: ..."; the person saves the file; name the sheet in calls,
 because an omitted sheet means the sheet the person has selected; a call may wait while the person has a
 dialog open or is typing in a cell; files written are never replaced, so pick a new name; and the folders
@@ -667,19 +667,19 @@ with writer shutdown deliberately omitted.
   If the call has started, the proxy goes on waiting.
 - The proxy waits at most **50 seconds** for a reply. Then it sends `cancel` and waits 2 seconds for the
   answer. If the app confirms that the job never started, the tool error is `the owner is busy or has a
-  dialog open in Sheaf; the call did not run; try again`. Otherwise it is `still running in Sheaf; check
+  dialog open in Argos; the call did not run; try again`. Otherwise it is `still running in Argos; check
   list_contents before retrying`. It then closes that connection and opens a new one for the next call,
   and ignores any reply that arrives late for an old id.
 - **No automatic retry of a mutating call.** A request is written once. If writing fails before any byte
   was sent, the proxy connects again and writes it once more. If the write succeeded and the reply was
-  lost (the app closed), the proxy returns the tool error `connection to Sheaf lost; check the project
+  lost (the app closed), the proxy returns the tool error `connection to Argos lost; check the project
   before retrying`, because the change may have been made.
 - A `notice` of kind `replaced` is kept by the proxy and returned once, as a tool error to the call in
-  flight or to the next call (which is not sent): `the project in Sheaf was replaced; look at it again
+  flight or to the next call (which is not sent): `the project in Argos was replaced; look at it again
   with list_contents before changing anything`. The proxy then connects again for the call after.
 - End of stdin: every line read before it is still answered, on every path: the call that waits and the
   calls behind it finish and get their replies, then the proxy closes the link and exits with code 0. So
-  `printf '<request>' | sheaf-mcp --attach` is answered. (An assistant that stops without closing a
+  `printf '<request>' | argos-mcp --attach` is answered. (An assistant that stops without closing a
   call cancels it with `notifications/cancelled`; a call that already went to the app is not undone by
   the end of input.)
 
@@ -711,7 +711,7 @@ the first file name with `+N` for `import_files`. If nothing useful is found the
 Examples: `AI: plot Book1 B(Y)`, `AI: fit Gauss Book1 B(Y)`, `AI: simulate_curve Gauss Book1`, `AI: set_column_values Book1 C = A*2`,
 `AI: import_files run1.csv +2`.
 
-**One sanitizer** (`sheaf_mcp::link::sanitize(text, max_chars)`) cleans every string that came over the
+**One sanitizer** (`argos_mcp::link::sanitize(text, max_chars)`) cleans every string that came over the
 wire before the interface shows it: the undo name (60 characters), the client name (40), the roots in the
 tooltip, file names, and the error text of a failed call in the status bar and the Messages Log. It
 removes control characters (Unicode Cc), bidi controls and the other format characters (Cf, for example
@@ -739,7 +739,7 @@ per connection. They do socket work and queueing only; they never touch the proj
    (QUEUED, RUNNING, CANCELLED) and a reply sender for the writer thread. It puts the job on a queue (at
    most one per connection, so at most 8 jobs) and asks the window for a repaint. A `cancel` operation is
    handled by the reader thread at once: it tries to change the state from QUEUED to CANCELLED.
-2. Each frame the UI thread, in `SheafApp::live_step` (`crates/app/src/live.rs`, `Live::step`), pops the
+2. Each frame the UI thread, in `ArgosApp::live_step` (`crates/app/src/live.rs`, `Live::step`), pops the
    whole queue into a local pending list. It runs after the actions of the frame and before `sync_windows`. While a connection is open or a job is
    pending, the app asks for a repaint every 250 ms, so a lost wake-up cannot stall.
    `list_analysis_tools`, `list_fit_models` and `list_simulate_functions` never reach the UI thread: the connection's reader thread
@@ -755,7 +755,7 @@ per connection. They do socket work and queueing only; they never touch the proj
    path, the Origin source, the recovered path, the recovery folder and the run folder). Each frame
    `host::sweep` drops jobs that are no longer queued and cancels the old ones (item 6).
 6. A job that is still QUEUED 55 seconds after it was made is cancelled by the app with the reply `the
-   owner is busy or has a dialog open in Sheaf; the call did not run; try again`. This is the backstop for
+   owner is busy or has a dialog open in Argos; the call did not run; try again`. This is the backstop for
    clients other than the proxy, whose 50 seconds come first.
 7. A closed connection cancels its queued job; a running job finishes and its reply is dropped.
 8. After a mutating call the status bar and the Messages Log show the undo name. A failed call shows a
@@ -800,14 +800,14 @@ steps.
   - Reads see a dialog's live preview (item 3 of section 11.9).
 - `Session.path` and `Session.foreign` are not used while attached: nothing there saves or opens.
 - `Document` gains `set_limit(n)` and `generation()` (bumped by `replace`; the app drops the connections
-  when it changes, section 11.12). `sheaf-mcp` gains `getrandom` 0.3 as a direct dependency (already in
-  `Cargo.lock`) and no `unsafe` code. The app depends on the `sheaf-mcp` library; `sheaf-mcp` never
+  when it changes, section 11.12). `argos-mcp` gains `getrandom` 0.3 as a direct dependency (already in
+  `Cargo.lock`) and no `unsafe` code. The app depends on the `argos-mcp` library; `argos-mcp` never
   depends on the app.
 
 Modules of the library: `exec` (executor, labels, policy), `link` (`frame`, hello and operations,
 `sanitize`, `discovery`, `transport`, `host` that accepts connections and queues jobs, `client`), `proxy`
 (the stdio loop of section 11.6). `main.rs` only parses options. The app side is
-`crates/app/src/live.rs`: `Live` owns the host and runs the frame's work (`Live::step`), `SheafApp::live_step`
+`crates/app/src/live.rs`: `Live` owns the host and runs the frame's work (`Live::step`), `ArgosApp::live_step`
 calls it, and the status bar draws the chip.
 
 ### 11.11 Files the assistant writes
@@ -824,12 +824,12 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
   `rename`, which leaves a small race. A failed write leaves no temporary file. Headless writes are
   unchanged (section 7).
 - **The protected set** is computed for each call from the live document and refuses a new file with any of
-  these names: the open project's path, its `.sheaf` companion and its `.bak`; the Origin file it was read
+  these names: the open project's path, its `.argos` companion and its `.bak`; the Origin file it was read
   from with its companion and `.bak`; the original path of a recovered project; the temporary names
-  (`.<name>.<pid>.tmp`) of those files; any name that ends in `.opj`, `.opju`, `.sheaf`, `.bak` or `.lock`;
+  (`.<name>.<pid>.tmp`) of those files; any name that ends in `.opj`, `.opju`, `.argos`, `.bak` or `.lock`;
   and anything inside the recovery folder or the run folder. Names are compared by canonical parent plus
   file name, case-insensitively on macOS and Windows. Refused with `that name belongs to the project open
-  in Sheaf: <path>`. The rule matters although nothing is replaced: a planted `.bak` would stop the backup
+  in Argos: <path>`. The rule matters although nothing is replaced: a planted `.bak` would stop the backup
   of an Origin project (an older `.bak` is never replaced), and a file planted in the recovery folder
   would be offered back as a recovery.
 - **Names Windows would read as another name** are refused on every platform: a final component that ends
@@ -843,7 +843,7 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
 
 - **Menu.** Tools > `AI Assistants (MCP)`, a tick item. Ticked means the endpoint is listening. The state
   is never saved: the app starts with it off.
-- **Flag.** `sheaf-app --mcp` starts the app with the endpoint on. If it cannot start (another instance
+- **Flag.** `argos-app --mcp` starts the app with the endpoint on. If it cannot start (another instance
   holds it, the folder fails the checks), the app starts anyway and shows the reason in the status bar and
   the Messages Log.
 - **Status bar.** A boxed `AI: connected (n)` while at least one assistant is connected. The tooltip lists
@@ -864,9 +864,9 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
 
 **As built** (`crates/app/src/live.rs`, `app.rs`, `menus.rs`):
 
-- The tick item sits under Tools, after Autosave, and is ticked while the endpoint listens. `SheafApp::
+- The tick item sits under Tools, after Autosave, and is ticked while the endpoint listens. `ArgosApp::
   set_link` starts it with the folders of `Startup::mcp_dirs` (`run_dir_candidates()` in the app, none in
-  tests) and turns it off with `Live::stop`, which `on_exit` calls too. A start that fails (another Sheaf
+  tests) and turns it off with `Live::stop`, which `on_exit` calls too. A start that fails (another Argos
   holds the lock, no usable folder) is a status-bar warning and a Messages Log line; the tick stays off.
 - A connect and a disconnect write `AI assistant connected: <name> (may use: <roots>)` and
   `AI assistant disconnected: <name>` to the status bar and the Messages Log. The chip is `AI: connected (n)`;
@@ -905,13 +905,13 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
 
 | Situation | What the assistant sees |
 | --- | --- |
-| No app is listening | Tool error `no Sheaf is listening (looked in: ...)`. `tools/list` still works. |
-| Dialog open or cell edit for more than 50 s | Tool error `the owner is busy or has a dialog open in Sheaf; the call did not run; try again`. |
-| A call still running after 50 s | Tool error `still running in Sheaf; check list_contents before retrying`. Not retried. |
-| 8 connections open | Tool error `Sheaf is busy with other assistants; try again`. |
-| App quits during a call | Tool error `connection to Sheaf lost; check the project before retrying`. Not retried. |
+| No app is listening | Tool error `no Argos is listening (looked in: ...)`. `tools/list` still works. |
+| Dialog open or cell edit for more than 50 s | Tool error `the owner is busy or has a dialog open in Argos; the call did not run; try again`. |
+| A call still running after 50 s | Tool error `still running in Argos; check list_contents before retrying`. Not retried. |
+| 8 connections open | Tool error `Argos is busy with other assistants; try again`. |
+| App quits during a call | Tool error `connection to Argos lost; check the project before retrying`. Not retried. |
 | The owner turned the link off | Tool error `the owner turned the link off`. |
-| The owner replaced the project | One tool error `the project in Sheaf was replaced; ...`, then calls work on the new project. |
+| The owner replaced the project | One tool error `the project in Argos was replaced; ...`, then calls work on the new project. |
 | 1000 changes made on this connection | Tool error with the limit text of section 11.8. |
 | First line is not a hello, wrong token, or a bad or relative root | The connection is closed; for a bad root or token an error reply comes first. |
 | Second app instance | The app reports busy in the status bar; the first keeps the endpoint. |
@@ -955,7 +955,7 @@ In `crates/mcp` (no GUI):
 - The proxy: `ping` answered while a call waits; `notifications/cancelled` sends `cancel`; the 50 s
   timeout (clock injected) gives each of the two messages; a late reply is ignored; a lost reply is not
   retried; the `replaced` notice becomes one error; the hidden tools; end of stdin while waiting.
-- A process test of `sheaf-mcp --attach --root` against the fake host, and the no-app error.
+- A process test of `argos-mcp --attach --root` against the fake host, and the no-app error.
 
 In `crates/app` (`app/ui_tests/live.rs`: the real proxy code in the test process, a real socket and a
 temporary run folder; `Startup::default()` has no folder, so no test can touch the user's real ones):
@@ -975,7 +975,7 @@ temporary run folder; `Startup::default()` has no folder, so no test can touch t
 Windows validation (2026-11-15): the real desktop app and stdio attach proxy were run with an
 isolated configuration and a synthetic run folder under the user profile. The listener was
 `127.0.0.1` only; its token had 64 hex digits; wrong-token and HTTP requests were refused. The
-proxy listed tools and read `sheaf://app`; no firewall prompt appeared. Both processes exited
+proxy listed tools and read `argos://app`; no firewall prompt appeared. Both processes exited
 normally and removed discovery. A native-window capture was inspected.
 
 The initial discovery file inherited read access for another local group. Windows Authz effective
@@ -988,11 +988,11 @@ administrators retain their normal machine-wide authority, just as root does on 
 
 ### 11.16 Setup
 
-Start the app with the link on (`sheaf-app --mcp`) or tick Tools > AI Assistants (MCP). Then add the proxy
+Start the app with the link on (`argos-app --mcp`) or tick Tools > AI Assistants (MCP). Then add the proxy
 to the assistant with the folders it may use:
 
 ```
-claude mcp add sheaf -- /path/to/sheaf-mcp --attach --root ~/Data
+claude mcp add argos -- /path/to/argos-mcp --attach --root ~/Data
 ```
 
 In `claude_desktop_config.json` use `"args":["--attach","--root","C:\\Users\\me\\Data"]`. When the app
@@ -1007,23 +1007,23 @@ Four commits, each with the workspace green (`cargo fmt --all`, strict Clippy, `
    `Document::set_limit` and `generation` in core; `exec::run_on_document`; the headless `Server` runs on a
    `Document` (limit 0), `new_project` and `open_project` through `replace`; atomic `fit`; the undo
    labels and `link::sanitize`; the attached write rules and the protected set (the no-replace write is in
-   `sheaf-mcp`'s `files`, modelled on `sheaf_io::save::write_atomically`, which stays private); roots only absolute when attached; `book` and `sheet` in five results; the
+   `argos-mcp`'s `files`, modelled on `argos_io::save::write_atomically`, which stays private); roots only absolute when attached; `book` and `sheet` in five results; the
    per-connection change cap; the parity, rollback, write and headless tests. Any phase-1 test that relied
    on the non-atomic `fit` changes here.
-2. **Link protocol, discovery, transport and proxy (library).** `sheaf_io::recovery::run_dir_candidates()`;
+2. **Link protocol, discovery, transport and proxy (library).** `argos_io::recovery::run_dir_candidates()`;
    `link` (`frame`, hello and operations, `discovery` with the folder checks, `transport` with the Unix
    socket and the TCP and token code, `host`, `client`); `getrandom`; `proxy`; the `--attach` option and
    thin `main.rs`; transport, lifecycle, proxy and process tests with a fake host.
-3. **App integration.** The `sheaf-mcp` dependency and workspace entry; `crates/app/src/live.rs`; the
+3. **App integration.** The `argos-mcp` dependency and workspace entry; `crates/app/src/live.rs`; the
    menu tick; `--mcp` in `Startup`; the status-bar chip; `live_step` after the actions and before
    `sync_windows`; the generation check; the UI tests.
 4. **Docs.** README, ROADMAP, the T25 status and its step 8 (which still says named pipe), `ui-command-map.md`,
    the `main.rs` comment of the app, and the status of ADR 0013 and of this section.
 
-### 11.18 Current desktop context (`sheaf://app`, 2026-11-15)
+### 11.18 Current desktop context (`argos://app`, 2026-11-15)
 
-The attached desktop host lists `sheaf://app` as `application/json`. Read it with the existing
-`resources/read` request, for example `{"uri":"sheaf://app"}`. The MCP reply uses the usual
+The attached desktop host lists `argos://app` as `application/json`. Read it with the existing
+`resources/read` request, for example `{"uri":"argos://app"}`. The MCP reply uses the usual
 `contents` envelope; its `text` is a JSON object. The headless server and hosts without a UI-context
 provider omit it from `resources/list` and return resource-not-found (`-32002`) when it is read.
 The existing version-1 link `resource_read` operation carries the request; the wire format is unchanged.

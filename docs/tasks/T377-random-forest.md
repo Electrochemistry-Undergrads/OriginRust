@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 44). HANDOFF C (Origin 2026b Pro Random Forest
 app, "train ensembles of decision trees for predictive modeling"): Statistics > Random Forest (Machine Learning)...
-and `sheaf analyze randomforest` grow a seeded forest of CART trees for a class (text) or value response, with the
+and `argos analyze randomforest` grow a seeded forest of CART trees for a class (text) or value response, with the
 out-of-bag error and predictions, predictor importance, a confusion matrix for classes and an importance graph. Not
 measured in Origin.
 **Size:** M. **Spec:** statistics 44.

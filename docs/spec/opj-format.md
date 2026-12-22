@@ -131,7 +131,7 @@ it holds `40 + rows + 4` bytes for a column of `rows` cells [obs]:
 | 40 | `rows` | one byte per row, 1 = masked, 0 = not [obs] |
 | 40 + rows | 4 | zero [obs] |
 
-Sheaf reads the masked rows (`dataset::decode_mask`; a block whose length field disagrees is ignored)
+Argos reads the masked rows (`dataset::decode_mask`; a block whose length field disagrees is ignored)
 and writes the same layout with zeros in the first four bytes; Origin 2016 opened such a file with the
 written cells masked (`ismasked`, and `stats` counted the others only) [obs].
 
@@ -239,14 +239,14 @@ workbooks. For graph layers public documentation lists axis ranges and ticks at 
 | offset | size | meaning |
 |---|---|---|
 | `0x04` | u16 | position (1-based) of the column's data set in the data-set list |
-| `0x11` | u8 | role: 0 = Y, 3 = X, 5 = Z, 6 = X error, 2 = Y error, 4 = label, 7 = Group, 8 = Subject (LabTalk `wks.col.type` 8 and 9; measured in Origin 2016 on 2026-11-21, T330, which also writes the Y type word 0x6121 for them and makes them belong to the X column; Origin read both back from a file Sheaf wrote); 1 and other values = disregard [pub][obs]. Value 1 occurs often and was mapped to "disregard" without a second source [inf]. Value 96 appears in graph curves, never in workbooks |
+| `0x11` | u8 | role: 0 = Y, 3 = X, 5 = Z, 6 = X error, 2 = Y error, 4 = label, 7 = Group, 8 = Subject (LabTalk `wks.col.type` 8 and 9; measured in Origin 2016 on 2026-11-21, T330, which also writes the Y type word 0x6121 for them and makes them belong to the X column; Origin read both back from a file Argos wrote); 1 and other values = disregard [pub][obs]. Value 1 occurs often and was mapped to "disregard" without a second source [inf]. Value 96 appears in graph curves, never in workbooks |
 | `0x12` | 12 bytes | short name, NUL padded. Cut at 11 characters in some files (`Independent1` appeared as `Independent`); the data-set name is the full name and is preferred |
 | `0x1E` | u8 | value type (9 plain numeric, 0, 0x10, 0x08 numeric, `0x02` time, `0x03`/`0x33` date, `0x31` text, ...) [pub][obs] |
-| `0x1F` | u8 | display precision: `>= 0x80` significant digits, else decimals offset by 3 [pub], 0 for the default digits. Measured in Origin 2016 on 2026-11-21 (T337, `re-workspace/scratch/t337`): a Numeric-format column has `0x1E` = display in the high nibble (0x00 Decimal:1000, 0x10 Scientific, 0x20 Engineering, 0x30 Decimal:1,000) over a low nibble 0, and `0x1F` = places + 3 (3 places 06, 0 places 03) or `0x80 | n` (n significant digits); the column then has the type word 0x6001 (0x5001 for X) in the column record and the data-set header, with 8-byte double cells (Origin's default Text & Numeric is 0x6121 with 10-byte cells). The reader maps these to `NumberFormat`; the writer writes an X or Y column of numbers with a numeric display this way, and Origin read Decimal 3, Scientific 2, Significant 4, Engineering default and Decimal:1,000 with 1 back from a file Sheaf wrote [obs]. **Date, Time, Month and Day of Week columns** (T474, measured 2026-11-26 with `wks.colN.format` 4, 3, 5, 6 and every `subformat`, `re-workspace/scratch/t474/d1.opj`): `0x1E` is 3 (Date), 2 (Time), 4 (Month) or 5 (Day of Week) and `0x1F` the subformat minus 1 (Date 0-19, Time 0-16, Month and Day of Week 0-2); the cells are Origin's Numeric doubles (type word 0x6001, 0x5001 for X), the day numbers that Sheaf uses too. The reader maps them onto Sheaf's Date, DateTime, Time, Month and Weekday formats in the order of workbook-model.md's lists; the writer writes them back, and Origin showed `11/11/2026`, `Wednesday, November 11, 2026`, `11/11/2026 13:45:10`, `11-11-2026`, `13:45`, `13:45:10.00`, `Nov`, `N`, `Mon`, `M` for a file Sheaf wrote. A Sheaf date pattern that Origin's list lacks (`dd.MM.yyyy`, `yyyy-MM-dd`, ...) keeps its numbers with a warning [obs] |
-| `0x4A` | u16 | column width in tenths of characters [pub]: `wks.col2.width=14` stored 140 and Origin's default is 67 (`wks.col.width` reads 7) (measured in Origin 2016 on 2026-11-21, T334); the reader takes a width other than the default as the column's own, the writer writes it, and Origin read 14 and 20 back from a file Sheaf wrote [obs] |
+| `0x1F` | u8 | display precision: `>= 0x80` significant digits, else decimals offset by 3 [pub], 0 for the default digits. Measured in Origin 2016 on 2026-11-21 (T337, `re-workspace/scratch/t337`): a Numeric-format column has `0x1E` = display in the high nibble (0x00 Decimal:1000, 0x10 Scientific, 0x20 Engineering, 0x30 Decimal:1,000) over a low nibble 0, and `0x1F` = places + 3 (3 places 06, 0 places 03) or `0x80 | n` (n significant digits); the column then has the type word 0x6001 (0x5001 for X) in the column record and the data-set header, with 8-byte double cells (Origin's default Text & Numeric is 0x6121 with 10-byte cells). The reader maps these to `NumberFormat`; the writer writes an X or Y column of numbers with a numeric display this way, and Origin read Decimal 3, Scientific 2, Significant 4, Engineering default and Decimal:1,000 with 1 back from a file Argos wrote [obs]. **Date, Time, Month and Day of Week columns** (T474, measured 2026-11-26 with `wks.colN.format` 4, 3, 5, 6 and every `subformat`, `re-workspace/scratch/t474/d1.opj`): `0x1E` is 3 (Date), 2 (Time), 4 (Month) or 5 (Day of Week) and `0x1F` the subformat minus 1 (Date 0-19, Time 0-16, Month and Day of Week 0-2); the cells are Origin's Numeric doubles (type word 0x6001, 0x5001 for X), the day numbers that Argos uses too. The reader maps them onto Argos's Date, DateTime, Time, Month and Weekday formats in the order of workbook-model.md's lists; the writer writes them back, and Origin showed `11/11/2026`, `Wednesday, November 11, 2026`, `11/11/2026 13:45:10`, `11-11-2026`, `13:45`, `13:45:10.00`, `Nov`, `N`, `Mon`, `M` for a file Argos wrote. An Argos date pattern that Origin's list lacks (`dd.MM.yyyy`, `yyyy-MM-dd`, ...) keeps its numbers with a warning [obs] |
+| `0x4A` | u16 | column width in tenths of characters [pub]: `wks.col2.width=14` stored 140 and Origin's default is 67 (`wks.col.width` reads 7) (measured in Origin 2016 on 2026-11-21, T334); the reader takes a width other than the default as the column's own, the writer writes it, and Origin read 14 and 20 back from a file Argos wrote [obs] |
 | `0x23` | u16 | the column this one belongs to (its X); 0 for an X column, a sheet without X, and a column with a sampling interval [obs, T303] |
 | `0x33` | u16 | 1 in most columns; 0xFFFF for a column with a sampling interval in a sheet that has an X column; 0 in a sheet without X [obs, T303] |
-| `0x1D2`, `0x1DA` | f64, f64 | sampling interval: the first X and the step (Origin's `wks.colN.xinit`, `xinc`); 1 and 1 when the column has none. Measured in Origin 2016 on 2026-11-21 (`re-workspace/scratch/t303`): setting `xinit` 3.5 and `xinc` 0.125 on B changed these, `0x23` (6 to 0), `0x33` (1 to 0xFFFF), the same two doubles at `0x25`/`0x2D` of B's data-set header with its `0x52` (6 to 0), and byte `0x68` of the layer header (0 to 1). The reader takes an interval from a non-X column whose `0x23` is 0 when the doubles are not 1 and 1 or `0x33` is 0xFFFF; the writer writes them (Origin read `xinit` 0 and `xinc` 0.5 back from a file Sheaf wrote) [obs, T303] |
+| `0x1D2`, `0x1DA` | f64, f64 | sampling interval: the first X and the step (Origin's `wks.colN.xinit`, `xinc`); 1 and 1 when the column has none. Measured in Origin 2016 on 2026-11-21 (`re-workspace/scratch/t303`): setting `xinit` 3.5 and `xinc` 0.125 on B changed these, `0x23` (6 to 0), `0x33` (1 to 0xFFFF), the same two doubles at `0x25`/`0x2D` of B's data-set header with its `0x52` (6 to 0), and byte `0x68` of the layer header (0 to 1). The reader takes an interval from a non-X column whose `0x23` is 0 when the doubles are not 1 and 1 or `0x33` is 0xFFFF; the writer writes them (Origin read `xinit` 0 and `xinc` 0.5 back from a file Argos wrote) [obs, T303] |
 
 The column record is followed by its **note block** (section 4.4). The same 515-byte record is
 used for the curves of a graph (a curve has the role byte 96, and the Y data set index at
@@ -289,7 +289,7 @@ A sheet's long name (`wks.longname$`) is an annotation of the sheet's layer name
 same 131-byte header as a column-formula annotation (name at `0x46`, text size at `0x23`), the text
 with its NUL in the first block (at least 20 bytes), and two empty blocks (measured in Origin 2016 on
 2026-11-21, T343, `re-workspace/scratch/t339`). The reader takes it as `Worksheet::long_name`; the writer
-writes it, and Origin read "Scan QZ" back from a file Sheaf wrote [obs].
+writes it, and Origin read "Scan QZ" back from a file Argos wrote [obs].
 
 ## 5. Annotations and other layer contents
 
@@ -367,7 +367,7 @@ Everything else described here held across all of these versions.
 ## 10. Graphs [obs unless marked]
 
 Graph windows are told apart as described in 10.0. `crates/io/src/opj/graph.rs` turns them into
-`sheaf_core::graph::Graph`.
+`argos_core::graph::Graph`.
 
 **Version coverage.** Every offset in this section was found and checked on files written by Origin
 9.x (the owner's projects and graphs built in Origin). Projects saved by Origin 7.0 to 8.6 have
@@ -445,7 +445,7 @@ source states it [inf].
 |---|---|---|
 | `0x23` | u16 | page width in 1/600 inch (6432 for a 10.72 inch wide page) |
 | `0x25` | u16 | page height in 1/600 inch |
-| `0x34` | u8 | the page alignment grid uses `0x02` for Object Grid, `0x04` for Layer Grid and zero for off. The two bits replace each other when switching grids. Bit `0x80` shows Master Items on Screen. Sheaf reads and writes these three bits (graphing 22.12–22.14) [obs, T66]. |
+| `0x34` | u8 | the page alignment grid uses `0x02` for Object Grid, `0x04` for Layer Grid and zero for off. The two bits replace each other when switching grids. Bit `0x80` shows Master Items on Screen. Argos reads and writes these three bits (graphing 22.12–22.14) [obs, T66]. |
 | `0x69` | u8 | bit `0x80` shows Axis Layer Icons (graphing 22.11). Origin 2016 saved `0x93` on and `0x13` off in Graph1, with the byte on the second graph unchanged [obs, T66]. |
 | `0x72` | u8 | bit `0x80` enables Use Master Items. Clearing just this bit in a private copy removed the shared master text from the window and export after reopening, with the screen bit at `0x34` still set (graphing 22.14) [obs, T66]. |
 
@@ -462,8 +462,8 @@ The page units were found by exporting a graph at Origin's default 300 dots per 
 | `0x3A`, `0x42`, `0x4A` | 3 x f64 | Y axis start, end and major step |
 | `0x62`, `0x63` | u8, u8 | Y minor ticks, Y scale type |
 | `0x71` | 4 x u16 | layer frame: left, top, right, bottom, in the page units of 10.1 |
-| `0xA7`, `0xA8`, `0x105` | u8, u8, 4 bytes | layer background (T477, measured 2026-11-26 in Origin 2016 with `layer.color`, `re-workspace/scratch/t477`): `0xA7` is 2 for a filled layer and 1 without; `0xA8` the position of the colour (or of the nearest one) in Origin's list (red 1, yellow 6, orange 14 for `color(255,128,0)`); `0x105` the colour code as in 10.5 (a list position and three zeros, or red, green, blue and 1), `FC FF FF FF` without. The reader takes the code of a filled layer; the writer writes all three, and Origin's `layer.color` gave 2 (red) and the RGB code of `(17, 131, 213)` for a file Sheaf wrote |
-| `0x8A` | u8, bit `0x08` | Show Frame. Toggling one layer in Origin 2016 changed its byte from `0x01` to `0x09` with axes visible and from `0x03` to `0x0B` with axes hidden. Toggling off cleared the bit. Sheaf reads and writes this bit independently of the axis blocks. Origin reopened a Sheaf-written project with the frame on for the selected layer and removed the exported frame edges when toggled off (T66). |
+| `0xA7`, `0xA8`, `0x105` | u8, u8, 4 bytes | layer background (T477, measured 2026-11-26 in Origin 2016 with `layer.color`, `re-workspace/scratch/t477`): `0xA7` is 2 for a filled layer and 1 without; `0xA8` the position of the colour (or of the nearest one) in Origin's list (red 1, yellow 6, orange 14 for `color(255,128,0)`); `0x105` the colour code as in 10.5 (a list position and three zeros, or red, green, blue and 1), `FC FF FF FF` without. The reader takes the code of a filled layer; the writer writes all three, and Origin's `layer.color` gave 2 (red) and the RGB code of `(17, 131, 213)` for a file Argos wrote |
+| `0x8A` | u8, bit `0x08` | Show Frame. Toggling one layer in Origin 2016 changed its byte from `0x01` to `0x09` with axes visible and from `0x03` to `0x0B` with axes hidden. Toggling off cleared the bit. Argos reads and writes this bit independently of the axis blocks. Origin reopened an Argos-written project with the frame on for the selected layer and removed the exported frame edges when toggled off (T66). |
 
 LabTalk numbers scale types from 1 (`layer.x.type`: 1 linear, 2 log10), the file from 0. The ranges
 and steps equal what `layer.x.from`, `.to` and `.inc` report (checked on four known graphs and the
@@ -487,9 +487,9 @@ double-Y study of graphing.md 12.7 showed what it is.)
   Line and Ticks > Major Ticks > Length in Origin 2016's axis dialog and saving: 80 for the default 8 pt,
   150 for 15 pt, 30 for 3 pt; the same u16 stands at `0x4A` of the other five blocks but did not change).
   Where a minor tick length other than Auto (half the major) is kept was not found: a chosen minor
-  length changed no byte in the scripted runs (the choice may not have been committed). Sheaf writes the
-  major length and names a minor length that is not half the major in the save warnings. Origin 2016 opened a
-  Sheaf file with 15 pt (X) and 3 pt (Y) and saved them back unchanged (150, 30).
+  length changed no byte in the scripted runs (the choice may not have been committed). Argos writes the
+  major length and names a minor length that is not half the major in the save warnings. Origin 2016 opened an
+  Argos file with 15 pt (X) and 3 pt (Y) and saved them back unchanged (150, 30).
 - Block 3, byte `0x26`: bit `0x40` set means the axis line and ticks are drawn on the primary side
   (bottom for X, left for Y). u16 at `0x0F`: the axis colour; `F7 FF` means "automatic" (the colour
   of the layer's plot), 0 black.
@@ -526,7 +526,7 @@ The column records of a graph layer are its curves (515 bytes, the same size as 
 | offset | size | meaning |
 |---|---|---|
 | `0x04` | u16 | position (1-based) of the Y data set in the data-set list |
-| `0x07`, `0x0B` | u32, u32 | the rows the curve plots: the first and one past the last, 0-based (T476, measured 2026-11-26 in Origin 2016, `re-workspace/scratch/t476/r1.opj`: all 21 rows of GSrc gave 0 and 21, `set %C -b 3` and `-e 8` gave 2 and 8, and so did `plotxy` of `[GSrc]1!(1,2)[3:8]`). A curve of all rows has 3 at `0x1E6`, one with a row range 0; Origin read the range of a file Sheaf wrote back with `get %C -b` and `-e` (3 and 8) only once `0x1E6` was 0. The reader keeps a range when `0x1E6` is not 3 and the rows differ from the Y data set's used range (`0x1D`, `0x21` of its header); the writer writes the plot's rows cut to the used range |
+| `0x07`, `0x0B` | u32, u32 | the rows the curve plots: the first and one past the last, 0-based (T476, measured 2026-11-26 in Origin 2016, `re-workspace/scratch/t476/r1.opj`: all 21 rows of GSrc gave 0 and 21, `set %C -b 3` and `-e 8` gave 2 and 8, and so did `plotxy` of `[GSrc]1!(1,2)[3:8]`). A curve of all rows has 3 at `0x1E6`, one with a row range 0; Origin read the range of a file Argos wrote back with `get %C -b` and `-e` (3 and 8) only once `0x1E6` was 0. The reader keeps a range when `0x1E6` is not 3 and the rows differ from the Y data set's used range (`0x1D`, `0x21` of its header); the writer writes the plot's rows cut to the used range |
 | `0x06` | u8 | plot group membership: bit `0x20` on the first plot of a group, bit `0x10` on the others; the other bits (`0x01`, `0x02`, `0x08`) vary between files and are not used (13.13; seen in Origin's own files as `0x21` then `0x11` for a group of line plots, `0x20` then `0x10` for two, and `0x0B`, `0x03`, `0x01`, `0x00` outside a group; graphing.md 14.7) |
 | `0x0F` | u8 | line colour as a position in the colour list (10.6); 0 when automatic |
 | `0x11` | u8 | line connection: 0 none, 1 and above a line (values 1 to 8 all drew straight lines through 8 points; the other kinds were not told apart) |
@@ -536,7 +536,9 @@ The column records of a graph layer are its curves (515 bytes, the same size as 
 | `0x18` | u8 | symbol interior: Origin's number, 0 solid, 1 open, 2 dot centre ... 11 half left (graphing 5.4; checked the same way with interiors 0-11) |
 | `0x19` | u16 | symbol size in 1/500 point (`set -z 12` is 6000). In a column plot (203) it is the bar width in percent of the X spacing times 50, that is (100 - gap) × 50: 4000 for Origin's default gap of 20, 3000 for 40, 2250 for 55 (`set -vg`); a copy is at `0x11A` (graphing.md 14.7) |
 | `0x23` | u16 | position of the X data set (0 for none). For an error plot it holds the position of the Y data set of the plot the errors belong to |
-| `0x4C` | u16 | plot type: 200 line, 201 scatter, 202 line and symbol, 203 column; 487 (`0x1E7`) is a Y error plot |
+| `0x4C` | u8 | plot type: 200 line, 201 scatter, 202 line and symbol, 203 column; 231 (`0xE7`) is a Y error plot and 233 (`0xE9`) an X error plot (corrected by T743: the "487" of earlier texts is 231 with X data set 1 behind it) |
+| `0x4D` | u16 | a third data set (0 for none). For an error plot: the X data set of the plot it belongs to, which tells apart two plots of the same Y data (T743) |
+| `0x17`, `0x19` | u8, u16 | for an error plot: the sides in the two low bits (1 up, 2 down, 3 both) and the cap width, 500 units to a point (T743) |
 | `0xC2` | 4 bytes | fill colour of a column: red, green, blue, then 1 when the colour was chosen freely (the owner's bars are 0, 107, 172, 1) |
 | `0x132` | 4 bytes | colour: a list position then three zero bytes, or red, green, blue, 1; `F7 FF FF FF` means "automatic" |
 | `0x1B2` | f64 | X offset of the curve in a stacked layer, in axis units; 0 in every file seen, and Origin ignored a value written there (13.12) |
@@ -577,15 +579,15 @@ seen. The other frame kinds of the Frame tab (shadow, marble and so on) were not
 so they read as a plain frame and are written as one. **Background colour (T478, measured 2026-11-26):**
 `legend.fillcolor=color(yellow)` changed only `0x1A` of the style block (17 to 6), so `0x1A` is the legend's background colour
 (the code of 10.5, `FC FF FF FF` for none). The reader takes it (Origin's own white legends read as a white background); the
-writer writes Sheaf's background or none, framed or not. Origin read `legend.fillcolor` 7 (yellow), the RGB code of
-`(17, 131, 213)` and -4 (none) back from a file Sheaf wrote and drew a framed yellow box, an unframed blue box and a framed
+writer writes Argos's background or none, framed or not. Origin read `legend.fillcolor` 7 (yellow), the RGB code of
+`(17, 131, 213)` and -4 (none) back from a file Argos wrote and drew a framed yellow box, an unframed blue box and a framed
 empty box (`re-workspace/scratch/t477/png478`).
-A legend in a file with no legend object keeps Sheaf's template default (no frame, graphing.md 6.4).
+A legend in a file with no legend object keeps Argos's template default (no frame, graphing.md 6.4).
 
 Origin 2016 saved **Text Color Follows Plot** with legend header byte `0x33` set to `F7` and
 the four bytes starting at `0x6B` set to `F7 FF FF FF`. The style block and raw text matched the fixed-color
-control. Setting magenta restored `05` and `05 00 00 00` at those offsets. Sheaf reads the four-byte
-code and writes both fields. Origin 2016 reopened a Sheaf-written OPJ with the mode active and
+control. Setting magenta restored `05` and `05 00 00 00` at those offsets. Argos reads the four-byte
+code and writes both fields. Origin 2016 reopened an Argos-written OPJ with the mode active and
 exported the caption in the blue line's color. The companion retains a nondefault fixed color
 while this mode is active, or the mode when there is no legend annotation to write.
 
@@ -599,7 +601,7 @@ order, black first, which is the group's colour increment "by one". The list is 
 owner's XRD figure draws black, red, blue, dark cyan, magenta, dark yellow (positions 0, 1, 3, 12, 5, 7), and where a
 group's list is stored was not found. When Origin saves, each record holds the colour Origin drew (checked on that
 figure against Origin's own export), so the reader keeps a colour written in the record and uses the base list only
-for a record that says "automatic". (13.13: in a file Sheaf wrote, Origin ignored the record colours and drew the base
+for a record that says "automatic". (13.13: in a file Argos wrote, Origin ignored the record colours and drew the base
 list; that is about what Origin draws from a file it did not write, not about what a saved file holds.) The model
 keeps the group as `Plot::group` (a number, equal for the members of one group in a layer), the reader sets
 the members' colours as just described, and the writer writes a run of neighbouring plots with the same group number as
@@ -614,7 +616,8 @@ ticks, tick direction, tick label size and visibility, axis line width, the box;
 bottom and left axes with their font size; free text (one label per line, starting at the turned box's corner as in 10.4); a legend (present or not, and its position); plots with
 their columns, type, colours, line width and style, symbol shape and size; the gap between the bars
 of a layer's column plots (from its first column plot); error columns, which are attached to the
-plot they belong to. A Y error plot (487) is attached; other error kinds are not.
+plot they belong to, wherever they stand in the list (T743: earlier an error plot between two curves was given to the wrong
+plot or dropped).
 
 Also read: the offsets of stacked curves, and the second layer of a double-Y graph as a linked layer
 (graphing.md 12.7 and 13.10, "Reader rule"). A layer whose curves are moved gets `stack =
@@ -648,7 +651,7 @@ Known differences from Origin:
 Checks made: four graphs with known settings (line, scatter on log axes, line and symbol with a
 moved frame, column) were saved by Origin and read back; ranges, steps, scale type, frame, titles,
 line colour and width, symbol size and plot type agree with the report Origin printed, and the pictures
-drawn by `sheaf export` look like Origin's PNG of the same graph except for the differences listed above.
+drawn by `argos export` look like Origin's PNG of the same graph except for the differences listed above.
 The owner's figure project exports as a bar chart with error bars, a rotated axis title and the six
 station names under the axis; Origin's own PNG of it and ours were compared by eye and agree in bar
 colour, heights, error bars, axis range and tick marks inside.
@@ -676,7 +679,7 @@ Method: `tools/origin-ref/opj-dump-cells.ps1` opens a copy of a project in a hid
 COM) and writes, for every workbook, sheet and column, the short name, long name, units, comments,
 designation, number of used rows and the cells (every row of columns with at most the limit given by
 `-AllRowsLimit`, else the first three, last three and twenty spread rows).
-`cargo run -p sheaf-io --example opj_dump -- FILE --cells [--all-rows LIMIT]` writes the same listing
+`cargo run -p argos-io --example opj_dump -- FILE --cells [--all-rows LIMIT]` writes the same listing
 from our reader, and `tools/origin-ref/opj-compare-cells.py` compares them (numbers bit for bit, text
 exactly).
 
@@ -707,7 +710,7 @@ not sampled in the large project, hidden columns, column widths and number forma
 
 ## 13. Writing
 
-The writer is `crates/io/src/opj/write/` (`sheaf_io::opj::write`, `write_file`). It writes the
+The writer is `crates/io/src/opj/write/` (`argos_io::opj::write`, `write_file`). It writes the
 workbooks and graphs of a project in the format of Origin (version 9.3). Graphs are 13.9; column formulas
 are 13.10 and the folder tree with sub-folders 13.11; what a graph holds that the file does not is named in a warning. Tags: **[orig]** checked by opening the written file in Origin
 (sections 13.7 and 13.8), **[obs]** observed file-format values, **[inf]** a guess that Origin
@@ -879,22 +882,22 @@ session by cutting or editing a small project that Origin wrote; they were opene
 
 ### 13.8 Verification
 
-`cargo test -p sheaf-io` writes projects and reads them back with the reader of this crate: names, long
+`cargo test -p argos-io` writes projects and reads them back with the reader of this crate: names, long
 names, units, comments, roles, text, numbers bit for bit, missing values, 20000 rows, accents,
-several sheets. `crates/io/tests/fixtures/sheaf-written.opj` is such a file (written by this writer, never
+several sheets. `crates/io/tests/fixtures/argos-written.opj` is such a file (written by this writer, never
 by Origin; a test checks that the writer still makes exactly these bytes).
 
 Origin itself: `tools/origin-ref/opj-verify-written.ps1` loads each file in a hidden Origin through
 COM (with a time limit; modal dialogs would otherwise hang a hidden instance), lists the workbooks,
 sheets, short names, long names, units, comments, roles and cells, and compares with the listing of
 our reader (`opj-compare-cells.py`, numbers bit for bit). The files come from
-`cargo run -p sheaf-io --example opj_write_samples -- FOLDER`.
+`cargo run -p argos-io --example opj_write_samples -- FOLDER`.
 
 Files opened in Origin (hidden instance, one run per file, `Load` returned true each time):
 
 | file | content | workbooks / sheets / columns | cells compared | result |
 |---|---|---|---|---|
-| `sheaf-written.opj` (the fixture) | all roles, text, missing values, accents, three-line comment, a gap at the top of a column | 2 / 3 / 10 | 33 (every row) | no difference |
+| `argos-written.opj` (the fixture) | all roles, text, missing values, accents, three-line comment, a gap at the top of a column | 2 / 3 / 10 | 33 (every row) | no difference |
 | `kinds.opj` | the same plus a third sheet in the first workbook | 2 / 4 / 14 | 48 (every row) | no difference |
 | `limits.opj` | 100-character long name, 300-character comment, 31-character sheet name, 24-byte data-set name, 252-byte text, a column name with a space, accented window, sheet and column names, a window without long name, extreme doubles | 3 / 3 / 6 | 17 (every row) | no difference, except that Origin's listing shows -0.0 as 0 (the listing script prints through .NET, so whether Origin kept the sign was not established) |
 | `wide.opj` | 200 rows, 13 columns per workbook, gaps, text with accents and degree signs | 3 / 3 / 39 | 7797 (every row) | no difference, numbers to the last bit |
@@ -954,7 +957,7 @@ stacked area, 215 Bar, 216 stacked bar, 219 Histogram and 225 Pie as those kinds
 ([LabTalk Plot Type IDs](https://docs.originlab.com/labtalk/ref/plot-type-ids/)); their records were not
 compared byte for byte with Origin's. Other types are read as line + symbol with a warning.
 
-**Curve records [orig].** Type words: 200 line, 201 scatter, 202 line and symbol, 203 column, 487 Y error
+**Curve records [orig].** Type words: 200 line, 201 scatter, 202 line and symbol, 203 column, 487 (T743: byte 231 with X data set 1 behind it) Y error
 (a 515-byte record whose `0x04` is the data set of the error column and `0x23` the Y data set of the curve).
 Data-set numbers at `0x04` (Y) and `0x23` (X, 0 for row numbers), first and after-last used row at `0x07`
 and `0x0B`. Line colour at `0x0F` and `0x16A`, dash at `0x12`, connection at `0x11` (1 straight, 5 spline,
@@ -966,7 +969,7 @@ Origin counts the objects of a project with a running number that is kept at `0x
 **Annotations [orig].** The text is Windows-1252 with Origin's escapes (bold, italic, super and
 subscript, `\l(n)` for a legend icon, `%(n)` for the name of curve n, `%(?X,@LG)` / `%(?Y,@LG)` for an
 axis title made from long name and units). The shorter `%(?X)` gave the long name only in Origin;
-`@LG` gives "Name (units)" as Sheaf does [orig]. The rectangle of an object is in page
+`@LG` gives "Name (units)" as Argos does [orig]. The rectangle of an object is in page
 units, the text size in points at `0x04` of the style block, the angle in tenths of a degree. Origin seems
 to place axis titles itself: two files that differed only in the written position of a Y title gave
 identical pictures [obs]. A legend without a frame has its frame style and background colour set to "none".
@@ -999,28 +1002,28 @@ range (about 1e269 to 1e281 drawn) that does not cover the data; the writer give
 does not warn. The cause (writer or Origin's own limit) was not traced, and such data is outside the
 range any real project holds.
 
-**Verification.** Round trip: `cargo test -p sheaf-io` writes graphs, reads them with this crate's
+**Verification.** Round trip: `cargo test -p argos-io` writes graphs, reads them with this crate's
 reader and compares the models (all plot kinds, shapes, dashes, connections, log axes, automatic ranges,
 error bars, text X, two layers, warnings; damaged copies of written files never make the reader panic).
 The reader does not read grid lines, legend text or fonts (section 10.7), so those were checked in
 Origin only. Origin (hidden instance, `opj-verify-graphs.ps1`) returned true from `Load` for each of
-the 8 files of `cargo run -p sheaf-io --example opj_write_graphs -- FOLDER`, listed all 18 graph windows,
+the 8 files of `cargo run -p argos-io --example opj_write_graphs -- FOLDER`, listed all 18 graph windows,
 and exported each as a PNG. The report Origin printed for `g-basic` (limits, steps, scale kinds, frame)
 agrees with what was written; the reports of the other files were not compared line by line. The pictures
-were compared by eye with `sheaf export` of the same file (the pictures are in the scratch folder only).
+were compared by eye with `argos export` of the same file (the pictures are in the scratch folder only).
 
 Matches: page and frame places, axis limits, steps, minor ticks and tick directions, log axes (Origin
-prints 1, 10, 100 where Sheaf prints powers of ten), line colours, widths, dashes, straight and step
+prints 1, 10, 100 where Argos prints powers of ten), line colours, widths, dashes, straight and step
 connections, all symbol shapes filled or open, column bars with error bars and free text labels, two layers
 on one page, the owner-style cyclic voltammogram overlay (three curves, box, titles), the current against
 time curve and the column chart with error bars and text labels (a to d).
-Differences seen: (1) Sheaf's picture of a read-back file numbers the categories 1 to 6 where Origin prints
+Differences seen: (1) Argos's picture of a read-back file numbers the categories 1 to 6 where Origin prints
 the station names from the text column, because the reader does not read a text X column. (2) Origin draws
 a legend icon for straight lines, symbols and columns but not for spline curves; the same graph with
 straight lines had icons [obs]; the cause was not found. (3) Origin writes tick labels as plain decimals
-(0.000025) where Sheaf uses 2.5x10^-5; when the frame leaves too little room, Origin cuts the Y title off at
+(0.000025) where Argos uses 2.5x10^-5; when the frame leaves too little room, Origin cuts the Y title off at
 the page edge (seen in the current against time graph), and the model's tick number format (decimal, scientific) is not written, so the writer warns and Origin's decimal labels stay.
-(4) Origin's column bars are wider than Sheaf's. (5) Sheaf's picture of a read-back file has no grid lines,
+(4) Origin's column bars are wider than Argos's. (5) Argos's picture of a read-back file has no grid lines,
 since the reader skips them; Origin shows them in its default style. (6) Origin's legend of a column plot has
 a filled box icon and a frame; the reader keeps neither.
 Not checked: Origin versions other than 2016; opening a written file in the visible Origin window and saving
@@ -1056,7 +1059,7 @@ The text is the formula as typed (`col(A)*2`), Windows-1252. For a formula that 
 continues with `;` CR LF `#$[first:last]`, the rows 1-based and inclusive (`col(A)*2;\r\n#$[2:4]`; Origin's own
 `wks.col.formula$` returns the part before the semicolon). A "before formula" script is stored in the same place
 as `;` CR LF `#` and the script (`col(A)*2;\r\n#col(C)=7`). The reader splits the rows off and keeps a script as part of
-the formula text (with a warning). Row ranges are kept by Sheaf only for columns that recalculate (a formula that ran
+the formula text (with a warning). Row ranges are kept by Argos only for columns that recalculate (a formula that ran
 once has no range in the project model), so the reader drops the range of a column with mode None.
 
 **The recalculate mode: not in the annotation [orig].** Annotations of a formula with mode None, Auto and Manual
@@ -1076,12 +1079,12 @@ are byte for byte the same. The mode lives in two other places:
   the time as a Julian day number (double), the creator name (u32 length with terminator, name), and 189 bytes
   of constants that were identical in every entry (they include a 10-byte cell holding the "missing value"
   number -1.23456789e-300 and the words `UT` and `Unknown`; their meaning is not known). The writer uses
-  its own name, "Sheaf", for the creator (one byte shorter, so the two size fields are one less). The
+  its own name, "Argos", for the creator (one byte shorter, so the two size fields are one less). The
   inputs are listed in order of first use in the formula.
 
 A formula with mode Auto or Manual and no input column (`5`, `i`) reads back from Origin as mode None, and the
 writer stores such formulas that way (with a warning). So does a formula that reads its own column (Origin's
-documented behaviour; Sheaf's model makes it mode None too).
+documented behaviour; Argos's model makes it mode None too).
 
 **Two things that are needed for Origin to use the table [orig].**
 
@@ -1104,14 +1107,14 @@ The 189 constant bytes of an entry are written exactly as Origin writes them; wh
 out or changed was not tested.
 
 **Not stored.** The "before formula" script of the dialog (it is stored by Origin, and the reader keeps it inside the
-formula text, but Sheaf has nowhere to put it); the state of the lock (green, yellow, red: a Manual formula whose
-inputs changed is out of date in Sheaf; in the file nothing of that was found, so the writer warns and the column reads
+formula text, but Argos has nowhere to put it); the state of the lock (green, yellow, red: a Manual formula whose
+inputs changed is out of date in Argos; in the file nothing of that was found, so the writer warns and the column reads
 back as up to date); a mode other than None for a formula with no input columns, with an unparsable text or one
 that reads a missing column (stored as None, with a warning); formulas longer than 60000 bytes, with a NUL or
 containing `@${` or `;` CR LF `#` (not stored, with a warning).
 
 **Verified.** With `tools/origin-ref/opj-verify-features.ps1` (loads the file in a hidden Origin and prints, per
-column, `wks.colN.svrm` and `wks.colN.formula$`, and the folder tree): `cargo run -p sheaf-io --example
+column, `wks.colN.svrm` and `wks.colN.formula$`, and the folder tree): `cargo run -p argos-io --example
 opj_write_features -- FOLDER` writes `formulas.opj` (Auto, Manual, None, a formula with two inputs, one with rows 2 to
 4, one reading a formula column, a second sheet, a second workbook). Origin reported for each column the same
 mode (1 Auto, 2 Manual, 0 None) and the same formula text. Function: after loading, `col(A)` was changed and
@@ -1179,14 +1182,14 @@ Code: `write/graph.rs` (`Role`, `LayerCtx`, `unwritten_layer_features`, `axis_sp
 `link_annotation`, `axis_blocks`), tests in `write/graph_feature_tests.rs`. Found on 2026-11-12 by patching single bytes
 of files the writer made and loading them in Origin (`tools/origin-ref/opj-verify-graph-features.ps1` prints, per
 layer, `layer.link`, `x.link`, `y.link`, `unit`, `showAxes`, `showLabels`, the axis colours, and exports a PNG;
-`cargo run -p sheaf-io --example opj_write_graph_features -- FOLDER` writes the test files). Pictures and reports are
+`cargo run -p argos-io --example opj_write_graph_features -- FOLDER` writes the test files). Pictures and reports are
 in the git-ignored `re-workspace/scratch/opj-write-graphs/`.
 
 **Stacked curves.**
 - A layer header byte at `0xFD` set to `0x50` makes Origin move every curve by the Y offset kept in its record
   (f64 at `0x1CA`). It needs no plot group and the curves keep the colours written in their records. With `0x10`
   or `0x40` alone nothing moves. This is how all three modes are written: the offsets are worked out as the model draws
-  them (`sheaf_core::stack::places`, shared with the renderer) and written as they are, so Auto, Constant and Individual
+  them (`argos_core::stack::places`, shared with the renderer) and written as they are, so Auto, Constant and Individual
   layers all look the same in Origin. A written layer reads back as `Stack::Individual` with those offsets.
 - Origin itself writes the Auto mode another way: the curves are a plot group (byte `0x06` is `0x29` on the first
   curve and `0x19` on the others), the layer header f64 at `0x135` holds Origin's "no value" double and the f64 at
@@ -1252,7 +1255,7 @@ Code: `write/glayout.rs` (`curve_record`), `write/graph_tables.rs` (`CURVE_AREA`
 `tools/origin-ref/opj-make-from-lines.ps1` (builds a project from a file of LabTalk lines, saves it and exports the pictures;
 with `-Open FILE` it loads a file and prints chosen values), `opj-diff-curves.py` (byte differences of curve records and
 layer headers between windows) and `opj-verify-graph-features.ps1`. Files, dumps and pictures are in the git-ignored
-`re-workspace/scratch/opj-gw2/`. `cargo run -p sheaf-io --example opj_write_graph_features2 -- FOLDER` writes the test files.
+`re-workspace/scratch/opj-gw2/`. `cargo run -p argos-io --example opj_write_graph_features2 -- FOLDER` writes the test files.
 
 **Area plots.** Plot type word 204 (at `0x4C`). An Origin area record is a column-like record: connection 1 at `0x11`
 (straight; the other connections are kept the same way as for lines), border width at `0x15`, the border colour at `0x0F`
@@ -1325,7 +1328,7 @@ side by side bars for the first two (colours black, red, green as the list gives
   on the right). The reader (`graph.rs`, `link_panels`) reads byte `0xAB` of every layer that `link_right_y_layers` did not link,
   makes the frame relative to the parent's (Origin's own Vertical 2 Panel reads as top -1.289 of its parent's height) and takes
   `X1` and `Y1` for the scale links. A parent that is itself linked is not followed.
-- Verified: `gw-panels.opj` (`cargo run -p sheaf-io --example opj_write_graph_features2`): a stack of three panels with X linked, the
+- Verified: `gw-panels.opj` (`cargo run -p argos-io --example opj_write_graph_features2`): a stack of three panels with X linked, the
   same with a gap of 5 percent, a 3 x 1 arrangement without links, a 1 x 3 row with Y linked and a 2 x 2 with both linked.
   Origin reported `layer.link` 1 for every panel but the first, `layer.x.link` and `layer.y.link` as written, `layer.unit` 7,
   tops of -100 and -200 percent (-121.4 and -242.9 with the gap) and the frames 15, 63.33, 36.67 and 10 percent that Origin's Stack
@@ -1341,7 +1344,7 @@ Code: `write/glayout.rs` (`layer_header`, `curve_record`, `axis_blocks`), `write
 `write/graph.rs` (`waterfall_places`), reader `graph.rs`. Found on 2026-11-13 with `tools/origin-ref/opj-make-from-lines.ps1`
 (probe files from LabTalk lines, compared with a block-by-block diff) and by patching single bytes of files the writer made and loading
 them in Origin (the Origin property `get %C -sx` reads the X offset of the active plot). Files, dumps and pictures are in the
-git-ignored `re-workspace/scratch/T06/`; `cargo run -p sheaf-io --example opj_write_graph_features3 -- FOLDER` writes the test files
+git-ignored `re-workspace/scratch/T06/`; `cargo run -p argos-io --example opj_write_graph_features3 -- FOLDER` writes the test files
 (`gx-offsets`, `gx-dates`, `gx-places`).
 
 **X offsets of curves.** The earlier guess in 13.12 (f64 at `0x1B2`) was wrong. The curve record holds, as consecutive doubles,
@@ -1353,9 +1356,9 @@ offsets from `0x1AA` and `0x1CA`. The layer range written covers the moved curve
 
 **Waterfall.** Origin's own waterfall (template `WATERFAL`) is a pseudo-3D plot whose settings are in annotation objects that the
 template adds to the layer (a probe graph differed from a plain line graph only there; layer header and curve records were equal). That
-form was not written. Sheaf's waterfall (graphing 13.6) is written as what it draws: member k gets the offsets k times
+form was not written. Argos's waterfall (graphing 13.6) is written as what it draws: member k gets the offsets k times
 `dx_percent` and `dy_percent` of the axis span (X and Y, in axis units) and the axes cover the moved curves, with the 13.12 and X offset fields
-above. Positions of the curves match Sheaf's; the axes run along the whole layer instead of the smaller front frame, there is no Z axis,
+above. Positions of the curves match Argos's; the axes run along the whole layer instead of the smaller front frame, there is no Z axis,
 and the first curve is drawn first (Origin draws the last on top). Read back it is an individual stack. Verified: `gx-offsets.opj`
 (waterfall of 10 % and 15 %): Origin reported the offsets 0, 1.5, 3 and 0, 22.5, 45 for a span of 15 and 150. A waterfall on a logarithmic
 axis is not written (warning).
@@ -1366,7 +1369,7 @@ nibble of byte `0x26` holds Origin's format number minus 1 (`layer.x.label.numFo
 2 long text (`Tuesday, October 27, 2026`), 3 `Oct 27`, 4 `10/27`, 5 `27`, 6 `Tue`, 7 `T`, 8 `2026`, 9 `26`, 10 `M/D/YYYY hh:mm`,
 11 `M/D/YYYY hh:mm:ss`, 12 `yymmdd`, 13 `yymmdd hh:mm`: the list of the Date column display (workbook-model.md, T474). Since T475
 (2026-11-26) the writer writes the number of each pattern that list has within the 4 bits (month/day/year 1, the long date 2, `Oct 27` 3,
-`10/27` 4, day 5, weekday 6, its letter 7, year 8, two-digit year 9, `yymmdd` 12; Origin reported `numFormat` 5 and 12 for graphs Sheaf
+`10/27` 4, day 5, weekday 6, its letter 7, year 8, two-digit year 9, `yymmdd` 12; Origin reported `numFormat` 5 and 12 for graphs Argos
 wrote with the day and `yymmdd` patterns) and the reader maps every number through the same list (a format with a time of day gives its
 date part); the other patterns (day first, dashes, dots, ISO, `dd-MMM-yyyy`, and the list's 17 to 20, past the 4 bits) are written as
 number 1 with a warning. Times of day alone were not
@@ -1388,7 +1391,7 @@ does not read places: an Origin project can list hundreds of windows, and every 
   `set GSrc_C -c 4` on the second line of a two-line group left it red (the group's colour list wins), and `layer.plot2.color = 4`
   is refused, so Origin made no file with such a group from a script.
 - Error bars on grouped columns: `plotxy` over a range with a Y error column (designation 3) plots that column as another column plot
-  and no Y error plot (type 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
+  and no Y error plot (type 231, written here as 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
   `re-workspace/scratch/t06b`): `plotxy iy:=([GSrc]1!(1,2,4),[GSrc]1!(1,3,5)) plot:=203` with D and E designated Y error makes
   grouped columns with error bars. Origin stores the two column records, then one error record (0x06 = 0x09, 0x25 = 0x30, 0x23
   the data set of its column) per column, as the writer does; a byte diff of the writer's file of the same graph differs only in
@@ -1419,10 +1422,10 @@ The results log closes the list with an 80-byte header of zeros. A folder lists 
 index in the notes list (the results log counts); Origin listed the root folder of `n2.opj` as notes 0, notes 1, window 0, and kept the
 order of a loaded file, adding new windows at the end.
 
-The reader opens every Notes window but the results log as a Sheaf Notes window (name and text, CR LF read as a line break) in its
-folder. The writer writes Sheaf's Notes windows with the header above (state 1, both times the save time), lists them in their folders
+The reader opens every Notes window but the results log as an Argos Notes window (name and text, CR LF read as a line break) in its
+folder. The writer writes Argos's Notes windows with the header above (state 1, both times the save time), lists them in their folders
 in front of the other windows, and warns for a long name or comments, whose place in the file was not found (LabTalk could not set them
-on a hidden Notes window). Verified: Origin loaded the written `sheaf-notes.opj` (`exist(Notes1)` and `exist(Diary)` gave 9, a Notes
+on a hidden Notes window). Verified: Origin loaded the written `argos-notes.opj` (`exist(Notes1)` and `exist(Diary)` gave 9, a Notes
 window), and saved it again with both texts byte for byte (`first line` CR LF `second line`) and `Diary` still in folder `Sub`.
 LabTalk `text$` could not set the text of a Notes window in the hidden Origin used here, so the text was checked through that round trip.
 
@@ -1455,7 +1458,7 @@ which gave the coordinates Origin uses.
   column (`re-workspace/scratch/t471/ml.opj`). The X and Y labels were not found: LabTalk had no property for them on a hidden
   matrix, and Origin's sample matrices hold none.
 
-The reader opens each matrix book as a Sheaf matrix book with its name, long name and sheets (size, numbers, X and Y range,
+The reader opens each matrix book as an Argos matrix book with its name, long name and sheets (size, numbers, X and Y range,
 Z labels); the X and Y labels, the display formats and the palette are not read. A sheet whose data set holds another count
 than rows x columns gets a warning. Over the 1183 `.opj` files of `re-workspace` (13 matrix books, all saved by Origin 9.3)
 no such warning came up.
@@ -1471,6 +1474,25 @@ text) when the range is not 1 to 10, one column record that points at the sheet'
 sampling fields, the numbers row by row (the missing value for an empty cell), and an empty mask. Its place in the data-set list
 follows the window order, so the plots of graphs keep their columns. The Z labels go into the column record's note (T473);
 the X and Y labels are not written (a warning says so). Origin read the Z labels of a written file back with `r.lname$`,
-`r.unit$` and `r.comment$` (`Height`, `nm`, `scan 1`). Verified: Origin loaded the written `sheaf-matrix.opj` (`re-workspace/scratch/t471`): `exist()` gave 5 (matrix) for
+`r.unit$` and `r.comment$` (`Height`, `nm`, `scan 1`). Verified: Origin loaded the written `argos-matrix.opj` (`re-workspace/scratch/t471`): `exist()` gave 5 (matrix) for
 both books, `r[2,3]` read 203 and the empty cell Origin's missing value, the second sheet's `r2[2,2]` 4, `page.nlayers` 2; `m2w`
 of the first sheet gave X 0.5, 1.1667, 1.8333, 2.5 and Y 10, 15, 20, the range written.
+
+## 14. Learned from `.opju` files (T743)
+
+Origin 2018 and later write the same records into `.opju` files (`opju-format.md`), with a picture of each window as Origin
+drew it. What the shared reader learned there holds for `.opj` files too:
+
+- **Hidden objects.** Bit `0x10` of byte `0x28` of an annotation header: the object is kept but not drawn. Newer layers have the titles
+  of all four sides (`XB`, `YL`, `XT`, `YR`), and those not shown carry the bit (430 of 433 right titles of single graphs do;
+  the pictures of 8 graphs were compared, among them a bottom title with text that the picture does not have). Titles, texts and
+  legends with the bit are not imported.
+- **Error plots**: the type is one byte, the X data set of the owner follows it, sides and cap width (section 10). Two graphs with
+  separate columns for up and down agree with the column heads "yEr+" and "yEr-" of the sheets. Argos's model has one error
+  column for each direction, so of two different ones the first is read and a warning says so.
+- **Data without a workbook.** Origin keeps the data of a deleted workbook as long as a graph plots it, and a graph saved alone has only
+  such data. The reader makes a workbook of them, named as the data sets are, so that the curves are drawn.
+- **Analyses that recalculate** have entries in the recalculation table too (tag `2A 11 11 11`), with their settings behind them; the
+  formula entries are found again by their tag.
+- **Formula over the whole column**: the row range can be written `[1:0]`, "to the last row".
+- The style block of a text object is longer in newer versions (103 and 111 bytes).

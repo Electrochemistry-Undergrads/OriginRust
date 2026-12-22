@@ -17,16 +17,16 @@
 //! As Origin: one sheet named after the file and the book long name the file name; for each scan an X column with
 //! the long name "m/z array of scan #N" ("time array of scan #N" for a chromatogram) and a Y column "intensity array of
 //! scan #N", short names A, B, C ...; no units or comments. Origin only imports the scans an mzXML file lists in its
-//! `index` (none when the index is missing) and gives every mzData spectrum the first one's arrays; Sheaf reads every
+//! `index` (none when the index is missing) and gives every mzData spectrum the first one's arrays; Argos reads every
 //! scan in document order and each spectrum's own arrays. imzML (data in a separate `.ibd` file) and the mzXML
 //! "m/z ruler" content are refused with a message.
 
 use crate::error::IoError;
 use crate::pzfx::{Element, parse_xml};
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::io::Read;
 use std::path::Path;
 
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn mzdata_reads_each_spectrums_own_arrays() {
-        // Origin gave spectrum 2 of g.mzData spectrum 1's arrays; Sheaf reads its own.
+        // Origin gave spectrum 2 of g.mzData spectrum 1's arrays; Argos reads its own.
         let arr = |tag: &str, v: &[f64], wide: bool| {
             let mut raw = Vec::new();
             for x in v {

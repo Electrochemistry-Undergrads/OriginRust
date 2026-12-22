@@ -1,6 +1,6 @@
 # T43: On-graph trendlines
 
-**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `sheaf_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor merged 2026-12-02 as `254e611a`. Earlier-curve editing is ready for the workspace gate on `codex/t43-earlier-curve-edit`. Left: grouped/direct Mini Toolbar controls, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
+**Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `trendlines`: `PlotDecor::trendlines`, `argos_calc::trend`, plot drawing, plot menu + dialog, `plot --trendline`, MCP `style.trendline`, `.opj` warns (graphing 18.11). Label dragging, single-plot Mini Toolbar entry and fitted-curve picking/last-curve editor merged 2026-12-02 as `254e611a`. Earlier-curve editing is ready for the workspace gate on `codex/t43-earlier-curve-edit`. Left: grouped/direct Mini Toolbar controls, Origin label placement controls/default, fit method/R-squared/averaging unmeasured.
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Graphing: On-graph trendlines, Origin 2025b).
 
 ## Goal
@@ -21,18 +21,18 @@ plot's context menu.
   [W:origin-help/mini-toolbar; quick-help/add-trendlines]
 - Current [Mini Toolbar documentation](https://docs.originlab.com/origin-help/mini-toolbar/) says
   fitted-curve/trendline labels start at the end of the line; Label Position can place them relative
-  to Panel/Layer. Sheaf's top-left stacked default differs. This is documentation evidence, not a
+  to Panel/Layer. Argos's top-left stacked default differs. This is documentation evidence, not a
   native interaction measurement; installed Origin 2016 predates this feature.
 - The Mini Toolbar's linked [2D Smoother reference](https://www.originlab.com/FileExchange/details.aspx?fid=434)
   documents the transformed Power/Exponential fits with zero Y offset and the logarithmic form with
-  zero X shift, agreeing with Sheaf's formulas. Its optional offsets/shifts are unsupported here;
+  zero X shift, agreeing with Argos's formulas. Its optional offsets/shifts are unsupported here;
   its polynomial limit is 6 rather than the toolbar's 10. This does not establish toolbar defaults,
   R² calculation space or numeric parity.
-- Not measured (Sheaf's choices): default type (Linear), default order 2, window 2,
+- Not measured (Argos's choices): default type (Linear), default order 2, window 2,
   fitting method for Power/Log/Exponential (linearized least squares on ln-transformed data, as
   spreadsheets do; points that cannot be transformed are skipped), R² definition per type, label
   default position (top left inside the layer), default style (plot colour, dash, 1.5 pt), whether
-  it updates with data (Sheaf: yes, computed at draw time), no worksheet output.
+  it updates with data (Argos: yes, computed at draw time), no worksheet output.
 
 ## Label dragging follow-up (2026-12-01)
 
@@ -58,7 +58,7 @@ the existing one-step history operation. The toolbar does not resize or move the
 Its target is discarded after a document revision, source-column change, selection/layer/tool
 change, drag, context menu, Escape, dismissal or pointer departure from the graph.
 
-The top-right text-button layout, lifetime and use of the settings dialog are Sheaf choices,
+The top-right text-button layout, lifetime and use of the settings dialog are Argos choices,
 without a native look/interaction claim. Origin documents a type menu in the Mini Toolbar for
 single and grouped line/scatter plots. Group-plot entry, direct type menus, per-trendline style
 and label controls, the global View switch and native fade/placement remain open. No fitting,
@@ -107,7 +107,7 @@ the dialog is open cancels its draft, including when removal leaves a different 
 index. No fitting, drawing, model or file-format changes are involved.
 
 Origin's [Mini Toolbar guide](https://docs.originlab.com/origin-help/mini-toolbar/), checked
-2026-12-07, documents customization of the selected trendline. Sheaf's settings-dialog route and
+2026-12-07, documents customization of the selected trendline. Argos's settings-dialog route and
 text-button layout remain its own choices; this is not a native interaction measurement.
 Validation: the earlier-curve UI regression failed on unchanged production at the missing Edit
 entry. With the indexed editor, App formatting and strict all-target Clippy pass, and all nine
@@ -124,13 +124,13 @@ Full workspace validation and local main merge remain pending for this follow-up
   transform), the label text (equation with significant digits, R²).
 - `crates/app`: plot context menu "Add Trendline..." / "Edit Trendline..." / "Remove Trendline", a
   small dialog (type, order/window, show equation, show R², colour, width, dash), undo; CLI
-  `sheaf plot --trendline linear|poly:N|power|log|exp|ma:N`, MCP style option.
+  `argos plot --trendline linear|poly:N|power|log|exp|ma:N`, MCP style option.
 
 ## Done when
 
 Trendlines draw and update with the data in the app, exports and CLI; fits match reference values
 (numpy/scipy) in calc tests; menu/dialog/undo/save tests; graphing.md records Origin's facts and
-Sheaf's choices.
+Argos's choices.
 
 ## Don't
 

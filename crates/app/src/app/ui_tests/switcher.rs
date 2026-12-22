@@ -5,7 +5,7 @@ use super::*;
 use egui::Modifiers;
 
 /// Three new workbooks activated in order: the first is `ids[0]` and the last, `ids[2]`, is active.
-fn three() -> (Harness<'static, SheafApp>, Vec<WindowId>) {
+fn three() -> (Harness<'static, ArgosApp>, Vec<WindowId>) {
     let mut h = start_auto_hide(vec![]);
     let ctx = h.ctx.clone();
     let mut ids = Vec::new();
@@ -22,12 +22,12 @@ fn three() -> (Harness<'static, SheafApp>, Vec<WindowId>) {
     (h, ids)
 }
 
-fn tab_event(h: &mut Harness<'static, SheafApp>, modifiers: Modifiers) {
+fn tab_event(h: &mut Harness<'static, ArgosApp>, modifiers: Modifiers) {
     press(h, egui::Key::Tab, modifiers);
 }
 
 /// A key pressed and released with these modifiers, which stay down afterwards.
-fn press(h: &mut Harness<'static, SheafApp>, key: egui::Key, modifiers: Modifiers) {
+fn press(h: &mut Harness<'static, ArgosApp>, key: egui::Key, modifiers: Modifiers) {
     let ev = |pressed| egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
     h.input_mut().modifiers = modifiers;
     h.event(ev(true));
@@ -37,24 +37,24 @@ fn press(h: &mut Harness<'static, SheafApp>, key: egui::Key, modifiers: Modifier
 }
 
 /// Ctrl+Tab with Ctrl staying down.
-fn ctrl_tab(h: &mut Harness<'static, SheafApp>) {
+fn ctrl_tab(h: &mut Harness<'static, ArgosApp>) {
     tab_event(h, Modifiers::CTRL);
 }
 
-fn ctrl_shift_tab(h: &mut Harness<'static, SheafApp>) {
+fn ctrl_shift_tab(h: &mut Harness<'static, ArgosApp>) {
     tab_event(h, Modifiers::CTRL | Modifiers::SHIFT);
 }
 
-fn release_ctrl(h: &mut Harness<'static, SheafApp>) {
+fn release_ctrl(h: &mut Harness<'static, ArgosApp>) {
     h.input_mut().modifiers = Modifiers::NONE;
     settle(h);
 }
 
-fn selected(h: &Harness<'static, SheafApp>) -> Option<WindowId> {
+fn selected(h: &Harness<'static, ArgosApp>) -> Option<WindowId> {
     h.state().switcher.as_ref().map(|s| s.selected())
 }
 
-fn active(h: &Harness<'static, SheafApp>) -> Option<WindowId> {
+fn active(h: &Harness<'static, ArgosApp>) -> Option<WindowId> {
     h.state().workspace.active()
 }
 
@@ -129,7 +129,7 @@ fn arrow_keys_move_and_enter_confirms_with_ctrl_still_down() {
     release_ctrl(&mut h);
 }
 
-fn key_while_ctrl(h: &mut Harness<'static, SheafApp>, key: egui::Key) {
+fn key_while_ctrl(h: &mut Harness<'static, ArgosApp>, key: egui::Key) {
     press(h, key, Modifiers::CTRL);
 }
 
@@ -237,7 +237,7 @@ fn plain_tab_in_the_grid_moves_the_cell_and_ctrl_tab_still_opens_the_switcher() 
     h.state_mut().focus(first);
     settle(&mut h);
     click_text(&mut h, "4.5");
-    let cell = |h: &Harness<'static, SheafApp>| h.state().books[&first].sel.clone();
+    let cell = |h: &Harness<'static, ArgosApp>| h.state().books[&first].sel.clone();
     assert_eq!(cell(&h), at(1, 1));
     tab_event(&mut h, Modifiers::NONE);
     assert_eq!(cell(&h), at(2, 1), "Tab moved the active cell");
@@ -254,16 +254,16 @@ fn plain_tab_in_the_grid_moves_the_cell_and_ctrl_tab_still_opens_the_switcher() 
 fn restoring_a_project_makes_the_topmost_window_the_most_recent_one() {
     let (mut h, ids) = three();
     // A saved stacking order whose topmost window (ids[0]) is not the last one added.
-    let places: Vec<sheaf_core::project::WindowPlace> = [ids[2], ids[1], ids[0]]
+    let places: Vec<argos_core::project::WindowPlace> = [ids[2], ids[1], ids[0]]
         .iter()
         .enumerate()
-        .map(|(k, id)| sheaf_core::project::WindowPlace {
+        .map(|(k, id)| argos_core::project::WindowPlace {
             window: *id,
             x: 20.0 + 30.0 * k as f64,
             y: 20.0,
             width: 400.0,
             height: 300.0,
-            state: sheaf_core::project::WindowState::Normal,
+            state: argos_core::project::WindowState::Normal,
         })
         .collect();
     h.state_mut().workspace.restore(&places);

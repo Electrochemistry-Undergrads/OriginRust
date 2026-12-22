@@ -4,11 +4,11 @@
 //! iteration count for these fits, so the comparison is of the results, started from Origin's own
 //! starting values. See `docs/spec/fitting.md`, section 10.
 
+use argos_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
+use argos_fit::library;
+use argos_fit::nlsf::{FitFunction, FitOptions, fit};
+use argos_fit::report::FitStatus;
 use serde_json::Value;
-use sheaf_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{FitFunction, FitOptions, fit};
-use sheaf_fit::report::FitStatus;
 
 /// Both programs stop a few digits short of the exact minimum, so results agree to about 1e-9.
 const TOL: f64 = 1e-6;

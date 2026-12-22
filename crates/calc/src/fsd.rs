@@ -1,5 +1,5 @@
 //! Fourier self-deconvolution (FSD, Kauppinen, Moffatt, Mantsch and Cameron, Appl. Spectrosc. 35,
-//! 271 (1981)): narrows the bands of a spectrum so that overlapping peaks separate. Sheaf's own tool
+//! 271 (1981)): narrows the bands of a spectrum so that overlapping peaks separate. Argos's own tool
 //! (T341): Origin 2016 has none, and Origin's later one is not documented.
 //!
 //! The straight line through the curve's first and last point is removed, the rest is Fourier

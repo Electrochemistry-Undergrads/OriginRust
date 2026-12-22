@@ -1,23 +1,23 @@
 use super::*;
 
-fn start_book(tag: &str) -> Harness<'static, SheafApp> {
+fn start_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     h
 }
 
-fn col_id(h: &Harness<'static, SheafApp>, short: &str) -> sheaf_core::ColumnId {
+fn col_id(h: &Harness<'static, ArgosApp>, short: &str) -> argos_core::ColumnId {
     sheet(h).column_by_name(short).unwrap().id
 }
 
 /// The notes of the sheet as (column short name, row, text).
-fn notes(h: &Harness<'static, SheafApp>) -> Vec<(String, usize, String)> {
+fn notes(h: &Harness<'static, ArgosApp>) -> Vec<(String, usize, String)> {
     let s = sheet(h);
     s.notes.iter().map(|n| (s.column(n.column).unwrap().short_name.clone(), n.row, n.text.clone())).collect()
 }
 
 /// Adds a note to the cell showing `cell_text` through the cell menu and the editor.
-fn add_note(h: &mut Harness<'static, SheafApp>, cell_text: &str, note: &str) {
+fn add_note(h: &mut Harness<'static, ArgosApp>, cell_text: &str, note: &str) {
     click_text(h, cell_text);
     right_click_text(h, cell_text);
     menu_path(h, &["Add Note..."]);
@@ -27,7 +27,7 @@ fn add_note(h: &mut Harness<'static, SheafApp>, cell_text: &str, note: &str) {
 }
 
 /// The red note tabs (filled triangles) the last frame painted.
-fn tabs(h: &Harness<'static, SheafApp>) -> Vec<egui::Rect> {
+fn tabs(h: &Harness<'static, ArgosApp>) -> Vec<egui::Rect> {
     fn walk(shape: &egui::Shape, out: &mut Vec<egui::Rect>) {
         match shape {
             egui::Shape::Path(p) if p.fill == egui::Color32::from_rgb(192, 0, 0) => {
@@ -181,14 +181,14 @@ fn a_note_needs_a_single_selected_cell_and_works_in_frozen_overlay_cells() {
     assert_eq!(tabs(&h).len(), 1);
 }
 
-fn select_cells_in_state(h: &mut Harness<'static, SheafApp>, anchor: (usize, usize), end: (usize, usize)) {
+fn select_cells_in_state(h: &mut Harness<'static, ArgosApp>, anchor: (usize, usize), end: (usize, usize)) {
     let book = project(h).workbooks().next().unwrap().id;
     let s = sheet(h).clone();
     h.state_mut().books.get_mut(&book).unwrap().select_cells(&s, anchor, end);
     settle(h);
 }
 
-fn set_note_directly(h: &mut Harness<'static, SheafApp>, short: &str, row: usize, text: &str) {
+fn set_note_directly(h: &mut Harness<'static, ArgosApp>, short: &str, row: usize, text: &str) {
     let book = project(h).workbooks().next().unwrap().id;
     let c = col_id(h, short);
     let text = text.to_string();

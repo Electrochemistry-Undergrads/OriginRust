@@ -1,4 +1,4 @@
-use sheaf_core::{Worksheet, condformat::CondRange};
+use argos_core::{Worksheet, condformat::CondRange};
 
 /// Format the rule using the manager's column and bracketed row notation.
 pub(super) fn format(sheet: &Worksheet, range: &CondRange) -> String {
@@ -71,7 +71,7 @@ fn endpoint(sheet: &Worksheet, text: &str) -> Option<(usize, Option<usize>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{Column, ColumnData, ColumnId, Designation};
+    use argos_core::{Column, ColumnData, ColumnId, Designation};
 
     #[test]
     fn typed_ranges_roundtrip_disjoint_columns_and_open_ends() {

@@ -8,7 +8,7 @@
 //! `docs/spec/analysis-tools.md`, section 5); with it the Dierckx smoothing spline reproduces all
 //! 236 measured data sets to 6e-15. Tolerance here: 1e-10 absolute (values are of order 1).
 
-use sheaf_calc::{InterpMethod, InterpOptions, automatic_smoothing, interp1};
+use argos_calc::{InterpMethod, InterpOptions, automatic_smoothing, interp1};
 
 // The fixture holds measured positions such as 3.14, not approximations of pi.
 #[allow(clippy::approx_constant)]

@@ -3,7 +3,7 @@
 **Status:** done 2026-11-24 (Claude Windows "claude:1", import-excel section 4), not measured (Origin 2026 feature).
 An imported Excel column whose data cells hold one formula written for their own row keeps it as its column formula
 (`=A2*2` down column B becomes `col(A)*2`, Recalculate Auto, values as stored); other formulas keep their stored values
-with a warning naming the column and its first formula. `sheaf_io::excel::formulas`.
+with a warning naming the column and its first formula. `argos_io::excel::formulas`.
 **Size:** S. **Source:** HANDOFF C, origin-2026-2027-gaps "Formula-preserving Excel and Sheets import".
 
 ## Tests

@@ -5,8 +5,8 @@
 #[path = "fixtures/lifereg_interval_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::lifedata::{LifeDist, Obs};
-use sheaf_calc::lifereg::life_regression_arbitrary;
+use argos_calc::lifedata::{LifeDist, Obs};
+use argos_calc::lifereg::life_regression_arbitrary;
 
 fn close(a: f64, b: f64, tol: f64, what: &str) {
     assert!((a - b).abs() <= tol * b.abs().max(1.0), "{what}: {a} vs {b}");

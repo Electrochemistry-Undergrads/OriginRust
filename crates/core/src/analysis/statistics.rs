@@ -1,10 +1,10 @@
 //! The statistics tools of `Project::analyze`: t-tests, one-way and two-way ANOVA, nonparametric tests,
-//! correlation coefficients, normality tests and the histogram (frequency counts). The numerics are in `sheaf_calc`; this module arranges the chosen columns, writes the
+//! correlation coefficients, normality tests and the histogram (frequency counts). The numerics are in `argos_calc`; this module arranges the chosen columns, writes the
 //! result tables and the plain-English lines about them. What each tool reports follows Origin, see
 //! `docs/spec/statistics.md`.
 
 use super::*;
-use sheaf_calc::{Category, TTest, anova_one_way, bin2d, freq_counts};
+use argos_calc::{Category, TTest, anova_one_way, bin2d, freq_counts};
 
 /// What a statistics tool produces; `analyze` turns it into a sheet (and a graph).
 pub(super) struct Output {
@@ -785,7 +785,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
         // Column titles and row labels follow Origin's one-way report (measured, spec section 15.1): "MeanDiff",
         // "SEM" (here "SE": the group table above already has a "SEM" column on this sheet), "q Value" (Tukey) / "t Value" (Holm), "Prob", "Alpha", "Sig", then the limits (none for Holm);
         // rows are "later earlier" (Dunnett: "level control"). Dunnett's statistic title is the repeated-measures
-        // table's "|t|value". The statistic of the other methods has no measured title and keeps Sheaf's.
+        // table's "|t|value". The statistic of the other methods has no measured title and keeps Argos's.
         let stat_title = match method {
             MeansComparison::Tukey => "q Value".to_string(),
             MeansComparison::Dunnett => "|t|value".to_string(),
@@ -793,7 +793,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             MeansComparison::Scheffe => "Statistic (F)".to_string(),
             _ => "Statistic (|t|)".to_string(),
         };
-        let c = |f: fn(&sheaf_calc::Comparison) -> f64| comparisons.iter().map(f).collect::<Vec<f64>>();
+        let c = |f: fn(&argos_calc::Comparison) -> f64| comparisons.iter().map(f).collect::<Vec<f64>>();
         on_sheet.push(label_column(
             &format!("{} comparison", method.label()),
             comparisons.iter().map(|c| format!("{} {}", inputs[c.j].name, inputs[c.i].name)).collect(),
@@ -1002,7 +1002,7 @@ pub(super) fn discrete_frequency(
     let (scale, unit) = if spec.percent { (100.0, "%") } else { (1.0, "") };
     for id in columns {
         let c = sheet.column(*id).ok_or(AnalysisError::NoSuchColumn(*id))?;
-        let f = sheaf_calc::discrete_frequency(&categories(c, rows)?, spec.case_sensitive, spec.sort);
+        let f = argos_calc::discrete_frequency(&categories(c, rows)?, spec.case_sensitive, spec.sort);
         let with = |mut col: SheetColumn, d: Designation| {
             col.designation = d;
             col.comments = c.short_name.clone();
@@ -2907,10 +2907,10 @@ mod tests {
         let (a, b) = (&col("A")[0], &col("B")[0]);
         assert_eq!(a[0], 1.0);
         assert!((a[1] - b[0]).abs() < 1e-15);
-        let direct = sheaf_calc::correlation(
+        let direct = argos_calc::correlation(
             &p.column(ids[0]).unwrap().numeric().unwrap()[..7],
             &p.column(ids[1]).unwrap().numeric().unwrap()[..7],
-            sheaf_calc::CorrKind::Pearson,
+            argos_calc::CorrKind::Pearson,
         );
         assert!((a[1] - direct.r).abs() < 1e-15);
         assert!(r.notes.iter().any(|n| n.contains("pairwise")), "{:?}", r.notes);

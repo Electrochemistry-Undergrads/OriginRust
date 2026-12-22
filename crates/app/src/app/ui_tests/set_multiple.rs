@@ -8,25 +8,25 @@ fn five_columns(tag: &str) -> PathBuf {
 }
 
 /// Selects columns by clicking their heads: the first plainly, the others with Ctrl.
-fn select(h: &mut Harness<'static, SheafApp>, heads: &[&str]) {
+fn select(h: &mut Harness<'static, ArgosApp>, heads: &[&str]) {
     click_text(h, heads[0]);
     for head in &heads[1..] {
         click_text_with(h, head, egui::Modifiers::COMMAND);
     }
 }
 
-fn ctrl_shift_q(h: &mut Harness<'static, SheafApp>) {
+fn ctrl_shift_q(h: &mut Harness<'static, ArgosApp>) {
     h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Q);
     settle(h);
 }
 
-fn open_book(tag: &str) -> Harness<'static, SheafApp> {
+fn open_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![five_columns(tag)]);
     show_window(&mut h, "Book1 - multi.csv");
     h
 }
 
-fn type_formula(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn type_formula(h: &mut Harness<'static, ArgosApp>, text: &str) {
     h.event(egui::Event::Text(text.to_string()));
     settle(h);
 }
@@ -177,7 +177,7 @@ fn auto_recalculation_follows_a_change_in_a_for_every_selected_column() {
     click(&mut h, "OK");
     assert_eq!(column(&h, "C"), [3.0, 6.0, 9.0, 12.0]);
     for short in ["B", "C", "D"] {
-        assert_eq!(sheet(&h).column_by_name(short).unwrap().recalc, sheaf_core::RecalcMode::Auto);
+        assert_eq!(sheet(&h).column_by_name(short).unwrap().recalc, argos_core::RecalcMode::Auto);
     }
 
     // Changing a cell of A recalculates all three, in the same undo step as the edit.

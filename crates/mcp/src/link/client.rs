@@ -103,7 +103,7 @@ fn hello(
         Ok(Line::Text(l)) => match proto::parse_hello_reply(&l) {
             Ok(app) => Ok(Link { reader, writer, app, dir: dir.to_path_buf() }),
             Err(proto::HelloFail::Refused(message)) => Err(Refusal::Said(message)),
-            Err(proto::HelloFail::NotSheaf(message)) => Err(Refusal::Gone(message)),
+            Err(proto::HelloFail::NotArgos(message)) => Err(Refusal::Gone(message)),
         },
         Ok(_) => Err(Refusal::Gone("closed the connection without an answer".to_string())),
         Err(e) => Err(Refusal::Gone(format!("did not answer the hello: {e}"))),

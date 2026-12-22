@@ -1,9 +1,9 @@
 # Importing EDF and BDF recordings
 
-T650. Origin 2016 has an EDF filter (`Filters/EDF.oif`, X-Function `ImpEDF`, `*.edf;*.bdf;*.rec;*.hyp`). Sheaf reads
+T650. Origin 2016 has an EDF filter (`Filters/EDF.oif`, X-Function `ImpEDF`, `*.edf;*.bdf;*.rec;*.hyp`). Argos reads
 EDF (16-bit) and BDF (24-bit) recordings, recognised by their version field (`0` or `\xFFBIOSEMI`) and a header size
-of 256 bytes per signal plus 256 (any extension), through the ordinary import (`sheaf import FILE`, File > Import,
-whose chooser lists `.edf`, `.bdf` and `.rec` among the data files, drag and drop; `sheaf_io::edf`). The reading
+of 256 bytes per signal plus 256 (any extension), through the ordinary import (`argos import FILE`, File > Import,
+whose chooser lists `.edf`, `.bdf` and `.rec` among the data files, drag and drop; `argos_io::edf`). The reading
 follows the public European Data Format; the workbook is the one Origin 2016 gave hand-made files (2026-12-04,
 hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impEDF fname:=...`).
 
@@ -19,7 +19,7 @@ little-endian 16-bit (EDF) or 24-bit (BDF) integers.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheet | one, named after the file without its extension | the same (31 characters at most) |
 | Columns | a Y column per signal, as long as its samples (2 and 4 per record gave 4 and 8 rows) | the same |
@@ -41,4 +41,4 @@ The import's header facts are the patient, recording, start, data records, recor
 
 - `crates/io/src/edf.rs`: two signals as Origin read them, BDF and half-second records, EDF+ annotations left out,
   short files.
-- `crates/cli/tests/import_edf.rs`: `sheaf import` of a one-signal recording.
+- `crates/cli/tests/import_edf.rs`: `argos import` of a one-signal recording.

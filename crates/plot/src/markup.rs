@@ -4,7 +4,7 @@
 //! `\h(..)` protected substitution text, `\u(..)` underline, `\s(..)` strikethrough
 //! and `\cN(..)` indexed or RGB text color.
 //! `\=(sub,sup)` places paired scripts in one shared column. `\fr(num,den)` stacks a fraction: the
-//! numerator over a bar over the denominator, centred in one column (Sheaf's own escape, T480; LaTeX
+//! numerator over a bar over the denominator, centred in one column (Argos's own escape, T480; LaTeX
 //! `\frac` in `$...$` math becomes it). `\lm(op,below,above)` centres `below` under and `above` over `op` (T481,
 //! LaTeX large operators and limits). `\dl(lr,body)` encloses `body` in delimiters as tall as it is, `l` and `r`
 //! one of `p` ( ), `b` [ ], `c` { }, `v` |, `a` ⟨ ⟩ or `n` none (T482, LaTeX `\left` ... `\right`). `\mx(cols,cells...)`
@@ -16,9 +16,9 @@
 //! Unicode prime characters through the same styled glyph path.
 
 use crate::fonts::{SystemFonts, TextMeasurer};
-use sheaf_core::Color;
+use argos_core::Color;
 
-/// A stacked fraction (T480, Sheaf's own layout): its numerator and denominator at this size of the
+/// A stacked fraction (T480, Argos's own layout): its numerator and denominator at this size of the
 /// surrounding text, the numerator's baseline raised and the denominator's lowered by these fractions of
 /// the surrounding size, and the bar at this height (about the middle of a lower-case letter).
 pub const FRACTION_SCALE: f64 = 0.7;

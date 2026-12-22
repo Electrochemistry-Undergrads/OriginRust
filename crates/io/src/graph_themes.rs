@@ -1,12 +1,12 @@
 //! Graph themes (T102): formats saved with Save Format as Theme... and listed by Tools > Theme Organizer,
 //! as Origin 2016's user graph themes. One JSON file per theme, `graph-themes/<name>.json` in the
-//! settings folder ([`default_dir`]), holding the copied format (`sheaf_core::format_clip::FormatClip`),
-//! the description and the time it was saved. Sheaf's own file kind; Origin's `.oth` files are never
+//! settings folder ([`default_dir`]), holding the copied format (`argos_core::format_clip::FormatClip`),
+//! the description and the time it was saved. Argos's own file kind; Origin's `.oth` files are never
 //! read or written. Rules in `docs/spec/graphing.md`, "Graph themes".
 
 use crate::recovery;
 use crate::user_templates::{NameError, clean_name};
-use sheaf_core::format_clip::FormatClip;
+use argos_core::format_clip::FormatClip;
 use std::path::{Path, PathBuf};
 
 const FOLDER_NAME: &str = "graph-themes";
@@ -124,17 +124,17 @@ fn now() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::format_clip::{AxisPart, copy_axis};
-    use sheaf_core::template::Template;
+    use argos_core::format_clip::{AxisPart, copy_axis};
+    use argos_core::template::Template;
 
     fn dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("sheaf-graph-themes-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("argos-graph-themes-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
 
     fn axis_format() -> FormatClip {
-        let g = Template::Line.new_graph(sheaf_core::WindowId(1), "Graph1");
+        let g = Template::Line.new_graph(argos_core::WindowId(1), "Graph1");
         copy_axis(&g, 0, true, AxisPart::All).unwrap()
     }
 

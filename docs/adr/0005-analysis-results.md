@@ -5,15 +5,15 @@ Status: accepted (2026-11-11)
 ## Context
 
 The analysis tools (integrate, differentiate, smooth, normalize, subtract baseline, interpolate,
-find peaks, statistics) are plain functions over number slices in `sheaf-calc`. The app and the
+find peaks, statistics) are plain functions over number slices in `argos-calc`. The app and the
 command-line program need one rule for which rows a tool uses and where its results appear in the
 project. Origin spreads this over the Results Log, new columns at the end of the sheet, and new
 sheets, depending on the tool and its dialog settings.
 
 ## Decision
 
-`Project::analyze` in `sheaf-core` (module `analysis`) is the only entry point; the app's Analysis
-menu and `sheaf analyze` both call it.
+`Project::analyze` in `argos-core` (module `analysis`) is the only entry point; the app's Analysis
+menu and `argos analyze` both call it.
 
 1. **Input.** A run works on one or more Y columns of one sheet. The X values of each come from
    the column designations (nearest X column to the left; row numbers if the sheet has none).
@@ -84,7 +84,7 @@ or the Recalculate choice differs from the last run; OK after an unchanged Auto 
 
 The owner's standing rule is to copy Origin when unsure. Measurements in Origin 2016 showed that
 several tools put their results at the **end of the input sheet** with numbered long names, and
-Sheaf now does the same for them, departing from points 3 and 5 above:
+Argos now does the same for them, departing from points 3 and 5 above:
 
 - Normalize Columns (`rnormalize`, T300): `Normalized1`, `Normalized2`, ..., each with its source's
   designation, comment "<method> of <column>".
@@ -103,5 +103,5 @@ Interpolation.
 **Not changed (owner to decide, T329):** Origin's smooth, differentiate and integ1 also write at the
 end of the sheet (`Smoothed Y1` "3 pts AAv smooth of B", `Derivative Y1` "1st derivative of B",
 `Integrated X1`/`Integrated Y1`), and write an X copy first (`Smoothed X1`) when the nearest X column
-to the left would not be the input's X. Sheaf's one-value-per-row tools still insert beside their
+to the left would not be the input's X. Argos's one-value-per-row tools still insert beside their
 source as point 3 says. See `docs/tasks/T329-adr5-origin-placement.md`.

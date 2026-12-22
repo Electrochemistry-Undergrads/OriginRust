@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/scipy_quantreg.rs: exact linear quantile regression coefficients from
-scipy.optimize.linprog (HiGHS) for `sheaf_calc::quantreg` (T342).
+scipy.optimize.linprog (HiGHS) for `argos_calc::quantreg` (T342).
 
 Usage: python3 tools/quantreg-ref.py > crates/calc/tests/fixtures/scipy_quantreg.rs
 Needs numpy and scipy (made with scipy 1.17.0). The inputs are closed-form (sines of the row number), so no

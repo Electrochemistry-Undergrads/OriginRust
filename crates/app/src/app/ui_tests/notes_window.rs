@@ -34,7 +34,7 @@ fn a_notes_window_is_made_typed_in_and_its_edit_is_one_undo_step() {
 
 #[test]
 fn add_notes_as_sheet_makes_a_text_sheet_edited_in_place_of_the_grid() {
-    let entries = menus::sheet_tab_menu(&sheaf_core::Worksheet::new("Sheet1"));
+    let entries = menus::sheet_tab_menu(&argos_core::Worksheet::new("Sheet1"));
     assert!(entries.iter().any(|e| matches!(e, menus::Entry::Item(i)
         if i.label == "Add Notes as Sheet" && i.cmd == Some(menus::Cmd::Sheet(SheetOp::AddNotes)))));
     let mut h = start(vec![data_file("notes-sheet")]);
@@ -220,7 +220,7 @@ fn set_data_style_rich_text_turns_on_for_the_selected_cells() {
     let b = project(&h).workbook(book).unwrap().sheets[0].columns[1].id;
     h.state_mut().doc.apply("markup", |p| {
         p.column_mut(b).unwrap().data =
-            sheaf_core::ColumnData::text(vec!["x\\+(2) \\b(bold)".into(), "a".into(), "b".into(), "c".into()]);
+            argos_core::ColumnData::text(vec!["x\\+(2) \\b(bold)".into(), "a".into(), "b".into(), "c".into()]);
     });
     settle(&mut h);
     right_click_text(&mut h, "x\\+(2) \\b(bold)");
@@ -289,7 +289,7 @@ fn insert_images_from_files_puts_a_picture_object_on_the_graph() {
     let g = project(&h).graph(graph).unwrap();
     assert_eq!(g.layers[0].shapes.len(), shapes + 1);
     let s = g.layers[0].shapes.last().unwrap();
-    assert_eq!(s.kind, sheaf_core::shape::ShapeKind::Image);
+    assert_eq!(s.kind, argos_core::shape::ShapeKind::Image);
     assert_eq!(s.picture.as_ref().map(|p| (p.width_px, p.height_px)), Some((40, 20)));
     assert_eq!(h.state().doc.undo_label(), Some("Insert Image"));
     // A file that is not a PNG changes nothing.
@@ -322,13 +322,13 @@ fn a_report_previews_its_links_and_exports_html_with_the_graph() {
     // T439: a Notes window holding a cell link and a figure line.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut notes = sheaf_core::WindowId(0);
+    let mut notes = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
-        p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![1.0, 2.0])).unwrap();
         let y =
-            p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![5.0, 7.5])).unwrap();
-        let g = p.plot_columns(sheaf_core::template::Template::Line, &[y]).unwrap();
+            p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![5.0, 7.5])).unwrap();
+        let g = p.plot_columns(argos_core::template::Template::Line, &[y]).unwrap();
         let (book, graph) = (p.workbook(b).unwrap().name.clone(), p.graph(g).unwrap().name.clone());
         notes = p.add_notes();
         p.notes_mut(notes).unwrap().text = format!("# Result\nPeak: %([{book}]Sheet1,B,2) mA\n![The run]({graph})");
@@ -343,7 +343,7 @@ fn a_report_previews_its_links_and_exports_html_with_the_graph() {
     // The figure is the graph drawn (T459), named for screen readers.
     let graph_name = project(&h).graphs().next().unwrap().name.clone();
     assert!(h.query_by_label(&format!("Figure: {graph_name}")).is_some(), "the figure's picture");
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-report-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-report-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("run3.html");
@@ -376,7 +376,7 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
     settle(&mut h);
     assert!(project(&h).workbook(book).unwrap().refresh.is_some());
     assert!(project(&h).workbook(book).unwrap().skip_saving_data);
-    let rows = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().sheets[0].row_count();
+    let rows = |h: &Harness<'static, ArgosApp>| project(h).workbook(book).unwrap().sheets[0].row_count();
     assert_eq!(rows(&h), 4);
     // The clock started with the frames shown so far; nothing is due for about a minute.
     let wait = h.state_mut().run_auto_refresh(0.0).expect("a clock");
@@ -400,21 +400,21 @@ fn auto_refresh_re_imports_a_changed_file_and_pauses_when_it_is_gone() {
 #[test]
 fn the_operation_tree_lists_a_books_linked_analysis_and_switches_its_mode() {
     // T443: a Smooth run with Recalculate Manual, the Object Manager on the workbook.
-    use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool};
-    use sheaf_core::column::RecalcMode;
+    use argos_core::analysis::{OutputTarget, Request, RowRange, Tool};
+    use argos_core::column::RecalcMode;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         let xs = (0..10).map(f64::from).collect();
-        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(xs)).unwrap();
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(xs)).unwrap();
         let ys = (0..10).map(|i| f64::from(i * i)).collect();
-        let y = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(ys)).unwrap();
-        let o = sheaf_calc::SmoothOptions {
-            method: sheaf_calc::SmoothMethod::AdjacentAveraging { weighted: false },
+        let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(ys)).unwrap();
+        let o = argos_calc::SmoothOptions {
+            method: argos_calc::SmoothMethod::AdjacentAveraging { weighted: false },
             npts: 3,
-            boundary: sheaf_calc::Boundary::None,
+            boundary: argos_calc::Boundary::None,
         };
         let req = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
         p.analyze_linked(&req, &OutputTarget::NextToInput, RecalcMode::Manual).unwrap();
@@ -444,7 +444,7 @@ fn the_operation_tree_lists_a_books_linked_analysis_and_switches_its_mode() {
     settle(&mut h);
     assert!(h.state().op_params.is_none());
     assert_eq!(h.state().doc.undo_label(), Some("Operation Parameters"));
-    let sheaf_core::analysis_link::LinkTool::Smooth(o) = &project(&h).analysis_links[0].tool else { panic!() };
+    let argos_core::analysis_link::LinkTool::Smooth(o) = &project(&h).analysis_links[0].tool else { panic!() };
     assert_eq!(o.npts, 5);
 }
 
@@ -453,18 +453,18 @@ fn a_cell_formula_is_typed_shown_in_the_formula_bar_and_follows_its_input() {
     // T448: =A1*10 typed into B1; the Formula Bar shows the formula when B1 is the current cell.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let (mut book, mut a, mut b) = (sheaf_core::WindowId(0), sheaf_core::ColumnId(0), sheaf_core::ColumnId(0));
+    let (mut book, mut a, mut b) = (argos_core::WindowId(0), argos_core::ColumnId(0), argos_core::ColumnId(0));
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
-        a = p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![2.0, 3.0])).unwrap();
-        b = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
+        a = p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![2.0, 3.0])).unwrap();
+        b = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
     });
     h.state_mut().apply(Action::Focus(book), &ctx);
     settle(&mut h);
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "=A1*10".into() }, &ctx);
     settle(&mut h);
-    let cell = |h: &Harness<'static, SheafApp>| {
-        sheaf_core::indexed::level_text(project(h).column(b).unwrap(), 0).unwrap_or_default()
+    let cell = |h: &Harness<'static, ArgosApp>| {
+        argos_core::indexed::level_text(project(h).column(b).unwrap(), 0).unwrap_or_default()
     };
     assert_eq!(cell(&h), "20");
     assert_eq!(h.state().doc.undo_label(), Some("Cell Formula"));
@@ -481,7 +481,7 @@ fn a_cell_formula_is_typed_shown_in_the_formula_bar_and_follows_its_input() {
     h.get_by_label("Fill Down").click();
     settle(&mut h);
     assert_eq!(project(&h).cell_formula(b, 1), Some("A2*10"));
-    assert_eq!(sheaf_core::indexed::level_text(project(&h).column(b).unwrap(), 1).as_deref(), Some("30"), "A2 is 3");
+    assert_eq!(argos_core::indexed::level_text(project(&h).column(b).unwrap(), 1).as_deref(), Some("30"), "A2 is 3");
     assert_eq!(h.state().doc.undo_label(), Some("Fill Down"));
     // Fill Right (T630): B1's formula has no column on its right here, so nothing is filled.
     h.get_by_label("Fill Right").click();
@@ -516,17 +516,17 @@ fn a_matrix_book_takes_a_sticky_note() {
     // T460: Window > Sticky Note on a matrix book shows the note's strip above the matrix.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut m = sheaf_core::WindowId(0);
+    let mut m = argos_core::WindowId(0);
     h.state_mut().doc.apply("matrix", |p| m = p.add_matrix_book(""));
     h.state_mut().apply(Action::Focus(m), &ctx);
     settle(&mut h);
     h.state_mut().apply(Action::AddStickyNote { window: m, sheet: false }, &ctx);
     settle(&mut h);
-    assert!(project(&h).sticky_note(sheaf_core::sticky::NoteTarget::Window(m)).is_some());
+    assert!(project(&h).sticky_note(argos_core::sticky::NoteTarget::Window(m)).is_some());
     h.get_by_label("Note");
     h.get_by_label("Delete Note").click();
     settle(&mut h);
-    assert!(project(&h).sticky_note(sheaf_core::sticky::NoteTarget::Window(m)).is_none());
+    assert!(project(&h).sticky_note(argos_core::sticky::NoteTarget::Window(m)).is_none());
 }
 
 #[test]
@@ -534,7 +534,7 @@ fn a_pdf_table_is_imported_into_a_workbook_without_the_text_dialog() {
     // T463: a small hand-written PDF with a 2 x 3 table, through File > Import.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pdf-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-pdf-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("table.pdf");
@@ -558,7 +558,7 @@ fn a_pdf_table_is_imported_into_a_workbook_without_the_text_dialog() {
     assert_eq!(sheet.name, "Page1");
     assert_eq!(sheet.columns.len(), 2);
     let text = |c: usize| {
-        (0..3).map(|r| sheaf_core::indexed::level_text(&sheet.columns[c], r).unwrap_or_default()).collect::<Vec<_>>()
+        (0..3).map(|r| argos_core::indexed::level_text(&sheet.columns[c], r).unwrap_or_default()).collect::<Vec<_>>()
     };
     assert_eq!(text(0), ["Time", "1", "2"]);
     assert_eq!(text(1), ["Current", "0.5", "0.75"]);
@@ -571,14 +571,14 @@ fn replicates_are_grouped_summarized_and_plotted_as_mean_and_sd() {
     // T533: three replicate columns become a data set; Summarize and Plot makes Mean/SD/N and a graph with SD bars.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     let mut reps = Vec::new();
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
-        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![1.0, 2.0])).unwrap();
         for v in [[1.0, 2.0], [3.0, 4.0], [5.0, 9.0]] {
             reps.push(
-                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+                p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v.to_vec())).unwrap(),
             );
         }
     });
@@ -614,13 +614,13 @@ fn compare_data_sets_runs_one_anova_over_the_pooled_replicates_in_one_undo_step(
     // T588: two data sets of two replicates each; Compare Data Sets pools each set and shows the ANOVA report.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         let mut cols = Vec::new();
         for v in [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0], [7.0, 8.0, 9.0], [8.0, 9.0, 10.0]] {
             cols.push(
-                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+                p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v.to_vec())).unwrap(),
             );
         }
         p.group_data_set(&cols[..2], "Control").unwrap();
@@ -644,15 +644,15 @@ fn survival_data_sets_give_a_kaplan_meier_report_and_curves_in_one_undo_step() {
     // T589: two columns grouped as survival data (1 = event, 0 = censored) against an X of days.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     let mut cols = Vec::new();
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         let x = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
-        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(x)).unwrap();
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(x)).unwrap();
         for v in [[1.0, 0.0, 1.0, f64::NAN, f64::NAN, f64::NAN], [f64::NAN, f64::NAN, f64::NAN, 1.0, 1.0, 0.0]] {
             cols.push(
-                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+                p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v.to_vec())).unwrap(),
             );
         }
         p.group_survival_set(&cols[1..], "Drug").unwrap();
@@ -683,13 +683,13 @@ fn two_way_anova_of_data_sets_stacks_data_set_by_row_in_one_undo_step() {
     // T591: two data sets of two replicates over three rows; the report of the indexed data is shown.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         let mut cols = Vec::new();
         for v in [[1.0, 4.0, 7.0], [2.0, 5.0, 9.0], [3.0, 8.0, 12.0], [4.0, 9.0, 13.0]] {
             cols.push(
-                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+                p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v.to_vec())).unwrap(),
             );
         }
         p.group_data_set(&cols[..2], "Control").unwrap();
@@ -711,7 +711,7 @@ fn two_way_anova_of_data_sets_stacks_data_set_by_row_in_one_undo_step() {
 fn pdf_tables_asks_for_the_pages_and_reads_only_those() {
     // T601: File > Import > PDF Tables with a two-page PDF; the window takes "2", so one sheet, Page2.
     let mut h = start(Vec::new());
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-pdf-pages-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-pdf-pages-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.pdf");
@@ -753,12 +753,12 @@ fn flash_fill_is_offered_after_two_typed_examples_and_fills_in_one_undo_step() {
     // T602: names in A; typing the last names of the first two rows in B offers to fill the other rows.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut b = sheaf_core::ColumnId(0);
+    let mut b = argos_core::ColumnId(0);
     h.state_mut().doc.apply("data", |p| {
         let book = p.add_workbook("");
         let names = ["John Smith", "Mary Lee", "Ann Kim", "Bo Park"].iter().map(|s| s.to_string()).collect();
-        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::text(names)).unwrap();
-        b = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::text(Vec::new())).unwrap();
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::text(names)).unwrap();
+        b = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::text(Vec::new())).unwrap();
     });
     h.state_mut().apply(Action::SetCell { column: b, row: 0, text: "Smith".into() }, &ctx);
     settle(&mut h);
@@ -771,7 +771,7 @@ fn flash_fill_is_offered_after_two_typed_examples_and_fills_in_one_undo_step() {
     assert!(h.state().flash_hint.is_none());
     assert_eq!(h.state().doc.undo_label(), Some("Flash Fill"));
     let c = project(&h).column(b).unwrap();
-    let texts: Vec<String> = (0..4).map(|r| sheaf_core::indexed::level_text(c, r).unwrap_or_default()).collect();
+    let texts: Vec<String> = (0..4).map(|r| argos_core::indexed::level_text(c, r).unwrap_or_default()).collect();
     assert_eq!(texts, ["Smith", "Lee", "Kim", "Park"]);
     // Numbers typed do not raise it, and No Thanks closes it.
     h.state_mut().doc.undo();
@@ -789,13 +789,13 @@ fn column_statistics_of_data_sets_describe_each_pooled_set_in_one_undo_step() {
     // T618: one data set of two replicates is enough; the statistics sheet is shown.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         let mut cols = Vec::new();
         for v in [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]] {
             cols.push(
-                p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v.to_vec())).unwrap(),
+                p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v.to_vec())).unwrap(),
             );
         }
         p.group_data_set(&cols, "Control").unwrap();
@@ -821,7 +821,7 @@ fn the_data_connector_shows_the_subset_and_disconnect_keeps_the_data() {
     // and Disconnect forgets the file in one undo step.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-connector-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-connector-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("two.pdf");
@@ -876,23 +876,23 @@ fn another_sheets_cell_formula_follows_inserted_rows_and_breaks_on_a_deleted_col
     use crate::actions::CellOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let (mut book, mut b, mut s2) = (sheaf_core::WindowId(0), sheaf_core::ColumnId(0), sheaf_core::ColumnId(0));
+    let (mut book, mut b, mut s2) = (argos_core::WindowId(0), argos_core::ColumnId(0), argos_core::ColumnId(0));
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
-        p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
+        p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]))
             .unwrap();
         b = p
-            .add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![10.0, 20.0, 30.0]))
+            .add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![10.0, 20.0, 30.0]))
             .unwrap();
-        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("Sheet2"));
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::worksheet::Worksheet::new("Sheet2"));
         s2 =
-            p.add_column(book, 1, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
+            p.add_column(book, 1, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
     });
     let s1 = project(&h).workbook(book).unwrap().sheets[0].name.clone();
     h.state_mut().apply(Action::SetCell { column: s2, row: 0, text: format!("={s1}!B2+1") }, &ctx);
     settle(&mut h);
-    let cell = |h: &Harness<'static, SheafApp>| {
-        sheaf_core::indexed::level_text(project(h).column(s2).unwrap(), 0).unwrap_or_default()
+    let cell = |h: &Harness<'static, ArgosApp>| {
+        argos_core::indexed::level_text(project(h).column(s2).unwrap(), 0).unwrap_or_default()
     };
     assert_eq!(cell(&h), "21");
     // Insert a row above Sheet1's row 2 in A and B (cells (0..=1, 1)).
@@ -916,11 +916,11 @@ fn the_graph_maker_makes_a_graph_from_its_slots() {
     // T640: Plot > Graph Maker... on a sheet; X = t, Y = a and b, Color = z, Line + Symbol; Create Graph.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let (mut book, mut ids) = (sheaf_core::WindowId(0), Vec::new());
+    let (mut book, mut ids) = (argos_core::WindowId(0), Vec::new());
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
         for v in [vec![1.0, 2.0, 3.0], vec![4.0, 5.0, 6.0], vec![7.0, 8.0, 9.0], vec![0.1, 0.5, 0.9]] {
-            ids.push(p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap());
+            ids.push(p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap());
         }
     });
     h.state_mut().apply(Action::Focus(book), &ctx);

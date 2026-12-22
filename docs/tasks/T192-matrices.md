@@ -1,4 +1,4 @@
-# T192: Matrix books, heat maps, contour plots and `sheaf matrix` (B14)
+# T192: Matrix books, heat maps, contour plots and `argos matrix` (B14)
 
 Renumbered from T179 on 2026-11-20: T179 is the legend Copy Format brief. Commits and board posts
 before that call this work T179.
@@ -16,13 +16,13 @@ measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests
   (`MatrixOp`: set values, transpose, flip, rotate, expand, shrink, statistics), worksheet <-> matrix
   conversions (`matrix_convert`) and XYZ gridding of regular data. Every `Window` match now has a
   matrix arm: rename, append, duplicate, extract, templates, window files (none), MCP context.
-- Files: `.sheaf` stores matrix sheets as `data/m<id>.f64` members. `.opj` leaves matrices out with a note.
+- Files: `.argos` stores matrix sheets as `data/m<id>.f64` members. `.opj` leaves matrices out with a note.
 - Plot: `Layer::field` (`FieldPlot`) draws contour colour fill, contour lines with labels or heat-map
   cells with a colour scale, from a matrix sheet or XYZ columns. Scattered XYZ data is triangulated for
   contours. The goldens were regenerated for main's newer default page size: fills, texts and element
   counts are unchanged, and only the geometry scales.
-- CLI: `sheaf matrix new|convert|set|transform|to-sheet|stats|plot`, with the arguments now in
-  `sheaf_ops::args`. `sheaf info` lists matrix books. The old `--first-column` of `matrix convert` is
+- CLI: `argos matrix new|convert|set|transform|to-sheet|stats|plot`, with the arguments now in
+  `argos_ops::args`. `argos info` lists matrix books. The old `--first-column` of `matrix convert` is
   `--coords-in-first-column`, because the import options now own `--first-column`.
 
 ## Done in slice 2 (2026-11-19)

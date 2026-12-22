@@ -6,7 +6,7 @@ list (HEKA, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::heka` reads PatchMaster bundles (`DAT2`, pulse tree version 9) as Origin 2016's HEKA filter names things:
+`argos_io::heka` reads PatchMaster bundles (`DAT2`, pulse tree version 9) as Origin 2016's HEKA filter names things:
 one book with a sheet per series ("1_IV"), a column per trace of each sweep ("IV", "IV_2" ...) with the trace's unit
 and label, values raw × scaler − zero and the trace's X start and interval as the sampling interval.
 

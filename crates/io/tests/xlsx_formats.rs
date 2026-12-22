@@ -1,18 +1,18 @@
 //! Inspect the public XLSX output independently of the writer's format helpers.
-use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
-use sheaf_core::color::Color;
-use sheaf_core::datetime::DatePattern;
-use sheaf_core::format::NumberFormat;
-use sheaf_core::sheet_fonts::ColumnLabelFont;
-use sheaf_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
-use sheaf_io::excel::{ExcelExportOptions, write_xlsx};
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
+use argos_core::color::Color;
+use argos_core::datetime::DatePattern;
+use argos_core::format::NumberFormat;
+use argos_core::sheet_fonts::ColumnLabelFont;
+use argos_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
+use argos_io::excel::{ExcelExportOptions, write_xlsx};
 use std::io::Read;
 use std::path::PathBuf;
 
 struct Output(PathBuf);
 impl Output {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sheaf-xlsx-formats-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-xlsx-formats-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -176,7 +176,7 @@ fn worksheet_label_default_sizes_export_independently_without_styling_data_blank
 
 #[test]
 fn worksheet_data_colors_export_for_values_and_in_range_blanks() {
-    use sheaf_core::cellformat::DataColors;
+    use argos_core::cellformat::DataColors;
     let mut a = column(1, vec![1.0, f64::NAN, 3.0]);
     a.long_name = "Signal".into();
     let mut s = Worksheet { columns: vec![a], ..Worksheet::new("Data colors") };
@@ -195,7 +195,7 @@ fn worksheet_data_colors_export_for_values_and_in_range_blanks() {
 
 #[test]
 fn worksheet_standard_colors_export_label_text_and_filled_data_blanks() {
-    use sheaf_core::cellformat::CategoryColors;
+    use argos_core::cellformat::CategoryColors;
 
     let mut a = column(1, vec![1.0, f64::NAN, 3.0]);
     a.long_name = "Signal".into();
@@ -219,7 +219,7 @@ fn worksheet_standard_colors_export_label_text_and_filled_data_blanks() {
 
 #[test]
 fn worksheet_column_label_colors_export_for_label_values_and_blanks_only() {
-    use sheaf_core::cellformat::CategoryColors;
+    use argos_core::cellformat::CategoryColors;
 
     let mut a = column(1, vec![1.0, 2.0]);
     a.long_name = "Signal".into();
@@ -303,7 +303,7 @@ fn formula_label_font_is_reported_when_xlsx_omits_the_formula_row() {
 
 #[test]
 fn worksheet_default_fonts_reach_values_and_blanks_below_manual_formats() {
-    use sheaf_core::sheet_fonts::WorksheetFont;
+    use argos_core::sheet_fonts::WorksheetFont;
     let mut a = column(1, vec![1.234, f64::NAN, 3.0]);
     a.format = NumberFormat::Decimal(3);
     a.long_name = "Potential".into();
@@ -337,7 +337,7 @@ fn worksheet_default_fonts_reach_values_and_blanks_below_manual_formats() {
 fn xlsx_formats_combine_number_codes_fonts_and_rgb_without_mutating_the_sheet() {
     let mut decimal = column(7, vec![1.23456789012345, -2.5]);
     decimal.format = NumberFormat::Decimal(3);
-    let mut date = column(19, vec![sheaf_core::datetime::date_value(2026, 11, 16).unwrap()]);
+    let mut date = column(19, vec![argos_core::datetime::date_value(2026, 11, 16).unwrap()]);
     date.format = NumberFormat::Date(DatePattern::Iso);
     let mut sheet = Worksheet { columns: vec![decimal, date], ..Worksheet::new("S") };
     sheet.apply_cell_format(
@@ -450,7 +450,7 @@ fn xlsx_formats_keep_mixed_text_numeric_types_and_early_date_fallback_styles() {
         BTreeMap::from([(1, "=2+2".into()), (3, "\u{03bc}A cm\u{2212}2".into())]),
     );
     mixed.format = NumberFormat::Scientific(2);
-    let mut early = column(2, vec![sheaf_core::datetime::date_value(1800, 1, 1).unwrap()]);
+    let mut early = column(2, vec![argos_core::datetime::date_value(1800, 1, 1).unwrap()]);
     early.format = NumberFormat::Date(DatePattern::Iso);
     let mut text = column(3, vec![]);
     text.data = ColumnData::text(vec!["0012".into(), "".into(), "H2O".into()]);
@@ -486,7 +486,7 @@ fn xlsx_formats_keep_mixed_text_numeric_types_and_early_date_fallback_styles() {
 
 #[test]
 fn xlsx_formats_keep_conditional_colour_precedence_as_a_reported_snapshot() {
-    use sheaf_core::condformat::{Colours, CondFormat, CondRange, Rule};
+    use argos_core::condformat::{Colours, CondFormat, CondRange, Rule};
     let mut sheet = Worksheet { columns: vec![column(1, vec![1.0, 9.0, 3.0])], ..Worksheet::new("S") };
     sheet.apply_cell_format(
         FormatTarget::whole_columns(vec![ColumnId(1)]),
@@ -525,8 +525,8 @@ fn xlsx_formats_keep_conditional_colour_precedence_as_a_reported_snapshot() {
 
 #[test]
 fn xlsx_formats_write_conditional_heatmap_levels_as_snapshot_fills() {
-    use sheaf_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
-    use sheaf_core::condformat::{CondFormat, CondRange, Rule};
+    use argos_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
+    use argos_core::condformat::{CondFormat, CondRange, Rule};
     let mut sheet = Worksheet { columns: vec![column(1, vec![0.0, 5.0, 10.0])], ..Worksheet::new("S") };
     let heat = Heatmap {
         step: LevelStep::Count(3),
@@ -547,9 +547,9 @@ fn xlsx_formats_write_conditional_heatmap_levels_as_snapshot_fills() {
 
 #[test]
 fn xlsx_formats_write_flipped_heatmap_palette_fills_and_warn_about_alpha() {
-    use sheaf_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
-    use sheaf_core::condformat::{CondFormat, CondRange, Rule};
-    use sheaf_core::graph::{Palette, PaletteMode};
+    use argos_core::condformat::heatmap::{Heatmap, LevelStep, Mixing};
+    use argos_core::condformat::{CondFormat, CondRange, Rule};
+    use argos_core::graph::{Palette, PaletteMode};
 
     let mut sheet = Worksheet { columns: vec![column(1, vec![0.0, 5.0, 10.0])], ..Worksheet::new("S") };
     let heat = Heatmap {

@@ -8,11 +8,11 @@
 //! is written in the Origin C source shipped with Origin). The bands themselves cannot be read
 //! from a script without changing the owner's dialog settings.
 
-use sheaf_fit::library;
-use sheaf_fit::linear::{LinearOptions, PolyOptions, fit_linear_with_curve, fit_polynomial_with_curve};
-use sheaf_fit::nlsf::{FitOptions, fit};
-use sheaf_fit::report::Weighting;
-use sheaf_fit::{bands, dist};
+use argos_fit::library;
+use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear_with_curve, fit_polynomial_with_curve};
+use argos_fit::nlsf::{FitOptions, fit};
+use argos_fit::report::Weighting;
+use argos_fit::{bands, dist};
 
 // Origin output (see the script).
 const A: f64 = 2.031_994_928_083_539;
@@ -158,7 +158,7 @@ fn nonlinear_bands_of_an_exponential_use_the_analytic_gradient() {
     let x: Vec<f64> = (0..30).map(|i| i as f64 * 0.2).collect();
     let y: Vec<f64> =
         x.iter().enumerate().map(|(i, x)| 3.0 * (-x / 2.0).exp() + 0.02 * (7.0 * i as f64).sin()).collect();
-    let f = sheaf_fit::nlsf::FitFunction::from_formula("E", "a*exp(-x/t)", &["a", "t"])
+    let f = argos_fit::nlsf::FitFunction::from_formula("E", "a*exp(-x/t)", &["a", "t"])
         .unwrap()
         .with_initial("a", 2.0)
         .with_initial("t", 1.0);
@@ -203,7 +203,7 @@ fn an_unscaled_covariance_is_rescaled_for_the_bands() {
     let x: Vec<f64> = (0..30).map(|i| i as f64 * 0.2).collect();
     let y: Vec<f64> =
         x.iter().enumerate().map(|(i, x)| 3.0 * (-x / 2.0).exp() + 0.05 * (7.0 * i as f64).sin()).collect();
-    let f = sheaf_fit::nlsf::FitFunction::from_formula("E", "a*exp(-x/t)", &["a", "t"])
+    let f = argos_fit::nlsf::FitFunction::from_formula("E", "a*exp(-x/t)", &["a", "t"])
         .unwrap()
         .with_initial("a", 2.0)
         .with_initial("t", 1.0);

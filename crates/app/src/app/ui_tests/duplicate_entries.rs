@@ -3,7 +3,7 @@ use super::*;
 
 const BUTTON: &str = "Standard toolbar: Duplicate";
 
-fn assert_copy(h: &Harness<'static, SheafApp>, before: &Project, source: WindowId, workbook: bool) {
+fn assert_copy(h: &Harness<'static, ArgosApp>, before: &Project, source: WindowId, workbook: bool) {
     let copied = h.state().active.expect("the copy becomes active");
     assert_ne!(copied, source);
     assert!(h.state().workspace.is_shown(copied));
@@ -32,7 +32,7 @@ fn assert_copy(h: &Harness<'static, SheafApp>, before: &Project, source: WindowI
     assert_eq!(h.state().doc.undo_label(), Some("Duplicate window"));
 }
 
-fn undo_redo_copy(h: &mut Harness<'static, SheafApp>, before: &Project) {
+fn undo_redo_copy(h: &mut Harness<'static, ArgosApp>, before: &Project) {
     let copied = project(h).clone();
     ctrl(h, egui::Key::Z);
     assert_eq!(project(h), before, "one Undo removes only the new copy");

@@ -1,16 +1,16 @@
 //! Peak chain against Origin `integ1` (reference script `tools/origin-ref/peaks-integ.lines.txt`).
 //!
 //! The data are generated: a sloped baseline `0.05 + 0.01 x`, one separate peak and two
-//! overlapping peaks, and a small deterministic ripple. Sheaf finds the peaks and their limits
-//! (the limit rules are Sheaf's own, see `docs/spec/analysis-tools.md`); Origin then integrated the
-//! baseline-corrected curve over exactly the rows Sheaf chose. Compared: peak position and height
+//! overlapping peaks, and a small deterministic ripple. Argos finds the peaks and their limits
+//! (the limit rules are Argos's own, see `docs/spec/analysis-tools.md`); Origin then integrated the
+//! baseline-corrected curve over exactly the rows Argos chose. Compared: peak position and height
 //! (exact), width at half height (where the half height is reached inside the limits) and area.
-//! Sheaf's area also includes the sliver from the last data point to the interpolated baseline
+//! Argos's area also includes the sliver from the last data point to the interpolated baseline
 //! crossing, which `integ1` over whole rows cannot contain, hence the absolute tolerance of 2e-4
 //! (the sliver is below 1.1e-4 here). For the second peak the half height is not reached on the
-//! valley side; Origin then extends the width beyond the rows (2.47), Sheaf stops at its limit.
+//! valley side; Origin then extends the width beyond the rows (2.47), Argos stops at its limit.
 
-use sheaf_calc::*;
+use argos_calc::*;
 
 fn data() -> (Vec<f64>, Vec<f64>) {
     let x: Vec<f64> = (0..401).map(|i| i as f64 * 0.05).collect();

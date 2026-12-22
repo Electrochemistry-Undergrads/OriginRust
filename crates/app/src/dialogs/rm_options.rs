@@ -3,9 +3,9 @@
 //! Comparison tabs. The Raw data layout, the Plots and Output tabs are not built (the results go to a new sheet),
 //! and the means comparisons of the two-way design were not measured, so that tab only says so.
 
+use argos_core::ColumnId;
+use argos_core::analysis::{MeansComparison, RmAnovaSpec, RmTerm};
 use eframe::egui::{self, DragValue, Ui};
-use sheaf_core::ColumnId;
-use sheaf_core::analysis::{MeansComparison, RmAnovaSpec, RmTerm};
 
 /// The seven means comparison methods of the one-way dialog without Dunnett, in Origin's order.
 const METHODS: [MeansComparison; 7] = [
@@ -170,7 +170,7 @@ impl RmState {
                     }
                     ui.weak(
                         "Pairs of the level means with the error mean square of the table. Origin also offers \
-                         Dunnett's test here; Sheaf's Dunnett test is not part of this tool.",
+                         Dunnett's test here; Argos's Dunnett test is not part of this tool.",
                     );
                 }
             }
@@ -183,12 +183,12 @@ mod tests {
     use super::*;
 
     fn columns(n: usize) -> Vec<(ColumnId, String)> {
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let book = p.add_workbook("t");
         (0..n)
             .map(|i| {
                 let id = p
-                    .add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0]))
+                    .add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0]))
                     .unwrap();
                 (id, format!("C{i}"))
             })

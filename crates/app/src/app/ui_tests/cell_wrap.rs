@@ -1,21 +1,21 @@
 //! Set Data Style > Wrap Text of a data cell (T753).
 
 use super::*;
-use sheaf_core::ColumnData;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign};
-use sheaf_core::sheet_print::RowHeights;
-use sheaf_core::worksheet_row_sizes::RowHeight;
+use argos_core::ColumnData;
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign};
+use argos_core::sheet_print::RowHeights;
+use argos_core::worksheet_row_sizes::RowHeight;
 use std::num::NonZeroU16;
 
 const LONG: &str = "several plain words that need more than one line";
 
-fn first_sheet<'a>(h: &'a Harness<'static, SheafApp>) -> &'a sheaf_core::Worksheet {
+fn first_sheet<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a argos_core::Worksheet {
     project(h).workbooks().next().unwrap().sheet()
 }
 
 /// A sheet with `LONG` in B1 and "short" in B2 (a text column), the numbers of C, and rows of
 /// `height` pixels when given.
-fn start_wrap(tag: &str, height: Option<u16>) -> (Harness<'static, SheafApp>, sheaf_core::ColumnId) {
+fn start_wrap(tag: &str, height: Option<u16>) -> (Harness<'static, ArgosApp>, argos_core::ColumnId) {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     let b = first_sheet(&h).columns[1].id;
@@ -29,13 +29,13 @@ fn start_wrap(tag: &str, height: Option<u16>) -> (Harness<'static, SheafApp>, sh
     (h, b)
 }
 
-fn edit_sheet(h: &mut Harness<'static, SheafApp>, change: impl FnOnce(&mut sheaf_core::Worksheet)) {
+fn edit_sheet(h: &mut Harness<'static, ArgosApp>, change: impl FnOnce(&mut argos_core::Worksheet)) {
     let book = project(h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Prepare", |p| change(p.workbook_mut(book).unwrap().sheet_mut()));
     settle(h);
 }
 
-fn set(h: &mut Harness<'static, SheafApp>, column: sheaf_core::ColumnId, rows: (usize, usize), style: CellFormat) {
+fn set(h: &mut Harness<'static, ArgosApp>, column: argos_core::ColumnId, rows: (usize, usize), style: CellFormat) {
     edit_sheet(h, |s| {
         s.apply_cell_format(FormatTarget::cells(vec![column], rows.0, Some(rows.1)), style);
     });
@@ -46,7 +46,7 @@ fn wrap_on() -> CellFormat {
 }
 
 /// The lines, position and clip of every painted text that starts with `start`.
-fn painted(h: &Harness<'static, SheafApp>, start: &str) -> Vec<(Vec<String>, egui::Pos2, egui::Rect)> {
+fn painted(h: &Harness<'static, ArgosApp>, start: &str) -> Vec<(Vec<String>, egui::Pos2, egui::Rect)> {
     fn walk(shape: &egui::Shape, start: &str, clip: egui::Rect, out: &mut Vec<(Vec<String>, egui::Pos2, egui::Rect)>) {
         match shape {
             egui::Shape::Text(t) if t.galley.text().starts_with(start) => {
@@ -63,7 +63,7 @@ fn painted(h: &Harness<'static, SheafApp>, start: &str) -> Vec<(Vec<String>, egu
     out
 }
 
-fn lines(h: &Harness<'static, SheafApp>, start: &str) -> Vec<String> {
+fn lines(h: &Harness<'static, ArgosApp>, start: &str) -> Vec<String> {
     let found = painted(h, start);
     assert!(!found.is_empty(), "{start:?} is painted");
     found[0].0.clone()
@@ -101,7 +101,7 @@ fn wrap_text_is_a_ticked_switch_for_the_selected_cells_in_one_undo_step() {
 fn wrapped_text_breaks_between_words_and_stays_in_its_cell() {
     let (mut h, b) = start_wrap("cell-wrap-lines", Some(80));
     let unwrapped_row_height =
-        sheaf_core::sheet_print::RowHeights::constant(16.0).with_sizes(&first_sheet(&h).row_sizes, 1.0).height(0);
+        argos_core::sheet_print::RowHeights::constant(16.0).with_sizes(&first_sheet(&h).row_sizes, 1.0).height(0);
     set(&mut h, b, (0, 1), wrap_on());
     let (rows, _, clip) = painted(&h, "several")[0].clone();
     assert!(rows.len() > 2, "{rows:?}");
@@ -176,7 +176,7 @@ fn wrap_text_wins_over_float() {
 fn alignment_and_rich_text_work_in_wrapped_cells() {
     let (mut h, b) = start_wrap("cell-wrap-align", Some(80));
     set(&mut h, b, (0, 0), wrap_on());
-    let x = |h: &Harness<'static, SheafApp>| grid_text(h, LONG).rect();
+    let x = |h: &Harness<'static, ArgosApp>| grid_text(h, LONG).rect();
     let left = x(&h);
     set(&mut h, b, (0, 0), CellFormat { h_align: Some(HAlign::Right), ..Default::default() });
     let right = x(&h);
@@ -226,7 +226,7 @@ fn wrap_text_is_kept_in_the_project_file_and_absent_from_other_projects() {
     let old = serde_json::to_string(project(&h)).unwrap();
     assert!(!old.contains("\"wrap\""), "a project without the switch is written as before");
     let dir = save_dir("cell-wrap");
-    let path = dir.join("wrap.sheaf");
+    let path = dir.join("wrap.argos");
     set(&mut h, b, (0, 0), wrap_on());
     h.state_mut().path = Some(path.clone());
     ctrl_s(&mut h);
@@ -251,7 +251,7 @@ fn wrapped_cells_off_screen_are_not_laid_out() {
 fn frozen_panes_wrap_text_too() {
     let (mut h, b) = start_wrap("cell-wrap-frozen", Some(60));
     set(&mut h, b, (0, 0), wrap_on());
-    edit_sheet(&mut h, |s| s.frozen = sheaf_core::Frozen { rows: 1, columns: 2 });
+    edit_sheet(&mut h, |s| s.frozen = argos_core::Frozen { rows: 1, columns: 2 });
     let found = painted(&h, "several");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].0.len() > 1);

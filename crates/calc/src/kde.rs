@@ -9,7 +9,7 @@
 //! - `k` times the standard deviation;
 //! - a fixed number.
 //!
-//! Sheaf's choices, not documented by Origin: the IQR in `A` uses the quartiles of Origin's box
+//! Argos's choices, not documented by Origin: the IQR in `A` uses the quartiles of Origin's box
 //! chart ([`crate::stats::quantile_origin`]); when the IQR is 0 (many equal values) `A` is the SD,
 //! as R's `bw.nrd0` does; missing and non-finite values are left out; the curve is evaluated on
 //! an even grid.
@@ -40,7 +40,7 @@ pub struct Density {
     pub density: Vec<f64>,
 }
 
-/// Number of even grid points of [`kernel_density`] (Sheaf's choice; Origin's is not documented).
+/// Number of even grid points of [`kernel_density`] (Argos's choice; Origin's is not documented).
 /// Where these are further apart than [`MAX_STEP`] bandwidths, more points are added near the data.
 pub const GRID_POINTS: usize = 128;
 /// The widest step of the grid inside the stretches near the data, in bandwidths: a quarter keeps
@@ -278,7 +278,7 @@ pub struct Density2d {
 /// How [`density_2d_with`] picks the bandwidths (the Method of Origin's dialog).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum Kde2dMethod {
-    /// "Bivariate Kernel Density Estimator", Origin's default: data-driven bandwidths. Sheaf uses the
+    /// "Bivariate Kernel Density Estimator", Origin's default: data-driven bandwidths. Argos uses the
     /// diffusion estimator of Botev, Grotowski and Kroese (2010) as published, which comes within a few
     /// percent of Origin's (Origin's exact rule is not documented); [`Kde2dMethod::RuleOfThumb`] stands
     /// in where it finds no solution.

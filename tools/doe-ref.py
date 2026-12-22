@@ -1,4 +1,4 @@
-"""Prints crates/calc/tests/fixtures/doe_reference.rs: two-level factorial effects for `sheaf_calc::doe` (T380),
+"""Prints crates/calc/tests/fixtures/doe_reference.rs: two-level factorial effects for `argos_calc::doe` (T380),
 from numpy and scipy.
 
 Each design is built here from its generators (standard order, A fastest), the response from a fixed generator; the

@@ -94,7 +94,7 @@ pub enum ChainBaseline {
     /// Curve through given anchor points.
     Anchors(Vec<(f64, f64)>, InterpMethod),
     /// `n` anchors, each the lowest point of one of `n` equal stretches of the data (found on a
-    /// lightly smoothed copy), joined by straight lines. This is Sheaf's own automatic mode.
+    /// lightly smoothed copy), joined by straight lines. This is Argos's own automatic mode.
     AutoMinima(usize),
     /// Origin's Baseline Mode "Constant": Y is the minimum (Origin's default), maximum, mean or
     /// median of the data.
@@ -290,7 +290,7 @@ const EPW_SMOOTH: f64 = 0.06;
 /// This reproduces Origin's rows exactly on smooth curves and with single outliers, two outliers or
 /// steps of any size, on rescaled or offset data (`tests/origin_epw.rs`), except that on some curves
 /// Origin's right stretch starts one or two rows earlier. On rippled or noisy data, where few rows
-/// pass, Origin raises the tolerance by a rule that was not found; Sheaf then raises T by half its
+/// pass, Origin raises the tolerance by a rule that was not found; Argos then raises T by half its
 /// start value until at least five rows are kept (all of them if there are fewer), which keeps rows of
 /// the same kind (pairs at the ripple's tops and bottoms) but not always the same ones. Flat data keep
 /// every candidate row. The rows come back sorted, each once.
@@ -966,7 +966,7 @@ mod tests {
         assert!((a.fwhm - 1.2206410202285873).abs() < 1e-9, "{}", a.fwhm);
         assert!((b.fwhm - 1.7137688378654659).abs() < 1e-9, "{}", b.fwhm);
         // Area % is of the whole corrected curve (total 4.2045): Origin 35.292 % for its area
-        // 1.48386 over X 0.3 to 6.8; Sheaf's window starts at 0, so its area is a little larger.
+        // 1.48386 over X 0.3 to 6.8; Argos's window starts at 0, so its area is a little larger.
         let total = 1.4838624273683825 / 0.35292138167211256;
         assert!((a.area_percent / 100.0 * total - a.area).abs() < 1e-3, "{} {}", a.area_percent, a.area);
         assert!((a.right_x - 6.8).abs() < 1e-9 && (b.left_x - 6.8).abs() < 1e-9, "the valley between them");

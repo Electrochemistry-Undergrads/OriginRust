@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-23 (Claude Windows "claude:gmail", statistics 53). HANDOFF C (Origin 2026b reliability and
 survival analysis), the nonparametric estimate left by T384: Statistics > Survival Analysis > Nonparametric Analysis
-(Arbitrary Censoring)... and `sheaf analyze turnbull` estimate the failure distribution of exact, right-, left- and
+(Arbitrary Censoring)... and `argos analyze turnbull` estimate the failure distribution of exact, right-, left- and
 interval-censored rows (optional frequency column) by Turnbull's self-consistency iteration, with one row per Turnbull
 interval (probability, survival, cumulative failure) and a survival graph. Not measured in Origin.
 **Size:** S. **Spec:** statistics 53.

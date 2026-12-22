@@ -1,10 +1,10 @@
-//! The workbook operation tree (T443; Origin 2027's operations in Object Manager, Sheaf's own design): the analyses
+//! The workbook operation tree (T443; Origin 2027's operations in Object Manager, Argos's own design): the analyses
 //! of a workbook that follow their input (Recalculate Auto or Manual, [`crate::analysis_link`]) grouped by the sheet
 //! that holds their results, each with its input and output columns, its mode and whether it waits for Recalculate.
 //! From the tree an operation's input or output is opened, it is recalculated, switched between Auto and Manual, or
 //! made to stop following its input (its results stay as plain data).
 //!
-//! Sheaf's choices (Origin 2027 not measured here): an operation belongs to the book and sheet of its first result
+//! Argos's choices (Origin 2027 not measured here): an operation belongs to the book and sheet of its first result
 //! column; its parameters are shown as text, not edited in place; switching a waiting operation to Auto runs it.
 
 use crate::analysis_link::LinkTool;
@@ -128,7 +128,7 @@ mod tests {
     use super::*;
     use crate::analysis::{OutputTarget, Request, RowRange, Tool};
     use crate::column::{ColumnData, Designation};
-    use sheaf_calc::{Boundary, SmoothMethod, SmoothOptions};
+    use argos_calc::{Boundary, SmoothMethod, SmoothOptions};
 
     #[test]
     fn a_books_operations_list_by_result_sheet_and_change_mode() {

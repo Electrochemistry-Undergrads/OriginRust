@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/power_rate_reference.rs: power and sample size of the one- and two-proportion z
-tests and the one- and two-variance chi-square and F tests, for `sheaf_calc::rate_power` and friends (T415), from
+tests and the one- and two-variance chi-square and F tests, for `argos_calc::rate_power` and friends (T415), from
 scipy.
 
 The powers are written out from scipy.stats (norm, chi2, f); the variance powers are also checked here by simulating
@@ -91,7 +91,7 @@ def vec(v):
 
 
 print("// Made by tools/power-rate-ref.py (scipy). Do not edit.")
-print("use sheaf_calc::RateTest;")
+print("use argos_calc::RateTest;")
 print("pub struct Case {")
 for f in ["test: RateTest", "a: f64", "b: f64", "alpha: f64", "two_sided: bool", "sizes: &'static [f64]",
           "powers: &'static [f64]", "wanted: &'static [f64]", "needed: Option<&'static [f64]>"]:

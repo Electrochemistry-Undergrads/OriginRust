@@ -5,7 +5,7 @@ gap "no count dialog or swap"; Swap Columns already existed, T86). Column > Add 
 column header's Add New Columns... and Ctrl+D open "Add New Columns" with "Number of columns to add"
 (1 to 1000, starting at 1); OK adds that many Y columns at the end of the active sheet in one undo step
 ("Add column" / "Add columns"). The Standard toolbar's Add New Columns button adds one column without
-asking, as Origin's button does. The window's layout is Sheaf's (Origin's dialog is not scriptable).
+asking, as Origin's button does. The window's layout is Argos's (Origin's dialog is not scriptable).
 **Size:** S. **Spec:** feature-parity "Add, delete, move columns".
 
 ## Tests

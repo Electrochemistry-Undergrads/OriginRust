@@ -14,12 +14,12 @@ with `impasc` on small files (`re-workspace/scratch/t698`, local only). From the
   (`1, 5` is 1.5; found by the review).
 - Header lines are split into names with Space as with Tab/Space (a line of words wider than the data is not taken
   for names); not measured in Origin.
-- Measured, already as Sheaf does: comma, tab and Other give empty cells for doubled, leading and trailing delimiters;
+- Measured, already as Argos does: comma, tab and Other give empty cells for doubled, leading and trailing delimiters;
   fixed-width `ColWidths` cuts, the last width repeating. Origin 2016 has no CombineDelimiters option.
 
 ## Left
 
-- Origin keeps the trailing blanks of text cells in tab-separated files and every blank of fixed-width text; Sheaf
+- Origin keeps the trailing blanks of text cells in tab-separated files and every blank of fixed-width text; Argos
   trims them.
 
 ## Tests

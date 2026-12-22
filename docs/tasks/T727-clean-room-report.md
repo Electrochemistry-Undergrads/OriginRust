@@ -12,7 +12,7 @@ learn Origin only by running it, never from files under `C:\Program Files\Origin
   (`import-famos.md`), HDF5 (`import-hdf5.md`, also T665/T672), HEKA (`import-heka.md`), SigmaPlot JNB
   (`import-jnb.md`, T668), KaleidaGraph (`import-kgraph.md`), MDF (`import-mdf.md`), mzXML (`import-mzxml.md`),
   OPUS (`import-opus.md`), SAS (`import-sas.md`, T669), SIE (`import-sie.md`, T671). No Origin C code was copied into
-  Sheaf (the readers are Rust written from the file formats), but the workbook layouts were taken from that source.
+  Argos (the readers are Rust written from the file formats), but the workbook layouts were taken from that source.
 - **T686** (2026-12-12): while measuring the SIE import, `SomatSIE.C` and `page_utils.c` were read to look for the
   parameter-row rule; the rule in the spec was then measured by running Origin (probes p6/p7). The HDF5, SAS,
   NetCDF-4, MATLAB 7.3 and JNB parts of T686 were measured by running Origin; many layouts of T653-T672 were re-measured

@@ -7,10 +7,10 @@
 //!   count as zero (measured: a 3 x 3 drops 5e-16 and keeps 7e-16, a 4 x 4 drops 7e-16 and keeps 9.5e-16).
 //!   Origin then warns that the matrix is not full rank.
 //! - A missing cell takes part as Origin's internal missing-value number, -1.23456789e-300, so in
-//!   effect as 0 (Origin's result shows that number's trace, 3.086e-301, where Sheaf's elimination order
+//!   effect as 0 (Origin's result shows that number's trace, 3.086e-301, where Argos's elimination order
 //!   gives 0).
 //!
-//! Origin's full-rank test is not documented. Sheaf's rule reproduces all 25 measured cases: the rows,
+//! Origin's full-rank test is not documented. Argos's rule reproduces all 25 measured cases: the rows,
 //! then the columns, are scaled so that their largest entry is 1. A row or column whose largest entry
 //! squares to 0 (below about 1.5e-162) fails. Then LU elimination with partial pivoting fails at a pivot
 //! no larger than `n * eps`. So `diag(1e-17, 1)` is inverted to `diag(1e17, 1)`, but `[[1, 2], [2, 4 +
@@ -50,7 +50,7 @@ pub fn minverse(a: &[f64], rows: usize, cols: usize) -> Option<Inverse> {
     values.iter().all(|v| v.is_finite()).then_some(Inverse { values, rows: cols, cols: rows, pseudo })
 }
 
-/// Sheaf's copy of Origin's full-rank test for a square matrix (see the module notes).
+/// Argos's copy of Origin's full-rank test for a square matrix (see the module notes).
 fn full_rank(a: &[f64], n: usize) -> bool {
     let mut m = a.to_vec();
     for r in 0..n {
@@ -285,7 +285,7 @@ mod tests {
         let r = minverse(&[1.0, f64::NAN, 3.0, 4.0], 2, 2).unwrap();
         assert!(!r.pseudo);
         close(&r.values, &[1.0, 3.086419725e-301, -0.75, 0.25], 1e-9);
-        // Origin's cell holds the trace of the number (3.086e-301); Sheaf's elimination order gives 0.
+        // Origin's cell holds the trace of the number (3.086e-301); Argos's elimination order gives 0.
         assert!(r.values[1].abs() < 1e-300, "{}", r.values[1]);
         assert_eq!(minverse(&[], 0, 0), None);
         assert_eq!(minverse(&[f64::INFINITY], 1, 1), None);

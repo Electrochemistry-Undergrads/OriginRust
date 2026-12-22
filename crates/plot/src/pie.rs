@@ -9,7 +9,7 @@ use crate::LayerGeometry;
 use crate::Rect;
 use crate::data::{PieData, PlotData};
 use crate::scene::{Anchor, Item, Stroke, TextItem, line_to, move_to, push_num};
-use sheaf_core::Color;
+use argos_core::Color;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// Height of the ellipse over its width in the 3D pie (measured in Origin: 0.5455).

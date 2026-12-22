@@ -1,14 +1,14 @@
 //! Underline, Superscript, Subscript, Greek, Fill Color and Line Color on selected graph objects.
 use super::*;
 use crate::object_format::{Change, Markup};
-use sheaf_core::Color;
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::Color;
+use argos_core::graph::{Font, TextLabel};
+use argos_core::shape::{Shape, ShapeKind};
 
 const RED: Color = Color::rgb(255, 0, 0);
 const BLUE: Color = Color::rgb(0, 0, 255);
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -27,13 +27,13 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn sel(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn sel(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, object));
     settle(h);
 }
 
-fn disabled(h: &Harness<'static, SheafApp>, name: &str) -> bool {
+fn disabled(h: &Harness<'static, ArgosApp>, name: &str) -> bool {
     h.get_by_label(&format!("Format toolbar: {name}")).accesskit_node().is_disabled()
 }
 
@@ -123,7 +123,7 @@ fn metadata_underline_preserves_dynamic_text_and_one_step_history() {
         sel(&mut h, object);
         assert!(!disabled(&h, "Underline"), "{object:?}");
         let before = project(&h).clone();
-        let svg_before = sheaf_plot::render_svg(&before, id).unwrap();
+        let svg_before = argos_plot::render_svg(&before, id).unwrap();
         click(&mut h, "Format toolbar: Underline");
         let mut expected = before.clone();
         let layer = &mut expected.graph_mut(id).unwrap().layers[0];
@@ -134,7 +134,7 @@ fn metadata_underline_preserves_dynamic_text_and_one_step_history() {
             _ => unreachable!(),
         }
         assert_eq!(project(&h), &expected, "only the selected font flag changes");
-        assert_ne!(sheaf_plot::render_svg(project(&h), id).unwrap(), svg_before);
+        assert_ne!(argos_plot::render_svg(project(&h), id).unwrap(), svg_before);
         assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
         let revision = h.state().doc.revision();
         let request = h.state().text_format().unwrap().request(crate::text_format::Change::Underline(true));
@@ -172,7 +172,7 @@ fn metadata_underline_reopens_and_rejects_a_changed_selection() {
         click(&mut h, "Format toolbar: Underline");
     }
     let expected = graph(&h).clone();
-    let old_svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let old_svg = argos_plot::render_svg(project(&h), id).unwrap();
     let (a, b) = (column_id(&h, "A"), column_id(&h, "B"));
     h.state_mut().doc.apply("Rename source metadata", |p| {
         p.column_mut(a).unwrap().long_name = "Renamed time".into();
@@ -181,19 +181,19 @@ fn metadata_underline_reopens_and_rejects_a_changed_selection() {
     assert_eq!(graph(&h), &expected, "metadata edits do not materialize titles or legend names");
     for (y, column) in [(false, a), (true, b)] {
         assert_eq!(
-            sheaf_plot::axis_title(project(&h), id, 0, y).unwrap(),
+            argos_plot::axis_title(project(&h), id, 0, y).unwrap(),
             project(&h).column(column).unwrap().axis_title()
         );
     }
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     assert_ne!(svg, old_svg, "underlined dynamic text still follows source names");
     let dir = save_dir("fbr-metadata-underline-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("underlined-metadata.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(graph(&back), &expected, "{extension}");
-        assert_eq!(sheaf_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
+        assert_eq!(argos_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
     }
 }
 
@@ -261,7 +261,7 @@ fn formatted_text_and_shape_colours_survive_both_file_formats() {
     click(&mut h, "Line Color: Blue");
     let layer = graph(&h).layers[0].clone();
     let dir = save_dir("fbr-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("formatted.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
@@ -290,7 +290,7 @@ fn base_font_underline_is_shown_and_cleared_on_labels_and_both_titles() {
         sel(&mut h, object);
         let before = project(&h).clone();
         assert!(h.state().object_format().unwrap().wrapped(Markup::Underline));
-        let old_svg = sheaf_plot::render_svg(&before, id).unwrap();
+        let old_svg = argos_plot::render_svg(&before, id).unwrap();
         click(&mut h, "Format toolbar: Underline");
         let mut expected = before.clone();
         let l = &mut expected.graph_mut(id).unwrap().layers[0];
@@ -307,21 +307,21 @@ fn base_font_underline_is_shown_and_cleared_on_labels_and_both_titles() {
         assert!(!h.state().object_format().unwrap().wrapped(Markup::Underline));
         assert_eq!(graph_ui(&h).selected, Some((0, object)));
         assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
-        assert_ne!(sheaf_plot::render_svg(project(&h), id).unwrap(), old_svg);
+        assert_ne!(argos_plot::render_svg(project(&h), id).unwrap(), old_svg);
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before);
         menu(&mut h, "Edit", "Redo");
         assert_eq!(project(&h), &expected);
     }
     let expected = graph(&h).clone();
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     let dir = save_dir("fbr-base-underline");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("no-base-underline.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(graph(&back), &expected, "{extension}");
-        assert_eq!(sheaf_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
+        assert_eq!(argos_plot::render_svg(project(&back), id).unwrap(), svg, "{extension}");
     }
 }
 

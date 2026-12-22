@@ -1,7 +1,7 @@
 """Prints crates/calc/tests/fixtures/lifereg_interval_reference.rs: accelerated failure time regression with
-arbitrary censoring for `sheaf_calc::lifereg::life_regression_arbitrary` (T515), from numpy and scipy.
+arbitrary censoring for `argos_calc::lifereg::life_regression_arbitrary` (T515), from numpy and scipy.
 
-Independent of Sheaf's code: the log-likelihood uses scipy.stats.gumbel_l (smallest extreme value: Weibull and
+Independent of Argos's code: the log-likelihood uses scipy.stats.gumbel_l (smallest extreme value: Weibull and
 exponential) and scipy.stats.norm (lognormal) - exact rows logpdf(z) - ln sigma - ln t, right-censored logsf(z),
 left-censored logcdf(z), interval-censored log(cdf(z_b) - cdf(z_a)) - maximized by scipy.optimize.minimize
 (Nelder-Mead, then BFGS with numerical gradients, then Nelder-Mead), and the standard errors come from the inverse of a

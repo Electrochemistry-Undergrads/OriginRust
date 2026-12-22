@@ -1,5 +1,5 @@
 [package]
-name = "sheaf-expr"
+name = "argos-expr"
 description = "Expression language for column formulas and user-defined fit functions"
 version.workspace = true
 edition.workspace = true

@@ -1,5 +1,5 @@
 //! CLI plot arguments converted to shared operation specifications.
-use crate as sheaf_ops;
+use crate as argos_ops;
 use crate::args::{AxisColors, PanelLinkArg, PanelOrderArg, PlotArgs, StyleArgs};
 use crate::plot::{PanelsSpec, PlotSpec, Style};
 
@@ -18,8 +18,8 @@ pub fn style_spec(s: &StyleArgs) -> Style {
         y2_max: s.y2_max,
         y2_step: s.y2_step,
         axis_colors: s.axis_colors.map(|m| match m {
-            AxisColors::Plot => sheaf_ops::plot::AxisColors::Plot,
-            AxisColors::Fixed => sheaf_ops::plot::AxisColors::Fixed,
+            AxisColors::Plot => argos_ops::plot::AxisColors::Plot,
+            AxisColors::Fixed => argos_ops::plot::AxisColors::Fixed,
         }),
         width: s.width,
         height: s.height,
@@ -81,14 +81,14 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
             gap: a.panel_gap.clone(),
             margins: a.panel_margins.clone(),
             order: a.panel_order.map(|o| match o {
-                PanelOrderArg::BottomUp => sheaf_ops::plot::PanelOrderSetting::BottomUp,
-                PanelOrderArg::TopDown => sheaf_ops::plot::PanelOrderSetting::TopDown,
+                PanelOrderArg::BottomUp => argos_ops::plot::PanelOrderSetting::BottomUp,
+                PanelOrderArg::TopDown => argos_ops::plot::PanelOrderSetting::TopDown,
             }),
             link: a.panel_link.map(|l| match l {
-                PanelLinkArg::X => sheaf_ops::plot::PanelLinkSetting::X,
-                PanelLinkArg::Y => sheaf_ops::plot::PanelLinkSetting::Y,
-                PanelLinkArg::Xy => sheaf_ops::plot::PanelLinkSetting::Xy,
-                PanelLinkArg::None => sheaf_ops::plot::PanelLinkSetting::None,
+                PanelLinkArg::X => argos_ops::plot::PanelLinkSetting::X,
+                PanelLinkArg::Y => argos_ops::plot::PanelLinkSetting::Y,
+                PanelLinkArg::Xy => argos_ops::plot::PanelLinkSetting::Xy,
+                PanelLinkArg::None => argos_ops::plot::PanelLinkSetting::None,
             }),
         }),
         overlay: a.inputs.len() > 1,
@@ -96,9 +96,9 @@ pub fn plot_spec(a: &PlotArgs) -> PlotSpec {
         group: a.group.clone(),
         matrix: a.matrix,
         upset_sort: match a.upset_sort.as_str() {
-            "degree" => sheaf_core::graph::UpSetSort::Degree,
-            "sets" => sheaf_core::graph::UpSetSort::Sets,
-            _ => sheaf_core::graph::UpSetSort::Size,
+            "degree" => argos_core::graph::UpSetSort::Degree,
+            "sets" => argos_core::graph::UpSetSort::Sets,
+            _ => argos_core::graph::UpSetSort::Size,
         },
         upset_limit: a.upset_limit,
         directed: a.directed,

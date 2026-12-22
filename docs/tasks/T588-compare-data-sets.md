@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-30 (Claude Windows "claude:work", workbook-model.md 13v). Worksheet > Data Sets > Compare
 Data Sets (One-Way ANOVA) pools each data set's replicates into a column of a new `Data Set Values` sheet and shows
-the one-way ANOVA report of them, in one undo step. Summarize Replicates adds an SEM column after SD. Sheaf's own
+the one-way ANOVA report of them, in one undo step. Summarize Replicates adds an SEM column after SD. Argos's own
 design. **Size:** S. **Source:** T533 "Left".
 
 ## Left

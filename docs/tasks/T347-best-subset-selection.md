@@ -1,6 +1,6 @@
 # T347: Best Subset Selection
 
-**Status:** done 2026-11-21 (Claude Windows "claude:2"). Sheaf's own (Origin's 2025b Pro app not run).
+**Status:** done 2026-11-21 (Claude Windows "claude:2"). Argos's own (Origin's 2025b Pro app not run).
 HANDOFF C / origin-2026-2027-gaps "Best Subset Selection". Every subset of up to 15 candidate predictors is
 regressed with an intercept on the common complete rows and scored by R-square, adjusted R-square,
 Mallows Cp, AIC and BIC; the table with the preferred subsets marked goes to a new sheet.

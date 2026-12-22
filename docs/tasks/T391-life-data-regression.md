@@ -1,7 +1,7 @@
 # T391: Life data regression
 
 **Status:** done 2026-11-23 (Claude Windows "claude:gmail", statistics 48). HANDOFF C (Origin 2026b "regression with
-life data"): Statistics > Survival Analysis > Life Data Regression... and `sheaf analyze lifereg` fit Weibull,
+life data"): Statistics > Survival Analysis > Life Data Regression... and `argos analyze lifereg` fit Weibull,
 lognormal or exponential accelerated failure time models of log time on numeric covariates with right-censored times,
 with standard errors and z tests. Not measured in Origin.
 **Size:** S. **Spec:** statistics 48.

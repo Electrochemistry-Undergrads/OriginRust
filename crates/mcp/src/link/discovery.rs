@@ -29,7 +29,7 @@ impl Info {
 
     pub fn from_json(v: &Value) -> Result<Info, String> {
         if v.get("v").and_then(Value::as_u64) != Some(1) {
-            return Err("mcp.json is from another version of Sheaf".to_string());
+            return Err("mcp.json is from another version of Argos".to_string());
         }
         let pid = v.get("pid").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
         let app = v.get("app").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -294,7 +294,7 @@ pub fn no_listener(looked: &[(PathBuf, String)]) -> String {
     let places: Vec<String> = looked.iter().map(|(d, why)| format!("{}: {why}", d.display())).collect();
     let list = if places.is_empty() { "no folder to look in".to_string() } else { places.join("; ") };
     format!(
-        "no Sheaf is listening (looked in: {list}); turn on Tools > AI Assistants (MCP) in Sheaf, or start it with --mcp"
+        "no Argos is listening (looked in: {list}); turn on Tools > AI Assistants (MCP) in Argos, or start it with --mcp"
     )
 }
 

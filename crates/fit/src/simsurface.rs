@@ -5,7 +5,7 @@
 //! The values come from [`FitFunction::eval2`], the evaluator of the surface fits (`surface.rs`); there is no
 //! second one. [`SAMPLES`] holds what Origin's window starts each of the 22 functions from: the parameter
 //! values, the X and Y range and the noise level. The grid is `x1 + (x2 - x1) i/(n - 1)` with X changing
-//! fastest. Noise is added to Z only, as `noise/100 * mean(z) * g`; **Sheaf's choice**: `g` comes from a seeded
+//! fastest. Noise is added to Z only, as `noise/100 * mean(z) * g`; **Argos's choice**: `g` comes from a seeded
 //! generator (standard normal by Box-Muller), so a run is repeatable but not the sequence of Origin, which is a
 //! fixed sequence that was not reproduced.
 

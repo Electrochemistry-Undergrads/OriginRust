@@ -1,6 +1,6 @@
-//! Network plot (T383, Origin 2021b's Network plot, graphing spec 14.33; Sheaf's look, not measured): the edges
+//! Network plot (T383, Origin 2021b's Network plot, graphing spec 14.33; Argos's look, not measured): the edges
 //! of the plot's source and target columns ([`SankeyStyle`]), weighted by its Y column or counted, laid out by
-//! `sheaf_calc::network`.
+//! `argos_calc::network`.
 //!
 //! - The layout fills a square centred in the layer's frame (its side the frame's shorter side). No axes, no
 //!   legend.
@@ -17,9 +17,9 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_calc::network::{Network, layout};
-use sheaf_core::graph::{Font, Layer, SankeyStyle};
-use sheaf_core::{Color, Project};
+use argos_calc::network::{Network, layout};
+use argos_core::graph::{Font, Layer, SankeyStyle};
+use argos_core::{Color, Project};
 
 const LABEL_SCALE: f64 = 0.8;
 const MIN_RADIUS_PT: f64 = 3.0;
@@ -142,8 +142,8 @@ pub(crate) fn draw_network(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeome
 
 #[cfg(test)]
 mod tests {
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn the_svg_has_an_edge_per_pair_a_node_per_name_and_the_names() {

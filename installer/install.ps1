@@ -1,22 +1,22 @@
 <#
 .SYNOPSIS
-  Sheaf installer, updater and uninstaller for Windows 10/11 (Windows PowerShell 5.1).
+  Argos installer, updater and uninstaller for Windows 10/11 (Windows PowerShell 5.1).
 
 .DESCRIPTION
-  Sheaf is built on this computer from its Git repository. This script:
+  Argos is built on this computer from its Git repository. This script:
     - installs what is missing (Git, Visual Studio C++ Build Tools, Rust), after asking;
     - clones or updates the source in HOME\source and builds it with cargo;
-    - installs the programs into HOME\bin (safe while Sheaf is running);
-    - creates the Start menu entries, the PATH entry, the .sheaf file association and the
+    - installs the programs into HOME\bin (safe while Argos is running);
+    - creates the Start menu entries, the PATH entry, the .argos file association and the
       entry in Settings > Apps.
-  HOME is %LOCALAPPDATA%\Programs\Sheaf unless -InstallDir or the SHEAF_HOME variable says otherwise.
+  HOME is %LOCALAPPDATA%\Programs\Argos unless -InstallDir or the ARGOS_HOME variable says otherwise.
   See installer\README.md for the full contract (folders, files, flags, the two stages).
 
   Usage (from a ZIP or a clone):
     powershell -ExecutionPolicy Bypass -File installer\install.ps1          install or repair
     install.ps1 -Update                 update now (no launch)
     install.ps1 -Update -Background     what the launcher runs: no questions, log to logs\update.log
-    install.ps1 -Uninstall              remove Sheaf (keeps Sheaf's own data, Git, Rust, Build Tools)
+    install.ps1 -Uninstall              remove Argos (keeps Argos's own data, Git, Rust, Build Tools)
     install.ps1 -Status                 show what is installed
     install.ps1 -AutoUpdate on|off      save the setting
     install.ps1 -Branch NAME            follow another branch (saved)
@@ -63,9 +63,9 @@ if ($env:OS -ne 'Windows_NT') {
 # ---------------------------------------------------------------------------------------------
 $script:DefaultRepo = 'https://github.com/Electrochemistry-Undergrads/OriginRust.git'
 $script:DefaultBranch = 'main'
-$script:Packages = @('sheaf-app', 'sheaf-cli', 'sheaf-mcp', 'sheaf-launcher')
-$script:Binaries = @('sheaf-app.exe', 'sheaf.exe', 'sheaf-mcp.exe', 'sheaf-launcher.exe')
-$script:SheafHome = $null
+$script:Packages = @('argos-app', 'argos-cli', 'argos-mcp', 'argos-launcher')
+$script:Binaries = @('argos-app.exe', 'argos.exe', 'argos-mcp.exe', 'argos-launcher.exe')
+$script:ArgosHome = $null
 $script:LogFile = $null
 $script:HaveLock = $false
 $script:Confirmed = $false
@@ -195,35 +195,35 @@ function Invoke-ToolCapture {
 # ---------------------------------------------------------------------------------------------
 # Folders, settings
 # ---------------------------------------------------------------------------------------------
-function Resolve-SheafHome {
+function Resolve-ArgosHome {
     # The launcher runs HOME\install.ps1 without -InstallDir, so a copy that sits in an install folder
     # uses that folder.
     $own = $PSScriptRoot
     $ownIsHome = ($own -and (Test-Path -LiteralPath (Join-Path $own 'state')) -and (Test-Path -LiteralPath (Join-Path $own 'source')))
     if ($InstallDir) {
         $h = $InstallDir
-    } elseif ($env:SHEAF_HOME) {
-        $h = $env:SHEAF_HOME
+    } elseif ($env:ARGOS_HOME) {
+        $h = $env:ARGOS_HOME
     } elseif ($ownIsHome) {
         $h = $own
     } else {
-        $h = Join-Path $env:LOCALAPPDATA 'Programs\Sheaf'
+        $h = Join-Path $env:LOCALAPPDATA 'Programs\Argos'
     }
     return (Resolve-AbsolutePath $h)
 }
 
 function Test-IsDefaultHome {
-    $default = Resolve-AbsolutePath (Join-Path $env:LOCALAPPDATA 'Programs\Sheaf')
-    return ($script:SheafHome -ieq $default)
+    $default = Resolve-AbsolutePath (Join-Path $env:LOCALAPPDATA 'Programs\Argos')
+    return ($script:ArgosHome -ieq $default)
 }
 
 function Initialize-Home {
     # Resolve HOME, create its folders, set up the log and the no-prompt Git environment.
-    $script:SheafHome = Resolve-SheafHome
-    foreach ($d in @($script:SheafHome, (Join-Path $script:SheafHome 'state'), (Join-Path $script:SheafHome 'logs'))) {
+    $script:ArgosHome = Resolve-ArgosHome
+    foreach ($d in @($script:ArgosHome, (Join-Path $script:ArgosHome 'state'), (Join-Path $script:ArgosHome 'logs'))) {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
     }
-    $script:LogFile = Join-Path (Join-Path $script:SheafHome 'logs') 'update.log'
+    $script:LogFile = Join-Path (Join-Path $script:ArgosHome 'logs') 'update.log'
     if ($Background) {
         # Keep the log small: above 1 MB keep only the last 2000 lines.
         try {
@@ -241,17 +241,17 @@ function Initialize-Home {
     }
 }
 
-function Get-SettingsPath { return (Join-Path $script:SheafHome 'settings.conf') }
-function Get-StatePath { param([string]$Name) return (Join-Path (Join-Path $script:SheafHome 'state') $Name) }
-function Get-SourceDir { return (Join-Path $script:SheafHome 'source') }
-function Get-BinDir { return (Join-Path $script:SheafHome 'bin') }
+function Get-SettingsPath { return (Join-Path $script:ArgosHome 'settings.conf') }
+function Get-StatePath { param([string]$Name) return (Join-Path (Join-Path $script:ArgosHome 'state') $Name) }
+function Get-SourceDir { return (Join-Path $script:ArgosHome 'source') }
+function Get-BinDir { return (Join-Path $script:ArgosHome 'bin') }
 
 function Initialize-Settings {
     # Written once with the defaults, then left to the user.
     $file = Get-SettingsPath
     if (Test-Path -LiteralPath $file) { return }
     $lines = @(
-        '# Check for updates when Sheaf starts: on or off.',
+        '# Check for updates when Argos starts: on or off.',
         'auto_update = on',
         '# Hours between update checks; 0 checks at every start.',
         'check_hours = 1',
@@ -314,7 +314,7 @@ function Test-LockStale {
 
 function Enter-Lock {
     # Returns $true when the lock is ours, $false in background mode when someone else holds it.
-    $lock = Join-Path $script:SheafHome 'update.lock'
+    $lock = Join-Path $script:ArgosHome 'update.lock'
     $deadline = (Get-Date).AddMinutes(30)
     $announced = $false
     while ($true) {
@@ -347,8 +347,8 @@ function Enter-Lock {
 }
 
 function Exit-Lock {
-    if ($script:HaveLock -and $script:SheafHome) {
-        $lock = Join-Path $script:SheafHome 'update.lock'
+    if ($script:HaveLock -and $script:ArgosHome) {
+        $lock = Join-Path $script:ArgosHome 'update.lock'
         Remove-Item -LiteralPath $lock -Recurse -Force -ErrorAction SilentlyContinue
         $script:HaveLock = $false
     }
@@ -472,7 +472,7 @@ function Find-Winget {
 }
 
 function Stop-NoWinget {
-    Write-Fail 'The Windows Package Manager (winget) is not available, so Sheaf cannot install the tools for you.'
+    Write-Fail 'The Windows Package Manager (winget) is not available, so Argos cannot install the tools for you.'
     Write-Info 'Install these by hand, then run this installer again:'
     Write-Info '  Git: https://git-scm.com/download/win'
     Write-Info '  Visual Studio C++ Build Tools: https://visualstudio.microsoft.com/visual-cpp-build-tools/'
@@ -555,15 +555,15 @@ function Assert-Prerequisites {
     if ($missing.Count -eq 0) { return }
 
     if ($Background) {
-        throw ('Missing: ' + ($missing -join ', ') + '. Run "Update Sheaf" from the Start menu to install it.')
+        throw ('Missing: ' + ($missing -join ', ') + '. Run "Update Argos" from the Start menu to install it.')
     }
 
-    Write-Step 'Sheaf needs some tools that this computer does not have yet'
-    if ($missing -contains 'git') { Write-Info '  - Git (about 300 MB; downloads the Sheaf source)' }
+    Write-Step 'Argos needs some tools that this computer does not have yet'
+    if ($missing -contains 'git') { Write-Info '  - Git (about 300 MB; downloads the Argos source)' }
     if ($missing -contains 'buildtools') { Write-Info '  - Visual Studio C++ Build Tools and Windows SDK (several GB, 5 to 20 minutes, needs administrator permission)' }
     if ($missing -contains 'rust') { Write-Info '  - Rust (about 500 MB)' }
     if (-not (Confirm-Yes 'Install them now?')) {
-        throw 'Cancelled: the tools are needed to build Sheaf.'
+        throw 'Cancelled: the tools are needed to build Argos.'
     }
     # Stage 2 checks again; it must not ask a second time.
     $script:Confirmed = $true
@@ -597,12 +597,12 @@ function Assert-RustVersion {
 
     $rustup = Find-CargoTool 'rustup'
     if ($rustup) {
-        Write-Step ('Updating Rust (Sheaf needs ' + $required + ' or newer)')
+        Write-Step ('Updating Rust (Argos needs ' + $required + ' or newer)')
         [void](Invoke-Tool $rustup @('update', 'stable'))
         $current = & $getCurrent
         if ($current -and ($current -ge $required)) { return }
     }
-    throw ('Sheaf needs Rust ' + $required + ' or newer, and updating it did not work. Run "rustup update stable" in a terminal.')
+    throw ('Argos needs Rust ' + $required + ' or newer, and updating it did not work. Run "rustup update stable" in a terminal.')
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -644,7 +644,7 @@ function Invoke-Stage1 {
     if ($script:Bound.ContainsKey('Branch') -and $Branch) { Set-SettingValue 'branch' $Branch }
     if ($script:Bound.ContainsKey('AutoUpdate') -and $AutoUpdate) { Set-SettingValue 'auto_update' $AutoUpdate }
 
-    # -AutoUpdate alone, with Sheaf installed: only save the setting.
+    # -AutoUpdate alone, with Argos installed: only save the setting.
     if ($script:Bound.ContainsKey('AutoUpdate') -and (Test-Path -LiteralPath $installedFile)) {
         $ignore = @('AutoUpdate', 'InstallDir', 'PauseAtEnd', 'Yes', 'Verbose')
         $others = @($script:Bound.Keys | Where-Object { $ignore -notcontains $_ })
@@ -679,7 +679,7 @@ function Invoke-Stage1 {
             Write-Warn ('The source folder is not a Git clone; moving it to ' + $broken)
             Move-Item -LiteralPath $source -Destination $broken
         }
-        Write-Step ('Downloading the Sheaf source (' + $script:CurBranch + ')')
+        Write-Step ('Downloading the Argos source (' + $script:CurBranch + ')')
         Write-Info 'Git may ask you to sign in to GitHub: use the account that can open the repository.'
         $code = Invoke-Git @('clone', '--depth', '1', '--branch', $script:CurBranch, $repoUrl, $source)
         if ($code -ne 0) { throw ('git clone failed (exit code ' + $code + ').') }
@@ -690,7 +690,7 @@ function Invoke-Stage1 {
             if ($code -ne 0) { throw ('git remote set-url failed (exit code ' + $code + ').') }
         }
         $code = Invoke-Git @('-C', $source, 'fetch', '--depth', '1', 'origin', $script:CurBranch)
-        if ($code -ne 0) { throw ('git fetch failed (exit code ' + $code + '). Run "Update Sheaf" from the Start menu to sign in again.') }
+        if ($code -ne 0) { throw ('git fetch failed (exit code ' + $code + '). Run "Update Argos" from the Start menu to sign in again.') }
         $code = Invoke-Git @('-C', $source, 'checkout', '--force', '-B', $script:CurBranch, 'FETCH_HEAD')
         if ($code -ne 0) { throw ('git checkout failed (exit code ' + $code + ').') }
         $code = Invoke-Git @('-C', $source, 'clean', '-fdq')
@@ -704,7 +704,7 @@ function Invoke-Stage1 {
         $installed = Read-KeyValueFile $installedFile
         $have = Get-Value $installed 'commit' ''
         if (($new -eq $have) -and (Test-AllBinaries) -and (-not $Force)) {
-            Write-Info ('Sheaf is up to date (' + (Get-ShortCommit $new) + ').')
+            Write-Info ('Argos is up to date (' + (Get-ShortCommit $new) + ').')
             return
         }
         if ($new -eq (Read-Text (Get-StatePath 'failed-commit'))) {
@@ -716,13 +716,13 @@ function Invoke-Stage1 {
     # Hand over to the newest installer (the one in the fresh checkout), in this same process.
     $stage2Script = Join-Path $source 'installer\install.ps1'
     if (-not (Test-Path -LiteralPath $stage2Script)) {
-        throw ('The downloaded source has no installer\install.ps1 (' + $stage2Script + '). Is the branch "' + $script:CurBranch + '" a Sheaf branch?')
+        throw ('The downloaded source has no installer\install.ps1 (' + $stage2Script + '). Is the branch "' + $script:CurBranch + '" an Argos branch?')
     }
     $forward = @{}
     foreach ($k in $script:Bound.Keys) {
         if ($k -ne 'Stage2' -and $k -ne 'InstallDir') { $forward[$k] = $script:Bound[$k] }
     }
-    $forward['InstallDir'] = $script:SheafHome
+    $forward['InstallDir'] = $script:ArgosHome
     if ($script:Confirmed) { $forward['Yes'] = $true }
     $global:LASTEXITCODE = 0
     & $stage2Script @forward -Stage2
@@ -797,11 +797,11 @@ function New-Shortcut {
 
 function Initialize-NativeHelper {
     # One C# helper class with two Windows calls; defined at most once per session.
-    if ('SheafNative' -as [type]) { return }
+    if ('ArgosNative' -as [type]) { return }
     Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class SheafNative {
+public static class ArgosNative {
     [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
     public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
     [DllImport("shell32.dll")]
@@ -814,7 +814,7 @@ function Send-EnvironmentChange {
     try {
         Initialize-NativeHelper
         $r = [UIntPtr]::Zero
-        [void][SheafNative]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
+        [void][ArgosNative]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
     } catch {
         Write-Warn ('Could not tell Windows about the PATH change: ' + $_.Exception.Message)
     }
@@ -823,7 +823,7 @@ function Send-EnvironmentChange {
 function Send-AssociationChange {
     try {
         Initialize-NativeHelper
-        [SheafNative]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+        [ArgosNative]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
     } catch {
         Write-Warn ('Could not tell Windows about the file association: ' + $_.Exception.Message)
     }
@@ -893,13 +893,13 @@ function Get-WorkspaceVersion {
 function Get-HomeArgument {
     # Shortcuts and the Apps entry must find a non-default home again.
     if (Test-IsDefaultHome) { return '' }
-    return (' -InstallDir "' + $script:SheafHome + '"')
+    return (' -InstallDir "' + $script:ArgosHome + '"')
 }
 
 function Get-AssociationState {
-    # The registry values of the .sheaf association, as one string to compare before and after.
+    # The registry values of the .argos association, as one string to compare before and after.
     $parts = @()
-    foreach ($k in @('HKCU:\Software\Classes\.sheaf', 'HKCU:\Software\Classes\Sheaf.Project\DefaultIcon', 'HKCU:\Software\Classes\Sheaf.Project\shell\open\command')) {
+    foreach ($k in @('HKCU:\Software\Classes\.argos', 'HKCU:\Software\Classes\Argos.Project\DefaultIcon', 'HKCU:\Software\Classes\Argos.Project\shell\open\command')) {
         $item = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
         if ($item) { $parts += [string]$item.GetValue('') } else { $parts += '<none>' }
     }
@@ -908,21 +908,21 @@ function Get-AssociationState {
 
 function Install-Integration {
     param([string]$Commit)
-    $h = $script:SheafHome
-    $icon = Join-Path $h 'sheaf.ico'
-    $launcher = Join-Path (Join-Path $h 'bin') 'sheaf-launcher.exe'
+    $h = $script:ArgosHome
+    $icon = Join-Path $h 'argos.ico'
+    $launcher = Join-Path (Join-Path $h 'bin') 'argos-launcher.exe'
     $installer = Join-Path $h 'install.ps1'
     $homeArg = Get-HomeArgument
 
     # Start menu
     $programs = [Environment]::GetFolderPath('Programs')
-    New-Shortcut (Join-Path $programs 'Sheaf.lnk') $launcher '' $env:USERPROFILE $icon 'Scientific data analysis and graphing'
+    New-Shortcut (Join-Path $programs 'Argos.lnk') $launcher '' $env:USERPROFILE $icon 'Scientific data analysis and graphing'
     $updArgs = '-NoProfile -ExecutionPolicy Bypass -File "' + $installer + '" -Update -PauseAtEnd' + $homeArg
-    New-Shortcut (Join-Path $programs 'Update Sheaf.lnk') $script:PowerShellExe $updArgs $env:USERPROFILE $icon 'Download and install the newest Sheaf now'
+    New-Shortcut (Join-Path $programs 'Update Argos.lnk') $script:PowerShellExe $updArgs $env:USERPROFILE $icon 'Download and install the newest Argos now'
 
     # Desktop: created only on an interactive first install; later runs only refresh an existing one,
     # so users who deleted it do not get it back.
-    $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sheaf.lnk'
+    $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Argos.lnk'
     $create = ((-not $Background) -and (-not $Update) -and (-not $NoDesktopShortcut))
     if ($create -or (Test-Path -LiteralPath $desktopLnk)) {
         New-Shortcut $desktopLnk $launcher '' $env:USERPROFILE $icon 'Scientific data analysis and graphing'
@@ -931,26 +931,26 @@ function Install-Integration {
     # PATH
     if (-not $NoPath) { Add-UserPath (Get-BinDir) }
 
-    # .sheaf file association (per user). Explorer is told only when something changed, so a background
+    # .argos file association (per user). Explorer is told only when something changed, so a background
     # update does not compile the native helper or refresh icons for nothing.
     $assocBefore = Get-AssociationState
-    $progId = 'HKCU:\Software\Classes\Sheaf.Project'
+    $progId = 'HKCU:\Software\Classes\Argos.Project'
     New-RegKey $progId
-    Set-Item -LiteralPath $progId -Value 'Sheaf project'
+    Set-Item -LiteralPath $progId -Value 'Argos project'
     New-RegKey ($progId + '\DefaultIcon')
     Set-Item -LiteralPath ($progId + '\DefaultIcon') -Value ($icon + ',0')
     New-RegKey ($progId + '\shell\open\command')
     Set-Item -LiteralPath ($progId + '\shell\open\command') -Value ('"' + $launcher + '" "%1"')
-    $ext = 'HKCU:\Software\Classes\.sheaf'
+    $ext = 'HKCU:\Software\Classes\.argos'
     New-RegKey $ext
     New-RegKey ($ext + '\OpenWithProgids')
-    Set-RegValue ($ext + '\OpenWithProgids') 'Sheaf.Project' '' 'String'
+    Set-RegValue ($ext + '\OpenWithProgids') 'Argos.Project' '' 'String'
     $cur = [string](Get-Item -LiteralPath $ext).GetValue('')
-    if ($cur -eq '' -or $cur -eq 'Sheaf.Project') { Set-Item -LiteralPath $ext -Value 'Sheaf.Project' }
+    if ($cur -eq '' -or $cur -eq 'Argos.Project') { Set-Item -LiteralPath $ext -Value 'Argos.Project' }
     if ((Get-AssociationState) -ne $assocBefore) { Send-AssociationChange }
 
     # Entry in Settings > Apps
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sheaf'
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Argos'
     New-RegKey $key
     $ver = Get-WorkspaceVersion
     $display = (Get-ShortCommit $Commit)
@@ -959,9 +959,9 @@ function Install-Integration {
     $sizeKb = 0
     $m = Get-ChildItem -LiteralPath (Get-BinDir) -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum
     if ($m -and $m.Sum) { $sizeKb = [int]($m.Sum / 1KB) }
-    Set-RegValue $key 'DisplayName' 'Sheaf'
+    Set-RegValue $key 'DisplayName' 'Argos'
     Set-RegValue $key 'DisplayVersion' $display
-    Set-RegValue $key 'Publisher' 'Sheaf contributors'
+    Set-RegValue $key 'Publisher' 'Argos contributors'
     Set-RegValue $key 'DisplayIcon' $icon
     Set-RegValue $key 'InstallLocation' $h
     Set-RegValue $key 'UninstallString' ('"' + $script:PowerShellExe + '" ' + $uninstArgs + ' -PauseAtEnd')
@@ -973,14 +973,14 @@ function Install-Integration {
 }
 
 function Show-UpdateToast {
-    # Best effort: a notification that Sheaf was updated; any failure is only logged.
+    # Best effort: a notification that Argos was updated; any failure is only logged.
     try {
         [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
         [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
         $tpl = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
         $nodes = $tpl.GetElementsByTagName('text')
-        [void]$nodes.Item(0).AppendChild($tpl.CreateTextNode('Sheaf was updated'))
-        [void]$nodes.Item(1).AppendChild($tpl.CreateTextNode('Restart Sheaf to use the new version.'))
+        [void]$nodes.Item(0).AppendChild($tpl.CreateTextNode('Argos was updated'))
+        [void]$nodes.Item(1).AppendChild($tpl.CreateTextNode('Restart Argos to use the new version.'))
         $toast = [Windows.UI.Notifications.ToastNotification]::new($tpl)
         $appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast)
@@ -992,9 +992,9 @@ function Show-UpdateToast {
 function Invoke-Stage2 {
     Initialize-Home
     Initialize-Settings
-    $h = $script:SheafHome
+    $h = $script:ArgosHome
     $source = Get-SourceDir
-    if (-not (Test-Path -LiteralPath (Join-Path $source '.git'))) { throw ('There is no Sheaf source in ' + $source + '.') }
+    if (-not (Test-Path -LiteralPath (Join-Path $source '.git'))) { throw ('There is no Argos source in ' + $source + '.') }
 
     # 1. Prerequisites
     Assert-Prerequisites $false
@@ -1004,7 +1004,7 @@ function Invoke-Stage2 {
 
     $script:CurBranch = Resolve-Branch
     $commit = Get-HeadCommit
-    if (-not $commit) { throw 'Could not read the commit of the Sheaf source.' }
+    if (-not $commit) { throw 'Could not read the commit of the Argos source.' }
     $installedFile = Get-StatePath 'installed.txt'
     $hadInstall = Test-Path -LiteralPath $installedFile
     $installed = Read-KeyValueFile $installedFile
@@ -1013,10 +1013,10 @@ function Invoke-Stage2 {
     # 2. Is a build needed?
     $needBuild = ($Force -or ($oldCommit -ne $commit) -or (-not (Test-AllBinaries)))
     if (-not $needBuild) {
-        Write-Info ('Sheaf is up to date (' + (Get-ShortCommit $commit) + ').')
+        Write-Info ('Argos is up to date (' + (Get-ShortCommit $commit) + ').')
     } else {
         # 3. Build
-        Write-Step ('Building Sheaf ' + (Get-ShortCommit $commit))
+        Write-Step ('Building Argos ' + (Get-ShortCommit $commit))
         if ((-not $Background) -and (-not $hadInstall)) {
             Write-Info 'The first build takes several minutes. Later updates are much faster.'
         }
@@ -1035,7 +1035,7 @@ function Invoke-Stage2 {
         $failedFile = Get-StatePath 'failed-commit'
         if ($code -ne 0) {
             Write-Text $failedFile $commit
-            throw ('The build failed; Sheaf keeps the version it had. Details: ' + $script:LogFile + ' (interactive runs: see the output above).')
+            throw ('The build failed; Argos keeps the version it had. Details: ' + $script:LogFile + ' (interactive runs: see the output above).')
         }
         Remove-Item -LiteralPath $failedFile -Force -ErrorAction SilentlyContinue
 
@@ -1044,9 +1044,9 @@ function Invoke-Stage2 {
         Install-Programs
     }
 
-    # 5. Icon and a copy of this installer (the launcher, Update Sheaf and Uninstall run the copy)
-    $ico = Join-Path $source 'crates\app\assets\icon\sheaf.ico'
-    if (Test-Path -LiteralPath $ico) { Copy-Item -LiteralPath $ico -Destination (Join-Path $h 'sheaf.ico') -Force }
+    # 5. Icon and a copy of this installer (the launcher, Update Argos and Uninstall run the copy)
+    $ico = Join-Path $source 'crates\app\assets\icon\argos.ico'
+    if (Test-Path -LiteralPath $ico) { Copy-Item -LiteralPath $ico -Destination (Join-Path $h 'argos.ico') -Force }
     $selfCopy = Join-Path $h 'install.ps1'
     if ($PSCommandPath -and ((Resolve-AbsolutePath $PSCommandPath) -ine (Resolve-AbsolutePath $selfCopy))) {
         Copy-Item -LiteralPath $PSCommandPath -Destination $selfCopy -Force
@@ -1073,23 +1073,23 @@ function Invoke-Stage2 {
     # 8. Finish
     if ($Background) {
         if ($oldCommit -ne $commit) {
-            Write-Info ('Sheaf was updated to ' + (Get-ShortCommit $commit) + '.')
+            Write-Info ('Argos was updated to ' + (Get-ShortCommit $commit) + '.')
             Show-UpdateToast
         }
     } else {
         $bin = Get-BinDir
         Write-Host ''
-        Write-Host ('Sheaf ' + $version + ' (' + (Get-ShortCommit $commit) + ') is installed in ' + $h) -ForegroundColor Green
-        Write-Host '  Start it from the Start menu: Sheaf. To keep it on the taskbar, right-click that entry'
+        Write-Host ('Argos ' + $version + ' (' + (Get-ShortCommit $commit) + ') is installed in ' + $h) -ForegroundColor Green
+        Write-Host '  Start it from the Start menu: Argos. To keep it on the taskbar, right-click that entry'
         Write-Host '  and choose Pin to taskbar (pin the Start menu entry, not a running window).'
-        Write-Host '  Update now: Start menu > Update Sheaf. Sheaf also checks for updates when it starts.'
-        Write-Host '  Uninstall: Settings > Apps > Sheaf.'
-        Write-Host ('  For AI assistants: claude mcp add sheaf -- "' + (Join-Path $bin 'sheaf-mcp.exe') + '" --root C:\path\to\my\data')
+        Write-Host '  Update now: Start menu > Update Argos. Argos also checks for updates when it starts.'
+        Write-Host '  Uninstall: Settings > Apps > Argos.'
+        Write-Host ('  For AI assistants: claude mcp add argos -- "' + (Join-Path $bin 'argos-mcp.exe') + '" --root C:\path\to\my\data')
         if ((-not $NoLaunch) -and (-not $Update)) {
             try {
-                Start-Process -FilePath (Join-Path $bin 'sheaf-launcher.exe') -WorkingDirectory $env:USERPROFILE
+                Start-Process -FilePath (Join-Path $bin 'argos-launcher.exe') -WorkingDirectory $env:USERPROFILE
             } catch {
-                Write-Warn ('Could not start Sheaf: ' + $_.Exception.Message)
+                Write-Warn ('Could not start Argos: ' + $_.Exception.Message)
             }
         }
     }
@@ -1099,8 +1099,8 @@ function Invoke-Stage2 {
 # -Status
 # ---------------------------------------------------------------------------------------------
 function Invoke-StatusReport {
-    $script:SheafHome = Resolve-SheafHome
-    $h = $script:SheafHome
+    $script:ArgosHome = Resolve-ArgosHome
+    $h = $script:ArgosHome
     Write-Host ('Install folder:  ' + $h)
     Write-Host ('Programs folder: ' + (Get-BinDir))
     $inst = Read-KeyValueFile (Get-StatePath 'installed.txt')
@@ -1138,11 +1138,11 @@ function Invoke-StatusReport {
 # ---------------------------------------------------------------------------------------------
 # -Uninstall
 # ---------------------------------------------------------------------------------------------
-function Get-SheafProcesses {
+function Get-ArgosProcesses {
     $list = @()
-    $prefix = $script:SheafHome + '\'
-    # sheaf-mcp can be running for an AI assistant long after Sheaf was closed; it holds its .exe too.
-    foreach ($p in @(Get-Process -Name 'sheaf-app', 'sheaf-launcher', 'sheaf', 'sheaf-mcp' -ErrorAction SilentlyContinue)) {
+    $prefix = $script:ArgosHome + '\'
+    # argos-mcp can be running for an AI assistant long after Argos was closed; it holds its .exe too.
+    foreach ($p in @(Get-Process -Name 'argos-app', 'argos-launcher', 'argos', 'argos-mcp' -ErrorAction SilentlyContinue)) {
         $path = $null
         try { $path = $p.Path } catch { }
         if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $list += $p }
@@ -1153,33 +1153,33 @@ function Get-SheafProcesses {
 function Invoke-UninstallAll {
     # Never stand in a folder we are about to delete.
     Set-Location -LiteralPath $env:TEMP
-    $script:SheafHome = Resolve-SheafHome   # no Initialize-Home: it would create folders
-    $h = $script:SheafHome
+    $script:ArgosHome = Resolve-ArgosHome   # no Initialize-Home: it would create folders
+    $h = $script:ArgosHome
 
-    # Safety: only remove a folder that looks like a Sheaf installation.
-    $looksLikeSheaf = ((Test-Path -LiteralPath (Join-Path $h 'state')) -or (Test-Path -LiteralPath (Join-Path $h 'settings.conf')) -or (Test-Path -LiteralPath (Join-Path $h 'install.ps1')) -or (Test-Path -LiteralPath (Join-Path $h 'bin')))
-    if (-not $looksLikeSheaf) { throw ('Nothing to uninstall: ' + $h + ' does not look like a Sheaf installation.') }
+    # Safety: only remove a folder that looks like an Argos installation.
+    $looksLikeArgos = ((Test-Path -LiteralPath (Join-Path $h 'state')) -or (Test-Path -LiteralPath (Join-Path $h 'settings.conf')) -or (Test-Path -LiteralPath (Join-Path $h 'install.ps1')) -or (Test-Path -LiteralPath (Join-Path $h 'bin')))
+    if (-not $looksLikeArgos) { throw ('Nothing to uninstall: ' + $h + ' does not look like an Argos installation.') }
 
-    Write-Step 'Uninstalling Sheaf'
+    Write-Step 'Uninstalling Argos'
     # A background update writes into the folder; let it finish first.
-    if (-not (Enter-Lock)) { throw 'An update of Sheaf is running. Try again when it has finished.' }
-    $procs = @(Get-SheafProcesses)
+    if (-not (Enter-Lock)) { throw 'An update of Argos is running. Try again when it has finished.' }
+    $procs = @(Get-ArgosProcesses)
     if ($procs.Count -gt 0) {
         if ($Background -or $Yes) {
-            Write-Info 'Closing Sheaf.'
+            Write-Info 'Closing Argos.'
         } else {
-            Write-Info 'Sheaf (or the sheaf-mcp server of an AI assistant) is running and must be closed first.'
-            if (-not (Confirm-Yes 'Close it now?')) { throw 'Cancelled: close Sheaf and run the uninstaller again.' }
+            Write-Info 'Argos (or the argos-mcp server of an AI assistant) is running and must be closed first.'
+            if (-not (Confirm-Yes 'Close it now?')) { throw 'Cancelled: close Argos and run the uninstaller again.' }
         }
         foreach ($p in $procs) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
         Start-Sleep -Seconds 2
     }
 
     $programs = [Environment]::GetFolderPath('Programs')
-    foreach ($n in @('Sheaf.lnk', 'Update Sheaf.lnk')) {
+    foreach ($n in @('Argos.lnk', 'Update Argos.lnk')) {
         Remove-Item -LiteralPath (Join-Path $programs $n) -Force -ErrorAction SilentlyContinue
     }
-    $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sheaf.lnk'
+    $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Argos.lnk'
     if (Test-Path -LiteralPath $desktopLnk) {
         try {
             $ws = New-Object -ComObject WScript.Shell
@@ -1194,20 +1194,20 @@ function Invoke-UninstallAll {
 
     try { Remove-UserPath (Get-BinDir) } catch { Write-Warn ('Could not clean the PATH: ' + $_.Exception.Message) }
 
-    $progId = 'HKCU:\Software\Classes\Sheaf.Project'
+    $progId = 'HKCU:\Software\Classes\Argos.Project'
     if (Test-Path -LiteralPath $progId) { Remove-Item -LiteralPath $progId -Recurse -Force -ErrorAction SilentlyContinue }
-    $ext = 'HKCU:\Software\Classes\.sheaf'
+    $ext = 'HKCU:\Software\Classes\.argos'
     if (Test-Path -LiteralPath $ext) {
         $owp = $ext + '\OpenWithProgids'
         if (Test-Path -LiteralPath $owp) {
-            Remove-ItemProperty -LiteralPath $owp -Name 'Sheaf.Project' -ErrorAction SilentlyContinue
+            Remove-ItemProperty -LiteralPath $owp -Name 'Argos.Project' -ErrorAction SilentlyContinue
         }
         $cur = [string](Get-Item -LiteralPath $ext).GetValue('')
-        if ($cur -eq 'Sheaf.Project') { Set-Item -LiteralPath $ext -Value '' }
+        if ($cur -eq 'Argos.Project') { Set-Item -LiteralPath $ext -Value '' }
     }
     Send-AssociationChange
 
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sheaf'
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Argos'
     if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue }
 
     # The folder itself; programs that are still closing can hold files for a moment.
@@ -1223,12 +1223,12 @@ function Invoke-UninstallAll {
     }
     $script:LogFile = $null
     if ($removed) {
-        Write-Info 'Sheaf was removed.'
+        Write-Info 'Argos was removed.'
     } else {
-        Write-Warn ('Some files could not be deleted. Close everything that uses Sheaf and delete this folder by hand: ' + $h)
+        Write-Warn ('Some files could not be deleted. Close everything that uses Argos and delete this folder by hand: ' + $h)
         $script:ExitCode = 1
     }
-    Write-Info 'Kept: Sheaf''s own data and recovery files (%LOCALAPPDATA%\Sheaf and %APPDATA%\Sheaf), your projects, and Git, Rust and the Build Tools.'
+    Write-Info 'Kept: Argos''s own data and recovery files (%LOCALAPPDATA%\Argos and %APPDATA%\Argos), your projects, and Git, Rust and the Build Tools.'
 }
 
 # ---------------------------------------------------------------------------------------------

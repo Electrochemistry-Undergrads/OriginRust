@@ -1,8 +1,8 @@
 //! User graph templates on disk (File > Save Template As, Plot > User Templates), and user
 //! workbook templates (File > Save Template As on a workbook, File > New > From Template; T160).
 //!
-//! One file per template, `<name>.sheaftemplate`, in the folder `templates` of the settings folder
-//! (see [`default_dir`]). The file is the `.sheaf` archive of a project that holds one graph without
+//! One file per template, `<name>.argostemplate`, in the folder `templates` of the settings folder
+//! (see [`default_dir`]). The file is the `.argos` archive of a project that holds one graph without
 //! data, with the manifest key `"template": "graph"` (as a window file has `"window"`); it never
 //! holds a workbook. The name of a template is its file name without the extension, so renaming is
 //! renaming the file, and two instances never disagree about a list kept in a file of its own.
@@ -13,26 +13,26 @@
 //! The rules are in `docs/spec/graphing.md`, section 24. Origin's own templates (`.otp`, `.otpu`)
 //! are never read or written.
 //!
-//! A workbook template is `<name>.sheafbooktemplate` in the same folder: the archive of a project
+//! A workbook template is `<name>.argosbooktemplate` in the same folder: the archive of a project
 //! that holds one workbook without values, with the manifest key `"template": "workbook"`. Graph
 //! and workbook templates have names of their own (a graph template and a workbook template may
 //! share a name); the `*_book*` functions are the workbook versions of the graph ones.
 
 use crate::error::IoError;
 use crate::{project_file, recovery};
-use sheaf_core::{BookTemplate, Project, UserTemplate, Window};
+use argos_core::{BookTemplate, Project, UserTemplate, Window};
 use std::path::{Path, PathBuf};
 
 /// Extension of a template file, without the dot.
-pub const EXTENSION: &str = "sheaftemplate";
+pub const EXTENSION: &str = "argostemplate";
 /// The name of the folder, inside the settings folder, that holds the files.
 pub const FOLDER_NAME: &str = "templates";
-/// The most characters a template name keeps (Sheaf's choice, not measured in Origin).
+/// The most characters a template name keeps (Argos's choice, not measured in Origin).
 pub const MAX_NAME_CHARS: usize = 60;
 /// The manifest value that marks a graph template.
 const MARKER: &str = "graph";
 /// Extension of a workbook template file, without the dot.
-pub const BOOK_EXTENSION: &str = "sheafbooktemplate";
+pub const BOOK_EXTENSION: &str = "argosbooktemplate";
 /// The manifest value that marks a workbook template.
 const BOOK_MARKER: &str = "workbook";
 
@@ -160,24 +160,24 @@ fn has_extension(path: &Path, kind: TemplateKind) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(kind.extension()))
 }
 
-/// True for a file that is a user graph template: it has the extension `.sheaftemplate` (any letter
-/// case) or `.sheaf`, and its manifest carries the template marker. Reads the manifest.
+/// True for a file that is a user graph template: it has the extension `.argostemplate` (any letter
+/// case) or `.argos`, and its manifest carries the template marker. Reads the manifest.
 pub fn is_template_file(path: &Path) -> bool {
     kind_of_file(path) == Some(TemplateKind::Graph)
 }
 
 /// The kind of user template a file is: its manifest carries a template marker and its extension
-/// is that kind's (any letter case) or `.sheaf`. `None` for anything else. Reads the manifest.
+/// is that kind's (any letter case) or `.argos`. `None` for anything else. Reads the manifest.
 pub fn kind_of_file(path: &Path) -> Option<TemplateKind> {
-    let sheaf = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("sheaf"));
+    let argos = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("argos"));
     let marker = project_file::template_marker(path)?;
     [TemplateKind::Graph, TemplateKind::Workbook]
         .into_iter()
-        .find(|k| marker == k.marker() && (sheaf || has_extension(path, *k)))
+        .find(|k| marker == k.marker() && (argos || has_extension(path, *k)))
 }
 
 /// The saved graph templates of `dir`, sorted by name without regard to letter case. A missing folder
-/// gives an empty list. Files without the extension, files that are no Sheaf archive and archives
+/// gives an empty list. Files without the extension, files that are no Argos archive and archives
 /// without the template marker are left out; only the manifest of each file is read.
 pub fn list(dir: &Path) -> Vec<TemplateEntry> {
     list_of(dir, TemplateKind::Graph)
@@ -242,7 +242,7 @@ fn save_window(
     name: &str,
     kind: TemplateKind,
     mut window: Window,
-    links: Vec<sheaf_core::analysis_link::AnalysisLink>,
+    links: Vec<argos_core::analysis_link::AnalysisLink>,
 ) -> Result<SavedTemplate, TemplateError> {
     let name = clean_name(name)?;
     std::fs::create_dir_all(dir).map_err(|e| IoError::io(dir, e))?;
@@ -275,7 +275,7 @@ pub fn save(dir: &Path, template: &UserTemplate) -> Result<SavedTemplate, Templa
     save_window(dir, &template.name, TemplateKind::Graph, Window::Graph(template.graph.clone()), Vec::new())
 }
 
-/// Saves a workbook template as [`save`] saves a graph template: `<name>.sheafbooktemplate`, a
+/// Saves a workbook template as [`save`] saves a graph template: `<name>.argosbooktemplate`, a
 /// workbook template of the same name replaced. Graph templates are never touched. The analysis
 /// runs of an analysis template (T163) are saved with it.
 pub fn save_book(dir: &Path, template: &BookTemplate) -> Result<SavedTemplate, TemplateError> {

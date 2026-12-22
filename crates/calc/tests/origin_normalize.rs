@@ -4,7 +4,7 @@
 //! Inputs: x = 0..10 step 0.1; B = sin(x) + 0.3 cos(7x) + 0.05 x^2 + 0.2; C = round(2 sin(x))
 //! (repeated values for the mode); D = B with a missing value in row 20. Tolerance: relative 1e-12.
 
-use sheaf_calc::{NormalizeMethod, normalize};
+use argos_calc::{NormalizeMethod, normalize};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

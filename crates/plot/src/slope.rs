@@ -12,9 +12,9 @@ use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
-use sheaf_calc::trend::sig_str;
-use sheaf_core::graph::{Dash, Font, Layer, LineStyle, ScaleKind};
-use sheaf_core::{Color, Project};
+use argos_calc::trend::sig_str;
+use argos_core::graph::{Dash, Font, Layer, LineStyle, ScaleKind};
+use argos_core::{Color, Project};
 
 /// Gap between the middle of the segment and the label, in points.
 const LABEL_GAP: f64 = 8.0;
@@ -92,7 +92,7 @@ pub const NOT_USABLE: &str = "Slopes need a plot with one point per row";
 /// unmasked and a finite point. The error is a message for the person.
 pub fn check_point(
     project: &Project,
-    graph: sheaf_core::WindowId,
+    graph: argos_core::WindowId,
     layer: usize,
     plot: usize,
     row: Option<usize>,
@@ -142,7 +142,7 @@ pub(crate) fn label(
     pd: &PlotData,
     geom: &LayerGeometry,
 ) -> String {
-    let column_unit = |id: Option<sheaf_core::ColumnId>| {
+    let column_unit = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.units.trim().to_string()).filter(|u| !u.is_empty())
     };
     // Horizontal bars swap the axes: the drawn X axis shows the Y column and the drawn Y axis the X column.

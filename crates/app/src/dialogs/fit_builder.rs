@@ -1,8 +1,9 @@
-//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Sheaf's
+//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Argos's
 //! expression language with named parameters and their initial values, saved as an Origin `.FDF` file in
 //! the user's fitting-function folder; Analysis > Fitting's "Load .FDF" category reads it. Built from
 //! Origin's documented behaviour, not measured; rules in `docs/spec/fitting.md`, "Fitting Function Builder".
 
+use crate::buttons::PushButton as _;
 use eframe::egui;
 
 pub enum BuilderOutcome {
@@ -15,6 +16,13 @@ pub enum BuilderOutcome {
     },
 }
 
+/// The variables of a definition that is edited inside its own file (T742).
+#[derive(Clone)]
+pub struct InPlace {
+    pub dependent: String,
+    pub independent: String,
+}
+
 #[derive(Clone)]
 pub struct FitBuilder {
     pub name: String,
@@ -24,6 +32,8 @@ pub struct FitBuilder {
     pub formula: String,
     /// Why the function cannot be saved, after the last Save.
     pub problem: Option<String>,
+    /// Set while a definition Argos did not write is edited in the Fitting Function Organizer.
+    pub in_place: Option<InPlace>,
 }
 
 impl Default for FitBuilder {
@@ -34,6 +44,7 @@ impl Default for FitBuilder {
             params: "a=1, b=1".into(),
             formula: "a*x + b".into(),
             problem: None,
+            in_place: None,
         }
     }
 }
@@ -71,8 +82,8 @@ impl FitBuilder {
             return Err("the function name takes letters, digits and _ only".into());
         }
         let params = parse_params(&self.params)?;
-        let text = sheaf_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
-        let f = sheaf_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
+        let text = argos_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
+        let f = argos_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
         f.to_fit_function().map_err(|e| e.to_string())?;
         Ok(text)
     }
@@ -98,11 +109,16 @@ impl FitBuilder {
             ui.label("Parameters");
             ui.text_edit_singleline(&mut self.params);
             ui.end_row();
-            ui.label("y =");
+            ui.label(format!("{} =", self.in_place.as_ref().map_or("y", |f| f.dependent.as_str())));
             ui.text_edit_singleline(&mut self.formula);
             ui.end_row();
         });
-        ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
+        if let Some(f) = &self.in_place {
+            ui.weak(format!("Independent variables: {}. The parameters keep their names and order.", f.independent));
+            ui.weak("A changed formula replaces the file's formula code. All else in the file stays.");
+        } else {
+            ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
+        }
         if let Some(p) = &self.problem {
             ui.colored_label(egui::Color32::from_rgb(180, 30, 30), p);
         }
@@ -119,7 +135,7 @@ impl FitBuilder {
             .show(ctx, |ui| {
                 self.fields(ui);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         match self.build() {
                             Ok(text) => {
                                 self.problem = None;
@@ -128,7 +144,7 @@ impl FitBuilder {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = BuilderOutcome::Closed;
                     }
                 });

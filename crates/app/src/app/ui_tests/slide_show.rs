@@ -1,7 +1,7 @@
 //! Column header > Slide Show of Dependent Graphs (T129, gui-look "Slide Show of Dependent Graphs").
 
 use super::*;
-use sheaf_core::template::Template;
+use argos_core::template::Template;
 
 #[test]
 fn the_slide_show_takes_the_graphs_that_plot_the_column() {
@@ -26,7 +26,7 @@ fn the_slide_show_takes_the_graphs_that_plot_the_column() {
     let free = h
         .state_mut()
         .doc
-        .edit("Add", |p| p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])));
+        .edit("Add", |p| p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])));
     h.state_mut().apply(Action::SlideShow(vec![free.unwrap()]), &ctx);
     assert!(h.state().full_screen.is_none());
 }

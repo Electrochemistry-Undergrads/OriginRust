@@ -1,5 +1,5 @@
 use super::*;
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 
 #[test]
 fn the_statistics_menu_has_live_violin_items_that_make_one_violin_per_y_column() {
@@ -33,7 +33,7 @@ fn the_statistics_menu_has_live_violin_items_that_make_one_violin_per_y_column()
     }
 }
 
-fn make_ridgeline(h: &mut Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn make_ridgeline(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
     show_window(h, "Book1 - sample.csv");
     let before = project(h).graphs().count();
     select_b_and_c(h);
@@ -60,13 +60,13 @@ fn the_statistics_menu_makes_a_ridgeline_chart() {
 
 #[test]
 fn plot_details_has_the_ridgeline_display_and_distribution_controls_with_undo() {
-    use sheaf_core::graph::{RidgeBandwidth, RidgeDisplay};
+    use argos_core::graph::{RidgeBandwidth, RidgeDisplay};
     let mut h = start(vec![data_file("ridge-details")]);
     let id = make_ridgeline(&mut h);
     let ridge =
-        |h: &Harness<'static, SheafApp>, i: usize| project(h).graph(id).unwrap().layers[0].plots[i].ridge.clone();
+        |h: &Harness<'static, ArgosApp>, i: usize| project(h).graph(id).unwrap().layers[0].plots[i].ridge.clone();
     let ctx = h.ctx.clone();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
         settle(h);
     };
@@ -89,5 +89,5 @@ fn plot_details_has_the_ridgeline_display_and_distribution_controls_with_undo() 
         assert_eq!(r.display, RidgeDisplay::SingleBlockBar);
     }
     menu(&mut h, "Edit", "Undo Change graph settings");
-    assert_eq!(ridge(&h, 0), sheaf_core::graph::RidgelineStyle::default());
+    assert_eq!(ridge(&h, 0), argos_core::graph::RidgelineStyle::default());
 }

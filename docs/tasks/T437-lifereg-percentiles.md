@@ -1,7 +1,7 @@
 # T437: Predicted percentiles of the life data regression
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 48). T391's "Left" (Origin 2026b regression
-with life data): Statistics > Survival Analysis > Life Data Regression... and `sheaf analyze lifereg` predict
+with life data): Statistics > Survival Analysis > Life Data Regression... and `argos analyze lifereg` predict
 percentile lives (10, 50 and 90 % by default, `--percentiles`) at the covariate means or given values (`--at`), with
 delta-method intervals on log time (`--confidence`). Not measured in Origin.
 **Size:** S. **Spec:** statistics 48.

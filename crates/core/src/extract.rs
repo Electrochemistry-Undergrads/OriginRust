@@ -5,7 +5,7 @@
 use crate::column::{FormulaState, RecalcMode};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
-use sheaf_expr::{ColumnRef, Expr};
+use argos_expr::{ColumnRef, Expr};
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -117,7 +117,7 @@ mod tests {
     use crate::analysis::{OutputTarget, Request, RowRange, Tool};
     use crate::template::Template;
     use crate::{ColumnData, Designation};
-    use sheaf_calc::{Boundary, SmoothMethod, SmoothOptions};
+    use argos_calc::{Boundary, SmoothMethod, SmoothOptions};
 
     fn book(p: &mut Project, long: &str, values: &[f64]) -> (WindowId, ColumnId, ColumnId) {
         let b = p.add_workbook(long);

@@ -1,11 +1,11 @@
 """Prints crates/calc/tests/fixtures/capability_johnson_reference.rs: Johnson transformations (Slifker-Shapiro
 percentile fits, chosen by the Anderson-Darling p-value) and the capability on the transformed scale, for
-`sheaf_calc::capability` (T461), from numpy and scipy.
+`argos_calc::capability` (T461), from numpy and scipy.
 
 The quantiles are numpy's Hyndman-Fan type 5 (`method="hazen"`), the families' formulas are Slifker and Shapiro's,
 the Anderson-Darling statistic is computed from scipy.stats.norm with D'Agostino and Stephens' p-value, and the script
 asserts that each chosen transformation makes its sample normal (p above 0.2), which checks the formulas beyond
-agreeing with Sheaf. d2 for the within deviation is integrated numerically.
+agreeing with Argos. d2 for the within deviation is integrated numerically.
 
 Usage: python3 tools/capability-johnson-ref.py > crates/calc/tests/fixtures/capability_johnson_reference.rs
 None of these numbers come from Origin.

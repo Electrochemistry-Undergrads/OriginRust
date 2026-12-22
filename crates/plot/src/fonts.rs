@@ -1,7 +1,7 @@
 //! Text measurement and the system font database (spec section 7).
 
+use argos_core::graph::Font;
 use fontdb::{Database, Family, ID, Query, Stretch, Style, Weight};
-use sheaf_core::graph::Font;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 

@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::graph::{IndexedError, PlotKind};
+use argos_core::graph::{IndexedError, PlotKind};
 
 /// Electrolyte (text), Scan (1 or 2, a number) and Current: three replicates per cell.
 fn indexed_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -19,7 +19,7 @@ fn indexed_file(tag: &str) -> PathBuf {
     path
 }
 
-fn plot(h: &mut Harness<'static, SheafApp>, names: &[&str], template: Template) {
+fn plot(h: &mut Harness<'static, ArgosApp>, names: &[&str], template: Template) {
     let cols: Vec<_> = names.iter().map(|n| column_id(h, n)).collect();
     let book = project(h).workbooks().next().unwrap().id;
     let ctx = h.ctx.clone();
@@ -28,7 +28,7 @@ fn plot(h: &mut Harness<'static, SheafApp>, names: &[&str], template: Template) 
 }
 
 /// Scan is a number: it is a group column once it is not designated Y.
-fn scan_is_a_group(h: &mut Harness<'static, SheafApp>) {
+fn scan_is_a_group(h: &mut Harness<'static, ArgosApp>) {
     let scan = column_id(h, "B");
     h.state_mut().doc.apply("Set X", |p| p.column_mut(scan).unwrap().designation = Designation::X);
 }
@@ -89,7 +89,7 @@ fn plot_details_sets_the_error_bar_of_every_subgroup_plot_with_undo() {
     scan_is_a_group(&mut h);
     plot(&mut h, &["Electrolyte", "Scan", "Current"], Template::GroupedColumns);
     let id = project(&h).graphs().last().unwrap().id;
-    let errors = |h: &Harness<'static, SheafApp>| -> Vec<IndexedError> {
+    let errors = |h: &Harness<'static, ArgosApp>| -> Vec<IndexedError> {
         project(h).graph(id).unwrap().layers[0].plots.iter().map(|p| p.indexed.clone().unwrap().error).collect()
     };
     assert_eq!(errors(&h), vec![IndexedError::None; 2]);
@@ -111,7 +111,7 @@ fn plot_details_sets_the_error_bar_of_every_subgroup_plot_with_undo() {
 
 #[test]
 fn interval_plot_and_pareto_plot_from_a_selection_and_warn_on_a_wrong_one() {
-    use sheaf_core::graph::StatPlot;
+    use argos_core::graph::StatPlot;
     let mut h = start(vec![indexed_file("interval-pareto")]);
     show_window(&mut h, "Book1 - sample.csv");
     let before = project(&h).graphs().count();

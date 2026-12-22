@@ -2,10 +2,11 @@
 //! the two risks, or a plan typed in, with an optional lot size. It needs no worksheet data; the result goes
 //! to a new workbook with a graph of the OC curve. Rules: `docs/spec/statistics.md`, "Acceptance sampling".
 
+use crate::buttons::PushButton as _;
+use argos_core::Document;
+use argos_core::analysis::{AcceptanceSpec, Report};
 use eframe::egui;
 use egui::DragValue;
-use sheaf_core::Document;
-use sheaf_core::analysis::{AcceptanceSpec, Report};
 
 /// The Acceptance Sampling window.
 pub struct AcceptanceDialog {
@@ -98,13 +99,13 @@ impl AcceptanceDialog {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     match self.run(doc) {
                         Ok(report) => outcome = AcceptanceOutcome::Done(Box::new(report)),
                         Err(e) => self.problem = Some(e),
                     }
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = AcceptanceOutcome::Closed;
                 }
             });

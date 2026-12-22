@@ -9,8 +9,8 @@
 //! are recomputed from the sampling interval in the header.
 
 use crate::error::IoError;
-use sheaf_core::column::default_short_name;
-use sheaf_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook, Worksheet};
+use argos_core::column::default_short_name;
+use argos_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook, Worksheet};
 use std::ops::Range;
 
 /// Number of leading lines searched for the column header line.

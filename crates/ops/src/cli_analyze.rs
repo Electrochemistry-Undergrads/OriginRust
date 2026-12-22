@@ -1,12 +1,12 @@
-//! What `sheaf analyze` means: the command line's parsed options turned into an analysis [`Job`]
+//! What `argos analyze` means: the command line's parsed options turned into an analysis [`Job`]
 //! and [`Target`] for [`crate::analyze::run_job`]. Nothing here prints.
-//! `sheaf-cli` and `sheaf-mcp` (which builds the same options from JSON) both call it.
+//! `argos-cli` and `argos-mcp` (which builds the same options from JSON) both call it.
 
 use crate::analyze::{Job, OperandSpec, parse_pair};
 use crate::args::*;
 use anyhow::{Result, anyhow, bail};
-use sheaf_core::analysis::Wavelet;
-use sheaf_core::analysis::{self, BaselineSpec, IntegrateSpec, InterpSpec, Tool};
+use argos_core::analysis::Wavelet;
+use argos_core::analysis::{self, BaselineSpec, IntegrateSpec, InterpSpec, Tool};
 use std::path::PathBuf;
 
 pub(crate) fn tail_of(tail: TailArg) -> analysis::Tail {
@@ -59,9 +59,9 @@ fn freq_unit(unit: FreqUnitArg) -> analysis::FreqUnit {
     }
 }
 
-/// The multiple comparisons plot a `sheaf analyze anova` or `ttest` call asked for (`--comparison-plot`), checked.
+/// The multiple comparisons plot an `argos analyze anova` or `ttest` call asked for (`--comparison-plot`), checked.
 pub fn comparison_plot_request(tool: &AnalyzeTool) -> Result<Option<crate::analyze::ComparisonPlotRequest>> {
-    use sheaf_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
+    use argos_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
     let (plot, what) = match tool {
         AnalyzeTool::Anova { plot, comparison, .. } => {
             if plot.comparison_plot.is_some() && comparison_of(*comparison).is_none() {

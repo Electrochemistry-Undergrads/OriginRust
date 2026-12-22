@@ -4,11 +4,11 @@
 //! `tools/origin-ref/origin-dialog.ps1` (`re-workspace/scratch/t29roc`, local only) and the numbers below
 //! were read from its report sheet ("ROC Curve1") and curve sheet ("ROCValues1") at full precision. The
 //! positive state value is the one Origin picked in each run (its list follows the state column, so two
-//! runs took 0). Origin lists the curve from (1, 1) to (0, 0); Sheaf from (0, 0) to (1, 1).
+//! runs took 0). Origin lists the curve from (1, 1) to (0, 0); Argos from (0, 0) to (1, 1).
 
 #![allow(clippy::excessive_precision)] // the digits as Origin printed them
 
-use sheaf_calc::{RocOptions, roc};
+use argos_calc::{RocOptions, roc};
 
 struct Report {
     positives: usize,
@@ -177,7 +177,7 @@ fn unequal_groups_with_an_area_below_one_half() {
     );
 }
 
-/// Like `check`, with "Positive v.s. Low" and Origin's rows in Sheaf's order (both run from (0, 0)).
+/// Like `check`, with "Positive v.s. Low" and Origin's rows in Argos's order (both run from (0, 0)).
 fn check_low(name: &str, values: &[f64], states: &[u8], positive_state: u8, o: Report) {
     let positive: Vec<bool> = states.iter().map(|&s| s == positive_state).collect();
     let r = roc(values, &positive, &RocOptions { higher_is_positive: false, ..Default::default() }).unwrap();

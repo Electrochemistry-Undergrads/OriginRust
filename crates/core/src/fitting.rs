@@ -827,7 +827,7 @@ impl Project {
                         decor: Default::default(),
                     });
                     if request.update_legend {
-                        layer.legend.text = None;
+                        layer.legend.reconstruct();
                     }
                     // In a stacked layer the fitted curve moves with its data.
                     layer.plot_offset_mut(curve_y_id).follows = Some(id);

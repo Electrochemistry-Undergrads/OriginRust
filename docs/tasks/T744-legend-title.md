@@ -18,9 +18,13 @@ selected, so typing replaces it. Nothing changes until OK or Apply.
 
 - A title is the first line when it has text and refers to no plot. `50 %(v/v)` is not such a reference.
   A second use selects that line instead of adding another one. An empty first line becomes the title.
+- OK or Apply stores that the first line is a title (`Legend::title_row`). Only then does it stand above all
+  columns. A first line typed in another way stays an entry, for example a heading over each column, so
+  existing files draw as before.
 - With the layer's legend hidden, OK shows it. For a right Y layer the title goes to the legend that lists
-  its plots, not to a second legend. A layer without listed plots, or with a parallel plot (its legend
-  lists groups and has no text), keeps the entry grey.
+  its plots, not to a second legend, also when every layer's legend lists all layers. The entry is grey for a
+  layer without listed plots, when the layer with the legend is hidden, and for a parallel plot (its
+  legend lists groups and has no text).
 - The label has "..." because the entry opens a window, as Edit Legend Text... does.
 - A title makes automatic legend text custom, as every edit does: plots added or removed later need Update
   Legend, which keeps the title. Reconstruct Legend goes back to the automatic text without a title.
@@ -28,6 +32,8 @@ selected, so typing replaces it. Nothing changes until OK or Apply.
 ## Found and repaired on the way
 
 - In a legend with several columns the title took an entry's place. It now stands above all columns.
+- A first repair took every such first line for a title, which moved headings over columns in existing
+  files. The stored flag replaces that.
 - The editor started from plot order for stacked columns, floating columns and horizontal bars, whose
   automatic legend is drawn last plot first, so any edit turned the entries round. It starts from the drawn order.
 - Update Legend dropped lines such as `50 %(v/v)` and `\l(1,s:5) own text`: it took them for references
@@ -52,5 +58,9 @@ conversion when Sheaf imports it was not looked at. (FAQ and forum were read as 
   sample does.
 - Plot Details > Legend still shows the automatic text of stacked columns and bars in plot order, so an edit
   there turns the entries round.
+- Update Legend and Reconstruct Legend of the Graph menu act on the active layer's own legend, not on the
+  legend that lists its plots (a right Y layer).
+- Update Legend adds new plots at the end, also in legends drawn last plot first.
+- The entry stays live when the only visible plots use columns without numbers, though their legend is empty.
 - Edit Legend Text... on a right Y layer still opens that layer's own hidden legend.
 - A legend written to .opj has no column count (known), so there a title over columns is one list.

@@ -88,7 +88,8 @@ pub fn legend_first_line(text: &str) -> &str {
     &line[..at]
 }
 
-/// The title of a legend text (T744): its first line when that has text and refers to no plot.
+/// The line of a legend text that can be its title (T744): the first, when it has text and refers to no
+/// plot.
 pub fn legend_title(text: &str) -> Option<&str> {
     let line = legend_first_line(text);
     (!line.trim().is_empty() && separation_percent(line).is_none() && legend_plot_refs(line).is_empty()).then_some(line)

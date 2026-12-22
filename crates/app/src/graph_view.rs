@@ -2370,7 +2370,11 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
             && let Some(text) = &l.legend.text
         {
             let updated = update_legend_text(text, &auto);
-            l.legend.text = (updated != auto).then_some(updated);
+            if updated == auto {
+                l.legend.reconstruct();
+            } else {
+                l.legend.text = Some(updated);
+            }
         }
         return;
     }
@@ -2597,7 +2601,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
             let axis = if y { &mut l.y_axis } else { &mut l.x_axis };
             axis.title_color_follows_plot = enabled;
         }
-        GraphOp::ReconstructLegend { .. } => l.legend.text = None,
+        GraphOp::ReconstructLegend { .. } => l.legend.reconstruct(),
         GraphOp::HideTitle { y, .. } => {
             let a = if y { &mut l.y_axis } else { &mut l.x_axis };
             a.show_title = false;

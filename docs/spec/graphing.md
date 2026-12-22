@@ -9179,13 +9179,20 @@ Origin's public pages do not describe this entry, and Origin 2016 does not have 
 - **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
   the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
   `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
-  legend. The entry is grey when no legend lists a plot of the layer, and for a parallel plot's legend.
-- **What a title is:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
-  (`sheaf_plot::legend_title`). A legend that has one gets no second: its title is selected. An empty first
-  line becomes the title.
-- **Several columns:** a title over lines that refer to plots stands above all columns, at the left, and
-  the entries fill the columns as without it. A wider title widens the frame, not the columns. In a legend
-  without plot references the first line is an ordinary entry.
+  legend. The entry is grey when no legend lists a plot of the layer, when the layer with that legend is
+  hidden, and for a parallel plot's legend.
+- **Which legend:** the active layer's own when it is shown. Otherwise the shown legend with "Layers in this
+  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one.
+- **What can be a title:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
+  (`sheaf_plot::legend_title`). A legend with such a line gets no second: that line is selected and becomes
+  the title on OK. An empty first line becomes the title.
+- **Stored flag:** `Legend::title_row`, set only by this entry's OK or Apply and saved only when set. Text typed
+  in another way sets no flag, so older files and headings over each column draw as before. Edit Legend
+  Text, Update Legend and Copy Format > All keep the flag. Automatic text, Reconstruct Legend and an edit that
+  deletes the title line clear it.
+- **Several columns:** with the flag, a title over lines that refer to plots stands above all columns, at
+  the left, and the entries fill the columns as without it. A wider title widens the frame, not the columns.
+  Without the flag the first line takes the first place of the first column, like any entry.
 - **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
 - **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
   first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to

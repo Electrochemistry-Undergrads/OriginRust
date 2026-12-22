@@ -1,6 +1,7 @@
 //! Graph > Legend > Add Legend Title... and the same entry of the legend's right-click menu (T744).
 use super::*;
 use sheaf_core::graph::LegendScope;
+use sheaf_core::template::Template;
 
 const ENTRIES: &str = "\\l(1) %(1)\n\\l(2) %(2)";
 
@@ -93,8 +94,45 @@ fn update_legend_keeps_the_title_and_reconstruct_legend_removes_it() {
     );
     set_plots(&mut h, &|plots| plots.truncate(1));
     assert_eq!(text(&h, 0), Some("Water, 50 %(v/v)\n\\l(1) %(1)"), "the removed plots go");
+    assert!(graph(&h).layers[0].legend.title_row);
     menu_path(&mut h, &["Graph", "Legend", "Reconstruct Legend"]);
-    assert_eq!(text(&h, 0), None);
+    assert_eq!((text(&h, 0), graph(&h).layers[0].legend.title_row), (None, false));
+}
+
+#[test]
+fn only_add_legend_title_makes_a_title_and_it_is_saved_edited_and_removed() {
+    let mut h = start(vec![data_file("legend-title-flag")]);
+    let title_row = |h: &Harness<'static, SheafApp>| graph(h).layers[0].legend.title_row;
+    let edit = |h: &mut Harness<'static, SheafApp>| menu_path(h, &["Graph", "Legend", "Edit Legend Text..."]);
+    let first_line = format!("Heading\n{ENTRIES}");
+    edit(&mut h);
+    type_into_text_window(&mut h, &first_line, true);
+    click(&mut h, "OK");
+    assert_eq!((text(&h, 0), title_row(&h)), (Some(first_line.as_str()), false), "typed text is no title");
+    menu_path(&mut h, &["Graph", "Legend", "Reconstruct Legend"]);
+
+    from_graph_menu(&mut h);
+    click(&mut h, "OK");
+    assert!(title_row(&h));
+    let path = data_file("legend-title-saved").with_file_name("titled.sheaf");
+    sheaf_io::save::save_project(project(&h), &path).unwrap();
+    let back = sheaf_io::open_project(&path).unwrap().project;
+    assert_eq!(back.graphs().next().unwrap().layers[0].legend, graph(&h).layers[0].legend);
+
+    edit(&mut h);
+    type_into_text_window(&mut h, &first_line, true);
+    click(&mut h, "OK");
+    assert_eq!((text(&h, 0), title_row(&h)), (Some(first_line.as_str()), true), "Edit Legend Text keeps it");
+    edit(&mut h);
+    type_into_text_window(&mut h, ENTRIES, true);
+    click(&mut h, "OK");
+    assert!(!title_row(&h), "the title line was deleted");
+    ctrl(&mut h, egui::Key::Z);
+    assert!(title_row(&h));
+    edit(&mut h);
+    click(&mut h, "Automatic text");
+    click(&mut h, "OK");
+    assert_eq!((text(&h, 0), title_row(&h)), (None, false));
 }
 
 #[test]
@@ -149,6 +187,37 @@ fn a_right_y_layer_titles_the_legend_that_lists_its_plots() {
     click(&mut h, "OK");
     assert_eq!(text(&h, 0), Some("Both\n\\l(1.1) %(1.1)\n\\l(2.1) %(2.1)"));
     assert!(text(&h, 1).is_none() && !graph(&h).layers[1].legend.visible, "no second legend");
+
+    // With "Include data plots from all Layers" every legend is shared; the shown one is still meant.
+    h.state_mut().doc.apply("All layers", |p| {
+        p.graph_mut(id).unwrap().layers.iter_mut().for_each(|l| l.legend.scope = LegendScope::Graph);
+    });
+    settle(&mut h);
+    from_graph_menu(&mut h);
+    type_into_text_window(&mut h, "All", false);
+    click(&mut h, "OK");
+    assert_eq!(text(&h, 0), Some("All\n\\l(1.1) %(1.1)\n\\l(2.1) %(2.1)"));
+    assert!(text(&h, 1).is_none() && !graph(&h).layers[1].legend.visible, "no second legend");
+
+    // No legend is drawn for a hidden layer.
+    h.state_mut().doc.apply("Hide", |p| p.graph_mut(id).unwrap().layers[0].display.hidden = true);
+    settle(&mut h);
+    assert!(!enabled(&h));
+}
+
+#[test]
+fn every_layer_of_a_stock_3ys_graph_titles_its_one_legend() {
+    let mut p = sheaf_core::Project::new();
+    let book = p.add_workbook("data");
+    let values = || sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]);
+    p.add_column(book, 0, sheaf_core::Designation::X, values()).unwrap();
+    let ys: Vec<_> = (0..3).map(|_| p.add_column(book, 0, sheaf_core::Designation::Y, values()).unwrap()).collect();
+    let id = p.plot_columns(Template::Multi3YYY, &ys).unwrap();
+    let g = p.graph(id).unwrap();
+    assert!(g.layers.len() == 3 && g.layers[0].legend.stock_multi_y);
+    for layer in 0..3 {
+        assert_eq!(crate::dialogs::text_object::legend_layer(g, layer), Some(0));
+    }
 }
 
 #[test]

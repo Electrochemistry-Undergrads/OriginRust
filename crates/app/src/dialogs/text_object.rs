@@ -26,6 +26,8 @@ pub struct TextDialog {
     label: Option<usize>,
     object: Option<ObjectKind>,
     automatic: bool,
+    /// The first line of the legend is its title (T744).
+    title_row: bool,
     visible: bool,
     generation: u64,
     /// Where a new label goes (fractions of the layer frame).
@@ -47,21 +49,25 @@ pub struct TextDialog {
     scripts: paired::Picker,
 }
 
-/// The layer whose legend lists the plots of `layer`: its own, or that of the layer it shares a frame
-/// with (a right Y layer has no legend of its own). `None` when that legend would draw nothing.
+/// The layer whose legend lists the plots of `layer`: its own when that is shown, otherwise the shown or
+/// else the first shared legend of the frame (a right Y layer has no legend of its own), otherwise its
+/// own hidden one. `None` when that legend cannot be drawn: its layer is hidden, or it lists no visible
+/// plot or a parallel plot. A visible plot of a column without numbers counts, though it has no entry.
 pub fn legend_layer(graph: &Graph, layer: usize) -> Option<usize> {
-    let legend = |i: usize| &graph.layers[i].legend;
+    let shown = |i: usize| graph.layers[i].legend.visible;
+    let shared = |i: usize| graph.layers[i].legend.scope == LegendScope::Graph;
     graph.layers.get(layer)?;
-    let together: Vec<usize> = graph.same_frame(layer);
-    let shared = |i: &usize| legend(*i).scope == LegendScope::Graph;
-    let owner = if legend(layer).visible || shared(&layer) {
+    let together = graph.same_frame(layer);
+    let owner = if shown(layer) {
         layer
     } else {
-        let mut others = together.iter().copied().filter(shared);
-        let first = others.clone().next();
-        others.find(|&i| legend(i).visible).or(first).unwrap_or(layer)
+        let legends = || together.iter().copied().filter(|&i| shared(i));
+        legends().find(|&i| shown(i)).or_else(|| legends().next()).unwrap_or(layer)
     };
-    let listed = if shared(&owner) { together } else { vec![owner] };
+    if graph.layers[owner].display.hidden {
+        return None;
+    }
+    let listed = if shared(owner) { together } else { vec![owner] };
     let mut plots = listed.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
     (plots.peek().is_some() && !plots.any(|p| p.kind.is_parallel())).then_some(owner)
 }
@@ -76,6 +82,7 @@ impl TextDialog {
             label: None,
             object: None,
             automatic: false,
+            title_row: false,
             visible: true,
             generation: doc.generation(),
             at,
@@ -104,6 +111,7 @@ impl TextDialog {
             label: Some(label),
             object: None,
             automatic: false,
+            title_row: false,
             visible: true,
             generation: doc.generation(),
             at: (l.x, l.y),
@@ -147,6 +155,7 @@ impl TextDialog {
             };
             dialog.automatic = false;
         }
+        dialog.title_row = true;
         dialog.visible = true;
         let title = sheaf_plot::legend_first_line(&dialog.text).chars().count();
         dialog.selection = CCursorRange::two(CCursor::new(0), CCursor::new(title));
@@ -176,6 +185,7 @@ impl TextDialog {
         };
         let mut dialog = Self::new_label(doc, graph, layer, (0.5, 0.5))?;
         dialog.object = Some(object);
+        dialog.title_row = object == ObjectKind::Legend && l.legend.title_row;
         dialog.automatic = automatic;
         dialog.visible = visible;
         dialog.selection = CCursorRange::one(CCursor::new(text.chars().count()));
@@ -247,6 +257,7 @@ impl TextDialog {
                             && let Some(text) = self.automatic_text(doc)
                         {
                             self.text = text;
+                            self.title_row = false;
                             self.selection = CCursorRange::one(CCursor::new(self.text.chars().count()));
                             self.focus = true;
                         }
@@ -401,7 +412,13 @@ impl TextDialog {
                         ui,
                         &self.text,
                         preview_font,
-                        preview::Context { doc, graph: self.graph, layer: self.layer, object },
+                        preview::Context {
+                            doc,
+                            graph: self.graph,
+                            layer: self.layer,
+                            object,
+                            title_row: self.title_row,
+                        },
                     );
                 } else {
                     self.preview.show(ui, &self.text, preview_font, self.rotation);
@@ -448,11 +465,15 @@ impl TextDialog {
         let (graph, layer, text, rotation) = (self.graph, self.layer, self.text.clone(), self.rotation);
         if let Some(object) = self.object {
             let (automatic, visible) = (self.automatic, self.visible);
+            // Without a title line there is no title any more.
+            self.title_row &= !automatic && sheaf_plot::legend_title(&text).is_some();
+            let title_row = self.title_row;
             let label = if object == ObjectKind::Legend { "Edit legend text" } else { "Edit axis title" };
             doc.apply(label, |p| {
                 if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
                     if object == ObjectKind::Legend {
                         l.legend.text = (!automatic).then_some(text);
+                        l.legend.title_row = title_row;
                         l.legend.font = font;
                         l.legend.visible = visible;
                     } else {

@@ -12,6 +12,8 @@ pub(super) struct Context<'a> {
     pub graph: WindowId,
     pub layer: usize,
     pub object: ObjectKind,
+    /// The first line of a legend is its title (`Legend::title_row`).
+    pub title_row: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -144,6 +146,7 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
         }
         ObjectKind::Legend => {
             layer.legend.text = Some(key.text.clone());
+            layer.legend.title_row = context.title_row;
             layer.legend.font = key.font.clone();
             layer.legend.visible = true;
         }
@@ -236,7 +239,7 @@ mod tests {
             pixels_per_point: 1.0,
             context: None,
         };
-        let actual = render_object(&key, Context { doc: &doc, graph, layer, object }).unwrap();
+        let actual = render_object(&key, Context { doc: &doc, graph, layer, object, title_row: false }).unwrap();
         let mut control = project.clone();
         let target = &mut control.graph_mut(graph).unwrap().layers[layer];
         let axis = if object == ObjectKind::XTitle { &mut target.x_axis } else { &mut target.y_axis };
@@ -245,7 +248,8 @@ mod tests {
         let mut literal = key;
         literal.text = expected.into();
         literal.font.color = color;
-        let expected_image = render_object(&literal, Context { doc: &control, graph, layer, object }).unwrap();
+        let expected_image =
+            render_object(&literal, Context { doc: &control, graph, layer, object, title_row: false }).unwrap();
         assert_eq!((actual.width, actual.height), (expected_image.width, expected_image.height), "{raw}");
         assert!(actual.rgba == expected_image.rgba, "{raw}: preview must match literal text and its source colour");
         assert_eq!(doc.project(), &before);

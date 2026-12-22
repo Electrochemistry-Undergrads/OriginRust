@@ -2637,10 +2637,13 @@ fn draw_legend(
     if rows.is_empty() {
         return;
     }
-    // With several columns, a title line over the plots' entries stands above all columns instead of
-    // taking an entry's place (T744).
-    let titled =
-        lg.columns > 1 && rows.len() > 1 && legend::legend_title(&text).is_some() && legend::has_plot_refs(&text);
+    // With several columns, the title of Add Legend Title stands above all columns (T744). Any other first
+    // line keeps its entry's place: it may be the heading of the first column.
+    let titled = lg.title_row
+        && lg.columns > 1
+        && rows.len() > 1
+        && legend::legend_title(&text).is_some()
+        && legend::has_plot_refs(&text);
     let titles = usize::from(titled);
     let entry_rows = rows.len() - titles;
     let per_col = entry_rows.div_ceil((lg.columns.max(1) as usize).min(entry_rows));

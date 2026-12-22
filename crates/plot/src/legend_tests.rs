@@ -591,6 +591,7 @@ fn a_title_stands_above_the_columns_and_takes_no_entry_place() {
     let auto = legend_automatic_text(&p, g, 0).unwrap();
     let draw = |p: &mut Project, columns: u32, text: &str| {
         let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+        legend.title_row = true;
         (legend.columns, legend.text) = (columns, Some(text.into()));
         (legend_items(&scene(p, g)).0, automatic_legend_box(p, g))
     };
@@ -623,6 +624,24 @@ fn a_title_stands_above_the_columns_and_takes_no_entry_place() {
     // Text without plots has no title line: its first line stays in the first column.
     let (text, _) = draw(&mut p, 2, "a\nb\nc\nd");
     assert_eq!((text[0].1, text[1].0), (text[2].1, text[0].0));
+}
+
+#[test]
+fn a_heading_over_each_column_keeps_its_place_without_the_title_flag() {
+    let (mut p, g) = project(4);
+    let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+    legend.columns = 2;
+    legend.text = Some("Sample A\n\\l(1) %(1)\n\\l(2) %(2)\nSample B\n\\l(3) %(3)\n\\l(4) %(4)".into());
+    let (texts, _) = legend_items(&scene(&p, g));
+    let names: Vec<&str> = texts.iter().map(|t| t.2.as_str()).collect();
+    assert_eq!(names, ["Sample A", "Series 1", "Series 2", "Sample B", "Series 3", "Series 4"]);
+    let row_h = 1.3 * 22.0;
+    for k in 0..3 {
+        assert_eq!(texts[k].1, texts[k + 3].1, "row {k} of both columns");
+        assert!((texts[k].1 - texts[0].1 - k as f64 * row_h).abs() < 1e-9);
+    }
+    assert!(texts[3].0 > texts[1].0, "the second heading starts the second column");
+    assert!((automatic_legend_box(&p, g).h - 0.8 * 22.0 - 3.0 * row_h).abs() < 1e-9);
 }
 
 #[test]

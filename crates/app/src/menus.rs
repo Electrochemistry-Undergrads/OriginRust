@@ -2456,6 +2456,8 @@ fn gadgets_menu() -> Vec<Entry> {
     v.push(item("2D Integrate...", Cmd::Integrate2dGadget));
     v.push(sep());
     v.push(item("Vertical Cursor...", Cmd::VerticalCursorGadget));
+    // No documented gadget has this name; the one "Go to" function Origin ships in this menu's folder
+    // is the worksheet's (T757, graphing "Go To in the Gadgets menu").
     v.extend(greys(&["Go To..."]));
     v
 }

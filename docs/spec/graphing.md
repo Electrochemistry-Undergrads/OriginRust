@@ -9241,6 +9241,22 @@ standard deviation, sum of Z and FWHM, updated as the region moves. Argos's firs
   statistics of Z. Too few boundary cells for a plane (or all on one line) leave the zero base.
 - **Not done:** free-hand regions. [Origin 2D Integration Gadget](https://www.originlab.com/doc/Origin-Help/surface-integ-gadget)
 
+## Go To in the Gadgets menu: Gadgets > Go To... (T757, 2026-12-22, **not measured**; stays grey)
+
+The entry came into Argos's menu from the list of functions in Origin's Data Exploration folder (ui-command-map A5), which
+fills the Gadgets menu; that list is not a transcript of the menu. The only "Go to" function in the folder is `dlgRowColGoto`
+(xfunction-index), the worksheet's row and column dialog.
+OriginLab [describes it](https://www.originlab.com/doc/X-Function/ref/dlgRowColGoto) as scrolling a worksheet to a row or
+column, opened by Edit > Go to or Ctrl+G; Argos has it there (gui-look, "Go To"). OriginLab's
+[list of gadgets](https://www.originlab.com/doc/User-Guide/Gadgets) has none named Go To, and no search of its site found one
+(search excerpts, 2026-12-22). The nearest documented thing on a graph is the
+[Vertical Cursor](https://docs.originlab.com/origin-help/gadget-verticalcursor/)'s Move Cursor to X, which is part of that
+gadget; Argos's X box does it.
+
+So there is no documented behaviour to build. **To measure:** open the Gadgets menu of a graph in full (last item: the
+chevron) and see whether Go To... is in it. If it is not, the entry should go from Argos's menu. If it is, note whether it is
+greyed, and what it opens with a line graph active: the worksheet dialog, for the plot's sheet, or something else.
+
 ## Step and spline line plots: Plot > Line > Horizontal Step, Vertical Step, Spline Connected (T63 groups A and B, 2026-11-19, **not measured**)
 
 Origin 2016's Plot > Line submenu has these three items under Line. Origin's COM class was

@@ -143,7 +143,7 @@ fn the_start_angle_and_the_direction() {
     let (_, a) = polar(points(&paths[europe].0)[0], c);
     let want = 90.0 - 360.0 * sb.wedges[europe].from;
     let diff = (a - want).rem_euclid(360.0);
-    assert!(diff < 1e-3 || diff > 360.0 - 1e-3, "{a} vs {want}");
+    assert!(diff.min(360.0 - diff) < 1e-3, "{a} vs {want}");
 }
 
 #[test]

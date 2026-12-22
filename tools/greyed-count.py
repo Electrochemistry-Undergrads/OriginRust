@@ -16,6 +16,10 @@ SECTIONS = ("Menu bar", "Toolbars", "Context menus")
 PACKAGES = tuple(f"T{i}" for i in range(56, 64)) + tuple(f"B{i}" for i in range(1, 17)) + ("N",)
 START = "<!-- greyed-count:packages:start -->"
 END = "<!-- greyed-count:packages:end -->"
+# The one inventory sentence in HANDOFF.md. Its words may be wrapped anywhere; the toolbar count may be left out.
+HANDOFF_SUMMARY = re.compile(
+    r"Greyed inventory: \d+ item locations \(\d+ menu bar,( \d+ toolbar,)? \d+ context menu\): "
+    r"\d+ not planned, \d+ scripting \(`B16`\), \d+ others\.".replace(" ", r"\s+"))
 
 
 def count_items(source: str, allowed_packages=PACKAGES) -> tuple[Counter, Counter]:
@@ -93,10 +97,20 @@ def refreshed(files: dict[str, str]) -> tuple[dict[str, str], Counter, Counter]:
         rows.append(line)
     if found != set(package_order) - {"N"}:
         raise ValueError("plan must contain each T/B package exactly once")
-    handoff, n = re.subn(r"\*\*\d+ listed item locations\*\* at the planning\n  baseline \(\d+ menu bar, \d+ toolbar, \d+ context menu\)",
-        f"**{total} listed item locations** at the planning\n  baseline ({sections['Menu bar']} menu bar, {sections['Toolbars']} toolbar, {sections['Context menus']} context menu)", files["HANDOFF.md"])
+    scripting = packages.get("B16", 0)
+    numbers = [total, sections["Menu bar"], sections["Toolbars"], sections["Context menus"], packages["N"], scripting,
+               total - packages["N"] - scripting]
+
+    def current(match: re.Match) -> str:
+        # Only the numbers change, so the sentence keeps its line breaks (`B16` is not a number of its own).
+        text = match[0] if match[1] else match[0].replace("menu bar,", "menu bar, 0 toolbar,")
+        values = iter(numbers)
+        return re.sub(r"\b\d+\b", lambda _: str(next(values)), text)
+
+    handoff, n = HANDOFF_SUMMARY.subn(current, files["HANDOFF.md"])
     if n != 1:
-        raise ValueError("handoff inventory summary missing/duplicated")
+        raise ValueError("HANDOFF.md needs exactly one sentence 'Greyed inventory: N item locations (N menu bar, "
+                         f"N toolbar, N context menu): N not planned, N scripting (`B16`), N others.'; found {n}")
     return {"docs/tasks/greyed-items.md": inventory, "docs/tasks/PLAN.md": "\n".join(rows) + "\n", "HANDOFF.md": handoff}, packages, sections
 
 

@@ -28,9 +28,9 @@ test and merge locks; they never push or open a PR.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 52 item locations (45 menu bar, 7 context menu): 9 not planned, 15 scripting
-  (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been re-checked,
-  so it understates progress.
+- Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
+  15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
+  re-checked, so it understates progress.
 - Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
   on Linux, open). Give the Linux brief the next free number when claiming it.
 

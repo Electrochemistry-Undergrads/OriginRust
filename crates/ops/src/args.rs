@@ -3881,7 +3881,8 @@ pub enum AnalyzeTool {
         frequency: bool,
     },
     /// Stability study (ICH Q1E): --y TIME,RESPONSE[,BATCH]; per-batch lines, poolability tests and the shelf life
-    /// where a confidence bound of the mean meets a specification limit, with a graph.
+    /// where a confidence bound of the mean meets a specification limit, with a graph. A TIME column of dates counts
+    /// days from each batch's first date; other times count from 0.
     Stability {
         #[command(flatten)]
         target: TargetArgs,

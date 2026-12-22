@@ -2431,12 +2431,33 @@ with a common slope, one line. Poolability at `alpha`: equal slopes by `F = ((SS
 2g))`; if not rejected, equal intercepts by `F = ((SSE_3 - SSE_2) / (g - 1)) / (SSE_2 / (n - g - 1))`. The chosen model
 gives each batch's mean line and its bound `yhat -+ t sqrt(MSE x0' (X'X)^-1 x0)` on the model's residual degrees of
 freedom, one-sided at the confidence level with one limit and two-sided with two. A batch's shelf life is the first
-time from 0 at which a bound reaches a limit (searched up to 10 times the last time; beyond that it is left empty), and
-the study's is the smallest; a bound beyond a limit at time 0 is refused.
+time from 0 at which a bound reaches a limit (searched up to 10 times the longest time, the one farthest from 0; beyond
+that it is left empty), and the study's is the smallest; a bound beyond a limit at time 0 is refused. The mean is linear
+and the half width convex in time, so the distance to the nearer limit is concave: it reaches 0 once at most after a
+start inside the limits and never comes back, and the root is found by bisection without a search grid.
+
+**What time 0 is (T759, own rule, not measured).** The format of the time column decides:
+
+- *Date or date-time column*: the study counts the age of each batch in days from **that batch's own first date**, as ICH
+  Q1E counts storage time. Batches put on stability on different days are compared at the same age, so the intercepts and
+  their poolability test describe the start of storage, not one calendar day. The first date is the earliest one among the
+  chosen rows that have a date and a batch, also when the response of that row is missing or masked: masking the first
+  result does not move the start. Intercept is the mean at the first date, Slope is per day, Shelf life is in days. The
+  columns Start date and Expiry date follow Shelf life, with expiry date = start date + shelf life *of the same row* (a
+  date column shows the day in which the bound reaches the limit). The "All batches" row has them only when all batches
+  start on the same date; otherwise the study's shelf life must be added to the start date of a batch. The numbers equal
+  those of the same study with ages in days typed in.
+- *Every other column*, also one in a time-of-day or elapsed-time format: time 0 is the number 0. A study in months whose
+  first sample is at 3 months keeps its start at 0. Dates are never guessed from the size of numbers. When all times lie
+  farther from 0 than the study is long (45672 to 46212), a note says that the shelf life counts from 0 and what to do if
+  the times are dates; the refusal at time 0 says the same.
 
 The result sheet `StabilityN` has one row per batch (N, Intercept, Slope, Shelf life) and an "All batches" row (N,
 Shelf life, Prob of equal slopes and of equal intercepts), and the graph data; a new graph draws each batch's points,
-fitted line and bound(s) and the limits. Checked against numpy/scipy (`tools/stability-ref.py`,
+fitted line and bound(s) and the limits. With dates the X columns of the graph data hold dates in the format of the time
+column, so the axis shows dates; each batch's line begins at its own start. A start or expiry date whose input format
+hides the day, the month or the year (`yyyy`, `MMM d`) is shown as `yyyy-MM-dd`. `argos analyze` and MCP `analyze` give
+these two columns as text. Checked against numpy/scipy (`tools/stability-ref.py`,
 `crates/calc/tests/stability_reference.rs`, all three models) to 1e-9 (shelf lives 1e-8). Random-batch (mixed model)
 estimates, transformed responses and extrapolation rules are not built.
 

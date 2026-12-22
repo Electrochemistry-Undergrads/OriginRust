@@ -44,7 +44,7 @@ fn print_table(t: &analysis::ResultTable) {
                 .enumerate()
                 .map(|(c, x)| match t.unit(r, c) {
                     u if t.mixed_units(c) && !u.is_empty() => format!("{} {u}", short_number(*x)),
-                    _ => short_number(*x),
+                    _ => t.date_text(c, *x).unwrap_or_else(|| short_number(*x)),
                 })
                 .collect()
         })

@@ -620,6 +620,7 @@ pub enum Cmd {
     ReconstructLegend,
     /// Graph > Legend > Update Legend on the active layer.
     UpdateLegend,
+    AddLegendTitle,
     /// Makes a plot the active one (the plot list of the layer icon's menu).
     SelectPlot {
         layer: usize,
@@ -2359,7 +2360,7 @@ fn graph_menu() -> Vec<Entry> {
                 item("Legend Properties...", Cmd::GraphProps(PropsTab::Legend)),
                 keyed("Reconstruct Legend", ctrl(Key::L), Cmd::ReconstructLegend),
                 item("Update Legend", Cmd::UpdateLegend),
-                grey("Add Legend Title"),
+                item("Add Legend Title", Cmd::AddLegendTitle),
             ],
         ),
         item("New Table", Cmd::NewTable),
@@ -3297,7 +3298,7 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
             Cmd::GraphEdit(GraphOp::LegendTextColorFollowsPlot { layer, enabled: !follows_plot }),
         ));
     }
-    legend.push(grey("Add Legend Title"));
+    legend.push(item("Add Legend Title", Cmd::GraphEdit(GraphOp::AddLegendTitle { layer })));
     let mut menu = vec![
         item("Edit Text...", Cmd::EditLegendText { layer: Some(layer) }),
         item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: None }),
@@ -4129,6 +4130,9 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Refresh => Action::Refresh(c.active),
         Cmd::UpdateLegend => {
             Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: c.layer } }
+        }
+        Cmd::AddLegendTitle => {
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::AddLegendTitle { layer: c.layer } }
         }
         Cmd::FilterRows => Action::FilterRows(book?),
         Cmd::RowFilterDialog => Action::RowFilterDialog { book: book?, column: c.selected.first().copied() },

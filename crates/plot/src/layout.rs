@@ -1447,6 +1447,7 @@ fn draw_legend_and_labels(
                 columns: 1,
                 stock_multi_y: false,
                 row_step: None,
+                title: None,
                 text: Some(label.text.clone()),
                 ..layer.legend.clone()
             };
@@ -2727,8 +2728,11 @@ fn draw_legend(
         col_w.push(column.iter().map(|row| row.width).fold(0.0, f64::max));
         content_height = content_height.max(row_h * lines as f64 + extra);
     }
-    let w = 2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64;
-    let h = 2.0 * pad + content_height;
+    let title: Vec<&str> = lg.shown_title().map(|t| t.lines().collect()).unwrap_or_default();
+    let title_w = title.iter().map(|t| text_width(t)).fold(0.0, f64::max);
+    let title_h = row_h * title.len() as f64;
+    let w = 2.0 * pad + (col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64).max(title_w);
+    let h = 2.0 * pad + title_h + content_height;
 
     // Margin from the nearest frame edges; ticks pointing in push the legend further.
     let m_left = 0.8 * fs + ticks.left.unwrap_or(0.0);
@@ -2755,11 +2759,15 @@ fn draw_legend(
     let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
     let mut marker_styles = vec![None; entries.len()];
     let mut font = lg.font.clone();
+    for (i, line) in title.iter().enumerate() {
+        let baseline = y0 + pad + row_h * (i as f64 + 0.5) + (ASCENT - DESCENT) / 2.0 * fs;
+        text::place_segments(out, m, &segments(line), &lg.font, fs, (x0 + pad, baseline), Anchor::Start, 0.0);
+    }
     for (r, row) in rows.iter().enumerate() {
         font.color = row_color;
         let col = r / per_col;
         let col_x = x0 + pad + col_w[..col].iter().sum::<f64>() + col_gap * col as f64;
-        let cy = y0 + pad + row_centers[r];
+        let cy = y0 + pad + title_h + row_centers[r];
         let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;
         let mut x = col_x;
         let mut after_symbol = false;

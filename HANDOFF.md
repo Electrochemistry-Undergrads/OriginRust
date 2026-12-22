@@ -79,8 +79,8 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
-  15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
+- Greyed inventory: 50 item locations (44 menu bar, 0 toolbar, 6 context menu): 9 not planned,
+  15 scripting (`B16`), 26 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
   re-checked, so it understates progress.
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

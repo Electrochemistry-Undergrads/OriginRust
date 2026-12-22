@@ -598,6 +598,13 @@ fn the_legend_text_and_its_columns_are_handled() {
     assert_eq!(imp.graphs[0].layers[0].legend.text.as_deref(), Some("\\l(1.1) T = 5 K\n\\l(2.1) %(2.1)"));
     assert!(!out.warnings.iter().any(|w| w.contains("legend")), "{:?}", out.warnings);
 
+    // A title is the first line, as in Origin's own legends (T747).
+    p.graph_mut(id).unwrap().layers[0].legend.title = Some("Run 7".into());
+    let (imp, _) = round_trip(&p);
+    let legend = &imp.graphs[0].layers[0].legend;
+    assert_eq!(legend.text.as_deref(), Some("Run 7\n\\l(1.1) T = 5 K\n\\l(2.1) %(2.1)"));
+    p.graph_mut(id).unwrap().layers[0].legend.title = None;
+
     // The number of columns has no place in the file: it is named, so the companion keeps it.
     p.graph_mut(id).unwrap().layers[0].legend.columns = 2;
     let (_, out) = round_trip(&p);

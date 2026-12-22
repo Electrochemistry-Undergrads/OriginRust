@@ -3187,6 +3187,10 @@ pub struct Legend {
     /// the legends of imported projects, as their stored boxes show (T744). `None`: the spacing of a new legend.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub row_step: Option<f64>,
+    /// A text above the entries, over all columns (Legend > Add Legend Title, T747). It is no part of `text`, so that
+    /// automatic entries go on following the plots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// The legend text in Origin's notation, one entry per line: `\l(n)` draws the symbol of
     /// plot n, `%(n)` is its name, any other text is shown as it is (with the label markup). `n`
     /// counts the plots the legend lists (`l.p`, layer and plot, when it lists several layers).

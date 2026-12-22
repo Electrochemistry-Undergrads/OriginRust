@@ -2004,6 +2004,7 @@ impl ArgosApp {
             }
             GraphOp::ReconstructLegend { .. } => "Reconstruct legend",
             GraphOp::UpdateLegend { .. } => "Update legend",
+            GraphOp::AddLegendTitle { .. } => "Add legend title",
             GraphOp::HideTitle { .. } => "Delete axis title",
             GraphOp::DeleteLabel { .. } => "Delete text",
             GraphOp::DeleteShape { .. } => "Delete drawn object",
@@ -4448,7 +4449,10 @@ impl ArgosApp {
             Action::CopyLegend { graph, layer, cut } => {
                 let project = self.doc.project();
                 let copied = argos_plot::legend_text(project, graph, layer).ok().is_some_and(|text| {
-                    project.graph(graph).is_some_and(|g| crate::shape_clip::copy_legend(g, layer, text))
+                    project.graph(graph).is_some_and(|g| {
+                        let text = g.layers[layer].legend.titled(&text);
+                        crate::shape_clip::copy_legend(g, layer, text)
+                    })
                 });
                 if copied && cut {
                     self.edit_graph(graph, crate::actions::GraphOp::HideLegend { layer });

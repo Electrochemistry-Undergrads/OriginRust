@@ -1324,6 +1324,7 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
                 columns: 1,
                 stock_multi_y: false,
                 row_step: None,
+                title: None,
                 text: None,
             },
             labels: Vec::new(),
@@ -1521,6 +1522,7 @@ fn cyclic_voltammetry(id: WindowId, name: &str) -> Graph {
         columns: 1,
         stock_multi_y: false,
         row_step: None,
+        title: None,
         text: None,
     };
     g

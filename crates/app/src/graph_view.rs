@@ -2370,6 +2370,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         | GraphOp::LegendTextColorFollowsPlot { layer, .. }
         | GraphOp::TitleTextColorFollowsPlot { layer, .. }
         | GraphOp::ReconstructLegend { layer }
+        | GraphOp::AddLegendTitle { layer }
         | GraphOp::UpdateLegend { layer }
         | GraphOp::HideTitle { layer, .. }
         | GraphOp::DeleteLabel { layer, .. }
@@ -2570,6 +2571,12 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
             axis.title_color_follows_plot = enabled;
         }
         GraphOp::ReconstructLegend { .. } => l.legend.text = None,
+        GraphOp::AddLegendTitle { .. } => {
+            l.legend.visible = true;
+            if l.legend.shown_title().is_none() {
+                l.legend.title = Some(Legend::NEW_TITLE.into());
+            }
+        }
         GraphOp::HideTitle { y, .. } => {
             let a = if y { &mut l.y_axis } else { &mut l.x_axis };
             a.show_title = false;

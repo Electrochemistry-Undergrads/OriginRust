@@ -9,7 +9,7 @@ are in [PLAN.md](PLAN.md).
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **52 greyed items: 45 in the menu bar, 0 on the toolbars, 7 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **50 greyed items: 44 in the menu bar, 0 on the toolbars, 6 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -70,7 +70,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `T127` | 0 |
 | `T128` | 0 |
 | `B2` | 3 |
-| `B3` | 3 |
+| `B3` | 1 |
 | `B4` | 0 |
 | `B5` | 4 |
 | `B6` | 7 |
@@ -86,7 +86,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `N` | 9 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 1 items, backlog packages (`B`) 42, not planned (`N`) 9.
+Briefs (`T`) hold 1 items, backlog packages (`B`) 40, not planned (`N`) 9.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -128,7 +128,6 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Graph
 - `N` Fit Layer to Graph
 - `B3` Convert to Standard Font Size
-- `B3` Legend: Add Legend Title
 
 ### Data
 
@@ -163,7 +162,6 @@ changes. The baseline labels remain open until implementation or a documented re
 - `B5` Worksheet data cell > Set Data Style: Wrap Text
 - `B6` Worksheet corner: Parameters · Filter
 - `B16` Graph legend: Programming Control...
-- `B3` Graph legend > Legend: Add Legend Title
 - `T72` Graph page > Paste Format To: All
 
 No greyed item was found in the label-cell menu or the Integrate gadget menu.

@@ -685,6 +685,11 @@ impl Writer {
                     (lines, longest)
                 }
             };
+            // Origin keeps a title as the first line of the text
+            let title: Vec<String> =
+                layer.legend.shown_title().map(|t| t.lines().map(str::to_string).collect()).unwrap_or_default();
+            let longest = title.iter().map(|t| t.chars().count()).fold(longest, usize::max);
+            let lines = [title, lines].concat();
             let text = lines.join("\r\n");
             let size = layer.legend.font.size_pt;
             let w = CHAR_WIDTH * size * longest as f64 + 2.6 * size;

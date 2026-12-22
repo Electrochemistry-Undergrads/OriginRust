@@ -33,3 +33,8 @@ The title can be added, edited, removed and undone, stays on Reconstruct and Upd
 ## Don't
 
 Don't put the title into `Legend::text`: the automatic text would stop following the plots.
+
+## Result
+
+As planned. The new title reads "Legend Title"; compare that and its look with a newer Origin when one is at hand. Tests: `legend_title_tests.rs` (plot),
+`ui_tests/legend_title.rs` (app), `graph_feature_tests.rs` (`.opj`).

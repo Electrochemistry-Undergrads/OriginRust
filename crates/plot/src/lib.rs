@@ -136,6 +136,8 @@ mod legend_pattern_tests;
 #[cfg(test)]
 mod legend_tests;
 #[cfg(test)]
+mod legend_title_tests;
+#[cfg(test)]
 mod lollipop_tests;
 #[cfg(test)]
 mod margin_tests;

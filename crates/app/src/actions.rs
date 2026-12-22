@@ -162,6 +162,8 @@ pub enum GraphOp {
     TitleTextColorFollowsPlot { layer: usize, y: bool, enabled: bool },
     /// Reconstruct Legend: the legend text is made again from the plots (the automatic text).
     ReconstructLegend { layer: usize },
+    /// Add Legend Title: a legend without a title gets one, and is shown.
+    AddLegendTitle { layer: usize },
     /// Update Legend: custom legend text is kept; lines of plots that are gone are dropped and
     /// lines for plots that the text does not mention are added. Automatic text needs no update.
     UpdateLegend { layer: usize },

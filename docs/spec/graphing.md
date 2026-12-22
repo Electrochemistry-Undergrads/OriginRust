@@ -678,6 +678,12 @@ Scope: whole page, active layer, specific page, specific layer. Mode: reconstruc
 ### 6.3a What Argos does (2026-11-12)
 `Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic. The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
 
+**Legend title (T747).** Graph > Legend > Add Legend Title, also in the right-click menu of a legend, shows the legend with the title "Legend Title" (Argos's
+own text; the one of newer Origin versions is not known). Plot Details > Legend, Title edits it; an empty box removes it. It is kept in `Legend::title` and not in
+the text, so that automatic entries go on following the plots, and it stays on Reconstruct and Update (as fixed text in front of the entries does since Origin 2024).
+It stands in the legend's font at the left above all columns. A legend that has a title keeps it when the item is chosen again. In an `.opj` file, and in a copied
+legend, it is the first line of the text, which is how Origin's own legends have a title; a legend read from a project therefore has it in its text.
+
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Argos's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
 

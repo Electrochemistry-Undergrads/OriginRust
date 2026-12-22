@@ -1843,6 +1843,12 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
         ui.add(DragValue::new(&mut legend.columns).range(1..=12).speed(0.1))
             .on_hover_text("The entries stand in this many columns, filled top to bottom");
         ui.end_row();
+        let label = ui.label("Title");
+        let mut title = legend.title.clone().unwrap_or_default();
+        if ui.add(egui::TextEdit::singleline(&mut title).desired_width(260.0)).labelled_by(label.id).changed() {
+            legend.title = (!title.is_empty()).then_some(title);
+        }
+        ui.end_row();
         ui.label("Text");
         ui.vertical(|ui| {
             let automatic = legend.default_text(layer, ids);

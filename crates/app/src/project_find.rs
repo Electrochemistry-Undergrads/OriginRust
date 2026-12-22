@@ -413,7 +413,7 @@ fn legend_shown(project: &Project, graph: WindowId, layer: usize) -> String {
     let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return String::new() };
     let names: Vec<String> =
         l.plots.iter().map(|p| project.column(p.y).map(|c| c.display_name().to_string()).unwrap_or_default()).collect();
-    let mut text = argos_plot::legend_text(project, graph, layer).unwrap_or_default();
+    let mut text = l.legend.titled(&argos_plot::legend_text(project, graph, layer).unwrap_or_default());
     for (i, n) in names.iter().enumerate().rev() {
         text = text.replace(&format!("%({})", i + 1), n);
     }

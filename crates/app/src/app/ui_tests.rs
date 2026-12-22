@@ -7988,6 +7988,7 @@ mod show_elements;
 mod sparklines;
 mod table_walkthrough;
 
+mod legend_title;
 #[path = "ui_tests/merge_folders.rs"]
 mod merge_folders;
 mod merge_preview;

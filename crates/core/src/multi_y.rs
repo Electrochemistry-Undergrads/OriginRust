@@ -112,6 +112,19 @@ impl Layer {
 }
 
 impl Legend {
+    /// The title of a legend that is given one from the menu.
+    pub const NEW_TITLE: &'static str = "Legend Title";
+
+    /// The title when there is something to show.
+    pub fn shown_title(&self) -> Option<&str> {
+        self.title.as_deref().filter(|t| !t.trim().is_empty())
+    }
+
+    /// `text` below the title.
+    pub fn titled(&self, text: &str) -> String {
+        self.shown_title().map_or_else(|| text.to_string(), |t| format!("{t}\n{text}"))
+    }
+
     /// Indices into the supplied drawable plot IDs in automatic legend order.
     pub fn automatic_entry_order(&self, owner: usize, ids: &[String]) -> Vec<usize> {
         if self.stock_multi_y { stock_legend_order(owner, ids) } else { (0..ids.len()).collect() }

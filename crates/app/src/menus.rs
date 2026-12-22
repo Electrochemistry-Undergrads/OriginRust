@@ -48,6 +48,7 @@ const NEED_BOOK: &str = "Activate a workbook window first";
 const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
 pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
 pub const NO_CUMULATIVE: &str = "Cumulative needs a line, scatter or line + symbol plot in the layer";
+const NO_LEGEND: &str = "The active layer has no plots that a legend lists";
 const NEED_GRAPH: &str = "Activate a graph window first";
 const NEED_3D: &str = "The active layer is not a 3D layer";
 const NEED_GRAPH_OR_BOOK: &str = "Activate a graph or a workbook first";
@@ -768,7 +769,8 @@ pub enum Cmd {
     EditLegendText {
         layer: Option<usize>,
     },
-    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one.
+    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one, or the layer whose
+    /// legend lists its plots.
     AddLegendTitle {
         layer: Option<usize>,
     },
@@ -1003,6 +1005,9 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
+    /// The layer whose legend lists the active layer's plots (Add Legend Title, T744); `None` when there
+    /// is nothing to list.
+    pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.
     pub space3d: bool,
     /// The selected drawn shape of the active graph as (layer, shape index, shapes in that layer).
@@ -3305,7 +3310,11 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
             Cmd::GraphEdit(GraphOp::LegendTextColorFollowsPlot { layer, enabled: !follows_plot }),
         ));
     }
-    legend.push(item("Add Legend Title...", Cmd::AddLegendTitle { layer: Some(layer) }));
+    // The groups' legend of a parallel plot has no text of its own.
+    legend.push(match follows_plot {
+        Some(_) => item("Add Legend Title...", Cmd::AddLegendTitle { layer: Some(layer) }),
+        None => grey("Add Legend Title..."),
+    });
     let mut menu = vec![
         item("Edit Text...", Cmd::EditLegendText { layer: Some(layer) }),
         item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: None }),
@@ -4437,7 +4446,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
         }
         Cmd::AddLegendTitle { layer } => {
-            Action::AddLegendTitle { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+            let graph = c.graph.ok_or(NEED_GRAPH)?;
+            Action::AddLegendTitle { graph, layer: layer.or(c.legend_layer).ok_or(NO_LEGEND)? }
         }
         Cmd::CopyPage => Action::CopyPage(c.graph.ok_or(NEED_GRAPH)?),
         Cmd::CopyGraphFormat(part) => Action::CopyGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
@@ -5198,6 +5208,7 @@ mod tests {
             stack: None,
             can_cumulate: false,
             can_color_scale: false,
+            legend_layer: None,
             space3d: false,
             selected_shape: None,
             multi_selected: 0,

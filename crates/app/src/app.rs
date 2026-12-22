@@ -8519,6 +8519,10 @@ impl SheafApp {
                     sheaf_core::layer_scale::LayerScale::applies(l, sheaf_core::layer_scale::LayerScaleKind::Color)
                 })
             }),
+            legend_layer: graph.and_then(|g| {
+                let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
+                crate::dialogs::text_object::legend_layer(project.graph(g)?, layer)
+            }),
             can_cumulate: graph.is_some_and(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
                 project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(sheaf_core::stack::layer_cumulates)

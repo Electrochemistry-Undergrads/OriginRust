@@ -2525,18 +2525,8 @@ fn draw_legend(
     let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
     let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
-    // Piled, floating and lying bars list the last plot first (measured, spec 14.12).
-    let reversed = entries.first().is_some_and(|pd| {
-        pd.plot.kind.is_stacked_column() || pd.plot.kind.is_floating() || pd.plot.kind == PlotKind::Bar
-    });
-    let text = lg.text.clone().unwrap_or_else(|| {
-        if reversed && !lg.stock_multi_y {
-            let rev: Vec<String> = ids.iter().rev().cloned().collect();
-            Legend::automatic_text(&rev)
-        } else {
-            lg.default_text(owner_layer, ids)
-        }
-    });
+    let text = (lg.text.clone())
+        .unwrap_or_else(|| legend::automatic_text(lg, owner_layer, ids, entries.first().map(|pd| pd.plot)));
     let mut rows = Vec::new();
     let mut separation_before = 0.0;
     for line in legend::lines(&text) {
@@ -2647,13 +2637,20 @@ fn draw_legend(
     if rows.is_empty() {
         return;
     }
-    let per_col = rows.len().div_ceil((lg.columns.max(1) as usize).min(rows.len()));
-    let n_cols = rows.len().div_ceil(per_col);
+    // With several columns, a title line over the plots' entries stands above all columns instead of
+    // taking an entry's place (T744).
+    let titled =
+        lg.columns > 1 && rows.len() > 1 && legend::legend_title(&text).is_some() && legend::has_plot_refs(&text);
+    let titles = usize::from(titled);
+    let entry_rows = rows.len() - titles;
+    let per_col = entry_rows.div_ceil((lg.columns.max(1) as usize).min(entry_rows));
+    let n_cols = entry_rows.div_ceil(per_col);
     let column_budget = (f.w - 2.0 * pad - col_gap * (n_cols - 1) as f64) / n_cols as f64;
-    for row in &mut rows {
+    for (r, row) in rows.iter_mut().enumerate() {
+        let budget = if r < titles { f.w - 2.0 * pad } else { column_budget };
         let wraps = row.cells.iter().filter(|cell| matches!(cell, Cell::Wrapped(..))).count();
         if wraps > 0 {
-            let available = (column_budget - row.width).max(0.0) / wraps as f64;
+            let available = (budget - row.width).max(0.0) / wraps as f64;
             for cell in &mut row.cells {
                 if let Cell::Wrapped(lines, width) = cell {
                     (*lines, *width) = legend::wrap_literal(&lines[0], available, |s| m.width(s, &lg.font, fs));
@@ -2666,20 +2663,26 @@ fn draw_legend(
     let mut col_w = Vec::with_capacity(n_cols);
     let mut row_centers = Vec::with_capacity(rows.len());
     let mut content_height: f64 = 0.0;
-    for column in rows.chunks(per_col) {
+    let (mut title_width, mut title_height) = (0.0, 0.0);
+    if titles > 0 {
+        title_width = rows[0].width;
+        title_height = row_h * rows[0].line_count as f64 + rows[1].separation_before;
+        row_centers.push(row_h * 0.5);
+    }
+    for column in rows[titles..].chunks(per_col) {
         let mut extra = 0.0;
         let mut lines = 0;
         for (i, row) in column.iter().enumerate() {
             if i > 0 {
                 extra += row.separation_before;
             }
-            row_centers.push(row_h * (lines as f64 + 0.5) + extra);
+            row_centers.push(row_h * (lines as f64 + 0.5) + extra + title_height);
             lines += row.line_count;
         }
         col_w.push(column.iter().map(|row| row.width).fold(0.0, f64::max));
-        content_height = content_height.max(row_h * lines as f64 + extra);
+        content_height = content_height.max(row_h * lines as f64 + extra + title_height);
     }
-    let w = 2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64;
+    let w = (2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64).max(2.0 * pad + title_width);
     let h = 2.0 * pad + content_height;
 
     // Margin from the nearest frame edges; ticks pointing in push the legend further.
@@ -2708,7 +2711,7 @@ fn draw_legend(
     let mut font = lg.font.clone();
     for (r, row) in rows.iter().enumerate() {
         font.color = row_color;
-        let col = r / per_col;
+        let col = r.saturating_sub(titles) / per_col;
         let col_x = x0 + pad + col_w[..col].iter().sum::<f64>() + col_gap * col as f64;
         let cy = y0 + pad + row_centers[r];
         let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;

@@ -9171,6 +9171,26 @@ unregistered, so Origin's own templates for them were not checked.
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
 
+## Legend title: Add Legend Title (T744, 2026-12-22, **not measured**, Sheaf's design)
+
+Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
+([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.
+
+- **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
+  the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
+  `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
+  legend. The entry is grey when no legend lists a plot of the layer, and for a parallel plot's legend.
+- **What a title is:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
+  (`sheaf_plot::legend_title`). A legend that has one gets no second: its title is selected. An empty first
+  line becomes the title.
+- **Several columns:** a title over lines that refer to plots stands above all columns, at the left, and
+  the entries fill the columns as without it. A wider title widens the frame, not the columns. In a legend
+  without plot references the first line is an ordinary entry.
+- **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
+- **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
+  first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to
+  plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers to plot 1.
+
 ## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
 
 - **Origin (Object Edit Toolbar help page):** each button acts on the selected objects and takes the

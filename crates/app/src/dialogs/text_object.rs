@@ -5,7 +5,7 @@
 
 use eframe::egui::{self, DragValue};
 use egui::text::{CCursor, CCursorRange};
-use sheaf_core::graph::{Font, TextLabel};
+use sheaf_core::graph::{Font, Graph, LegendScope, TextLabel};
 use sheaf_core::{Document, WindowId};
 use sheaf_plot::scene::ObjectKind;
 
@@ -45,6 +45,25 @@ pub struct TextDialog {
     colors: palette::Picker,
     families: family::Picker,
     scripts: paired::Picker,
+}
+
+/// The layer whose legend lists the plots of `layer`: its own, or that of the layer it shares a frame
+/// with (a right Y layer has no legend of its own). `None` when that legend would draw nothing.
+pub fn legend_layer(graph: &Graph, layer: usize) -> Option<usize> {
+    let legend = |i: usize| &graph.layers[i].legend;
+    graph.layers.get(layer)?;
+    let together: Vec<usize> = graph.same_frame(layer);
+    let shared = |i: &usize| legend(*i).scope == LegendScope::Graph;
+    let owner = if legend(layer).visible || shared(&layer) {
+        layer
+    } else {
+        let mut others = together.iter().copied().filter(shared);
+        let first = others.clone().next();
+        others.find(|&i| legend(i).visible).or(first).unwrap_or(layer)
+    };
+    let listed = if shared(&owner) { together } else { vec![owner] };
+    let mut plots = listed.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
+    (plots.peek().is_some() && !plots.any(|p| p.kind.is_parallel())).then_some(owner)
 }
 
 impl TextDialog {
@@ -115,17 +134,21 @@ impl TextDialog {
     }
 
     /// The legend content with a title line on top, selected so that typing replaces it (T744). A
-    /// legend that already has one gets no second title: its own is selected.
+    /// legend that already has a title gets no second one: its own is selected.
     pub fn legend_title(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
         let mut dialog = Self::legend(doc, graph, layer)?;
-        let first = dialog.text.lines().next().unwrap_or_default();
-        let titled = !first.trim().is_empty() && crate::graph_view::legend_refs(first).is_empty();
-        if !titled {
-            dialog.text = format!("{NEW_LEGEND_TITLE}\n{}", dialog.text);
+        if sheaf_plot::legend_title(&dialog.text).is_none() {
+            let first = sheaf_plot::legend_first_line(&dialog.text);
+            // An empty first line is the place of the title.
+            dialog.text = if first.trim().is_empty() {
+                format!("{NEW_LEGEND_TITLE}{}", &dialog.text[first.len()..])
+            } else {
+                format!("{NEW_LEGEND_TITLE}\n{}", dialog.text)
+            };
             dialog.automatic = false;
         }
         dialog.visible = true;
-        let title = dialog.text.lines().next().unwrap_or_default().chars().count();
+        let title = sheaf_plot::legend_first_line(&dialog.text).chars().count();
         dialog.selection = CCursorRange::two(CCursor::new(0), CCursor::new(title));
         Some(dialog)
     }

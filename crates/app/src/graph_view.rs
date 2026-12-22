@@ -25,9 +25,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, Text
 use sheaf_core::project::ViewMode;
 use sheaf_core::shape::{self, Shape, ShapeKind};
 use sheaf_core::{Document, Project, WindowId};
-use sheaf_plot::LayerGeometry;
 use sheaf_plot::hit::{Hit, hit_test};
 use sheaf_plot::scene::{Item, ItemList, ObjectKind, Scene};
+use sheaf_plot::{LayerGeometry, legend_plot_refs};
 
 mod trend_toolbar;
 
@@ -2107,6 +2107,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         stack: None,
         can_cumulate: false,
         can_color_scale: false,
+        legend_layer: None,
         space3d: false,
         selected_shape: None,
         multi_selected: 0,
@@ -2669,33 +2670,15 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
     }
 }
 
-/// The plot ids a legend line refers to, through `\l(id)` and `%(id)`.
-pub(crate) fn legend_refs(line: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut rest = line;
-    while let Some(at) = rest.find(['\\', '%']) {
-        rest = &rest[at..];
-        let body = rest.strip_prefix("\\l(").or_else(|| rest.strip_prefix("\\L(")).or_else(|| rest.strip_prefix("%("));
-        match body.and_then(|b| b.split_once(')')) {
-            Some((id, _)) => {
-                out.push(id);
-                rest = &rest[1..];
-            }
-            None => rest = &rest[1..],
-        }
-    }
-    out
-}
-
 /// Update Legend for custom legend text: keeps every line that refers to a plot that still
 /// exists (or to none), drops the lines that refer only to plots that are gone, and appends the
 /// automatic line of each plot that no kept line mentions. `auto` is the automatic text.
 fn update_legend_text(custom: &str, auto: &str) -> String {
-    let valid: Vec<&str> = auto.lines().filter_map(|l| legend_refs(l).first().copied()).collect();
+    let valid: Vec<&str> = auto.lines().filter_map(|l| legend_plot_refs(l).first().copied()).collect();
     let mut kept: Vec<&str> = Vec::new();
     let mut mentioned: Vec<&str> = Vec::new();
     for line in custom.split('\n') {
-        let refs = legend_refs(line);
+        let refs = legend_plot_refs(line);
         if !refs.is_empty() && !refs.iter().any(|r| valid.contains(r)) {
             continue;
         }
@@ -2704,7 +2687,7 @@ fn update_legend_text(custom: &str, auto: &str) -> String {
     }
     let mut out: Vec<&str> = kept;
     for line in auto.lines() {
-        if legend_refs(line).first().is_some_and(|id| !mentioned.contains(id)) {
+        if legend_plot_refs(line).first().is_some_and(|id| !mentioned.contains(id)) {
             out.push(line);
         }
     }
@@ -2741,6 +2724,13 @@ mod legend_update_tests {
         // Plot 4 is gone, plot 3 is new, plot 1 keeps its custom text.
         let custom = "\\l(1) T = 5 K\n\\l(4) %(4)\nnote\n\\l(2) %(2)";
         assert_eq!(update_legend_text(custom, auto), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
+    }
+
+    #[test]
+    fn keeps_a_title_with_a_percent_sign_and_a_line_with_sample_options() {
+        let auto = "\\l(1) %(1)\n\\l(2) %(2)";
+        let custom = "Water, 50 %(v/v)\n\\l(1, s:5) first\n\\l(2) %(2)";
+        assert_eq!(update_legend_text(custom, auto), custom);
     }
 }
 

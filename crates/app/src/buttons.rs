@@ -196,9 +196,14 @@ mod tests {
         let ctx = egui::Context::default();
         crate::theme::apply(&ctx);
         let mut add = add;
-        let out = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::Area::new("a".into()).fade_in(false).show(ctx, |ui| add(ui));
-        });
+        let mut frame = || {
+            ctx.run(egui::RawInput::default(), |ctx| {
+                egui::Area::new("a".into()).fade_in(false).show(ctx, |ui| add(ui));
+            })
+        };
+        // egui only measures an area in its first frame.
+        frame();
+        let out = frame();
         let (mut boxes, mut texts) = (Vec::new(), Vec::new());
         out.shapes.iter().for_each(|s| walk(&s.shape, &mut boxes, &mut texts));
         (boxes, texts)

@@ -209,9 +209,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T200](T200-cell-sparkline.md) | Data cell Insert Sparklines... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T202](T202-cell-image.md) | Data cell Insert Images from Files... (PNG) (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured; left: other formats |
 | [T205](T205-cell-arrow.md) | Data cell Insert Arrow, row number Insert Graph... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
-| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text, Float |
+| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; left: graph Paste Link, Paste Special |
-| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text |
+| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
@@ -372,6 +372,10 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T741](T741-ivium-import.md) | Import Ivium potentiostat `.idf` and `.ids` files | S | done 2026-12-22 (import-ivium.md) |
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
 | [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
+| [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
+| [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
+| [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
+| T753 | Set Data Style > Wrap Text for worksheet cells (B5 slice) | S | working 2026-12-22 (cloud session), not merged yet |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

@@ -58,6 +58,21 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 - Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
   are reported instead of guessed.
 
+## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`, not merged into `main` yet)
+
+Unfinished items of the greyed menus. It had no access to the board or to Origin, so everything below follows
+Origin's public documentation and is **not measured**. The numbers T750 to T753 were free on GitHub: renumber them if
+the board already used them.
+
+- **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
+  T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
+- **Add Legend Title (T751).** A stored flag (`Legend::title_row`) puts the title above all columns, so existing
+  legends draw as before.
+- **Wrap Text (T753)** is in work and not in this branch yet.
+- **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
+- The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
+  their work is there in a later form. Nothing was deleted.
+
 ## State on 2026-12-13
 
 - Task briefs run to **T721**. The task index records shipped slices as well as partial
@@ -75,8 +90,8 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
-  15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
+- Greyed inventory: 48 item locations (42 menu bar, 0 toolbar, 6 context menu): 10 not planned,
+  15 scripting (`B16`), 23 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
   re-checked, so it understates progress.
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

@@ -9,4 +9,4 @@ cell then runs on over the empty cells to its right.
 ## Left
 
 - Float in print and image export; grid lines under the floating text are still drawn.
-- Wrap Text; measuring Origin's float rules (right-aligned text, numbers).
+- Measuring Origin's float rules (right-aligned text, numbers).

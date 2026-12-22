@@ -8,5 +8,5 @@ label markup as styled text in the grid.
 
 ## Left
 
-- Rich text in print, image export and `.xlsx`/`.opj`; Wrap Text and Float.
+- Rich text in print, image export and `.xlsx`/`.opj`.
 - Measure Origin's rich text cells.

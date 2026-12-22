@@ -223,7 +223,8 @@ fn the_gap_of_the_bars_comes_back_and_the_overlap_is_named() {
         for y in [5, 6] {
             p.add_plot_xy(id, 0, None, c[y], None).unwrap();
         }
-        p.graph_mut(id).unwrap().layers[0].bars = BarSpacing { gap_pct: gap, overlap_pct: 0.0, width_pct: None };
+        p.graph_mut(id).unwrap().layers[0].bars =
+            BarSpacing { gap_pct: gap, overlap_pct: 0.0, width_pct: None, by_group: false };
         let (imp, out) = round_trip(&p);
         assert!(out.warnings.is_empty(), "gap {gap}: {:?}", out.warnings);
         assert!((imp.graphs[0].layers[0].bars.gap_pct - gap).abs() < 0.02, "gap {gap}");
@@ -234,7 +235,8 @@ fn the_gap_of_the_bars_comes_back_and_the_overlap_is_named() {
     p.graph_mut(id).unwrap().layers[0].legend.position = LegendPosition::TopRight;
     p.graph_mut(id).unwrap().layers[0].legend.background = None;
     p.add_plot_xy(id, 0, None, c[5], None).unwrap();
-    p.graph_mut(id).unwrap().layers[0].bars = BarSpacing { gap_pct: 30.0, overlap_pct: 40.0, width_pct: None };
+    p.graph_mut(id).unwrap().layers[0].bars =
+        BarSpacing { gap_pct: 30.0, overlap_pct: 40.0, width_pct: None, by_group: false };
     let (imp, out) = round_trip(&p);
     assert!(out.warnings.iter().any(|w| w.contains("overlap")), "{:?}", out.warnings);
     assert!(!out.warnings.iter().any(|w| w.contains("gap")), "{:?}", out.warnings);

@@ -133,6 +133,11 @@ pub(crate) trait Values {
     fn values(&mut self, set: &DataSetInfo) -> Result<Result<Decoded, String>, FrameError>;
     /// The masked rows of a data set.
     fn masked(&mut self, set: &DataSetInfo) -> Result<BTreeSet<usize>, FrameError>;
+    /// The id of the object that names the worksheet cells a data set stands for, with the titles for X, Y and Z
+    /// (only known of `.opju` files).
+    fn cells_object(&self, _set: &DataSetInfo) -> Option<(u32, [String; 3])> {
+        None
+    }
 }
 
 impl<R: Read + Seek> Values for Frames<R> {
@@ -206,9 +211,7 @@ fn decode_mixed(body: &[u8], size: usize, stray: usize) -> Decoded {
     for (row, cell) in body.chunks_exact(size).enumerate() {
         if cell[0] == 1 {
             let s = field_text(cell, 2, size - 2);
-            if !s.is_empty() {
-                texts.insert(row, s);
-            }
+            texts.insert(row, s);
             numbers.push(f64::NAN);
         } else {
             numbers.push(number(f64::from_le_bytes([
@@ -225,9 +228,12 @@ pub(crate) fn number(x: f64) -> f64 {
 }
 
 /// The column of text-or-number cells: `numbers` has every row (NaN where there is no number), `texts`
-/// the cells that hold text. A column with text and no number at all is a text column.
+/// the text cells, an empty text for an empty cell. A column with text and no number at all is a text column, unless
+/// some of it is a formula, whose value may be a number.
 pub(crate) fn mixed_column(numbers: Vec<f64>, texts: BTreeMap<usize, String>) -> ColumnData {
-    if !texts.is_empty() && numbers.iter().all(|x| x.is_nan()) {
+    let filled = texts.values().any(|t| !t.is_empty());
+    let formulas = texts.values().any(|t| t.starts_with('='));
+    if filled && !formulas && numbers.iter().all(|x| x.is_nan()) {
         let mut strings = vec![String::new(); numbers.len()];
         for (row, s) in texts {
             strings[row] = s;
@@ -235,7 +241,7 @@ pub(crate) fn mixed_column(numbers: Vec<f64>, texts: BTreeMap<usize, String>) ->
         return ColumnData::text(strings);
     }
     // Origin stores every column as text-or-number cells and calls the format Text & Numeric.
-    ColumnData::mixed(numbers, texts)
+    ColumnData::mixed_with_blanks(numbers, texts)
 }
 
 #[cfg(test)]

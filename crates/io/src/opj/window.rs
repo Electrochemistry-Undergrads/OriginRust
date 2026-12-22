@@ -36,6 +36,8 @@ pub(crate) struct WinColumn {
     pub note: Vec<u8>,
     /// The whole record; for the curves of a graph this holds the plot settings.
     pub record: Vec<u8>,
+    /// The storage of the column in the form a `.opju` file has it; empty when read from an `.opj` file.
+    pub storage: Vec<u8>,
     /// How the text of `note` is stored.
     pub code: TextCode,
 }
@@ -86,6 +88,10 @@ pub(crate) struct WinLayer {
     pub name: String,
     /// The layer header block (361 bytes in 9.x); graph layers keep their axis ranges here.
     pub header: Vec<u8>,
+    /// The storage of the layer in the form a `.opju` file has it; empty when read from an `.opj` file.
+    pub storage: Vec<u8>,
+    /// The records behind the axes, such as the colours of a background; only read from `.opju` files.
+    pub note: Vec<u8>,
     pub annotations: Vec<WinAnnotation>,
     pub columns: Vec<WinColumn>,
     /// The three groups of axis blocks (x, y, z); empty for workbook sheets.
@@ -170,7 +176,15 @@ fn scan_one<R: Read + Seek>(f: &mut Frames<R>) -> FrameResult<Option<Window>> {
             }
             axes.push(group);
         }
-        layers.push(WinLayer { name, header: layer_header, annotations, columns, axes });
+        layers.push(WinLayer {
+            name,
+            header: layer_header,
+            storage: Vec::new(),
+            note: Vec::new(),
+            annotations,
+            columns,
+            axes,
+        });
     }
     Ok(Some(Window { name, label, comments, layers, header }))
 }
@@ -238,6 +252,7 @@ pub(crate) fn parse_column(record: &[u8], note: Vec<u8>, code: TextCode) -> WinC
         short_name: if long_enough { field_text(record, COL_NAME_AT, COL_NAME_WIDTH) } else { String::new() },
         value_type: get(COL_TYPE_AT),
         note,
+        storage: Vec::new(),
         record: record.to_vec(),
         code,
     }

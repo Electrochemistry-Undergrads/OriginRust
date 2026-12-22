@@ -79,6 +79,9 @@ impl UserTemplate {
                 p.y = placeholder(slot);
                 p.y_error = None;
                 p.x_error = None;
+                p.error.minus_column = None;
+                p.decor.points.clear();
+                p.decor.colors = p.decor.colors.take().filter(|c| c.by.is_none());
                 p.rows = None;
                 p.y_base = None;
                 for from in [&mut p.size_from, &mut p.color_from] {

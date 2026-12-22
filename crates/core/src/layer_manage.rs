@@ -43,6 +43,10 @@ impl Graph {
                 plot.symbol.size_pt *= factor;
                 plot.symbol.edge_width_pt *= factor;
                 plot.error.cap_width_pt *= factor;
+                plot.error.width_pt = plot.error.width_pt.map(|w| w * factor);
+                for point in &mut plot.decor.points {
+                    point.size_pt = point.size_pt.map(|s| s * factor);
+                }
             }
         }
         styled

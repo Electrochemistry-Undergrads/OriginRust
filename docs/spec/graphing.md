@@ -9633,3 +9633,26 @@ Group and Panel, each showing what the slot holds. A drop follows the boxes' rul
 in place of theirs, Y adds it once, Color and Size take it only when it holds numbers (else the window says why and
 the slot keeps its column).
 
+## Looks that imported graphs need (T744, 2026-12-22; from the previews in Origin's own files)
+
+These settings are in the model and the drawing, and imported projects set them (opj-format.md section 14). Templates leave them at their
+usual values, so that new graphs and older `.argos` files draw as before.
+
+| Setting | Meaning |
+|---|---|
+| `PlotDecor.points` | single points or bars with a colour, outline, size, shape, interior or hatch of their own |
+| `PlotDecor.colors` | a colour list taken row by row, by the number or the text in a column, or by levels |
+| `PlotDecor.size_per_value` | symbol size in points per unit of the size column |
+| `BarSpacing.by_group` | only columns of one group stand side by side; another column takes the whole room |
+| `HistogramStyle.gap_pct`, `ErrorStyle` colour, width, `band`, `minus_column` | gap between bins; errors with their own look, as a band, or with another column for the lower half |
+| `AxisBreak.log_after`, `minor_after` | the part after a break on a log10 scale; its minor ticks |
+| `TickLabelSource::Categories` | an X axis of the different texts of the X column, in the order they appear in |
+| `TickFormat::ScientificAuto` | as many digits as the ticks need |
+| `Axis.title_distance_pt` | a title that was moved by hand keeps its distance from the frame |
+| `Legend.row_step`, `frame_line` | the spacing of the rows in font sizes; colour and width of the frame |
+| `Shape.behind_data`, `head_width_pt` | Origin's Behind Data (a box in the Properties window of the object); an arrow head of its own width |
+| `PageStyle.keep_frames` | frames do not move to make room for long labels |
+| `FieldSource::Cells`, `FieldPlot.table`, `ColorScale.place` | a heat map of worksheet cells; levels with a colour each; a colour scale put anywhere with chosen labels |
+
+On a log10 axis the bars of a column plot are equally wide on the page, twice the width that their share of the mean distance (in decades) would
+give: bars of 50 % touch. This was seen on four graphs of one file.

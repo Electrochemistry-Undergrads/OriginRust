@@ -181,6 +181,8 @@ pub struct LegendStyles {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     text_color_follows_plot: bool,
     frame: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame_line: Option<(Color, f64)>,
     background: Option<Color>,
     /// The clipboard holds the styles above (false for a Dimensions copy; older formats hold them).
     #[serde(default = "held", skip_serializing_if = "Clone::clone")]
@@ -295,6 +297,7 @@ pub fn copy_legend(graph: &Graph, layer: usize, part: LegendPart) -> Option<Form
             font: legend.font.clone(),
             text_color_follows_plot: part != LegendPart::Dimensions && legend.text_color_follows_plot,
             frame: legend.frame,
+            frame_line: legend.frame_line,
             background: legend.background,
             styles: part != LegendPart::Dimensions,
             dimensions: (part != LegendPart::Styles)
@@ -442,6 +445,7 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     }
     if f.title_dimensions && matches!(part, AxisPart::All | AxisPart::TitleDimensions) {
         axis.title_offset_pt = f.axis.title_offset_pt;
+        axis.title_distance_pt = f.axis.title_distance_pt;
     }
     if f.styles {
         paste_axis_group(axis, &f.axis, part, f.scales);
@@ -556,6 +560,7 @@ pub fn paste_legend(graph: &mut Graph, layer: usize, clip: &FormatClip, part: Le
         legend.font.clone_from(&f.font);
         legend.text_color_follows_plot = f.text_color_follows_plot;
         legend.frame = f.frame;
+        legend.frame_line = f.frame_line;
         legend.background = f.background;
     }
     if part != LegendPart::Styles
@@ -661,6 +666,7 @@ mod tests {
         let legend = &mut expected.layers[1].legend;
         legend.font = styles.font;
         legend.frame = styles.frame;
+        legend.frame_line = styles.frame_line;
         legend.background = styles.background;
         assert!(paste_legend_styles(&mut dst, 1, &clip));
         assert_eq!(dst, expected);

@@ -82,9 +82,18 @@ impl Project {
     /// the graph still draws a visible masked point in red.
     pub fn plot_row_filters(&self, plot: &Plot) -> Vec<&RowFilter> {
         let mut filters: Vec<&RowFilter> = Vec::new();
-        for id in [Some(plot.y), plot.x, plot.y_error, plot.x_error, plot.y_base, plot.size_from, plot.color_from]
-            .into_iter()
-            .flatten()
+        for id in [
+            Some(plot.y),
+            plot.x,
+            plot.y_error,
+            plot.error.minus_column,
+            plot.x_error,
+            plot.y_base,
+            plot.size_from,
+            plot.color_from,
+        ]
+        .into_iter()
+        .flatten()
         {
             if let Some(filter) = self.locate(id).and_then(|(_, s, _)| s.analysis_filter())
                 && filter.hides_rows()

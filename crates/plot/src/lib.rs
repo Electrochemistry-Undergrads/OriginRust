@@ -118,6 +118,8 @@ mod grouped_tests;
 #[cfg(test)]
 mod hexbin_tests;
 #[cfg(test)]
+mod imported_look_tests;
+#[cfg(test)]
 mod label_frame_tests;
 #[cfg(test)]
 mod label_whiteout_tests;

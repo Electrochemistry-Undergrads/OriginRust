@@ -4937,7 +4937,7 @@ pub(crate) fn take_rows(data: &ColumnData, order: &[usize], rows: usize) -> Colu
                     out.pop();
                 }
             }
-            ColumnData::mixed(out, moved)
+            ColumnData::mixed_with_blanks(out, moved)
         }
     }
 }

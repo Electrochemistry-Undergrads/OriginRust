@@ -151,7 +151,7 @@ fn a_gradient_column_runs_from_the_fill_colour_to_the_end_colour() {
     let (mut p, g) = project(Template::Column);
     plot_mut(&mut p, g).symbol.color = Color::rgb(255, 0, 0);
     plot_mut(&mut p, g).decor.fill.gradient =
-        Some(Gradient { color: Color::rgb(0, 0, 255), direction: GradientDirection::BottomToTop });
+        Some(Gradient { color: Color::rgb(0, 0, 255), direction: GradientDirection::BottomToTop, middle: None });
     let s = scene(&p, g);
     let bands = fills(&s.layers[0].plots);
     assert!(bands.len() >= 4 * 4, "several bands per bar: {}", bands.len());
@@ -191,7 +191,7 @@ fn a_translucent_gradient_area_has_no_darker_seams() {
     plot_mut(&mut p, g).kind = PlotKind::Area;
     let fill = &mut plot_mut(&mut p, g).decor.fill;
     fill.transparency_pct = 40;
-    fill.gradient = Some(Gradient { color: Color::WHITE, direction: GradientDirection::TopToBottom });
+    fill.gradient = Some(Gradient { color: Color::WHITE, direction: GradientDirection::TopToBottom, middle: None });
     let s = scene(&p, g);
     let bands: Vec<(f64, f64)> = s.layers[0]
         .plots

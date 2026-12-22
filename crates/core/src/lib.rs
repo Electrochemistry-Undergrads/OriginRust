@@ -48,6 +48,8 @@ pub mod graph_style;
 pub mod grouped_hist;
 pub mod history;
 pub mod ids;
+#[cfg(test)]
+mod imported_tests;
 pub mod indexed;
 pub mod kde2d;
 pub mod layer_manage;
@@ -72,6 +74,7 @@ pub mod page_setup;
 pub mod panels;
 pub mod piper;
 pub mod pivot;
+pub mod point_style;
 pub mod project;
 pub mod project_browser;
 pub mod qc;

@@ -453,12 +453,14 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     true
 }
 
-/// Which axes of a graph the page's Paste Format To reaches with an axis format (T174; Argos's
-/// meanings, not measured).
+/// Which axes of a graph the page's Paste Format To and the Apply Formats window's Apply To reach
+/// with an axis format (T174; Argos's meanings, not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AxisTargets {
     /// The X axis of every layer that is drawn at the bottom (not moved to the top or hidden).
     Bottom,
+    /// The Y axis of every layer that is drawn at the left (Apply Formats only).
+    Left,
     /// The X axis of every layer.
     AllX,
     /// The X and Y axes of every layer.
@@ -475,6 +477,7 @@ pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, pa
         for y in [false, true] {
             let take = match targets {
                 AxisTargets::Bottom => !y && graph.layers[layer].x_axis.side == crate::graph::AxisSide::Normal,
+                AxisTargets::Left => y && graph.layers[layer].y_axis.side == crate::graph::AxisSide::Normal,
                 AxisTargets::AllX => !y,
                 AxisTargets::AllAxes => true,
             };
@@ -1026,6 +1029,10 @@ mod tests {
         let mut b = g.clone();
         assert!(paste_axes(&mut b, AxisTargets::Bottom, &clip, AxisPart::Thickness));
         assert_eq!(widths(&b), [(3.0, base), (3.0, base), (base, base)], "a top X axis is not a bottom axis");
+        let mut left = g.clone();
+        left.layers[1].y_axis.side = crate::graph::AxisSide::Opposite;
+        paste_axes(&mut left, AxisTargets::Left, &clip, AxisPart::Thickness);
+        assert_eq!(widths(&left), [(base, 3.0), (base, base), (base, 3.0)], "a right Y axis is not a left axis");
         let mut x = g.clone();
         paste_axes(&mut x, AxisTargets::AllX, &clip, AxisPart::Thickness);
         assert_eq!(widths(&x), [(3.0, base), (3.0, base), (3.0, base)]);

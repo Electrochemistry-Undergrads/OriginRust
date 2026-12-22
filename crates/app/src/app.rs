@@ -4174,12 +4174,7 @@ impl ArgosApp {
             }
             Action::EditCopyFormat { graph, part } => {
                 use argos_core::format_clip::{AxisPart, GraphPart};
-                use argos_plot::scene::ObjectKind;
-                let axis = match self.graphs.get(&graph).and_then(|s| s.selected) {
-                    Some((layer, ObjectKind::XAxis)) => Some((layer, false)),
-                    Some((layer, ObjectKind::YAxis)) => Some((layer, true)),
-                    _ => None,
-                };
+                let axis = crate::format_clip_ui::selected_axis(self.graphs.get(&graph).and_then(|s| s.selected));
                 if let Some((layer, y)) = axis {
                     // Origin copies an axis format here; only the parts an axis holds are measured.
                     let part = match part {
@@ -4226,8 +4221,8 @@ impl ArgosApp {
             Action::PasteLegendStyles { graph, layer } => {
                 crate::format_clip_ui::paste_legend_styles(&mut self.doc, graph, layer);
             }
-            Action::PasteFormatDialog { graph, layer } => {
-                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph, layer));
+            Action::PasteFormatDialog { graph } => {
+                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph));
             }
             Action::StartIntegrate { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::Integrate),
             Action::StartRiseTime { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::RiseTime),
@@ -9368,10 +9363,12 @@ impl ArgosApp {
         {
             self.slope_dialog = None;
         }
-        if let Some(d) = &mut self.apply_formats
-            && !d.show(ctx, &mut self.doc)
-        {
-            self.apply_formats = None;
+        if let Some(d) = &mut self.apply_formats {
+            let graph = d.follow(self.active, self.doc.project());
+            let selected = self.graphs.get(&graph).and_then(|s| s.selected);
+            if !d.show(ctx, &mut self.doc, selected) {
+                self.apply_formats = None;
+            }
         }
         if let Some(d) = &mut self.straight_line_dialog
             && !d.show(ctx, &mut self.doc)

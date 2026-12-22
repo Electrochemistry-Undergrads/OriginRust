@@ -310,8 +310,12 @@ fn axis_title_dimensions_work_in_the_context_menu_and_apply_formats() {
     menu(&mut h, "Edit", "Undo Apply Theme");
     assert_eq!(graph(&h), &before);
 
+    h.state_mut().graphs.values_mut().next().unwrap().selected = None;
     menu(&mut h, "Edit", "Paste Format...");
+    click(&mut h, "All");
     assert!(!h.get_by_label("Title Dimensions").accesskit_node().is_disabled());
+    assert!(h.get_by_label("Line").accesskit_node().is_disabled(), "the copy holds dimensions only");
+    click(&mut h, "Title Dimensions");
     click(&mut h, "Left Axes");
     click(&mut h, "Apply");
     assert_eq!(graph(&h), &expected);

@@ -42,6 +42,8 @@ fn ids(p: &Project) -> Vec<ColumnId> {
 
 fn round_trip(p: &Project) -> (OpjImport, OpjWrite) {
     let out = write_named(p, "g", TIME).unwrap();
+    // the same project as an `.opju` file gives the same import (T743)
+    crate::opju::testutil::assert_same_as_opju(&out.bytes);
     (read_opj_from(Cursor::new(out.bytes.clone()), Path::new("g.opj")).unwrap(), out)
 }
 

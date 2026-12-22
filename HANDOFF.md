@@ -13,7 +13,7 @@ test and merge locks; they never push or open a PR.
 
 ## Cloud session of 2026-12-22 (branch `claude/admiring-keller-x39lkp`, from `main` at `10cbc1e2`)
 
-Not merged; it had no access to the board or to Origin, so check both before merging.
+Merged on 2026-12-22 (`8fe3815`); it had no access to the board or to Origin.
 
 - **CI on `main` failed on every push from 2026-12-14**: the rewrite of this file broke the sentence that
   `tools/greyed-count.py` looks for, and the `check` job stopped there, before format, Clippy and the tests. The
@@ -22,6 +22,22 @@ Not merged; it had no access to the board or to Origin, so check both before mer
 - **Linux desktop app (T740):** run for the first time, on X11 and Wayland; Copy Page and the file windows fixed.
   The number T740 was the next free one on GitHub: renumber it if the board already used it.
 - Checked at the end: format, strict Clippy for Linux and (the app) for Windows, 6353 tests, doc tests.
+
+## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
+
+Merged into `main` on the owner's word. It had no access to the board or to Origin, so the claims are recorded here only.
+
+- **T743, done:** `.opj` and `.opju` files go through one import. A `.opju` file is unpacked into the records of the
+  `.opj` reader and `opj::build` makes the project from them, so a new feature of the import works for both formats at
+  once. Every read-back test of the `.opj` writer also packs its bytes as `.opju` and compares the two projects.
+  Do not add a second builder. Layout: [opju-format.md](docs/spec/opju-format.md); brief:
+  [T743](docs/tasks/T743-opju-parity.md).
+- The numbers T743 and T744 (a graph's look after import, being worked on) were the next free ones on GitHub: renumber
+  them if the board already used them.
+- **Pictures of Origin inside the files:** Origin stores a preview picture of each window, in front of the *next*
+  window's record. They show how Origin itself draws the graph, so graph import can be compared without Origin.
+- Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
+  are reported instead of guessed.
 
 ## State on 2026-12-13
 

@@ -29,8 +29,11 @@ mod linux {
 
     /// The last error `rfd` logged; it reports a missing file window in no other way.
     static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
-    /// What the app still has to show.
-    static PROBLEM: Mutex<Option<String>> = Mutex::new(None);
+    thread_local! {
+        /// What the app still has to show. File windows open on the thread that draws the app, so the message stays
+        /// there: another app in the same process (the UI tests run side by side) does not take it.
+        static PROBLEM: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    }
 
     fn put(slot: &Mutex<Option<String>>, value: Option<String>) -> Option<String> {
         std::mem::replace(&mut *slot.lock().unwrap_or_else(|e| e.into_inner()), value)
@@ -38,7 +41,7 @@ mod linux {
 
     /// The failure of a file window since the last call, as a text for the person at the screen.
     pub fn take_problem() -> Option<String> {
-        put(&PROBLEM, None)
+        PROBLEM.take()
     }
 
     /// Writes the libraries' errors to standard error and keeps those of `rfd`.
@@ -194,14 +197,14 @@ mod linux {
         let error = put(&LAST_ERROR, None);
         let portal_failed = error.is_some();
         if chosen.is_none() {
-            put(&PROBLEM, problem_of(error));
+            PROBLEM.set(problem_of(error));
         }
         (chosen, portal_failed)
     }
 
     #[cfg(test)]
     pub(crate) fn set_problem_for_test(text: &str) {
-        put(&PROBLEM, Some(text.to_string()));
+        PROBLEM.set(Some(text.to_string()));
     }
 }
 

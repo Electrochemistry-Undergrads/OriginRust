@@ -1,10 +1,9 @@
 # T740: Build and run the desktop app on Linux
 
-**Status:** partly done 2026-12-02 (Claude Windows "claude:3", claim name T740). The app's Linux-only
-dependency features and a Linux CI job are in. On GitHub's `ubuntu-latest` runner (2026-12-02, run 46805012668, main
-370c8052) `sheaf-app` passes strict Clippy, **builds and links**, and **all 1636 UI tests pass** headless, with no
-extra system packages. It has **not been run on a Linux desktop** (X11 or Wayland): this computer has no Linux, WSL or
-Docker. Do not list Linux as supported (README badge) until someone has run it there. See "Progress" below.
+**Status:** working 2026-12-22; one check is left. The app was run on Linux for the first time, in virtual X11
+(Openbox) and Wayland (Sway, Weston) sessions, and the faults found there were fixed: see "Live run" below. Open: a
+person using it on a real GNOME or KDE desktop with a graphics card. (This brief shared the number T526 with the
+finished numeric-factor task until 2026-12-22.)
 **Size:** M.
 
 ## Goal
@@ -105,3 +104,34 @@ Run-time packages a Linux desktop will most likely need (unverified list): an Op
 GLX, libxkbcommon, libwayland-client or libX11/libXcursor/libXi/libXrandr, xdg-desktop-portal (or zenity) for file
 dialogs, and CUPS (`lp`) for printing.
 
+## Live run (2026-12-22)
+
+Ubuntu 24.04 container without a graphics card (Mesa software drawing), real mouse and key events sent by `xdotool`.
+X11: Xvfb with Openbox. Wayland: Sway nested in Xvfb, without XWayland, and Weston headless.
+
+| Check | X11 | Wayland |
+|---|---|---|
+| Window opens and draws a CSV with its graph | yes | yes (Sway; Weston with the title bar the app draws itself) |
+| Open an `.opj` | yes | yes |
+| Copy and paste cells to and from another program | yes | yes |
+| Copy Page | yes | fixed (below) |
+| File window through zenity | yes | yes |
+| File window through the portal (GTK backend) | yes | not run |
+| Print a sheet through `lp` (CUPS-PDF) | yes, 3 pages | yes |
+| Print a graph through `lp` | yes, landscape on Letter | not run (same code) |
+
+Fixed:
+
+- **Copy Page on Wayland** said "Copied the page as a picture" and copied nothing: egui's picture clipboard reaches
+  only X11. `crates/app/src/linuxclip.rs` uses `arboard` with its Wayland data-control feature, falls back to X11, and a
+  failure is now shown. It is released when the app quits, before egui's own clipboard, so that a clipboard manager
+  can still be handed the copy. With xfce4-clipman 1.6 no picture outlived the app, before or after this change.
+- **File windows** (`crates/app/src/file_dialog.rs`, Linux only; Windows and macOS use `rfd` as before):
+  - With neither a portal nor `zenity`, File > Open did nothing. A message now names the packages to install.
+  - `*.opj` hid `OLD.OPJ`. Extensions are offered in small and in capital letters.
+  - Typing `taken` in Save As replaced an existing `taken.opj` without a question, because Linux file windows do not
+    add the extension and the app added it afterwards. The extension is added first (that of the suggested name, so a
+    tab-separated worksheet export stays `.txt`), and the window asks again with the full name when that file exists.
+
+Known limits of `rfd` 0.15: the app does not redraw while a file window is open, zenity's window has no title and does
+not start in the last folder, and an extension in mixed case (`Run.Txt`) is only listed under "All files".

@@ -505,7 +505,7 @@ build_programs() {
     return 0
   fi
   [[ $platform == linux ]] || return 1
-  # The desktop app is not supported on Linux yet (docs/tasks/T740-linux-desktop-app.md); it is a bonus.
+  # The desktop app is newer on Linux than elsewhere (docs/tasks/T740-linux-desktop-app.md): go on without it.
   app_built=0
   warn "The desktop app did not build on this computer; building the command-line programs only. See docs/tasks/T740-linux-desktop-app.md."
   (cd "$src" && cargo "${args[@]}") || return 1
@@ -648,7 +648,7 @@ print_summary() {
   elif ((app_installed)); then
     say "Open it from your applications menu (Sheaf)."
   else
-    say "The desktop app is not available on Linux yet; the command-line programs are installed."
+    say "The desktop app could not be built on this computer; the command-line programs are installed."
   fi
   say "Sheaf checks for updates when it starts and installs them in the background."
   say ""

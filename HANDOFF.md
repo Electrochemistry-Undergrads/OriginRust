@@ -56,7 +56,8 @@ dashboard re-reads it each time it looks for boxes. On 2026-12-13:
    numbers, matrices T192, the T14/T15/T16 leftovers) and the GUI tasks (T65, T72/T179, T74, T60, T106,
    T95/T100, T98, T92, T97, T58, T59, T80, T12, T99, T237, T19, T333, T27, T06). Claim them only after
    checking the board: the lead holds them.
-3. **Linux desktop app:** [T740](docs/tasks/T740-linux-desktop-app.md), open.
+3. **Linux desktop app:** [T740](docs/tasks/T740-linux-desktop-app.md), works on X11 and Wayland; a person still has to
+   use it on a real GNOME or KDE desktop.
 4. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
 5. **Other "unmeasured" notes** in briefs and parity rows (some are old). Use `tools/origin-ref/` (the
    install lives in `D:\OriginLab\Origin2016`; `C:\Program Files\OriginLab\Origin2016` is a junction to

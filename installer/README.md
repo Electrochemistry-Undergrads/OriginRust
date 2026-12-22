@@ -57,11 +57,14 @@ bash OriginRust/installer/install.sh
 ```
 
 The command-line program (`sheaf`) and the MCP server (`sheaf-mcp`) are installed, and the desktop app
-with a menu entry when it builds. Linux is not a supported platform for the desktop app yet (task T740):
-it builds and passes its UI tests on Linux in CI, but has not yet been run on a Linux desktop. If the
+with a menu entry when it builds. The app works on X11 and Wayland, checked in virtual sessions; nobody has
+used it on a GNOME or KDE desktop yet (task T740). If the
 app does not build, the installer installs the other programs and says so. You need `git`, `curl`, a C compiler and `pkg-config`
 (`sudo apt install git curl build-essential pkg-config` on Debian and Ubuntu); the installer tells you
 what is missing.
+
+The app uses the file window of your desktop: `xdg-desktop-portal` with the backend of the desktop (GNOME and KDE
+install them), or `zenity`. Printing uses the `lp` command of CUPS (`cups-client` on Debian and Ubuntu).
 
 ## Use
 
@@ -221,7 +224,7 @@ itself to `HOME`, and writes `state/installed.txt`.
 Stage 2 builds `cargo build --release -p sheaf-app -p sheaf-cli -p sheaf-mcp -p sheaf-launcher` with
 `CARGO_TARGET_DIR=HOME/source/target`, then copies `sheaf-app`, `sheaf`, `sheaf-mcp` and
 `sheaf-launcher` to the programs folder. On Linux the desktop app is built in a separate step and is
-optional until T740 is done. When a push adds or renames a binary or package, update the lists in both
+optional: when it does not build, the other programs are still installed. When a push adds or renames a binary or package, update the lists in both
 scripts.
 
 Replacing programs that are running: on Windows a running `.exe` cannot be overwritten or deleted but can

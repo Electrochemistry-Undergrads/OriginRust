@@ -327,7 +327,7 @@ fn scattered_gridding_matches_scipy_griddata_linear() {
         let w = nums(&case["want"]["v"]);
         let tol = num(&case["tol"]);
         // Nodes on the hull itself may fall either way by rounding: allow those on the grid border.
-        let border = |k: usize| k < c || k >= c * (r - 1) || k % c == 0 || k % c == c - 1;
+        let border = |k: usize| k < c || k >= c * (r - 1) || k.is_multiple_of(c) || k % c == c - 1;
         let off: Vec<usize> = (0..w.len())
             .filter(|&k| !close(m.values()[k], w[k], 0.0, tol))
             .filter(|&k| !(border(k) && (w[k].is_nan() || m.values()[k].is_nan())))

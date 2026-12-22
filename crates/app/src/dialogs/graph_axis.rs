@@ -483,6 +483,7 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickLabelSource::Auto => "Automatic",
                             TickLabelSource::Numbers => "Numeric",
                             TickLabelSource::Column { .. } => "Text from dataset",
+                            TickLabelSource::Categories => "Categorical",
                         };
                         egui::ComboBox::from_id_salt(format!("{id}_source")).selected_text(name).show_ui(ui, |ui| {
                             // The automatic mode only exists for X: a Y axis always shows numbers.
@@ -490,6 +491,10 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                                 ui.selectable_value(&mut axis.tick_label_source, TickLabelSource::Auto, "Automatic");
                             }
                             ui.selectable_value(&mut axis.tick_label_source, TickLabelSource::Numbers, "Numeric");
+                            if !vertical {
+                                let categories = TickLabelSource::Categories;
+                                ui.selectable_value(&mut axis.tick_label_source, categories, "Categorical");
+                            }
                             let is_column = matches!(axis.tick_label_source, TickLabelSource::Column { .. });
                             let first = columns.first().map(|(c, _)| *c);
                             if ui.selectable_label(is_column, "Text from dataset").clicked()
@@ -521,29 +526,32 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickFormat::Auto => 0,
                             TickFormat::Decimal(_) => 1,
                             TickFormat::Scientific(_) => 2,
+                            TickFormat::ScientificAuto => 3,
                             // Set automatically for a date column; the menu shows it as Automatic.
                             TickFormat::DateTime(_) => 0,
                         };
                         let digits = match axis.tick_format {
                             TickFormat::Decimal(d) | TickFormat::Scientific(d) => d,
-                            TickFormat::Auto | TickFormat::DateTime(_) => 2,
+                            TickFormat::Auto | TickFormat::ScientificAuto | TickFormat::DateTime(_) => 2,
                         };
                         let before = kind;
                         egui::ComboBox::from_id_salt(format!("{id}_fmt"))
-                            .selected_text(["Automatic", "Decimal", "Scientific"][kind])
+                            .selected_text(["Automatic", "Decimal", "Scientific", "Scientific (automatic)"][kind])
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(&mut kind, 0, "Automatic");
                                 ui.selectable_value(&mut kind, 1, "Decimal");
                                 ui.selectable_value(&mut kind, 2, "Scientific");
+                                ui.selectable_value(&mut kind, 3, "Scientific (automatic)");
                             });
                         let mut d = digits;
-                        if kind != 0 {
+                        if matches!(kind, 1 | 2) {
                             ui.add(DragValue::new(&mut d).range(0..=10).suffix(" digits"));
                         }
                         if kind != before || d != digits {
                             axis.tick_format = match kind {
                                 1 => TickFormat::Decimal(d),
                                 2 => TickFormat::Scientific(d),
+                                3 => TickFormat::ScientificAuto,
                                 _ => TickFormat::Auto,
                             };
                         }

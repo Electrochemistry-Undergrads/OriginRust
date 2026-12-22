@@ -625,6 +625,8 @@ Individual` with each curve's stored offsets, so it draws exactly as Origin save
 Origin used (the mode bytes are not needed for that). The offsets are kept by the Y column of the
 curve, and `OpjImport::into_project` renumbers them together with the plots.
 
+Section 14 (T744) goes further than this list and the next one: what is named there is read now.
+
 Not read (the figure still draws, with the defaults of the template): the top axis title, and the
 right one except on a right-axis layer;
 the Z axis; other scale types (drawn linear, with a warning); tick label font, bold and colour;
@@ -1496,3 +1498,139 @@ drew it. What the shared reader learned there holds for `.opj` files too:
   formula entries are found again by their tag.
 - **Formula over the whole column**: the row range can be written `[1:0]`, "to the last row".
 - The style block of a text object is longer in newer versions (103 and 111 bytes).
+
+The subsections are the rows of T744. They were found by comparing records with Origin's preview pictures in 199 openly
+licensed `.opju` files and 9 `.opj` files, [obs] unless marked. "Only `.opju`" means that no `.opj` file at hand has the
+setting; the reader then says so or keeps the default. Offsets are in the record or block named, colours are the four-byte
+colour codes of 10.5, "1/500 pt" and "1/50 %" are units.
+
+### 14.1 Layer
+
+| Where | What |
+|---|---|
+| header `0x2D` / `0x58` bit `0x08` | the X / Y axis is reversed |
+| header `0xA7` 2, `0x105` colour, `0x169` | background, its colour, how opaque it is (255 solid) |
+| header `0xA8` low 3 bits, `0xA9` | number of colours of the background (5: two), direction; the second colour is in the settings behind the axes (only `.opju`) |
+| header `0x68` bit `0x20` | the column plots are stacked |
+| header `0x8B` | the factor of fonts, symbols and line widths of the layer (an inset is smaller) |
+| header `0x101` (workbook layers) | the id of the sheet, which ranges name |
+| annotation `__BCO2` | bins of histograms: mode at 14 (1: the first number counts bins, 0: it is their size), then size f64 at 16, end at 32, start at 40 |
+
+A graph's frames stay where they are however long the labels get; Origin does not shrink them. Points that are masked in the
+worksheet are left out of the previews.
+
+### 14.2 Axes
+
+Tick label blocks (2 and 4 of 10.3): angle at `0x13` in 0.1 degree; font code halves at `0x17` and `0x11`; style at `0x1A` (2 italic,
+4 underlined, 8 bold); set of the label texts at `0x23`; at `0x25` the low nibble is the kind (1 texts of cells, 3 date, 10 categories),
+the high one the format, bit `0x80` a fixed number of digits; colour at `0x16A`. Labels are drawn only with their axis line.
+Line blocks (3 and 5): colour at `0x16A`, tick length at `0x4A`. Grid blocks (0 and 1): dash at `0x12`.
+
+The step of a log axis counts decades. A step longer than the axis marks its two ends. Setting annotations (class 6, text in block 1):
+`OB`, `OL`, `OT`, `OR` divide the labels (also on a log axis), `FB`... is a formula for them, `_XBUserTicks` a list of places with the only ticks.
+A categorical axis numbers the different texts of the X column in the order they appear in.
+
+`_cart_object` in the storage of a layer (only `.opju`) holds the rest, LZ4-packed: a general item, then for each axis one item and one for
+either side. In them every setting is a version byte (`0A` to `0D`), 4, the length of a run-length coded list of bits that say which fields
+follow, and the fields. Numbers are in groups of 7 bits; a double is `8 + 9 n` and its n upper bytes, 0 for zero.
+
+- **Break**: from, to, step after it, log10 after it (0/1), minor ticks after it, place in 1/200 %. Without a place both parts keep the scale of the axis.
+- **Special ticks**: how many, then `23`, f64, length, text for each. A tick with an empty text has no label.
+- **Reference line**: number [unknown], colour, width in 1/500 pt, dash, four zeros, value.
+
+### 14.3 Titles, texts and legends
+
+Header byte `0x28`: the low bits say what the numbers of the place mean (0 fractions of the frame, 1 of the page, 2 axis values); `0x10` is the
+hidden object of T743. A title moved by hand has the bit `0x10` of its place flag clear and keeps its distance from the frame
+(f64 at `0x13`, `0x1B`). Texts fixed to the page are not scaled by the layer's factor.
+
+Style block: angle at 2, size at 4, font code halves at 6 and 0, fill at `0x1A`, frame at `0x28` and `0x2A`. The rows of a legend are
+1.233 font sizes apart (Arial) and its box is `1.233 n - 0.1` font sizes high, so the stored box gives the spacing of other fonts. `\l(O LineStyle:1,...)`
+is a line that belongs to no plot, `\l(2.1)` a plot of another layer, `%(1,m2)` the second category of plot 1.
+
+Font codes are made from the name by a rule that is not known. Found: `6E6945B3` Times New Roman, `6CE92220` Arial, `61AF3002` Cambria,
+`6C763312` Symbol. Others give the default font.
+
+### 14.4 Drawn objects
+
+Class (header byte 2): `21` box, `22` line, `23` settings and pictures; `10` more: behind the data. The colour is behind the name, then the
+transparency in percent.
+
+- **Line**: points at 0 (2 straight, 4 a cubic curve), dash `0x12`, width `0x13`, X at `0x20`, Y at `0x40` (f64 each), heads at `0x60` (start) and `0x6C` (end): kind
+  (0 none, 7 a bar), width, length in 1/500 pt. The head of a line wider than 4/3 pt grows by 0.75 of the width.
+- **Box**: 2 at 0 is a circle, width at 5, dash at 8, fill at `0x42`.
+- **Pictures** (`EMF...`, often a copy of another graph) are not imported; a warning says so.
+
+### 14.5 Curves
+
+| Where | What |
+|---|---|
+| `0x26` bit `0x40` | the plot is shown |
+| `0x13` bit `0x80` | the line reaches the symbols; clear: a gap |
+| `0x19` 101 to 163 | the size comes from a column, named as role `12` in the storage (role `18` gives colours); `0x56` f32 is points per unit |
+| `0x11` bit 1, `0x11A` | the bars have their own width in 1/50 %; the gap of the layer is 100 % less that |
+| `0x1C` bit `0x02`, `0x84` | filled under the curve; 0: to the next plot (not imported) |
+| `0x9C`, `0x11E`, `0x139` | transparency of line, fill, symbol (255 clear) |
+| `0xB6`, `0xC6` | outline of bars: colour, width in 1/500 pt |
+| `0xC2`, `0xC8`, `0xDA` | fill, gradient (`40` two colours, `20` one colour to a lightness, `08` from the middle), its second colour |
+| `0xCA`, `0xCE`, `0xD0` | hatch: colour, number, distance and width of its lines (500: usual) |
+| `0x132` | colour of symbols; of the lines of a box plot |
+| `0x136` | edge of a symbol in percent of its radius |
+| `0x174` bit `0x10`, `0x76` to `0x86`, `0x80` | data labels: shown and place; font, angle, size, style, colour; shift up in percent of the size |
+
+Hatches are dense, medium and sparse lines of each direction: 1 to 3 forward, 4 to 6 backward, 7 to 9 both, 10 to 12 level, 13 to 15 upright, 16 to 18 cross
+(4, 6, 11 seen). On a log axis bars are twice as wide as on a linear one, counted in decades (bars of 50 % touch; four graphs of one file). Columns
+that are not in a group take the whole room each. A box plot has the colour of its lines.
+
+**Colour lists** (note of the curve, tag `63 11 11 11`, version, count, colours; only `.opju`). A colour with the last byte `20` takes them row by row, with the third
+byte 8 by a column (a number is the place in the list, a text the place of its first appearance), with the last byte 8 by the levels of 14.9.
+**Single points** are annotations of class `47` named `Style...`: curve u16, row u32 at 4, shape `0x0E`, interior `0x0F`, size `0x10`, outline `0x8A`, fill `0x96`,
+hatch colour `0x9E`, symbol colour `0x106`, hatch `0x16A`. Hatch `40`: only the colours are the point's own.
+
+### 14.6 Error bars
+
+Colour and width of their own, `231` up and down, and a band between the ends for the "fill area" connection. A second error column of the same plot
+is its lower half.
+
+### 14.7 Worksheets
+
+Shown label rows: bits 0 to 2 of layer header byte `0x131` (long name, units, comments), or the list in `__LayerGridStyle` (`.opj`) and `_LGS2` (`.opju`):
+0 long name, 1 units, 2 comments, 14 sparklines, 145 formula, 146 categories. Window header byte `0x29` is the active sheet.
+
+`_LGS2` also has the looks of cell ranges (row and column doubled, all ones for "to the end"; row 0 is the headings, then the label rows, then the data): alignment, fill,
+text colour, font, bold, size, custom number format. Such ranges in an `.opj` file have not been seen decoded; the import says that they are there.
+
+The column format byte `0x1E` with high nibble 5 is a custom format, whose text is the setting `0x298` of the column's storage: `.2`, `*3`, `S.2`, `E*3`.
+
+A cell that was never filled is an empty text and shows nothing, a missing number shows `--`. A text that starts with `=` is a cell formula. Numbers
+below 0.001 are shown in scientific notation.
+
+### 14.8 Fits to the previews
+
+The mean difference of the 355 graphs to their previews is about 4 of 255 grey levels, most of it the scaling of the small pictures. Previews made
+before the data was last changed differ and say nothing.
+
+### 14.9 Heat maps and contours (only `.opju`)
+
+A heat map (type 105) plots a data set of "virtual matrix" cells. The pool entry `_virtual_series` of that set has the id of an object (u32 at 16), 4 bytes, and the
+titles of X, Y and Z (length and text each). **Attribute record 3** lists the objects: tag `28 11 11 11`, then for each `33 11 11 11`..., a first part with the id at 8 and the sheet ids from
+16 on, and a second part with blocks `34 11 11 11 05 00 01 00`, first row, first column, last row, last column (i32, -1 is the end), name (`X`, `Y`, `Z`). When X stands in a
+column the rows of the sheet run along X. The sets `__0` and `__1` stand for the label cells of the axes (14.2, kind 1). Cells stand at 1, 2, 3, ... with half a cell around them.
+
+A contour (type 243) has its Z set at `0x04` and its Y set at `0x23`; X is the X column of that Y.
+
+**Levels**, in the note of the curve: the "no value" double, a count, `40 00 00 00`, then 64-byte records: [2] is the colour above, [3] below, from [4] on one for each band and a last one
+for the end. Colour at 0, value f64 at 8, byte 42: 1 a contour line, 2 none. The number of bands is 138 bytes in front of the table, those of major and minor
+levels in the 40 bytes in front of it. **Contour labels**: tag `1C DE 5F 67 00 00 01 00`, 4 bytes, count, 136-byte records with X, Y and the level at 24, 32, 40 and the size at 100.
+
+**Colour scale** `SPECTRUM1`: its place in fractions of the frame (f64 at `0x13` and `0x1B` of the header), its height from the rectangle. Block 2: options at `0x18` (`02` labels at the major
+levels, `04` at round values, `40` no cells beyond the ends), ticks `0x19` bit `20`, every n-th level `0x26`, font size `0x50`, the title behind tag `69 11 11 11 06 00 01 00`
+(size times 20).
+
+These graphs always have the whole frame drawn.
+
+### 14.10 Not imported
+
+Pictures on a graph; the distribution curve on a histogram and the points beside a box; a fill up to the next plot; the text block of fit results; the legend of
+bubble sizes; centred lines of a text; fonts other than those of 14.3; the levels of a plot coloured by its own Y values (Origin counts the density of the points there,
+Argos uses its own colours and says so).

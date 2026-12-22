@@ -155,7 +155,7 @@ fn used_rows(col: &Column) -> usize {
         ColumnData::Text(v) => v.iter().rposition(|s| !s.is_empty()).map_or(0, |i| i + 1),
         ColumnData::Mixed { numbers, texts } => {
             let last_number = numbers.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
-            let last_text = texts.keys().next_back().map_or(0, |r| r + 1);
+            let last_text = texts.iter().rev().find(|(_, t)| !t.is_empty()).map_or(0, |(r, _)| r + 1);
             last_number.max(last_text)
         }
     }

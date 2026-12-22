@@ -165,17 +165,28 @@ impl GradientDirection {
     }
 }
 
-/// A linear gradient: the fill colour at the start of the shape, `color` at its end.
+/// A linear gradient: the fill colour at the start of the shape, `color` at its end and, if set, `middle` between them.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
     pub color: Color,
     #[serde(default)]
     pub direction: GradientDirection,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub middle: Option<Color>,
 }
 
 impl Gradient {
     pub fn new(color: Color) -> Gradient {
-        Gradient { color, direction: GradientDirection::LeftToRight }
+        Gradient { color, direction: GradientDirection::LeftToRight, middle: None }
+    }
+
+    /// The colour at `t` (0 to 1) of a gradient that starts with `from`.
+    pub fn at(&self, from: Color, t: f64) -> Color {
+        match self.middle {
+            Some(middle) if t < 0.5 => from.lerp(&middle, 2.0 * t),
+            Some(middle) => middle.lerp(&self.color, 2.0 * t - 1.0),
+            None => from.lerp(&self.color, t),
+        }
     }
 }
 
@@ -479,6 +490,9 @@ pub struct PageStyle {
     /// Also display the master annotations in the graph window.
     #[serde(default, skip_serializing_if = "is_false")]
     pub master_items_on_screen: bool,
+    /// Layers stay exactly where they are, also when their labels run off the page: imported graphs (T744).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_frames: bool,
     /// Data > Lock Position (T186).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lock_position: LockPosition,
@@ -524,6 +538,7 @@ impl Default for PageStyle {
             grid: PageGrid::Off,
             use_master_items: true,
             master_items_on_screen: false,
+            keep_frames: false,
             lock_position: LockPosition::LayerIcon,
             title_display: TitleDisplay::Both,
             comments: String::new(),
@@ -589,6 +604,7 @@ mod tests {
             comments: "notes".into(),
             connect_across_breaks: true,
             connect_across_missing: true,
+            keep_frames: true,
             activate_by_icon_only: true,
             icon_double_click_plot_setup: true,
             layer_drawing_order: LayerDrawingOrder::Composite,
@@ -600,7 +616,7 @@ mod tests {
         let json = serde_json::to_string(&page).unwrap();
         assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
         let mut fill = FillStyle { transparency_pct: 25, pattern: FillPattern::Cross, ..FillStyle::default() };
-        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop });
+        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop, middle: None });
         let json = serde_json::to_string(&fill).unwrap();
         assert_eq!(serde_json::from_str::<FillStyle>(&json).unwrap(), fill);
         assert!(FillStyle::default().is_plain() && !fill.is_plain());

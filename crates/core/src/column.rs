@@ -119,6 +119,23 @@ impl ColumnData {
         ColumnData::Mixed { numbers: Arc::new(numbers), texts: Arc::new(texts) }
     }
 
+    /// [`ColumnData::mixed`] that keeps the empty texts: a cell of Origin's that was never filled, or was cleared, is an
+    /// empty text and shows nothing, where a missing number shows `--` (T744). It counts as missing everywhere else.
+    pub fn mixed_with_blanks(numbers: Vec<f64>, mut texts: BTreeMap<usize, String>) -> Self {
+        texts.retain(|r, _| numbers.get(*r).is_none_or(|x| x.is_nan()));
+        ColumnData::Mixed { numbers: Arc::new(numbers), texts: Arc::new(texts) }
+    }
+
+    /// True for a cell of a Text & Numeric column that is empty rather than missing.
+    pub fn is_empty_cell(&self, row: usize) -> bool {
+        match self {
+            ColumnData::Mixed { numbers, texts } => {
+                numbers.get(row).is_none_or(|x| x.is_nan()) && texts.get(&row).is_some_and(String::is_empty)
+            }
+            ColumnData::Numeric(_) | ColumnData::Text(_) => false,
+        }
+    }
+
     /// A Text & Numeric column that holds only numbers so far (a new Origin column is one).
     pub fn mixed_numbers(numbers: Vec<f64>) -> Self {
         ColumnData::mixed(numbers, BTreeMap::new())
@@ -140,7 +157,7 @@ impl ColumnData {
             ColumnData::Text(v) => v.get(row).map(String::as_str).filter(|s| !s.is_empty()),
             ColumnData::Mixed { numbers, texts } => {
                 if numbers.get(row).is_none_or(|x| x.is_nan()) {
-                    texts.get(&row).map(String::as_str)
+                    texts.get(&row).map(String::as_str).filter(|t| !t.is_empty())
                 } else {
                     None
                 }
@@ -520,8 +537,12 @@ impl Column {
 
     /// Text for an axis title: `Long Name (units)`, or just the name when there are no units.
     pub fn axis_title(&self) -> String {
-        if self.units.is_empty() {
+        let units = self.units.trim();
+        if units.is_empty() {
             self.display_name().to_string()
+        } else if (units.starts_with('(') && units.ends_with(')')) || (units.starts_with('[') && units.ends_with(']')) {
+            // units that bring their brackets get no second pair (T744)
+            format!("{} {units}", self.display_name())
         } else {
             format!("{} ({})", self.display_name(), self.units)
         }
@@ -537,6 +558,7 @@ impl Column {
             ColumnData::Text(v) => v.get(row).cloned().unwrap_or_default(),
             ColumnData::Mixed { numbers, .. } => match (self.data.text_cell(row), numbers.get(row)) {
                 (Some(t), _) => t.to_string(),
+                (None, _) if self.data.is_empty_cell(row) => String::new(),
                 (None, Some(x)) => self.format.format(*x),
                 (None, None) => String::new(),
             },
@@ -545,8 +567,8 @@ impl Column {
 
     /// The text of a cell as the worksheet shows it. A column in the General format shows up to
     /// 5 decimal digits (Origin's default, Tools > Options > Numeric Format), so 0.841470985 is
-    /// shown as 0.84147; very small and very large numbers use scientific notation. Other
-    /// formats show what `cell_text` gives. The cell keeps every digit.
+    /// shown as 0.84147; numbers below 0.001 (T744) and very large ones use scientific notation, also
+    /// with 5 decimal digits. Other formats show what `cell_text` gives. The cell keeps every digit.
     pub fn shown_text(&self, row: usize) -> String {
         let numbers = match &self.data {
             ColumnData::Numeric(v) => Some(v),
@@ -556,11 +578,11 @@ impl Column {
         match (numbers, self.format) {
             (Some(v), crate::format::NumberFormat::General) => match v.get(row) {
                 Some(x) if x.is_finite() && *x != 0.0 => {
-                    if x.abs() >= 1e-4 && x.abs() < 1e15 {
+                    if x.abs() >= 1e-3 && x.abs() < 1e15 {
                         let text = format!("{x:.5}");
                         text.trim_end_matches('0').trim_end_matches('.').to_string()
                     } else {
-                        crate::format::format_general(*x, 5)
+                        crate::format::format_origin_digits(*x, 6)
                     }
                 }
                 _ => self.cell_text(row),

@@ -3,7 +3,8 @@
 
 use crate::data::PlotData;
 use argos_core::Project;
-use argos_core::graph::{Graph, Layer};
+use argos_core::color::Color;
+use argos_core::graph::{Dash, Graph, Layer, LineStyle};
 
 /// Substitutes plot names and metadata in plain text, as used by batch graph names.
 /// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.
@@ -49,6 +50,8 @@ pub(crate) enum Part<'a> {
     Wrap(&'a str),
     /// `\l(id, options)`: the line and symbol sample of a plot, with optional arguments.
     Symbol(&'a str, &'a str),
+    /// `\l(O options)`: a sample that stands for no plot and has the look its options name (T744).
+    Line(&'a str),
     /// `%(id)` or `%(id, option)`: the name of a plot, or what the option names (`@LL` the long
     /// name, ...; T339). The option is empty without a comma.
     Name(&'a str, &'a str),
@@ -58,6 +61,58 @@ pub(crate) enum Part<'a> {
 /// reference is drawn with the legend's line layout (T178).
 pub(crate) fn has_plot_refs(text: &str) -> bool {
     lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(..) | Part::Name(..))))
+}
+
+/// Takes the samples of a line out of the escapes around them, `\\b(\\l(1) %(1))` becomes `\\l(1)\\b( %(1))`: a format is
+/// for the text only.
+pub(crate) fn hoist_symbols(line: &str) -> String {
+    let symbol = |s: &str| s.starts_with("\\l(") || s.starts_with("\\L(");
+    let mut out = String::with_capacity(line.len());
+    // the open brackets: the escape that opened one, or nothing for a bracket of the text
+    let mut open: Vec<Option<&str>> = Vec::new();
+    let mut i = 0;
+    while i < line.len() {
+        let rest = &line[i..];
+        if let Some(len) = literal_block_len(rest) {
+            out.push_str(&rest[..len]);
+            i += len;
+        } else if symbol(rest)
+            && let Some(end) = rest.find(')')
+        {
+            if open.iter().all(Option::is_some) {
+                for escape in open.iter().rev().flatten() {
+                    // an escape without text in front of the sample is not needed
+                    match out.strip_suffix(escape) {
+                        Some(front) => out.truncate(front.len()),
+                        None => out.push(')'),
+                    }
+                }
+                out.push_str(&rest[..=end]);
+                out.extend(open.iter().flatten().copied());
+            } else {
+                out.push_str(&rest[..=end]);
+            }
+            i += end + 1;
+        } else if rest.starts_with('\\')
+            && let Some(at) = rest.find('(').filter(|&at| at > 1 && !rest[1..at].contains(['\\', ')', '%']))
+        {
+            open.push(Some(&rest[..=at]));
+            out.push_str(&rest[..=at]);
+            i += at + 1;
+        } else {
+            let c = rest.chars().next().unwrap_or(' ');
+            match c {
+                '(' => open.push(None),
+                ')' => {
+                    open.pop();
+                }
+                _ => {}
+            }
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
 }
 
 /// Splits one legend line into its pieces. An escape that is not closed, or that holds anything
@@ -108,6 +163,17 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
             continue;
         };
         let inner = &rest[skip..skip + close];
+        if kind == 0
+            && let Some(options) = inner.trim_start().strip_prefix(['O', 'o']).filter(|o| o.starts_with(' '))
+        {
+            if text_from < i {
+                out.push(Part::Text(&line[text_from..i]));
+            }
+            out.push(Part::Line(options));
+            i += skip + close + 1;
+            text_from = i;
+            continue;
+        }
         let (id, option) = inner.split_once(',').unwrap_or((inner, ""));
         let (id, option) = (id.trim(), option.trim());
         if id.is_empty()
@@ -129,6 +195,45 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
         out.push(Part::Text(&line[text_from..]));
     }
     out
+}
+
+/// The point that a symbol or a name with the first argument `m3` stands for: the first one with colour 3 of the
+/// colour list of the plot, as Origin's legend of a plot coloured by categories writes it.
+pub(crate) fn category_row(project: &Project, entry: &PlotData, options: &str) -> Option<usize> {
+    let number = options.split(',').next()?.trim().strip_prefix(['m', 'M'])?.parse::<usize>().ok()?;
+    let colors = entry.plot.decor.colors.as_ref()?;
+    colors.row_of(number.checked_sub(1)?, entry.y.len(), colors.by.and_then(|id| project.column(id)))
+}
+
+/// The name of that category: the text of the column that gives the colours.
+pub(crate) fn category_name(project: &Project, entry: &PlotData, options: &str) -> Option<String> {
+    let row = category_row(project, entry, options)?;
+    Some(project.column(entry.plot.decor.colors.as_ref()?.by?)?.cell_text(row))
+}
+
+/// The plots of the other layers and of the own layer under their full numbers, `\\l(2.1)`, for a text that names plots
+/// in that way. A plain number still counts the first `own` entries.
+pub(crate) fn add_layers<'a, 'b>(
+    text: Option<&str>,
+    entries: &mut Vec<&'b PlotData<'a>>,
+    ids: &mut Vec<String>,
+    all: &'b [crate::data::LayerData<'a>],
+) {
+    let full = |line: &str| {
+        parse_line(line).iter().any(|p| matches!(p, Part::Symbol(id, _) | Part::Name(id, _) if id.contains('.')))
+    };
+    if !text.is_some_and(|t| t.contains('(') && lines(t).iter().any(|l| full(l))) {
+        return;
+    }
+    for (k, layer) in all.iter().enumerate() {
+        for (i, plot) in layer.plots.iter().enumerate() {
+            let id = format!("{}.{}", k + 1, i + 1);
+            if !ids.contains(&id) {
+                ids.push(id);
+                entries.push(plot);
+            }
+        }
+    }
 }
 
 /// The optional one-based source row in the first argument after the plot.
@@ -175,6 +280,28 @@ pub(crate) fn line_width(options: &str, original: f64) -> Option<f64> {
         };
         (width.is_finite() && width > 0.0).then_some(width)
     })
+}
+
+/// The line of a sample that stands for no plot: `LineStyle`, `LineColor` (`#RRGGBB` or a number of the text
+/// colours) and `LineWidth`.
+pub(crate) fn free_line(options: &str) -> LineStyle {
+    let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let dash = sample_values(options, "linestyle").find_map(|v| {
+        let index = v.parse::<usize>().ok();
+        Dash::ALL
+            .iter()
+            .enumerate()
+            .find(|(i, d)| index == Some(*i) || plain(&format!("{d:?}")) == plain(v))
+            .map(|(_, d)| *d)
+    });
+    let color = sample_values(options, "linecolor").find_map(|v| match v.parse::<u32>() {
+        Ok(n) => Some(crate::markup::text_palette_color(n)),
+        Err(_) => v.parse().ok(),
+    });
+    LineStyle {
+        dash: dash.unwrap_or_default(),
+        ..LineStyle::solid(color.unwrap_or(Color::BLACK), line_width(options, 0.5).unwrap_or(0.5))
+    }
 }
 
 /// The fraction of the standard sample length to draw.
@@ -359,6 +486,15 @@ pub(crate) fn resolve(ids: &[String], id: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sample_leaves_the_formats_around_it() {
+        assert_eq!(hoist_symbols("\\b(\\l(1) %(1))"), "\\l(1)\\b( %(1))");
+        assert_eq!(hoist_symbols("\\p99(a \\i(\\l(2) b))"), "\\p99(a )\\l(2)\\p99(\\i( b))");
+        for same in ["\\l(1) %(1)", "(\\l(1)) x", "\\l(1)\\b( %(1))", "\\h(\\b(\\l(1)))", "a) \\+(2)"] {
+            assert_eq!(hoist_symbols(same), same);
+        }
+    }
 
     #[test]
     fn lines_split_on_any_line_end() {

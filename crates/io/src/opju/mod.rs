@@ -7,6 +7,7 @@
 //! saved in.
 
 mod coding;
+pub(crate) use coding::{unpack_lz4, unpack_runs};
 mod data;
 mod tail;
 #[cfg(test)]

@@ -31,6 +31,8 @@ impl BarSlot {
 /// A visible plot whose Y column holds numbers, with its data resolved.
 pub(crate) struct PlotData<'a> {
     pub plot: &'a Plot,
+    /// The X values are the numbers of the categories of a text column ([`TickLabelSource::Categories`]).
+    pub by_category: bool,
     /// X values; `None` plots against the row number (1, 2, 3, ...).
     pub x: Option<Cow<'a, [f64]>>,
     /// How the X column shows its values (a date format makes a date axis).
@@ -45,6 +47,10 @@ pub(crate) struct PlotData<'a> {
     pub err: Option<Cow<'a, [f64]>>,
     /// X error values, drawn as horizontal error bars.
     pub xerr: Option<&'a [f64]>,
+    /// The lower half of the Y errors when it has a column of its own.
+    pub err_minus: Option<&'a [f64]>,
+    /// The colours of the points from the plot's colour list, by row.
+    pub list_colors: Option<Vec<Option<argos_core::Color>>>,
     /// The lower ends of the bars of a floating column plot.
     pub base: Option<&'a [f64]>,
     /// Bottom and top of every bar of a stacked column plot, per row (100 % plots scaled).
@@ -92,6 +98,8 @@ pub(crate) struct PlotData<'a> {
     pub closing: Option<usize>,
     /// The cells of the label column of a plot whose data labels come from a column, one per row.
     pub label_texts: Option<Vec<String>>,
+    /// How the worksheet shows the Y values, for data labels.
+    pub label_format: argos_core::format::NumberFormat,
     /// The observations a histogram plot bins (shown, unmasked rows of its Y column), kept for rugs
     /// because `x`/`y` hold bin centres and counts; `None` for other kinds.
     pub hist_raw: Option<Vec<f64>>,
@@ -531,6 +539,34 @@ impl PlotData<'_> {
         })
     }
 
+    /// The reach of the Y error of row `i` below and above its value, `None` when it has none.
+    pub fn err_reach(&self, i: usize) -> Option<(f64, f64)> {
+        let Some(minus) = self.err_minus else { return self.reach(self.err_at(i), self.plot.error.direction) };
+        let above = self.reach(self.err_at(i), ErrorDirection::Plus).map(|r| r.1);
+        let below = self.reach(minus.get(i).copied().unwrap_or(f64::NAN), ErrorDirection::Minus).map(|r| r.0);
+        (above.is_some() || below.is_some()).then(|| (below.unwrap_or(0.0), above.unwrap_or(0.0)))
+    }
+
+    /// True when the points of the plot do not all look the same: sizes or colours from a column, a colour list, or
+    /// points with a style of their own.
+    pub fn varied(&self) -> bool {
+        self.size_z.is_some()
+            || self.color_z.is_some()
+            || self.list_colors.is_some()
+            || !self.plot.decor.points.is_empty()
+    }
+
+    /// The style of its own that the point of row `i` has.
+    pub fn point_style(&self, i: usize) -> Option<&argos_core::point_style::PointStyle> {
+        self.plot.decor.points.iter().rev().find(|p| p.row == i)
+    }
+
+    /// The colour of row `i`: its own, else the one of the colour list, else none.
+    pub fn point_color(&self, i: usize) -> Option<argos_core::Color> {
+        let listed = || self.list_colors.as_ref().and_then(|c| c.get(i)).copied().flatten();
+        self.point_style(i).and_then(|p| p.color).or_else(listed)
+    }
+
     pub fn err_at(&self, i: usize) -> f64 {
         self.err.as_deref().and_then(|e| e.get(i)).copied().unwrap_or(f64::NAN)
     }
@@ -688,6 +724,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             filters: project.plot_row_filters(plot),
             err: err.map(Cow::Borrowed),
             xerr,
+            err_minus: plot.error.minus_column.and_then(|id| project.numeric(id)),
+            list_colors: plot.decor.colors.as_ref().map(|c| c.of_rows(y.len(), c.by.and_then(|id| project.column(id)))),
             base,
             stack: None,
             start,
@@ -713,6 +751,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             hist_raw: None,
             hex: None,
             vector: None,
+            by_category: false,
             stock: None,
             marginal: None,
             wind_rose: None,
@@ -729,6 +768,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             wf: None,
             ribbon: None,
             surface: None,
+            label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
                 _ => None,
@@ -986,6 +1026,11 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     crate::ridgeline::set_scales(&mut plots);
     crate::wind_rose::pile(&mut plots);
     stack_bars(&mut plots);
+    if layer.x_axis.tick_label_source == TickLabelSource::Categories {
+        for pd in &mut plots {
+            place_by_category(project, pd);
+        }
+    }
     place_bars(&mut plots, &layer.bars);
     attach_waterfall_colors(project, layer, &mut plots);
     let mut field = layer.field.as_ref().and_then(|f| crate::field::resolve(project, f));
@@ -1067,12 +1112,31 @@ fn percent(v: f64, lo: f64, hi: f64, default: f64) -> f64 {
 /// at one X position together take `(1 - gap) * s` and stand side by side in plot order, each
 /// `w` wide and `w * (1 - overlap)` from the one before it.
 fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
-    let columns: Vec<usize> = (0..plots.len()).filter(|&i| plots[i].plot.kind.is_bar()).collect();
+    let mut columns: Vec<usize> = (0..plots.len()).filter(|&i| plots[i].plot.kind.is_bar()).collect();
+    if !bars.by_group {
+        return place_bar_group(plots, bars, &columns);
+    }
+    // stacked and floating plots share their place whether they are in a group or not
+    let own_place =
+        |pd: &PlotData| pd.plot.group.is_none() && !pd.plot.kind.is_stacked_column() && !pd.plot.kind.is_floating();
+    while let Some(&first) = columns.first() {
+        let group = plots[first].plot.group;
+        let (together, rest) = if own_place(&plots[first]) {
+            (vec![first], columns[1..].to_vec())
+        } else {
+            columns.iter().partition(|&&i| plots[i].plot.group == group && !own_place(&plots[i]))
+        };
+        place_bar_group(plots, bars, &together);
+        columns = rest;
+    }
+}
+
+fn place_bar_group(plots: &mut [PlotData], bars: &BarSpacing, columns: &[usize]) {
     let Some(&first) = columns.first() else { return };
     let s = bar_spacing(&plots[first]);
-    // Histogram bars touch.
+    // Histogram bars touch unless they have a gap of their own.
     let gap = if plots[first].plot.kind == PlotKind::Histogram {
-        0.0
+        percent(plots[first].plot.hist.gap_pct.unwrap_or(0.0), 0.0, 100.0, 0.0) / 100.0
     } else if let Some(w) = bars.width_pct {
         // Width (in %) replaces the gap: the bars together take that share of the spacing.
         1.0 - percent(w, 0.0, 100.0, 100.0 - argos_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
@@ -1084,7 +1148,7 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
     let mut slot_of = vec![0usize; plots.len()];
     let mut slots = 0usize;
     let mut stacked_slot = None;
-    for &i in &columns {
+    for &i in columns {
         if plots[i].plot.kind.is_stacked_column() || plots[i].plot.kind.is_floating() {
             slot_of[i] = *stacked_slot.get_or_insert_with(|| {
                 slots += 1;
@@ -1099,7 +1163,7 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
     let group = (1.0 - gap) * s;
     let width = group / (1.0 + (n - 1.0) * (1.0 - overlap));
     let step = width * (1.0 - overlap);
-    for &i in &columns {
+    for &i in columns {
         plots[i].bar = Some(BarSlot { left: -group / 2.0 + slot_of[i] as f64 * step, width, spacing: s });
     }
 }
@@ -1158,7 +1222,7 @@ fn pile(plots: &mut [PlotData], idx: &[usize]) {
 /// that is not a number above 0.
 fn bar_spacing(pd: &PlotData) -> f64 {
     // Indexed plots stand at the categories 1, 2, ..., whichever of them this subgroup lacks.
-    if pd.x.is_none() || pd.plot.indexed.is_some() {
+    if pd.x.is_none() || pd.plot.indexed.is_some() || pd.by_category {
         return 1.0;
     }
     let rows = pd.rows().filter(|&i| pd.val_at(i).is_finite()).count();
@@ -1173,6 +1237,27 @@ fn text_x_column<'a>(project: &'a Project, pd: &PlotData) -> Option<&'a Column> 
     pd.plot.x.and_then(|id| project.column(id)).filter(|c| !c.data.is_numeric())
 }
 
+/// The different texts of a column in the order they appear in, without empty ones.
+pub(crate) fn category_texts(column: &Column) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for text in cell_texts(column) {
+        if !text.is_empty() && !found.contains(&text) {
+            found.push(text);
+        }
+    }
+    found
+}
+
+/// Puts the rows of a plot with text as X at the numbers of their categories.
+fn place_by_category(project: &Project, pd: &mut PlotData) {
+    let Some(column) = text_x_column(project, pd) else { return };
+    let categories = category_texts(column);
+    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
+    let xs = (0..pd.y.len()).map(|row| at(column.cell_text(row))).collect();
+    pd.x = Some(Cow::Owned(xs));
+    pd.by_category = true;
+}
+
 /// The column whose cells label the major ticks of an axis (graphing spec 14.3), if any. `first`
 /// is the first plot the axis shows.
 pub(crate) fn label_column<'a>(
@@ -1184,8 +1269,8 @@ pub(crate) fn label_column<'a>(
     match axis.tick_label_source {
         TickLabelSource::Numbers => None,
         TickLabelSource::Column { column } => project.column(column),
-        TickLabelSource::Auto if dim == Dim::X => text_x_column(project, first?),
-        TickLabelSource::Auto => None,
+        TickLabelSource::Auto | TickLabelSource::Categories if dim == Dim::X => text_x_column(project, first?),
+        TickLabelSource::Auto | TickLabelSource::Categories => None,
     }
 }
 
@@ -1194,7 +1279,7 @@ pub(crate) fn label_column<'a>(
 /// rows then stand at the row numbers 1, 2, 3, ... and the axis gets half a step of room at each end.
 pub(crate) fn is_category(project: &Project, axis: &Axis, first: Option<&PlotData>) -> bool {
     let Some(pd) = first else { return false };
-    if axis.scale != ScaleKind::Linear || pd.x.is_some() {
+    if axis.scale != ScaleKind::Linear || (pd.x.is_some() && !pd.by_category) {
         return false;
     }
     text_x_column(project, pd).is_some()
@@ -1360,7 +1445,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
             }
             if dim == value_dim {
                 let v = if transposed { x } else { y };
-                if let Some((below, above)) = pd.reach(pd.err_at(i), dir) {
+                if let Some((below, above)) = pd.err_reach(i) {
                     add(v - below);
                     add(v + above);
                 }

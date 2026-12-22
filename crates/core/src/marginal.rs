@@ -130,6 +130,7 @@ impl Project {
                     bin_size: Some(f.bin_size),
                     begin: Some(f.bin_start),
                     end: Some(end),
+                    gap_pct: None,
                 };
                 if let Some(l) = self.graph_mut(id).and_then(|g| g.layers.get_mut(layer)) {
                     for p in &mut l.plots {

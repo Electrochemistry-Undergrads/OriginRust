@@ -5,7 +5,8 @@ fitting.md "Fitting Function Organizer"). Sample Curve and browsing saved user d
 added 2026-11-29. The preview uses the built-in model's Simulate Curve defaults. The User
 Defined category browses the Builder's profile folder. New Function / Save creation is
 implemented in the 2026-12-08 follow-up below; saved-expression editing is covered by the
-2026-12-09 follow-up. General imported-definition editing and the typeset equation remain open. Full integration checks and local merge of this follow-up are pending.
+2026-12-09 follow-up. Imported definitions are edited in place since
+2026-12-22 ([T742](T742-edit-imported-fdf.md)). The typeset equation remains open.
 **Size:** S. **Source:** greyed inventory package B13 (Tools > Fitting Function Organizer... (F9)).
 **Spec:** `docs/spec/fitting.md` (a new section).
 

@@ -195,3 +195,10 @@ Headless UI tests cannot see clipboard, file window or Wayland faults. A contain
 `xdotool` for X11, and Sway with `WLR_BACKENDS=x11 WLR_RENDERER=pixman` inside that same Xvfb for Wayland (start the
 app with `DISPLAY` unset). Sway's headless backend has no pointer, so clicks sent there are lost. Check the clipboard
 with `xclip` or `wl-paste`, never by the app's own status line: Copy Page said "Copied" with an empty clipboard.
+
+## nextest hides state shared between UI tests
+
+`cargo nextest` starts one process per test; CI's `app-linux` job runs `cargo test -p sheaf-app`, all UI tests as threads
+of one process. A message kept in a `static` passed every nextest run and then turned `main` red on 2026-12-22, because
+another test's app took the message. Keep what belongs to one app in the app (or in a `thread_local`), and run
+`cargo test -p sheaf-app` once before a merge.

@@ -3,8 +3,8 @@
 **Status:** Manager shipped on 2026-11-17 from Origin's documentation. On 2026-11-30, double-click
 to type a replacement range with one undo step was added (gui-look.md "Conditional Format Manager").
 Row dragging was added on 2026-12-08, following Origin's current Manager documentation: drag a
-left-hand grip to move the complete format to another row in one undo step. Worksheet reselection
-remains open. Full workspace validation and local-main integration of row dragging are pending.
+left-hand grip to move the complete format to another row in one undo step. Selecting the range on the
+worksheet was added on 2026-12-22 (cloud session), which completes the task.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover, after T120 and T121).
 **Spec:** `docs/spec/gui-look.md` "Conditional formatting" (a new subsection).
 
@@ -52,3 +52,14 @@ below the second, then blue afterward. The 105 by 75 pixel canvas retains its
 dimensions and all worksheet data; 7,718 red fill pixels become blue. The result
 was inspected. This checks exported rule priority alongside the actual UI drag
 regressions; it adds no native measurement.
+
+## Range from the worksheet (2026-12-22)
+
+While a Range cell is being edited, a new selection on the format's sheet becomes the range in the editor; Enter
+applies it and Escape discards it (gui-look.md "Conditional Format Manager"). `app.rs` `pick_cond_range` compares
+the selection with the one of the frame before, so the selection made before the edit is not taken. Tests:
+`a_selection_on_the_worksheet_becomes_the_range_being_edited`,
+`a_selection_replaces_an_invalid_typed_range_and_escape_still_discards_it`.
+`a_clicked_cell_is_applied_by_enter_and_the_editor_keeps_the_keyboard` uses real presses and releases: a release on a
+cell takes the keyboard from a text box, which tests that set the selection directly do not show. Set Column Values
+(T423) picks references in the same way and was not checked for this.

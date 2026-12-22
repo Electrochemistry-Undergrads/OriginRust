@@ -66,10 +66,11 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 - Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
   are reported instead of guessed.
 
-## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`, not merged into `main` yet)
+## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
-Unfinished items of the greyed menus. It had no access to the board or to Origin, so everything below follows
-Origin's public documentation and is **not measured**. The numbers T750 to T753 were free on GitHub: renumber them if
+Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, T749, T754 to T757 and
+the rest of T72 are in work. It had no access to the board or to Origin, so everything below follows
+Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;

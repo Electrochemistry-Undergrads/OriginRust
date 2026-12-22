@@ -375,7 +375,11 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | done 2026-12-22 (opj-format 14.5; graphing, last section) |
 | [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | working 2026-12-22 (cloud session, branch `claude/admiring-cray-k6hgak`): the title is built as T751; now it stays on Reconstruct and the entries stay automatic (the owner's choice) |
 | [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
-| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | open |
+| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |
+| T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch) |
+| T757 | Gadgets > Go To... (B9) | S | working 2026-12-22 (cloud session, same branch) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

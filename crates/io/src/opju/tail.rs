@@ -3,14 +3,16 @@
 //! The result is what `opj::tree` gives for an `.opj` file.
 
 use super::coding::{Cursor, unpack_lz4, unpack_runs};
+use crate::opj::field::{RangeObject, range_objects};
 use crate::opj::frame::{FrameError, FrameResult};
 use crate::opj::strings::{TextCode, c_bytes};
-use crate::opj::tree::{Listing, MAX_DEPTH, Recalc, TREE_MARKER, Tail, TreeFolder, TreeNote, parse_table};
+use crate::opj::tree::{
+    Listing, MAX_DEPTH, RANGE_RECORD, RECALC_RECORD, Recalc, TREE_MARKER, Tail, TreeFolder, TreeNote, parse_table,
+};
 
 /// The note that is Origin's results log.
 const RESULTS_LOG: &str = "ResultsLog";
 /// The attribute record that holds the table of recalculating formulas.
-const RECALC_RECORD: u32 = 2;
 const ATTRIBUTE_TAG: u32 = 0x1000;
 const ATTRIBUTE_HEAD: usize = 28;
 /// The size of the times at the start of a folder.
@@ -31,7 +33,7 @@ pub(super) fn scan(c: &mut Cursor<'_>, windows: usize, previews: bool) -> Tail {
     match folder(c, 0, &mut listing) {
         Ok(root) => {
             tail.root = Some(root);
-            tail.recalcs = recalcs(c, previews).unwrap_or_default();
+            (tail.recalcs, tail.ranges) = tables(c, previews).unwrap_or_default();
         }
         Err(e) => tail.problem = Some(e.to_string()),
     }
@@ -109,8 +111,8 @@ fn folder(c: &mut Cursor<'_>, depth: usize, listing: &mut Listing) -> FrameResul
     Ok(out)
 }
 
-/// The table of recalculating formulas, from the attribute records at the end of the project.
-fn recalcs(c: &mut Cursor<'_>, previews: bool) -> FrameResult<Vec<Recalc>> {
+/// The tables of recalculating formulas and of the blocks of cells, from the attribute records at the end of the project.
+fn tables(c: &mut Cursor<'_>, previews: bool) -> FrameResult<(Vec<Recalc>, Vec<RangeObject>)> {
     c.plain()?;
     c.plain()?;
     if previews {
@@ -123,6 +125,7 @@ fn recalcs(c: &mut Cursor<'_>, previews: bool) -> FrameResult<Vec<Recalc>> {
     let mut c = Cursor::new(&all, 0);
     let closing = c.u32()? as usize;
     c.take(closing)?;
+    let mut out = (Vec::new(), Vec::new());
     while c.rest().len() >= ATTRIBUTE_HEAD {
         let (tag, index, size) = (c.u32()?, c.u32()?, c.u32()? as usize);
         if tag != ATTRIBUTE_TAG {
@@ -130,9 +133,14 @@ fn recalcs(c: &mut Cursor<'_>, previews: bool) -> FrameResult<Vec<Recalc>> {
         }
         c.take(ATTRIBUTE_HEAD - 12)?;
         let body = c.take(size)?;
-        if index == RECALC_RECORD {
-            return Ok(parse_table(body));
+        match index {
+            RECALC_RECORD => out.0 = parse_table(body),
+            RANGE_RECORD => {
+                out.1 = range_objects(body);
+                break;
+            }
+            _ => {}
         }
     }
-    Ok(Vec::new())
+    Ok(out)
 }

@@ -491,7 +491,7 @@ fn load_from<R: Read + std::io::Seek>(
                                 member: mixed_member(id),
                                 source,
                             })?;
-                        ColumnData::mixed(values, texts)
+                        ColumnData::mixed_with_blanks(values, texts)
                     }
                     None => ColumnData::numeric(values),
                 }
@@ -755,6 +755,76 @@ mod tests {
         assert_eq!(back.graph(xyz).unwrap().referenced_columns().len(), 3);
     }
 
+    /// T744: what only imported graphs and tables have survives saving and opening.
+    #[test]
+    fn round_trip_keeps_the_looks_of_imported_graphs_and_blank_cells() {
+        use argos_core::graph::*;
+        use argos_core::point_style::{PointColors, PointStyle};
+        use argos_core::shape::{Shape, ShapeKind};
+        use argos_core::template::{FieldTemplate, Template};
+        use argos_core::{Color, ColumnData};
+        let dir = TempDir::new("imported-looks");
+        let path = dir.file("looks.argos");
+        let mut p = sample();
+        let cols: Vec<_> = p.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        let texts = [(1, String::new()), (2, "x".to_string())].into();
+        p.column_mut(cols[1]).unwrap().data = ColumnData::mixed_with_blanks(vec![1.0, f64::NAN, f64::NAN], texts);
+        let table = LevelTable {
+            values: vec![0.0, 1.0, 2.0],
+            colors: vec![Color::RED, Color::BLUE],
+            below: None,
+            above: Some(Color::BLACK),
+            lines: vec![1],
+            labels: vec![[0.5, 0.5, 1.0]],
+        };
+        let m = p.add_matrix_book("field");
+        let heat = p.plot_matrix(FieldTemplate::HeatMap, m, 0).unwrap();
+        let field = p.graph_mut(heat).unwrap().layers[0].field.as_mut().unwrap();
+        field.source = FieldSource::Cells { columns: cols.clone(), first_row: 1, end_row: 3, rows_along_x: true };
+        field.table = Some(table.clone());
+        field.scale.place = Some(ScalePlace {
+            x: 1.1,
+            y: 0.0,
+            height: 1.0,
+            width_pt: 10.0,
+            ends: true,
+            ticks: false,
+            labels: ScaleLabels::Round,
+        });
+        let g = p.plot_columns(Template::Scatter, &cols[1..2]).unwrap();
+        let l = &mut p.graph_mut(g).unwrap().layers[0];
+        let decor = &mut l.plots[0].decor;
+        decor.size_per_value = Some(2.0);
+        decor.points = vec![PointStyle { row: 2, color: Some(Color::RED), size_pt: Some(4.0), ..Default::default() }];
+        decor.colors = Some(PointColors { colors: vec![Color::RED], by: Some(cols[0]), levels: Some(table) });
+        l.plots[0].error.minus_column = Some(cols[0]);
+        l.plots[0].error.band = Some(Color::BLUE);
+        l.plots[0].hist.gap_pct = Some(10.0);
+        l.bars.by_group = true;
+        l.legend.row_step = Some(1.2);
+        l.legend.frame_line = Some((Color::RED, 2.0));
+        l.x_axis.title_distance_pt = Some(30.0);
+        l.x_axis.tick_label_source = TickLabelSource::Categories;
+        l.y_axis.tick_format = TickFormat::ScientificAuto;
+        l.y_axis.axis_breaks = vec![AxisBreak { log_after: true, minor_after: Some(2), ..AxisBreak::new(1.0, 2.0) }];
+        let mut shape = Shape::new(ShapeKind::Arrow, (0.1, 0.1), (0.5, 0.5));
+        (shape.behind_data, shape.head_width_pt) = (true, Some(3.0));
+        l.shapes = vec![shape];
+        save(&p, &path).unwrap();
+        let back = load(&path).unwrap();
+        same_data(&p, &back);
+        for id in [heat, g] {
+            assert_eq!(back.graph(id).unwrap(), p.graph(id).unwrap());
+        }
+        let data = &back.column(cols[1]).unwrap().data;
+        assert_eq!([0, 1, 2].map(|r| data.is_empty_cell(r)), [false, true, false]);
+        // an `.opj` file keeps the blank cell too
+        let opj = crate::opj::write_named(&p, "looks", 0.0).unwrap();
+        crate::opju::testutil::assert_same_as_opju(&opj.bytes);
+        let read = crate::opj::read_opj_from(Cursor::new(opj.bytes), Path::new("looks.opj")).unwrap();
+        assert!(read.workbooks[0].sheets[0].columns[1].data.is_empty_cell(1));
+    }
+
     #[test]
     fn a_project_file_without_matrices_still_loads() {
         // Files written before matrix windows existed have no matrix members and no matrix windows.
@@ -890,7 +960,7 @@ mod tests {
             let layer = &mut p.graph_mut(g).unwrap().layers[0];
             layer.x_axis.tick_label_source = TickLabelSource::Column { column: names };
             layer.x_axis.tick_label_angle_deg = -30.0;
-            layer.bars = BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None };
+            layer.bars = BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None, by_group: false };
         }
         save(&p, &path).unwrap();
         let back = load(&path).unwrap();
@@ -898,7 +968,7 @@ mod tests {
         let layer = &back.graph(g).unwrap().layers[0];
         assert_eq!(layer.x_axis.tick_label_source, TickLabelSource::Column { column: names });
         assert_eq!(layer.x_axis.tick_label_angle_deg, -30.0);
-        assert_eq!(layer.bars, BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None });
+        assert_eq!(layer.bars, BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None, by_group: false });
         assert!(back.graph(g).unwrap().referenced_columns().contains(&names));
     }
 

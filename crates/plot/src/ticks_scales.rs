@@ -79,6 +79,7 @@ fn within(v: f64, min: f64, max: f64) -> bool {
 fn label_with(axis: &Axis, v: f64, auto: impl Fn(f64) -> String) -> String {
     match axis.tick_format {
         TickFormat::Decimal(d) => decimal(v, usize::from(d.min(15))),
+        TickFormat::ScientificAuto => scientific(v, None),
         TickFormat::Scientific(d) => scientific(v, Some(usize::from(d.min(15)))),
         _ => auto(v),
     }

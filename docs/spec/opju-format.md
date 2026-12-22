@@ -144,9 +144,12 @@ layers, each:
     plain   [unknown]
   records until an end mark (0 to 3 of 45 bytes) [unknown]
   three times: axis records until an end mark (X, Y, Z: 0 or 6 records)
-  plain     settings [unknown]
+  plain     settings, run-length coded; the second colour of a background (opj-format.md 14.1)
 end mark
 ```
+
+The storage of a layer has the axis settings `_cart_object` (opj-format.md 14.2), that of a column its custom format, that of a curve the
+names of the columns that give colours and sizes (14.5, 14.7).
 
 Annotations have no groups. The style block of a text object is 103 or 111 bytes long (102 in Origin 2016), with
 the same offsets.
@@ -174,7 +177,8 @@ starting with twice its length as a number: properties (two plain blocks each), 
 8-byte record as in `.opj`, an empty plain block) and folders.
 
 The **attributes** unpack to u32 8, 8 bytes, then the attribute records of `.opj` without the newlines
-(u32 `0x1000`, u32 index, u32 size, 16 bytes, the body). Record 2 is the table of recalculating formulas.
+(u32 `0x1000`, u32 index, u32 size, 16 bytes, the body). Record 2 is the table of recalculating formulas, record 3 the
+blocks of worksheet cells that heat maps and axis labels use (opj-format.md 14.9).
 
 A few files have some bytes more behind the attributes [unknown].
 

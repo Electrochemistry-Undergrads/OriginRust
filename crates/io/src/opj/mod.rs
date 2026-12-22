@@ -11,8 +11,12 @@
 //! size of the decoded numbers, not of the file.
 
 pub(crate) mod dataset;
+mod details;
+pub(crate) mod field;
 pub(crate) mod frame;
 mod graph;
+mod grid_style;
+mod objects;
 pub(crate) mod strings;
 #[cfg(test)]
 pub(crate) mod testutil;
@@ -78,6 +82,7 @@ impl OpjImport {
         let mut project = argos_core::Project::new();
         let mut renumbered: HashMap<ColumnId, ColumnId> = HashMap::new();
         let mut by_name: HashMap<String, WindowId> = HashMap::new();
+        let cell_formulas = self.version.parse::<f64>().is_ok_and(|v| v >= CELL_FORMULAS_SINCE);
         for mut book in self.workbooks {
             for sheet in &mut book.sheets {
                 for column in &mut sheet.columns {
@@ -87,6 +92,9 @@ impl OpjImport {
             let old: Vec<ColumnId> = book.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id)).collect();
             let file_name = book.name.clone();
             let id = project.adopt_named_workbook(book);
+            if cell_formulas {
+                project.read_cell_formulas(id);
+            }
             by_name.insert(file_name, id);
             if let Some(b) = project.workbook(id) {
                 let new = b.sheets.iter().flat_map(|s| s.columns.iter().map(|c| c.id));
@@ -94,39 +102,35 @@ impl OpjImport {
             }
         }
         for mut graph in self.graphs {
-            let new_id = |id: &mut ColumnId| match renumbered.get(id) {
-                Some(n) => {
-                    *id = *n;
-                    true
-                }
-                None => false,
-            };
+            // Columns that were not imported leave the graph; the others get their new numbers in `remap_columns`.
+            let known = |id: &ColumnId| renumbered.contains_key(id);
             for layer in &mut graph.layers {
                 layer.plots.retain_mut(|p| {
-                    let ok = new_id(&mut p.y);
-                    if p.x.as_mut().is_some_and(|x| !new_id(x)) {
-                        p.x = None;
+                    let ids = [&mut p.x, &mut p.y_error, &mut p.x_error, &mut p.size_from, &mut p.color_from];
+                    for id in ids.into_iter().chain([&mut p.error.minus_column]) {
+                        *id = id.filter(known);
                     }
-                    if p.y_error.as_mut().is_some_and(|e| !new_id(e)) {
-                        p.y_error = None;
-                    }
-                    ok
+                    p.decor.colors = p.decor.colors.take().filter(|c| c.by.as_ref().is_none_or(known));
+                    known(&p.y)
                 });
+                layer.field = layer.field.take().filter(|f| f.referenced_columns().iter().all(known));
                 // The stack offsets are found by Y column, so they are renumbered too.
                 layer.plot_offsets.retain_mut(|o| {
-                    if o.follows.as_mut().is_some_and(|f| !new_id(f)) {
-                        o.follows = None;
-                    }
-                    new_id(&mut o.column)
+                    o.follows = o.follows.filter(known);
+                    known(&o.column)
                 });
                 if layer.plot_offsets.is_empty() && layer.stack == argos_core::graph::Stack::Individual {
                     layer.stack = argos_core::graph::Stack::None;
                 }
             }
+            graph.remap_columns(&|id| renumbered.get(&id).copied().unwrap_or(id));
             let file_name = graph.name.clone();
             let id = project.adopt_graph(graph);
             by_name.insert(file_name, id);
         }
+        // Origin leaves masked points out of the pictures it keeps of its graphs.
+        let masked = project.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty());
+        project.hide_masked = masked;
         // T471: matrix books keep their names, long names and sheets.
         for book in self.matrices {
             let (name, active) = (book.name.clone(), book.active_sheet);
@@ -193,14 +197,21 @@ fn column_sampling(record: &[u8]) -> Option<argos_core::sampling::SamplingInterv
 /// display in its high nibble (0 Decimal, 1 Scientific, 2 Engineering, 3 Decimal:1,000) over a low nibble
 /// of 0 (the Numeric format); `0x1F` the digits (decimal places + 3, `0x80 | n` significant digits, 0 the
 /// default). `None` for anything else, which keeps Argos's own default.
-fn column_display(record: &[u8]) -> Option<argos_core::format::NumberFormat> {
+///
+/// A low nibble of 9 is Text & Numeric with the same displays, and 5 in the high nibble a custom format, whose text is in
+/// the storage of the column (T744).
+fn column_display(rec: &window::WinColumn) -> Option<argos_core::format::NumberFormat> {
     use argos_core::format::NumberFormat as F;
+    let record = &rec.record;
     let (value_type, digits) = (*record.get(0x1E)?, *record.get(0x1F)?);
     if let Some(f) = date_time_display(value_type, digits) {
         return Some(f);
     }
-    if value_type & 0x0F != 0 {
+    if !matches!(value_type & 0x0F, 0 | 9) {
         return None;
+    }
+    if value_type >> 4 == 5 {
+        return custom_format(&custom_format_text(&rec.storage)?);
     }
     let places = (digits & 0x80 == 0 && digits >= 3).then(|| digits - 3);
     let sig = (digits & 0x80 != 0).then(|| (digits & 0x7F).max(1));
@@ -214,6 +225,51 @@ fn column_display(record: &[u8]) -> Option<argos_core::format::NumberFormat> {
         (2, _, Some(n)) => Some(F::EngineeringSig(n)),
         (2, None, None) => Some(F::EngineeringAuto),
         (3, Some(d), _) => Some(F::DecimalGrouped(d)),
+        _ => None,
+    }
+}
+
+/// The version from which a cell that begins with `=` is a formula (Origin 2018).
+const CELL_FORMULAS_SINCE: f64 = 9.5;
+/// The number of the shown sheet in the header of a window, counted from 0.
+const WINDOW_ACTIVE_LAYER_AT: usize = 0x29;
+/// The custom display format in the storage of a column: setting 0x298 of its SYSTEM group. A setting is a number, a
+/// type byte and a text with its length.
+fn custom_format_text(storage: &[u8]) -> Option<String> {
+    const GROUP: &[u8] = b"SYSTEM\x03\x00X\x01";
+    const CUSTOM_FORMAT: [u8; 2] = [0x98, 0x02];
+    let mut rest = &storage[storage.windows(GROUP.len()).position(|w| w == GROUP)? + GROUP.len()..];
+    loop {
+        let (id, len) = (rest.get(..2)?, usize::from(*rest.get(3)?));
+        let text = rest.get(4..4 + len)?;
+        if id == CUSTOM_FORMAT {
+            return Some(String::from_utf8_lossy(text).into_owned()).filter(|t| !t.is_empty());
+        }
+        if id == [0, 0] {
+            return None;
+        }
+        rest = &rest[4 + len..];
+    }
+}
+
+/// The custom formats that are a number of digits: `.2` decimal places, `*3` significant digits, `S.2` and `S*3` the
+/// same in scientific and `E.2`, `E*3` in engineering notation.
+fn custom_format(text: &str) -> Option<argos_core::format::NumberFormat> {
+    use argos_core::format::NumberFormat as F;
+    let text = text.trim();
+    let (kind, digits) = match text.strip_prefix(['S', 'E']) {
+        Some(rest) => (text.chars().next(), rest),
+        None => (None, text),
+    };
+    let places = digits.strip_prefix('.').and_then(|n| n.parse::<u8>().ok()).filter(|n| *n <= 15);
+    let sig = digits.strip_prefix('*').and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=15).contains(n));
+    match (kind, places, sig) {
+        (None, Some(n), _) => Some(F::Decimal(n)),
+        (None, _, Some(n)) => Some(F::Significant(n)),
+        (Some('S'), Some(n), _) => Some(F::Scientific(n)),
+        (Some('S'), _, Some(n)) => Some(F::Scientific(n - 1)),
+        (Some('E'), Some(n), _) => Some(F::EngineeringSi(n)),
+        (Some('E'), _, Some(n)) => Some(F::EngineeringSig(n)),
         _ => None,
     }
 }
@@ -314,7 +370,8 @@ fn trim_trailing_missing(column: &mut argos_core::Column) {
         argos_core::ColumnData::Text(v) => v.iter().rposition(|t| !t.is_empty()).map_or(0, |i| i + 1),
         argos_core::ColumnData::Mixed { numbers, texts } => {
             let last_number = numbers.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
-            last_number.max(texts.keys().next_back().map_or(0, |r| r + 1))
+            let last_text = texts.iter().rev().find(|(_, t)| !t.is_empty()).map_or(0, |(r, _)| r + 1);
+            last_number.max(last_text)
         }
     };
     if keep == column.len() {
@@ -322,6 +379,9 @@ fn trim_trailing_missing(column: &mut argos_core::Column) {
     }
     if let Some(v) = column.numeric_mut() {
         v.truncate(keep);
+        if let argos_core::ColumnData::Mixed { texts, .. } = &mut column.data {
+            std::sync::Arc::make_mut(texts).retain(|r, _| *r < keep);
+        }
     } else if let Some(v) = column.text_mut() {
         v.truncate(keep);
     }
@@ -419,6 +479,7 @@ pub(crate) fn build<V: Values>(
         skipped: BTreeMap::new(),
         counts: Counts::default(),
         column_of_set: HashMap::new(),
+        sheet_of_id: HashMap::new(),
     };
     let mut workbooks = b.workbooks(&windows).map_err(from_frame)?;
     let (matrices, matrix_sets) = b.matrices(&windows).map_err(from_frame)?;
@@ -426,10 +487,15 @@ pub(crate) fn build<V: Values>(
     let nameless = workbooks.is_empty() && b.sets.len() > matrix_sets;
     let plotted = plotted_sets(&windows);
     let loose = b.loose_books(&workbooks, &plotted, nameless).map_err(from_frame)?;
+    let named: HashMap<String, ColumnId> =
+        b.column_of_set.iter().filter_map(|(set, id)| Some((b.sets.get(*set)?.name.clone(), *id))).collect();
+    let cells: Vec<_> = b.sets.iter().enumerate().filter_map(|(i, s)| Some((i, b.f.cells_object(s)?))).collect();
+    let extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
+    let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras };
     let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))
-        .map(|w| graph::build(w, &b.column_of_set, &mut b.warnings))
+        .map(|w| graph::build_from(w, &columns, &mut b.warnings))
         .collect();
     // T476: a plot keeps a row range only when it is not all the rows of its Y data set
     let set_of: HashMap<ColumnId, usize> = b.column_of_set.iter().map(|(s, c)| (*c, *s)).collect();
@@ -511,6 +577,8 @@ struct Builder<V> {
     skipped: BTreeMap<String, usize>,
     counts: Counts,
     /// 0-based position of a data set -> the column imported from it (for the plots of graphs).
+    /// The workbook and the sheet (positions) by the object id of the sheet.
+    sheet_of_id: HashMap<u32, (usize, usize)>,
     column_of_set: HashMap<usize, ColumnId>,
 }
 
@@ -655,6 +723,7 @@ impl<V: Values> Builder<V> {
             let mut wb = Workbook::new(WindowId(0), w.name.clone());
             wb.long_name = w.label.clone();
             wb.sheets.clear();
+            let active = graph::u16_at(&w.header, WINDOW_ACTIVE_LAYER_AT);
             let prefix = format!("{}_", w.name);
             for (n, layer) in w.layers.iter().enumerate() {
                 let name = if layer.name.is_empty() { format!("Sheet{}", n + 1) } else { layer.name.clone() };
@@ -664,7 +733,9 @@ impl<V: Values> Builder<V> {
                 if let Some(a) = layer.annotations.iter().find(|a| graph::annotation_name(a) == "__LONGNAME") {
                     sheet.long_name = a.first_text().trim().to_string();
                 }
+                let mut made = Vec::with_capacity(layer.columns.len());
                 for rec in &layer.columns {
+                    made.push(None);
                     let linked = rec.dataset.checked_sub(1).filter(|&i| i < self.sets.len());
                     let Some(i) = linked.filter(|&i| self.sets[i].name.starts_with(&prefix)) else {
                         self.counts.unlinked += 1;
@@ -685,7 +756,7 @@ impl<V: Values> Builder<V> {
                         col.sampling = column_sampling(&rec.record);
                     }
                     col.width = column_width(&rec.record);
-                    if let Some(f) = column_display(&rec.record) {
+                    if let Some(f) = column_display(rec) {
                         col.format = f;
                     }
                     self.apply_formula(&mut col, layer, rec, &short);
@@ -695,13 +766,23 @@ impl<V: Values> Builder<V> {
                     if is_time_type(rec.value_type) && !shown {
                         self.counts.time_columns += 1;
                     }
+                    *made.last_mut().expect("pushed above") = Some(col.id);
                     sheet.columns.push(col);
                 }
+                if grid_style::apply(&mut sheet, layer, &made) {
+                    self.warnings.push(format!(
+                        "Some cell formatting of sheet '{}' of '{}' could not be read.",
+                        sheet.name, w.name
+                    ));
+                }
+                self.sheet_of_id.insert(graph::u32_at(&layer.header, SHEET_ID_AT), (out.len(), n));
                 wb.sheets.push(sheet);
             }
             if wb.sheets.iter().all(|s| s.columns.is_empty()) {
+                self.sheet_of_id.retain(|_, place| place.0 < out.len());
                 continue;
             }
+            wb.active_sheet = usize::from(active).min(wb.sheets.len() - 1);
             out.push(wb);
         }
         Ok(out)
@@ -845,6 +926,8 @@ fn is_matrix(w: &window::Window) -> bool {
 
 /// Offset in a column record of the number that ties the column to the recalculation records.
 const COL_OBJECT_AT: usize = 0x1E2;
+/// Where the header of a worksheet layer holds the object id of the sheet.
+const SHEET_ID_AT: usize = 0x101;
 /// Width of the name in the header of a sheet annotation.
 const ANNOTATION_NAME_WIDTH: usize = 28;
 /// The kind byte of the annotation that holds a column formula.

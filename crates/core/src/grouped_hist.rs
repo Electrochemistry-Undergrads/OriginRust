@@ -73,8 +73,12 @@ impl Project {
             };
             if let Some(freq) = argos_calc::freq::freq_counts(&all, &opts) {
                 let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
-                let style =
-                    HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) };
+                let style = HistogramStyle {
+                    bin_size: Some(freq.bin_size),
+                    begin: Some(freq.bin_start),
+                    end: Some(end),
+                    gap_pct: None,
+                };
                 if let Some(g) = self.graph_mut(graph) {
                     for p in g.layers.iter_mut().flat_map(|l| l.plots.iter_mut()) {
                         p.hist = style;

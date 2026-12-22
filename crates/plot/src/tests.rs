@@ -3059,7 +3059,7 @@ fn a_histogram_counts_into_origins_automatic_bins() {
 fn histogram_bins_can_be_chosen() {
     let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
     p.graph_mut(g).unwrap().layers[0].plots[0].hist =
-        argos_core::graph::HistogramStyle { bin_size: Some(10.0), begin: Some(40.0), end: Some(70.0) };
+        argos_core::graph::HistogramStyle { bin_size: Some(10.0), begin: Some(40.0), end: Some(70.0), gap_pct: None };
     let l = layer_data(&p, g);
     let pd = &l.plots[0];
     assert_eq!((0..pd.end).map(|i| pd.y[i]).collect::<Vec<_>>(), vec![5.0, 3.0, 4.0]);

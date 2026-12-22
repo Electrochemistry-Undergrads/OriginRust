@@ -8,7 +8,7 @@ use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text;
-use argos_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, Page};
+use argos_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, LevelTable, Page, ScaleLabels};
 use argos_core::matrix::spaced;
 use argos_core::matrix_convert::{scatter_to_matrix, xyz_to_matrix};
 use argos_core::{Color, Project};
@@ -128,6 +128,34 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot) -> Option<FieldGrid>
                 cells,
             })
         }
+        FieldSource::Cells { columns, first_row, end_row, rows_along_x } => {
+            let columns: Vec<Option<&[f64]>> = columns.iter().map(|&c| project.numeric(c)).collect();
+            let (across, up) = (columns.len(), end_row.checked_sub(*first_row)?);
+            let value = |column: usize, row: usize| {
+                columns[column].and_then(|v| v.get(first_row + row)).copied().unwrap_or(f64::NAN)
+            };
+            let (rows, cols) = if *rows_along_x { (across, up) } else { (up, across) };
+            if rows == 0 || cols == 0 || rows.saturating_mul(cols) > argos_core::matrix::MAX_CELLS {
+                return None;
+            }
+            let z = (0..rows)
+                .flat_map(|r| (0..cols).map(move |c| (r, c)))
+                .map(|(r, c)| if *rows_along_x { value(r, c) } else { value(c, r) })
+                .collect();
+            Some(FieldGrid {
+                rows,
+                cols,
+                x_from: 1.0,
+                x_to: cols as f64,
+                y_from: 1.0,
+                y_to: rows as f64,
+                z,
+                x_label: String::new(),
+                y_label: String::new(),
+                z_label: String::new(),
+                cells,
+            })
+        }
         FieldSource::Ternary { a, b, c, z } => {
             // Each point's compositions as fractions of their sum; then scattered points over
             // the fractions of A and B (C is the rest), triangulated as for XYZ columns.
@@ -235,22 +263,47 @@ pub(crate) fn auto_range(lo: f64, hi: f64) -> (f64, f64) {
     ((lo / q + 1e-9).floor() * q, hi)
 }
 
-/// The levels of a field: `n = major * minor` bands between `lo` and `hi`.
+/// The levels of a field: `n = major * minor` bands between `lo` and `hi`, or the levels of a table.
 #[derive(Copy, Clone, Debug, PartialEq)]
-pub(crate) struct Levels {
+pub(crate) struct Levels<'a> {
     pub lo: f64,
     pub hi: f64,
     pub major: usize,
     pub minor: usize,
+    pub table: Option<&'a LevelTable>,
 }
 
-impl Levels {
+impl Levels<'_> {
     pub fn bands(&self) -> usize {
-        self.major * self.minor
+        self.table.map_or(self.major * self.minor, |t| t.colors.len())
+    }
+
+    /// The colour of band `k`.
+    fn color(&self, palette: FieldPalette, k: usize) -> Color {
+        self.table.map_or_else(|| band_color(palette, k, self.bands()), |t| t.colors[k])
+    }
+
+    /// The colour of values beyond the scale, if they are drawn.
+    fn color_beyond(&self, field: &FieldPlot, above: bool) -> Option<Color> {
+        match self.table {
+            Some(t) => {
+                if above {
+                    t.above
+                } else {
+                    t.below
+                }
+            }
+            None => {
+                Some(field.above_color.filter(|_| above).unwrap_or_else(|| out_of_range_color(field.palette, above)))
+            }
+        }
     }
 
     /// The value at the lower edge of band `k` (`k = bands` is the highest level).
     pub fn boundary(&self, k: usize) -> f64 {
+        if let Some(t) = self.table {
+            return t.values[k];
+        }
         self.lo + k as f64 * (self.hi - self.lo) / self.bands() as f64
     }
 
@@ -268,12 +321,19 @@ impl Levels {
             return Err(true);
         }
         let n = self.bands();
+        if let Some(t) = self.table {
+            return Ok(t.values.partition_point(|level| *level <= v).saturating_sub(1).min(n - 1));
+        }
         let k = ((v - self.lo) / (self.hi - self.lo) * n as f64).floor();
         Ok((k.max(0.0) as usize).min(n - 1))
     }
 }
 
-pub(crate) fn levels(field: &FieldPlot, grid: &FieldGrid) -> Option<Levels> {
+pub(crate) fn levels<'a>(field: &'a FieldPlot, grid: &FieldGrid) -> Option<Levels<'a>> {
+    if let Some(t) = field.table.as_ref().filter(|t| t.is_valid()) {
+        let (lo, hi) = (t.values[0], t.values[t.values.len() - 1]);
+        return Some(Levels { lo, hi, major: t.colors.len(), minor: 1, table: Some(t) });
+    }
     let (dlo, dhi) = grid.z_range()?;
     let (alo, ahi) = auto_range(dlo, dhi);
     let (lo, hi) = (field.levels.min.unwrap_or(alo), field.levels.max.unwrap_or(ahi));
@@ -281,7 +341,13 @@ pub(crate) fn levels(field: &FieldPlot, grid: &FieldGrid) -> Option<Levels> {
     if !(lo.is_finite() && hi.is_finite()) || lo == hi {
         return None;
     }
-    Some(Levels { lo, hi, major: field.levels.major.max(1) as usize, minor: field.levels.minor.max(1) as usize })
+    Some(Levels {
+        lo,
+        hi,
+        major: field.levels.major.max(1) as usize,
+        minor: field.levels.minor.max(1) as usize,
+        table: None,
+    })
 }
 
 /// A level as the colour scale writes it: `digits` significant digits (trailing zeros kept), in
@@ -429,7 +495,6 @@ pub(crate) fn draw(
 }
 
 fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels) {
-    let n = lv.bands();
     let half_x = FieldGrid::step(grid.x_from, grid.x_to, grid.cols) / 2.0;
     let half_y = FieldGrid::step(grid.y_from, grid.y_to, grid.rows) / 2.0;
     // A little more than the cell to the right and down, so that no hairline of the background
@@ -464,15 +529,13 @@ fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
                 end += 1;
             }
             let color = match band {
-                Ok(k) => band_color(field.palette, k, n),
-                Err(above) => {
-                    field.above_color.filter(|_| above).unwrap_or_else(|| out_of_range_color(field.palette, above))
-                }
+                Ok(k) => Some(lv.color(field.palette, k)),
+                Err(above) => lv.color_beyond(field, above),
             };
             let (left, right) = (across(cols[i]).0, across(cols[end - 1]).1);
-            if [left, right, top, bottom].iter().all(|v| v.is_finite()) {
+            if color.is_some() && [left, right, top, bottom].iter().all(|v| v.is_finite()) {
                 let rect = Rect { x: left, y: top, w: right - left + OVERLAP, h: bottom - top + OVERLAP };
-                out.push(Item::Rect { rect, fill: Some(color), stroke: None });
+                out.push(Item::Rect { rect, fill: color, stroke: None });
             }
             i = end;
         }
@@ -481,10 +544,9 @@ fn draw_cells(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
 
 fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels) {
     let n = lv.bands();
-    let width = (lv.hi - lv.lo) / n as f64;
     // Each band reaches a little into the next one, which is painted after it: no hairline of the
     // background shows between bands.
-    let reach = width * 0.05;
+    let reach = |k: usize| (lv.boundary(k + 1) - lv.boundary(k)) * 0.05;
     let mut paths: Vec<String> = vec![String::new(); n];
     for r in 0..grid.rows.saturating_sub(1) {
         for c in 0..grid.cols.saturating_sub(1) {
@@ -511,7 +573,7 @@ fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
             };
             for (k, path) in paths.iter_mut().enumerate().take(k_hi + 1).skip(k_lo) {
                 let a = lv.boundary(k);
-                let b = if k + 1 < n { lv.boundary(k + 1) + reach } else { lv.hi };
+                let b = if k + 1 < n { lv.boundary(k + 1) + reach(k) } else { lv.hi };
                 let a = if k == 0 { f64::NEG_INFINITY } else { a };
                 let b = if k + 1 == n { f64::INFINITY } else { b };
                 let poly = band_polygon(corners, v, a, b);
@@ -523,7 +585,7 @@ fn draw_bands(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     }
     for (k, d) in paths.into_iter().enumerate() {
         if !d.is_empty() {
-            out.push(Item::Path { d, fill: Some(band_color(field.palette, k, n)), stroke: None });
+            out.push(Item::Path { d, fill: Some(lv.color(field.palette, k)), stroke: None });
         }
     }
 }
@@ -630,8 +692,11 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
     }
     let mut labels: Vec<(f64, P, f64)> = Vec::new();
     let mut d = String::new();
-    for j in 1..lv.major {
-        let level = lv.major_level(j);
+    let drawn: Vec<(usize, f64)> = match lv.table {
+        Some(t) => t.lines.iter().filter_map(|&k| Some((k, *t.values.get(k)?))).collect(),
+        None => (1..lv.major).map(|j| (j, lv.major_level(j))).collect(),
+    };
+    for (j, level) in drawn {
         let lines = level_lines(grid, level);
         let mut best: Option<(f64, Vec<P>)> = None;
         for (pts, closed) in &lines {
@@ -671,6 +736,12 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
         out.push(Item::Path { d, fill: None, stroke: Some(Stroke { ..stroke }) });
     }
     let font = field.label_font.clone();
+    for [x, y, level] in lv.table.iter().flat_map(|t| &t.labels) {
+        let at = page(geom, (*x, *y));
+        let baseline = at.1 + (text::ASCENT - text::DESCENT) / 2.0 * font.size_pt;
+        let label = format_level(*level, 4);
+        text::place(out, env.measurer, &label, &font, font.size_pt, (at.0, baseline), Anchor::Middle, 0.0);
+    }
     for (level, at, length) in labels {
         let text_w = text::width(env.measurer, &format_level(level, 2), &font, font.size_pt);
         if length < text_w * 1.5 {
@@ -707,6 +778,30 @@ fn point_at(pts: &[P], length: f64, fraction: f64) -> P {
     pts[pts.len() / 2]
 }
 
+/// The labels of the colour scale: how far up the bar each one stands (0 to 1) and its value.
+fn scale_labels(lv: &Levels, labels: Option<ScaleLabels>) -> Vec<(f64, f64)> {
+    let n = lv.bands();
+    match labels {
+        None => (0..=lv.major).map(|j| (j as f64 / lv.major as f64, lv.major_level(j))).collect(),
+        Some(ScaleLabels::Every { step }) => {
+            let step = step.max(1);
+            let top = std::iter::once(n).filter(|n| n % step != 0);
+            (0..=n).step_by(step).chain(top).map(|k| (k as f64 / n as f64, lv.boundary(k))).collect()
+        }
+        Some(ScaleLabels::Round) => {
+            let step = nice_floor((lv.hi - lv.lo) / 8.0);
+            let first = (lv.lo / step - 1e-9).ceil() as i64;
+            let last = (lv.hi / step + 1e-9).floor() as i64;
+            let place = |v: f64| {
+                let k = lv.band(v).unwrap_or(0);
+                let (a, b) = (lv.boundary(k), lv.boundary(k + 1));
+                (k as f64 + ((v - a) / (b - a)).clamp(0.0, 1.0)) / n as f64
+            };
+            (first..=last).map(|i| i as f64 * step).map(|v| (place(v), v)).collect()
+        }
+    }
+}
+
 /// The colour scale: a bar at the right of the frame as tall as the frame, with a cell for values
 /// above the scale at its top and one for values below it at its bottom, a tick and a label at each
 /// major level, and a title above. Positions follow what Origin 2016 draws on a page of the same
@@ -714,56 +809,66 @@ fn point_at(pts: &[P], length: f64, fraction: f64) -> P {
 /// each end cell is 2 % of the bar's height.
 fn draw_scale(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, lv: &Levels, env: &Env) {
     let f = geom.frame;
-    let bar_x = f.x + f.w + 0.0875 * env.page.width_pt;
-    let bar_w = 0.04625 * env.page.width_pt;
-    let end = 0.02 * f.h;
-    let (top, bottom) = (f.y + end, f.y + f.h - end);
+    let place = field.scale.place;
+    let (bar_x, bar_y) =
+        place.map_or((f.x + f.w + 0.0875 * env.page.width_pt, f.y), |p| (f.x + p.x * f.w, f.y + p.y * f.h));
+    let (bar_w, bar_h) = place.map_or((0.04625 * env.page.width_pt, f.h), |p| (p.width_pt, p.height * f.h));
+    let end = if place.is_none_or(|p| p.ends) { 0.02 * bar_h } else { 0.0 };
+    let (top, bottom) = (bar_y + end, bar_y + bar_h - end);
     let n = lv.bands();
     let black = Stroke::solid(Color::BLACK, 0.75);
     // The cells beyond the scale.
-    out.push(Item::Rect {
-        rect: Rect { x: bar_x, y: f.y, w: bar_w, h: end },
-        fill: Some(field.above_color.unwrap_or_else(|| out_of_range_color(field.palette, true))),
-        stroke: None,
-    });
-    out.push(Item::Rect {
-        rect: Rect { x: bar_x, y: bottom, w: bar_w, h: end },
-        fill: Some(out_of_range_color(field.palette, false)),
-        stroke: None,
-    });
+    if end > 0.0 {
+        for (above, y) in [(true, bar_y), (false, bottom)] {
+            let fill = lv.color_beyond(field, above);
+            out.push(Item::Rect { rect: Rect { x: bar_x, y, w: bar_w, h: end }, fill, stroke: None });
+        }
+    }
     let band_h = (bottom - top) / n as f64;
     for k in 0..n {
         // Band 0 is at the bottom; a little extra height hides hairlines between bands.
         let y = bottom - (k + 1) as f64 * band_h;
         out.push(Item::Rect {
             rect: Rect { x: bar_x, y, w: bar_w, h: band_h + if k + 1 < n { 0.3 } else { 0.0 } },
-            fill: Some(band_color(field.palette, k, n)),
+            fill: Some(lv.color(field.palette, k)),
             stroke: None,
         });
     }
-    out.push(Item::Rect { rect: Rect { x: bar_x, y: f.y, w: bar_w, h: f.h }, fill: None, stroke: Some(black.clone()) });
+    let whole = Rect { x: bar_x, y: bar_y, w: bar_w, h: bar_h };
+    out.push(Item::Rect { rect: whole, fill: None, stroke: Some(black.clone()) });
     let font: &Font = &field.scale.font;
     let size = font.size_pt;
-    for j in 0..=lv.major {
-        let y = bottom - (bottom - top) * j as f64 / lv.major as f64;
-        let mut d = String::new();
-        move_to(&mut d, bar_x + bar_w, y);
-        line_to(&mut d, bar_x + bar_w + 3.0, y);
-        out.push(Item::Path { d, fill: None, stroke: Some(black.clone()) });
-        let label = format_level(lv.major_level(j), 4);
+    // the length of the ticks and the distance of the labels from the bar
+    let (tick, gap) = match place {
+        None => (3.0, 6.0),
+        Some(p) if p.ticks => (0.47 * size, 1.1 * size),
+        Some(_) => (0.0, 0.1 * size),
+    };
+    for (fraction, value) in scale_labels(lv, place.map(|p| p.labels)) {
+        let y = bottom - (bottom - top) * fraction;
+        if tick > 0.0 {
+            let mut d = String::new();
+            move_to(&mut d, bar_x + bar_w, y);
+            line_to(&mut d, bar_x + bar_w + tick, y);
+            out.push(Item::Path { d, fill: None, stroke: Some(black.clone()) });
+        }
+        let label = format_level(value, 4);
         let baseline = y + (text::ASCENT - text::DESCENT) / 2.0 * size;
-        text::place(out, env.measurer, &label, font, size, (bar_x + bar_w + 6.0, baseline), Anchor::Start, 0.0);
+        text::place(out, env.measurer, &label, font, size, (bar_x + bar_w + gap, baseline), Anchor::Start, 0.0);
     }
     let title = field.scale.title.clone().unwrap_or_else(|| grid.z_label.clone());
     if !title.is_empty() {
         let tsize = field.scale.title_font.size_pt;
+        // a label at the top of the bar reaches up into the place of the title
+        let at_top = place.is_some() && scale_labels(lv, place.map(|p| p.labels)).last().is_some_and(|l| l.0 > 0.999);
+        let over = if at_top { (0.55 * size - end).max(0.0) } else { 0.0 };
         text::place(
             out,
             env.measurer,
             &title,
             &field.scale.title_font,
             tsize,
-            (bar_x + bar_w / 2.0, f.y - 0.45 * tsize),
+            (bar_x + bar_w / 2.0, bar_y - 0.45 * tsize - over),
             Anchor::Middle,
             0.0,
         );
@@ -829,7 +934,7 @@ mod tests {
     fn major_levels_reproduce_the_float_noise_of_origins_labels() {
         // z from -3.3 to 3.3: Origin's middle label reads -4.441E-16, not 0.
         let (lo, hi) = auto_range(-3.3, 3.3);
-        let lv = Levels { lo, hi, major: 8, minor: 5 };
+        let lv = Levels { lo, hi, major: 8, minor: 5, table: None };
         assert_eq!(format_level(lv.major_level(4), 4), "-4.441E-16");
         assert_eq!(format_level(lv.major_level(0), 4), "-3.300");
     }

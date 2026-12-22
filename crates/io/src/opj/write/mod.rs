@@ -172,7 +172,12 @@ fn used_range(column: &Column) -> (u32, u32) {
         ColumnData::Mixed { numbers, texts } => {
             let mut rows: Vec<usize> =
                 numbers.iter().enumerate().filter(|(_, x)| !x.is_nan()).map(|(i, _)| i).collect();
-            rows.extend(texts.keys().copied().filter(|r| numbers.get(*r).is_none_or(|x| x.is_nan())));
+            rows.extend(
+                texts
+                    .iter()
+                    .filter(|(r, t)| !t.is_empty() && numbers.get(**r).is_none_or(|x| x.is_nan()))
+                    .map(|(r, _)| *r),
+            );
             rows.sort_unstable();
             rows
         }
@@ -694,6 +699,10 @@ impl Writer {
                     data.extend_from_slice(&[1, 0]);
                     data.extend_from_slice(bytes);
                     data.resize(data.len() + size - 2 - bytes.len(), 0);
+                }
+                None if column.data.is_empty_cell(row) => {
+                    data.extend_from_slice(&[1, 0]);
+                    data.resize(data.len() + size - 2, 0);
                 }
                 None => {
                     // a number, or a missing number for an empty cell

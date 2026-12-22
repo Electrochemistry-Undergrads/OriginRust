@@ -367,11 +367,13 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T743](T743-opju-parity.md) | Read `.opju` projects with the same result as `.opj` ones (graphs, tables, formulas, matrices, notes, folders) | L | done 2026-12-22 (cloud session) |
-| [T744](T744-imported-graph-look.md) | Imported graphs look as in Origin: hidden plots, reversed axes, inset scale, label factors, fills and gradients, drawn objects (both formats) | L | working 2026-12-22 (cloud session) |
+| [T744](T744-imported-graph-look.md) | Imported graphs look as in Origin: hidden plots, reversed axes, inset scale, label factors, fills and gradients, drawn objects (both formats) | L | done 2026-12-22 (cloud session) |
 | [T740](T740-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | working 2026-12-22: run on X11 and Wayland in virtual sessions, Copy Page and file windows fixed; left: a person using it on a real GNOME or KDE desktop |
 | [T741](T741-ivium-import.md) | Import Ivium potentiostat `.idf` and `.ids` files | S | done 2026-12-22 (import-ivium.md) |
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
 | [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
+| [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | in progress 2026-12-22 (cloud session) |
+| [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | in progress 2026-12-22 (cloud session) |
 | [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | open |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |

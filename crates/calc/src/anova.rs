@@ -166,7 +166,11 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
     if n <= k {
         return Err(AnovaError::NoReplication);
     }
-    let grand_mean = stats.iter().map(|s| s.mean * s.n as f64).sum::<f64>() / n;
+    let grand_mean = if stats.iter().all(|s| s.mean == stats[0].mean) {
+        stats[0].mean
+    } else {
+        stats.iter().map(|s| s.mean * s.n as f64).sum::<f64>() / n
+    };
     let ss_model: f64 = stats.iter().map(|s| s.n as f64 * (s.mean - grand_mean).powi(2)).sum();
     let ss_error: f64 = stats.iter().filter(|s| s.n > 1).map(|s| (s.n as f64 - 1.0) * s.sd * s.sd).sum();
     let (df_model, df_error) = (k - 1.0, n - k);
@@ -177,7 +181,7 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
     } else if f.is_infinite() {
         0.0
     } else {
-        FisherSnedecor::new(df_model, df_error).map(|d| 1.0 - d.cdf(f)).unwrap_or(f64::NAN)
+        FisherSnedecor::new(df_model, df_error).map(|d| d.sf(f)).unwrap_or(f64::NAN)
     };
     let ss_total = ss_model + ss_error;
     let root_mse = ms_error.sqrt();
@@ -274,7 +278,7 @@ pub fn compare_means(
                     let f = t * t / (k as f64 - 1.0);
                     let dist = FisherSnedecor::new(k as f64 - 1.0, dfe).expect("positive degrees of freedom");
                     let crit = dist.inverse_cdf(1.0 - alpha);
-                    (f, if f.is_infinite() { 0.0 } else { 1.0 - dist.cdf(f) }, ((k as f64 - 1.0) * crit).sqrt() * se)
+                    (f, if f.is_infinite() { 0.0 } else { dist.sf(f) }, ((k as f64 - 1.0) * crit).sqrt() * se)
                 }
             };
             out.push(Comparison {
@@ -578,6 +582,15 @@ mod tukey_tail_tests {
 
 #[cfg(test)]
 mod tests {
+    /// Equal values everywhere: 0 / 0, not the quotient of two rounding errors. A strong effect keeps its small p.
+    #[test]
+    fn equal_values_have_no_f_and_a_strong_effect_keeps_a_small_p() {
+        let same = anova_one_way(&[&[0.1; 3][..], &[0.1; 7], &[0.1; 6]]).unwrap();
+        assert!(same.p.is_nan(), "{same:?}");
+        let far = anova_one_way(&[&[1.0, 1.1, 0.9, 1.0, 1.05], &[900.0, 900.1, 899.9, 900.0, 900.05]]).unwrap();
+        assert!(far.p > 0.0 && far.p < 1e-25, "{}", far.p);
+    }
+
     #[test]
     fn infinite_data_do_not_panic_in_comparisons() {
         let (a, b, c) = ([1.0, 2.0, 3.0], [2.0, f64::INFINITY, 4.0], [5.0, 6.0, 8.0]);

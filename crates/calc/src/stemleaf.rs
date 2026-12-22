@@ -61,11 +61,22 @@ pub fn auto_leaf_unit(values: &[f64]) -> f64 {
     10f64.powi(span.log10().floor() as i32 - 1)
 }
 
-/// The display of the finite values of `data`; `None` when there is none or the unit is not usable.
-pub fn stem_and_leaf(data: &[f64], o: &StemLeafOptions) -> Option<StemLeaf> {
+/// Why there is no display.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StemLeafError {
+    /// No finite value.
+    Empty,
+    /// A leaf unit that is not a positive number.
+    BadUnit(f64),
+    /// A leaf unit so small that the display would have more than 10 000 stems.
+    TooManyStems(f64),
+}
+
+/// The display of the finite values of `data`.
+pub fn stem_and_leaf(data: &[f64], o: &StemLeafOptions) -> Result<StemLeaf, StemLeafError> {
     let mut values: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
     if values.is_empty() {
-        return None;
+        return Err(StemLeafError::Empty);
     }
     values.sort_by(f64::total_cmp);
     let (mut low, mut high) = (Vec::new(), Vec::new());
@@ -79,17 +90,25 @@ pub fn stem_and_leaf(data: &[f64], o: &StemLeafOptions) -> Option<StemLeaf> {
     }
     let unit = match o.leaf_unit {
         Some(u) if u > 0.0 && u.is_finite() => u,
-        Some(_) => return None,
+        Some(u) => return Err(StemLeafError::BadUnit(u)),
         None => auto_leaf_unit(&values),
     };
     // (negative, stem, leaf) of each value: the digits of |v| / unit, cut toward zero.
     let digits: Vec<(bool, i64, i64)> = values
         .iter()
         .map(|&v| {
-            let n = (v.abs() / unit + 1e-9).floor() as i64;
+            let q = v.abs() / unit;
+            let n = (q + (4.0 * f64::EPSILON * q).max(1e-9)).floor() as i64;
             (v < 0.0, n / 10, n % 10)
         })
         .collect();
+    // One line per stem, empty ones too: a unit far too small for the data would make millions of them.
+    const MAX_LINES: i64 = 10_000;
+    let signed = |&(neg, stem, _): &(bool, i64, i64)| if neg { -stem } else { stem };
+    let (first, last) = digits.iter().map(signed).fold((i64::MAX, i64::MIN), |(a, b), s| (a.min(s), b.max(s)));
+    if !digits.is_empty() && last.saturating_sub(first) > MAX_LINES {
+        return Err(StemLeafError::TooManyStems(unit));
+    }
     let stems = |split: bool| -> std::collections::BTreeMap<i64, Vec<i64>> {
         let h = if split { 2 } else { 1 };
         let mut lines: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
@@ -129,7 +148,7 @@ pub fn stem_and_leaf(data: &[f64], o: &StemLeafOptions) -> Option<StemLeaf> {
     if !high.is_empty() {
         out.push(StemLine { stem: "High".into(), leaves: list(&high), count: high.len() });
     }
-    Some(StemLeaf { unit, split, lines: out })
+    Ok(StemLeaf { unit, split, lines: out })
 }
 
 #[cfg(test)]
@@ -138,6 +157,14 @@ mod tests {
 
     fn rows(s: &StemLeaf) -> Vec<(String, String, usize)> {
         s.lines.iter().map(|l| (l.stem.clone(), l.leaves.clone(), l.count)).collect()
+    }
+
+    #[test]
+    fn a_unit_far_too_small_for_the_data_is_refused() {
+        let o = StemLeafOptions { leaf_unit: Some(1e-9), ..Default::default() };
+        assert!(matches!(stem_and_leaf(&[0.0, 1e6], &o), Err(StemLeafError::TooManyStems(_))));
+        let o = StemLeafOptions { leaf_unit: Some(1e-300), ..Default::default() };
+        assert!(stem_and_leaf(&[-1e300, 1e300], &o).is_err());
     }
 
     #[test]
@@ -185,7 +212,7 @@ mod tests {
             stem_and_leaf(&data[..10], &StemLeafOptions { leaf_unit: Some(1.0), max_leaves: 4, ..Default::default() })
                 .unwrap();
         assert_eq!((capped.lines[0].leaves.as_str(), capped.lines[0].count), ("0123+6", 10));
-        assert!(stem_and_leaf(&[f64::NAN], &StemLeafOptions::default()).is_none());
+        assert_eq!(stem_and_leaf(&[f64::NAN], &StemLeafOptions::default()), Err(StemLeafError::Empty));
         assert_eq!(auto_leaf_unit(&[0.5, 4.9]), 0.1);
     }
 }

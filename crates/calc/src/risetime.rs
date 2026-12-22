@@ -22,17 +22,17 @@ pub struct RiseTime {
     pub time: f64,
 }
 
-/// The X where the curve, from row `from` on, first crosses `level` in the direction `up`.
+/// The X where the curve, from row `from` on, first crosses `level` in the direction `up`. Missing points are
+/// skipped: the line joins their neighbours, as in the level crossings and the integral.
 fn crossing(x: &[f64], y: &[f64], from: usize, to: usize, level: f64, up: bool) -> Option<(usize, f64)> {
-    for i in from..to {
-        let (y0, y1) = (y[i], y[i + 1]);
-        if !(y0.is_finite() && y1.is_finite() && x[i].is_finite() && x[i + 1].is_finite()) {
-            continue;
-        }
+    let points: Vec<usize> = (from..=to).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
+    for pair in points.windows(2) {
+        let (i, j) = (pair[0], pair[1]);
+        let (y0, y1) = (y[i], y[j]);
         let hit = if up { y0 < level && y1 >= level } else { y0 > level && y1 <= level };
         if hit {
             let t = (level - y0) / (y1 - y0);
-            return Some((i, x[i] + t * (x[i + 1] - x[i])));
+            return Some((i, x[i] + t * (x[j] - x[i])));
         }
     }
     None
@@ -90,6 +90,13 @@ pub fn rise_time(x: &[f64], y: &[f64], (first, last): (usize, usize), lo_pct: f6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_point_in_the_step_joins_its_neighbours() {
+        let x = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        let r = rise_time(&x, &[0.0, 0.0, f64::NAN, 10.0, 10.0, 10.0], (0, 5), 10.0, 90.0).unwrap();
+        assert!((r.x_start - 1.2).abs() < 1e-12 && (r.x_end - 2.8).abs() < 1e-12, "{r:?}");
+    }
 
     #[test]
     fn a_ramp_rises_between_its_10_and_90_percent_points() {

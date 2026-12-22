@@ -70,6 +70,7 @@ pub struct Stability {
     inverse: Vec<Vec<f64>>,
     theta: Vec<f64>,
     groups: usize,
+    clock: Clock,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -168,6 +169,27 @@ fn row(model: StabilityModel, g: usize, b: usize, t: f64) -> Vec<f64> {
     }
 }
 
+/// The times of the design: about their mean and over their largest distance from it, so that a date (45000 days) or a
+/// small unit does not make the matrix look singular.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Clock {
+    origin: f64,
+    unit: f64,
+}
+
+impl Clock {
+    fn of(data: &[(usize, f64, f64)]) -> Clock {
+        let times: Vec<f64> = data.iter().map(|d| d.1).collect();
+        let origin = crate::util::mean(&times);
+        let unit = times.iter().map(|t| (t - origin).abs()).fold(0.0, f64::max);
+        Clock { origin, unit: if unit > 0.0 { unit } else { 1.0 } }
+    }
+
+    fn at(self, t: f64) -> f64 {
+        (t - self.origin) / self.unit
+    }
+}
+
 struct Fitted {
     theta: Vec<f64>,
     inverse: Vec<Vec<f64>>,
@@ -208,12 +230,22 @@ fn f_sf(f: f64, d1: f64, d2: f64) -> f64 {
 impl Stability {
     /// The fitted mean of batch `b` at time `t`.
     pub fn mean(&self, b: usize, t: f64) -> f64 {
-        row(self.model, self.groups, b, t).iter().zip(&self.theta).map(|(a, c)| a * c).sum()
+        row(self.model, self.groups, b, self.clock.at(t)).iter().zip(&self.theta).map(|(a, c)| a * c).sum()
+    }
+
+    /// The slope of batch `b`'s line.
+    fn slope(&self, b: usize) -> f64 {
+        let slope = match self.model {
+            StabilityModel::Separate => self.theta[self.groups + b],
+            StabilityModel::CommonSlope => self.theta[self.groups],
+            StabilityModel::Pooled => self.theta[1],
+        };
+        slope / self.clock.unit
     }
 
     /// The half width of the confidence bound of batch `b`'s mean at time `t`.
     pub fn half_width(&self, b: usize, t: f64) -> f64 {
-        let r = row(self.model, self.groups, b, t);
+        let r = row(self.model, self.groups, b, self.clock.at(t));
         let q: f64 = (0..r.len()).map(|i| (0..r.len()).map(|j| r[i] * self.inverse[i][j] * r[j]).sum::<f64>()).sum();
         self.t * (self.mse * q).sqrt()
     }
@@ -247,17 +279,19 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         return Err(StabilityError::NoResidualDf);
     }
     let gf = g as f64;
+    let clock = Clock::of(&data);
+    let scaled: Vec<(usize, f64, f64)> = data.iter().map(|&(b, t, y)| (b, clock.at(t), y)).collect();
     let (model, p_slopes, p_intercepts, chosen) = if g == 1 {
-        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled, 1, &data)?)
+        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled, 1, &scaled)?)
     } else {
-        let m1 = fit(StabilityModel::Separate, g, &data)?;
-        let m2 = fit(StabilityModel::CommonSlope, g, &data)?;
+        let m1 = fit(StabilityModel::Separate, g, &scaled)?;
+        let m2 = fit(StabilityModel::CommonSlope, g, &scaled)?;
         let df1 = (n - 2 * g) as f64;
         let p_slopes = f_sf(((m2.sse - m1.sse) / (gf - 1.0)) / (m1.sse / df1), gf - 1.0, df1);
         if p_slopes < opts.alpha {
             (StabilityModel::Separate, p_slopes, f64::NAN, m1)
         } else {
-            let m3 = fit(StabilityModel::Pooled, g, &data)?;
+            let m3 = fit(StabilityModel::Pooled, g, &scaled)?;
             let df2 = (n - g - 1) as f64;
             let p_int = f_sf(((m3.sse - m2.sse) / (gf - 1.0)) / (m2.sse / df2), gf - 1.0, df2);
             if p_int < opts.alpha {
@@ -283,6 +317,7 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         inverse: chosen.inverse,
         theta: chosen.theta,
         groups: g,
+        clock,
     };
     let last = data.iter().map(|d| d.1).fold(0.0, f64::max);
     for b in 0..g {
@@ -296,7 +331,7 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         if margin(0.0) <= 0.0 {
             return Err(StabilityError::OutAtStart);
         }
-        let end = HORIZON * last.max(1.0);
+        let end = HORIZON * if last > 0.0 { last } else { 1.0 };
         let steps = 2000;
         let mut life = f64::INFINITY;
         let mut a = 0.0;
@@ -323,7 +358,7 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         s.batches.push(BatchLine {
             n: data.iter().filter(|d| d.0 == b).count(),
             intercept: s.mean(b, 0.0),
-            slope: s.mean(b, 1.0) - s.mean(b, 0.0),
+            slope: s.slope(b),
             shelf_life: life,
         });
     }

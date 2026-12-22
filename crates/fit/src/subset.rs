@@ -69,11 +69,30 @@ pub fn best_subsets(xs: &[Vec<f64>], y: &[f64]) -> Result<SubsetResult, FitError
     let yv: Vec<f64> = used.iter().map(|&i| y[i]).collect();
     let mean = yv.iter().sum::<f64>() / n as f64;
     let tss: f64 = yv.iter().map(|v| (v - mean) * (v - mean)).sum();
+    // Each predictor minus its mean and divided by its length: the intercept drops out and neither an offset nor the
+    // unit of a predictor matters. One without spread becomes 0 and adds nothing.
+    let columns: Vec<Vec<f64>> = xs
+        .iter()
+        .map(|x| {
+            let v: Vec<f64> = used.iter().map(|&i| x[i]).collect();
+            let largest = v.iter().fold(0.0f64, |m, a| m.max(a.abs()));
+            let mean = v.iter().sum::<f64>() / n as f64;
+            // Twice, because the mean of values with a large offset is itself rounded.
+            let rest = v.iter().map(|a| a - mean).sum::<f64>() / n as f64;
+            let centred: Vec<f64> = v.iter().map(|a| a - mean - rest).collect();
+            let peak = centred.iter().fold(0.0f64, |m, a| m.max(a.abs()));
+            if peak <= 4.0 * f64::EPSILON * largest {
+                return vec![0.0; n];
+            }
+            let length = peak * centred.iter().map(|a| (a / peak).powi(2)).sum::<f64>().sqrt();
+            centred.iter().map(|a| a / length).collect()
+        })
+        .collect();
     let rss_of = |vars: &[usize]| -> Result<f64, FitError> {
-        let a = DMatrix::from_fn(n, vars.len() + 1, |r, c| if c == 0 { 1.0 } else { xs[vars[c - 1]][used[r]] });
-        let b = DVector::from_vec(yv.clone());
+        let a = DMatrix::from_fn(n, vars.len(), |r, c| columns[vars[c]][r]);
+        let b = DVector::from_iterator(n, yv.iter().map(|v| v - mean));
         let svd = a.clone().svd(true, true);
-        let coef = svd.solve(&b, 1e-12).map_err(|e| FitError::Failed(e.to_string()))?;
+        let coef = svd.solve(&b, 1e-10).map_err(|e| FitError::Failed(e.to_string()))?;
         Ok((b - a * coef).norm_squared())
     };
     let all: Vec<usize> = (0..p).collect();

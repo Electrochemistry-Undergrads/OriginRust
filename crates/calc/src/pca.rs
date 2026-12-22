@@ -101,7 +101,7 @@ pub struct Pca {
 
 fn mean_sd(v: &[f64]) -> (f64, f64) {
     let n = v.len() as f64;
-    let m = v.iter().sum::<f64>() / n;
+    let m = crate::util::mean(v);
     let ss = v.iter().map(|x| (x - m) * (x - m)).sum::<f64>();
     (m, if v.len() > 1 { (ss / (n - 1.0)).sqrt() } else { f64::NAN })
 }

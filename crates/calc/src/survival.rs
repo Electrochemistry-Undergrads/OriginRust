@@ -310,11 +310,13 @@ pub struct RankResult {
     pub p: f64,
 }
 
-/// Compares the survival of groups, each `(times, censored)`; NaN times are left out.
+/// Compares the survival of groups, each `(times, censored)`; NaN and negative times are left out, as
+/// [`kaplan_meier`] does. A group that is never at risk at an event says nothing about the comparison and does not
+/// count in the degrees of freedom.
 pub fn rank_test(groups: &[(Vec<f64>, Vec<bool>)], test: RankTest) -> Result<RankResult, SurvivalError> {
     let groups: Vec<Vec<(f64, bool)>> = groups
         .iter()
-        .map(|(t, c)| t.iter().zip(c).filter(|(t, _)| !t.is_nan()).map(|(&t, &c)| (t, c)).collect::<Vec<_>>())
+        .map(|(t, c)| t.iter().zip(c).filter(|(t, _)| **t >= 0.0).map(|(&t, &c)| (t, c)).collect::<Vec<_>>())
         .filter(|g| !g.is_empty())
         .collect();
     let k = groups.len();
@@ -361,12 +363,18 @@ pub fn rank_test(groups: &[(Vec<f64>, Vec<bool>)], test: RankTest) -> Result<Ran
             }
         }
     }
-    let chi_square = match cov.try_inverse() {
+    // The covariance is singular when a group is never at risk: its rank is the number of degrees of freedom, and
+    // the directions without variance are left out.
+    let eigen = cov.clone().symmetric_eigen();
+    let least = 1e-10 * eigen.eigenvalues.max();
+    let kept: Vec<usize> = (0..m).filter(|&i| least > 0.0 && eigen.eigenvalues[i] > least).collect();
+    let chi_square = match if kept.len() == m { cov.try_inverse() } else { None } {
         Some(inv) => (diff.transpose() * inv * &diff)[(0, 0)],
-        None => 0.0,
+        None => kept.iter().map(|&i| eigen.eigenvectors.column(i).dot(&diff).powi(2) / eigen.eigenvalues[i]).sum(),
     };
-    let p = ChiSquared::new(m as f64).expect("df").sf(chi_square);
-    Ok(RankResult { chi_square, df: m, p })
+    let df = if kept.is_empty() { m } else { kept.len() };
+    let p = ChiSquared::new(df as f64).expect("df").sf(chi_square);
+    Ok(RankResult { chi_square, df, p })
 }
 
 #[cfg(test)]

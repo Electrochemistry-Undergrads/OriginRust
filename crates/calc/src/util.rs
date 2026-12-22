@@ -1,5 +1,34 @@
 //! Small shared helpers.
 
+/// Mean of `v` (NaN when empty). Equal values give exactly that value: the rounding of their sum would leave them a
+/// spread near 1e-17 instead of 0, and every quotient by it would be noise.
+pub(crate) fn mean(v: &[f64]) -> f64 {
+    match v.first() {
+        Some(first) if v.iter().all(|x| x == first) => *first,
+        _ => v.iter().sum::<f64>() / v.len() as f64,
+    }
+}
+
+/// The columns of the rows `x` about their means and over their largest distance from it, with those means and sizes. A
+/// model with a constant (or one that a shift of a covariate cannot change) is solved on these: exponentials and normal
+/// equations of a covariate far from 0, a calendar year for one, lose their digits. The size of a constant column is 0
+/// and its values stay 0.
+pub(crate) fn standard_columns(x: &[Vec<f64>]) -> (Vec<Vec<f64>>, Vec<f64>, Vec<f64>) {
+    let p = x.first().map_or(0, Vec::len);
+    let (means, sizes): (Vec<f64>, Vec<f64>) = (0..p)
+        .map(|j| {
+            let column: Vec<f64> = x.iter().map(|r| r[j]).collect();
+            let m = mean(&column);
+            (m, column.iter().map(|v| (v - m).abs()).fold(0.0, f64::max))
+        })
+        .unzip();
+    let z = x
+        .iter()
+        .map(|r| (0..p).map(|j| if sizes[j] > 0.0 { (r[j] - means[j]) / sizes[j] } else { 0.0 }).collect())
+        .collect();
+    (z, means, sizes)
+}
+
 /// Least-squares polynomial fit of degree `deg` to `(xs, ys)`, returning the coefficients
 /// `c[0] + c[1] u + c[2] u^2 + ...` in the variable `u = (x - x0) / scale`, together with `scale`.
 /// Returns `None` when the system is singular.

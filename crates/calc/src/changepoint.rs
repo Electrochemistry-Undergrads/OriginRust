@@ -122,24 +122,24 @@ pub struct ChangePoints {
 
 /// Prefix sums for O(1) segment costs.
 struct Sums {
+    /// The whole series' mean, taken off the values first: sums of large values would lose the spread.
+    mean: f64,
     s: Vec<f64>,
+    /// Sums of squares about the whole series' mean.
     s2: Vec<f64>,
-    /// Sums of squares about the whole series' mean (variance model).
-    c2: Vec<f64>,
 }
 
 impl Sums {
     fn new(x: &[f64]) -> Sums {
-        let mean = x.iter().sum::<f64>() / x.len() as f64;
+        let mean = crate::util::mean(x);
         let mut s = vec![0.0; x.len() + 1];
         let mut s2 = vec![0.0; x.len() + 1];
-        let mut c2 = vec![0.0; x.len() + 1];
         for (i, v) in x.iter().enumerate() {
-            s[i + 1] = s[i] + v;
-            s2[i + 1] = s2[i] + v * v;
-            c2[i + 1] = c2[i] + (v - mean) * (v - mean);
+            let c = v - mean;
+            s[i + 1] = s[i] + c;
+            s2[i + 1] = s2[i] + c * c;
         }
-        Sums { s, s2, c2 }
+        Sums { mean, s, s2 }
     }
 
     /// Sum of squares about the segment's own mean, of positions `a..b` (b exclusive).
@@ -196,7 +196,7 @@ pub fn change_points(
     let owned = Sums::new(x);
     let sums = &owned;
     let mut sigma = f64::NAN;
-    let total_var = sums.c2[n] / n as f64;
+    let total_var = sums.s2[n] / n as f64;
     if total_var <= 0.0 {
         return Err(ChangePointError::ConstantSeries);
     }
@@ -213,7 +213,7 @@ pub fn change_points(
         }
         ChangeKind::Variance => Box::new(move |a, b| {
             let m = (b - a) as f64;
-            let v = ((sums.c2[b] - sums.c2[a]) / m).max(floor);
+            let v = ((sums.s2[b] - sums.s2[a]) / m).max(floor);
             m * ((2.0 * std::f64::consts::PI).ln() + v.ln() + 1.0)
         }),
         ChangeKind::MeanVariance => Box::new(move |a, b| {
@@ -271,7 +271,7 @@ pub fn change_points(
         .map(|w| {
             let (a, b) = (w[0], w[1]);
             let k = (b - a) as f64;
-            let mean = (sums.s[b] - sums.s[a]) / k;
+            let mean = sums.mean + (sums.s[b] - sums.s[a]) / k;
             let sd = if b - a > 1 { (sums.ss(a, b) / (k - 1.0)).sqrt() } else { f64::NAN };
             Segment { start: a, end: b - 1, mean, sd }
         })

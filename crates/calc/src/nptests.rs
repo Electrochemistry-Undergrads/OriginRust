@@ -19,7 +19,7 @@ fn normal_cdf(z: f64) -> f64 {
 }
 
 fn chi_square_sf(x: f64, df: f64) -> f64 {
-    ChiSquared::new(df).map_or(f64::NAN, |d| 1.0 - d.cdf(x))
+    ChiSquared::new(df).map_or(f64::NAN, |d| d.sf(x))
 }
 
 // ----- sign test --------------------------------------------------------------------------------------------
@@ -84,8 +84,8 @@ pub fn sign_test(a: &[f64], b: &[f64], tail: Tail) -> Option<SignTest> {
         let zz = ((less as f64 - nf / 2.0).abs() - 0.5) / (nf.sqrt() / 2.0);
         z = Some(zz);
         match tail {
-            Tail::Two => (2.0 * (1.0 - normal_cdf(zz.abs()))).min(1.0),
-            Tail::Upper => 1.0 - normal_cdf(zz),
+            Tail::Two => (2.0 * normal_cdf(-zz.abs())).min(1.0),
+            Tail::Upper => normal_cdf(-zz),
             Tail::Lower => normal_cdf(zz),
         }
     };

@@ -329,7 +329,15 @@ pub fn life_regression_arbitrary(
 
 /// The maximization shared by both entry points: `start_lt` are the log times of the start's least squares over the
 /// rows where `used` holds (the failures, or every row that is not right-censored).
+///
+/// The covariates are taken about their means and scaled; the intercept, the coefficients and their covariance are
+/// turned back at the end.
 fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
+    let (scaled, means, sizes) = crate::util::standard_columns(data.x);
+    if sizes.iter().any(|v| *v <= 0.0) {
+        return Err(LifeRegError::NoConvergence);
+    }
+    let data = Data { x: &scaled, ..data };
     let (x, dist) = (data.x, data.dist);
     let n = data.lt.len();
     let p = x[0].len();
@@ -409,7 +417,26 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
     }
     let h = data.hessian(&theta);
     let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
-    let cov = invert(&neg).ok_or(LifeRegError::NoConvergence)?;
+    let near = invert(&neg).ok_or(LifeRegError::NoConvergence)?;
+    // b_j = g_j / s_j and b_0 = g_0 - sum g_j m_j / s_j.
+    let back: Vec<Vec<f64>> = (0..free)
+        .map(|i| {
+            (0..free)
+                .map(|j| match (i, j) {
+                    (0, j) if j > 0 && j < k => -means[j - 1] / sizes[j - 1],
+                    (i, j) if i == j && i > 0 && i < k => 1.0 / sizes[i - 1],
+                    (i, j) => f64::from(u8::from(i == j)),
+                })
+                .collect()
+        })
+        .collect();
+    let theta: Vec<f64> = back.iter().map(|r| r.iter().zip(&theta).map(|(a, b)| a * b).sum()).collect();
+    let cov: Vec<Vec<f64>> = (0..free)
+        .map(|i| {
+            let left: Vec<f64> = (0..free).map(|c| (0..free).map(|r| back[i][r] * near[r][c]).sum()).collect();
+            (0..free).map(|j| left.iter().zip(&back[j]).map(|(a, b)| a * b).sum()).collect()
+        })
+        .collect();
     let se: Vec<f64> = (0..k).map(|i| cov[i][i].max(0.0).sqrt()).collect();
     let z: Vec<f64> = theta[..k].iter().zip(&se).map(|(b, s)| b / s).collect();
     let p = z.iter().map(|v| 2.0 * std_normal().sf(v.abs())).collect();

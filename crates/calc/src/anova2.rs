@@ -145,7 +145,7 @@ pub(crate) fn f_test(ss: f64, df: f64, mse: f64, dfe: f64) -> (f64, f64) {
         return if ms > 0.0 { (f64::INFINITY, 0.0) } else { (f64::NAN, f64::NAN) };
     }
     let f = ms / mse;
-    let p = FisherSnedecor::new(df, dfe).map(|d| 1.0 - d.cdf(f)).unwrap_or(f64::NAN);
+    let p = FisherSnedecor::new(df, dfe).map(|d| d.sf(f)).unwrap_or(f64::NAN);
     (f, p)
 }
 

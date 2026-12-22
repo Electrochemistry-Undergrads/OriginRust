@@ -57,6 +57,13 @@ impl std::fmt::Display for BinScatterError {
 
 impl std::error::Error for BinScatterError {}
 
+/// The number of the bin that starts at or below `q` widths. A value typed on an edge (0.3 with the width 0.1) may lie
+/// a rounding error below it and still belongs to the bin that starts there.
+fn bin_number(q: f64) -> f64 {
+    let edge = q.round();
+    if (q - edge).abs() <= (4.0 * f64::EPSILON * edge.abs().max(1.0)).min(1e-6) { edge } else { q.floor() }
+}
+
 fn bin_of(points: &[(f64, f64)], x_from: f64, x_to: f64) -> Bin {
     let n = points.len();
     let k = n as f64;
@@ -77,15 +84,15 @@ pub fn binned_scatter(x: &[f64], y: &[f64], rule: BinRule) -> Result<Vec<Bin>, B
         BinRule::Width(w) if !(w.is_finite() && w > 0.0) => Err(BinScatterError::NoBins),
         BinRule::Width(_) if points.is_empty() => Err(BinScatterError::TooFewPoints(0)),
         BinRule::Width(w) => {
-            let first = (points[0].0 / w).floor();
-            let last = (points[points.len() - 1].0 / w).floor();
+            let first = bin_number(points[0].0 / w);
+            let last = bin_number(points[points.len() - 1].0 / w);
             if last - first >= 10_000.0 {
                 return Err(BinScatterError::TooManyBins);
             }
             let k = (last - first) as usize + 1;
             let mut groups: Vec<Vec<(f64, f64)>> = vec![Vec::new(); k];
             for p in &points {
-                let b = ((p.0 / w).floor() - first).clamp(0.0, (k - 1) as f64) as usize;
+                let b = (bin_number(p.0 / w) - first).clamp(0.0, (k - 1) as f64) as usize;
                 groups[b].push(*p);
             }
             Ok(groups
@@ -114,7 +121,7 @@ pub fn binned_scatter(x: &[f64], y: &[f64], rule: BinRule) -> Result<Vec<Bin>, B
             let width = (hi - lo) / k as f64;
             let mut groups: Vec<Vec<(f64, f64)>> = vec![Vec::new(); k];
             for p in &points {
-                let b = if width > 0.0 { (((p.0 - lo) / width) as usize).min(k - 1) } else { 0 };
+                let b = if width > 0.0 { (bin_number((p.0 - lo) / width) as usize).min(k - 1) } else { 0 };
                 groups[b].push(*p);
             }
             Ok(groups

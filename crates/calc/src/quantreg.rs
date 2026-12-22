@@ -130,23 +130,51 @@ pub fn quantile_regression_with(
     if p == 0 || n < p {
         return Err(QuantRegError::TooFewPoints { have: n, need: p.max(1) });
     }
-    let x =
-        DMatrix::from_fn(n, p, |r, c| if intercept && c == 0 { 1.0 } else { xs[c - usize::from(intercept)][rows[r]] });
-    let yv = DVector::from_iterator(n, rows.iter().map(|&i| y[i]));
-    if x.clone().svd(false, false).rank(1e-12 * x.norm().max(1.0)) < p {
+    // Solved on scaled columns, with an intercept taken about a middle value: a column far from 0 or in a small unit
+    // would look linearly dependent. `back` turns the coefficients to the columns' own units.
+    let first = usize::from(intercept);
+    let power = |v: f64| if v > 0.0 { v.log2().ceil().exp2() } else { 1.0 };
+    let frame = |v: &[f64], middle: f64| {
+        let middle = if intercept { middle } else { 0.0 };
+        (middle, power(v.iter().map(|a| (a - middle).abs()).fold(0.0, f64::max)))
+    };
+    let mut z = DMatrix::from_element(n, p, 1.0);
+    let mut back = DMatrix::identity(p, p);
+    for (c, column) in xs.iter().enumerate() {
+        let v: Vec<f64> = rows.iter().map(|&i| column[i]).collect();
+        let (middle, size) = frame(&v, crate::util::mean(&v));
+        for (r, a) in v.iter().enumerate() {
+            z[(r, c + first)] = (a - middle) / size;
+        }
+        back[(c + first, c + first)] = 1.0 / size;
+        if intercept {
+            back[(0, c + first)] = -middle / size;
+        }
+    }
+    let ys: Vec<f64> = rows.iter().map(|&i| y[i]).collect();
+    // About one of the values, so that a coefficient on a value comes back as that value.
+    let (y_middle, y_size) = frame(&ys, ys[0]);
+    let ys: Vec<f64> = ys.iter().map(|v| (v - y_middle) / y_size).collect();
+    let yv = DVector::from_column_slice(&ys);
+    if z.clone().svd(false, false).rank(1e-12 * z.norm().max(1.0)) < p {
         return Err(QuantRegError::Singular);
     }
-    let (mut b, iterations) = frisch_newton(&x, &yv, tau)?;
-    polish(&x, &yv, tau, &mut b);
-    let loss = total_loss(tau, &x, &yv, &b);
-    let ys: Vec<f64> = yv.iter().copied().collect();
+    let (mut g, iterations) = frisch_newton(&z, &yv, tau)?;
+    polish(&z, &yv, tau, &mut g);
+    let loss = total_loss(tau, &z, &yv, &g);
     let pseudo_r2 = if intercept {
         let l0 = constant_loss(tau, &ys);
         if l0 > 0.0 { 1.0 - loss / l0 } else { f64::NAN }
     } else {
         f64::NAN
     };
-    let (se, p_values, bandwidth) = standard_errors(&x, &yv, &b, tau, kind);
+    let loss = loss * y_size;
+    let mut b = &back * &g * y_size;
+    if intercept {
+        b[0] += y_middle;
+    }
+    let (se, p_values, bandwidth) = standard_errors(&z, &yv, &g, &b, &(back * y_size), tau, kind);
+    let bandwidth = bandwidth * y_size;
     Ok(QuantReg {
         tau,
         coefficients: b.iter().copied().collect(),
@@ -167,11 +195,14 @@ fn percentile(s: &[f64], p: f64) -> f64 {
     if i + 1 < s.len() { s[i] + f * (s[i + 1] - s[i]) } else { s[i] }
 }
 
-/// The standard errors, `Prob>|t|` values and bandwidth of the fit `b` (T494; see the module notes).
+/// The standard errors, `Prob>|t|` values and bandwidth of the fit `g` on the scaled columns `x` (T494; see the module
+/// notes); `back` turns `g` to the coefficients `b` (but for a shift of the intercept).
 fn standard_errors(
     x: &DMatrix<f64>,
     y: &DVector<f64>,
+    g: &DVector<f64>,
     b: &DVector<f64>,
+    back: &DMatrix<f64>,
     tau: f64,
     kind: SeKind,
 ) -> (Vec<f64>, Vec<f64>, f64) {
@@ -186,7 +217,7 @@ fn standard_errors(
         return none;
     }
     let zero = 1e-9 * y.amax();
-    let e: Vec<f64> = (y - x * b).iter().map(|&v| if v.abs() < zero { 0.0 } else { v }).collect();
+    let e: Vec<f64> = (y - x * g).iter().map(|&v| if v.abs() < zero { 0.0 } else { v }).collect();
     let mut sorted = e.clone();
     sorted.sort_by(f64::total_cmp);
     let iqr = percentile(&sorted, 0.75) - percentile(&sorted, 0.25);
@@ -213,6 +244,7 @@ fn standard_errors(
         }
         SeKind::Iid => &xtx_inv * (tau * (1.0 - tau) / (f * f)),
     };
+    let v = back * v * back.transpose();
     let se: Vec<f64> = (0..p).map(|j| v[(j, j)].max(0.0).sqrt()).collect();
     let df = (n - p) as f64;
     let t = StudentsT::new(0.0, 1.0, df).ok();
@@ -220,7 +252,7 @@ fn standard_errors(
         .iter()
         .zip(b.iter())
         .map(|(s, b)| match &t {
-            Some(t) if *s > 0.0 => 2.0 * (1.0 - t.cdf((b / s).abs())),
+            Some(t) if *s > 0.0 => 2.0 * t.sf((b / s).abs()),
             _ => f64::NAN,
         })
         .collect();
@@ -357,7 +389,7 @@ mod tests {
         assert!(close(iid.se[0], 3.221946701428397) && close(iid.se[1], 0.2689629139991902), "{:?}", iid.se);
         // The median fit is not unique here (scipy finds another vertex of the same loss): the reference uses this one.
         let r = quantile_regression(&[&x], &y, 0.5, true).unwrap();
-        assert_eq!(r.coefficients, [2.0, 0.5]);
+        assert!((r.coefficients[0] - 2.0).abs() < 1e-14 && (r.coefficients[1] - 0.5).abs() < 1e-14);
         assert!(close(r.se[0], 2.3721518776124673) && close(r.se[1], 0.19802341273008708), "{:?}", r.se);
         assert!(close(r.p_values[1], 0.02117876921717891), "{:?}", r.p_values);
         // At 0.9 with 20 points tau + hs passes 1: no errors.

@@ -26,6 +26,7 @@ pub mod igor;
 pub mod image_import;
 pub mod import_filters;
 pub mod isf;
+pub mod ivium;
 pub mod jcamp;
 pub mod jnb;
 pub mod kgraph;
@@ -244,7 +245,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670), `"sie"` (T671) or `"vamas"` (XPS).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670), `"sie"` (T671), `"ivium"` (T741) or `"vamas"` (XPS).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -598,6 +599,18 @@ pub fn import_file_with_excel(
             format: "igor",
             suggested_template: Template::Line,
             meta: vec![("Waves".to_string(), r.waves.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // An Ivium potentiostat file (T741): .idf or .ids with a primary_data line; other .idf files fall through.
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "idf" | "ids") && ivium::looks_like_ivium(&bytes) {
+        let r = ivium::read_ivium(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "ivium",
+            suggested_template: Template::Line,
+            meta: r.meta,
             warnings: r.warnings,
         });
     }

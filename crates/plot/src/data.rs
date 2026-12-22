@@ -2,6 +2,7 @@
 
 use crate::{Rect, stack};
 use argos_core::datetime::DatePattern;
+use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{
     Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot, TickFormat,
@@ -139,6 +140,8 @@ pub(crate) struct PlotData<'a> {
     pub ribbon: Option<Vec<crate::space3d::RibbonRow>>,
     /// The triangles of a 3D surface (T166); `None` for other plots.
     pub surface: Option<crate::space3d::SurfaceData>,
+    /// The points of the distribution curve of a histogram (T746); `None` without one.
+    pub distribution: Option<Vec<(f64, f64)>>,
 }
 
 /// How one curve of a colour mapped waterfall is coloured: `lo` and `hi` are the ends of the colour scale (over
@@ -174,6 +177,8 @@ pub(crate) struct BoxStats {
     pub whisker_low: f64,
     pub whisker_high: f64,
     pub outliers: Vec<f64>,
+    /// The finite values in increasing order.
+    pub values: Vec<f64>,
     /// The width of the box in X axis units ([`BOX_WIDTH`], less in a grouped box chart).
     pub width: f64,
 }
@@ -209,7 +214,19 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
     let (whisker_low, whisker_high) = inside.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
     let outliers = v.iter().copied().filter(|x| *x < lo_fence || *x > hi_fence).collect();
     let mean = v.iter().sum::<f64>() / v.len() as f64;
-    Some(BoxStats { pos, label, q1, median, q3, mean, whisker_low, whisker_high, outliers, width: BOX_WIDTH })
+    Some(BoxStats {
+        pos,
+        label,
+        q1,
+        median,
+        q3,
+        mean,
+        whisker_low,
+        whisker_high,
+        outliers,
+        values: v,
+        width: BOX_WIDTH,
+    })
 }
 
 /// Reads the rows of an indexed plot (T76) as its bars or boxes: the Y values of the rows are split by the levels
@@ -391,6 +408,34 @@ fn ix_error(plot: &Plot) -> argos_core::graph::IndexedError {
 fn histogram_points(values: &[f64], style: &argos_core::graph::HistogramStyle) -> Option<(Vec<f64>, Vec<f64>)> {
     let f = histogram_freq(values, style)?;
     Some((f.rows.iter().map(|r| r.center).collect(), f.rows.iter().map(|r| r.count as f64).collect()))
+}
+
+/// The curve of a distribution fitted to `values`, as counts: its density times the number of values and the bin size,
+/// from the start of the first bin to the end of the last one. `None` when the distribution does not fit the values.
+fn distribution_points(
+    curve: &HistogramCurve,
+    values: &[f64],
+    style: &argos_core::graph::HistogramStyle,
+) -> Option<Vec<(f64, f64)>> {
+    use argos_calc::distfit::{Family, estimate, log_likelihood};
+    const STEPS: usize = 200;
+    let family = match curve.curve {
+        DistributionCurve::Normal => Family::Normal,
+        DistributionCurve::Lognormal => Family::Lognormal,
+    };
+    let values: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    let params = estimate(family, &values).ok()?;
+    let bins = histogram_freq(&values, style)?;
+    let width = bins.bin_size * bins.rows.len() as f64;
+    let automatic = argos_core::graph::HistogramStyle { bin_size: None, ..*style };
+    let counted = if curve.automatic_bin_size { histogram_freq(&values, &automatic)?.bin_size } else { bins.bin_size };
+    let area = values.len() as f64 * counted;
+    let density = |x: f64| {
+        let d = log_likelihood(family, &params, &[x]).exp();
+        if d.is_finite() { d } else { 0.0 }
+    };
+    let x = |i: usize| bins.bin_start + width * i as f64 / STEPS as f64;
+    Some((0..=STEPS).map(|i| (x(i), density(x(i)) * area)).collect())
 }
 
 /// The bins of a histogram plot (also those of a ridgeline's block bars).
@@ -643,13 +688,17 @@ fn attach_waterfall_colors(project: &Project, layer: &Layer, plots: &mut [PlotDa
     }
 }
 
+/// The `k`-th number of a fixed sequence that fills the range -0.5..0.5 evenly.
+pub(crate) fn spread(k: usize) -> f64 {
+    ((k as f64 + 1.0) * 0.618_033_988_749_894_9).fract() - 0.5
+}
+
 /// The X value of the `k`-th row of the column scatter plot at position `g + 1` (0-based `g`): the position
 /// plus a fixed pseudo-random shift of up to 0.15 either way (the golden-ratio sequence, so the picture is the
 /// same every time). Origin's points stayed within about +-0.15 of their column (measured); its jitter rule
 /// itself was not measured, so the sequence is Argos's choice.
 fn column_jitter(g: usize, k: usize) -> f64 {
-    let u = ((k as f64 + 1.0) * 0.618_033_988_749_894_9).fract();
-    (g + 1) as f64 + (u - 0.5) * 0.30
+    (g + 1) as f64 + spread(k) * 0.30
 }
 
 /// The drawable plots of a layer, in plot order, with their stack offsets. A plot that is hidden
@@ -768,6 +817,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             wf: None,
             ribbon: None,
             surface: None,
+            distribution: None,
             label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
@@ -793,6 +843,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 // The plot shows the counts of the bins of its Y values: one point per bin.
                 let values = pd.visible_values();
                 let Some((centres, counts)) = histogram_points(&values, &plot.hist) else { continue };
+                pd.distribution =
+                    plot.decor.distribution_curve.as_ref().and_then(|c| distribution_points(c, &values, &plot.hist));
                 pd.hist_raw =
                     Some(pd.rows().filter(|r| !pd.mask.is_some_and(|m| m.contains(r))).map(|r| pd.y[r]).collect());
                 pd.start = 0;

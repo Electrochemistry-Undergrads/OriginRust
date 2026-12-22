@@ -62,6 +62,7 @@ pub(crate) fn draw_plot(
     pd: &PlotData,
     geom: &LayerGeometry,
     next: Option<&PlotData>,
+    after: Option<&PlotData>,
     m: &dyn TextMeasurer,
     label_plot_color: &impl Fn(usize) -> Option<argos_core::Color>,
 ) {
@@ -156,7 +157,11 @@ pub(crate) fn draw_plot(
         && plot.kind.has_line()
         && !plot.kind.is_area()
     {
-        draw_fill_under(out, pd, geom, color);
+        if decor.fill_under_mode == FillUnderMode::ToNextPlot {
+            draw_fill_between(out, pd, after, geom, color);
+        } else {
+            draw_fill_under(out, pd, geom, color);
+        }
     }
     if pd.err.is_some() && !plot.kind.is_bar() {
         draw_error_band(out, pd, geom);
@@ -183,6 +188,7 @@ pub(crate) fn draw_plot(
         crate::hexbin::draw_hexbin(out, pd, geom);
     } else if plot.kind.is_bar() {
         draw_columns(out, pd, geom);
+        draw_distribution_curve(out, pd, geom);
     }
     if pd.err.is_some() || pd.xerr.is_some() {
         draw_error_bars(out, pd, geom);
@@ -255,6 +261,43 @@ fn draw_fill_under(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, col
     if !d.is_empty() {
         out.push(Item::Path { d, fill: Some(color), stroke: None });
     }
+}
+
+/// The filled area between a plot and the next one of its layer (Origin's Fill to next data plot, T746). A missing point
+/// of either is left out of its outline.
+fn draw_fill_between(
+    out: &mut Vec<Item>,
+    pd: &PlotData,
+    after: Option<&PlotData>,
+    geom: &LayerGeometry,
+    color: argos_core::Color,
+) {
+    let Some(after) = after else { return };
+    let curve = |pd: &PlotData| {
+        let points: Vec<(f64, f64)> =
+            pd.line_rows().filter_map(|i| geom.checked_data_to_page(pd.x_at(i), pd.y_at(i))).collect();
+        let connect = match pd.plot.line.connect {
+            Connect::Spline if !spline_applies(pd) => Connect::Straight,
+            c => c,
+        };
+        let mut d = String::new();
+        if points.len() >= 2 {
+            polyline_path(&mut d, &points, connect);
+        }
+        crate::hit::path_points(&d)
+    };
+    let (mut outline, back) = (curve(pd), curve(after));
+    if outline.is_empty() || back.is_empty() {
+        return;
+    }
+    // the way back runs against the first curve
+    let runs_right = |c: &[(f64, f64)]| c[0].0 <= c[c.len() - 1].0;
+    if runs_right(&outline) == runs_right(&back) {
+        outline.extend(back.into_iter().rev());
+    } else {
+        outline.extend(back);
+    }
+    fill_polygon(out, &outline, color, &pd.plot.decor.fill);
 }
 
 /// Drop lines: from each point across to the left edge of the frame (the Y axis, "Horizontal")
@@ -1240,11 +1283,28 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     }
 }
 
+/// The fitted distribution over the bars of a histogram, in the line style of the plot.
+fn draw_distribution_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let Some(curve) = &pd.distribution else { return };
+    let points: Vec<(f64, f64)> =
+        curve.iter().filter_map(|&(x, y)| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y))).collect();
+    if points.len() < 2 {
+        return;
+    }
+    let mut d = String::new();
+    polyline_path(&mut d, &points, Connect::Straight);
+    let look = pd.plot.decor.distribution_curve.as_ref();
+    let color = look.and_then(|c| c.color).unwrap_or(pd.plot.line.color);
+    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt);
+    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, width.max(0.5))) });
+}
+
 /// Width of a box's whisker caps, in X axis units (measured: a tenth of the box spacing).
 const BOX_CAP: f64 = 0.1;
 /// Size of the cross at the whisker ends and of the outliers, and of the square at the mean, in pt.
 const BOX_CROSS_PT: f64 = 7.0;
-const BOX_MEAN_PT: f64 = 5.0;
+/// The part of the width of a box over which its data points are spread.
+const BOX_POINTS_WIDTH: f64 = 0.8;
 
 /// Origin's pie: a pie of 70 % of the frame height, a little left of the middle, slices clockwise
 /// from 12 o'clock outlined in black, each labelled outside with its share to two decimals, a
@@ -1358,16 +1418,57 @@ fn draw_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 
 fn draw_one_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &crate::data::BoxStats) {
     let color = pd.plot.symbol.color;
+    let look = &pd.plot.decor.boxes;
     let width = pd.plot.line.width_pt.max(0.5);
     let at = |x: f64, y: f64| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y));
     let (l, r) = (b.pos - b.width / 2.0, b.pos + b.width / 2.0);
-    if let (Some(a), Some(c)) = (at(l, b.q1), at(r, b.q3)) {
+    if look.show_box
+        && let (Some(a), Some(c)) = (at(l, b.q1), at(r, b.q3))
+    {
         out.push(Item::Rect {
             rect: Rect { x: a.0.min(c.0), y: a.1.min(c.1), w: (c.0 - a.0).abs(), h: (c.1 - a.1).abs() },
-            fill: None,
+            fill: look.fill,
             stroke: Some(Stroke::solid(color, width)),
         });
     }
+    let style = |shape, size, filled, color| SymbolStyle {
+        shape,
+        size_pt: size,
+        color,
+        filled,
+        interior: None,
+        fill_color: None,
+        edge_width_pt: width,
+        every: 1,
+    };
+    if look.show_box {
+        draw_box_lines(out, pd, geom, b);
+    }
+    if look.show_points {
+        let mut d = String::new();
+        for (k, v) in b.values.iter().enumerate() {
+            if let Some(p) = at(b.pos + crate::data::spread(k) * b.width * BOX_POINTS_WIDTH, *v) {
+                symbol_path(&mut d, look.point_shape, p.0, p.1, look.point_size_pt);
+            }
+        }
+        if !d.is_empty() {
+            out.push(symbol_item(d, &style(look.point_shape, look.point_size_pt, true, color)));
+        }
+    }
+    if let Some(p) = at(b.pos, b.mean) {
+        let mut d = String::new();
+        symbol_path(&mut d, look.mean_shape, p.0, p.1, look.mean_size_pt);
+        let color = look.mean_color.unwrap_or(color);
+        out.push(symbol_item(d, &style(look.mean_shape, look.mean_size_pt, look.mean_filled, color)));
+    }
+}
+
+/// The median, the whiskers with their caps and the crosses of a box.
+fn draw_box_lines(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &crate::data::BoxStats) {
+    let color = pd.plot.symbol.color;
+    let width = pd.plot.line.width_pt.max(0.5);
+    let at = |x: f64, y: f64| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y));
+    let (l, r) = (b.pos - b.width / 2.0, b.pos + b.width / 2.0);
     let mut d = String::new();
     let seg = |d: &mut String, p: Option<(f64, f64)>, q: Option<(f64, f64)>| {
         if let (Some(p), Some(q)) = (p, q) {
@@ -1388,23 +1489,18 @@ fn draw_one_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &cr
             symbol_path(&mut crosses, SymbolShape::Cross, p.0, p.1, BOX_CROSS_PT);
         }
     }
-    let style = |shape, size| SymbolStyle {
-        shape,
-        size_pt: size,
-        color,
-        filled: false,
-        interior: None,
-        fill_color: None,
-        edge_width_pt: width,
-        every: 1,
-    };
     if !crosses.is_empty() {
-        out.push(symbol_item(crosses, &style(SymbolShape::Cross, BOX_CROSS_PT)));
-    }
-    if let Some(p) = at(b.pos, b.mean) {
-        let mut d = String::new();
-        symbol_path(&mut d, SymbolShape::Square, p.0, p.1, BOX_MEAN_PT);
-        out.push(symbol_item(d, &style(SymbolShape::Square, BOX_MEAN_PT)));
+        let style = SymbolStyle {
+            shape: SymbolShape::Cross,
+            size_pt: BOX_CROSS_PT,
+            color,
+            filled: false,
+            interior: None,
+            fill_color: None,
+            edge_width_pt: width,
+            every: 1,
+        };
+        out.push(symbol_item(crosses, &style));
     }
 }
 

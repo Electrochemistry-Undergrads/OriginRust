@@ -1,6 +1,6 @@
 # T747: Legend > Add Legend Title
 
-**Status:** in progress 2026-12-22 (cloud session; claimed here because the board is not in the cloud).
+**Status:** paused 2026-12-22: the feature is already built as T751 on `claude/admiring-cray-k6hgak`; the owner chooses which design stays (cloud session; claimed here because the board is not in the cloud).
 **Size:** S. **Source:** greyed inventory package B3 (Graph > Legend, and the right-click menu of a legend).
 
 ## Goal

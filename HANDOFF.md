@@ -58,8 +58,8 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 - **T744, done:** imported graphs and tables take the look they have in Origin (axes, breaks, texts, legends, fills, colour lists,
   single points, drawn objects, heat maps, label rows, cell looks, columns made by formulas). Bytes: opj-format.md section 14;
   what is left: [T744](docs/tasks/T744-imported-graph-look.md). Several settings could only be learned from `.opju` files.
-- **T746, in progress (cloud session):** the fill to the next plot, the parts of box charts and the curve over a histogram of imported graphs:
-  [T746](docs/tasks/T746-imported-graph-parts.md).
+- **T746, done:** the fill to the next plot, the parts of box charts, the curve over a histogram and the outlines and hatches of bars of
+  imported graphs, and what is left: [T746](docs/tasks/T746-imported-graph-parts.md).
 - The numbers T743, T744 and T746 were the next free ones on GitHub: renumber them if the board already used them.
 - **Pictures of Origin inside the files:** Origin stores a preview picture of each window, in front of the *next*
   window's record. They show how Origin itself draws the graph, so graph import can be compared without Origin.

@@ -9512,7 +9512,7 @@ Group and Panel, each showing what the slot holds. A drop follows the boxes' rul
 in place of theirs, Y adds it once, Color and Size take it only when it holds numbers (else the window says why and
 the slot keeps its column).
 
-## Looks that imported graphs need (T744, 2026-12-22; from the previews in Origin's own files)
+## Looks that imported graphs need (T744 and T746, 2026-12-22; from the previews in Origin's own files)
 
 These settings are in the model and the drawing, and imported projects set them (opj-format.md section 14). Templates leave them at their
 usual values, so that new graphs and older `.argos` files draw as before.
@@ -9522,6 +9522,9 @@ usual values, so that new graphs and older `.argos` files draw as before.
 | `PlotDecor.points` | single points or bars with a colour, outline, size, shape, interior or hatch of their own |
 | `PlotDecor.colors` | a colour list taken row by row, by the number or the text in a column, or by levels |
 | `PlotDecor.size_per_value` | symbol size in points per unit of the size column |
+| `FillUnderMode::ToNextPlot` (T746) | Plot Details > Line, Fill to next data plot: the area between a plot and the next one of its layer; the last has none |
+| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own |
+| `PlotDecor.distribution_curve` (T746) | Plot Details > Distribution of a histogram: a normal or lognormal curve fitted to the values, scaled to counts |
 | `BarSpacing.by_group` | only columns of one group stand side by side; another column takes the whole room |
 | `HistogramStyle.gap_pct`, `ErrorStyle` colour, width, `band`, `minus_column` | gap between bins; errors with their own look, as a band, or with another column for the lower half |
 | `AxisBreak.log_after`, `minor_after` | the part after a break on a log10 scale; its minor ticks |
@@ -9535,3 +9538,5 @@ usual values, so that new graphs and older `.argos` files draw as before.
 
 On a log10 axis the bars of a column plot are equally wide on the page, twice the width that their share of the mean distance (in decades) would
 give: bars of 50 % touch. This was seen on four graphs of one file.
+
+The data points of a box are spread over 80 % of its width by a fixed sequence (Argos's own; Origin's rule is not known), so that equal values can be told apart.

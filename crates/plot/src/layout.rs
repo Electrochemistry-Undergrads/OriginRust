@@ -1071,7 +1071,7 @@ fn layer_scene(
                     n => Some(&drawn[(k + 1) % n]),
                 };
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, geom, next, m, &label_plot_color);
+                draw_plot(&mut scene.plots, pd, geom, next, drawn.get(k + 1), m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -1084,7 +1084,7 @@ fn layer_scene(
                 moved.frame.x += k * sx * geom.frame.w;
                 moved.frame.y -= k * sy * geom.frame.h;
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, &moved, None, m, &label_plot_color);
+                draw_plot(&mut scene.plots, pd, &moved, None, None, m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -2858,10 +2858,10 @@ fn draw_legend(
                             Some(Stroke::solid(plot.line.color, plot.line.width_pt.max(0.5))),
                         );
                     } else if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {
-                        // An outlined box in the plot's colour, without a fill.
+                        // An outlined box in the plot's colour, filled when the boxes of the chart are.
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
-                            fill: None,
+                            fill: plot.decor.boxes.fill.filter(|_| plot.kind == PlotKind::Box),
                             stroke: Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         });
                     } else if plot.kind.is_violin() {

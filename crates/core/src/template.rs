@@ -1258,6 +1258,7 @@ fn base_axis(title_pt: f64, tick_pt: f64) -> Axis {
         arrow_end: false,
         title_rotation_deg: None,
         title_offset_pt: (0.0, 0.0),
+        title_distance_pt: None,
         special_ticks: Vec::new(),
         special_ticks_only: false,
         tick_label_formula: String::new(),
@@ -1322,6 +1323,7 @@ fn general(id: WindowId, name: &str, kind: PlotKind) -> Graph {
                 scope: LegendScope::Layer,
                 columns: 1,
                 stock_multi_y: false,
+                row_step: None,
                 text: None,
             },
             labels: Vec::new(),
@@ -1518,6 +1520,7 @@ fn cyclic_voltammetry(id: WindowId, name: &str) -> Graph {
         scope: LegendScope::Layer,
         columns: 1,
         stock_multi_y: false,
+        row_step: None,
         text: None,
     };
     g
@@ -2049,7 +2052,7 @@ mod tests {
         assert_eq!((l.y_axis.major_tick, l.y_axis.minor_tick), (TickDirection::In, TickDirection::In));
         assert_eq!((l.x_axis.major_tick, l.x_axis.minor_tick), (TickDirection::None, TickDirection::None));
         assert_eq!((l.x_axis.minor_ticks, l.y_axis.minor_ticks), (0, 1));
-        assert_eq!(l.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None });
+        assert_eq!(l.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None, by_group: false });
         // Page, fonts and legend are those of the line template; the colours start at red (measured).
         let line = Template::Line.new_graph(WindowId(1), "Graph1");
         assert_eq!(g.page, line.page);

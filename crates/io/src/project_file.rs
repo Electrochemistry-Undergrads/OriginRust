@@ -890,7 +890,7 @@ mod tests {
             let layer = &mut p.graph_mut(g).unwrap().layers[0];
             layer.x_axis.tick_label_source = TickLabelSource::Column { column: names };
             layer.x_axis.tick_label_angle_deg = -30.0;
-            layer.bars = BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None };
+            layer.bars = BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None, by_group: false };
         }
         save(&p, &path).unwrap();
         let back = load(&path).unwrap();
@@ -898,7 +898,7 @@ mod tests {
         let layer = &back.graph(g).unwrap().layers[0];
         assert_eq!(layer.x_axis.tick_label_source, TickLabelSource::Column { column: names });
         assert_eq!(layer.x_axis.tick_label_angle_deg, -30.0);
-        assert_eq!(layer.bars, BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None });
+        assert_eq!(layer.bars, BarSpacing { gap_pct: 40.0, overlap_pct: -10.0, width_pct: None, by_group: false });
         assert!(back.graph(g).unwrap().referenced_columns().contains(&names));
     }
 

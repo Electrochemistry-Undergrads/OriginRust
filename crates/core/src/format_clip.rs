@@ -442,6 +442,7 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     }
     if f.title_dimensions && matches!(part, AxisPart::All | AxisPart::TitleDimensions) {
         axis.title_offset_pt = f.axis.title_offset_pt;
+        axis.title_distance_pt = f.axis.title_distance_pt;
     }
     if f.styles {
         paste_axis_group(axis, &f.axis, part, f.scales);

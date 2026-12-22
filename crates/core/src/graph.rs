@@ -958,6 +958,10 @@ pub struct BarSpacing {
     /// X spacing, which is the same as a gap of `100 - width`; it overrides `gap_pct` while set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width_pct: Option<f64>,
+    /// Only the column plots of one group stand side by side; a plot outside a group takes the whole room at its
+    /// X positions, over the others (imported graphs, T744).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_group: bool,
 }
 
 /// Origin's default gap between bars, in percent.
@@ -969,7 +973,7 @@ fn default_gap_pct() -> f64 {
 
 impl Default for BarSpacing {
     fn default() -> Self {
-        BarSpacing { gap_pct: DEFAULT_BAR_GAP_PCT, overlap_pct: 0.0, width_pct: None }
+        BarSpacing { gap_pct: DEFAULT_BAR_GAP_PCT, overlap_pct: 0.0, width_pct: None, by_group: false }
     }
 }
 
@@ -990,6 +994,10 @@ pub enum TickLabelSource {
     Auto,
     /// Always numbers.
     Numbers,
+    /// An X axis of categories: the different texts of the first plot's X column are the categories 1, 2, 3, ... in
+    /// the order they appear in, and every row stands at the number of its text. A row without a text is not
+    /// drawn (Origin's categorical column, T744).
+    Categories,
     /// The major tick at value k shows the cell of row k (counted from 1) of this column; other
     /// ticks get no label.
     Column { column: ColumnId },
@@ -1390,6 +1398,8 @@ pub enum TickFormat {
     Auto,
     Decimal(u8),
     Scientific(u8),
+    /// Scientific, with as many digits as the ticks of the axis need to differ from one another.
+    ScientificAuto,
     /// The axis values are date numbers (see `datetime`): ticks fall on round times and labels
     /// are dates (with the given pattern) or times of day, depending on the tick step.
     DateTime(crate::datetime::DatePattern),
@@ -1501,6 +1511,10 @@ pub struct Axis {
     /// keeps a dragged title where it was put.
     #[serde(default, skip_serializing_if = "is_zero_pair")]
     pub title_offset_pt: (f64, f64),
+    /// A title that was put somewhere by hand keeps this distance in points from the edge of the frame to the middle of
+    /// its letters, whatever room the tick labels need (T744). `None`: just outside the tick labels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_distance_pt: Option<f64>,
     /// Draw the axis line, its ticks and its tick labels in the color of the layer's first
     /// visible plot instead of `color` and the tick font's color.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -2454,6 +2468,10 @@ pub struct PlotDecor {
     /// Lines from each point to the Y axis (Origin's "Horizontal") and to the X axis ("Vertical").
     #[serde(default, skip_serializing_if = "DropLines::is_default")]
     pub drop: DropLines,
+    /// Points per unit of the column that sizes the symbols (Origin's Scaling Factor). `None`: the sizes of the
+    /// column are spread over the sizes of a bubble plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_per_value: Option<f64>,
     /// Enables Fill Area Under Curve with this colour for filled modes; sidelines use the line
     /// style instead. `None` disables both fills and sidelines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3048,6 +3066,10 @@ pub struct Legend {
     /// Use the stock 3Ys/4Ys legend's measured spacing and first-plot membership.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stock_multi_y: bool,
+    /// The rows are this many font sizes apart, and the box is 2.54 font sizes wider than the text: the spacing of
+    /// the legends of imported projects, as their stored boxes show (T744). `None`: the spacing of a new legend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row_step: Option<f64>,
     /// The legend text in Origin's notation, one entry per line: `\l(n)` draws the symbol of
     /// plot n, `%(n)` is its name, any other text is shown as it is (with the label markup). `n`
     /// counts the plots the legend lists (`l.p`, layer and plot, when it lists several layers).
@@ -3450,7 +3472,7 @@ mod tests {
             assert_eq!(axis.tick_label_source, TickLabelSource::Auto);
             assert_eq!(axis.tick_label_angle_deg, 0.0);
         }
-        assert_eq!(layer.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None });
+        assert_eq!(layer.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None, by_group: false });
         // Saved again, none of the new keys is written, and it reads back equal.
         let json = serde_json::to_string(&layer).unwrap();
         for key in ["tick_label_source", "tick_label_angle_deg", "\"bars\""] {
@@ -3474,7 +3496,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Layer>(&json).unwrap(), layer);
         // A bar entry with only one of its numbers takes the default for the other.
         let bars: BarSpacing = serde_json::from_str(r#"{"overlap_pct":-50.0}"#).unwrap();
-        assert_eq!(bars, BarSpacing { gap_pct: 20.0, overlap_pct: -50.0, width_pct: None });
+        assert_eq!(bars, BarSpacing { gap_pct: 20.0, overlap_pct: -50.0, width_pct: None, by_group: false });
         assert_eq!(serde_json::from_str::<TickLabelSource>(r#"{"kind":"auto"}"#).unwrap(), TickLabelSource::Auto);
     }
 

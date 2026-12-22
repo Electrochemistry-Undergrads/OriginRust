@@ -490,6 +490,9 @@ pub struct PageStyle {
     /// Also display the master annotations in the graph window.
     #[serde(default, skip_serializing_if = "is_false")]
     pub master_items_on_screen: bool,
+    /// Layers stay exactly where they are, also when their labels run off the page: imported graphs (T744).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_frames: bool,
     /// Data > Lock Position (T186).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lock_position: LockPosition,
@@ -535,6 +538,7 @@ impl Default for PageStyle {
             grid: PageGrid::Off,
             use_master_items: true,
             master_items_on_screen: false,
+            keep_frames: false,
             lock_position: LockPosition::LayerIcon,
             title_display: TitleDisplay::Both,
             comments: String::new(),
@@ -600,6 +604,7 @@ mod tests {
             comments: "notes".into(),
             connect_across_breaks: true,
             connect_across_missing: true,
+            keep_frames: true,
             activate_by_icon_only: true,
             icon_double_click_plot_setup: true,
             layer_drawing_order: LayerDrawingOrder::Composite,

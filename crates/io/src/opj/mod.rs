@@ -126,6 +126,11 @@ impl OpjImport {
             let id = project.adopt_graph(graph);
             by_name.insert(file_name, id);
         }
+        // Origin leaves masked points out of the pictures it keeps of its graphs.
+        let masked = |p: &argos_core::Project| {
+            p.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty())
+        };
+        project.hide_masked = masked(&project);
         // T471: matrix books keep their names, long names and sheets.
         for book in self.matrices {
             let (name, active) = (book.name.clone(), book.active_sheet);

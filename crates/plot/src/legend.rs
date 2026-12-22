@@ -3,7 +3,8 @@
 
 use crate::data::PlotData;
 use argos_core::Project;
-use argos_core::graph::{Graph, Layer};
+use argos_core::color::Color;
+use argos_core::graph::{Dash, Graph, Layer, LineStyle};
 
 /// Substitutes plot names and metadata in plain text, as used by batch graph names.
 /// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.
@@ -49,6 +50,8 @@ pub(crate) enum Part<'a> {
     Wrap(&'a str),
     /// `\l(id, options)`: the line and symbol sample of a plot, with optional arguments.
     Symbol(&'a str, &'a str),
+    /// `\l(O options)`: a sample that stands for no plot and has the look its options name (T744).
+    Line(&'a str),
     /// `%(id)` or `%(id, option)`: the name of a plot, or what the option names (`@LL` the long
     /// name, ...; T339). The option is empty without a comma.
     Name(&'a str, &'a str),
@@ -160,6 +163,17 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
             continue;
         };
         let inner = &rest[skip..skip + close];
+        if kind == 0
+            && let Some(options) = inner.trim_start().strip_prefix(['O', 'o']).filter(|o| o.starts_with(' '))
+        {
+            if text_from < i {
+                out.push(Part::Text(&line[text_from..i]));
+            }
+            out.push(Part::Line(options));
+            i += skip + close + 1;
+            text_from = i;
+            continue;
+        }
         let (id, option) = inner.split_once(',').unwrap_or((inner, ""));
         let (id, option) = (id.trim(), option.trim());
         if id.is_empty()
@@ -266,6 +280,28 @@ pub(crate) fn line_width(options: &str, original: f64) -> Option<f64> {
         };
         (width.is_finite() && width > 0.0).then_some(width)
     })
+}
+
+/// The line of a sample that stands for no plot: `LineStyle`, `LineColor` (`#RRGGBB` or a number of the text
+/// colours) and `LineWidth`.
+pub(crate) fn free_line(options: &str) -> LineStyle {
+    let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let dash = sample_values(options, "linestyle").find_map(|v| {
+        let index = v.parse::<usize>().ok();
+        Dash::ALL
+            .iter()
+            .enumerate()
+            .find(|(i, d)| index == Some(*i) || plain(&format!("{d:?}")) == plain(v))
+            .map(|(_, d)| *d)
+    });
+    let color = sample_values(options, "linecolor").find_map(|v| match v.parse::<u32>() {
+        Ok(n) => Some(crate::markup::text_palette_color(n)),
+        Err(_) => v.parse().ok(),
+    });
+    LineStyle {
+        dash: dash.unwrap_or_default(),
+        ..LineStyle::solid(color.unwrap_or(Color::BLACK), line_width(options, 0.5).unwrap_or(0.5))
+    }
 }
 
 /// The fraction of the standard sample length to draw.

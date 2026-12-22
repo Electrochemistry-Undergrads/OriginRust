@@ -437,7 +437,12 @@ pub(crate) fn resolve_dim(
         }
     };
     if let Some(column) = data::label_column(project, axis, dim, first) {
-        crate::ticks::label_from_cells(&mut resolved, &data::cell_texts(column));
+        let texts = if axis.tick_label_source == argos_core::graph::TickLabelSource::Categories {
+            data::category_texts(column)
+        } else {
+            data::cell_texts(column)
+        };
+        crate::ticks::label_from_cells(&mut resolved, &texts);
     }
     resolved
 }
@@ -616,7 +621,8 @@ fn group_geometry(
         label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some(), &pds[i].plots);
     }
     // A linked X:Y ratio is not given up to keep the labels on the page.
-    let fitted = if linked_height.is_some() { bounds } else { fit_on_page(bounds, &edges, &g.page) };
+    let fixed = linked_height.is_some() || g.page.style.keep_frames;
+    let fitted = if fixed { bounds } else { fit_on_page(bounds, &edges, &g.page) };
     let f = if bounds == nominal { fitted } else { scale_into(nominal, bounds, fitted) };
     members
         .iter()
@@ -1438,6 +1444,7 @@ fn draw_legend_and_labels(
                 background: None,
                 columns: 1,
                 stock_multi_y: false,
+                row_step: None,
                 text: Some(label.text.clone()),
                 ..layer.legend.clone()
             };
@@ -1717,15 +1724,17 @@ fn draw_axis_lines(
         line_to(&mut d, q.0, q.1);
         let horizontal = (y1 - y0).abs() < 1e-9;
         let length = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt();
+        // no longer than the ticks (seen in the pictures that Origin keeps in its files)
+        let reach = if a.major_tick_len_pt > 0.0 { a.major_tick_len_pt.min(BREAK_MARK_PT) } else { BREAK_MARK_PT };
         for &(lo, hi) in &cuts {
             let half = (hi - lo) * length / 2.0;
             for p in [at(lo), at(hi)] {
                 if horizontal {
-                    move_to(&mut d, p.0 - half, p.1 + BREAK_MARK_PT);
-                    line_to(&mut d, p.0 + half, p.1 - BREAK_MARK_PT);
+                    move_to(&mut d, p.0 - half, p.1 + reach);
+                    line_to(&mut d, p.0 + half, p.1 - reach);
                 } else {
-                    move_to(&mut d, p.0 - BREAK_MARK_PT, p.1 + half);
-                    line_to(&mut d, p.0 + BREAK_MARK_PT, p.1 - half);
+                    move_to(&mut d, p.0 - reach, p.1 + half);
+                    line_to(&mut d, p.0 + reach, p.1 - half);
                 }
             }
         }
@@ -2294,7 +2303,10 @@ fn draw_x_title(
     let size = axis.title_font.size_pt;
     // T484: tall math in the title keeps the gap from its own ink
     let (ascent, descent) = text::tall_extent(&title);
-    let baseline = if axis.side == AxisSide::Opposite {
+    let half = 0.5 * (ASCENT - DESCENT) * size;
+    let baseline = if let Some(d) = axis.title_distance_pt.filter(|d| d.is_finite()) {
+        half + if axis.side == AxisSide::Opposite { f.y - d } else { f.y + f.h + d }
+    } else if axis.side == AxisSide::Opposite {
         // The text's bottom edge (baseline plus descent) faces the labels below it.
         labels_edge - 0.6 * size - descent * size
     } else {
@@ -2326,7 +2338,10 @@ fn draw_y_title(
     let title = resolved_title(project, g, all_data, layer, axis, pds, true);
     let size = axis.title_font.size_pt;
     let (ascent, descent) = text::tall_extent(&title);
-    let x = if axis.side == AxisSide::Opposite {
+    let half = 0.5 * (ASCENT - DESCENT) * size;
+    let x = if let Some(d) = axis.title_distance_pt.filter(|d| d.is_finite()) {
+        half + if axis.side == AxisSide::Opposite { f.x + f.w + d } else { f.x - d }
+    } else if axis.side == AxisSide::Opposite {
         // The tops of the letters (the ascent side) face the labels on the left.
         labels_edge + 0.6 * size + ascent * size
     } else {
@@ -2444,6 +2459,8 @@ enum Cell {
         line_width: Option<f64>,
         style: legend::LineSampleStyle,
     },
+    /// A line that belongs to no plot, and its length.
+    Line(LineStyle, f64),
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2471,14 +2488,14 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     let mut after_symbol = false;
     for cell in cells {
         width += match cell {
-            Cell::Sample { length, .. } => legend_sample_advance(*length, sample),
+            Cell::Sample { length, .. } | Cell::Line(_, length) => legend_sample_advance(*length, sample),
             Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
             Cell::Tab(advance) => {
                 *advance = tab_advance(width);
                 *advance
             }
         };
-        after_symbol = matches!(cell, Cell::Sample { .. });
+        after_symbol = matches!(cell, Cell::Sample { .. } | Cell::Line(..));
     }
     width
 }
@@ -2531,9 +2548,15 @@ fn draw_legend(
         return;
     }
     let fs = lg.font.size_pt;
-    let (sample, gap, row_step) = if lg.stock_multi_y { (2.22, 0.275, 1.22) } else { (2.2, 0.5, 1.3) };
+    let (sample, gap, row_step) = if let Some(step) = lg.row_step {
+        (2.22, 0.27, step)
+    } else if lg.stock_multi_y {
+        (2.22, 0.275, 1.22)
+    } else {
+        (2.2, 0.5, 1.3)
+    };
     let (sample, gap, row_h) = (sample * fs, gap * fs, row_step * fs);
-    let pad = 0.4 * fs;
+    let pad = if lg.row_step.is_some() { 0.1 * fs } else { 0.4 * fs };
     let col_gap = fs;
     // Origin 2016 Arial exports place stops about 3.5 base font sizes apart (graphing 7.11).
     let tab_step = (3.5 * fs).max(0.0);
@@ -2589,6 +2612,12 @@ fn draw_legend(
                         flush(&mut pending, &mut cells, &mut after_symbol);
                         cells.push(Cell::Wrapped(vec![text.to_string()], 0.0));
                     }
+                }
+                legend::Part::Line(options) => {
+                    flush(&mut pending, &mut cells, &mut after_symbol);
+                    let length = sample * legend::line_length_scale(options).unwrap_or(1.0);
+                    cells.push(Cell::Line(legend::free_line(options), length));
+                    after_symbol = true;
                 }
                 legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
@@ -2734,6 +2763,14 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
+                Cell::Line(style, length) => {
+                    let mut d = String::new();
+                    move_to(&mut d, x, cy);
+                    line_to(&mut d, x + length, cy);
+                    out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(style)) });
+                    x += legend_sample_advance(*length, sample);
+                    after_symbol = true;
+                }
                 &Cell::Sample { entry: k, row, size, length, line_width, style } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];

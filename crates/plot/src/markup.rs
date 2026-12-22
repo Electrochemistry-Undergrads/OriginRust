@@ -612,7 +612,7 @@ fn escape_at(chars: &[char], pos: usize, st: &Style, options: &ParseOptions<'_>)
 
 /// Origin's original text palette. The low byte selects a one-based colour; unsupported
 /// byte values give black (Origin 2016 EMF fixtures in scratch/text-run-colors).
-fn text_palette_color(index: u32) -> Color {
+pub(crate) fn text_palette_color(index: u32) -> Color {
     const CLASSIC: [Color; 24] = [
         Color::BLACK,
         Color::RED,

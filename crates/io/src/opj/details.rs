@@ -6,7 +6,7 @@ use super::window::{WinAnnotation, WinColumn};
 use crate::opju::unpack_runs;
 use argos_core::color::Color;
 use argos_core::graph::{
-    AxisBreak, BREAK_GAP_PCT, FillPattern, HistogramStyle, ScaleKind, SymbolInterior, SymbolShape,
+    AxisBreak, BREAK_GAP_PCT, Dash, FillPattern, HistogramStyle, ScaleKind, SpecialTick, SymbolInterior, SymbolShape,
 };
 use argos_core::point_style::PointStyle;
 
@@ -72,12 +72,83 @@ impl<'a> Reader<'a> {
 /// The breaks of the X and the Y axis from the storage of a layer. They are empty when there are none and in a file
 /// whose storage is written in another way (the `.opj` files at hand have no broken axis to learn it from).
 pub(super) fn axis_breaks(storage: &[u8]) -> [Vec<StoredBreak>; 2] {
-    axis_items(storage).map_or_else(Default::default, |[x, y]| [breaks_in(&x), breaks_in(&y)])
+    axis_items(storage).map_or_else(Default::default, |[x, _, y, _]| [breaks_in(&x), breaks_in(&y)])
+}
+
+/// The special ticks of the X and the Y axis: places on the axis with a text of their own.
+pub(super) fn special_ticks(storage: &[u8]) -> [Vec<SpecialTick>; 2] {
+    let ticks = |item: &[u8]| (0..item.len()).find_map(|at| ticks_at(item, at)).unwrap_or_default();
+    axis_items(storage).map_or_else(Default::default, |[_, x, _, y]| [ticks(&x), ticks(&y)])
+}
+
+/// The list of special ticks whose version bytes start at `at`. It is told by its list of fields; behind it stand the
+/// number of ticks and for each a mark, its place and its text.
+fn ticks_at(item: &[u8], at: usize) -> Option<Vec<SpecialTick>> {
+    const MARK: u8 = 0x23;
+    const MOST: u8 = 100;
+    let mut r = Reader { b: item, at };
+    if !(0x0A..=0x0D).contains(&r.byte()?) || r.byte()? != 4 {
+        return None;
+    }
+    let n = usize::from(r.byte()?);
+    let list = unpack_runs(r.take(n)?)?;
+    if list.get(11) != Some(&0x08) || list.get(15) != Some(&0x01) {
+        return None;
+    }
+    let count = r.byte().filter(|n| (1..=MOST).contains(n))?;
+    (0..count)
+        .map(|_| {
+            r.expect(&[MARK])?;
+            let value = f64::from_le_bytes(r.take(8)?.try_into().ok()?);
+            let n = usize::from(r.byte()?);
+            let label = String::from_utf8_lossy(r.take(n)?).into_owned();
+            value.is_finite().then_some(SpecialTick { value, label })
+        })
+        .collect()
+}
+
+/// A straight line across the layer at a value of an axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ReferenceLine {
+    pub value: f64,
+    pub color: Color,
+    pub width_pt: f64,
+    pub dash: Dash,
+}
+
+/// The reference lines at values of the X and of the Y axis.
+pub(super) fn reference_lines(storage: &[u8]) -> [Vec<ReferenceLine>; 2] {
+    let lines = |item: &[u8]| (0..item.len()).filter_map(|at| reference_line_at(item, at)).collect();
+    axis_items(storage).map_or_else(Default::default, |[x, _, y, _]| [lines(&x), lines(&y)])
+}
+
+/// The reference line whose version bytes start at `at`: its list of fields, a number that is not known, its colour, its
+/// width, its dash and its value.
+fn reference_line_at(item: &[u8], at: usize) -> Option<ReferenceLine> {
+    const FIELDS: [u8; 6] = [4, 0, 0, 0, 0xC0, 1];
+    const WIDTH_PER_POINT: f64 = 500.0;
+    let mut r = Reader { b: item, at };
+    if !(0x0A..=0x0D).contains(&r.byte()?) || r.byte()? != 4 {
+        return None;
+    }
+    let n = usize::from(r.byte()?);
+    if !unpack_runs(r.take(n)?)?.starts_with(&FIELDS) {
+        return None;
+    }
+    r.number()?;
+    let color = u32::try_from(r.number()?).ok()?.to_le_bytes();
+    let width_pt = r.number()? as f64 / WIDTH_PER_POINT;
+    let dash = Dash::ALL.get(usize::from(r.byte()?)).copied()?;
+    r.expect(&[0; 4])?;
+    let value = r.real()?;
+    let color = color_code(&color, 0).unwrap_or(Color::BLACK);
+    (value.is_finite() && width_pt <= 50.0).then_some(ReferenceLine { value, color, width_pt, dash })
 }
 
 /// The settings of the two axes. The settings are packed with LZ4 and hold a general item, then for each axis one item
-/// and one for either of its sides, with counts and end marks between them.
-fn axis_items(storage: &[u8]) -> Option<[Vec<u8>; 2]> {
+/// and one for either of its sides, with counts and end marks between them. The result has for the X and then for the Y
+/// axis its item and that of the bottom or left side.
+fn axis_items(storage: &[u8]) -> Option<[Vec<u8>; 4]> {
     let at = storage.windows(AXIS_STORAGE.len()).position(|w| w == AXIS_STORAGE)?;
     let mut r = Reader { b: storage, at: at + AXIS_STORAGE.len() + 2 };
     let packed = Reader { b: r.item_with_flag()?, at: 0 }.unpacked()?;
@@ -86,11 +157,13 @@ fn axis_items(storage: &[u8]) -> Option<[Vec<u8>; 2]> {
     r.expect(&[0, 2])?;
     let x = r.item()?.to_vec();
     r.expect(&[0, 2])?;
-    r.item()?;
+    let bottom = r.item()?.to_vec();
     r.expect(&[0])?;
     r.item()?;
     r.expect(&[0, 0])?;
-    Some([x, r.item()?.to_vec()])
+    let y = r.item()?.to_vec();
+    let left = r.expect(&[0, 2]).and_then(|()| r.item()).map(<[u8]>::to_vec).unwrap_or_default();
+    Some([x, bottom, y, left])
 }
 
 impl<'a> Reader<'a> {
@@ -301,6 +374,11 @@ pub(super) fn point_style(a: &WinAnnotation, filled: impl Fn(usize) -> bool) -> 
     } else {
         let clear = |c: Color| Color { a: 255 - u8_at(b, POINT_SYMBOL_CLEAR_AT), ..c };
         style.color = color(POINT_SYMBOL_COLOR_AT).map(clear);
+        // Newer files keep the look the curve had when the point was given its colour, but draw the point with the
+        // shape, size and interior that the curve has now.
+        if u8_at(b, POINT_PATTERN_AT) == PATTERN_INHERITED {
+            return Some((curve, style));
+        }
         let size = f64::from(u16_at(b, POINT_SIZE_AT)) / 500.0;
         style.size_pt = Some(size).filter(|s| *s > 0.0 && *s < 60.0);
         style.shape = SymbolShape::from_origin_code(u8_at(b, POINT_SHAPE_AT));

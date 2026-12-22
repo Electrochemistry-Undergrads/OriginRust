@@ -31,6 +31,8 @@ impl BarSlot {
 /// A visible plot whose Y column holds numbers, with its data resolved.
 pub(crate) struct PlotData<'a> {
     pub plot: &'a Plot,
+    /// The X values are the numbers of the categories of a text column ([`TickLabelSource::Categories`]).
+    pub by_category: bool,
     /// X values; `None` plots against the row number (1, 2, 3, ...).
     pub x: Option<Cow<'a, [f64]>>,
     /// How the X column shows its values (a date format makes a date axis).
@@ -749,6 +751,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             hist_raw: None,
             hex: None,
             vector: None,
+            by_category: false,
             stock: None,
             marginal: None,
             wind_rose: None,
@@ -1023,6 +1026,11 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     crate::ridgeline::set_scales(&mut plots);
     crate::wind_rose::pile(&mut plots);
     stack_bars(&mut plots);
+    if layer.x_axis.tick_label_source == TickLabelSource::Categories {
+        for pd in &mut plots {
+            place_by_category(project, pd);
+        }
+    }
     place_bars(&mut plots, &layer.bars);
     attach_waterfall_colors(project, layer, &mut plots);
     let mut field = layer.field.as_ref().and_then(|f| crate::field::resolve(project, f));
@@ -1104,7 +1112,26 @@ fn percent(v: f64, lo: f64, hi: f64, default: f64) -> f64 {
 /// at one X position together take `(1 - gap) * s` and stand side by side in plot order, each
 /// `w` wide and `w * (1 - overlap)` from the one before it.
 fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
-    let columns: Vec<usize> = (0..plots.len()).filter(|&i| plots[i].plot.kind.is_bar()).collect();
+    let mut columns: Vec<usize> = (0..plots.len()).filter(|&i| plots[i].plot.kind.is_bar()).collect();
+    if !bars.by_group {
+        return place_bar_group(plots, bars, &columns);
+    }
+    // stacked and floating plots share their place whether they are in a group or not
+    let own_place =
+        |pd: &PlotData| pd.plot.group.is_none() && !pd.plot.kind.is_stacked_column() && !pd.plot.kind.is_floating();
+    while let Some(&first) = columns.first() {
+        let group = plots[first].plot.group;
+        let (together, rest) = if own_place(&plots[first]) {
+            (vec![first], columns[1..].to_vec())
+        } else {
+            columns.iter().partition(|&&i| plots[i].plot.group == group && !own_place(&plots[i]))
+        };
+        place_bar_group(plots, bars, &together);
+        columns = rest;
+    }
+}
+
+fn place_bar_group(plots: &mut [PlotData], bars: &BarSpacing, columns: &[usize]) {
     let Some(&first) = columns.first() else { return };
     let s = bar_spacing(&plots[first]);
     // Histogram bars touch unless they have a gap of their own.
@@ -1121,7 +1148,7 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
     let mut slot_of = vec![0usize; plots.len()];
     let mut slots = 0usize;
     let mut stacked_slot = None;
-    for &i in &columns {
+    for &i in columns {
         if plots[i].plot.kind.is_stacked_column() || plots[i].plot.kind.is_floating() {
             slot_of[i] = *stacked_slot.get_or_insert_with(|| {
                 slots += 1;
@@ -1136,7 +1163,7 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
     let group = (1.0 - gap) * s;
     let width = group / (1.0 + (n - 1.0) * (1.0 - overlap));
     let step = width * (1.0 - overlap);
-    for &i in &columns {
+    for &i in columns {
         plots[i].bar = Some(BarSlot { left: -group / 2.0 + slot_of[i] as f64 * step, width, spacing: s });
     }
 }
@@ -1195,7 +1222,7 @@ fn pile(plots: &mut [PlotData], idx: &[usize]) {
 /// that is not a number above 0.
 fn bar_spacing(pd: &PlotData) -> f64 {
     // Indexed plots stand at the categories 1, 2, ..., whichever of them this subgroup lacks.
-    if pd.x.is_none() || pd.plot.indexed.is_some() {
+    if pd.x.is_none() || pd.plot.indexed.is_some() || pd.by_category {
         return 1.0;
     }
     let rows = pd.rows().filter(|&i| pd.val_at(i).is_finite()).count();
@@ -1210,6 +1237,27 @@ fn text_x_column<'a>(project: &'a Project, pd: &PlotData) -> Option<&'a Column> 
     pd.plot.x.and_then(|id| project.column(id)).filter(|c| !c.data.is_numeric())
 }
 
+/// The different texts of a column in the order they appear in, without empty ones.
+pub(crate) fn category_texts(column: &Column) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for text in cell_texts(column) {
+        if !text.is_empty() && !found.contains(&text) {
+            found.push(text);
+        }
+    }
+    found
+}
+
+/// Puts the rows of a plot with text as X at the numbers of their categories.
+fn place_by_category(project: &Project, pd: &mut PlotData) {
+    let Some(column) = text_x_column(project, pd) else { return };
+    let categories = category_texts(column);
+    let at = |text: String| categories.iter().position(|c| *c == text).map_or(f64::NAN, |k| (k + 1) as f64);
+    let xs = (0..pd.y.len()).map(|row| at(column.cell_text(row))).collect();
+    pd.x = Some(Cow::Owned(xs));
+    pd.by_category = true;
+}
+
 /// The column whose cells label the major ticks of an axis (graphing spec 14.3), if any. `first`
 /// is the first plot the axis shows.
 pub(crate) fn label_column<'a>(
@@ -1221,8 +1269,8 @@ pub(crate) fn label_column<'a>(
     match axis.tick_label_source {
         TickLabelSource::Numbers => None,
         TickLabelSource::Column { column } => project.column(column),
-        TickLabelSource::Auto if dim == Dim::X => text_x_column(project, first?),
-        TickLabelSource::Auto => None,
+        TickLabelSource::Auto | TickLabelSource::Categories if dim == Dim::X => text_x_column(project, first?),
+        TickLabelSource::Auto | TickLabelSource::Categories => None,
     }
 }
 
@@ -1231,7 +1279,7 @@ pub(crate) fn label_column<'a>(
 /// rows then stand at the row numbers 1, 2, 3, ... and the axis gets half a step of room at each end.
 pub(crate) fn is_category(project: &Project, axis: &Axis, first: Option<&PlotData>) -> bool {
     let Some(pd) = first else { return false };
-    if axis.scale != ScaleKind::Linear || pd.x.is_some() {
+    if axis.scale != ScaleKind::Linear || (pd.x.is_some() && !pd.by_category) {
         return false;
     }
     text_x_column(project, pd).is_some()

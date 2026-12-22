@@ -66,6 +66,13 @@ const AXIS_AUTO_COLOR: u16 = 0xFFF7;
 /// Bit of byte [`AXIS_FLAGS_AT`] in blocks 2 to 5 that shows the part (graphing spec 12.7).
 const AXIS_SHOWN_BIT: u8 = 0x40;
 const AXIS_FONT_AT: usize = 0x15;
+/// Flags of the scales in the layer header, with the bit of a reversed axis (T744). The Y one was seen; X has the same
+/// fields.
+const X_FLAGS_AT: usize = 0x2D;
+const Y_FLAGS_AT: usize = 0x58;
+const AXIS_REVERSED_BIT: u8 = 0x08;
+/// The rotation of the tick labels in tenths of a degree (T744).
+const AXIS_LABEL_ANGLE_AT: usize = 0x13;
 const AXIS_FLAGS_AT: usize = 0x26;
 /// The background colour of a legend's style block (T478, measured with `legend.fillcolor`).
 const LEGEND_FILL_AT: usize = 0x1A;
@@ -98,6 +105,7 @@ const AXIS_COLOR_CODE_AT: usize = 0x16A;
 const AXIS_FORMAT_AT: usize = 0x25;
 /// Label type "date" in the low nibble of the format byte.
 const AXIS_DATE_LABELS: u8 = 3;
+const AXIS_CATEGORY_LABELS: u8 = 10;
 const AXIS_FIXED_DECIMALS_BIT: u8 = 0x80;
 const AXIS_LINE_WIDTH_AT: usize = 0x15;
 const AXIS_TICKS_AT: usize = 0x25;
@@ -113,6 +121,9 @@ const CURVE_CONNECT_AT: usize = 0x11;
 const CURVE_DASH_AT: usize = 0x12;
 const CURVE_WIDTH_AT: usize = 0x15;
 const CURVE_SHAPE_AT: usize = 0x17;
+/// The connecting line runs up to the symbols; clear: it leaves a gap in front of them (T744).
+const CURVE_JOINED_AT: usize = 0x13;
+const CURVE_JOINED_BIT: u8 = 0x80;
 const CURVE_SIZE_AT: usize = 0x19;
 /// In a column plot the size field holds the bar width in percent of the X spacing, times 50.
 const CURVE_BAR_WIDTH_PER_PERCENT: f64 = 50.0;
@@ -177,6 +188,7 @@ const CURVE_PATTERN_COLOR_AT: usize = 0xCA;
 const CURVE_PATTERN_AT: usize = 0xCE;
 const CURVE_PATTERN_WIDTH_AT: usize = 0xD0;
 /// Symbol sizes in this range are no sizes but say that a column holds the sizes (T744).
+const CURVE_SIZE_FACTOR_AT: usize = 0x56;
 const SIZE_FROM_COLUMN: std::ops::RangeInclusive<u16> = 101..=163;
 /// Origin's "no value" double.
 const NO_VALUE: f64 = -1.23456789e-300;
@@ -189,6 +201,11 @@ const X_ERROR_TYPE: u8 = 233;
 const CURVE_ERROR_OWNER_X_AT: usize = 0x4D;
 /// Flag byte in the header of an annotation: an object that is not drawn (T743).
 const ANN_FLAGS_AT: usize = 0x28;
+/// The low bits of that byte: what the object is attached to and scaled with.
+const ANN_ATTACH_KIND: u8 = 0x03;
+const ATTACHED_TO_PAGE: u8 = 1;
+/// A title whose place follows the tick labels; it is clear after the title was moved by hand.
+const ANN_AUTO_PLACE: u8 = 0x10;
 const ANN_HIDDEN_BIT: u8 = 0x10;
 /// Class of an annotation (the third byte of its header): 6 is a setting whose text is in block 1.
 const ANN_CLASS_AT: usize = 0x02;
@@ -212,8 +229,10 @@ const ANN_ANGLE_AT: usize = 0x02;
 
 /// Font families by their code in the file, a number made from the name (T744). The rule is not known; these were found
 /// from Origin's pictures of the graphs. 0 is the default font.
-const FONT_CODES: [(u32, &str); 3] =
-    [(0x6E69_45B3, "Times New Roman"), (0x6CE9_2220, "Arial"), (0x61AF_3002, "Cambria")];
+const FONT_CODES: [(u32, &str); 4] =
+    [(0x6E69_45B3, "Times New Roman"), (0x6CE9_2220, "Arial"), (0x61AF_3002, "Cambria"), (0x6C76_3312, SYMBOL_FONT)];
+/// The Greek letters by their Latin keys; the text of such a font is written with `\g()`.
+const SYMBOL_FONT: &str = "Symbol";
 
 /// The family of the font code whose low and high halves stand at `at`.
 fn font_family(b: &[u8], at: (usize, usize)) -> Option<&'static str> {
@@ -328,6 +347,7 @@ pub(crate) fn build_from(w: &Window, columns: &Columns, warnings: &mut Vec<Strin
         OBJECT_GRID_BIT => PageGrid::Object,
         _ => PageGrid::Off,
     };
+    graph.page.style.keep_frames = true;
     graph.page.style.master_items_on_screen = u8_at(&w.header, PAGE_GRID_AT) & MASTER_ITEMS_ON_SCREEN_BIT != 0;
     graph.page.style.use_master_items =
         w.header.get(USE_MASTER_ITEMS_AT).is_none_or(|flags| flags & USE_MASTER_ITEMS_BIT != 0);
@@ -404,6 +424,9 @@ fn build_layer(
         (Y_MIN_AT, Y_MAX_AT, Y_STEP_AT, Y_MINOR_AT, Y_SCALE_AT, 1usize),
     ];
     let breaks = details::axis_breaks(&layer.storage);
+    let mut ticks = details::special_ticks(&layer.storage);
+    // A reversed axis takes the other axis with it: what the file has at the bottom is then drawn at the top.
+    let reversed = [X_FLAGS_AT, Y_FLAGS_AT].map(|at| u8_at(h, at) & AXIS_REVERSED_BIT != 0);
     for (min_at, max_at, step_at, minor_at, scale_at, group) in spec {
         let axis = if group == 0 { &mut out.x_axis } else { &mut out.y_axis };
         let (lo, hi, step) = (f64_at(h, min_at), f64_at(h, max_at), f64_at(h, step_at).abs());
@@ -423,6 +446,8 @@ fn build_layer(
             Some(ScaleKind::Log10) => {
                 axis.scale = ScaleKind::Log10;
                 axis.minor_ticks = 8;
+                // the step is in decades
+                axis.major_step = Some(step).filter(|s| s.is_finite() && *s >= 2.0);
             }
             Some(kind) => {
                 axis.scale = kind;
@@ -439,13 +464,15 @@ fn build_layer(
             axis.min = None;
             axis.max = None;
         }
+        axis.special_ticks = std::mem::take(&mut ticks[group]);
+        axis.special_ticks_only = !axis.special_ticks.is_empty();
         if let Some(blocks) = layer.axes.get(group).filter(|b| b.len() >= 6) {
             let side = axis_side(blocks, first);
             apply_axis_blocks(axis, blocks, side);
             axis.side = side;
-            if side == AxisSide::Opposite && shown(blocks, AXIS_LABELS) {
+            if side == AxisSide::Opposite && shown(blocks, AXIS_LABELS) && shown(blocks, AXIS_LINE) {
                 axis.opposite_style.show_tick_labels = Some(true);
-            } else if side == AxisSide::Normal && shown(blocks, AXIS_OPPOSITE_LABELS) {
+            } else if side == AxisSide::Normal && shown(blocks, AXIS_OPPOSITE_LABELS) && shown(blocks, AXIS_OPPOSITE) {
                 axis.opposite_style.show_tick_labels = Some(true);
             }
         } else if let Some(blocks) = layer.axes.get(group) {
@@ -458,6 +485,16 @@ fn build_layer(
             axis.axis_breaks = breaks[group].iter().map(|b| b.on_axis(min, max, axis.scale)).collect();
         }
         apply_axis_settings(axis, if group == 0 { ('B', 'T') } else { ('L', 'R') }, &layer.annotations);
+        if reversed[1 - group] {
+            axis.side = match axis.side {
+                AxisSide::Normal => AxisSide::Opposite,
+                AxisSide::Opposite => AxisSide::Normal,
+                other => other,
+            };
+        }
+        if reversed[group] {
+            std::mem::swap(&mut axis.min, &mut axis.max);
+        }
     }
 
     // Annotations: titles, legend, free text.
@@ -468,10 +505,13 @@ fn build_layer(
     let frame_pt = (out.frame.left * page.width_pt, out.frame.top * page.height_pt);
     let frame_size = (out.frame.width * page.width_pt, out.frame.height * page.height_pt);
     for a in &layer.annotations {
-        let name = annotation_name(a);
+        let name = title_side(annotation_name(a), reversed);
         let text = a.text();
         let size = u16_at(&a.block1, ANN_FONT_AT);
-        let size_pt = if (1..=600).contains(&size) { f64::from(size) } else { 12.0 };
+        let mut size_pt = if (1..=600).contains(&size) { f64::from(size) } else { 12.0 };
+        if u8_at(&a.header, ANN_FLAGS_AT) & ANN_ATTACH_KIND == ATTACHED_TO_PAGE {
+            size_pt /= layer_scale(h); // the layer draws its texts by its scale factor, which this one does not follow
+        }
         match name.as_str() {
             "XB" | "YL" | "XT" | "YR" => {
                 if text.trim().is_empty() || hidden(a) {
@@ -506,12 +546,17 @@ fn build_layer(
                 if (angle - default).abs() > 0.05 && angle < 360.0 {
                     axis.title_rotation_deg = Some(angle);
                 }
+                if let Some((along, away)) = moved_title(a, &name, frame_pt, frame_size) {
+                    axis.title_offset_pt = if name.starts_with('X') { (along, 0.0) } else { (0.0, along) };
+                    axis.title_distance_pt = Some(away);
+                }
             }
             // Origin draws nothing outside the page: a legend or text moved off it is hidden there
             // (the owner's XRD project keeps its legends right of the page).
             n if n.eq_ignore_ascii_case("legend") && (off_page(a, page) || hidden(a)) => {}
             n if n.eq_ignore_ascii_case("legend") => {
                 out.legend.visible = true;
+                out.legend.row_step = Some(legend_row_step(a, &text));
                 out.legend.font.size_pt = size_pt;
                 if let Some(family) = font_family(&a.block1, ANN_FONT_CODE_AT) {
                     out.legend.font.family = family.into();
@@ -571,12 +616,15 @@ fn build_layer(
         page: (page.width_pt, page.height_pt),
         x: &out.x_axis,
         y: &out.y_axis,
-        scale: Some(f64_at(h, LAYER_SCALE_AT)).filter(|f| LayerElementScale::FIXED_RANGE.contains(f)).unwrap_or(1.0),
+        scale: layer_scale(h),
     };
     if frame_size.0 > 0.0 && frame_size.1 > 0.0 {
         let drawn = layer.annotations.iter().filter(|a| !hidden(a) && !annotation_name(a).starts_with('_'));
         let drawn = drawn.zip(1..).flat_map(|(a, k)| objects::shapes(a, &place, k));
-        out.shapes = text_frames.into_iter().chain(drawn).collect();
+        let lines = objects::reference_lines(&details::reference_lines(&layer.storage), &place);
+        // the legend covers the reference lines
+        out.legend.on_top |= !lines.is_empty() && text_frames.is_empty();
+        out.shapes = lines.into_iter().chain(text_frames).chain(drawn).collect();
     }
 
     // Curves.
@@ -607,6 +655,8 @@ fn build_layer(
             _ => {}
         }
     }
+    let columns_apart = out.plots.iter().filter(|p| p.kind == PlotKind::Column && p.group.is_none()).count();
+    out.bars.by_group = columns_apart > 1;
     // Single points with a style of their own.
     let plot_of = |record: usize| curves.iter().find(|c| c.record == record).and_then(|c| c.plot);
     let kinds: Vec<PlotKind> = out.plots.iter().map(|p| p.kind).collect();
@@ -695,8 +745,9 @@ fn hidden(a: &WinAnnotation) -> bool {
 /// has no labels (that is a box whose primary labels are off). A layer after the first whose
 /// opposite side has tick labels is a right Y layer or like it: its axis is on the opposite side.
 fn axis_side(blocks: &[Vec<u8>], first: bool) -> AxisSide {
-    let (labels, line) = (shown(blocks, AXIS_LABELS), shown(blocks, AXIS_LINE));
-    let (far_labels, far_line) = (shown(blocks, AXIS_OPPOSITE_LABELS), shown(blocks, AXIS_OPPOSITE));
+    let (line, far_line) = (shown(blocks, AXIS_LINE), shown(blocks, AXIS_OPPOSITE));
+    // tick labels need the line of their side
+    let (labels, far_labels) = (line && shown(blocks, AXIS_LABELS), far_line && shown(blocks, AXIS_OPPOSITE_LABELS));
     if !(labels || line || far_labels || far_line) {
         AxisSide::Hidden
     } else if ((far_labels || far_line) && !labels && (far_labels || !line)) || (!first && far_labels) {
@@ -790,11 +841,22 @@ fn apply_axis_blocks(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide) {
         let style = u8_at(b, AXIS_FONT_STYLE_AT);
         (axis.tick_font.italic, axis.tick_font.underline, axis.tick_font.bold) =
             (style & 2 != 0, style & 4 != 0, style & 8 != 0);
-        if let Some(family) = font_family(b, AXIS_FONT_CODE_AT) {
-            axis.tick_font.family = family.into();
+        match font_family(b, AXIS_FONT_CODE_AT) {
+            Some(SYMBOL_FONT) => {
+                for t in axis.special_ticks.iter_mut().filter(|t| !t.label.is_empty()) {
+                    t.label = format!("\\g({})", t.label);
+                }
+            }
+            Some(family) => axis.tick_font.family = family.into(),
+            None => {}
         }
+        let angle = f64::from(u16_at(b, AXIS_LABEL_ANGLE_AT) as i16) / 10.0;
+        axis.tick_label_angle_deg = if angle.abs() < 360.0 { angle } else { 0.0 };
         axis.show_tick_labels = u8_at(b, AXIS_FLAGS_AT) & AXIS_SHOWN_BIT != 0;
         axis.tick_format = tick_format(b);
+        if u8_at(b, AXIS_FORMAT_AT) & 0x0F == AXIS_CATEGORY_LABELS {
+            axis.tick_label_source = TickLabelSource::Categories;
+        }
     }
     if let Some(b) = blocks.get(line) {
         axis.color_follows_plot = u16_at(b, AXIS_COLOR_AT) == AXIS_AUTO_COLOR;
@@ -852,7 +914,8 @@ fn tick_format(b: &[u8]) -> TickFormat {
         return TickFormat::DateTime(super::tick_date_pattern(decimals));
     }
     match (kind >> 4) & 3 {
-        1 => TickFormat::Scientific(if fixed { decimals } else { 0 }),
+        1 if fixed => TickFormat::Scientific(decimals),
+        1 => TickFormat::ScientificAuto,
         _ if fixed => TickFormat::Decimal(decimals),
         _ => TickFormat::Auto,
     }
@@ -874,6 +937,17 @@ pub(crate) fn annotation_name(a: &WinAnnotation) -> String {
 /// Offset in a legend's style block of the colour of its frame: `FC FF FF FF` is "none", anything
 /// else (Origin's own legends have the list position 0, black) is a drawn frame (opj-format 10.4).
 const LEGEND_FRAME_COLOR_AT: usize = 0x2A;
+/// The distance of the rows of a legend in font sizes, from the height of its box: `1.233 n - 0.1` font sizes for
+/// `n` rows of Arial (seen in nearly all legends), more for other fonts and for rows with scripts.
+fn legend_row_step(a: &WinAnnotation, text: &str) -> f64 {
+    const ARIAL: f64 = 1.233;
+    let size = f64::from(u8_at(&a.block1, ANN_FONT_AT)) / 72.0 * PAGE_UNITS_PER_INCH;
+    let edge = |k: usize| f64::from(u16_at(&a.header, ANN_RECT_AT + k) as i16);
+    let rows = text.trim_end().lines().count() as f64;
+    let step = ((edge(6) - edge(2)) / size + 0.1) / rows;
+    if (1.0..=2.0).contains(&step) { step } else { ARIAL }
+}
+
 const COLOR_NONE: [u8; 4] = [0xFC, 0xFF, 0xFF, 0xFF];
 
 /// The width of that line in 1/500 point (T744).
@@ -970,14 +1044,9 @@ fn renumber_line(line: &str, layer: usize, numbers: &[Vec<Option<usize>>]) -> Op
 
 /// Centre of the annotation rectangle in page units.
 fn annotation_center(a: &WinAnnotation, page_units: (f64, f64)) -> (f64, f64) {
-    let (l, t, r, b) = (
-        f64::from(u16_at(&a.header, ANN_RECT_AT)),
-        f64::from(u16_at(&a.header, ANN_RECT_AT + 2)),
-        f64::from(u16_at(&a.header, ANN_RECT_AT + 4)),
-        f64::from(u16_at(&a.header, ANN_RECT_AT + 6)),
-    );
     let _ = page_units;
-    ((l + r) / 2.0, (t + b) / 2.0)
+    let (l, t, r, b) = annotation_rect_pt(a);
+    ((l + r) / 2.0 / 72.0 * PAGE_UNITS_PER_INCH, (t + b) / 2.0 / 72.0 * PAGE_UNITS_PER_INCH)
 }
 
 /// True when the annotation's rectangle lies wholly outside the page (an empty rectangle is not).
@@ -988,7 +1057,8 @@ fn off_page(a: &WinAnnotation, page: &Page) -> bool {
 
 /// The rectangle of an annotation in points: left, top, right, bottom.
 pub(super) fn annotation_rect_pt(a: &WinAnnotation) -> (f64, f64, f64, f64) {
-    let pt = |k: usize| f64::from(u16_at(&a.header, ANN_RECT_AT + k)) / PAGE_UNITS_PER_INCH * 72.0;
+    // signed: an object can begin left of the page or above it
+    let pt = |k: usize| f64::from(u16_at(&a.header, ANN_RECT_AT + k) as i16) / PAGE_UNITS_PER_INCH * 72.0;
     (pt(0), pt(2), pt(4), pt(6))
 }
 
@@ -1064,6 +1134,43 @@ fn push_text_label(
             group: None,
         });
     }
+}
+
+/// The name of an axis title by the side it is drawn on, which changes when the other axis is reversed.
+fn title_side(name: String, [x_reversed, y_reversed]: [bool; 2]) -> String {
+    match name.as_str() {
+        "XB" if y_reversed => "XT".into(),
+        "XT" if y_reversed => "XB".into(),
+        "YL" if x_reversed => "YR".into(),
+        "YR" if x_reversed => "YL".into(),
+        _ => name,
+    }
+}
+
+/// The factor a layer draws its texts, lines and symbols with.
+fn layer_scale(header: &[u8]) -> f64 {
+    Some(f64_at(header, LAYER_SCALE_AT)).filter(|f| LayerElementScale::FIXED_RANGE.contains(f)).unwrap_or(1.0)
+}
+
+/// How far the title `name` of an axis is moved along the axis from its middle, and the distance of its own middle from
+/// the frame, in points. `None` for a title that keeps its automatic place; one that stands clearly beside the middle of
+/// its axis was moved, whatever its mark says.
+fn moved_title(a: &WinAnnotation, name: &str, frame_pt: (f64, f64), frame_size: (f64, f64)) -> Option<(f64, f64)> {
+    const BESIDE_PT: f64 = 20.0;
+    let (l, t, r, b) = annotation_rect_pt(a);
+    if r <= l || b <= t {
+        return None;
+    }
+    let automatic = u8_at(&a.header, ANN_FLAGS_AT) & ANN_AUTO_PLACE != 0;
+    let (x, y) = ((l + r) / 2.0 - frame_pt.0, (t + b) / 2.0 - frame_pt.1);
+    let (along, away) = match name {
+        "XB" => (x - frame_size.0 / 2.0, y - frame_size.1),
+        "XT" => (x - frame_size.0 / 2.0, -y),
+        "YL" => (y - frame_size.1 / 2.0, -x),
+        _ => (y - frame_size.1 / 2.0, x - frame_size.0),
+    };
+    let moved = !automatic || along.abs() > BESIDE_PT;
+    (moved && along.is_finite() && away.is_finite()).then_some((along, away))
 }
 
 /// True when `text` is a single `%(?X...)` or `%(?Y...)` token and nothing else (T246).
@@ -1456,7 +1563,10 @@ fn read_curve(
     let width = if width > 0.0 && width < 20.0 { width } else { 1.0 };
     let dash_code = usize::from(u8_at(r, CURVE_DASH_AT));
     let dash = Dash::ALL.get(dash_code).copied().unwrap_or(Dash::Solid);
-    let size = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_UNITS_PER_POINT;
+    let size = match u16_at(r, CURVE_SIZE_AT) {
+        code if SIZE_FROM_COLUMN.contains(&code) => 9.0,
+        size => f64::from(size) / CURVE_UNITS_PER_POINT,
+    };
     let size = if size > 0.0 && size < 60.0 { size } else { 5.0 };
     let shape = if shape_code == 0 { SymbolShape::Square } else { symbol_shape(shape_code, notes) };
     let barred = has_fill(kind);
@@ -1516,6 +1626,8 @@ fn read_curve(
         color_from: None,
         decor: Default::default(),
     };
+    plot.decor.symbol_line.gap_to_symbol =
+        kind == PlotKind::LineSymbol && u8_at(r, CURVE_JOINED_AT) & CURVE_JOINED_BIT == 0;
     // A plot group colours its members from a colour list by their place in the group. The list
     // is not always Origin's base palette (the owner's XRD figure draws black, red, blue, dark
     // cyan, magenta, dark yellow), and where the list is stored was not found; but Origin writes the
@@ -1639,6 +1751,8 @@ fn read_curve(
     if !barred && SIZE_FROM_COLUMN.contains(&u16_at(r, CURVE_SIZE_AT)) {
         let set = details::data_set(rec, details::SIZE_ROLE);
         plot.size_from = set.and_then(|name| columns.named.get(&name)).copied();
+        let factor = f64::from(f32::from_bits(u32_at(r, CURVE_SIZE_FACTOR_AT)));
+        plot.decor.size_per_value = Some(factor).filter(|f| plot.size_from.is_some() && *f > 0.0 && *f < 1e6);
     }
     layer.plots.push(plot);
 }

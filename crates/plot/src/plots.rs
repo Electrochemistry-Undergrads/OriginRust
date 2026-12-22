@@ -1561,6 +1561,9 @@ pub(crate) fn z_fraction((lo, hi): (f64, f64), v: f64) -> f64 {
     if hi > lo { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.5 }
 }
 
+/// The largest symbol that a value of the size column can ask for.
+const SIZED_MAX_PT: f64 = 1000.0;
+
 /// Row-driven marker sizes and colors on the same scales as the scatter plot.
 #[derive(Clone, Copy)]
 pub(crate) struct VariedSymbols<'a, 'p> {
@@ -1593,7 +1596,15 @@ impl<'a, 'p> VariedSymbols<'a, 'p> {
         let value_at = |z: &[f64]| row.and_then(|i| z.get(i)).copied().filter(|v| v.is_finite());
         if let Some((z, range)) = self.size {
             let v = value_at(z)?;
-            style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
+            style.size_pt = match self.pd.plot.decor.size_per_value {
+                Some(per_value) => {
+                    let size = (v * per_value).clamp(0.0, SIZED_MAX_PT);
+                    // the edge keeps its share of the symbol
+                    style.edge_width_pt *= size / style.size_pt.max(0.1);
+                    size
+                }
+                None => BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v),
+            };
         }
         if let Some((z, range)) = self.color {
             // A row without a colour value is drawn in the colour below the levels (black), as Origin 2016 draws it

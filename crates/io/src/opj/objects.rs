@@ -1,8 +1,10 @@
 //! Drawn objects of a graph layer (opj-format.md 14.4): lines and arrows, rectangles and circles, with the places
 //! that annotations are attached to.
 
+use super::details::ReferenceLine;
 use super::graph::{ANN_COLOR_AT, color_code, f64_at, u8_at, u16_at, u32_at};
 use super::window::WinAnnotation;
+use argos_core::color::Color;
 use argos_core::graph::{Axis, Dash, ScaleKind};
 use argos_core::shape::{Shape, ShapeKind};
 
@@ -15,6 +17,8 @@ const CLASS_OTHER_BIT: u8 = 0x10;
 /// Where the numbers of an object's place are measured (low nibble of the flag byte `0x28`).
 const ATTACH_AT: usize = 0x28;
 // The style block of a line.
+/// The transparency of a box in percent, behind its colour in the header.
+const TRANSPARENCY_AT: usize = ANN_COLOR_AT + 4;
 const LINE_POINTS_AT: usize = 0x00;
 const LINE_DASH_AT: usize = 0x12;
 const LINE_WIDTH_AT: usize = 0x13;
@@ -30,6 +34,7 @@ const HEAD_BAR: u32 = 7;
 // The style block of a box.
 const BOX_SHAPE_AT: usize = 0x00;
 const BOX_WIDTH_AT: usize = 0x05;
+const BOX_DASH_AT: usize = 0x08;
 const BOX_FILL_AT: usize = 0x42;
 const BOX_CIRCLE: u8 = 2;
 /// Widths are stored in 1/500 point.
@@ -74,6 +79,25 @@ impl Place<'_> {
         };
         (p.0.is_finite() && p.1.is_finite() && p.0.abs() < 100.0 && p.1.abs() < 100.0).then_some(p)
     }
+}
+
+/// The reference lines at values of the X and of the Y axis as lines across the frame.
+pub(super) fn reference_lines([x, y]: &[Vec<ReferenceLine>; 2], place: &Place<'_>) -> Vec<Shape> {
+    let line = |r: &ReferenceLine, from: (f64, f64), to: (f64, f64)| {
+        let mut s = Shape::new(ShapeKind::Line, from, to);
+        (s.color, s.width_pt, s.dash) = (r.color, r.width_pt * place.scale, r.dash);
+        s
+    };
+    let inside = |f: &f64| (-1e-6..=1.0 + 1e-6).contains(f);
+    let across = x.iter().filter_map(|r| {
+        let f = along(place.x, r.value).filter(inside)?;
+        Some(line(r, (f, 0.0), (f, 1.0)))
+    });
+    let level = y.iter().filter_map(|r| {
+        let f = 1.0 - along(place.y, r.value).filter(inside)?;
+        Some(line(r, (0.0, f), (1.0, f)))
+    });
+    across.chain(level).collect()
 }
 
 fn width_at(b: &[u8], at: usize) -> f64 {
@@ -197,11 +221,13 @@ fn boxed(a: &WinAnnotation, place: &Place<'_>) -> Option<Shape> {
     let (fl, ft, fw, fh) = place.frame;
     let kind = if u8_at(b, BOX_SHAPE_AT) == BOX_CIRCLE { ShapeKind::Ellipse } else { ShapeKind::Rectangle };
     let mut s = Shape::new(kind, ((l - fl) / fw, (t - ft) / fh), ((r - fl) / fw, (btm - ft) / fh));
-    s.fill = color_code(b, BOX_FILL_AT);
-    s.dash = Dash::Solid;
+    let opaque = 1.0 - f64::from(u8_at(&a.header, TRANSPARENCY_AT).min(100)) / 100.0;
+    let seen = |c: Color| Color::rgba(c.r, c.g, c.b, (255.0 * opaque).round() as u8);
+    s.fill = color_code(b, BOX_FILL_AT).map(seen);
+    s.dash = Dash::ALL.get(usize::from(u8_at(b, BOX_DASH_AT))).copied().unwrap_or(Dash::Solid);
     match color_code(&a.header, ANN_COLOR_AT) {
         Some(c) => {
-            s.color = c;
+            s.color = seen(c);
             s.width_pt = width_at(b, BOX_WIDTH_AT) * place.scale;
         }
         // no border

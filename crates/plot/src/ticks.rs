@@ -879,17 +879,21 @@ fn resolve_log(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
     let e_min = (min.log10() - 1e-9).ceil() as i32;
     let e_max = (max.log10() + 1e-9).floor() as i32;
     let decades = (max.log10() - min.log10()).round().max(1.0) as i32;
-    let k = ((decades + 7) / 8).max(1); // at most about 8 labelled decades
+    // A major tick every so many decades, when that leaves two of them; otherwise at most about 8 labelled decades.
+    let every = axis.major_step.filter(|s| (2.0..=f64::from(e_max - e_min)).contains(s)).map(|s| s.round() as i32);
+    let k = every.unwrap_or(((decades + 7) / 8).max(1));
     let mut major = Vec::new();
     let mut labels = Vec::new();
     for e in e_min..=e_max {
         if e.rem_euclid(k) == 0 {
             major.push(pow10(e));
-            labels.push(log_label(e, axis.tick_format));
+            labels.push(divided_log_label(e, axis));
         }
     }
     let mut minor = Vec::new();
-    if axis.minor_ticks > 0 {
+    if axis.minor_ticks > 0 && every.is_some() {
+        minor.extend((e_min..=e_max).filter(|e| e.rem_euclid(k) != 0).map(pow10));
+    } else if axis.minor_ticks > 0 {
         for d in (min.log10().floor() as i32)..=(max.log10().ceil() as i32) {
             for m in 2..=9 {
                 let v = f64::from(m) * pow10(d);
@@ -920,7 +924,7 @@ fn resolve_log(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
 /// (graphing.md section 3.3). The scientific format gives `10` with a superscript exponent.
 fn log_label(e: i32, format: TickFormat) -> String {
     match format {
-        TickFormat::Scientific(_) => format!("10\\+({})", signed(e)),
+        TickFormat::Scientific(_) | TickFormat::ScientificAuto => format!("10\\+({})", signed(e)),
         _ if (-3..=6).contains(&e) => {
             if e >= 0 {
                 format!("1{}", "0".repeat(e as usize))
@@ -930,6 +934,31 @@ fn log_label(e: i32, format: TickFormat) -> String {
         }
         _ => format!("1E{}", signed(e)),
     }
+}
+
+/// The label of `10^e` on a log axis whose labels are divided by a factor.
+fn divided_log_label(e: i32, axis: &Axis) -> String {
+    let factor = axis.tick_label_divisor;
+    if !factor.is_finite() || factor <= 0.0 || factor == 1.0 {
+        return log_label(e, axis.tick_format);
+    }
+    let decades = factor.log10();
+    if (decades - decades.round()).abs() < 1e-9 {
+        return log_label(e - decades.round() as i32, axis.tick_format);
+    }
+    let value = clean(pow10(e) / factor);
+    match axis.tick_format {
+        TickFormat::Decimal(d) => decimal(value, usize::from(d.min(15))),
+        TickFormat::Scientific(d) => scientific(value, Some(usize::from(d.min(15)))),
+        _ => scientific(value, None),
+    }
+}
+
+/// How many decimals the mantissa of a number needs.
+fn mantissa_digits(v: f64) -> usize {
+    let text = format!("{:.9e}", v.abs());
+    let mantissa = text.split('e').next().unwrap_or("");
+    mantissa.trim_end_matches('0').split('.').nth(1).map_or(0, str::len)
 }
 
 fn signed(e: i32) -> String {
@@ -959,6 +988,10 @@ pub(crate) fn linear_labels(axis: &Axis, major: &[f64], step: f64) -> Vec<String
         }
         TickFormat::Decimal(d) => vals.iter().map(|v| decimal(*v, usize::from(d.min(15)))).collect(),
         TickFormat::Scientific(d) => vals.iter().map(|v| scientific(*v, Some(usize::from(d.min(15))))).collect(),
+        TickFormat::ScientificAuto => {
+            let digits = vals.iter().map(|v| mantissa_digits(*v)).max().unwrap_or(0);
+            vals.iter().map(|v| scientific(*v, Some(digits))).collect()
+        }
         TickFormat::DateTime(_) => unreachable!("handled above"),
     }
 }
@@ -1096,6 +1129,7 @@ mod tests {
             arrow_end: false,
             title_rotation_deg: None,
             title_offset_pt: (0.0, 0.0),
+            title_distance_pt: None,
             special_ticks: Vec::new(),
             special_ticks_only: false,
             tick_label_formula: String::new(),

@@ -1,7 +1,7 @@
 # T596: S bar within sigma for Process Capability
 
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", statistics 36). T587's "Left": "Within sigma: S bar / c4"
-(`sheaf analyze capability --within sbar`) estimates the within sigma from the subgroups' standard deviations, weighted
+(`argos analyze capability --within sbar`) estimates the within sigma from the subgroups' standard deviations, weighted
 for unequal sizes, with matching degrees of freedom. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.
 

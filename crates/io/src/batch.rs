@@ -9,7 +9,7 @@
 
 use crate::excel::{self, ExcelOptions};
 use crate::{ImportKind, ascii, chi, import_file_with_excel};
-use sheaf_core::{Column, ColumnData, Project, WindowId, Workbook, Worksheet};
+use argos_core::{Column, ColumnData, Project, WindowId, Workbook, Worksheet};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
@@ -438,7 +438,7 @@ pub struct BatchItem {
     pub book: WindowId,
     pub sheet: usize,
     pub format: &'static str,
-    pub suggested_template: sheaf_core::template::Template,
+    pub suggested_template: argos_core::template::Template,
     /// Notes about this file (import warnings and placement warnings).
     pub warnings: Vec<String>,
 }
@@ -677,7 +677,7 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnId, Designation};
+    use argos_core::{ColumnId, Designation};
 
     fn book(name: &str, cols: Vec<Column>) -> Workbook {
         let mut b = Workbook::new(WindowId(0), "Book1");
@@ -730,7 +730,7 @@ mod tests {
 
     #[test]
     fn replacing_data_keeps_the_plots_and_their_row_ranges_like_origin() {
-        use sheaf_core::template::Template;
+        use argos_core::template::Template;
         let (mut p, t) =
             project_with(book("old", vec![num("A", "x", &[1.0, 2.0, 3.0, 4.0]), num("B", "y", &[3.0, 4.0, 5.0, 6.0])]));
         let ids: Vec<ColumnId> = p.workbook(t.book).unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
@@ -856,7 +856,7 @@ mod tests {
     }
 
     fn temp(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-io-batch-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-io-batch-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

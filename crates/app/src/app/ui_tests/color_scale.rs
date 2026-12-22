@@ -1,18 +1,18 @@
 //! Graph > New Color Scale and the scale objects (T80).
 
 use super::*;
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
 
-fn scales(h: &Harness<'static, SheafApp>) -> Vec<LayerScale> {
+fn scales(h: &Harness<'static, ArgosApp>) -> Vec<LayerScale> {
     graph(h).layers[0].scales.clone()
 }
 
 /// Makes the first plot's symbols take their colour from its own Y column (any numeric column will do).
-fn map_colour(h: &mut Harness<'static, SheafApp>) {
+fn map_colour(h: &mut Harness<'static, ArgosApp>) {
     let id = graph(h).id;
     h.state_mut().doc.apply("Test: map colour", |p| {
         let plot = &mut p.graph_mut(id).unwrap().layers[0].plots[0];
-        plot.kind = sheaf_core::graph::PlotKind::Scatter;
+        plot.kind = argos_core::graph::PlotKind::Scatter;
         plot.color_from = Some(plot.y);
     });
     settle(h);
@@ -35,7 +35,7 @@ fn the_menu_adds_a_scale_in_one_undo_step_that_a_click_selects_and_delete_remove
     let mut h = start(vec![data_file("cscale-add")]);
     map_colour(&mut h);
     menu(&mut h, "Graph", "New Color Scale");
-    assert_eq!(scales(&h), vec![LayerScale::new(sheaf_core::layer_scale::LayerScaleKind::Color)]);
+    assert_eq!(scales(&h), vec![LayerScale::new(argos_core::layer_scale::LayerScaleKind::Color)]);
     assert_eq!(h.state().doc.undo_label(), Some("Add color scale"));
     menu(&mut h, "Edit", "Undo Add color scale");
     assert!(scales(&h).is_empty());
@@ -105,7 +105,7 @@ fn the_legend_menu_enables_the_scales_that_apply() {
     assert_eq!(enabled(false, true), vec![("Add Color Scale".into(), false), ("Add Bubble Scale".into(), true)]);
 }
 
-fn both_scales(h: &mut Harness<'static, SheafApp>) {
+fn both_scales(h: &mut Harness<'static, ArgosApp>) {
     map_colour(h);
     let id = graph(h).id;
     h.state_mut().doc.apply("Test: both scales", |p| {
@@ -118,7 +118,7 @@ fn both_scales(h: &mut Harness<'static, SheafApp>) {
 }
 
 /// Opens the actual scale context menu, so command resolution and the modal guard are exercised too.
-fn edit_title(h: &mut Harness<'static, SheafApp>, scale: usize) {
+fn edit_title(h: &mut Harness<'static, ArgosApp>, scale: usize) {
     let at = on(h, 0, ObjectKind::Scale(scale));
     pause(h);
     h.event(egui::Event::PointerMoved(at));
@@ -156,11 +156,11 @@ fn color_and_bubble_scale_titles_edit_restore_and_export_with_one_undo_step() {
         assert_eq!(changed[1 - scale], original[1 - scale]);
         assert_eq!(graph(&h).layers[0].plots, plots);
         assert_eq!(h.state().doc.undo_label(), Some("Edit scale title"));
-        let saved = input.with_file_name(format!("scale-title-{scale}.sheaf"));
-        sheaf_io::project_file::save(project(&h), &saved).unwrap();
-        let loaded = sheaf_io::project_file::load(&saved).unwrap();
+        let saved = input.with_file_name(format!("scale-title-{scale}.argos"));
+        argos_io::project_file::save(project(&h), &saved).unwrap();
+        let loaded = argos_io::project_file::load(&saved).unwrap();
         assert_eq!(loaded.graph(graph(&h).id).unwrap().layers[0].scales, changed);
-        let svg = sheaf_plot::render_svg(&loaded, graph(&h).id).unwrap();
+        let svg = argos_plot::render_svg(&loaded, graph(&h).id).unwrap();
         let exported = saved.with_extension("svg");
         std::fs::write(&exported, &svg).unwrap();
         assert!(svg.contains(&title), "saved title {title:?} reaches export at {}", exported.display());
@@ -172,7 +172,7 @@ fn color_and_bubble_scale_titles_edit_restore_and_export_with_one_undo_step() {
         click(&mut h, "Use mapped column name");
         click(&mut h, "OK");
         assert_eq!(scales(&h), original, "automatic title restored");
-        let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+        let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
         assert!(!svg.contains(&title));
     }
 }

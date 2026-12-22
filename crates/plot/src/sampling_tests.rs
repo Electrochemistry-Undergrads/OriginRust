@@ -3,8 +3,8 @@
 //! of 1 to 5 stands to its left.
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 fn x_axis(p: &Project, g: WindowId) -> (f64, f64, Vec<f64>) {
     let graph = p.graph(g).unwrap();

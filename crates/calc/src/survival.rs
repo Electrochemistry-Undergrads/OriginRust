@@ -28,13 +28,13 @@
 //!   number of events; the factor `D / (D - 1)` is applied only when the curve reaches 0 (the largest time is an
 //!   event), not when the largest time is censored (measured in six runs), and its limits are `mean -/+ z se`. With
 //!   a single event that ends the curve the factor is 1/0 and Origin leaves the standard error and limits empty;
-//!   without any event Origin prints 0 (or an uninitialised number) as the mean, so Sheaf gives none (T728).
+//!   without any event Origin prints 0 (or an uninitialised number) as the mean, so Argos gives none (T728).
 //! - Rank tests of groups use weights 1 (log-rank), `n_i` (Breslow, generalized Wilcoxon) and `sqrt(n_i)`
 //!   (Tarone-Ware); the statistic is chi-square with `groups - 1` degrees of freedom (the quadratic form; measured
 //!   with two, three and four groups, T728).
 //!
 //! Confidence limits of `S(t)` itself could not be read from Origin (the option only works together with its
-//! plot, which the scripting interface refuses); the linear limits above are Sheaf's choice, inferred from
+//! plot, which the scripting interface refuses); the linear limits above are Argos's choice, inferred from
 //! the quartile limits.
 
 use nalgebra::{DMatrix, DVector};
@@ -242,7 +242,7 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         areas[k] = area;
     }
     // Without an event (or with one case) Origin 2016 prints 0, or once -2.5E-212, as the mean: no value was
-    // computed, so Sheaf gives none (T728).
+    // computed, so Argos gives none (T728).
     let mean = match steps.first() {
         Some(first) => first.time + areas[0],
         None => f64::NAN,

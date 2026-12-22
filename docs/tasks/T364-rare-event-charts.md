@@ -1,10 +1,10 @@
 # T364: Rare event charts (G and T)
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 35). HANDOFF C (Origin 2027 Pro Quality
-improvement apps, "rare events with G/T control charts"): Statistics > Rare Event Chart (G/T)... and `sheaf analyze
+improvement apps, "rare events with G/T control charts"): Statistics > Rare Event Chart (G/T)... and `argos analyze
 rarechart` make a G chart (geometric fit, probability or sigma limits) or a T chart (exponential or Weibull fit,
 probability limits) per column, with a result row, the points beyond the limits and a chart. Not in Origin 2016, so
-the layout is Sheaf's own.
+the layout is Argos's own.
 **Size:** S. **Spec:** statistics 35.
 
 ## Left

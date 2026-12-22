@@ -7,7 +7,7 @@
 
 Measured with Origin 2016's `impSPC` on two hand-made multi-file spectra (TMULTI, 32-bit integer Y 2^24 and 3 x 2^24,
 `re-workspace/scratch/t713`): each subfile scales by its own exponent, not the file's (file 0, subfiles 8 and 16 gave 1,
-3 and 256, 768; file 8, subfiles 0 and 8 gave 1/256, 3/256 and 1, 3). Sheaf already did so; the spec's "not measured"
+3 and 256, 768; file 8, subfiles 0 and 8 gave 1/256, 3/256 and 1, 3). Argos already did so; the spec's "not measured"
 is replaced by the measurement and a test keeps it.
 
 ## Tests

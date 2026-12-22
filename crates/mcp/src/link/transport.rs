@@ -69,7 +69,7 @@ impl Endpoint {
                 let token = v.get("token").and_then(Value::as_str).ok_or("mcp.json has no token")?;
                 Ok(Endpoint::Tcp { addr, token: token.to_string() })
             }
-            _ => Err("mcp.json names an endpoint this sheaf-mcp does not know".to_string()),
+            _ => Err("mcp.json names an endpoint this argos-mcp does not know".to_string()),
         }
     }
 
@@ -201,7 +201,7 @@ impl Listener {
                 let path = dir.join(SOCKET_NAME);
                 if path.as_os_str().len() > MAX_SOCKET_PATH {
                     return Err(format!(
-                        "the socket path is too long ({} bytes, at most {MAX_SOCKET_PATH}); set SHEAF_MCP_RUN_DIR to a shorter folder: {}",
+                        "the socket path is too long ({} bytes, at most {MAX_SOCKET_PATH}); set ARGOS_MCP_RUN_DIR to a shorter folder: {}",
                         path.as_os_str().len(),
                         path.display()
                     ));
@@ -284,7 +284,7 @@ mod tests {
         let tcp = Endpoint::Tcp { addr: "127.0.0.1:4242".parse().unwrap(), token: "ab".repeat(32) };
         assert_eq!(Endpoint::from_json(&tcp.to_json()), Ok(tcp.clone()));
         assert_eq!(tcp.token().map(str::len), Some(64));
-        let unix = Endpoint::Unix(PathBuf::from("/run/sheaf/mcp.sock"));
+        let unix = Endpoint::Unix(PathBuf::from("/run/argos/mcp.sock"));
         assert_eq!(Endpoint::from_json(&unix.to_json()), Ok(unix.clone()));
         assert_eq!(unix.token(), None);
         assert!(Endpoint::from_json(&json!({"kind": "pipe"})).is_err());

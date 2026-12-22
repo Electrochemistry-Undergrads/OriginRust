@@ -5,7 +5,7 @@
 //! Origin imports every dataset, each into its own book in a project folder named after the file: a dataset of one
 //! dimension (or a scalar) is one column whose long name is the dataset's name and comment `Member of "/g1/x"`, with no
 //! units; numeric datasets of two or more dimensions become matrices; datasets of two or more dimensions come first,
-//! then the others, each group's own datasets before its subgroups in name order. A Sheaf import is one book, so its
+//! then the others, each group's own datasets before its subgroups in name order. An Argos import is one book, so its
 //! long name is the file name and each dataset is a sheet named after it; a dataset of two or more dimensions is a
 //! column per index of its last dimension ("m 1", "m 2" ...; rows the other dimensions in order) where Origin makes a
 //! matrix. A `units` attribute gives the columns' units (Origin keeps attributes out of the labels).
@@ -13,11 +13,11 @@
 pub mod format;
 
 use crate::error::IoError;
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use format::{Dataset, File, Values};
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
 use std::collections::HashSet;
 use std::path::Path;
 

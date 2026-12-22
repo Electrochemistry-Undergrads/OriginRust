@@ -7,7 +7,7 @@ Measured in Origin 2016 with one LabTalk script (`re-workspace/scratch/t697`, lo
 
 ## What it does
 
-- Smoothing derivative: the outer half windows are multiplied by `order!` (Sheaf doubled only order 2); the default
+- Smoothing derivative: the outer half windows are multiplied by `order!` (Argos doubled only order 2); the default
   window of 21 points is now measured.
 - Percentile smoothing: element `ceil(m p / 100)` confirmed where `m p / 100` is a whole number (no code change).
 - Normalize by mode: the smallest of tied values confirmed (no code change).

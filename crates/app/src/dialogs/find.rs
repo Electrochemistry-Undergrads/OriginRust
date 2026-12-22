@@ -2,8 +2,9 @@
 //! String mode compares displayed text. Searches traverse columns from the cursor and wrap,
 //! optionally upward. Replacement edits are applied by the caller in one undo step.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::{Column, WindowId, Worksheet};
 use eframe::egui;
-use sheaf_core::{Column, WindowId, Worksheet};
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -182,7 +183,7 @@ impl FindDialog {
                     .show_ui(ui, |_ui| {});
             });
             egui::CollapsingHeader::new("Options").default_open(true).show(ui, |ui| {
-                // Sheaf has no individual cell links. Formula columns remain protected by the caller.
+                // Argos has no individual cell links. Formula columns remain protected by the caller.
                 ui.add_enabled(false, egui::Checkbox::new(&mut true, "Skip linked cells"));
                 if self.selection.is_some() {
                     ui.checkbox(&mut self.selection_only, "Find/Replace in selected range");
@@ -222,18 +223,18 @@ impl FindDialog {
             let enter = valid && !popup_was_open && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = FindOutcome::Closed;
                     }
                     if self.replacing {
-                        if ui.add_enabled(can_replace, egui::Button::new("Replace All")).clicked() {
+                        if ui.add_enabled(can_replace, push(egui::Button::new("Replace All"))).clicked() {
                             outcome = FindOutcome::ReplaceAll;
                         }
-                        if ui.add_enabled(can_replace, egui::Button::new("Replace")).clicked() {
+                        if ui.add_enabled(can_replace, push(egui::Button::new("Replace"))).clicked() {
                             outcome = FindOutcome::Replace;
                         }
                     }
-                    if ui.add_enabled(valid, egui::Button::new("Find Next")).clicked() || enter {
+                    if ui.add_enabled(valid, push(egui::Button::new("Find Next"))).clicked() || enter {
                         outcome = FindOutcome::Next;
                     }
                 });
@@ -523,7 +524,7 @@ pub fn find_next(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn find_goes_down_columns_from_the_cursor_and_wraps_around() {

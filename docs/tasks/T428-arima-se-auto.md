@@ -1,7 +1,7 @@
 # T428: ARIMA coefficient standard errors and order choice by AIC
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 43). T376's "Left" (Origin 2024b Time Series
-Analysis app): Statistics > ARIMA Forecast... and `sheaf analyze arima` give each coefficient's standard error, z and
+Analysis app): Statistics > ARIMA Forecast... and `argos analyze arima` give each coefficient's standard error, z and
 probability (Gauss-Newton from the exact derivatives of the conditional errors), and `--auto` (the window's "Choose p
 and q by AIC") fits every order up to a maximum and keeps the smallest AIC. Not measured in Origin.
 **Size:** S. **Spec:** statistics 43.

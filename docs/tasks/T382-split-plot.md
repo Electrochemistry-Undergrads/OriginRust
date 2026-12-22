@@ -2,8 +2,8 @@
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 46). HANDOFF C (Origin 2027 Pro Quality
 improvement apps, "run two-level split-plot experiments"), on T380: Statistics > Two-Level Experiments > Split-Plot
-Design... / `sheaf analyze split-plot-design` make designs whose hard-to-change factors are set once per whole plot
-(replicated whole plots, two-stage randomization), and Split-Plot Effects... / `sheaf analyze split-plot-effects` test
+Design... / `argos analyze split-plot-design` make designs whose hard-to-change factors are set once per whole plot
+(replicated whole plots, two-stage randomization), and Split-Plot Effects... / `argos analyze split-plot-effects` test
 whole-plot terms against the whole-plot error and the others against the subplot error, with Lenth's margin per
 stratum when it has no degrees of freedom. Not measured in Origin.
 **Size:** S. **Spec:** statistics 46.

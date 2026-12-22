@@ -4,7 +4,7 @@
 //! in the same place in every sheet of its workbook. Each dataset keeps the X (and Y error) column its sheet
 //! gives it; showing another one rescales the layer to it.
 //!
-//! Sheaf's choices (Origin 2020b not measured here, Origin 2016 has no browser graph): one browsed plot per
+//! Argos's choices (Origin 2020b not measured here, Origin 2016 has no browser graph): one browsed plot per
 //! graph, or by sheet or book every plot of its layer stepping together (T489); "the same place" is the column with
 //! the same short name, else the one at the same position; a step is an undo step, as other graph edits are.
 

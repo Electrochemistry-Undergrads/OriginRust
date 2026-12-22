@@ -3,9 +3,9 @@
 use super::*;
 use crate::layer_scale::bubble_levels;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 /// A scatter graph of three points whose symbols take colour and size from a Z column "Depth" (1, 5, 9).
 fn graph(color: bool, size: bool) -> (Project, WindowId) {
@@ -168,7 +168,7 @@ fn equal_values_widen_the_colour_scale() {
     let (mut p, g) = graph(true, false);
     let z = p.graph(g).unwrap().layers[0].plots[0].color_from.unwrap();
     let n = p.column(z).unwrap().len();
-    p.column_mut(z).unwrap().data = sheaf_core::ColumnData::numeric(vec![4.0; n]);
+    p.column_mut(z).unwrap().data = argos_core::ColumnData::numeric(vec![4.0; n]);
     add(&mut p, g, LayerScaleKind::Color);
     let t = texts(&doc(&svg_of(&p, g)));
     for label in ["3.600", "4.000", "4.400"] {

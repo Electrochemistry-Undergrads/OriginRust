@@ -1,8 +1,9 @@
 //! Send Graphs to PowerPoint... (T232): which graphs go into the presentation. The window only asks;
-//! the app picks the file and writes it (`sheaf_io::pptx`). Rules: `docs/spec/graphing.md` 17.11.
+//! the app picks the file and writes it (`argos_io::pptx`). Rules: `docs/spec/graphing.md` 17.11.
 
+use crate::buttons::PushButton as _;
+use argos_core::WindowId;
 use eframe::egui;
-use sheaf_core::WindowId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,17 +54,17 @@ impl SendPptDialog {
                 ui.radio_value(&mut self.word, false, "PowerPoint (.pptx)");
                 ui.radio_value(&mut self.word, true, "Word (.docx)");
                 ui.weak(if self.word {
-                    "Sheaf writes a Word document (.docx): one graph per page, the graph as a picture made \
+                    "Argos writes a Word document (.docx): one graph per page, the graph as a picture made \
                      to fit the text width, with its name under it."
                 } else {
-                    "Sheaf writes a PowerPoint file (.pptx): one slide per graph, the graph as a picture \
+                    "Argos writes a PowerPoint file (.pptx): one slide per graph, the graph as a picture \
                      made to fit the slide."
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = SendPptOutcome::Send { graphs: self.chosen(), word: self.word };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = SendPptOutcome::Closed;
                     }
                 });

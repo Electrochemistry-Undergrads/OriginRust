@@ -2,7 +2,7 @@
 //! colour of the level its value falls in. The options follow Origin's documented dialog (Level:
 //! Auto Rescale, From/To, scale Type, By Count or By Increment, First Level; Colors: Format Type,
 //! Contrast Color for Text, Limited Mixing, 3-Color Limited Mixing, Load Palette, Flip,
-//! Below and Above). How a level's colour is mixed, the defaults and the level bounds are Sheaf's
+//! Below and Above). How a level's colour is mixed, the defaults and the level bounds are Argos's
 //! own choices and unmeasured (Origin 2016 has no conditional formatting; docs/spec/gui-look.md).
 
 use crate::color::Color;
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 /// The most levels a heatmap has (each is one palette class of the rule).
 pub const MAX_LEVELS: usize = 250;
-/// Sheaf's defaults (Origin's are not documented).
+/// Argos's defaults (Origin's are not documented).
 pub const DEFAULT_LEVELS: u32 = 10;
 pub const DEFAULT_FROM: Color = Color::rgb(255, 255, 255);
 pub const DEFAULT_MIDDLE: Color = Color::rgb(255, 235, 132);
@@ -55,7 +55,7 @@ pub enum MiddlePosition {
     Value(f64),
 }
 
-/// Origin's Color Generation choices that Sheaf builds.
+/// Origin's Color Generation choices that Argos builds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Mixing {
     /// Blend linearly from `from` to `to`.

@@ -1,6 +1,6 @@
 {
  "suite": "holm",
- "about": "One-way ANOVA means comparisons with the Bonferroni-Holm and Sidak-Holm methods (Origin's statistics library through stats4-ref.c). Port of stats4/g1.py and origin_stats4_tests.rs; the inputs are those of stats4/cases1.json. Rows come in Origin's order (ascending p); the Sheaf rows are listed the same way.",
+ "about": "One-way ANOVA means comparisons with the Bonferroni-Holm and Sidak-Holm methods (Origin's statistics library through stats4-ref.c). Port of stats4/g1.py and origin_stats4_tests.rs; the inputs are those of stats4/cases1.json. Rows come in Origin's order (ascending p); the Argos rows are listed the same way.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/holm.json. Do not edit by hand.",
  "books": {
   "fixed4": {
@@ -5459,9 +5459,9 @@
     }
    },
    "known": {
-    "pair": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
-    "diff": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
-    "stat": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."
+    "pair": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
+    "diff": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
+    "stat": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."
    },
    "origin": {
     "status": "ok",
@@ -5568,9 +5568,9 @@
     }
    },
    "known": {
-    "pair": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
-    "diff": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
-    "stat": "Tied p-values: Origin lists the tied pairs in another order than Sheaf (Origin 5, 1, 2, 3, 4, 0; Sheaf 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."
+    "pair": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
+    "diff": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass).",
+    "stat": "Tied p-values: Origin lists the tied pairs in another order than Argos (Origin 5, 1, 2, 3, 4, 0; Argos 1, 2, 5, 0, 3, 4) and with the opposite sign of the difference and statistic in the pairs that moved. The old test compares each pair's own numbers by its pair number and takes only the thresholds and verdicts by rank; those match here (alpha and sig pass)."
    },
    "origin": {
     "status": "ok",
@@ -5677,11 +5677,11 @@
     }
    },
    "known": {
-    "pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."
+    "pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."
    },
    "origin": {
     "status": "ok",
@@ -5767,11 +5767,11 @@
     }
    },
    "known": {
-    "pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
-    "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Sheaf gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."
+    "pair": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "diff": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "stat": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "p": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out.",
+    "sig": "Constant groups (error mean square 0): Origin's t and p are 0/0 and stay empty, and it lists the pairs in another order with 0 as the third verdict; Argos gives t = inf (or 0 for equal groups) and p = 0 (or 1). Documented in statistics.md; the old test left this case out."
    },
    "origin": {
     "status": "ok",

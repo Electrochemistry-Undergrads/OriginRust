@@ -12,7 +12,7 @@ the help pages' dialog description and the textbook formulas.
   intervals of a rate, the interval of a difference. Checked against SciPy (`poisson`, `chi2`,
   `binom`).
 - `Tool::PoissonTest(PoissonTestSpec)` in core (Summarized input), report sheet `PoissonRate<n>`.
-- CLI `sheaf analyze poissontest`.
+- CLI `argos analyze poissontest`.
 
 ## Done in slice 2
 

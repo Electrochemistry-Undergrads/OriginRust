@@ -54,7 +54,7 @@ Questions to decide:
   column with mode Individual (graphing spec section 13.10).
 - The app's future Offsets controls read and write the entry of the selected plot's column; when
   the user switches to Individual it first copies the offsets in effect
-  (`sheaf_plot::stack_offsets`), so the picture does not jump.
+  (`argos_plot::stack_offsets`), so the picture does not jump.
 - The waterfall is a simple 2D form drawn only for a layer on its own. In a group of linked
   layers (a double-Y graph) it is drawn like `None`, and the command line refuses that
   combination.

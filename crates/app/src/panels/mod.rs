@@ -11,8 +11,8 @@ pub mod objects;
 
 use crate::actions::Action;
 use crate::theme;
+use argos_core::{Project, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Id, Pos2, Rect, Sense, Stroke, Vec2};
-use sheaf_core::{Project, WindowId};
 
 /// Width of the strip that holds the tabs.
 const STRIP_W: f32 = 22.0;

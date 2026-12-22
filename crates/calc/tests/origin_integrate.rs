@@ -5,7 +5,7 @@
 //! Tolerance: relative 1e-12 on areas, positions and cumulative samples (the values agree to
 //! rounding); the width at half height uses 1e-10 (1e-8 where the input sits on a tie).
 
-use sheaf_calc::{AreaType, IntegrateOptions, IntegrateResult, integrate};
+use argos_calc::{AreaType, IntegrateOptions, IntegrateResult, integrate};
 
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()
@@ -577,7 +577,7 @@ fn charge_is_the_signed_trapezoid_area() {
     let t = [0.0, 1.0, 2.0, 4.0];
     let i = [0.0, 2.0, 2.0, -1.0];
     // 1 + 2 + 0.5 * 2
-    assert!((sheaf_calc::charge(&t, &i, None).unwrap() - 4.0).abs() < 1e-15);
+    assert!((argos_calc::charge(&t, &i, None).unwrap() - 4.0).abs() < 1e-15);
 }
 
 #[test]
@@ -645,6 +645,6 @@ fn i2_is_the_last_row_of_a_row_range_whatever_its_gaps() {
         assert!((r.area - area).abs() < 1e-12, "{gaps:?} {range:?}: area {}", r.area);
         assert_eq!((r.x1, r.x2, r.i1, r.i2), (x1, x2, i1, i2), "{gaps:?} {range:?}");
     }
-    // One valid point: integ1 fails in Origin, and Sheaf refuses it too.
+    // One valid point: integ1 fails in Origin, and Argos refuses it too.
     assert!(integrate(&[1.0, 2.0, 3.0], &[f64::NAN, 5.0, f64::NAN], &Default::default()).is_none());
 }

@@ -14,10 +14,10 @@
 //! are not applied).
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -79,7 +79,7 @@ impl Object {
     }
 }
 
-/// The byte width of a numeric data type, `None` for strings and types Sheaf does not read.
+/// The byte width of a numeric data type, `None` for strings and types Argos does not read.
 fn width(kind: u32) -> Option<usize> {
     match kind {
         1 | 5 | 0x21 => Some(1),

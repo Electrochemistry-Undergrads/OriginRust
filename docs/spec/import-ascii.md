@@ -55,19 +55,19 @@ Behavior notes, measured in Origin 2016 (T698, 2026-12-13, `re-workspace/scratch
   combined: Origin 2016 has no CombineDelimiters option.
 - **Blanks inside a number** are dropped: `-1 2` reads as -12, `1e 3` as 1000, `1. 5` as 1.5, `5 6` and `7  8` in a
   tab-separated file as 56 and 78, `2<tab>3` in a space-separated one as 23. Text keeps them (`a b`).
-- **Blanks around text** (not copied in Sheaf, which trims both ends): in a tab-separated file Origin drops the
+- **Blanks around text** (not copied in Argos, which trims both ends): in a tab-separated file Origin drops the
   leading blanks of a text cell and keeps the trailing ones (` c ` gives `c `); fixed-width text keeps both.
 - Auto-detect (Delimiter=0) "searches the file for a repeating delimiter". The candidates it tries are presumably comma, tab, semicolon, space. **[I]** The exact scoring is **[?]**; see section 13 for a proposed algorithm.
 
-What Sheaf does (`Delimiter` in `crates/io/src/ascii.rs`, CLI `--delimiter`, `--fixed-width`, import window "Delimiter"):
+What Argos does (`Delimiter` in `crates/io/src/ascii.rs`, CLI `--delimiter`, `--fixed-width`, import window "Delimiter"):
 
 - **Tab/Space** (`Delimiter::Whitespace`, CLI `--delimiter space`, `whitespace` or `tab-space`) and **Space**
   (`Delimiter::Space`, CLI `--delimiter single-space`) as measured above (T698); blanks inside a number are dropped
   for every delimiter (`parse_number`).
 
-- **Character set** (`Delimiter::AnyOf { chars, combine }`, import window **Other**, CLI `--delimiter-chars '|;'`): every listed character separates fields. With the default `combine = false`, `a|;b` has an empty middle field. **Treat Consecutive Delimiters as One** (CLI `--combine-delimiters`) collapses each adjacent run, so the same input has two fields. Explicit quoted empty fields stay empty fields even with combining. A leading/trailing run creates one empty field at that edge; this is a Sheaf choice for an edge case not measured in Origin. Unicode separator characters are supported. An empty set is rejected; a set containing comma is rejected when decimal comma is in use.
+- **Character set** (`Delimiter::AnyOf { chars, combine }`, import window **Other**, CLI `--delimiter-chars '|;'`): every listed character separates fields. With the default `combine = false`, `a|;b` has an empty middle field. **Treat Consecutive Delimiters as One** (CLI `--combine-delimiters`) collapses each adjacent run, so the same input has two fields. Explicit quoted empty fields stay empty fields even with combining. A leading/trailing run creates one empty field at that edge; this is an Argos choice for an edge case not measured in Origin. Unicode separator characters are supported. An empty set is rejected; a set containing comma is rejected when decimal comma is in use.
 - **Multi-character delimiter** (`Delimiter::Multi`, import window **Multiple Characters**, CLI `--delimiter '||'`): fields split only at a complete, non-overlapping occurrence of the string (`||`, `::`). A lone character of the sequence is ordinary text. `Delimiter::from_text` and the existing CLI `--delimiter` keep their whole-string behavior. The import window now distinguishes this mode from **Other**, which uses a set. These options follow the published [FileStruct reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-import-ascii/); no new installed-Origin probe is claimed. An empty delimiter string is rejected.
-- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. The widths follow `ColWidths` as measured in Origin 2016 (T698: `2,3` cuts `123456789012` into `12`, `345`, `678`, `901`, `2`; `3,1,5` into `123`, `4`, `56789`, `12`; `4` into three cells of four), and a number cut with blanks inside is read without them (`1 2` is 12). Origin keeps the blanks of a text cell (` abc`, `ab  `); Sheaf trims them.
+- **Fixed width** (`Delimiter::Fixed(widths)`, CLI `--fixed-width 8,12,10`, window "Fixed Width" with a "Widths" field): the line is cut every `w` characters (Unicode characters, not display columns, so wide CJK text counts one each), the last width repeats for the rest of the line (so one width applies to every column), fields are trimmed, quotes mean nothing, a shorter line has fewer fields. Header detection then works on the cut fields as for any delimiter. A width of 0 or an empty list is an error. Origin's ruler-style click-to-place column breaks are not offered; widths are typed. The widths follow `ColWidths` as measured in Origin 2016 (T698: `2,3` cuts `123456789012` into `12`, `345`, `678`, `901`, `2`; `3,1,5` into `123`, `4`, `56789`, `12`; `4` into three cells of four), and a number cut with blanks inside is read without them (`1 2` is 12). Origin keeps the blanks of a text cell (` abc`, `ab  `); Argos trims them.
 
 Quoted fields in explicit delimiter modes use the selected delimiter for record boundaries too, so a custom separator can precede quoted multiline text. A partial or overlapping match of a whole-string delimiter does not open a new quoted field. CRLF inside quotes is normalized to LF. Quotes used as a separator are literal separators, and Fixed Width never groups physical lines by quotes. Detection, preview, block splitting, and final import use the same record rules. Auto mode retains its earlier generic quote-boundary bootstrap before choosing among built-in separators; explicit selection is available for ambiguous files.
 
@@ -102,7 +102,7 @@ Important note: the defaults above are the documented defaults of the import tre
 
 Fields that appear in the legacy `ASCII.oif`: `iHeaderLines=0`, `iSubHeaderLines=0`, `iAutoSubHeaderLines=1`, `iAutoColTypes=1`, `iTestLines=4`, `iMaxTestLines=50`. **[F]** These match the tree defaults (4 and 50).
 
-Header and naming options in Sheaf (`AsciiOptions`; the window nodes are described, as measured, at the end of section 10): `rename_columns` (default on; off leaves long name, units and comments empty and still skips the header lines; only the CLI flag `--no-rename-columns` sets it, the window has no such tick because Origin's window has none: setting Long Names, Units and Comments to `<none>` does the same); `short_name_line` (0 = none; a header line whose cells become the short names by the rules measured below; CLI `--short-name-line N`).
+Header and naming options in Argos (`AsciiOptions`; the window nodes are described, as measured, at the end of section 10): `rename_columns` (default on; off leaves long name, units and comments empty and still skips the header lines; only the CLI flag `--no-rename-columns` sets it, the window has no such tick because Origin's window has none: setting Long Names, Units and Comments to `<none>` does the same); `short_name_line` (0 = none; a header line whose cells become the short names by the rules measured below; CLI `--short-name-line N`).
 
 **Short names from a header line, measured in Origin (2026-11-13, `impasc ... options.Hdr.SNames:=n`, files `tools/origin-ref/import-inputs/shortn*.txt`).** The option of the Header Lines group is `SNames` (dialog label "Short Names", default `<none>`; `LNames` is the long-name line). For each cell: every character that is not a letter, digit or dot is dropped (`my_name_1` gives `myname1`, `Second Col` gives `SecondCol`, `3rd-col` gives `3rdcol`, `(paren)` gives `paren`); a first character that is a digit or a dot becomes `A` (`3rd-col` gives `Ardcol`, `9lives` `Alives`, `12x` `A2x`, `1.5` `A.5`, `.5x` `A5x`, `..a` `A.a`); the result is cut to **18 characters** (a 26-letter cell gives its first 18, so the limit is confirmed); an empty cell, a cell with nothing left and a name that another column has already (letters compared without regard to case: `Q1` then `q1`; after the cut too: a 19-letter cell whose first 18 letters repeat an earlier name) get the automatic name of their column (`F`, `G`, `O`, ...). A cell that equals the automatic name of another column (`B` in the 16th column) is accepted when no column has it. Typing a name in the Column Properties box or setting `wks.col1.name$` gives the same drops and the same cut to 18 (a longer name is cut without a message) but allows a first digit (`9abc` stays), and a name that another column of the sheet has is not taken: the name stays as it was.
 
@@ -117,7 +117,7 @@ three sub-header lines (`Potential (V)` ..., then two comment lines) through `im
   2016's `impasc` (the command fails): counting the lines from the bottom and the one-line name+unit
   splitter of the documentation are later versions' options.
 
-Sheaf (T299): the label lines detected above the data are a run of up to 15 lines (Origin's
+Argos (T299): the label lines detected above the data are a run of up to 15 lines (Origin's
 CommentTo 15; the detection looked at three before); the comments are the lines from the comments
 line to the last comments line, joined with line breaks (empty cells left out). `comments_to`
 (window "Last line of comments", CLI `--comments-to N`) sets the last line; by default it is the end of
@@ -156,7 +156,7 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
 ### 4.1 Measured in Origin 2016 (T681, 2026-12-08)
 
 35 crafted files through `impasc` with the automatic settings (`re-workspace/scratch/t681`, local only: `h01`..`h22`,
-`d01`..`d10`, `e01`..`e03`; Sheaf's tests `headers_and_data_start_as_origin_2016_detects_them` and
+`d01`..`d10`, `e01`..`e03`; Argos's tests `headers_and_data_start_as_origin_2016_detects_them` and
 `icp_oes_export_is_detected_without_any_option` in `crates/io/src/ascii.rs`):
 
 - **Data start**: the first line whose cells fit the data columns starts the data, and every line after it is data,
@@ -165,35 +165,35 @@ Proposed algorithm (inference; verify with running Origin, see unknowns):
   the data's field count, a number in a number column and no text in one; a text column takes anything (`Wavelength
   (nm),238.204,...` above `Blank,...` rows of an ICP-OES export is the first data row, so only `Sample Name,...` is a
   header line). A line with text in a number column stays a header line (`Date: 2020, 1, 1` above `x,y,z`: long names
-  `Date: 2020`, `1`, `1` and units x, y, z; `Wavelength,500,600,700` above `T,a,b,c` likewise). Sheaf: after its own
+  `Date: 2020`, `1`, `1` and units x, y, z; `Wavelength,500,600,700` above `T,a,b,c` likewise). Argos: after its own
   search for the data block (three numeric lines, `find_data_start`) the start moves up to the first line that fits.
 - **Delimiter**: header lines of words do not decide it. `Header text` above tab-separated `x y` and data, five `Run
   k` lines above tab data, and `File: run1` above `Potential/V, Current/A` and `0.1, 1e-6` rows keep the tab or the
-  comma (Sheaf voted for blanks, which split the header lines too). Sheaf now takes a tab, comma or semicolon when the
+  comma (Argos voted for blanks, which split the header lines too). Argos now takes a tab, comma or semicolon when the
   file ends in at least four lines it splits alike into more than one field (Origin's `MinTestLns`), unless a field
   there is two numbers apart by a blank (`1,5 2,5`: decimal commas between blanks); otherwise the old vote.
-- **Where Sheaf keeps its own result** (Origin's is worse or not general): `Date: Dec 8, 2026` above blank-separated
-  data made Origin split on the comma and read `7 8` as 78 (Sheaf: blanks, names x, y); `First Name; Last Name` above
-  `1;2` rows gave Origin one column (Sheaf: two); four `a b` lines above only three tab lines gave Origin seven data
-  rows with the words in them (Sheaf: the words as names, units and comments); `Potential/V` stays one long name in
-  Origin 2016 (Sheaf splits name and unit, section 14); a single `a b c` line above three tab fields became the first
-  long name in Origin (Sheaf: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
-  Sheaf: text).
+- **Where Argos keeps its own result** (Origin's is worse or not general): `Date: Dec 8, 2026` above blank-separated
+  data made Origin split on the comma and read `7 8` as 78 (Argos: blanks, names x, y); `First Name; Last Name` above
+  `1;2` rows gave Origin one column (Argos: two); four `a b` lines above only three tab lines gave Origin seven data
+  rows with the words in them (Argos: the words as names, units and comments); `Potential/V` stays one long name in
+  Origin 2016 (Argos splits name and unit, section 14); a single `a b c` line above three tab fields became the first
+  long name in Origin (Argos: a main header line); `1,2` in a tab file is 12 in Origin (comma as digit grouping;
+  Argos: text).
 - **Label lines of other widths** (T682, `s01`..`s07`, `c01`..`c03`): Origin's sub-header block starts at the first
   header line with more than one field and runs down to the data whatever the field counts (`x y` above three data
   columns names the first two; `title`, `x y z`, `u1 u2` give names x, y, z and units u1, u2; `Comment only` names
   the first two); with no such line every header line is a label (`title` is the first long name, `t1`, `t2` the
-  first long name and unit). Sheaf (`detect_labels`) takes the run of lines with more than one field just above the
+  first long name and unit). Argos (`detect_labels`) takes the run of lines with more than one field just above the
   data (on a blank-separated file not wider than the data), or every header line when none has more than one field.
   Where Origin starts the block further up (`a,b`, `single`, `x,y` gave names a, b, unit `single`, comments x, y)
-  Sheaf keeps only `x,y`: Origin's rule would make the comma-split date line of a CH Instruments header the long
+  Argos keeps only `x,y`: Origin's rule would make the comma-split date line of a CH Instruments header the long
   names (Origin 2016 read such a file, `c01`, as 20 data rows with no names). Excel sheets keep the run of rows with
   one cell per column.
 - **Blank and ragged lines** (`r01`..`r03`): with a blank line inside the data Origin started the data after the last
   blank line, so the rows above it became header lines (`x,y`, `1,2`, `3,4`, two blank lines, `5,6`.. gave names x, y,
   units 1, 2 and comments 3, 4; a tab file with a short and a long row above a blank line kept only the rows below
-  it). Sheaf skips blank lines and keeps every row (its own choice: Origin loses data). A trailing comma on every row
-  gave Origin an empty third column; Sheaf drops it.
+  it). Argos skips blank lines and keeps every row (its own choice: Origin loses data). A trailing comma on every row
+  gave Origin an empty third column; Argos drops it.
 
 Edge cases to decide: a data row with fewer cells than the data structure (pad with missing); a trailing delimiter at the end of a line (CH Instruments files do not have one, but many CSVs do; an extra empty trailing column should be dropped **[I]**); blank lines within data (skipped or an empty row **[?]**).
 
@@ -225,8 +225,8 @@ Measured in Origin 2016 (T704, 2026-12-13, `re-workspace/scratch/t704`, five sma
   the start of the line: ` "c"` keeps its quotes (`"c"`), and `ab"c` is plain text. A quote left open to the end of
   the file takes the rest of the file into that one cell (`"abc,1` then three more lines give one cell
   `abc,1<LF>d,2<LF>e,3<LF>f,4`). `impCSV` also took the first line `name,val` as data, not as a header.
-- Sheaf reads quotes in every text import, as `impCSV` does, with two differences kept for now: a quote after
-  blanks still opens a field, and a quote left open to the end of the file makes Sheaf cut the file into plain lines
+- Argos reads quotes in every text import, as `impCSV` does, with two differences kept for now: a quote after
+  blanks still opens a field, and a quote left open to the end of the file makes Argos cut the file into plain lines
   (a stray quote in a .txt file, which Origin's `impasc` would read literally, then does not swallow the file).
 
 ## 7. Non-numeric cells, missing values, leading zeros
@@ -244,8 +244,8 @@ Missing values:
   file `x y` and rows `1 NaN` .. `20 NAN` above four rows of numbers): only `--` (and an empty cell) is a missing value;
   `NaN`, `nan`, `NAN`, `NA`, `N/A`, `#N/A`, `-`, `---`, `inf`, `Inf`, `-inf`, `1.#INF`, `1e999`, `<LOD`, `n.d.`,
   `null`, `.` and `?` stay text cells of a Text & Numeric column. For the data start they count as text too: the rows
-  `1 NaN` to `4 N/A` at the top became header lines and the data began at `5 --`. Sheaf keeps its wider list of
-  no-value markers (rule 1 below), so such rows are data rows in Sheaf.
+  `1 NaN` to `4 N/A` at the top became header lines and the data began at `5 --`. Argos keeps its wider list of
+  no-value markers (rule 1 below), so such rows are data rows in Argos.
 - A text cell in a column typed numeric, with NonNum=1, converts the column to the mixed text-and-numeric format.
 
 **Measured in Origin 2016 (T312, 2026-11-21; `re-workspace/scratch/import-nonnum/`).** `impasc` with
@@ -263,12 +263,12 @@ Missing values:
   (0.1) are numbers. Either way: `+5`, `.5`, `5.`, `+.5`, `0.`, `-0`, `-.5e3`, `1E+005`, `5e-3` are numbers; the
   Fortran exponent letters count (`1d5` is 100000, `1D-3` 0.001); `0x1F`, `5%`, `$5`, `5-`, `1.2.3`, `1e`, `1e+`, `e5`
   and an underflow such as `1e-400` stay text (as `1e999` does, T681); a padded ` 5 ` is 5. With the default number
-  separators Origin drops every comma and blank inside a number (`12,5` is 125, `1,234` 1234, `1 234` 1234); Sheaf
+  separators Origin drops every comma and blank inside a number (`12,5` is 125, `1,234` 1234, `1 234` 1234); Argos
   keeps its digit-grouping rule (groups of three after the first, section 5), so `12,5` and `1,234` in a file that
-  also has `12,5` stay text, the safer reading for decimal-comma data. Sheaf: `AsciiOptions::remove_leading_zeros`
+  also has `12,5` stay text, the safer reading for decimal-comma data. Argos: `AsciiOptions::remove_leading_zeros`
   (default on), the window's "Remove leading zeros" tick and `--keep-leading-zeros`.
 
-Sheaf (T312, `AsciiOptions::non_numeric`, `NonNumeric`): Read as text (default), Stop (Origin's 0 and
+Argos (T312, `AsciiOptions::non_numeric`, `NonNumeric`): Read as text (default), Stop (Origin's 0 and
 5), New sheet (2; sheets named after the first with `_` added per cut, `data1_`, `data1__`), New
 columns (3; short names continue C, D, ..., no labels). A column is numeric when its first non-empty,
 non-marker data cell is a number or a date; a bad row is a data row with a text cell (a marker does not
@@ -276,7 +276,7 @@ count) in a numeric column. The header lines stay with the first part; a warning
 were cut out. Window: Miscellaneous > "Text in a numeric column"; CLI `--non-numeric
 text|stop|new-sheet|new-columns`. Origin's 4 (new hidden workbook) is not built.
 
-### What Sheaf implements (crates/io/src/ascii.rs)
+### What Argos implements (crates/io/src/ascii.rs)
 
 Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the measurement in section 15 ("Text & Numeric") replaced the 80 percent rule: a column keeps its text cells (`ColumnData::Mixed`), so nothing is turned into a missing value and no warning is needed for it. Rule 3 was not checked against a running Origin; rule 4 was (T704, section 6).
 
@@ -285,7 +285,7 @@ Rules 1 and 2 were first written from the documented NonNum=1 behaviour; the mea
 3. Data start (see also 4.1: since T681 the start then moves up to the first line that fits the columns). Markers do not break a run of numeric rows. When the first run of three numeric rows is found, the start moves up over directly preceding rows that have the same field count and at least as many numbers or markers as text cells, so `3,trace` above numeric rows stays data. A name row (no numbers) or a units row stays a header line. In files with a text column the first data row is the first row that has a number or marker, has text in its other fields, and is followed by rows with the same field count in which at most half of the cells in its numeric columns are text.
 4. Quoted fields may contain line breaks (as Origin's `impCSV`, measured T704 in section 6). The text is cut into records, carrying the open-quote state across physical lines; a quote opens a field only at the start of a field (after a delimiter, a space or the start of a record; `impCSV` does not count the space). If a quote is still open at the end of the file, the file is cut into plain lines instead (`impCSV` keeps the rest of the file in that cell). Header line numbers in the options and in `Detected` count records, not physical lines. CRLF and LF both work, and a line break inside quotes is kept as a line feed in the cell.
 
-Not decided (but see section 15, where Sheaf keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
+Not decided (but see section 15, where Argos keeps them as text cells as Origin keeps every non-number): whether Origin treats `-` or `<LOD` differently from other words.
 
 ## 8. Date and time detection (P0 for time-stamped logs, P1 otherwise)
 
@@ -324,12 +324,12 @@ Setting the column to Date (format 4, subformat 11) afterwards converts text tha
 
 Whether the 44/45 window moves with the current year was not measured (one machine date).
 
-Decision for Sheaf: recognise more than Origin's automatic pass does, because the owner's instruments write ISO and day-month-name strings. The numbers stored are the ones Origin uses (see `workbook-model.md`).
+Decision for Argos: recognise more than Origin's automatic pass does, because the owner's instruments write ISO and day-month-name strings. The numbers stored are the ones Origin uses (see `workbook-model.md`).
 
-### What Sheaf implements (crates/io/src/ascii.rs)
+### What Argos implements (crates/io/src/ascii.rs)
 
 - A column is a date column when every filled cell reads as a date, a time of day, or a date with time of one kind. Recognised: `yyyy-MM-dd` (also with `/` or `.`), a `T` or a space then a clock, `M/d/yyyy` and `d/M/yyyy` (also with `-`), `dd.MM.yyyy` (always day first), `11-Nov-2026`, `11 November 2026`, `13:45`, `13:45:10.250`, and 12-hour clocks with AM or PM. No-value markers (`n.d.`, `--`) and empty cells in the column become missing values.
-- Two-digit years (T315): every year-last form also takes a two-digit year, read with Origin's measured window (00 to 44 are the 2000s, 45 to 99 the 1900s): `1/2/21` and `13/2/21` (the day and month order rule below applies), and with two-digit day and month `13.02.21`, `05-03-21`, `05-Mar-21`. One-digit parts with dots or dashes (`1.2.21`, a version number) and year-first `yy-MM-dd` stay text. The column is shown with four-digit years (`1/2/2021`), as Origin shows it. Set Column Values, Fill and the text-to-date column conversion read the same forms (`sheaf_core::datetime::parse`).
+- Two-digit years (T315): every year-last form also takes a two-digit year, read with Origin's measured window (00 to 44 are the 2000s, 45 to 99 the 1900s): `1/2/21` and `13/2/21` (the day and month order rule below applies), and with two-digit day and month `13.02.21`, `05-03-21`, `05-Mar-21`. One-digit parts with dots or dashes (`1.2.21`, a version number) and year-first `yy-MM-dd` stay text. The column is shown with four-digit years (`1/2/2021`), as Origin shows it. Set Column Values, Fill and the text-to-date column conversion read the same forms (`argos_core::datetime::parse`).
 - Display format: the first date pattern seen and the most precise clock pattern in the column, so the text shown matches the file.
 - Day and month order: when only one order reads every cell (a day above 12 or a month above 12 somewhere), that order is used silently. When both fit, the option `date_order` decides (default month first, like Origin on a US setup) and the import warns that the dates are ambiguous. CLI: `--day-first`.
 - A column with any cell that is not a date, such as a stray word, stays text; the choice `DateImport::AsText` (CLI `--dates-as-text`, import dialog "Keep as text") keeps every date column as text.
@@ -358,9 +358,9 @@ Legacy ASCII.oif: `iPartialC1=0`, `iPartialC2=-1`, `iPartialR1=0`, `iPartialR2=-
 
 The Import window's Partial Import page and the wizard's shared Data Selection controls expose both axes. CLI flags are `--first-row`, `--last-row`, `--read-rows`, `--skip-rows`, `--first-column`, `--last-column`, `--read-columns`, and `--skip-columns`. Data-row positions exclude header records and blank records (the existing importer skips blank data records). Legacy API `skip_rows` and `max_rows` still define an initial window; the new row selection then applies within it. These legacy settings default to zero/no limit and are distinct from the CLI repeating `--skip-rows` flag.
 
-Selected columns keep their source Long Name, Units, Comments, short-name header values, and parameter values. Parameter names still come from the original first field even when that column is excluded. Automatic short names are assigned consecutively to the imported columns; the first imported column is X when that option is enabled. These naming/designation choices preserve existing output conventions and have not been newly measured in installed Origin. Preview, detection, and final import agree on the selected data. Selections apply to every file by default and reset per block when importing blocks as sheets. The **All files except first** scope (CLI `sheaf import --partial-except-first`, API `BatchOptions::partial_except_first`) leaves the first supplied data file's rows and columns intact while selecting later files. Delimiters, header labels, number/date settings, and naming choices still apply to the first file. The first-file boundary follows input order after file-pattern expansion, even if that file cannot be read; a later file is not promoted to first. Import-window detection and preview use the same effective per-file options as the final import, and the wizard shares the scope control. `AsciiOptions::without_partial_import` clears both the new ranges/patterns and the legacy skip/max window. Custom range-list strings remain unimplemented.
+Selected columns keep their source Long Name, Units, Comments, short-name header values, and parameter values. Parameter names still come from the original first field even when that column is excluded. Automatic short names are assigned consecutively to the imported columns; the first imported column is X when that option is enabled. These naming/designation choices preserve existing output conventions and have not been newly measured in installed Origin. Preview, detection, and final import agree on the selected data. Selections apply to every file by default and reset per block when importing blocks as sheets. The **All files except first** scope (CLI `argos import --partial-except-first`, API `BatchOptions::partial_except_first`) leaves the first supplied data file's rows and columns intact while selecting later files. Delimiters, header labels, number/date settings, and naming choices still apply to the first file. The first-file boundary follows input order after file-pattern expansion, even if that file cannot be read; a later file is not promoted to first. Import-window detection and preview use the same effective per-file options as the final import, and the wizard shares the scope control. `AsciiOptions::without_partial_import` clears both the new ranges/patterns and the legacy skip/max window. Custom range-list strings remain unimplemented.
 
-### Column checkboxes in the import preview (Sheaf)
+### Column checkboxes in the import preview (Argos)
 
 The import window and wizard show a checked box for every parsed column by default, including
 instrument tables such as VAMAS XPS. Unchecking a box leaves the column and all later columns in their
@@ -419,14 +419,14 @@ Name derivation from file name (group `Names`):
 | FNameToUDL | write file name to a user parameter row named `SourceFile` | 0 | [W] |
 | FPathToComm | include path and extension in appended names | 0 | [W] |
 
-Sheaf's naming options (`rename_sheet`, `rename_book` in `AsciiOptions`, both default on like Origin's "Rename Sheet with (Partial) Filename" and "Rename Book with (Partial) Filename"; CLI `--no-rename-sheet`, `--no-rename-book`): off gives the sheet the name `Sheet1` (`Sheet<n>` for a new sheet or a later block; a replaced sheet keeps its own name) and the book an empty long name. On, the book long name is the whole file name **with its extension**, as Origin (owner's decision 2026-11-15: an imported `data.csv` is titled `data.csv`; CH Instruments text and binary files too, `run1.txt`), and the sheet the name without it. `sheet_name_range` and `book_name_range` (`(from, to)`, default `(1, 0)`) cut them by Origin's Trim Filename rule below (`ascii::trim_file_name`, `ascii::parse_ascii_named`); the import window shows "Trim Filename From / To" under each tick. A graph made from an imported book whose title is its file name is titled without the extension (`Workbook::title_for_graph`), so graph titles and `<long name>` export file names stay `data` (Origin's graph titles here were not measured). The overlay legend of several files (CLI `plot` with several files) also uses the title without extension. Not yet offered: CLI flags for the ranges, so CLI import themes (`sheaf import --theme`) do not carry them.
+Argos's naming options (`rename_sheet`, `rename_book` in `AsciiOptions`, both default on like Origin's "Rename Sheet with (Partial) Filename" and "Rename Book with (Partial) Filename"; CLI `--no-rename-sheet`, `--no-rename-book`): off gives the sheet the name `Sheet1` (`Sheet<n>` for a new sheet or a later block; a replaced sheet keeps its own name) and the book an empty long name. On, the book long name is the whole file name **with its extension**, as Origin (owner's decision 2026-11-15: an imported `data.csv` is titled `data.csv`; CH Instruments text and binary files too, `run1.txt`), and the sheet the name without it. `sheet_name_range` and `book_name_range` (`(from, to)`, default `(1, 0)`) cut them by Origin's Trim Filename rule below (`ascii::trim_file_name`, `ascii::parse_ascii_named`); the import window shows "Trim Filename From / To" under each tick. A graph made from an imported book whose title is its file name is titled without the extension (`Workbook::title_for_graph`), so graph titles and `<long name>` export file names stay `data` (Origin's graph titles here were not measured). The overlay legend of several files (CLI `plot` with several files) also uses the title without extension. Not yet offered: CLI flags for the ranges, so CLI import themes (`argos import --theme`) do not carry them.
 
 **File name trimming, measured 2026-11-15** (Origin 2016, `impasc` on `abcdefgh.csv` with `AutoNames:=0`,
 `FNameToSht:=1`, `FNameToBk:=1` and the same From/To for both; `re-workspace/scratch/fntrim`):
 
 - The sheet name is cut from the file name **without** its extension (`abcdefgh`, 8 characters); the book long name
   from the file name **with** it (`abcdefgh.csv`, 12 characters). With From 1, To 0 the long name is `abcdefgh.csv`
-  (Sheaf copies this since 2026-11-15, owner's decision).
+  (Argos copies this since 2026-11-15, owner's decision).
 - From and To are 1-based character positions, both included: (2, 5) gives `bcde` for both names; (3, 3) gives `c`.
 - A negative number counts from the end, `len + n`: To -4 gives the sheet `abcd` (8 - 4) and the long name
   `abcdefgh` (12 - 4, which drops `.csv`); From -6 gives the sheet `bcdefgh` (from 8 - 6 = 2) and the long name
@@ -452,18 +452,18 @@ Read with `tools/origin-ref/origin-dialog.ps1` from `impasc fname:=... -d;` (con
 - **(Re)Naming Worksheet and Workbook** (all defaults): `Auto Rename Using Filename` off; `Rename Sheet with (Partial) Filename` **on** with `Trim Filename From` 1 and `To` 0; `Rename Book with (Partial) Filename` **on** with Trim From 1 and To 0; `Rename Long Name for Book only` off; `Include File Path when Renaming Book` off; `Append Filename to Workbook Comment` on; `Append Filename to Worksheet Comment` off; `Append Filename to Column Comment` off; `Include File Path when Appending Filename` on.
 - Partial Import: `Partial Import` (`None` default, with From/Read/Skip/To Column and Row boxes grey until it is chosen). Miscellaneous: Text Qualifier (`NONE`, `"`, `'`), tick Remove Text Qualifier from Quoted Data (grey, ticked), tick Remove Leading Zeros from Numbers (on), When Non-numeric is Found in Numeric Field (`Terminate Import`, `Read as Text` (default), `Start New hidden Workbook`, `Start New Worksheet`, `Start New Column`), ticks Allow Import All Text Data (on), Keep Target Column Format (off), Save File Info. in Workbook (on). Script: two text boxes (after each file, after all files).
 
-**Apply the new range to plots.** Origin has no such option; what it does when the data of a sheet is replaced (`impasc` into the active sheet that holds the data of two graphs, measured through `get %C -b` and `-e`): a plot of all rows follows the new data (5 rows replaced by 12: the plot's range goes from 1..5 to 1..12), and a plot that was limited to a row range keeps its range (2..4 stayed 2..4). Sheaf now does the same: `PlaceOptions` has no range option any more; replacing the data keeps the identifiers of the columns by position so that graphs keep plotting them, a plot with `rows: None` shows all new rows and a plot with a row range keeps it (this replaces the earlier option that reset the ranges, default on).
+**Apply the new range to plots.** Origin has no such option; what it does when the data of a sheet is replaced (`impasc` into the active sheet that holds the data of two graphs, measured through `get %C -b` and `-e`): a plot of all rows follows the new data (5 rows replaced by 12: the plot's range goes from 1..5 to 1..12), and a plot that was limited to a row range keeps its range (2..4 stayed 2..4). Argos now does the same: `PlaceOptions` has no range option any more; replacing the data keeps the identifiers of the columns by position so that graphs keep plotting them, a plot with `rows: None` shows all new rows and a plot with a row range keeps it (this replaces the earlier option that reset the ranges, default on).
 
-Sheaf's window follows this: OK and Cancel (the Apply button and `ImportOutcome::Apply` are gone); the mode list reads `Replace Existing Data`, `Start New Books`, `Start New Sheets`, `Start New Columns`, `Start New Rows` (`ImportMode::label`); the node that used to be called "Data Import Options" is `(Re)Naming Worksheet and Workbook` with `Rename Sheet with (Partial) Filename` and `Rename Book with (Partial) Filename`, both on; the short-name line is on the Header Lines node (`Line with the short names`, none by default).
+Argos's window follows this: OK and Cancel (the Apply button and `ImportOutcome::Apply` are gone); the mode list reads `Replace Existing Data`, `Start New Books`, `Start New Sheets`, `Start New Columns`, `Start New Rows` (`ImportMode::label`); the node that used to be called "Data Import Options" is `(Re)Naming Worksheet and Workbook` with `Rename Sheet with (Partial) Filename` and `Rename Book with (Partial) Filename`, both on; the short-name line is on the Header Lines node (`Line with the short names`, none by default).
 
 **Add Sparklines (T231, 2026-11-20, not measured beyond the list).** The Import Options node has Origin's
 `Add Sparklines` list with its three texts: `No`, `Yes`, `Yes(if less than 50 columns)`
-(`AsciiOptions::sparklines`, `AddSparklines`; saved in dialog themes; CLI `sheaf import --sparklines
+(`AsciiOptions::sparklines`, `AddSparklines`; saved in dialog themes; CLI `argos import --sparklines
 no|yes|auto`). Yes marks every imported column for a sparkline and turns the sheet's Sparklines row on
 (workbook-model T175); the third does so only for a sheet of fewer than 50 columns (49 columns get them,
 50 do not), per sheet when the blocks of a file become sheets. Imported into an existing sheet, the
 arriving columns keep the mark and the target sheet's row is turned on (Start New Columns marks only the
-new columns; Start New Rows marks the columns the rows went into). **Sheaf's default is `No`**, not
+new columns; Start New Rows marks the columns the rows went into). **Argos's default is `No`**, not
 Origin's `Yes(if less than 50 columns)`: the `.opj` writer does not keep sparklines yet, so a default
 import saved as `.opj` would always need a companion file. Auto column width (`nAutoSize`) and write
 protection (`DataWriteProtection`) are not implemented.
@@ -474,7 +474,7 @@ name** is the name without the extension, cut to 32 characters and stripped of t
 gives `sheet_1_`, `(paren)` gives `_paren_`; blanks, `-`, `+`, `_` and `.` stay: `my data`, `a-b+c`, `x.y.z`,
 `.hidden`); the **book's short name** keeps only letters and digits, at most 13, with `A` in front when it would start
 with a digit (`my data` gives `mydata`, `a-b+c` `abc`, `under_score` `underscore`, `x.y.z` `xyz`, `sheet[1]` `sheet1`,
-`123start` `A123start`, `1` `A1`, the 52-character name `verylongfilen`). Sheaf copies the sheet and long names
+`123start` `A123start`, `1` `A1`, the 52-character name `verylongfilen`). Argos copies the sheet and long names
 (`sheet_name`); its imported book keeps a free `Book<n>` short name (not yet Origin's rule).
 
 ## 11. Encoding and misc (P1)
@@ -482,8 +482,8 @@ with a digit (`my data` gives `mydata`, `a-b+c` `abc`, `under_score` `underscore
 - Encoding: no encoding option exists in the 2016 import tree. **[W]** Measured in Origin 2016 (T681, `n01`..`n04`, a
   tab file whose first name is `Größe µm`): UTF-8 with a byte-order mark, UTF-16 LE with one and Windows-1252 give the
   8-character name; UTF-8 without a mark is read as the ANSI code page, so the name becomes 11 characters of
-  mojibake. Sheaf (`decode_text`): a mark decides (UTF-8, UTF-16 LE or BE), else valid UTF-8 is UTF-8, else
-  Windows-1252, so UTF-8 without a mark keeps its characters (Sheaf's choice over Origin's mojibake).
+  mojibake. Argos (`decode_text`): a mark decides (UTF-8, UTF-16 LE or BE), else valid UTF-8 is UTF-8, else
+  Windows-1252, so UTF-8 without a mark keeps its characters (Argos's choice over Origin's mojibake).
 - `SaveFileInfo` (default 1) stores file name, size, date and the header lines in the workbook so the user can re-import. `reimport` is a related feature (P2). [W][F]
 - `Script after each import / after all imports`: hooks for scripting, default none. P2.
 - Drag and drop: graph or workbook as per `ASCII.oif` DragAndDrop flags. P2.
@@ -569,7 +569,7 @@ file name; Origin adds the extension of the type (`.csv`, `.dat`, `.txt`) when t
   either way, `40000:12:00:00.00`), `parameter` and `sampinterv` (no visible effect on a plain sheet), `select`,
   `overwrite` (a second call on the same path appended), `addxcol`.
 
-Sheaf (`crates/io/src/export.rs`, `write_delimited`, Export window `dialogs/export_sheet.rs`) follows these.
+Argos (`crates/io/src/export.rs`, `write_delimited`, Export window `dialogs/export_sheet.rs`) follows these.
 **Selected cells only (T247, `select`; measured in Origin 2016 on 2026-11-21, T273: `worksheet -s 2 2 3 3`
 then `expASC type:=csv select:=1 [rowlabel:=1]`, `re-workspace/scratch/t273`).** The Export window's **Range** row has
 **Selected cells only**, enabled when the active sheet had a selection as the window opened (cells,
@@ -578,11 +578,11 @@ selected rows (`write_selection`): the label rows are those of the selected colu
 labels each data line starts with its row number in the sheet (not 1, 2, ...). A selected row past
 the end of a column gives an empty field, as in a whole-sheet export. Measured: with long names LA,
 LB, LC and C's unit uC, the block B2:C3 gives `LB,LC` / `,uC` / `20,200` / `30,300`, and with row
-labels `Long Name,LB,LC` / `Units,,uC` / `2,20,200` / `3,30,300` (the sheet's row numbers); Sheaf
+labels `Long Name,LB,LC` / `Units,,uC` / `2,20,200` / `3,30,300` (the sheet's row numbers); Argos
 writes the same bytes. Origin quirk not copied: for a whole selected column its Long Name line ends
 with one more empty field than the data lines. Origin's handling of a
-non-contiguous selection is not copied (Sheaf's selection is one block or a set of whole columns). Known
-differences: user-parameter rows are written in alphabetical order (Sheaf does not keep creation order); a text
+non-contiguous selection is not copied (Argos's selection is one block or a set of whole columns). Known
+differences: user-parameter rows are written in alphabetical order (Argos does not keep creation order); a text
 cell that is empty between values is written as `--`; numbers 15 digits long do not read back to the last bit.
 
 Related exports (names only): expWks (workbook/Excel), expGraph / expImage / expPDFw (graphics), expMatASC (matrix text), expNITDM, expWAV. [F]
@@ -604,7 +604,7 @@ Observed structure from the owner's domain knowledge (not from Origin): a CH Ins
 9. Discrepancy: CSV filter file has book renaming off and header lines 0, the documentation says otherwise.
 10. Full list of numeric-separator options beyond the four confirmed.
 
-Sheaf's own guard on clock times: minutes (and seconds, when present) must have two digits, so ratios or codes such as 1:2 or 2:3 stay text instead of becoming times of day. Date-format cells holding numbers outside about year -100000 to 100000 are shown as plain numbers rather than as a date.
+Argos's own guard on clock times: minutes (and seconds, when present) must have two digits, so ratios or codes such as 1:2 or 2:3 stay text instead of becoming times of day. Date-format cells holding numbers outside about year -100000 to 100000 are shown as plain numbers rather than as a date.
 
 ## 15. Number separators, import modes, header rows, data blocks and batch import (P0)
 
@@ -617,26 +617,26 @@ The scripts are `tools/origin-ref/import-*.lines.txt`, the input files `tools/or
 - **Header lines.** With four lines of text above the data (a name line, a "Wavelength" line, a units line and a comment line) the default import used line 1 as long name, line 2 as units, and lines 3 and 4 joined with a line break as the comment. Setting the user-parameter range to line 2 made one user parameter row, named `UserParameter0` (a generic name, not the text in the line), holding all cells of line 2 including the first one (`Wavelength`).
 - **Several blocks.** A file with a title line, a table with a name and a units line, a blank line, and the same name and units lines followed by a second table arrived as the second table only (three rows); the first table was not imported.
 
-### What Sheaf does (crates/io/src/ascii.rs, batch.rs; dialog; CLI)
+### What Argos does (crates/io/src/ascii.rs, batch.rs; dialog; CLI)
 
 - **Thousands separator** (`AsciiOptions::thousands`, CLI `--thousands`, import window "Thousands separator"). Choices: detect (default), none, comma (`1,234.5`), dot (`1.234,5`), space or no-break space (`1 234,5`), apostrophe (`1'234.5`). Dot and space make the comma the decimal separator (Origin's reading); comma and apostrophe keep the dot. A separator is accepted only between groups of three digits (`1,23` and `1234,567` are not numbers), which is stricter than Origin, so `1,5` under the comma setting is a missing value and a warning, not 15. Detection adopts a separator when some cell shows it without doubt: two or more groups (`1,234,567`), groups followed by the decimal character (`1,234.5`, `1.234,5`), or any grouped number with a space or an apostrophe. A lone `1,234` proves nothing and stays text (it is 1234 with the comma option and 1.234 with the decimal-comma option). Evidence for two different separators cancels out and nothing is removed. When the separator was found by detection the import warns once; when it was chosen it does not. Detection looks at all rows, so the rows that Origin took for headers are read as data. The comma as field delimiter cannot be combined with a decimal comma (error, as before); a comma thousands separator in a comma-delimited file works only inside quotes.
 - **Import modes** (`batch::ImportMode`, `batch::place_workbook`): new book, new sheet in the target book (the sheet name is the file name, `_2`, `_3` ... on a clash), replace the data of the target sheet (the sheet takes the new name, as in Origin), new columns (right of the existing ones; a clashing short name gets the next free one), new rows (column by column in order, labels of the first file kept; a column that changes type, text against numbers, gets missing values for the new rows and a warning; extra columns are added with missing values above; short columns are padded). Without a target every mode makes a new book. As in Origin, only the first file of a multi-file import may replace data; the dialog makes the others new sheets.
 - **Header rows to parameter rows** (`AsciiOptions::param_lines`, CLI `--param-lines 2,3`). Each listed header line becomes a named parameter row of the columns (`Column::params`): the name is the first cell of the line (a trailing colon is dropped; empty gives `Param<k>`) and the first column gets no value. With `param_name_from_first_cell = false` the rows are named `Param<k>` and the first column is included, which is closer to Origin's `UserParameter0`. Parameter lines are not reported as dropped header lines. The long name, units and comments lines are chosen as before (`--long-name-line`, `--units-line`, `--comments-line`). Known difference: the automatic label detection looks at three lines directly above the data at most, where Origin used a longer block and joined the comment lines.
-- **Several blocks** (`AsciiOptions::blocks`, CLI `--blocks-as-sheets`). By default a blank line is skipped and the file is one table (Origin kept only the last block in the run above; Sheaf does not copy that). With `Blocks::Sheets` the text is cut at blank lines into blocks that hold at least one numeric row; a block of text only (a title or header) belongs to the data block after it. Each block is read with its own header detection and becomes a sheet named after the file, then `file_2`, `file_3`.
-- **Batch import** (`batch::import_batch`, `batch::expand_inputs`, CLI `sheaf import <files, folders or patterns> --into project.sheaf --mode books|sheets|columns|rows`). A folder gives its `.txt .csv .tsv .dat .asc .prn .tab .bin` files; `*` and `?` in the last path part match file names without regard to letter case; the files are taken in natural order (`icp_2` before `icp_10`). Layouts: one book per file (default, the old behaviour); one book with a sheet per file named after the file; one sheet with the columns of all files side by side, each column's comment and its `SourceFile` parameter row holding the file name (`--file-name-comments` does this in the other layouts too); one sheet with the rows stacked. The shared book is named by `--book-name` or the folder name. Every file goes through `import_file`, so CHI text and binary files in the batch use the CHI importers and may add several sheets; in the columns and rows layouts only the first sheet of a file is used, with a warning. A file that cannot be read is reported and skipped; the others are saved and the exit code is non-zero.
+- **Several blocks** (`AsciiOptions::blocks`, CLI `--blocks-as-sheets`). By default a blank line is skipped and the file is one table (Origin kept only the last block in the run above; Argos does not copy that). With `Blocks::Sheets` the text is cut at blank lines into blocks that hold at least one numeric row; a block of text only (a title or header) belongs to the data block after it. Each block is read with its own header detection and becomes a sheet named after the file, then `file_2`, `file_3`.
+- **Batch import** (`batch::import_batch`, `batch::expand_inputs`, CLI `argos import <files, folders or patterns> --into project.argos --mode books|sheets|columns|rows`). A folder gives its `.txt .csv .tsv .dat .asc .prn .tab .bin` files; `*` and `?` in the last path part match file names without regard to letter case; the files are taken in natural order (`icp_2` before `icp_10`). Layouts: one book per file (default, the old behaviour); one book with a sheet per file named after the file; one sheet with the columns of all files side by side, each column's comment and its `SourceFile` parameter row holding the file name (`--file-name-comments` does this in the other layouts too); one sheet with the rows stacked. The shared book is named by `--book-name` or the folder name. Every file goes through `import_file`, so CHI text and binary files in the batch use the CHI importers and may add several sheets; in the columns and rows layouts only the first sheet of a file is used, with a warning. A file that cannot be read is reported and skipped; the others are saved and the exit code is non-zero.
 - **Import window.** "Put the data in" (new book, new sheet, replace the data, new columns, new rows; the last four act on the sheet that is active in the project and are disabled when there is none) and "Thousands separator". File > Import and dropping already accepted several files.
 
 ### Text & Numeric columns (Origin, measured 2026-11-12, `impasc`) [F]
 
 Origin has no ratio of numbers to text cells. A column whose cells are 95 percent numbers and a column whose cells are 55 percent numbers both came out with `wks.col.format` 7 (Text & Numeric, Origin's default column format), and every text cell stayed in the sheet as text (`cell(11,2)$` read `four`). The text cells count as missing in calculations (workbook-model.md section 6). Typing text into a number cell of such a column keeps the text too, unlike the Numeric format (format 1), where text typed in becomes missing. Inputs were synthetic files we wrote.
 
-What Sheaf does (`ColumnData::Mixed`, `crates/core/src/column.rs`):
+What Argos does (`ColumnData::Mixed`, `crates/core/src/column.rs`):
 
 - A Text & Numeric column stores the numbers (NaN for a missing value and for a text cell) and a map from row to text. `Column::numeric()` gives the numbers, so plots, analysis, fits and formulas see a text cell as missing and are unchanged. Display, copy, export and `.opj` writing use the text. A number written over a text cell wins.
-- `ColumnData::default()` (a new column, a new workbook, a pasted-into column beyond the data) is an empty Text & Numeric column, as in Origin. Sheaf's explicit Numeric format (`ColumnData::Numeric`) stays for result columns and date/time columns, and still turns typed text into a missing value (Origin's format 1).
+- `ColumnData::default()` (a new column, a new workbook, a pasted-into column beyond the data) is an empty Text & Numeric column, as in Origin. Argos's explicit Numeric format (`ColumnData::Numeric`) stays for result columns and date/time columns, and still turns typed text into a missing value (Origin's format 1).
 - ASCII import: a column with at least one number is Text & Numeric, the other non-empty cells (words, `<LOD`, `n.d.`, `NA`) are kept as text. A column with no number at all is text (Label designation, or X for the first column), as before. Designation stays by position (X for the first column when "first column is X", then Y). The warnings "N cells are not numbers" and "N cells hold a no-value marker" are gone; nothing is lost. Date and time columns are unchanged (Numeric with a date format). CH Instruments importers produce Numeric columns as before.
 - Typing and pasting text into a Text & Numeric cell keeps the text. A Numeric column that is pasted text into still turns to text when it is empty outside the pasted block, as before.
-- `.sheaf` files store the numbers as before and the text cells in `data/<id>.mixed.json` (an object row -> text); the member marks the column as Text & Numeric, and older files without it load as Numeric.
+- `.argos` files store the numbers as before and the text cells in `data/<id>.mixed.json` (an object row -> text); the member marks the column as Text & Numeric, and older files without it load as Numeric.
 - `.opj`: Origin stores every column as text-or-number cells (opj-format.md section 3.4), so a Text & Numeric column is written natively: text cells as text cells, numbers as number cells, one cell size for the column (longest text plus 3, at least 10). The reader keeps text cells of columns that also hold numbers (before, such a column became text with a warning); a column of cells that are all text is still a text column.
 - Worksheet export and Copy write the text cells (quoted when needed in export) next to the numbers.
 - Sort uses the numbers (text cells sort as missing, last). Set Column Values on a Text & Numeric column stays Text & Numeric and keeps the text cells outside the filled rows.
@@ -683,12 +683,12 @@ Data Selection rules, measured through the wizard on a 5 column by 12 row file (
 `ps3`): From Column 2 To 4 imports columns b, c, d; From Row 3 To 10 imports data rows 3 to 10 (counted after
 the header, both ends included), the header still naming the columns; Read Rows 2 and Skip Rows 1 inside that
 range keep rows 3, 4, 6, 7, 9, 10, and the same for columns keeps b, c (the pattern starts with a read). The
-wizard remembers these settings for the next import. Sheaf's `ImportSelection` gives the same rows and columns
+wizard remembers these settings for the next import. Argos's `ImportSelection` gives the same rows and columns
 (test `partial_import_matches_origins_data_selection`).
 
-Sheaf's wizard has these seven pages with these titles (`import_wizard.rs`): Header Lines holds the header
+Argos's wizard has these seven pages with these titles (`import_wizard.rs`): Header Lines holds the header
 line count and the Long Names, Units, Comments and Short Names lines; Variable Extraction and Save Filters
-are shown greyed; Data Selection holds Sheaf's partial import (rows to skip and to read); Data Columns the
+are shown greyed; Data Selection holds Argos's partial import (rows to skip and to read); Data Columns the
 delimiter, designations and number and date settings. The other controls listed above are not offered.
 
 ### 16.1 Quoted fields and the CSV import (measured 2026-11-14)
@@ -698,13 +698,13 @@ On a file with quoted fields (`"Smith, J",1.5,"a ""quoted"" word"` and `'single,
 splits inside the quotes; `impCSV` (File > Import > Comma Delimited (CSV)) treats `"` as the qualifier, removes
 it and reads `""` as one quote, but not `'`. Run from a script with no options, `impCSV` keeps every header line
 as data (Text & Numeric columns, no long names), while `impASC` makes the header into long names and units.
-Sheaf splits fields like `impCSV` (double quotes are a qualifier) and finds header lines like `impASC`; no change
+Argos splits fields like `impCSV` (double quotes are a qualifier) and finds header lines like `impASC`; no change
 was made.
 
 ## 17. Dialog themes (saved import settings, T46)
 
 The mechanism is in `crates/io/src/themes.rs`; the theme row and the command-line flags are built by the app
-and CLI parts. Labels: **[F]** measured in Origin, **[S]** Sheaf's own choice, not measured (no Origin was
+and CLI parts. Labels: **[F]** measured in Origin, **[S]** Argos's own choice, not measured (no Origin was
 available when this was written), **[M]** to measure.
 
 ### 17.1 What is known
@@ -714,10 +714,10 @@ available when this was written), **[M]** to measure.
   for a theme name and a small arrow button that opens a menu of theme actions (`gui-look.md`). The items of
   the menu were not seen.
 - **[F]** The Import Wizard has a separate "Import Filter" list (`gui-look.md`; section 16). Origin keeps
-  those filters in `.oif` files. Sheaf does not read or write `.oif` files (clean-room; the Import Filters
+  those filters in `.oif` files. Argos does not read or write `.oif` files (clean-room; the Import Filters
   Manager is left out).
 
-### 17.2 What Sheaf does
+### 17.2 What Argos does
 
 All of this is **[S]** unless it says otherwise.
 
@@ -753,8 +753,8 @@ All of this is **[S]** unless it says otherwise.
   `{"version": 1, "last_used": {...}, "themes": [{"name": "...", "settings": {...}}]}`. It is per user, not
   per project, so a theme is available in every project.
 - **Compatibility.** Every option struct is read with defaults for fields that are missing (a file from an
-  older Sheaf keeps loading and the new options get their defaults) and ignores fields it does not know (a file
-  from a newer Sheaf loads). Field names of the option structs are therefore part of the file format and are
+  older Argos keeps loading and the new options get their defaults) and ignores fields it does not know (a file
+  from a newer Argos loads). Field names of the option structs are therefore part of the file format and are
   not renamed. A theme whose values this version cannot read at all (a new variant of an enum) is listed but
   cannot be chosen, and is kept when the file is written again. A file whose `version` is above 1 is also
   kept as `<name>.json.bad` before this version writes it again (what this version can read is carried over;
@@ -778,7 +778,7 @@ All of this is **[S]** unless it says otherwise.
     hidden-sheet choice and the options the readers share, for Excel files. So a name (or `<last used>`) that
     both the text and the Excel window saved reads a text file with the text window's settings and a workbook
     with the Excel window's, as each window's own `<last used>` does (`ReadSettings::excel_shared`). When only
-    the Excel store has the name, text files take its shared options too (Sheaf's choice; there is nothing
+    the Excel store has the name, text files take its shared options too (Argos's choice; there is nothing
     else to read them with). Two things stay one value per run: the partial-import tick (the text store's when
     it has the name, else the Excel store's) and the data type. `<default>` is the built-in settings (the
     same as giving no flag).
@@ -797,7 +797,7 @@ All of this is **[S]** unless it says otherwise.
     the command line read a file the same way.
   - *Read only.* The command line never writes the stores: it does not record `<last used>` (that is the
     window's OK) and does not save themes. Without `--theme` or `--last-used` the folder is not read.
-  - *Where.* `--themes-dir DIR`, else the environment variable `SHEAF_THEMES_DIR`, else the folder of
+  - *Where.* `--themes-dir DIR`, else the environment variable `ARGOS_THEMES_DIR`, else the folder of
     section 17.2 "Where". Tests give a folder of their own.
   - *Errors.* An unknown name stops before anything is written: `no import theme named 'X'; saved themes: A, B`
     (the themes of the three stores, each name once, text first). `<last used>` before any OK says so. A theme
@@ -869,16 +869,16 @@ File Extensions and Drag&Drop Exclusion (ASCII `*.txt;*.dat;*.asc`, CDF, CSV `*.
 EarthProbe, EDF, Excel `*.xls;*.xlsx;*.xlsm`, Famos, HDF5, HEKA, Igorpro, Image, ISF, JCAMP, JNB, ...) and
 the buttons Customize Menu..., Edit, Apply and Cancel.
 
-Sheaf's Filter Manager (`dialogs/filter_manager.rs`) lists ASCII, CSV, CH Instruments, Excel and
+Argos's Filter Manager (`dialogs/filter_manager.rs`) lists ASCII, CSV, CH Instruments, Excel and
 Origin project file types, with each import window's saved dialog themes and Delete below.
 
 **Drag & Drop** starts enabled for all four import filters. **Drag & Drop Exclusion** accepts file
 names and `*` and `?` patterns, separated by semicolons and matched against the file name without
-regard to case. Apply saves the preferences to the Sheaf profile and takes effect for the next drop.
+regard to case. Apply saves the preferences to the Argos profile and takes effect for the next drop.
 Cancel discards edits made since the last Apply. A mixed drop continues with the accepted files and
 reports each skipped file in the Messages Log.
 
-Sheaf uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first
+Argos uses the displayed extension groups. For `.txt`, a CH Instruments signature in the first
 256 KiB takes precedence over ASCII. Excel uses its usual extension and file signature check.
 Project and window files, other formats, explicit imports and Re-Import follow their usual routes.
 Customize Menu and editing the filters remain open.

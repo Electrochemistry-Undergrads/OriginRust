@@ -1,10 +1,10 @@
 //! Autosave: the timer and the worker that write the modified project to this instance's recovery
-//! file (`sheaf_io::recovery`). The application asks [`Autosave::due`] every frame and, when it is
+//! file (`argos_io::recovery`). The application asks [`Autosave::due`] every frame and, when it is
 //! time, hands a snapshot of the project to [`Autosave::start_write`], which saves it on a worker
 //! thread so a large project does not freeze the window.
 
-use sheaf_core::Project;
-use sheaf_io::recovery::{AutosaveSettings, Session};
+use argos_core::Project;
+use argos_io::recovery::{AutosaveSettings, Session};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;

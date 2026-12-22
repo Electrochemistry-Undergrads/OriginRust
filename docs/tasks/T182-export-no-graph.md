@@ -12,5 +12,5 @@ the multi-page box.
 The workbook entries As Image File... and As Multipage PDF File... opened the current sheet in
 `expWks` and `expPDFw`. Export Graphs opened the active graph in `expGraph`. The graph command
 opened no dialog when queued from a workbook, and calling `expGraph` directly reported an invalid
-active graph. Section 9.7a records the native probe and Sheaf's project graph shortcuts.
+active graph. Section 9.7a records the native probe and Argos's project graph shortcuts.
 The File menu with every project window hidden remains unverified after Origin COM startup failures.

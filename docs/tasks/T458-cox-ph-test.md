@@ -1,7 +1,7 @@
 # T458: Cox proportional-hazards test
 
 **Status:** done 2026-11-25 (Claude Windows "claude:gmail", statistics 52). T408's "Left" (the proportional-hazards
-check): Cox Proportional Hazards... ("Test proportional hazards") and `sheaf analyze cox --ph-test` report Grambsch and
+check): Cox Proportional Hazards... ("Test proportional hazards") and `argos analyze cox --ph-test` report Grambsch and
 Therneau's test on the scaled Schoenfeld residuals against the rank of the failure times, per covariate and global. Not
 measured in Origin.
 **Size:** S. **Spec:** statistics 52.

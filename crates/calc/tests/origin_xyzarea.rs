@@ -5,7 +5,7 @@
 
 #![allow(clippy::excessive_precision)] // the digits as Origin printed them
 
-use sheaf_calc::{XyzAreaError, xyz_surface_area};
+use argos_calc::{XyzAreaError, xyz_surface_area};
 
 fn check(name: &str, x: &[f64], y: &[f64], z: &[f64], origin: f64) {
     let r = xyz_surface_area(x, y, z).unwrap();

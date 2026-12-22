@@ -6,10 +6,10 @@
 //! the user override any part through [`AsciiOptions`].
 
 use crate::error::IoError;
-use sheaf_core::column::{default_short_name, imported_short_name};
-use sheaf_core::datetime::{self, DateOrder};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook, Worksheet};
+use argos_core::column::{default_short_name, imported_short_name};
+use argos_core::datetime::{self, DateOrder};
+use argos_core::format::NumberFormat;
+use argos_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook, Worksheet};
 use std::collections::HashMap;
 
 /// Lines looked at when guessing the delimiter.
@@ -138,7 +138,7 @@ pub enum NonNumeric {
 /// sparklines and the sheet shows its Sparklines row (workbook-model T175).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum AddSparklines {
-    /// No sparklines (Sheaf's default: the `.opj` writer does not keep sparklines yet, so a default
+    /// No sparklines (Argos's default: the `.opj` writer does not keep sparklines yet, so a default
     /// import would otherwise always need a companion file).
     #[default]
     No,
@@ -176,7 +176,7 @@ impl AddSparklines {
 
     /// Marks every column of each sheet for a sparkline and turns its Sparklines row on, as the
     /// setting says (a sheet of 50 or more columns gets none with `Auto`).
-    pub fn apply(self, book: &mut sheaf_core::Workbook) {
+    pub fn apply(self, book: &mut argos_core::Workbook) {
         for sheet in &mut book.sheets {
             let on = match self {
                 AddSparklines::No => false,
@@ -1016,7 +1016,7 @@ fn extend_back(rows: &[(usize, Vec<String>)], start: usize, ns: NumStyle) -> usi
 /// first long name, `t1`, `t2` the first long name and unit; `title`, `x y z`, `u1 u2` give names x, y,
 /// z and units u1, u2). Origin starts the block at the first line of more than one field even further up
 /// (`a,b`, `single`, `x,y` gave names a, b, unit `single`, comments x, y), which would make the date line
-/// of a CH Instruments header the long names; Sheaf keeps the run next to the data. Returns the long
+/// of a CH Instruments header the long names; Argos keeps the run next to the data. Returns the long
 /// name, units, first and last comments line (1-based; 0 for none).
 /// `text` is the delimiter of a text file; a grid (an Excel sheet, every row as wide as the used range) keeps
 /// the run of consecutive rows with one cell per column.
@@ -2105,7 +2105,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
             ("Header text\nx\ty\n1\t2\n3\t4\n5\t6\n", 3, ["x", "y"], ["1", "2"]),
             // Five two-word lines above tab-separated data likewise.
             ("Run 1\nRun 2\nRun 3\nRun 4\nRun 5\nx\ty\n1\t2\n3\t4\n5\t6\n7\t8\n9\t10\n", 5, ["x", "y"], ["1", "2"]),
-            // Comma and blank between numbers: the comma (the name keeps Sheaf's name/unit split).
+            // Comma and blank between numbers: the comma (the name keeps Argos's name/unit split).
             (
                 "File: run1\nPotential/V, Current/A\n\n0.1, 1e-6\n0.2, 2e-6\n0.3, 3e-6\n0.4, 4e-6\n0.5, 5e-6\n",
                 5,
@@ -2137,7 +2137,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     #[test]
     fn blank_lines_and_trailing_delimiters_keep_every_row() {
         // Origin 2016 started the data after the last blank line and made a column of a trailing comma (T681, import-
-        // ascii 4.1); Sheaf keeps every row and drops the empty column.
+        // ascii 4.1); Argos keeps every row and drops the empty column.
         let imp = parse(
             "x,y
 1,2
@@ -2198,7 +2198,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     fn number_spellings_are_read_as_origin_2016_reads_them() {
         // T688 (re-workspace/scratch/t688 nsyn.txt through impasc, Remove Leading Zeros on and off): the token, the
         // cell Origin showed with the option on, and with it off. Origin reads `12,5` as 125 and `1,234` as 1234
-        // (commas dropped); Sheaf keeps its own digit-grouping rule there (import-ascii 7), so they are not listed.
+        // (commas dropped); Argos keeps its own digit-grouping rule there (import-ascii 7), so they are not listed.
         let cases = [
             ("007", "7", "007"),
             ("-007", "-7", "-7"),
@@ -2560,7 +2560,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
 
     #[test]
     fn an_icp_like_file_gets_a_date_time_column() {
-        use sheaf_core::datetime::{DatePattern, TimePattern};
+        use argos_core::datetime::{DatePattern, TimePattern};
         let imp = parse(ICP);
         let t = col(&imp, 0);
         assert_eq!(t.long_name, "Time");
@@ -2595,11 +2595,11 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
     fn two_digit_years_make_a_date_column() {
         let imp = parse("d\tv\n1/2/21\t1\n5/6/30\t2\n12/31/99\t3\n1/1/00\t4\n");
         let c = col(&imp, 0);
-        assert_eq!(c.format, NumberFormat::Date(sheaf_core::datetime::DatePattern::Mdy));
+        assert_eq!(c.format, NumberFormat::Date(argos_core::datetime::DatePattern::Mdy));
         assert_eq!(c.numeric().unwrap(), [2_459_216.0, 2_462_627.0, 2_451_543.0, 2_451_544.0]);
         // Day first when a day is above 12; dotted day-first dates with two-digit years too.
         let dmy = parse("d\tv\n13/2/21\t1\n25/12/29\t2\n");
-        assert_eq!(col(&dmy, 0).format, NumberFormat::Date(sheaf_core::datetime::DatePattern::Dmy));
+        assert_eq!(col(&dmy, 0).format, NumberFormat::Date(argos_core::datetime::DatePattern::Dmy));
         let dot = parse("d\tv\n13.02.21\t1\n31.01.50\t2\n");
         assert_eq!(col(&dot, 0).numeric().unwrap()[1], 2_433_312.0);
     }
@@ -2636,20 +2636,20 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         // 13 and 27 cannot be months: the column is day first, with no warning.
         let imp = parse("d,v\n13/11/2026,1\n02/12/2026,2\n27/12/2026,3\n");
         let v = col(&imp, 0).numeric().unwrap();
-        assert_eq!(v[1], sheaf_core::datetime::date_value(2026, 12, 2).unwrap());
+        assert_eq!(v[1], argos_core::datetime::date_value(2026, 12, 2).unwrap());
         assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
         // Nothing decides: month first (the default), with a warning.
         let imp = parse("d,v\n02/12/2026,1\n03/12/2026,2\n04/12/2026,3\n");
-        assert_eq!(col(&imp, 0).numeric().unwrap()[0], sheaf_core::datetime::date_value(2026, 2, 12).unwrap());
+        assert_eq!(col(&imp, 0).numeric().unwrap()[0], argos_core::datetime::date_value(2026, 2, 12).unwrap());
         assert!(imp.warnings.iter().any(|w| w.contains("month first")), "{:?}", imp.warnings);
         // ... and the option can choose day first.
         let opts = AsciiOptions { date_order: DateOrder::Dmy, ..AsciiOptions::default() };
         let imp = parse_ascii("d,v\n02/12/2026,1\n03/12/2026,2\n04/12/2026,3\n", "f", &opts).unwrap();
-        assert_eq!(col(&imp, 0).numeric().unwrap()[0], sheaf_core::datetime::date_value(2026, 12, 2).unwrap());
+        assert_eq!(col(&imp, 0).numeric().unwrap()[0], argos_core::datetime::date_value(2026, 12, 2).unwrap());
         assert!(imp.warnings.iter().any(|w| w.contains("day first")), "{:?}", imp.warnings);
         // Only month first fits: no warning.
         let imp = parse("d,v\n11/13/2026,1\n11/14/2026,2\n11/15/2026,3\n");
-        assert_eq!(col(&imp, 0).numeric().unwrap()[0], sheaf_core::datetime::date_value(2026, 11, 13).unwrap());
+        assert_eq!(col(&imp, 0).numeric().unwrap()[0], argos_core::datetime::date_value(2026, 11, 13).unwrap());
         assert!(imp.warnings.is_empty());
     }
 
@@ -2671,7 +2671,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
 
     #[test]
     fn formulas_use_date_columns_as_numbers() {
-        use sheaf_core::Project;
+        use argos_core::Project;
         let imp = parse(ICP);
         let mut p = Project::new();
         p.adopt_workbook(imp.workbook);
@@ -2722,7 +2722,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
             let rows = cols.iter().map(|c| c.len()).max().unwrap_or(0);
             (0..rows).map(|r| cols.iter().map(|c| c.cell_text(r)).collect()).collect()
         };
-        // An empty cell is missing (blank in Origin's sheet, `--` in Sheaf's cell text).
+        // An empty cell is missing (blank in Origin's sheet, `--` in Argos's cell text).
         let want = |rows: &[&[&str]]| -> Vec<Vec<String>> {
             rows.iter().map(|r| r.iter().map(|c| if c.is_empty() { "--" } else { c }.to_string()).collect()).collect()
         };
@@ -3058,7 +3058,7 @@ Sample A,12.40,0.045,<LOD,2026-05-04 09:22:16\n";
         let with = |s: AddSparklines| AsciiOptions { sparklines: s, ..AsciiOptions::default() };
         let r = parse_ascii(text, "f", &AsciiOptions::default()).unwrap();
         let sheet = &r.workbook.sheets[0];
-        assert!(!sheet.view.sparklines && sheet.columns.iter().all(|c| !c.sparkline), "Sheaf's default is No");
+        assert!(!sheet.view.sparklines && sheet.columns.iter().all(|c| !c.sparkline), "Argos's default is No");
         for s in [AddSparklines::Yes, AddSparklines::Auto] {
             let r = parse_ascii(text, "f", &with(s)).unwrap();
             let sheet = &r.workbook.sheets[0];

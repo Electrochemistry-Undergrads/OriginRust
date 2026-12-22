@@ -37,7 +37,7 @@ for c in cases:
     lines.append(f"wks.addcol(); col(C) = {{{C}}};")
     c['book']=bk
     for k,(inter,m) in enumerate(c['runs']):
-        lines.append(f"double r{bk}_{k} = sheaf_anova2({inter}, {c['nA']}, {c['nB']}, {m}, 0.05);")
+        lines.append(f"double r{bk}_{k} = argos_anova2({inter}, {c['nA']}, {c['nB']}, {m}, 0.05);")
         lines.append(f"?r{bk}_{k}")
         lines.append(f"#[Book{bk}]Sheet1")
 open("anova2.lines.txt","w").write("\n".join(lines)+"\n")

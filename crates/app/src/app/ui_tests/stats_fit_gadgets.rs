@@ -55,7 +55,7 @@ fn statistics_leaves_out_rows_on_the_range_ends_and_quick_fit_opens_at_20_to_70_
     let mut h = start(vec![data_file("stats-fit-gadgets")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
+    let geom = argos_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
     for (action, kind) in [
         (Action::StartStatisticsGadget { graph }, GadgetKind::Statistics),
         (Action::StartQuickFit { graph }, GadgetKind::QuickFit),

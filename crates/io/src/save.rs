@@ -1,16 +1,16 @@
 //! Saving a project in its default format, `.opj`, without losing data.
 //!
 //! The `.opj` writer cannot store everything a project holds (graph details, characters outside
-//! Windows-1252 and so on; folders and column formulas are stored). When it leaves something out, a companion file `<name>.opj.sheaf` is written next
+//! Windows-1252 and so on; folders and column formulas are stored). When it leaves something out, a companion file `<name>.opj.argos` is written next
 //! to the `.opj` with the whole project, and the caller is told what only the companion holds.
 //! The companion is marked in its manifest, so a later save that loses nothing deletes it, while a
-//! `.sheaf` file the user made is never touched. When the writer refuses the project (a name Origin
+//! `.argos` file the user made is never touched. When the writer refuses the project (a name Origin
 //! cannot store), no `.opj` is written at all; the companion alone keeps the data. The rules are
 //! in `docs/adr/0008-opj-default-with-companion.md`.
 
 use crate::error::IoError;
 use crate::{opj, project_file};
-use sheaf_core::Project;
+use argos_core::Project;
 use std::path::{Path, PathBuf};
 
 /// What a call of [`save_project`] did.
@@ -56,7 +56,7 @@ impl SaveOutcome {
             ));
         } else {
             text.push_str(&format!(
-                "An Origin project cannot hold everything this project has. {} holds all of it; {} holds the rest. Keep the two files together. Sheaf opens the .opj.sheaf file when you open the .opj, unless the .opj was changed in Origin afterwards.\n\nOnly {} holds:",
+                "An Origin project cannot hold everything this project has. {} holds all of it; {} holds the rest. Keep the two files together. Argos opens the .opj.argos file when you open the .opj, unless the .opj was changed in Origin afterwards.\n\nOnly {} holds:",
                 companion.display(),
                 self.path.display(),
                 companion.display()
@@ -69,14 +69,14 @@ impl SaveOutcome {
     }
 }
 
-/// `x.opj.sheaf`: the companion file name of `x.opj`.
+/// `x.opj.argos`: the companion file name of `x.opj`.
 pub fn companion_path(opj: &Path) -> PathBuf {
     let mut name = opj.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(format!(".{}", project_file::EXTENSION));
     opj.with_file_name(name)
 }
 
-/// If `path` is `x.opj.sheaf`, the `x.opj` it accompanies.
+/// If `path` is `x.opj.argos`, the `x.opj` it accompanies.
 pub fn companion_target(path: &Path) -> Option<PathBuf> {
     let stem = Path::new(path.file_stem()?);
     (extension_is(path, project_file::EXTENSION) && extension_is(stem, "opj")).then(|| path.with_file_name(stem))
@@ -98,7 +98,7 @@ pub fn default_extension(path: &Path) -> PathBuf {
 }
 
 /// Saves `project` to `path`. A `.opj` path (or one without extension, which becomes `.opj`) gets
-/// an Origin project plus, when needed, the companion; any other path gets a `.sheaf` project.
+/// an Origin project plus, when needed, the companion; any other path gets a `.argos` project.
 pub fn save_project(project: &Project, path: &Path) -> Result<SaveOutcome, IoError> {
     let path = default_extension(path);
     if extension_is(&path, "opju") {
@@ -130,7 +130,7 @@ pub fn save_project(project: &Project, path: &Path) -> Result<SaveOutcome, IoErr
     let unwritten = project.window_comments.iter().filter(|c| {
         !matches!(
             project.window(c.window),
-            Some(sheaf_core::project::Window::Workbook(_) | sheaf_core::project::Window::Graph(_))
+            Some(argos_core::project::Window::Workbook(_) | argos_core::project::Window::Graph(_))
         )
     });
     if unwritten.count() > 0 {
@@ -139,7 +139,7 @@ pub fn save_project(project: &Project, path: &Path) -> Result<SaveOutcome, IoErr
                 .to_string(),
         );
     }
-    if project.page_setup != sheaf_core::page_setup::PageSetup::default() {
+    if project.page_setup != argos_core::page_setup::PageSetup::default() {
         written.warnings.push("Page Setup (paper, orientation and margins) is not stored in an .opj file.".to_string());
     }
     if !written.warnings.is_empty() {
@@ -162,7 +162,7 @@ pub fn save_project(project: &Project, path: &Path) -> Result<SaveOutcome, IoErr
     Ok(outcome)
 }
 
-/// Fails when `companion` is a file Sheaf did not write (the user's own file).
+/// Fails when `companion` is a file Argos did not write (the user's own file).
 fn ensure_companion_free(companion: &Path) -> Result<(), IoError> {
     if companion.exists() && !project_file::is_companion(companion) {
         return Err(IoError::CompanionExists { path: companion.to_path_buf() });
@@ -170,7 +170,7 @@ fn ensure_companion_free(companion: &Path) -> Result<(), IoError> {
     Ok(())
 }
 
-/// Before an Origin file that Sheaf only partly reads is replaced by Sheaf's own output, keeps
+/// Before an Origin file that Argos only partly reads is replaced by Argos's own output, keeps
 /// the original: copies `path` to `<path>.bak` unless that copy exists already (the first copy is
 /// the true original). Returns the copy when one was made.
 pub fn backup_original(path: &Path) -> Result<Option<PathBuf>, IoError> {

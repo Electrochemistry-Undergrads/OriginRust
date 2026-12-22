@@ -2,8 +2,9 @@
 //! to add or remove the last row or column. OK makes the table (in the active layer) or changes it, one
 //! undo step. Rules in `docs/spec/graphing.md`, "Tables".
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::WindowId;
 use eframe::egui;
-use sheaf_core::WindowId;
 
 pub enum TableOutcome {
     Open,
@@ -72,16 +73,16 @@ impl TableEditor {
                 });
                 ui.horizontal(|ui| {
                     let cols = self.cols();
-                    if ui.add_enabled(self.cells.len() < MAX_SIZE, egui::Button::new("Add Row")).clicked() {
+                    if ui.add_enabled(self.cells.len() < MAX_SIZE, push(egui::Button::new("Add Row"))).clicked() {
                         self.cells.push(vec![String::new(); cols]);
                     }
-                    if ui.add_enabled(self.cells.len() > 1, egui::Button::new("Remove Row")).clicked() {
+                    if ui.add_enabled(self.cells.len() > 1, push(egui::Button::new("Remove Row"))).clicked() {
                         self.cells.pop();
                     }
-                    if ui.add_enabled(cols < MAX_SIZE, egui::Button::new("Add Column")).clicked() {
+                    if ui.add_enabled(cols < MAX_SIZE, push(egui::Button::new("Add Column"))).clicked() {
                         self.cells.iter_mut().for_each(|r| r.push(String::new()));
                     }
-                    if ui.add_enabled(cols > 1, egui::Button::new("Remove Column")).clicked() {
+                    if ui.add_enabled(cols > 1, push(egui::Button::new("Remove Column"))).clicked() {
                         self.cells.iter_mut().for_each(|r| {
                             r.pop();
                         });
@@ -89,7 +90,7 @@ impl TableEditor {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = TableOutcome::Apply {
                             graph: self.graph,
                             layer: self.layer,
@@ -97,7 +98,7 @@ impl TableEditor {
                             cells: self.cells.clone(),
                         };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = TableOutcome::Closed;
                     }
                 });

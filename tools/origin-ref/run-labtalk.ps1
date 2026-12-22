@@ -31,7 +31,7 @@ $work = (Resolve-Path $WorkDir).Path.TrimEnd('\') + '\'
 $text = (Get-Content -Raw -LiteralPath $Script).Replace('%WORK%', $work)
 # Only one Origin instance may run at a time. A named lock makes a second copy of this
 # script wait (up to 30 minutes) until the first one has closed Origin.
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 30 minutes.' }
 $origin = $null

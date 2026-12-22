@@ -1,7 +1,7 @@
 # T523: Pooled standard deviation as the within sigma
 
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 36). T522's "Left" (Origin 2027 Quality apps):
-Statistics > Process Capability... ("Within sigma: Pooled SD") and `sheaf analyze capability --within pooled` estimate
+Statistics > Process Capability... ("Within sigma: Pooled SD") and `argos analyze capability --within pooled` estimate
 the within sigma by the pooled standard deviation of the subgroups over c4, with `sum (n_i - 1)` degrees of freedom
 for the Cp and Cpk intervals. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.

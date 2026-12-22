@@ -1,18 +1,18 @@
-//! `sheaf`: import data, make figures and export them without opening a window.
+//! `argos`: import data, make figures and export them without opening a window.
 //!
 //! Examples:
 //!
 //! ```text
-//! sheaf info run1.txt
-//! sheaf plot run1.txt -o cv.png --dpi 300
-//! sheaf plot run1.txt run2.txt -o overlay.png      (several files in one figure)
-//! sheaf plot data.csv -o fig.pdf --template line --y B,C
-//! sheaf fit peak.csv --model Gauss --x-range 0.4:0.9 --plot fit.png
-//! sheaf fit --list
-//! sheaf import run1.txt run2.txt -o lab.opj
-//! sheaf export lab.sheaf --graph Graph1 -o fig.svg
-//! sheaf merge-graphs lab.sheaf --graph Graph1 --graph Graph2 --graph Graph3 --rows 3 --cols 1 --share-x -o stack.png
-//! sheaf batch run*.csv -t assay.sheafbooktemplate --summary Data --summary-csv summary.csv -o runs.sheaf
+//! argos info run1.txt
+//! argos plot run1.txt -o cv.png --dpi 300
+//! argos plot run1.txt run2.txt -o overlay.png      (several files in one figure)
+//! argos plot data.csv -o fig.pdf --template line --y B,C
+//! argos fit peak.csv --model Gauss --x-range 0.4:0.9 --plot fit.png
+//! argos fit --list
+//! argos import run1.txt run2.txt -o lab.opj
+//! argos export lab.argos --graph Graph1 -o fig.svg
+//! argos merge-graphs lab.argos --graph Graph1 --graph Graph2 --graph Graph3 --rows 3 --cols 1 --share-x -o stack.png
+//! argos batch run*.csv -t assay.argosbooktemplate --summary Data --summary-csv summary.csv -o runs.argos
 //! ```
 
 mod analyze;
@@ -25,8 +25,8 @@ mod merge;
 mod simulate;
 mod simulate_surface;
 
+use argos_ops::args;
 use clap::{ArgMatches, CommandFactory, FromArgMatches, parser::ValueSource};
-use sheaf_ops::args;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {

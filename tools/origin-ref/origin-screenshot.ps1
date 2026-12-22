@@ -43,7 +43,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
-public static class SheafWin {
+public static class ArgosWin {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -55,7 +55,7 @@ public static class SheafWin {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }
 "@
-[void][SheafWin]::SetProcessDPIAware()
+[void][ArgosWin]::SetProcessDPIAware()
 # Passing -Steps through "powershell -File" with commas delivers ONE string, so only the first
 # step would be run. -StepsFile avoids that (and lets a step hold commas in mouse positions).
 if ($StepsFile -ne '') {
@@ -74,7 +74,7 @@ function Invoke-Action([string]$a) {
     if ($kind -eq 'X') { [void]$origin.Execute($arg); Start-Sleep -Milliseconds 500; return }  # run LabTalk
     if ($kind -eq 'W') { Start-Sleep -Milliseconds ([int]$arg); return }
     $xy = $arg -split ','
-    [void][SheafWin]::SetCursorPos([int]$xy[0], [int]$xy[1])
+    [void][ArgosWin]::SetCursorPos([int]$xy[0], [int]$xy[1])
     Start-Sleep -Milliseconds 150
     $down = 0x0002; $up = 0x0004
     if ($kind -eq 'R') { $down = 0x0008; $up = 0x0010 }
@@ -82,8 +82,8 @@ function Invoke-Action([string]$a) {
     if ($kind -eq 'D') { $n = 2 }
     if ($kind -ne 'M') {
       for ($i = 0; $i -lt $n; $i++) {
-        [SheafWin]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
-        [SheafWin]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+        [ArgosWin]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
+        [ArgosWin]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
         Start-Sleep -Milliseconds 80
       }
     }
@@ -95,8 +95,8 @@ function Invoke-Action([string]$a) {
 }
 
 function Save-Window([IntPtr]$hwnd, [string]$file) {
-  $r = New-Object SheafWin+RECT
-  [void][SheafWin]::GetWindowRect($hwnd, [ref]$r)
+  $r = New-Object ArgosWin+RECT
+  [void][ArgosWin]::GetWindowRect($hwnd, [ref]$r)
   if ($FullScreen) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $r.Left = $b.Left; $r.Top = $b.Top; $r.Right = $b.Right; $r.Bottom = $b.Bottom
@@ -111,7 +111,7 @@ function Save-Window([IntPtr]$hwnd, [string]$file) {
   "saved $file ($w x $h)"
 }
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 30 minutes.' }
 $origin = $null
@@ -128,14 +128,14 @@ try {
   $proc = Get-Process | Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
   if ($null -eq $proc) { throw 'The Origin window was not found.' }
   $hwnd = $proc.MainWindowHandle
-  [void][SheafWin]::ShowWindow($hwnd, 1)
-  [void][SheafWin]::MoveWindow($hwnd, 0, 0, $Width, $Height, $true)
-  [void][SheafWin]::SetWindowPos($hwnd, [IntPtr]::new(-1), 0, 0, $Width, $Height, 0x0040)  # topmost, so other windows do not cover it
-  [void][SheafWin]::SetForegroundWindow($hwnd)
+  [void][ArgosWin]::ShowWindow($hwnd, 1)
+  [void][ArgosWin]::MoveWindow($hwnd, 0, 0, $Width, $Height, $true)
+  [void][ArgosWin]::SetWindowPos($hwnd, [IntPtr]::new(-1), 0, 0, $Width, $Height, 0x0040)  # topmost, so other windows do not cover it
+  [void][ArgosWin]::SetForegroundWindow($hwnd)
   Start-Sleep -Milliseconds $SettleMs
   foreach ($step in $Steps) {
     $name, $keys = $step -split '=', 2
-    [void][SheafWin]::SetForegroundWindow($hwnd)
+    [void][ArgosWin]::SetForegroundWindow($hwnd)
     Start-Sleep -Milliseconds 300
     if ($keys) {
       foreach ($a in ($keys -split '\|')) { Invoke-Action $a }

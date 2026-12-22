@@ -4,7 +4,7 @@
 `format_clip_ui::storage::tests::concurrent_replacements_leave_one_complete_typed_record` failed under load
 (9 of 160 runs with 16 copies at once): while one thread renamed a new `format-clipboard.json` over the old
 one, Windows refused the reader's open with "access denied", so `load` gave nothing. `load` now tries the
-open again, and `save` the rename, for up to one second while Windows says access denied (as `sheaf-io`'s
+open again, and `save` the rename, for up to one second while Windows says access denied (as `argos-io`'s
 `write_atomically` does after T230). 480 of 480 stress runs pass.
 **Size:** S. **Source:** the T232 full run.
 

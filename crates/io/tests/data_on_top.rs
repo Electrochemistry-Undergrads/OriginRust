@@ -1,10 +1,10 @@
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn data_on_top_survives_native_and_opj_companion_saves() {
-    let folder = std::env::temp_dir().join(format!("sheaf-data-on-top-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("argos-data-on-top-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let mut project = Project::new();
     let book = project.add_workbook("Data");
@@ -14,7 +14,7 @@ fn data_on_top_survives_native_and_opj_companion_saves() {
     project.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
     project.graph_mut(graph).unwrap().layers[0].display.data_on_top = true;
 
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = folder.join(format!("enabled.{extension}"));
         let saved = save_project(&project, &path).unwrap();
         assert!(saved.main_written && saved.refusal.is_none());

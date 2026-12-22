@@ -1,9 +1,9 @@
 //! Printing a worksheet as a table (File > Print and Print Preview with a workbook active). Pure
 //! arithmetic and drawing instructions, no printer and no fonts: the sheet is cut into pages by
 //! row heights and column widths in points ([`paginate`]), and each page is described as a list of
-//! [`PrintOp`]s in points from the top left corner of the printed area. `sheaf_plot` draws the
+//! [`PrintOp`]s in points from the top left corner of the printed area. `argos_plot` draws the
 //! operations as EMF, PDF or a preview picture, so Print Preview shows what the printer gets.
-//! See `docs/spec/graphing.md`, section "Printing", for what Origin does and what is Sheaf's rule.
+//! See `docs/spec/graphing.md`, section "Printing", for what Origin does and what is Argos's rule.
 
 use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
 use crate::color::Color;

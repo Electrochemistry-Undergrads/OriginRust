@@ -1,11 +1,11 @@
 //! Multiple Comparisons Plot (T64): labels, p-values read from the report, filtering, error bars.
 
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AnovaSpec, MeansComparison, OutputTarget, Request, RowRange, TTestKind, TTestSpec, Tool, TwoWayAnovaSpec,
 };
-use sheaf_core::compplot::*;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::{ColumnData, Designation, Project, WindowId};
+use argos_core::compplot::*;
+use argos_core::graph::PlotKind;
+use argos_core::{ColumnData, Designation, Project, WindowId};
 
 const GROUPS: [&[f64]; 4] = [
     &[9.1, 10.2, 9.7, 10.9, 9.4],
@@ -14,7 +14,7 @@ const GROUPS: [&[f64]; 4] = [
     &[17.9, 18.8, 19.4, 18.1, 17.2],
 ];
 
-fn project(groups: &[&[f64]]) -> (Project, WindowId, Vec<sheaf_core::ColumnId>) {
+fn project(groups: &[&[f64]]) -> (Project, WindowId, Vec<argos_core::ColumnId>) {
     let mut p = Project::new();
     let b = p.add_workbook("data");
     let mut ids = Vec::new();
@@ -214,7 +214,7 @@ fn a_one_sample_t_test_gives_a_significance_plot() {
     // The bars and the dashed hypothesized mean.
     assert_eq!(l.plots.len(), 2);
     assert_eq!(l.plots[1].kind, PlotKind::Line);
-    assert_eq!(l.plots[1].line.dash, sheaf_core::graph::Dash::Dash);
+    assert_eq!(l.plots[1].line.dash, argos_core::graph::Dash::Dash);
     // Significant only keeps the columns the report rejects (Low's p is near 0.08).
     let g = p.comparison_plot(b, sheet, &ComparisonPlotOptions::default()).unwrap();
     let kept: Vec<usize> = p.graph(g).unwrap().layers[0].brackets.iter().map(|b| b.group_a).collect();
@@ -253,7 +253,7 @@ fn settings_round_trip_and_old_layers_load_without_them() {
     let g = p.comparison_plot(b, sheet, &ComparisonPlotOptions::default()).unwrap();
     let layer = p.graph(g).unwrap().layers[0].clone();
     let json = serde_json::to_string(&layer).unwrap();
-    let back: sheaf_core::Layer = serde_json::from_str(&json).unwrap();
+    let back: argos_core::Layer = serde_json::from_str(&json).unwrap();
     // (JSON text keeps a float to within one unit in the last place.)
     assert_eq!(back.brackets.len(), layer.brackets.len());
     for (a, b) in back.brackets.iter().zip(&layer.brackets) {

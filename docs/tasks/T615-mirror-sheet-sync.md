@@ -4,7 +4,7 @@
 sheet made by Mirror Sheet takes mirrors of columns added to its source later, in the source's column order;
 every mirror follows renames of its source book, sheet and column (`Project::sync_mirrors`, run by `Document`
 after each edit, before the recalculation); Column Properties' Mirror box has Go To Source and a Go To for each
-mirror. Sheaf's own design (Origin 2026b not run).
+mirror. Argos's own design (Origin 2026b not run).
 **Size:** S. **Spec:** `docs/spec/workbook-model.md` 13g-1.
 
 ## Tests

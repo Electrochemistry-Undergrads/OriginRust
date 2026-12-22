@@ -9,10 +9,10 @@ matrix once matrix windows exist.
 
 ## Done
 
-- `sheaf_calc::deconvolve` (FFT division over the signal's points) and the new `sheaf_calc::stft`
+- `argos_calc::deconvolve` (FFT division over the signal's points) and the new `argos_calc::stft`
   module, checked against numpy.
-- `Tool::Deconvolution` and `Tool::Stft` in `sheaf-core`, each writing a new sheet.
-- `sheaf analyze deconvolution` and `sheaf analyze stft`; MCP reaches both through the analyze
+- `Tool::Deconvolution` and `Tool::Stft` in `argos-core`, each writing a new sheet.
+- `argos analyze deconvolution` and `argos analyze stft`; MCP reaches both through the analyze
   bridge.
 - The two menu items are live, and both open the analysis window with their options.
 

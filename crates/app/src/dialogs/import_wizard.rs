@@ -1,7 +1,7 @@
 //! The Import Wizard (File > Import > Import Wizard, Ctrl+3): the same import options as the
 //! import window, taken one page at a time. Pages, as Origin's ASCII wizard (measured,
 //! import-ascii.md): Source, Header Lines, Variable Extraction (greyed), File Name Options, Data
-//! Columns, Data Selection and Save Filters (greyed: Sheaf has no saved import filters). The
+//! Columns, Data Selection and Save Filters (greyed: Argos has no saved import filters). The
 //! buttons are Cancel at the left and "<< Back", "Next >>", "Finish" at the right, as in Origin's
 //! first page. Finish imports the file with the chosen options, exactly as OK does in the import
 //! window.
@@ -10,10 +10,11 @@ use super::frame::read_only_box;
 use super::graph_props::group_box;
 use super::import::{ImportDialog, ImportOutcome, ImportPage, optional_line, usable_mode};
 use super::import_theme::{ThemeRow, Themed};
+use crate::buttons::{PushButton as _, push};
+use argos_core::template::Template;
+use argos_io::ImportKind;
+use argos_io::batch::ImportMode;
 use eframe::egui::{self, Color32, RichText};
-use sheaf_core::template::Template;
-use sheaf_io::ImportKind;
-use sheaf_io::batch::ImportMode;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -235,7 +236,7 @@ impl ImportWizard {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = ImportOutcome::Cancelled;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -244,17 +245,17 @@ impl ImportWizard {
                         if ui
                             .add_enabled(
                                 ready && self.dlg.columns.can_import(&self.dlg.files),
-                                egui::Button::new("Finish"),
+                                push(egui::Button::new("Finish")),
                             )
                             .clicked()
                         {
                             outcome = self.finish();
                         }
                         let can_next = ready && i + 1 < WizardPage::ALL.len();
-                        if ui.add_enabled(can_next, egui::Button::new("Next >>")).clicked() {
+                        if ui.add_enabled(can_next, push(egui::Button::new("Next >>"))).clicked() {
                             self.page = WizardPage::ALL[i + 1];
                         }
-                        if ui.add_enabled(ready && i > 0, egui::Button::new("<< Back")).clicked() {
+                        if ui.add_enabled(ready && i > 0, push(egui::Button::new("<< Back"))).clicked() {
                             self.page = WizardPage::ALL[i - 1];
                         }
                     });
@@ -324,7 +325,7 @@ impl ImportWizard {
                         self.path_error = true;
                     }
                 }
-                if ui.button("...").on_hover_text("Choose the files").clicked()
+                if ui.push_button("...").on_hover_text("Choose the files").clicked()
                     && let Some(files) =
                         crate::file_dialog::FileDialog::new().set_title("Import data files").pick_files()
                     && !files.is_empty()
@@ -442,7 +443,7 @@ impl ImportWizard {
                         self.dlg.current = i;
                     }
                     response.context_menu(|ui| {
-                        if ui.button("Remove from the list").clicked() {
+                        if ui.push_button("Remove from the list").clicked() {
                             remove = Some(i);
                             ui.close();
                         }
@@ -455,7 +456,7 @@ impl ImportWizard {
                     self.set_files(files);
                     self.dlg.current = keep;
                 }
-                if ui.small_button("Add files...").clicked()
+                if ui.small_push_button("Add files...").clicked()
                     && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
                 {
                     self.dlg.files.extend(more);
@@ -633,7 +634,7 @@ impl ImportWizard {
     }
 }
 
-/// Origin's Variable Extraction page (variables from file names and headers), which Sheaf does not
+/// Origin's Variable Extraction page (variables from file names and headers), which Argos does not
 /// offer: shown greyed.
 fn variable_extraction_page(ui: &mut egui::Ui) {
     group_box(ui, "Variable Extraction", |ui| {
@@ -653,7 +654,7 @@ fn read_lines(path: &Path, count: usize) -> Vec<String> {
     if std::fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_end(&mut bytes)).is_err() {
         return Vec::new();
     }
-    match sheaf_io::decode_text(&bytes, path) {
+    match argos_io::decode_text(&bytes, path) {
         Ok(text) => text.lines().take(count).map(str::to_string).collect(),
         Err(_) => Vec::new(),
     }

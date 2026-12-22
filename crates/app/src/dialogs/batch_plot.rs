@@ -3,10 +3,11 @@
 //! windows. The copies are `Project::batch_plot_sheets` / `batch_plot_columns`; rules in
 //! `docs/spec/graphing.md`, "Batch plotting".
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::batch_plot::MatchBy;
+use argos_core::project::clean_graph_name;
+use argos_core::{ColumnId, Designation, Project, WindowId};
 use eframe::egui;
-use sheaf_core::batch_plot::MatchBy;
-use sheaf_core::project::clean_graph_name;
-use sheaf_core::{ColumnId, Designation, Project, WindowId};
 
 pub enum BatchOutcome {
     Open,
@@ -31,7 +32,7 @@ impl GraphNames {
                 if pattern.is_empty() || pattern.eq_ignore_ascii_case("<auto>") {
                     return None;
                 }
-                let name = sheaf_plot::substitute_plot_names(project, graph, pattern).trim().to_string();
+                let name = argos_plot::substitute_plot_names(project, graph, pattern).trim().to_string();
                 (!name.is_empty()).then_some(name)
             };
             let short = expand(&self.short).map(|name| short_name(project, id, &name));
@@ -171,7 +172,7 @@ impl BatchPlotDialog {
                     self.sheet_items.iter().any(|s| s.2)
                 };
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(any, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(any, push(egui::Button::new("OK"))).clicked() {
                         outcome = if self.columns {
                             BatchOutcome::Columns {
                                 graph: self.graph,
@@ -188,7 +189,7 @@ impl BatchPlotDialog {
                             }
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = BatchOutcome::Closed;
                     }
                 });

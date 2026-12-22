@@ -1,11 +1,11 @@
 //! Reading one data file with the import options.
 
 use anyhow::{Context, Result, bail};
+use argos_io::ascii::{AsciiOptions, Delimiter, Thousands};
+use argos_io::chi::ChiOptions;
+use argos_io::excel::{ExcelOptions, SheetRef};
+use argos_io::{ImportKind, Imported};
 use serde::{Deserialize, Serialize};
-use sheaf_io::ascii::{AsciiOptions, Delimiter, Thousands};
-use sheaf_io::chi::ChiOptions;
-use sheaf_io::excel::{ExcelOptions, SheetRef};
-use sheaf_io::{ImportKind, Imported};
 use std::path::Path;
 
 /// Which reader to use.
@@ -124,12 +124,12 @@ pub struct ReadSettings {
     pub no_rename_book: bool,
     pub blocks_as_sheets: bool,
     /// Delimited text: a text cell in a numeric column (T312).
-    pub non_numeric: sheaf_io::ascii::NonNumeric,
+    pub non_numeric: argos_io::ascii::NonNumeric,
     /// Delimited text: keep whole numbers written with leading zeros (`007`) as text (Origin's Remove Leading Zeros
     /// off, T688).
     pub keep_leading_zeros: bool,
     /// Delimited text: Add Sparklines (T231).
-    pub sparklines: sheaf_io::ascii::AddSparklines,
+    pub sparklines: argos_io::ascii::AddSparklines,
     /// Excel: the sheets to read, as names or 1-based positions (empty: every sheet).
     pub sheets: Vec<String>,
     /// Excel: read hidden sheets when `sheets` is empty (also the default, unless
@@ -194,9 +194,9 @@ impl Default for ReadSettings {
             no_rename_sheet: false,
             no_rename_book: false,
             blocks_as_sheets: false,
-            non_numeric: sheaf_io::ascii::NonNumeric::ReadAsText,
+            non_numeric: argos_io::ascii::NonNumeric::ReadAsText,
             keep_leading_zeros: false,
-            sparklines: sheaf_io::ascii::AddSparklines::No,
+            sparklines: argos_io::ascii::AddSparklines::No,
             sheets: Vec::new(),
             hidden_sheets: false,
             skip_hidden_sheets: false,
@@ -306,13 +306,13 @@ impl ReadSettings {
         o.rename_sheet = !r.no_rename_sheet;
         o.rename_book = !r.no_rename_book;
         o.header_lines = r.header_lines;
-        o.rows = sheaf_io::ascii::ImportSelection {
+        o.rows = argos_io::ascii::ImportSelection {
             first: r.first_row,
             last: r.last_row,
             read: r.read_rows,
             skip: r.skip_rows,
         };
-        o.columns = sheaf_io::ascii::ImportSelection {
+        o.columns = argos_io::ascii::ImportSelection {
             first: r.first_column,
             last: r.last_column,
             read: r.read_columns,
@@ -333,16 +333,16 @@ impl ReadSettings {
         o.comments_to = r.comments_to;
         o.param_lines = r.param_lines.clone();
         if r.blocks_as_sheets {
-            o.blocks = sheaf_io::ascii::Blocks::Sheets;
+            o.blocks = argos_io::ascii::Blocks::Sheets;
         }
         o.sparklines = r.sparklines;
         o.non_numeric = r.non_numeric;
         o.remove_leading_zeros = !r.keep_leading_zeros;
         if r.dates_as_text {
-            o.dates = sheaf_io::ascii::DateImport::AsText;
+            o.dates = argos_io::ascii::DateImport::AsText;
         }
         if r.day_first {
-            o.date_order = sheaf_core::datetime::DateOrder::Dmy;
+            o.date_order = argos_core::datetime::DateOrder::Dmy;
         }
         Ok(o)
     }
@@ -371,20 +371,20 @@ impl ReadSettings {
         o.short_name_line = s.short_name_line.unwrap_or(0);
         o.rename_book = !s.no_rename_book;
         o.param_lines = s.param_lines;
-        o.rows = sheaf_io::ascii::ImportSelection {
+        o.rows = argos_io::ascii::ImportSelection {
             first: s.first_row,
             last: s.last_row,
             read: s.read_rows,
             skip: s.skip_rows,
         };
-        o.columns = sheaf_io::ascii::ImportSelection {
+        o.columns = argos_io::ascii::ImportSelection {
             first: s.first_column,
             last: s.last_column,
             read: s.read_columns,
             skip: s.skip_columns,
         };
         if s.dates_as_text {
-            o.dates = sheaf_io::ascii::DateImport::AsText;
+            o.dates = argos_io::ascii::DateImport::AsText;
         }
         o
     }
@@ -395,11 +395,11 @@ pub fn read_data_file(path: &Path, r: &ReadSettings) -> Result<Imported> {
     // A PDF with chosen pages (T601).
     if !r.pages.trim().is_empty()
         && r.format == DataFormat::Auto
-        && std::fs::read(path).is_ok_and(|b| sheaf_io::pdf_tables::looks_like_pdf(&b))
+        && std::fs::read(path).is_ok_and(|b| argos_io::pdf_tables::looks_like_pdf(&b))
     {
-        let options = sheaf_io::pdf_tables::PdfOptions { pages: r.pages.trim().to_string() };
-        return sheaf_io::import_pdf(path, &options).with_context(|| format!("could not import '{}'", path.display()));
+        let options = argos_io::pdf_tables::PdfOptions { pages: r.pages.trim().to_string() };
+        return argos_io::import_pdf(path, &options).with_context(|| format!("could not import '{}'", path.display()));
     }
-    sheaf_io::import_file_with_excel(path, r.format.kind(), &r.chi_options(), &r.ascii_options()?, &r.excel_options())
+    argos_io::import_file_with_excel(path, r.format.kind(), &r.chi_options(), &r.ascii_options()?, &r.excel_options())
         .with_context(|| format!("could not import '{}'", path.display()))
 }

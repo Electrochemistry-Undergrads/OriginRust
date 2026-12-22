@@ -1,5 +1,5 @@
 use super::*;
-use sheaf_core::graph::LegendPosition;
+use argos_core::graph::LegendPosition;
 
 #[test]
 fn native_top_left_legend_coordinates_survive_the_editor_history_and_saves() {
@@ -30,7 +30,7 @@ fn native_top_left_legend_coordinates_survive_the_editor_history_and_saves() {
     assert_eq!(graph(&h).layers[0].legend.position, LegendPosition::TopRight);
     menu(&mut h, "Edit", "Undo");
     assert_eq!(graph(&h).layers[0].legend.position, anchor);
-    let file = save_dir("nativelegendanchor").join("anchor.sheaf");
+    let file = save_dir("nativelegendanchor").join("anchor.argos");
     h.state_mut().save_to(file.clone());
     let reopened = start(vec![file]);
     assert_eq!(graph(&reopened).layers[0].legend.position, anchor);

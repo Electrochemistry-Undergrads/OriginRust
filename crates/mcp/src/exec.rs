@@ -7,9 +7,9 @@ use crate::roots::Roots;
 use crate::schemas;
 use crate::tools::{self, Res, ToolError};
 use anyhow::Context;
+use argos_core::template::Template;
+use argos_core::{Document, Project};
 use serde_json::Value;
-use sheaf_core::template::Template;
-use sheaf_core::{Document, Project};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_CHANGES: u32 = 1000;
 
 /// What a client of the app is told when it calls a tool of the headless server.
-pub const NOT_ATTACHED: &str = "not available while attached: the person using Sheaf opens and saves projects";
+pub const NOT_ATTACHED: &str = "not available while attached: the person using Argos opens and saves projects";
 
 /// Longest undo step name, in characters.
 pub const LABEL_CHARS: usize = 60;
@@ -291,7 +291,7 @@ pub fn undo_label(tool: &str, args: &Value, project: &Project) -> String {
         "batch_process" => {
             if let Some(t) = text(args, "template") {
                 let base = t.rsplit(['/', '\\']).next().unwrap_or(t);
-                parts.push(base.trim_end_matches(".sheafbooktemplate").to_string());
+                parts.push(base.trim_end_matches(".argosbooktemplate").to_string());
             }
             let files = names(args, "files");
             if let Some(first) = files.first() {

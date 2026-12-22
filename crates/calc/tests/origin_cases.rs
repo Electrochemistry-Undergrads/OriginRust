@@ -2,7 +2,7 @@
 //!
 //! The fixtures are made from the case files in `tools/origin-ref/cases/` by `tools/origin-ref/origin_cases.py`
 //! (see `tools/origin-ref/README.md`, "Data-driven comparisons"). Each case names a tool, its arguments, the book
-//! of input columns, what Origin returned and a tolerance per output. [`run_tool`] maps the tool name to the Sheaf
+//! of input columns, what Origin returned and a tolerance per output. [`run_tool`] maps the tool name to the Argos
 //! function and returns its outputs under the same names; adding a case for an existing tool needs no Rust code.
 //!
 //! All mismatches of all cases are collected and reported together. A mismatch listed under the case's `known`
@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 type Outputs = BTreeMap<String, Vec<f64>>;
 
@@ -55,7 +55,7 @@ fn tail(args: &Value) -> Result<Tail, String> {
 }
 
 fn ttest_outputs(r: Option<TTest>) -> Result<Outputs, String> {
-    let r = r.ok_or("Sheaf returned no result")?;
+    let r = r.ok_or("Argos returned no result")?;
     Ok(BTreeMap::from([
         ("t".into(), vec![r.t]),
         ("df".into(), vec![r.df]),
@@ -122,7 +122,7 @@ fn all_columns(book: &Book) -> Vec<Vec<f64>> {
 fn mann_whitney_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (x, y) = (book.0.get("A").ok_or("column A")?, book.0.get("B").ok_or("column B")?);
     let exact = arg_bool(args, "exact")?;
-    let r = mann_whitney(x, y, tail(args)?, exact).ok_or("Sheaf returned no result")?;
+    let r = mann_whitney(x, y, tail(args)?, exact).ok_or("Argos returned no result")?;
     // Origin's report: the exact p (or the asymptotic one without the exact test), then with the exact test the
     // asymptotic p in the next cell.
     let (p, p2) = if exact { (r.p_exact.unwrap_or(f64::NAN), r.p_asymptotic) } else { (r.p_asymptotic, f64::NAN) };
@@ -180,7 +180,7 @@ fn correlation_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 }
 
 /// Origin's sign test report: the counts (first smaller, second smaller, ties), the statistic, Z and p. Without a
-/// result (fewer than two pairs) Sheaf has nothing to show: the three numbers are missing and the counts absent.
+/// result (fewer than two pairs) Argos has nothing to show: the three numbers are missing and the counts absent.
 fn sign_test_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (a, b) = (book.0.get("A").ok_or("column A")?, book.0.get("B").ok_or("column B")?);
     Ok(match sign_test(a, b, tail(args)?) {
@@ -216,7 +216,7 @@ fn ks_two_sample_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 fn median_test_outputs(book: &Book) -> Result<Outputs, String> {
     let cols = all_columns(book);
     let groups: Vec<&[f64]> = cols.iter().map(Vec::as_slice).collect();
-    let r = median_test(&groups).ok_or("Sheaf returned no result")?;
+    let r = median_test(&groups).ok_or("Argos returned no result")?;
     Ok(BTreeMap::from([
         ("median".into(), vec![r.median]),
         ("chi2".into(), vec![r.chi_square]),
@@ -440,7 +440,7 @@ fn bin2d_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let stat = opts.get("stats").copied().unwrap_or("count");
     let stat = Bin2dStat::from_code(stat).ok_or(format!("stat {stat}"))?;
     let o = Bin2dOptions { x: bin_axis(&opts, 'x')?, y: bin_axis(&opts, 'y')?, stat };
-    let r = bin2d(x, &y, &o).ok_or("Sheaf returned no result")?;
+    let r = bin2d(x, &y, &o).ok_or("Argos returned no result")?;
     let dim = |k: &str| args[k].as_u64().map(|v| v as usize).ok_or(format!("argument {k}"));
     let (nx, ny) = (dim("nx")?, dim("ny")?);
     let labels = (0..=nx).map(|i| if i < r.x.bins.len() { r.x.label(i) } else { f64::NAN }).collect();
@@ -458,7 +458,7 @@ fn bin2d_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
 static TEXTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Text outputs (the labels of a frequency table) are compared as numbers: each distinct text gets a code, in
-/// Origin's fixture and on Sheaf's side alike. An output with `"text": true` in its tolerance is shown as text.
+/// Origin's fixture and on Argos's side alike. An output with `"text": true` in its tolerance is shown as text.
 fn text_code(s: &str) -> f64 {
     let mut t = TEXTS.lock().unwrap();
     let at = t.iter().position(|x| x == s).unwrap_or_else(|| {
@@ -498,7 +498,7 @@ fn discfreq_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
             .map(|&x| if x.is_nan() { Category::Missing } else { Category::Number(x) })
             .collect(),
     };
-    // `cat` (Origin's order of first appearance) is not a Sheaf sort; as before it is taken as the default, descending counts.
+    // `cat` (Origin's order of first appearance) is not an Argos sort; as before it is taken as the default, descending counts.
     let sort = DiscSort::from_code(args["sort"].as_str().unwrap_or("cdesc")).unwrap_or(DiscSort::CountDesc);
     let sensitive = args["sensitive"].as_bool().unwrap_or(false);
     let f = discrete_frequency(&values, sensitive, sort);
@@ -649,7 +649,7 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
     let origin = &case["origin"];
     let status = origin["status"].as_str().unwrap_or("?");
     let origin_errs = case["origin_expect"].as_str() == Some("error");
-    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Sheaf's `expect` is checked.
+    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Argos's `expect` is checked.
     if status != "ok" && !(origin_errs && status == "error") {
         bad.push(format!("Origin status {status}: {}", origin["messages"]));
         return (bad, known_seen, notes);
@@ -665,10 +665,10 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
     let got = run_tool(tool, book, &case["args"]);
     if case["expect"].as_str() == Some("error") {
         if let Ok(out) = got {
-            bad.push(format!("Sheaf was expected to refuse this case but returned {} outputs", out.len()));
+            bad.push(format!("Argos was expected to refuse this case but returned {} outputs", out.len()));
         } else if status == "ok" {
             notes.push(format!(
-                "Origin answers this case and Sheaf refuses it: {}",
+                "Origin answers this case and Argos refuses it: {}",
                 case["note"].as_str().unwrap_or("(no note)")
             ));
         }
@@ -680,7 +680,7 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
     let got = match got {
         Ok(g) => g,
         Err(e) => {
-            bad.push(format!("Sheaf: {e}"));
+            bad.push(format!("Argos: {e}"));
             return (bad, known_seen, notes);
         }
     };
@@ -695,12 +695,12 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
         let want = origin_values(want);
         let mut problems = Vec::new();
         match got.get(name) {
-            None => problems.push(format!("{name}: Origin gave {want:?}, Sheaf has no such output")),
-            // Origin lists the entries with nothing in them where Sheaf lists none (for example the pairs of a
+            None => problems.push(format!("{name}: Origin gave {want:?}, Argos has no such output")),
+            // Origin lists the entries with nothing in them where Argos lists none (for example the pairs of a
             // comparison with no error degrees of freedom).
             Some(g) if g.is_empty() && want.iter().all(|w| w.is_nan()) => {}
             Some(g) if g.len() != want.len() => {
-                problems.push(format!("{name}: Origin gave {} values, Sheaf {}", want.len(), g.len()));
+                problems.push(format!("{name}: Origin gave {} values, Argos {}", want.len(), g.len()));
             }
             Some(g) => {
                 for (i, (&g, &w)) in g.iter().zip(&want).enumerate() {
@@ -709,10 +709,10 @@ fn check_case(case: &Value, books: &BTreeMap<String, Book>) -> (Vec<String>, Vec
                         let idx = if want.len() > 1 { format!("[{i}]") } else { String::new() };
                         let rel = (g - w).abs() / w.abs().max(f64::MIN_POSITIVE);
                         problems.push(if tol["text"].as_bool() == Some(true) {
-                            format!("{name}{idx}: Sheaf {}, Origin {}", text_of(g), text_of(w))
+                            format!("{name}{idx}: Argos {}, Origin {}", text_of(g), text_of(w))
                         } else {
                             format!(
-                                "{name}{idx}: Sheaf {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
+                                "{name}{idx}: Argos {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
                             )
                         });
                     }

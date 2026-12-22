@@ -1,4 +1,4 @@
-//! `sheaf-mcp --attach`: speaks MCP on stdio and forwards the calls to the desktop app over the link
+//! `argos-mcp --attach`: speaks MCP on stdio and forwards the calls to the desktop app over the link
 //! (docs/spec/mcp.md sections 11.5 and 11.6).
 //!
 //! One thread reads stdin and one reads the link; both feed one event queue that the main loop works
@@ -16,8 +16,8 @@ use crate::server::{
     negotiate, parse_message, prompts_get, reply_value,
 };
 use crate::{prompts, resources, schemas, tools};
+use argos_io::recovery::run_dir_candidates;
 use serde_json::{Value, json};
-use sheaf_io::recovery::run_dir_candidates;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -126,7 +126,7 @@ struct Proxy<'a> {
 pub fn run(cfg: ProxyConfig, mut input: impl BufRead + Send + 'static, output: &mut dyn Write) -> i32 {
     let (tx, rx) = channel();
     let stdin_tx = tx.clone();
-    let spawned = std::thread::Builder::new().name("sheaf-mcp-stdin".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("argos-mcp-stdin".into()).spawn(move || {
         loop {
             match frame::read_line(&mut input, REQUEST_CAP, &mut || true) {
                 Ok(Line::Eof) | Err(_) => {
@@ -142,7 +142,7 @@ pub fn run(cfg: ProxyConfig, mut input: impl BufRead + Send + 'static, output: &
         }
     });
     if spawned.is_err() {
-        eprintln!("sheaf-mcp: could not start the reader thread");
+        eprintln!("argos-mcp: could not start the reader thread");
         return 1;
     }
     let mut proxy = Proxy {
@@ -154,7 +154,7 @@ pub fn run(cfg: ProxyConfig, mut input: impl BufRead + Send + 'static, output: &
         epoch: 0,
         next_id: 1,
         protocol: NEWEST_PROTOCOL.to_string(),
-        client: "sheaf-mcp".to_string(),
+        client: "argos-mcp".to_string(),
         notice: None,
         told: None,
         backlog: VecDeque::new(),
@@ -217,7 +217,7 @@ fn start_link_reader(
     closing: Arc<AtomicBool>,
 ) -> std::io::Result<std::thread::JoinHandle<()>> {
     reader.get_ref().set_read_timeout(Some(LINK_READ_POLL))?;
-    std::thread::Builder::new().name("sheaf-mcp-link".into()).spawn(move || {
+    std::thread::Builder::new().name("argos-mcp-link".into()).spawn(move || {
         loop {
             let line = frame::read_line(&mut reader, REPLY_CAP, &mut || !closing.load(Ordering::Acquire));
             if closing.load(Ordering::Acquire) {
@@ -373,7 +373,7 @@ impl Proxy<'_> {
 
     fn instructions(&self) -> String {
         let roots = if self.cfg.roots.is_empty() {
-            "No folder is allowed (sheaf-mcp was started without --root), so tools that read or write files refuse."
+            "No folder is allowed (argos-mcp was started without --root), so tools that read or write files refuse."
                 .to_string()
         } else {
             format!(
@@ -382,9 +382,9 @@ impl Proxy<'_> {
             )
         };
         format!(
-            "You are attached to Sheaf, which a person has open on their computer, with their project in it. \
+            "You are attached to Argos, which a person has open on their computer, with their project in it. \
              Workbooks, sheets, columns and graphs are named by their names (Book1, Sheet1, B, Graph1), never by \
-             numbers; rows count from 1. Read sheaf://app, when listed, for the active window and selection. \
+             numbers; rows count from 1. Read argos://app, when listed, for the active window and selection. \
              Every change you make appears in the person's undo list as \"AI: ...\". \
              You cannot open, create or save projects: the person does that. Name the sheet in your calls, \
              because an omitted sheet means the sheet the person has selected, and that can change between \

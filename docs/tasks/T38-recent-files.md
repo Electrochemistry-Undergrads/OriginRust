@@ -1,6 +1,6 @@
 # T38: Recent projects and recent imports
 
-**Status:** done, merged 2026-11-15 (Claude macOS "mac-recent"; spec `docs/spec/recent-files.md`): `sheaf_io::recent` (locked re-read-and-merge writes, canonical case-insensitive de-duplication, non-UTF-8 paths kept), File > Recent Projects and Import > Recent Imports. Reviewed by three agents with each finding checked; six fixed. Origin 2016's list length (15), numbering (1-9, A-F) and path display (80 characters, extension left out) measured and copied 2026-11-15 (recent-files.md 2). Left: missing-file behaviour and the other unmeasured points; Recent Books/Graphs/Exports wait for single-window files (T54 has since made Recent Books and Recent Graphs work; Recent Exports works since T78). Brief written from parity
+**Status:** done, merged 2026-11-15 (Claude macOS "mac-recent"; spec `docs/spec/recent-files.md`): `argos_io::recent` (locked re-read-and-merge writes, canonical case-insensitive de-duplication, non-UTF-8 paths kept), File > Recent Projects and Import > Recent Imports. Reviewed by three agents with each finding checked; six fixed. Origin 2016's list length (15), numbering (1-9, A-F) and path display (80 characters, extension left out) measured and copied 2026-11-15 (recent-files.md 2). Left: missing-file behaviour and the other unmeasured points; Recent Books/Graphs/Exports wait for single-window files (T54 has since made Recent Books and Recent Graphs work; Recent Exports works since T78). Brief written from parity
 row "Recent projects, books, graphs, imports" (P1, ✗) and the greyed File menu items.
 **Size:** M. **Branch:** `recent-files`. **Model:** Sonnet. No Origin needed for the mechanism; the list
 length and menu wording are measured once on Windows.
@@ -23,7 +23,7 @@ settings of its type. The lists survive a restart and are shared by every runnin
   each list keeps, whether entries are numbered (`&1 path`), how long paths are shortened, what happens on
   a missing file (removed? message?), whether opening a project from the list moves it to the top.
   Screenshots to `re-workspace/scratch/t38/`.
-- Recent Books and Recent Graphs list window files (`.ogw`, `.ogg`, `.otp`...) saved on their own. Sheaf
+- Recent Books and Recent Graphs list window files (`.ogw`, `.ogg`, `.otp`...) saved on their own. Argos
   cannot save a single window (parity row "Save Window As"), so those two stay grey; so does Recent
   Exports (repeating an export needs saved export settings).
 
@@ -33,7 +33,7 @@ settings of its type. The lists survive a restart and are shared by every runnin
   logic): `RecentList { projects, imports }` stored as `recent.json` in the settings folder, written
   atomically; `push_project(path)`, `push_import(paths)`, `remove(path)`, load that tolerates a missing or
   corrupt file; entries de-duplicated by canonical path (case-insensitive on macOS and Windows), newest
-  first, capped (Sheaf's choice until measured: 10 projects, 10 imports). Two instances: re-read the file
+  first, capped (Argos's choice until measured: 10 projects, 10 imports). Two instances: re-read the file
   before each change and merge, so one instance does not wipe the other's entries.
 - `crates/app/src/menus.rs`: the greyed "Recent Projects" and "Recent Imports" become submenus filled
   from the list (numbered `&1 name` with the folder shown, the full path as a tooltip; empty list shows a
@@ -47,8 +47,8 @@ settings of its type. The lists survive a restart and are shared by every runnin
 
 ## Steps
 
-1. Spec section (Sheaf's choices labelled; Origin measurements listed for Windows).
-2. `sheaf_io::recent` with tests in a temp folder (order, de-duplication, cap, corrupt file, two writers
+1. Spec section (Argos's choices labelled; Origin measurements listed for Windows).
+2. `argos_io::recent` with tests in a temp folder (order, de-duplication, cap, corrupt file, two writers
    merging, canonical and case-insensitive paths, non-UTF-8 path round trip on Unix).
 3. Menus and app wiring; UI tests: an opened project appears first in Recent Projects; clicking it reopens
    it (asking about unsaved changes first); a missing file is reported and removed; an imported CSV appears

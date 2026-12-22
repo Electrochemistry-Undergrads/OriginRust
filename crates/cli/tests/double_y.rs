@@ -1,13 +1,13 @@
-//! Checks of double-Y figures from `sheaf plot` and `sheaf export`: `-t double-y`, `--y2` and the
+//! Checks of double-Y figures from `argos plot` and `argos export`: `-t double-y`, `--y2` and the
 //! `--y2-*` and `--axis-colors` options.
 
-use sheaf_core::Project;
-use sheaf_core::graph::{AutoRange, Graph, ScaleLink, TickDirection};
+use argos_core::Project;
+use argos_core::graph::{AutoRange, Graph, ScaleLink, TickDirection};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-double-y-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-double-y-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -25,8 +25,8 @@ fn data_file(dir: &Path) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -35,7 +35,7 @@ fn sheaf(args: &[&str]) -> (bool, String, String) {
 }
 
 fn load(path: &Path) -> Project {
-    sheaf_io::project_file::load(path).expect("the saved project loads")
+    argos_io::project_file::load(path).expect("the saved project loads")
 }
 
 fn graph(p: &Project) -> &Graph {
@@ -55,8 +55,8 @@ fn s(p: &Path) -> &str {
 fn the_double_y_template_alternates_the_columns_between_the_axes() {
     let dir = scratch("alternate");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "double-y", "-o", s(&svg), "--save", s(&saved)]);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, _, e) = argos(&["plot", &data, "-t", "double-y", "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
     let p = load(&saved);
     assert_eq!(graph(&p).layers.len(), 2);
@@ -64,7 +64,7 @@ fn the_double_y_template_alternates_the_columns_between_the_axes() {
     assert_eq!(layer_columns(&p, 1), ["Cq", "Eq"]);
     assert_eq!(graph(&p).link_parent(1), Some(0));
 
-    let (ok, _, stderr) = sheaf(&["plot", &data, "-t", "double-y", "-y", "Bv", "-o", s(&svg)]);
+    let (ok, _, stderr) = argos(&["plot", &data, "-t", "double-y", "-y", "Bv", "-o", s(&svg)]);
     assert!(!ok);
     assert!(stderr.contains("a double-Y graph needs at least two Y columns"), "{stderr}");
 }
@@ -73,7 +73,7 @@ fn the_double_y_template_alternates_the_columns_between_the_axes() {
 fn y2_puts_columns_on_a_right_axis_with_its_own_limits_and_title() {
     let dir = scratch("y2");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let args = [
         "plot",
         &data,
@@ -90,7 +90,7 @@ fn y2_puts_columns_on_a_right_axis_with_its_own_limits_and_title() {
         "--save",
         s(&saved),
     ];
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{e}");
     let p = load(&saved);
     let g = graph(&p);
@@ -105,13 +105,13 @@ fn y2_puts_columns_on_a_right_axis_with_its_own_limits_and_title() {
     assert!(text.contains(">Charge</text>"));
 
     // Without -y the left axis takes the other columns (here all of one unit: Bv and Dv).
-    let (ok, _, e) = sheaf(&["plot", &data, "--y2", "Cq,Eq", "-o", s(&svg), "--save", s(&saved)]);
+    let (ok, _, e) = argos(&["plot", &data, "--y2", "Cq,Eq", "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
     let p = load(&saved);
     assert_eq!(layer_columns(&p, 0), ["Bv", "Dv"]);
     assert_eq!(layer_columns(&p, 1), ["Cq", "Eq"]);
 
-    let (ok, _, stderr) = sheaf(&["plot", &data, "-y", "Bv", "--y2", "Bv", "-o", s(&svg)]);
+    let (ok, _, stderr) = argos(&["plot", &data, "-y", "Bv", "--y2", "Bv", "-o", s(&svg)]);
     assert!(!ok);
     assert!(stderr.contains("a column cannot be on both axes"), "{stderr}");
 }
@@ -120,11 +120,11 @@ fn y2_puts_columns_on_a_right_axis_with_its_own_limits_and_title() {
 fn y2_options_need_a_right_axis() {
     let dir = scratch("no-right");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p1.sheaf"));
-    let (ok, _, e) = sheaf(&["plot", &data, "-y", "Bv", "-o", s(&svg), "--save", s(&saved)]);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p1.argos"));
+    let (ok, _, e) = argos(&["plot", &data, "-y", "Bv", "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
     let out = dir.join("e.svg");
-    let (ok, _, stderr) = sheaf(&["export", s(&saved), "--graph", "Graph1", "--y2-min=0", "-o", s(&out)]);
+    let (ok, _, stderr) = argos(&["export", s(&saved), "--graph", "Graph1", "--y2-min=0", "-o", s(&out)]);
     assert!(!ok);
     assert!(stderr.contains("the graph has no right Y axis"), "{stderr}");
     assert!(!out.exists());
@@ -134,8 +134,8 @@ fn y2_options_need_a_right_axis() {
 fn a_right_axis_on_the_cv_template_copies_its_style() {
     let dir = scratch("cv");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "cv", "-y", "Bv", "--y2", "Cq", "-o", s(&svg), "--save", s(&saved)]);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, _, e) = argos(&["plot", &data, "-t", "cv", "-y", "Bv", "--y2", "Cq", "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
     let p = load(&saved);
     let g = graph(&p);
@@ -153,7 +153,7 @@ fn a_right_axis_on_the_cv_template_copies_its_style() {
 fn colors_and_labels_count_the_curves_in_legend_order() {
     let dir = scratch("legend");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     // Bv left, Cq right, Dv left: the legend lists Bv, Dv, Cq.
     let args = [
         "plot",
@@ -173,7 +173,7 @@ fn colors_and_labels_count_the_curves_in_legend_order() {
         "--save",
         s(&saved),
     ];
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{e}");
     let p = load(&saved);
     let g = graph(&p);
@@ -193,7 +193,7 @@ fn colors_and_labels_count_the_curves_in_legend_order() {
     assert_eq!(text.matches(">L3</text>").count(), 1);
 
     // --no-legend hides the legend of both layers.
-    let (ok, _, e) = sheaf(&["export", s(&saved), "--no-legend", "-o", s(&svg)]);
+    let (ok, _, e) = argos(&["export", s(&saved), "--no-legend", "-o", s(&svg)]);
     assert!(ok, "{e}");
     let text = std::fs::read_to_string(&svg).unwrap();
     assert!(!text.contains(">L1</text>") && !text.contains(">L3</text>"));

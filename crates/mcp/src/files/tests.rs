@@ -7,7 +7,7 @@ impl Dir {
     fn new(tag: &str) -> Dir {
         static N: AtomicU32 = AtomicU32::new(0);
         let p = std::env::temp_dir().join(format!(
-            "sheaf-mcp-files-{tag}-{}-{}",
+            "argos-mcp-files-{tag}-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -171,7 +171,7 @@ fn protected_in(d: &Dir) -> Protected {
     let open = OpenFiles {
         project: Some(d.file("work.opj")),
         origin: Some(d.file("origin.opju")),
-        recovered_from: Some(d.file("lost.sheaf")),
+        recovered_from: Some(d.file("lost.argos")),
     };
     protected_set(&open, &[d.file("recovery"), d.file("run")])
 }
@@ -183,18 +183,18 @@ fn every_name_of_the_open_project_is_protected() {
     let pid = std::process::id();
     for name in [
         "work.opj".to_string(),
-        "work.opj.sheaf".to_string(),
+        "work.opj.argos".to_string(),
         "work.opj.bak".to_string(),
         format!(".work.opj.{pid}.tmp"),
-        format!(".work.opj.sheaf.{pid}.tmp"),
+        format!(".work.opj.argos.{pid}.tmp"),
         "origin.opju".to_string(),
-        "origin.opju.sheaf".to_string(),
+        "origin.opju.argos".to_string(),
         "origin.opju.bak".to_string(),
-        "lost.sheaf".to_string(),
-        "lost.sheaf.bak".to_string(),
+        "lost.argos".to_string(),
+        "lost.argos.bak".to_string(),
     ] {
         let e = message(p.check(&d.file(&name)));
-        assert!(e.starts_with("that name belongs to the project open in Sheaf: "), "{name}: {e}");
+        assert!(e.starts_with("that name belongs to the project open in Argos: "), "{name}: {e}");
     }
     for name in ["data.csv", "work.png", "work.opj.csv", "work2.csv"] {
         assert!(p.check(&d.file(name)).is_ok(), "{name}");
@@ -205,7 +205,7 @@ fn every_name_of_the_open_project_is_protected() {
 fn project_backup_and_lock_names_are_refused_even_for_other_files() {
     let d = Dir::new("suffix");
     let p = protected_in(&d);
-    for name in ["other.opj", "other.OPJU", "x.sheaf", "planted.bak", "mcp.lock", "a.csv.BAK"] {
+    for name in ["other.opj", "other.OPJU", "x.argos", "planted.bak", "mcp.lock", "a.csv.BAK"] {
         let e = message(p.check(&d.file(name)));
         assert!(e.contains("kept for project, backup and lock files"), "{name}: {e}");
     }
@@ -232,7 +232,7 @@ fn files_in_the_recovery_and_run_folders_are_refused() {
         d.file("run").join("note.txt"),
     ] {
         let e = message(p.check(&path));
-        assert!(e.contains("kept for Sheaf's own recovery and link files"), "{e}");
+        assert!(e.contains("kept for Argos's own recovery and link files"), "{e}");
     }
     assert!(p.check(&d.file("recovery2").join("x.csv")).is_ok());
     assert!(p.check(&d.file("x.csv")).is_ok());
@@ -248,7 +248,7 @@ fn a_link_to_the_folder_does_not_hide_a_protected_name() {
     let open = OpenFiles { project: Some(real.join("work.opj")), ..OpenFiles::default() };
     let p = protected_set(&open, &[]);
     assert!(p.check(&d.file("alias").join("work.opj.bak")).is_err());
-    assert!(p.check(&d.file("alias").join("work.opj.sheaf")).is_err());
+    assert!(p.check(&d.file("alias").join("work.opj.argos")).is_err());
     assert!(p.check(&d.file("alias").join("work.csv")).is_ok());
     // The project path itself may be given through the link.
     let open = OpenFiles { project: Some(d.file("alias").join("work.opj")), ..OpenFiles::default() };
@@ -271,7 +271,7 @@ fn protected_names_are_refused_before_anything_is_written() {
     let d = Dir::new("before");
     let open = OpenFiles { project: Some(d.file("work.opj")), ..OpenFiles::default() };
     let p = protected_set(&open, &[]);
-    assert!(write_new_with(&d.file("work.opj.sheaf"), &p, |_| Ok(())).is_err());
+    assert!(write_new_with(&d.file("work.opj.argos"), &p, |_| Ok(())).is_err());
     assert!(check_new(&d.file("work.opj.bak"), &p).is_err());
     assert!(d.names().is_empty());
 }
@@ -281,7 +281,7 @@ fn names_that_windows_would_read_as_a_protected_name_are_refused_everywhere() {
     let d = Dir::new("winnames");
     let open = OpenFiles { project: None, origin: Some(d.file("x.opj")), recovered_from: None };
     let protected = protected_set(&open, &[]);
-    for name in ["x.opj.bak.", "x.opj.bak ", "x.opj.bak::$DATA", "x.opj.bak:s", "x.opj.sheaf...", "plain.csv."] {
+    for name in ["x.opj.bak.", "x.opj.bak ", "x.opj.bak::$DATA", "x.opj.bak:s", "x.opj.argos...", "plain.csv."] {
         let e = message(check_new(&d.file(name), &protected));
         assert!(e.contains("may not end in a dot or a space or contain ':'"), "{name}: {e}");
         assert!(write_new_bytes(&d.file(name), b"x", &protected).is_err(), "{name}");

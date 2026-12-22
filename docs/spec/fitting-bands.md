@@ -45,7 +45,7 @@ but not the bands (the library rescales an unscaled covariance for this).
 - With `plot_bands` (default on) each band limit is also added as a line plot to the graphs that
   receive the fitted curve, in the curve's colour, dashed for confidence and dotted for prediction
   limits, labelled for the legend.
-- Command line: `sheaf fit --bands none|confidence|prediction|both --level 95`.
+- Command line: `argos fit --bands none|confidence|prediction|both --level 95`.
 - Fit window: a "Bands" choice and a "Band confidence level" field.
 
 ## Iteration controls

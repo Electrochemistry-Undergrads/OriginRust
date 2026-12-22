@@ -3,6 +3,7 @@
 //! (`Project::new_workbook_from_template_with_data`) and, with a summary sheet chosen (T233), the
 //! summary book (`Project::batch_summary`). Rules: `docs/spec/workbook-model.md` 13p.
 
+use crate::buttons::{PushButton as _, push};
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 
@@ -26,7 +27,7 @@ pub enum BatchOutcome {
 /// book made, written into `folder` as `<file name>.html` (or `.md`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchReport {
-    pub notes: sheaf_core::WindowId,
+    pub notes: argos_core::WindowId,
     pub book: String,
     pub folder: PathBuf,
     pub markdown: bool,
@@ -57,8 +58,8 @@ pub struct BatchDialog {
     error: Option<String>,
     /// T583: the project's Notes windows (id, title, the first book their links name), the one chosen, the book
     /// its links are re-pointed from, the folder and the format of the reports.
-    reports: Vec<(sheaf_core::WindowId, String, String)>,
-    report: Option<sheaf_core::WindowId>,
+    reports: Vec<(argos_core::WindowId, String, String)>,
+    report: Option<argos_core::WindowId>,
     report_book: String,
     report_folder: String,
     report_markdown: bool,
@@ -84,13 +85,13 @@ impl BatchDialog {
     }
 
     /// The Notes windows a report can come from (T583): id, title and the first book their links name.
-    pub fn set_reports(&mut self, reports: Vec<(sheaf_core::WindowId, String, String)>) {
+    pub fn set_reports(&mut self, reports: Vec<(argos_core::WindowId, String, String)>) {
         self.reports = reports;
     }
 
     /// Chooses the report written for each file (T583); tests pick it this way.
     #[cfg(test)]
-    pub fn set_report(&mut self, notes: Option<sheaf_core::WindowId>, folder: &str, markdown: bool) {
+    pub fn set_report(&mut self, notes: Option<argos_core::WindowId>, folder: &str, markdown: bool) {
         self.report = notes;
         self.report_book = self.reports.iter().find(|r| Some(r.0) == notes).map(|r| r.2.clone()).unwrap_or_default();
         self.report_folder = folder.to_string();
@@ -249,16 +250,16 @@ impl BatchDialog {
                     }
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Add Files...").clicked() {
+                    if ui.push_button("Add Files...").clicked() {
                         outcome = BatchOutcome::AddFiles;
                     }
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Remove")).clicked()
+                    if ui.add_enabled(self.selected.is_some(), push(egui::Button::new("Remove"))).clicked()
                         && let Some(i) = self.selected.take()
                         && i < self.files.len()
                     {
                         self.files.remove(i);
                     }
-                    if ui.add_enabled(!self.files.is_empty(), egui::Button::new("Clear")).clicked() {
+                    if ui.add_enabled(!self.files.is_empty(), push(egui::Button::new("Clear"))).clicked() {
                         self.files.clear();
                         self.selected = None;
                     }
@@ -269,7 +270,7 @@ impl BatchDialog {
                 }
                 ui.horizontal(|ui| {
                     let ready = !self.templates.is_empty() && !self.files.is_empty();
-                    if ui.add_enabled(ready, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ready, push(egui::Button::new("OK"))).clicked() {
                         outcome = BatchOutcome::Run {
                             template: self.templates[self.template].0.clone(),
                             files: self.files.clone(),
@@ -277,7 +278,7 @@ impl BatchDialog {
                             report: self.report(),
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = BatchOutcome::Closed;
                     }
                 });

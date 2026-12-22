@@ -12448,7 +12448,7 @@
     }
    },
    "known": {
-    "counts": "A single pair: Origin lists the counts of its report (0, 1, 1) but shows no statistic, Z or p; Sheaf returns no result at all (fewer than two pairs), so it has no counts to compare. The shown-nothing cells match."
+    "counts": "A single pair: Origin lists the counts of its report (0, 1, 1) but shows no statistic, Z or p; Argos returns no result at all (fewer than two pairs), so it has no counts to compare. The shown-nothing cells match."
    },
    "origin": {
     "status": "ok",
@@ -13146,7 +13146,7 @@
     }
    },
    "known": {
-    "n": "A sample of one number: Origin lists the sample sizes (1, 5) but shows no D, Z or p; Sheaf returns no result at all (fewer than two numbers in a sample), so it has no sizes to compare. The shown-nothing cells match."
+    "n": "A sample of one number: Origin lists the sample sizes (1, 5) but shows no D, Z or p; Argos returns no result at all (fewer than two numbers in a sample), so it has no sizes to compare. The shown-nothing cells match."
    },
    "origin": {
     "status": "ok",
@@ -14798,7 +14798,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14846,7 +14846,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14894,7 +14894,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16780,7 +16780,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16823,7 +16823,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16866,7 +16866,7 @@
     }
    },
    "expect": "error",
-   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Sheaf refuses the test (nothing can be an outlier).",
+   "note": "Constant data: Origin answers with no statistic, outlier index -1 and only the critical value; Argos refuses the test (nothing can be an outlier).",
    "origin": {
     "status": "ok",
     "messages": [],

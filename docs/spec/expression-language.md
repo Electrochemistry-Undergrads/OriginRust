@@ -1,6 +1,6 @@
 # Expression language
 
-Summary. One small expression language serves two jobs: worksheet column formulas ("Set Column Values", for example `col(B)*1000` or `sin(col(A)) + i/10`) and user-defined fit functions (the right-hand side of `y0 + A*exp(-x/t)`). An expression is parsed once into a tree (`Expr::parse`) and then evaluated against a *host*, which supplies the values of variables and worksheet cells. Everything is a double-precision number; truth values are 1 and 0; a missing value is NaN and flows through arithmetic. Errors are reported in plain English with the character position. The implementation is the `sheaf-expr` crate. Where Origin's own formula language (LabTalk) was documented in `workbook-model.md` section 9 to 11 the same spelling is used; where it was not, the choice below is what a scientist used to Origin would expect and is marked **[choice]**.
+Summary. One small expression language serves two jobs: worksheet column formulas ("Set Column Values", for example `col(B)*1000` or `sin(col(A)) + i/10`) and user-defined fit functions (the right-hand side of `y0 + A*exp(-x/t)`). An expression is parsed once into a tree (`Expr::parse`) and then evaluated against a *host*, which supplies the values of variables and worksheet cells. Everything is a double-precision number; truth values are 1 and 0; a missing value is NaN and flows through arithmetic. Errors are reported in plain English with the character position. The implementation is the `argos-expr` crate. Where Origin's own formula language (LabTalk) was documented in `workbook-model.md` section 9 to 11 the same spelling is used; where it was not, the choice below is what a scientist used to Origin would expect and is marked **[choice]**.
 
 ## 1. Syntax
 
@@ -78,16 +78,16 @@ time parts of a negative time are -1 from -703784 on (today 2461366 minus 703784
 day before the first date), the date window is 1757583 to 5373483, and before 1899-12-30 the time
 of day is read backwards (2415017.25 is 18:00).
 
-Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `lookup` needs an exact match; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Sheaf's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Sheaf versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Sheaf requires a column or a column range inside `sum`.
+Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `lookup` needs an exact match; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Argos's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Argos versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Argos requires a column or a column range inside `sum`.
 
 **Masked cells (T264, measured in Origin 2016 on 2026-11-20).** A formula reads a masked cell as a
 missing value: with A = 1, 4, ..., 36 (row 3 masked) and B = 10, ..., 60 (row 5 masked later),
 `col(A)+col(B)` is missing in row 3 (and in row 5 once B's row 5 is masked) and `col(A)*col(B)` too.
-Sheaf does the same for every read of a cell, row by row and in whole-column functions. Those were
+Argos does the same for every read of a cell, row by row and in whole-column functions. Those were
 measured in Origin 2016 on 2026-12-02 (T628, `re-workspace/scratch/t628/m2`, local only) with A = 1, 4, 9,
 16, 25, 36 and row 3 masked: `mean(col(A))` 16.4 and `total(col(A))` 82 leave the masked 9 out, `max` 36 and
 `min` 1, `count(col(A))` is still 6 (it counts the column's rows), and `sum(col(A))`, the running sum, is 1,
-5, --, 21, 46, 82; Sheaf gives the same. Tests: `a_formula_reads_a_masked_cell_as_missing_as_origin` and
+5, --, 21, 46, 82; Argos gives the same. Tests: `a_formula_reads_a_masked_cell_as_missing_as_origin` and
 `whole_column_functions_on_a_masked_cell_as_origin` (`crates/core/src/formula.rs`).
 
 **Date and time parts without a date (T262, measured in Origin 2016 on 2026-11-20, probes
@@ -101,16 +101,16 @@ date and after the last. Two Windows-date habits show through: a day before 1899
 2415016.9 is 02:24, 1757583.99 is 00:14:24), and a time alone is taken as that time today, so for a
 large negative time the same rules apply after adding today's date number (in November 2026 the
 fraction turns below about -46346 and -1 comes below about -703781; both move with the date).
-Sheaf copies all of this, using the system date (UTC) for "today". Test:
+Argos copies all of this, using the system date (UTC) for "today". Test:
 `date_and_time_parts_follow_origins_range_and_give_minus_one_without_a_date` (`crates/expr`).
 
 `gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing).
 
 ### Text values and string functions
 
-Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-workspace/scratch/expr-funcs2/c1` to `c7`, local only): a Text & Numeric column A filled with `Hello`, `  World  `, `abcabc`, 12.5, an empty text, `Hello World`, 42, a missing value and `-1e3`, then `col(X)=<formula>` in other columns; the results were read back cell by cell. What came out, and what Sheaf does:
+Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-workspace/scratch/expr-funcs2/c1` to `c7`, local only): a Text & Numeric column A filled with `Hello`, `  World  `, `abcabc`, 12.5, an empty text, `Hello World`, 42, a missing value and `-1e3`, then `col(X)=<formula>` in other columns; the results were read back cell by cell. What came out, and what Argos does:
 
-| Formula | Origin gave | Sheaf |
+| Formula | Origin gave | Argos |
 |---|---|---|
 | `col(A)$` | the text of the cell; a number as its text (42 as `42`); a missing value as `--` | same; a number is written like `text(x)` (see below) |
 | `col(A)$ + col(B)$`, `"pre-" + col(A)$` | joined text | same |
@@ -128,8 +128,8 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `compare(s,t[,case])` | **1 when equal**, else 0 (not an ordering); case matters unless `case` is 0 | same |
 | `exact(s,t)` | 1 when equal with case | same |
 | `NumExtract(s[,count[,decimal]])` | Origin 2026 SR1 (T265, from OriginLab's reference page; not in Origin 2016, unmeasured): the `count`-th run of number characters as text (1 the first, the default; 0 the last; empty text when there is none). Digits, and the decimal separator between two digits: the period, or the comma when `decimal` is 1. A `-` is not a sign: `NumExtract("Jan-12")` is `12`, `NumExtract("1-413-586-2013",2)` is `413`, `NumExtract("abcd12,343",1,1)` is `12,343` | wrap in `value()` for the number |
-| `token(s, n)` | Sheaf's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
-| `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Sheaf gives 0 | same |
+| `token(s, n)` | Argos's own (T430, for Flash Fill; not an Origin function): word `n` of `s`, a word being a run of letters and digits; a negative `n` counts from the end (-1 the last); empty text for 0, a fraction or no such word. `token("Smith, John A.", 2)` is `John`, `token("2024-03-17", -1)` is `17` | used by Flash Fill's formulas |
+| `NumBreak(s[,offset[,decimal]])` | Origin 2026 SR1 (T265, as above): from the 1-based `offset` (default 1), the 1-based position of the first character whose kind (number or not) differs from the one at `offset`; 0 when none, or when `offset` is past the end. `NumBreak("Club45North")` 5, with offset 5: 7, with offset 7: 0. OriginLab's page also shows -1 for one no-change case while its Return section says 0; Argos gives 0 | same |
 | `value(s)` | the number in a text, missing for `Hello` | same (missing when there is no number) |
 | `text(x)`, `text(x,fmt)` | in measured General columns, `fmt` `*` or none: general; empty: `@SD` significant digits (default 14); `*n`: n significant digits; `.n`: n decimals; `E*n`: engineering with a unit prefix; a missing value is `--` | same for these forms at default settings; an omitted format on a direct numeric column/cell uses its column format; other format codes give the general form (Origin returned the code itself or an odd number) |
 
@@ -139,9 +139,9 @@ How a bare column read decides between number and text: the result of the whole 
 
 `substitute(s,new,find[,n])$` follows [Origin's documented signature](https://docs.originlab.com/labtalk/ref/substitute-func/): the replacement is the second argument and the search text is the third. With no `n`, or `n = 0`, it replaces all matches; a positive integer chooses the 1-based occurrence. The documented example `substitute("abcdefabcdef",12,"bcd",0)$` gives `a12efa12ef` and is a regression fixture. This addition is based on the reference documentation, not a new installed-Origin probe.
 
-Sheaf uses literal, case-sensitive, non-overlapping matches, preserving Unicode text. An absent occurrence leaves the text unchanged. An empty search or an invalid occurrence (negative, fractional, missing or nonfinite) also leaves it unchanged; these are Sheaf's guard choices for cases the reference does not specify. The first three arguments accept text columns or numbers written as text; the occurrence is numeric, so formulas can read it from another column. Text-returning function calls accept an optional `$` suffix (`upper(substitute(col(A)$,"clean","raw")$)$`); numeric functions do not. Unsuffixed calls remain accepted. Set Column Values lists `substitute` under Function > Text, and Auto recalculation tracks every source column.
+Argos uses literal, case-sensitive, non-overlapping matches, preserving Unicode text. An absent occurrence leaves the text unchanged. An empty search or an invalid occurrence (negative, fractional, missing or nonfinite) also leaves it unchanged; these are Argos's guard choices for cases the reference does not specify. The first three arguments accept text columns or numbers written as text; the occurrence is numeric, so formulas can read it from another column. Text-returning function calls accept an optional `$` suffix (`upper(substitute(col(A)$,"clean","raw")$)$`); numeric functions do not. Unsuffixed calls remain accepted. Set Column Values lists `substitute` under Function > Text, and Auto recalculation tracks every source column.
 
-Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a column formula set from a script); Sheaf accepts text branches. String-expression `%()` substitution is described below; user-configured global/`@SD` format settings remain unsupported (fresh defaults below). For a number cell `col(A)$` is Origin's displayed text (a `-1e3` typed into a cell reads back as typed); Sheaf has no per-cell typed text, so it writes the number as `text(x)` does.
+Origin's `ifelse(c,"a","b")` and `c ? "a" : "b"` came out empty in the probe (a column formula set from a script); Argos accepts text branches. String-expression `%()` substitution is described below; user-configured global/`@SD` format settings remain unsupported (fresh defaults below). For a number cell `col(A)$` is Origin's displayed text (a `-1e3` typed into a cell reads back as typed); Argos has no per-cell typed text, so it writes the number as `text(x)` does.
 
 ### Percent string-expression substitution
 
@@ -159,7 +159,7 @@ These are based on Origin's [string substitution reference](https://docs.originl
 and the installed Origin 2016 probe `scratch/formula-string-substitution/strings.lines.txt`.
 Measured scalar results: `value:12.5`, `name=Voltage, unit=mV`, `VOLTAGE`, and numeric 13.5
 from a substituted `12.5` plus 1. Control characters and the literal escape are also measured.
-The row-by-row worksheet behavior is Sheaf's extension: the scripted Origin column assignment
+The row-by-row worksheet behavior is Argos's extension: the scripted Origin column assignment
 did not populate its target, so no direct formula/recalculation parity is claimed.
 
 Substitution uses the existing parsed expression tree. Cell and header dependencies, user
@@ -170,7 +170,7 @@ and unsupported multi-argument forms are errors; nested substitutions are bounde
 the existing expression depth limits.
 
 Cell/metadata text is copied as data and never reparsed. In Origin the substituted string
-`2+3` can become executable expression text and produce 5; Sheaf's standalone conversion
+`2+3` can become executable expression text and produce 5; Argos's standalone conversion
 returns missing for that text. Dynamic reference-name construction, session string variables,
 range-variable names, graph/legend `@` forms, script macros
 and general LabTalk statement substitution remain unsupported. Regressions in the expression,
@@ -211,17 +211,17 @@ format (`@SD=14`). Fractional trailing zeros are dropped. Further measured contr
 0.0009999999999999999. `W` uses the numeric column display format; other explicit codes
 use the existing formatter. Text cells are copied unchanged, including Unicode and `2+3`,
 even with `W` or `.2`. A stored numeric missing value gives `--`; a cell past the data gives
-empty text. Infinite/out-of-range row expressions also give `###` in Sheaf.
+empty text. Infinite/out-of-range row expressions also give `###` in Argos.
 
-Unknown columns/books/sheets retain Sheaf's normal diagnostic instead of Origin's `###` or
-unresolved literal. Names containing commas use Sheaf's ordinary quoted-name parser; Origin's
+Unknown columns/books/sheets retain Argos's normal diagnostic instead of Origin's `###` or
+unresolved literal. Names containing commas use Argos's ordinary quoted-name parser; Origin's
 corresponding script controls either failed execution or returned `###`, so that is an
 expression-language extension. No double-leading-quote syntax is added. Book-only active-sheet
 notation, dataset/range substitution, `@WL`, generated selectors/expressions, session variables
 and dynamic format expressions remain unsupported. Cell text is never executed: Origin can
-turn `2+3` into 5, whereas standalone Sheaf substitution returns missing. Formula evaluation,
+turn `2+3` into 5, whereas standalone Argos substitution returns missing. Formula evaluation,
 row-by-row filling, dependency/cycle rules, Auto/Manual/None, Undo/Redo and native/companion
-save behavior use Sheaf's existing machinery; scalar probes do not establish Origin parity
+save behavior use Argos's existing machinery; scalar probes do not establish Origin parity
 for that machinery. The `worksheet_substitution` expression/core/I/O tests cover these rules.
 
 ### Format compatibility name
@@ -250,7 +250,7 @@ also match: `1e14` stays decimal, `1.2345678901234567e14` uses `E14`, and a valu
 Regressions in the new expression/core `format_defaults` fixtures cover precision,
 row-dependent formats, column-format override, recalculation and Undo.
 
-Compatibility limit: Sheaf uses fixed fresh-session defaults, with no mutable `@SD` or global
+Compatibility limit: Argos uses fixed fresh-session defaults, with no mutable `@SD` or global
 Numeric Format setting. Format is accepted when typed into Set Column Values; the picker keeps
 the recommended Text name rather than adding a duplicate alias.
 
@@ -258,7 +258,7 @@ the recommended Text name rather than adding a duplicate alias.
 
 `char(n)$` and `code(s)` follow the published [Char](https://docs.originlab.com/labtalk/ref/char-func/) and [Code](https://docs.originlab.com/labtalk/ref/code-func/) references. `char(65)$` gives `A`; `code("abc")` is 97 and `code("")` is 0. Char accepts integer code points from 1 through 65535, including `char(181)$` = `µ` and `char(956)$` = `μ`. Numeric source columns work with Char; Code reads text cells and returns a number. Both appear in Set Column Values > Function > Text.
 
-Sheaf returns empty text for invalid Char input (zero, negative, fractional, nonfinite, missing, above 65535, or a surrogate code point); these are explicit guard choices where the reference does not define a usable character. Code reads the first Unicode scalar value, not the first UTF-8 byte, consistently with Sheaf's other text functions. Supplementary characters can therefore produce a code above 65535, although Char retains its documented upper bound. The Unicode behavior and guard cases have unit coverage; no new installed-Origin probe is claimed.
+Argos returns empty text for invalid Char input (zero, negative, fractional, nonfinite, missing, above 65535, or a surrogate code point); these are explicit guard choices where the reference does not define a usable character. Code reads the first Unicode scalar value, not the first UTF-8 byte, consistently with Argos's other text functions. Supplementary characters can therefore produce a code above 65535, although Char retains its documented upper bound. The Unicode behavior and guard cases have unit coverage; no new installed-Origin probe is claimed.
 
 ### Column label values
 
@@ -290,9 +290,9 @@ Origin's [metadata guide](https://docs.originlab.com/labtalk/guide/accessing-met
 - With Temperature = `2.5`, `value(col(A)[Temperature]$)` returned 2.5 and multiplying it by
   row 3 returned 7.5. Direct `col(A)[Temperature]` was missing: user parameters are text, and
   callers must use `value(...$)` to convert. Nonnumeric parameter text converted to missing;
-  empty text converted to zero. Sheaf's `value("")` now follows that measured zero result.
+  empty text converted to zero. Argos's `value("")` now follows that measured zero result.
 - `D1` and `D2` select the first and second displayed user parameter rows. Origin's probe used
-  creation order (Temperature, Sample). **Existing Sheaf model difference:** its worksheet
+  creation order (Temperature, Sample). **Existing Argos model difference:** its worksheet
   displays the union of parameter names alphabetically; aliases follow that same displayed
   order, including rows empty in the referenced column. Use names when matching an Origin
   sheet whose parameter rows have a different order. No new row-order field is introduced.
@@ -311,7 +311,7 @@ The current parser supports identifier names and names containing spaces and num
 constants (`e`, `pi`) require a `Dn` alias. Quotes around a parameter name are not supported
 (the Origin probe also returned empty text for `["Temperature"]$`). An empty text assigned to
 a numeric worksheet column is stored as a missing cell under the existing column rules.
-Native saves and `.opj.sheaf` companions retain parameters and their formula links; the `.opj`
+Native saves and `.opj.argos` companions retain parameters and their formula links; the `.opj`
 writer still warns that user parameter rows themselves require the companion.
 
 Regressions: `crates/expr/tests/parameter_labels.rs`, `crates/core/tests/parameter_labels.rs`
@@ -325,7 +325,7 @@ T08 group 6 (2026-11-14, `codex/formula-cross-sheet`) accepts explicit reference
 quoted long name, or 1-based position. Double quotes allow spaces in workbook and worksheet
 names: `["My Book"]"Raw Data"!col("Current µA")`. Workbook references prefer the actual short
 name, then accept a unique display title; ambiguous titles are refused. Workbook and worksheet
-names ignore ASCII case. Short-name precedence and ambiguity refusal are Sheaf's explicit rules.
+names ignore ASCII case. Short-name precedence and ambiguity refusal are Argos's explicit rules.
 Ordinary unqualified columns still use the target worksheet. No active-window fallback or
 file access occurs. A missing book, sheet or column is an error.
 
@@ -355,14 +355,14 @@ and `[src]other!col(A)` gives `11,21,31,41` after adding 1 to `10,20,30,40`.
 The follow-up confirms an unqualified `Sheet1!col(A)` within the same book, sheet position 2,
 its second value 20 and mean 25. It also records that `[Probe]` resolves a book whose actual
 short name is `Book1` and display title is `Probe`.
-The direct qualified-`col()` expression used here is Sheaf's extension of range notation;
+The direct qualified-`col()` expression used here is Argos's extension of range notation;
 direct-formula syntax, recalculation, structural edits and quoted-name details are not claimed
 as measured Origin 2016 behavior. No range-variable declarations, spreadsheet `A1` shorthand,
 multi-sheet ranges are added. The supported subset of `%()` substitution is described above.
 
 Native saves retain these formulas. The `.opj` writer stores text and values but cannot write
 their cross-sheet recalculation records: its existing warning says the external file uses mode
-None, and the `.opj.sheaf` companion preserves the full mode and linkage for reopening in Sheaf.
+None, and the `.opj.argos` companion preserves the full mode and linkage for reopening in Argos.
 Expression, model and native/companion round-trip regressions are in the `cross_sheet` and
 `cross_sheet_formulas` test files. The sheet-only host used for filters and analysis conditions
 has no project scope and continues to reject qualified references.
@@ -370,7 +370,7 @@ has no project scope and continues to reject qualified references.
 ### Named cells (T396, T400, Origin 2022 feature, not measured)
 
 A data cell's right-click Define Name... names the cell (`Project::define_name`, kept in `Workbook::names` and saved
-in `.sheaf`). A formula of any column of that workbook reads the name as the cell's value: `col(B) * Rate`. Names
+in `.argos`). A formula of any column of that workbook reads the name as the cell's value: `col(B) * Rate`. Names
 are matched without regard to letter case; a name starts with a letter, holds letters, digits and underscores, is
 at most 32 characters, and `i`, `j` and `pi` are refused (formulas already use them). Defining a name that exists
 moves it to the new cell. A text, empty or out-of-range cell reads as missing; a name whose column was deleted no
@@ -404,9 +404,9 @@ Not done: project-wide names, renaming in the manager, the `.opj` and Excel roun
 ## 5. Missing values and errors
 
 - Missing is NaN. Arithmetic and every function propagate it: `na()+1`, `sin(na())`, `max(1, na())` are missing.
-- Results that are mathematically undefined are missing instead of infinite or an error: division by zero (`1/0` is missing, matching the shipped Origin example that uses `1/0` to mean "missing"), `0^-1`, `0^0`, `sqrt` of a negative number, `ln` or `log` of zero or a negative number, `mod(a,0)`, `asin(2)`, `(-8)^(1/3)`. Overflow is missing too: Origin keeps no infinite value (`exp(1000)`, `-exp(1000)`, `2^1024`, `1e300*1e300`, `sinh(1000)` are missing; `exp(-1000)` is 0), and Sheaf makes every infinite result of an operator, function, statistic or running function (`cumsum`, `diff`) missing; a column cell that holds infinity is read as it is. Measured in Origin 2016 (T685, 2026-12-11, `re-workspace/scratch/t685`, `csetvalue` on a column with a missing cell, local only). A row filter or worksheet query condition is the exception for ordered comparisons: there a comparison with a missing operand is false, as in Origin's `wxt` (T687, workbook-model Column > Filter; `Host::query_comparisons`). A fitting function is the exception for `0^0`: Origin compiles fitting functions, and there `0^0` is 1 (`nlf_Weibull3(x, 0, 0, 1, 1, 1)` is `exp(-x)`, measured 2026-12-12), so a fit formula is evaluated with `0^0 = 1` (`Host::fitting_power`); everything else above applies to fits too.
-- Comparison `==` and `!=` treat missing as an ordinary value that equals itself, so `col(A)==1/0 ? mean(col(A)) : col(A)` fills gaps with the mean (an example shipped with Origin). Ordered comparisons (`<` and the rest), and `==`/`!=` against a number, read a missing operand as the number Origin stores for it, -1.23456789e-300 (measured, T685: with a missing cell `col(A)<0`, `col(A)<2` and `col(A)>-5` are 1, `col(A)>=0` and `col(A)>0` are 0, `col(A)==-1.23456789e-300` is 1), so `col(A)<0 ? a : b` takes `a` on a gap. `&&`, `||` and the condition of `?:` treat missing as false (measured: `col(A)&&1`, `col(A)||0` are 0 and `col(A)?5:7` is 7 on a gap). `!` treats missing as false too; in Origin 2016 `!` gave a missing cell for every input in a column formula (`!col(A)`, `!0`, `!(col(A)>0)`), which Sheaf does not copy.
-- Origin 2016 also turned finite results from about 1.65e307 up into missing cells (1.6e307 kept, 1.7e307 missing), flushed values below about 1e-306 to 0 and read the literal `1e308` as 0 (T685); Sheaf keeps such numbers as they are.
+- Results that are mathematically undefined are missing instead of infinite or an error: division by zero (`1/0` is missing, matching the shipped Origin example that uses `1/0` to mean "missing"), `0^-1`, `0^0`, `sqrt` of a negative number, `ln` or `log` of zero or a negative number, `mod(a,0)`, `asin(2)`, `(-8)^(1/3)`. Overflow is missing too: Origin keeps no infinite value (`exp(1000)`, `-exp(1000)`, `2^1024`, `1e300*1e300`, `sinh(1000)` are missing; `exp(-1000)` is 0), and Argos makes every infinite result of an operator, function, statistic or running function (`cumsum`, `diff`) missing; a column cell that holds infinity is read as it is. Measured in Origin 2016 (T685, 2026-12-11, `re-workspace/scratch/t685`, `csetvalue` on a column with a missing cell, local only). A row filter or worksheet query condition is the exception for ordered comparisons: there a comparison with a missing operand is false, as in Origin's `wxt` (T687, workbook-model Column > Filter; `Host::query_comparisons`). A fitting function is the exception for `0^0`: Origin compiles fitting functions, and there `0^0` is 1 (`nlf_Weibull3(x, 0, 0, 1, 1, 1)` is `exp(-x)`, measured 2026-12-12), so a fit formula is evaluated with `0^0 = 1` (`Host::fitting_power`); everything else above applies to fits too.
+- Comparison `==` and `!=` treat missing as an ordinary value that equals itself, so `col(A)==1/0 ? mean(col(A)) : col(A)` fills gaps with the mean (an example shipped with Origin). Ordered comparisons (`<` and the rest), and `==`/`!=` against a number, read a missing operand as the number Origin stores for it, -1.23456789e-300 (measured, T685: with a missing cell `col(A)<0`, `col(A)<2` and `col(A)>-5` are 1, `col(A)>=0` and `col(A)>0` are 0, `col(A)==-1.23456789e-300` is 1), so `col(A)<0 ? a : b` takes `a` on a gap. `&&`, `||` and the condition of `?:` treat missing as false (measured: `col(A)&&1`, `col(A)||0` are 0 and `col(A)?5:7` is 7 on a gap). `!` treats missing as false too; in Origin 2016 `!` gave a missing cell for every input in a column formula (`!col(A)`, `!0`, `!(col(A)>0)`), which Argos does not copy.
+- Origin 2016 also turned finite results from about 1.65e307 up into missing cells (1.6e307 kept, 1.7e307 missing), flushed values below about 1e-306 to 0 and read the literal `1e308` as 0 (T685); Argos keeps such numbers as they are.
 - Reading a cell the host does not have (a row past the end of a shorter column) gives missing.
 - A statistic over no values: `sum` and `count` give 0, the others missing.
 - Real errors are only: syntax errors, an unknown function, a wrong number of arguments, a row range outside a statistic, and (when evaluating against a host) an unknown variable or an unknown column. Each message names the problem and ends with `at position N`, the zero-based byte offset in the formula text; `ExprError::position()` returns the same number and `ExprError::message()` gives the text without that ending. The place is named once only: an unclosed parenthesis says where it was opened as "opened at offset N" and ends with the position where `)` was expected. Nesting beyond 64 levels of parentheses, signs or `?:`, or a flat chain longer than about 1000 operators, is rejected with an error instead of risking a stack overflow. No input makes the parser or evaluator panic.
@@ -420,7 +420,7 @@ Not done: project-wide names, renaming in the manager, the `.opj` and Excel roun
   `A+B`, `B-A`, `a*2`, `Long*2`, `A1`, `A[2]`, `A$` and `i*A` all fill the column with missing values
   (an unknown name is an undefined LabTalk variable, not a column), `x*2` and `y*2` give 0 (`x` and `y`
   are LabTalk system variables, 0 unless set), and only `col(A)*2` reads the column. So Origin 2016 has
-  no bare-name, `A1` or `x`/`y` column shorthand either. Sheaf refuses such a formula instead of writing
+  no bare-name, `A1` or `x`/`y` column shorthand either. Argos refuses such a formula instead of writing
   missing values; when the unknown name is a column's short name (any case) the message says
   "to read column A, write col(A)" (`Host::names_column`).
 - A single `=` is not a comparison here; use `==`.
@@ -430,10 +430,10 @@ Not done: project-wide names, renaming in the manager, the `.opj` and Excel roun
 - Names of variables are case-sensitive, except `i` and `j`, which may be written `I` and `J`; function names, `col`,
   `wcol`, `pi` and `e` are not (measured in Origin 2016, T736, `tools/origin-ref/formula-case-suite1.lines.txt`: with
   A = 1, 2, 3, `I*10` gave 10, 20, 30, `J` on column C 3, `SIN(col(A))`, `COL(A)*2`, `PI`, `pi` and `Col(a)+1` worked;
-  Sheaf refused `I` and `J` before T736). A column short name is matched in any case, as before.
+  Argos refused `I` and `J` before T736). A column short name is matched in any case, as before.
 - Unknown names are errors at evaluation time, not silently zero.
 
-### 6.1 Before Formula Scripts (T307, Sheaf's subset of Origin's LabTalk box)
+### 6.1 Before Formula Scripts (T307, Argos's subset of Origin's LabTalk box)
 
 Set Column Values' Before Formula Scripts box takes statements `name = expression`, one per line or
 separated by `;`; a leading `double`, `int`, `const` or `range` is ignored and a line starting with `//` is
@@ -442,15 +442,15 @@ it had been typed in place (`Expr::parse_with_script`): `double m = mean(col(B))
 `col(A) - m` gives `col(A) - (mean(col(B)))`, so the column's sources, Auto/Manual recalculation and the
 cycle check see the columns the script reads. A name defined twice takes its last definition. Anything
 else (LabTalk commands, loops, string variables, `if`) is refused with a message naming the line. The
-script is kept with the formula (`Column::before_formula`, saved in `.sheaf`) and runs whenever the
+script is kept with the formula (`Column::before_formula`, saved in `.argos`) and runs whenever the
 formula runs; setting the formula without a script drops it. The `.opj` written here does not hold the
 script; the save names such columns. Origin's own script language is far wider; this is not measured.
 
 ## 7. Set Multiple Columns Values (T53)
 
-Origin's Set Multiple Columns Values (Column menu, Ctrl+Shift+Q) opens the Set Values window for the selected columns at once: one formula, `i` the row and `j` the column. Measured on Windows on 2026-11-15 (7.1); what is still marked **[choice]** is Sheaf's and not Origin's, or not measured. Originally everything marked **[choice]** was Sheaf's guess from Origin's public documentation and must be checked on Windows.
+Origin's Set Multiple Columns Values (Column menu, Ctrl+Shift+Q) opens the Set Values window for the selected columns at once: one formula, `i` the row and `j` the column. Measured on Windows on 2026-11-15 (7.1); what is still marked **[choice]** is Argos's and not Origin's, or not measured. Originally everything marked **[choice]** was Argos's guess from Origin's public documentation and must be checked on Windows.
 
-Core API (`sheaf-core`, `crates/core/src/formula.rs`):
+Core API (`argos-core`, `crates/core/src/formula.rs`):
 
 - `Project::set_columns_values_with(&[ColumnId], formula, rows, mode)` sets the same formula on each column as `set_column_values_with` would, from left to right in sheet order whatever the order of the slice; `Document::set_columns_values(...)` does it as one undo step ("Set multiple columns values"). The columns must be on one sheet. Any failure (unknown column, cycle, text outside the rows) undoes the whole call and names the column when the error comes from the formula.
 - Each column keeps the formula text exactly as typed, `j` included, and recalculates with its own `j`. **[choice]** Origin keeps the literal text too, but only on the first column of the range (7.1).
@@ -464,8 +464,8 @@ To measure on Windows with `tools/origin-ref`:
 3. What each column's stored formula (the F(x) label row) shows afterwards: the literal text with `j`, or `j` substituted.
 4. How Auto recalculation treats a `wcol(j-1)` chain, and a selection that makes a loop.
 5. Whether a selection that includes a locked, text or non-numeric column is refused or silently skipped.
-6. `col(j)`, `wcol(j)` and `col(J)` on a sheet with a column named J and on one without, and whether `wcol(j+k)` outside the sheet is an error or missing values. (Measured T734, `tools/origin-ref/formula-j-suite1.lines.txt`, raw output `re-workspace/scratch/t734/j1.out.txt`: with columns A to J, J = 100, 200, 300, `csetvalue` of `col(j)` on B gave 100, 200, 300 (the column called J), `col(J)+1` on E 101, 201, 301, `j` on F 6, and `wcol(j)+0` on D nothing (D itself, empty); on a sheet of four columns without J, `col(j)` on B and `col(j+0)` on D read their own empty columns. Sheaf now takes `wcol(j)` as the position; `col(j)` stays name first. T735 (`tools/origin-ref/formula-j-suite2.lines.txt`, raw output `re-workspace/scratch/t734/j2.out.txt`): a column whose long name is `j` (D = 40, 50, 60) is what `col(j)` reads (B = 40, 50, 60; `col(j)*2` 80, 100, 120), and `wcol(j)*2` on a filled B doubled B (10, 12, 14); Sheaf does the same.)
-7. Whether one undo step reverts every column (Sheaf: yes).
+6. `col(j)`, `wcol(j)` and `col(J)` on a sheet with a column named J and on one without, and whether `wcol(j+k)` outside the sheet is an error or missing values. (Measured T734, `tools/origin-ref/formula-j-suite1.lines.txt`, raw output `re-workspace/scratch/t734/j1.out.txt`: with columns A to J, J = 100, 200, 300, `csetvalue` of `col(j)` on B gave 100, 200, 300 (the column called J), `col(J)+1` on E 101, 201, 301, `j` on F 6, and `wcol(j)+0` on D nothing (D itself, empty); on a sheet of four columns without J, `col(j)` on B and `col(j+0)` on D read their own empty columns. Argos now takes `wcol(j)` as the position; `col(j)` stays name first. T735 (`tools/origin-ref/formula-j-suite2.lines.txt`, raw output `re-workspace/scratch/t734/j2.out.txt`): a column whose long name is `j` (D = 40, 50, 60) is what `col(j)` reads (B = 40, 50, 60; `col(j)*2` 80, 100, 120), and `wcol(j)*2` on a filled B doubled B (10, 12, 14); Argos does the same.)
+7. Whether one undo step reverts every column (Argos: yes).
 
 ### 7.1 Measured in Origin 2016 (2026-11-15)
 
@@ -479,20 +479,20 @@ ignored. The column will be added to the end of the worksheet."
   Variables, Options; `Row ( i ): From <auto> To <auto>`; a second row `Col ( j ): From 3 To 5` (the
   selected columns C to E as **sheet positions**, editable); the formula label `wcol(j) = `; the four
   column buttons shown but greyed; Recalculate Manual by default; OK, Cancel, Apply (greyed) and the
-  Before Formula Scripts box. Sheaf copies the title, the `Col (j)` row (editing it sets the columns at
+  Before Formula Scripts box. Argos copies the title, the `Col (j)` row (editing it sets the columns at
   those positions; left as opened it sets exactly the selected columns), the label and the greyed
   buttons.
 - **`j` is the sheet position**, also for a single column: `csetvalue` of `j` on column E gives 5, of
-  `j*100+i` on D gives 402 in row 2. As Sheaf.
+  `j*100+i` on D gives 402 in row 2. As Argos.
 - **Order**: `wcol(j-1)*2+j` over C to E (B = 10 to 50) gives C = 23, D = 50, E = 105 in row 1: the
-  columns are computed left to right, each reading the new values of the one before. As Sheaf.
+  columns are computed left to right, each reading the new values of the one before. As Argos.
 - **Stored formula**: Origin keeps the formula **once, on the first column** of the range (C reads back
   `wcol(j-1)*2+j`, D and E read back empty), and the F(x)= cell is drawn across C to E; C gets the
-  recalculation lock of the formula and D and E another one. **Not copied** [choice]: Sheaf keeps the
+  recalculation lock of the formula and D and E another one. **Not copied** [choice]: Argos keeps the
   literal text on every column, so each column shows and recalculates its own copy (same values; a
   column moved out of the range keeps its formula).
 - **Outside the sheet**: `wcol(j+1)+1` over E and F (no column G) writes no values in either column and
-  puts two messages in the Messages Log; the formula is kept on E. Sheaf refuses the call and changes
+  puts two messages in the Messages Log; the formula is kept on E. Argos refuses the call and changes
   nothing.
 - Not measured: a selection that is not side by side (only a drag selection could be made), locked or
   text columns in the range, a column named J, undo.

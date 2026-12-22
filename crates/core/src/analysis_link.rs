@@ -11,8 +11,8 @@
 
 use std::collections::HashSet;
 
+use argos_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
-use sheaf_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 
 use crate::analysis::{
     AnalysisError, AverageSpec, FsdOptions, IntegrateSpec, IntersectSpec, MedianFilterSpec, OutputTarget,
@@ -451,7 +451,7 @@ mod tests {
         assert!(!same_numbered_label("Area", "Area"));
     }
     use crate::{ColumnData, Designation};
-    use sheaf_calc::{Boundary, SmoothMethod};
+    use argos_calc::{Boundary, SmoothMethod};
 
     fn setup() -> (Project, ColumnId, ColumnId, crate::WindowId) {
         let mut p = Project::new();
@@ -713,11 +713,11 @@ mod tests {
             .add_column(book, 0, Designation::Y, ColumnData::numeric((0..20).map(|i| f64::from(i * i)).collect()))
             .unwrap();
         let request = |ny: usize| {
-            let axis = |n| sheaf_calc::AxisBins { size: sheaf_calc::BinSize::Count(n), ..Default::default() };
+            let axis = |n| argos_calc::AxisBins { size: argos_calc::BinSize::Count(n), ..Default::default() };
             Request {
                 columns: vec![x, y],
                 rows: RowRange::All,
-                tool: Tool::Binning2D(sheaf_calc::Bin2dOptions { x: axis(4), y: axis(ny), ..Default::default() }),
+                tool: Tool::Binning2D(argos_calc::Bin2dOptions { x: axis(4), y: axis(ny), ..Default::default() }),
             }
         };
         let none = RecalcMode::None;

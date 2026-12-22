@@ -1,7 +1,7 @@
 # T427: Exponential smoothing with a damped trend and prediction intervals
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 42). T374's "Left" (Origin 2024b Time Series
-Analysis app): Statistics > Exponential Smoothing Forecast... and `sheaf analyze forecast` gain a damped trend (the
+Analysis app): Statistics > Exponential Smoothing Forecast... and `argos analyze forecast` gain a damped trend (the
 factor given with `--phi` or fitted in [0.8, 0.98] with `--damped`) and prediction intervals at a chosen level for the
 simple, Holt and additive Holt-Winters models (the additive-error state space variances), drawn on the graph. Not
 measured in Origin.

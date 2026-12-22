@@ -1,26 +1,26 @@
 //! Graph > Add Straight Line... (T67).
 
 use super::*;
-use sheaf_core::straight_line::StraightLine;
+use argos_core::straight_line::StraightLine;
 
-fn lines(h: &Harness<'static, SheafApp>) -> Vec<StraightLine> {
+fn lines(h: &Harness<'static, ArgosApp>) -> Vec<StraightLine> {
     graph(h).layers[0].straight_lines.clone()
 }
 
 /// The first layer's X and Y range.
-fn ranges(h: &Harness<'static, SheafApp>) -> ((f64, f64), (f64, f64)) {
-    let g = &sheaf_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
+fn ranges(h: &Harness<'static, ArgosApp>) -> ((f64, f64), (f64, f64)) {
+    let g = &argos_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
     ((g.x.min, g.x.max), (g.y.min, g.y.max))
 }
 
 /// The screen position of the data point `(x, y)` of the first layer.
-fn data_point(h: &Harness<'static, SheafApp>, x: f64, y: f64) -> egui::Pos2 {
-    let g = &sheaf_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
+fn data_point(h: &Harness<'static, ArgosApp>, x: f64, y: f64) -> egui::Pos2 {
+    let g = &argos_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
     let (px, py) = g.data_to_page(x, y);
     graph_ui(h).page_point(px, py).unwrap()
 }
 
-fn open_dialog(h: &mut Harness<'static, SheafApp>) {
+fn open_dialog(h: &mut Harness<'static, ArgosApp>) {
     menu(h, "Graph", "Add Straight Line...");
     assert!(h.state().straight_line_dialog.is_some(), "the Add Straight Line window opened");
 }
@@ -132,7 +132,7 @@ fn a_moveable_vertical_line_follows_a_log_axis_in_one_undo_step() {
     let mut h = start(vec![data_file("sline-drag-log")]);
     edit_graph(&mut h, |g| {
         let x = &mut g.layers[0].x_axis;
-        x.scale = sheaf_core::graph::ScaleKind::Log10;
+        x.scale = argos_core::graph::ScaleKind::Log10;
         x.min = Some(1.0);
         x.max = Some(100.0);
     });

@@ -7,12 +7,12 @@
 //! axis (same centre X) and Horizontal on its horizontal axis (same centre Y); Uniform Width and
 //! Uniform Height give the objects the reference's width or height.
 //!
-//! Sheaf's choices where the documentation is silent (not measured): alignment uses the drawn
+//! Argos's choices where the documentation is silent (not measured): alignment uses the drawn
 //! bounds of each object (what the selection handles surround); a drawn object keeps its left
 //! (or top) edge when it is resized; a text label keeps its size (its size follows its font), and
 //! a line with no extent in that direction is left as it is.
 
-use sheaf_plot::scene::ObjectKind;
+use argos_plot::scene::ObjectKind;
 
 /// One button of the Align group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -84,8 +84,8 @@ pub enum Change {
         layer: usize,
         plot: usize,
         trendline: usize,
-        source: (Option<sheaf_core::ColumnId>, sheaf_core::ColumnId),
-        before: sheaf_core::graph::Trendline,
+        source: (Option<argos_core::ColumnId>, argos_core::ColumnId),
+        before: argos_core::graph::Trendline,
         offset: (f64, f64),
     },
 }
@@ -130,7 +130,7 @@ pub fn plan(op: Arrange, reference: &Member, others: &[Member]) -> Vec<Change> {
 }
 
 /// Gives a drawn object a width of `w` (frame fractions), keeping its left edge.
-pub fn set_width(s: &mut sheaf_core::shape::Shape, w: f64) {
+pub fn set_width(s: &mut argos_core::shape::Shape, w: f64) {
     if s.x1 <= s.x2 {
         s.x2 = s.x1 + w;
     } else {
@@ -139,7 +139,7 @@ pub fn set_width(s: &mut sheaf_core::shape::Shape, w: f64) {
 }
 
 /// Gives a drawn object a height of `h` (frame fractions, y down), keeping its top edge.
-pub fn set_height(s: &mut sheaf_core::shape::Shape, h: f64) {
+pub fn set_height(s: &mut argos_core::shape::Shape, h: f64) {
     if s.y1 <= s.y2 {
         s.y2 = s.y1 + h;
     } else {
@@ -148,7 +148,7 @@ pub fn set_height(s: &mut sheaf_core::shape::Shape, h: f64) {
 }
 
 /// Applies the planned changes to the project: one call, so one undo step.
-pub fn apply(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, changes: &[Change]) {
+pub fn apply(p: &mut argos_core::Project, graph: argos_core::WindowId, changes: &[Change]) {
     let Some(g) = p.graph_mut(graph) else { return };
     for c in changes {
         match *c {
@@ -196,7 +196,7 @@ pub fn apply(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, changes: 
 }
 
 /// The Object Edit group of a drawn object or text label (T162).
-pub fn group_of(graph: &sheaf_core::graph::Graph, layer: usize, kind: ObjectKind) -> Option<u32> {
+pub fn group_of(graph: &argos_core::graph::Graph, layer: usize, kind: ObjectKind) -> Option<u32> {
     let l = graph.layers.get(layer)?;
     match kind {
         ObjectKind::Shape(i) => l.shapes.get(i)?.group,
@@ -207,7 +207,7 @@ pub fn group_of(graph: &sheaf_core::graph::Graph, layer: usize, kind: ObjectKind
 
 /// The object a click picked, with the other members of its group before it (T162): a click on
 /// a grouped object selects the whole group, the clicked one the reference.
-pub fn with_group(graph: &sheaf_core::graph::Graph, layer: usize, kind: ObjectKind) -> Vec<(usize, ObjectKind)> {
+pub fn with_group(graph: &argos_core::graph::Graph, layer: usize, kind: ObjectKind) -> Vec<(usize, ObjectKind)> {
     let Some(group) = group_of(graph, layer, kind) else { return vec![(layer, kind)] };
     let l = &graph.layers[layer];
     let shapes = l.shapes.iter().enumerate().filter(|(_, s)| s.group == Some(group)).map(|(i, _)| ObjectKind::Shape(i));
@@ -219,7 +219,7 @@ pub fn with_group(graph: &sheaf_core::graph::Graph, layer: usize, kind: ObjectKi
 
 /// Whether Group can join these selected objects: two or more, all in one layer, and not already
 /// exactly one group.
-pub fn can_group(graph: &sheaf_core::graph::Graph, selection: &[(usize, ObjectKind)]) -> bool {
+pub fn can_group(graph: &argos_core::graph::Graph, selection: &[(usize, ObjectKind)]) -> bool {
     let Some(&(layer, _)) = selection.first() else { return false };
     if selection.len() < 2 || selection.iter().any(|(l, _)| *l != layer) {
         return false;
@@ -230,13 +230,13 @@ pub fn can_group(graph: &sheaf_core::graph::Graph, selection: &[(usize, ObjectKi
 }
 
 /// Whether Ungroup has something to do: a selected object is in a group.
-pub fn can_ungroup(graph: &sheaf_core::graph::Graph, selection: &[(usize, ObjectKind)]) -> bool {
+pub fn can_ungroup(graph: &argos_core::graph::Graph, selection: &[(usize, ObjectKind)]) -> bool {
     selection.iter().any(|(l, k)| group_of(graph, *l, *k).is_some())
 }
 
 /// Group: the selected objects (one layer) get a new group number of their layer. One call, one
 /// undo step. Objects that were in other groups leave them; the rest of those groups stay together.
-pub fn group(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, selection: &[(usize, ObjectKind)]) {
+pub fn group(p: &mut argos_core::Project, graph: argos_core::WindowId, selection: &[(usize, ObjectKind)]) {
     let Some(&(layer, _)) = selection.first() else { return };
     let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) else { return };
     let next = l
@@ -264,7 +264,7 @@ pub fn group(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, selection
 }
 
 /// Ungroup: every group a selected object is in is dissolved. One call, one undo step.
-pub fn ungroup(p: &mut sheaf_core::Project, graph: sheaf_core::WindowId, selection: &[(usize, ObjectKind)]) {
+pub fn ungroup(p: &mut argos_core::Project, graph: argos_core::WindowId, selection: &[(usize, ObjectKind)]) {
     let Some(g) = p.graph_mut(graph) else { return };
     let mut gone: Vec<(usize, u32)> = Vec::new();
     for (layer, kind) in selection {
@@ -289,13 +289,13 @@ mod tests {
 
     #[test]
     fn trendline_move_rejects_a_stale_source_or_snapshot_and_nonfinite_offsets() {
-        use sheaf_core::graph::{TrendKind, Trendline};
-        use sheaf_core::{ColumnData, Designation, Project};
+        use argos_core::graph::{TrendKind, Trendline};
+        use argos_core::{ColumnData, Designation, Project};
         let mut p = Project::new();
         let book = p.add_workbook("Data");
         let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
         let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 4.0])).unwrap();
-        let graph = p.add_graph(sheaf_core::template::Template::Scatter);
+        let graph = p.add_graph(argos_core::template::Template::Scatter);
         p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
         let before = Trendline::new(TrendKind::Linear);
         p.graph_mut(graph).unwrap().layers[0].plots[0].decor.trendlines.push(before.clone());
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn resizing_keeps_the_left_and_top_edges_whichever_point_is_first() {
-        use sheaf_core::shape::{Shape, ShapeKind};
+        use argos_core::shape::{Shape, ShapeKind};
         let mut s = Shape::new(ShapeKind::Arrow, (0.6, 0.7), (0.2, 0.3));
         set_width(&mut s, 0.1);
         set_height(&mut s, 0.2);
@@ -389,16 +389,16 @@ mod tests {
 
     #[test]
     fn group_ungroup_and_a_click_on_a_member_select_the_whole_group() {
-        use sheaf_core::graph::TextLabel;
-        use sheaf_core::shape::{Shape, ShapeKind};
-        let mut p = sheaf_core::Project::default();
-        let id = p.add_graph(sheaf_core::template::Template::Line);
+        use argos_core::graph::TextLabel;
+        use argos_core::shape::{Shape, ShapeKind};
+        let mut p = argos_core::Project::default();
+        let id = p.add_graph(argos_core::template::Template::Line);
         let l = &mut p.graph_mut(id).unwrap().layers[0];
         let font = l.legend.font.clone();
         l.shapes = (0..3).map(|i| Shape::new(ShapeKind::Line, (0.1 * i as f64, 0.1), (0.2, 0.2))).collect();
         l.labels = vec![TextLabel::new("a", 0.5, 0.5, font)];
         let sel = [(0, ObjectKind::Shape(0)), (0, ObjectKind::Label(0))];
-        let graph = |p: &sheaf_core::Project| p.graph(id).unwrap().clone();
+        let graph = |p: &argos_core::Project| p.graph(id).unwrap().clone();
         assert!(can_group(&graph(&p), &sel) && !can_ungroup(&graph(&p), &sel));
         assert!(!can_group(&graph(&p), &sel[..1]), "one object");
         assert!(!can_group(&graph(&p), &[(0, ObjectKind::Shape(0)), (1, ObjectKind::Shape(0))]), "two layers");

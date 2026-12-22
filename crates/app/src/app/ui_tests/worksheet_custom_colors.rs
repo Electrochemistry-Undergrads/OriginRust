@@ -1,13 +1,13 @@
 use super::*;
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
     click(h, &format!("Worksheet color: {label}"));
     ctrl(h, egui::Key::A);
     if value.is_empty() {
@@ -18,13 +18,13 @@ fn channel(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
     settle(h);
 }
 
-fn custom(h: &mut Harness<'static, SheafApp>, fill: bool) {
+fn custom(h: &mut Harness<'static, ArgosApp>, fill: bool) {
     let name = if fill { "Fill Color" } else { "Font Color" };
     click(h, &format!("Format toolbar: {name}"));
     click(h, &format!("{name}: Custom..."));
 }
 
-fn rgb(h: &mut Harness<'static, SheafApp>, values: [u8; 3]) {
+fn rgb(h: &mut Harness<'static, ArgosApp>, values: [u8; 3]) {
     for (name, value) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         channel(h, name, &value.to_string());
     }
@@ -42,7 +42,7 @@ fn custom_text_color_changes_only_the_selected_cell_and_has_one_undo_step() {
     }
     assert_eq!(project(&h), &before, "editing the chooser is not an edit to the sheet");
     click(&mut h, "OK");
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(17, 34, 51)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(17, 34, 51)));
     assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, None);
     assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
     assert_eq!(h.state().doc.undo_label(), Some("Format cells"));
@@ -75,7 +75,7 @@ fn custom_fill_validates_bytes_and_preserves_styles_through_cancel_none_and_noop
     rgb(&mut h, [32, 128, 224]);
     click(&mut h, "OK");
     let style = sheet(&h).cell_format_at(b, 1);
-    assert_eq!(style.fill, Some(sheaf_core::Color::rgb(32, 128, 224)));
+    assert_eq!(style.fill, Some(argos_core::Color::rgb(32, 128, 224)));
     assert!(style.bold && style.underline);
     assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
     let revision = h.state().doc.revision();
@@ -141,7 +141,7 @@ fn custom_color_requests_keep_the_opening_target_revision_and_project_generation
 
 #[test]
 fn custom_colors_keep_whole_columns_compact_and_label_targets_independent() {
-    use sheaf_core::cellformat::LabelKind;
+    use argos_core::cellformat::LabelKind;
     let mut h = start_sheet("worksheet-rgb-targets");
     let book = project(&h).workbooks().next().unwrap().id;
     let b = sheet(&h).column_by_name("B").unwrap().id;
@@ -154,7 +154,7 @@ fn custom_colors_keep_whole_columns_compact_and_label_targets_independent() {
     custom(&mut h, false);
     rgb(&mut h, [45, 67, 89]);
     click(&mut h, "OK");
-    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).text_color, Some(sheaf_core::Color::rgb(45, 67, 89)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).text_color, Some(argos_core::Color::rgb(45, 67, 89)));
     assert_eq!(sheet(&h).cell_format_at(a, 1_000_000).text_color, None);
     assert_eq!(sheet(&h).format_index().resolve_label(sheet(&h), b, &LabelKind::LongName).text_color, None);
     assert!(sheet(&h).cell_formats.len() <= 1);
@@ -167,7 +167,7 @@ fn custom_colors_keep_whole_columns_compact_and_label_targets_independent() {
     click(&mut h, "OK");
     assert_eq!(
         sheet(&h).format_index().resolve_label(sheet(&h), b, &LabelKind::LongName).fill,
-        Some(sheaf_core::Color::rgb(80, 90, 100))
+        Some(argos_core::Color::rgb(80, 90, 100))
     );
     assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
     assert!(sheet(&h).cell_formats.len() <= 2);
@@ -185,14 +185,14 @@ fn custom_rgb_text_and_fill_survive_project_and_companion_reopen() {
     click(&mut h, "OK");
     let before = sheet(&h).cell_formats.clone();
     let dir = save_dir("worksheet-rgb-save");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let file = dir.join(format!("custom-colors.{ext}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         let b = sheet(&back).column_by_name("B").unwrap().id;
         let style = sheet(&back).cell_format_at(b, 1);
-        assert_eq!(style.text_color, Some(sheaf_core::Color::rgb(17, 34, 51)));
-        assert_eq!(style.fill, Some(sheaf_core::Color::rgb(32, 128, 224)));
+        assert_eq!(style.text_color, Some(argos_core::Color::rgb(17, 34, 51)));
+        assert_eq!(style.fill, Some(argos_core::Color::rgb(32, 128, 224)));
         assert_eq!(sheet(&back).cell_formats, before);
         assert_eq!(column(&back, "B"), [2.5, 4.5, 6.5, 8.5]);
     }
@@ -230,7 +230,7 @@ fn enter_accepts_valid_rgb_and_unchanged_default_color_has_no_undo() {
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert!(h.state().worksheet_color.is_none());
-    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(sheaf_core::Color::rgb(11, 22, 33)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(argos_core::Color::rgb(11, 22, 33)));
     let before = project(&h).clone();
     custom(&mut h, true);
     channel(&mut h, "Red", "256");
@@ -248,8 +248,8 @@ fn html_text_and_fill_drafts_apply_to_the_captured_cell_with_one_undo_step() {
     let mut h = start_sheet("worksheet-html-colors");
     let b = sheet(&h).column_by_name("B").unwrap().id;
     for (fill, html, color) in [
-        (false, "#1f4db4", sheaf_core::Color::rgb(31, 77, 180)),
-        (true, "A0b0C0", sheaf_core::Color::rgb(160, 176, 192)),
+        (false, "#1f4db4", argos_core::Color::rgb(31, 77, 180)),
+        (true, "A0b0C0", argos_core::Color::rgb(160, 176, 192)),
     ] {
         let before = project(&h).clone();
         let revision = h.state().doc.revision();
@@ -313,7 +313,7 @@ fn html_validation_rgb_recovery_cancel_enter_and_noops_keep_history_intact() {
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert!(h.state().worksheet_color.is_none());
-    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(sheaf_core::Color::rgb(171, 205, 239)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).fill, Some(argos_core::Color::rgb(171, 205, 239)));
     let applied = project(&h).clone();
     let revision = h.state().doc.revision();
     custom(&mut h, true);
@@ -336,7 +336,7 @@ fn html_saved_wells_are_preference_only_and_recover_an_invalid_draft() {
     click(&mut h, "Worksheet color: Add to Custom");
     let saved = std::fs::read(&file).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&saved).unwrap();
-    assert_eq!(json["colors"], serde_json::json!([sheaf_core::Color::rgb(31, 77, 180)]));
+    assert_eq!(json["colors"], serde_json::json!([argos_core::Color::rgb(31, 77, 180)]));
     assert_eq!(project(&h), &before);
     click(&mut h, "Cancel");
     assert_eq!(h.state().doc.revision(), revision);
@@ -349,7 +349,7 @@ fn html_saved_wells_are_preference_only_and_recover_an_invalid_draft() {
     assert_eq!(project(&h), &before);
     click(&mut h, "OK");
     let b = sheet(&h).column_by_name("B").unwrap().id;
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(31, 77, 180)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(31, 77, 180)));
     assert_eq!(std::fs::read(file).unwrap(), saved);
     h.state_mut().doc.undo();
     settle(&mut h);

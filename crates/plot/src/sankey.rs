@@ -1,6 +1,6 @@
-//! Sankey diagram (T379, Origin 2020's Sankey plot, graphing spec 14.32; Sheaf's look, not measured): the flows of
+//! Sankey diagram (T379, Origin 2020's Sankey plot, graphing spec 14.32; Argos's look, not measured): the flows of
 //! the plot's Y column between the nodes named in its [`SankeyStyle`]'s source and target columns, laid out by
-//! `sheaf_calc::sankey`.
+//! `argos_calc::sankey`.
 //!
 //! - The diagram fills the layer's frame, less room on the right for the last stage's names: none (they are
 //!   written left of their nodes). No axes, no legend.
@@ -15,9 +15,9 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_calc::sankey::{Sankey, layout, layout_in_stages};
-use sheaf_core::graph::{Font, Layer, SankeyStyle};
-use sheaf_core::{Color, Project};
+use argos_calc::sankey::{Sankey, layout, layout_in_stages};
+use argos_core::graph::{Font, Layer, SankeyStyle};
+use argos_core::{Color, Project};
 
 /// The names are this fraction of the X axis tick font's size.
 const LABEL_SCALE: f64 = 0.8;
@@ -63,7 +63,7 @@ const STAGE_SEP: char = '\u{1f}';
 
 /// An alluvial diagram (T381): every row flows through its cells of the stage columns, a node per (stage, name),
 /// weighted by the plot's Y value, or 1 when its Y column is not numeric.
-fn alluvial(project: &Project, pd: &PlotData, stages: &[sheaf_core::ColumnId], rows: &[usize]) -> Option<Sankey> {
+fn alluvial(project: &Project, pd: &PlotData, stages: &[argos_core::ColumnId], rows: &[usize]) -> Option<Sankey> {
     let columns: Vec<_> = stages.iter().filter_map(|id| project.column(*id)).collect();
     if columns.len() < 2 {
         return None;
@@ -158,8 +158,8 @@ pub(crate) fn draw_sankey(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeomet
 
 #[cfg(test)]
 mod tests {
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn the_svg_has_a_band_per_link_a_box_per_node_and_the_names() {

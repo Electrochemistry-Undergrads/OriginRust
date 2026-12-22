@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/forest_reference.rs: CART trees and seeded random forests for
-`sheaf_calc::forest` (T377), from an independent pure-Python implementation of the rules in the module docs (exact
+`argos_calc::forest` (T377), from an independent pure-Python implementation of the rules in the module docs (exact
 best splits by n x Gini or the sum of squares, midpoint thresholds, strict improvement, the 64-bit LCG for
 bootstrap draws and per-node feature subsets).
 

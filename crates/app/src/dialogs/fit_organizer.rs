@@ -5,12 +5,15 @@
 //! Expression, Function, Peak Function; Equation, Sample Curve and Hints tabs). Rules in
 //! `docs/spec/fitting.md`, "Fitting Function Organizer".
 
+mod in_place;
+
 use super::fit::{Series, draw_xy};
 use super::fit_builder::FitBuilder;
+use crate::buttons::{PushButton as _, push};
+use argos_core::fitting::FunctionInfo;
+use argos_fit::fdf::{FdfFunction, parse_fdf};
+use argos_fit::{library, simulate};
 use eframe::egui::{self, RichText};
-use sheaf_core::fitting::FunctionInfo;
-use sheaf_fit::fdf::{FdfFunction, parse_fdf};
-use sheaf_fit::{library, simulate};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -52,7 +55,7 @@ struct SampleCurve {
 impl FitOrganizer {
     pub fn new(user_folder: Option<&Path>) -> Self {
         FitOrganizer {
-            functions: sheaf_core::fitting::builtin_functions(),
+            functions: argos_core::fitting::builtin_functions(),
             user_functions: user_folder.map(user_functions).unwrap_or_default(),
             selected: None,
             show_sample: false,
@@ -87,7 +90,7 @@ impl FitOrganizer {
                     if ui
                         .add_enabled(
                             self.user_folder.is_some() && self.draft.is_none(),
-                            egui::Button::new("New Function"),
+                            push(egui::Button::new("New Function")),
                         )
                         .on_disabled_hover_text(if self.draft.is_some() {
                             "Save or cancel the current function draft first."
@@ -103,11 +106,11 @@ impl FitOrganizer {
                         _ => false,
                     };
                     if ui
-                        .add_enabled(self.draft.is_none() && editable, egui::Button::new("Edit Function"))
+                        .add_enabled(self.draft.is_none() && editable, push(egui::Button::new("Edit Function")))
                         .on_disabled_hover_text(if self.draft.is_some() {
                             "Save or cancel the current function draft first."
                         } else {
-                            "Select a writable expression saved by Sheaf. Other definitions are available for browsing."
+                            "Select a user-defined function with a formula in a writable file."
                         })
                         .clicked()
                         && let Some(Selection::User(index)) = self.selected
@@ -165,7 +168,7 @@ impl FitOrganizer {
                         ui.label("No sample curve is available for this function.");
                     }
                 }
-                if ui.button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.push_button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
             });
@@ -220,8 +223,8 @@ impl FitOrganizer {
         let mut save = false;
         let mut cancel = false;
         ui.horizontal(|ui| {
-            save = ui.button("Save").clicked();
-            cancel = ui.button("Cancel").clicked();
+            save = ui.push_button("Save").clicked();
+            cancel = ui.push_button("Cancel").clicked();
         });
         if cancel {
             self.draft = None;
@@ -282,7 +285,7 @@ impl FitOrganizer {
                     row("Function Form", "Expression".into());
                     row(
                         "Function",
-                        f.formula.as_ref().map_or("(computed by Sheaf, no formula)".into(), |e| format!("y = {e}")),
+                        f.formula.as_ref().map_or("(computed by Argos, no formula)".into(), |e| format!("y = {e}")),
                     );
                     row("Peak Function", if f.category == "Peak Functions" { "Yes" } else { "No" }.into());
                     &f.derived
@@ -344,8 +347,9 @@ fn save_new_function(folder: &Path, draft: &FitBuilder) -> Result<PathBuf, Strin
     Ok(path)
 }
 
-/// Only round trips with no lost fields are editable. Imported definitions with additional
-/// metadata, bounds, fixed/derived parameters, comments or other forms remain browse-only.
+/// A file the Builder would write the same way is edited as a whole, parameter names included. Any other
+/// definition that can be fitted is edited in place (T742), which keeps its bounds, comments, derived parameters
+/// and code.
 fn editable_definition(path: &Path, definition: &FdfFunction, source: &str) -> Option<FitBuilder> {
     let metadata = std::fs::symlink_metadata(path).ok()?;
     if !metadata.is_file() || metadata.permissions().readonly() {
@@ -362,8 +366,9 @@ fn editable_definition(path: &Path, definition: &FdfFunction, source: &str) -> O
             .join(", "),
         formula: definition.formula.clone()?,
         problem: None,
+        in_place: None,
     };
-    (draft.build().ok()?.as_str() == source).then_some(draft)
+    if draft.build().is_ok_and(|text| text == source) { Some(draft) } else { in_place::draft(definition) }
 }
 
 /// Stage a replacement beside the selected file. Validate before writing, and refuse a stale
@@ -375,7 +380,7 @@ fn save_existing_function(target: &EditTarget, draft: &FitBuilder) -> Result<Pat
     if draft.name != target.name {
         return Err("Editing preserves the function name and filename.".into());
     }
-    let text = draft.build()?;
+    let text = if draft.in_place.is_some() { in_place::build(&target.source, draft)? } else { draft.build()? };
     let check_target = || -> Result<std::fs::Permissions, String> {
         let metadata = std::fs::symlink_metadata(&target.path)
             .map_err(|error| format!("Cannot open the saved function: {error}"))?;

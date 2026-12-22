@@ -2,19 +2,19 @@
 //! waterfalls, date tick labels, bar overlap, ...), for checking them in Origin with
 //! `tools/origin-ref/opj-verify-graph-features.ps1` and `opj-read-features.ps1`.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_graph_features3 -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_graph_features3 -- <output folder>`
 //!
 //! - `gx-offsets.opj`: curves with X and Y offsets (individual) and a waterfall (as offsets).
 //! - `gx-dates.opj`: a graph whose X axis shows dates.
 //! - `gx-places.opj`: four windows with places in the workspace (normal, minimised, maximised).
 
-use sheaf_core::Project;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::datetime::{DatePattern, UNIX_EPOCH_VALUE};
-use sheaf_core::graph::{Stack, TickFormat};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::datetime::{DatePattern, UNIX_EPOCH_VALUE};
+use argos_core::graph::{Stack, TickFormat};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::template::Template;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::path::Path;
 
 fn col(short: &str, d: Designation, data: Vec<f64>, long: &str, units: &str) -> Column {
@@ -85,7 +85,7 @@ fn dates() -> Project {
 }
 
 fn places() -> Project {
-    use sheaf_core::project::{WindowPlace, WindowState};
+    use argos_core::project::{WindowPlace, WindowState};
     let mut p = source();
     let c = ids(&p);
     let mut ids_w = vec![p.windows[0].id()];
@@ -118,7 +118,7 @@ fn main() {
     std::fs::create_dir_all(dir).expect("the output folder can be made");
     for (name, project) in [("gx-offsets", offsets()), ("gx-dates", dates()), ("gx-places", places())] {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("wrote {}", path.display());
                 for w in warnings {

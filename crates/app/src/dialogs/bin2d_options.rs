@@ -4,8 +4,8 @@
 //! Compute. Origin's Periodical, Output Binning Order, Subtotal Count and Output Matrix are not offered
 //! (statistics.md 13).
 
+use argos_core::analysis::{AxisBins, Bin2dOptions, Bin2dStat, BinSize};
 use eframe::egui::{self, ComboBox, DragValue, Ui};
-use sheaf_core::analysis::{AxisBins, Bin2dOptions, Bin2dStat, BinSize};
 
 /// One axis group.
 #[derive(Debug, Clone, PartialEq)]

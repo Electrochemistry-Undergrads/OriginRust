@@ -1,8 +1,8 @@
 use super::*;
-use sheaf_core::graph::Space3dScale;
-use sheaf_core::template::Template;
+use argos_core::graph::Space3dScale;
+use argos_core::template::Template;
 
-fn apply_cmd(h: &mut Harness<'static, SheafApp>, cmd: menus::Cmd) {
+fn apply_cmd(h: &mut Harness<'static, ArgosApp>, cmd: menus::Cmd) {
     let action = menus::resolve(&cmd, &h.state().menu_context()).unwrap();
     let ctx = h.ctx.clone();
     h.state_mut().apply(action, &ctx);
@@ -27,7 +27,7 @@ fn z_axis_opens_the_3d_axis_window_on_a_3d_layer_only_and_sets_the_scale_in_one_
     click(&mut h, "OK");
     assert!(h.state().axis3d.is_none());
     let scales =
-        |h: &Harness<'static, SheafApp>| project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap().scales;
+        |h: &Harness<'static, ArgosApp>| project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap().scales;
     assert_eq!(scales(&h)[2], z);
     assert_eq!(h.state().doc.undo_label(), Some("3D Axis"));
     menu(&mut h, "Edit", "Undo 3D Axis");
@@ -40,7 +40,7 @@ fn z_axis_opens_the_3d_axis_window_on_a_3d_layer_only_and_sets_the_scale_in_one_
         (d.azimuth, d.elevation) = (-60.0, 70.0);
     }
     click(&mut h, "OK");
-    let view = |h: &Harness<'static, SheafApp>| {
+    let view = |h: &Harness<'static, ArgosApp>| {
         let c = *project(h).graph(g).unwrap().layers[0].coords.space3d().unwrap();
         (c.azimuth_deg, c.elevation_deg)
     };

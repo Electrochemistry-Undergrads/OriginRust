@@ -6,7 +6,7 @@
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::{Rect, TextMeasurer};
-use sheaf_core::graph::TextLabel;
+use argos_core::graph::TextLabel;
 
 /// Draws the table and returns its rectangle (page points).
 pub(crate) fn draw_table(out: &mut Vec<Item>, m: &dyn TextMeasurer, label: &TextLabel, frame: Rect) -> Rect {
@@ -39,7 +39,7 @@ pub(crate) fn draw_table(out: &mut Vec<Item>, m: &dyn TextMeasurer, label: &Text
             x += cw;
         }
     }
-    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(sheaf_core::Color::BLACK, 0.5)) });
+    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(argos_core::Color::BLACK, 0.5)) });
     for (r, row) in cells.iter().enumerate() {
         let baseline = y0 + row_h * r as f64 + (row_h + (ASCENT - DESCENT) * size) / 2.0;
         let mut x = x0;

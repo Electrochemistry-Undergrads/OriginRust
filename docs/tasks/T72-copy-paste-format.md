@@ -11,10 +11,10 @@ new code in new modules and keep the hooks there minimal.
 Axis scale-only follow-up (codex/t72-format-remainders, 2026-11-16): axis
 Copy Format > Scales and Paste Format To > Scales reuse the existing typed engine
 and its scale-property group. The 2016 measurements establish menu presence and
-the All operation; the exact per-choice field list remains explicit Sheaf policy,
+the All operation; the exact per-choice field list remains explicit Argos policy,
 not new Native parity (graphing26.9). Styles, Dimensions and all other unmeasured
 choices remain disabled. No core/schema/clipboard/dialog or geometry changes.
-Fmt, strict workspace/all-target Clippy and all 4,372 tests pass (eight ignored), including all three new root/inset X/Y UI regressions and all 13 existing format-clipboard regressions. Inventory281 (T72=23), eight Python tests and frozen 913 source/fixture/asset files pass. Current baseline/scaled/restored desktop and PNG/SVG exports were inspected; scale-only changes retain the blue target style, and restored pixels match exactly. Complete graphs survive .sheaf and OPJ companion saves. All own builders/apps/helpers are terminal; only this slice is complete and remaining choices stay deferred.
+Fmt, strict workspace/all-target Clippy and all 4,372 tests pass (eight ignored), including all three new root/inset X/Y UI regressions and all 13 existing format-clipboard regressions. Inventory281 (T72=23), eight Python tests and frozen 913 source/fixture/asset files pass. Current baseline/scaled/restored desktop and PNG/SVG exports were inspected; scale-only changes retain the blue target style, and restored pixels match exactly. Complete graphs survive .argos and OPJ companion saves. All own builders/apps/helpers are terminal; only this slice is complete and remaining choices stay deferred.
 
 Clipboard restart follow-up (codex/t72-clipboard-persistence, 2026-11-16): a
 private profile snapshot restores the existing typed graph/axis clipboard at app
@@ -22,7 +22,7 @@ startup, following the accepted restart observation in 26.1. Graph groups and
 partial-axis flags, read-only copy and existing paste/history remain. Explicit
 Startup paths isolate tests; None stays memory-only. Versioned bounded JSON,
 atomic replacement, corrupt-file handling, last successful writer and write-error
-memory fallback are explicit Sheaf policies (26.10), with no system clipboard or
+memory fallback are explicit Argos policies (26.10), with no system clipboard or
 live watcher. No Core/IO/schema/engine/menu/action/Apply Formats changes. Eight
 new storage/UI regressions and all 13 prior clipboard regressions pass focused;
 fmt, strict workspace/all-target Clippy, all 4,380 tests (eight ignored), inventory281 and eight Python tests pass with all 915 source/fixture/asset files frozen. Fresh private-profile Source Copy and restarted Graph Paste were driven through owned accessibility controls; partial-axis startup also exposes only available groups. Three apps/guards exit0; actual saved graph and Undo models match complete expected snapshots, and both restored exports match every pixel. Clipboard hashes/write timestamps remain unchanged by load/paste/Undo. Two helper menu-name pilots are excluded; product source was unchanged. Only this slice is complete; live instance refresh and other unmeasured choices stay open.
@@ -30,7 +30,7 @@ fmt, strict workspace/all-target Clippy, all 4,380 tests (eight ignored), invent
 Axis Styles follow-up (codex/t72-selective-format-audit, 2026-11-17): the two
 axis context Styles entries call the existing AxisPart::Styles engine. Only
 their menu functions change; graphing26.11 documents the existing field group
-as Sheaf policy under the official selective-copy contract, without new
+as Argos policy under the official selective-copy contract, without new
 Native2016 per-choice parity. Scales/raw title/data/geometry/other axes/layers
 remain outside a Styles paste. Typed availability, no-op, stale and history
 rules are reused. Axis Dimensions has no typed group, and legend copying also
@@ -52,7 +52,7 @@ identities; both apps and guards close0. Initial test-constant pilots are exclud
 Legend Styles follow-up (2026-11-18) adds typed Copy Format > Styles and Paste Format To >
 Styles for a visible legend. The existing clipboard snapshot carries the font, frame and
 background. The chosen legend keeps its target text and placement. Graphing 26.12 records
-the measured menu entry and the Sheaf field whitelist. Formatting, strict workspace Clippy, Nextest (4,540 passed and
+the measured menu entry and the Argos field whitelist. Formatting, strict workspace Clippy, Nextest (4,540 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 A desktop launch rendered the styled legend. The native input harness did not open
 the legend or axis control menu. The App UI tests exercised context copy and paste,
@@ -79,16 +79,16 @@ from its own columns. The receiving legend kept its original text, blue
 The type values 0 through 7 were also checked with `legendupdate`.
 [Origin's legendupdate reference](https://docs.originlab.com/x-function/ref/legendupdate/)
 
-Sheaf uses a dedicated page format group for the mode and custom text.
+Argos uses a dedicated page format group for the mode and custom text.
 The receiving page resolves implicit plot names from its own data. Explicit
 plot-name options use the existing resolver. The stock parameter mode reads
 the named `Parameter 1` row. The user parameter mode reads the first other
 parameter row in the worksheet's display order. Custom formats can refer
-to those rows with `@LP` and `@LDn`. These row mappings follow Sheaf's
+to those rows with `@LP` and `@LDn`. These row mappings follow Argos's
 column metadata model. In the native OPJ fixtures, the saved custom string
 appears under `LEGENDUPDATE/OriginStorage/custom` with X-Function argument
 attributes. The corresponding per-page OPJ field remains unverified.
-The OPJ save report names the translation settings kept in the `.opj.sheaf`
+The OPJ save report names the translation settings kept in the `.opj.argos`
 companion.
 
 ### Legend All and translation settings
@@ -115,13 +115,13 @@ Refreshing never edits the document or rewrites the file. Damaged, missing, over
 records retain the last in-memory value; memory-only instances remain isolated. A failed local
 copy retains its memory fallback until a changed external record is observed.
 
-This is explicit Sheaf sharing policy, without a new Origin 2016 live-instance measurement.
+This is explicit Argos sharing policy, without a new Origin 2016 live-instance measurement.
 The version-1 file format, typed masks, native paste/history behavior and startup isolation stay
 the same. Tests cover independent running clipboards, identical metadata, invalid-file recovery,
 write failure, memory-only behavior and a running Apply Formats window with partial-axis paste,
 Undo and SVG restoration.
 
-Scoped validation: fmt, strict all-target `sheaf-app` Clippy, all 35 format-clipboard App tests,
+Scoped validation: fmt, strict all-target `argos-app` Clippy, all 35 format-clipboard App tests,
 the greyed-item inventory and whitespace checks pass. Full workspace validation precedes merge.
 
 ## Goal
@@ -169,7 +169,7 @@ Full detail and the "unmeasured" list are in graphing 26. In short:
   Save, Save As.... For a graph format it shows a Property/Value grid, List View, Collections,
   "Apply Selected Properties Only" and Apply Scope "Active Graph" (contents unmeasured).
 - **Mismatch:** no error or message. A one-plot target of a two-plot source took the first plot's
-  colours and symbol size; a three-plot target of a two-plot source got a third style Sheaf cannot
+  colours and symbol size; a three-plot target of a two-plot source got a third style Argos cannot
   derive from the source; a two-layer target: the active layer read back changed (the other layer was not read). Rules are partly unmeasured.
 
 ## Where

@@ -1,9 +1,9 @@
 //! Slope annotations (T52, graphing spec 17.6).
 
 use super::*;
-use sheaf_core::graph::{PlotKind, ScaleKind, SlopeAnnotation};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{PlotKind, ScaleKind, SlopeAnnotation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const INK: Color = Color::rgb(9, 8, 7);
 
@@ -106,7 +106,7 @@ fn plot_multipliers_and_offsets_count_as_drawn() {
     annotate(&mut p, g, y, 0, 1);
     {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
-        l.stack = sheaf_core::graph::Stack::Individual;
+        l.stack = argos_core::graph::Stack::Individual;
         let o = l.plot_offset_mut(y);
         (o.x_multiplier, o.y_multiplier, o.x, o.y) = (2.0, 10.0, 5.0, 7.0);
     }
@@ -133,7 +133,7 @@ fn a_log10_x_axis_gives_the_slope_per_decade_with_units() {
 }
 
 fn sig(v: f64) -> String {
-    sheaf_calc::trend::sig_str(v, 4)
+    argos_calc::trend::sig_str(v, 4)
 }
 
 #[test]

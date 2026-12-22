@@ -1,11 +1,11 @@
-//! `sheaf simulate`: the values of a built-in fit function at X values from a range or a column.
+//! `argos simulate`: the values of a built-in fit function at X values from a range or a column.
 
 use crate::args::SimulateArgs;
 use crate::commands::{is_project, load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::{Context, Result, bail};
-use sheaf_core::Project;
-use sheaf_ops::cli_simulate::simulate_spec;
-use sheaf_ops::simulate::{list_functions, run};
+use argos_core::Project;
+use argos_ops::cli_simulate::simulate_spec;
+use argos_ops::simulate::{list_functions, run};
 
 fn print_list() {
     let functions = list_functions();
@@ -54,20 +54,20 @@ pub fn simulate(a: SimulateArgs) -> Result<()> {
     }
     say!("{}", result.summary(&project));
     if quiet {
-        let text = sheaf_ops::tabular::sheet_to_bytes(ws, sheaf_ops::tabular::SheetFormat::Csv)?;
+        let text = argos_ops::tabular::sheet_to_bytes(ws, argos_ops::tabular::SheetFormat::Csv)?;
         print!("{}", String::from_utf8_lossy(&text));
     }
     if let Some(path) = &a.plot {
         crate::commands::require_positive("--dpi", Some(a.dpi))?;
         let graph = result.report.new_graph.expect("a plot was asked for");
-        sheaf_plot::export_file(&project, graph, path, a.dpi)
+        argos_plot::export_file(&project, graph, path, a.dpi)
             .with_context(|| format!("could not write '{}'", path.display()))?;
         say!("wrote {}", path.display());
     }
     if let Some(path) = &a.output {
-        if sheaf_ops::tabular::is_xlsx_path(path) {
-            let request = sheaf_ops::tabular::XlsxRequest::default();
-            sheaf_ops::tabular::write_xlsx(&project, result.book, Some(&ws.name), &request, path)?;
+        if argos_ops::tabular::is_xlsx_path(path) {
+            let request = argos_ops::tabular::XlsxRequest::default();
+            argos_ops::tabular::write_xlsx(&project, result.book, Some(&ws.name), &request, path)?;
             println!("wrote {}", path.display());
         } else {
             write_sheet(ws, path)?;

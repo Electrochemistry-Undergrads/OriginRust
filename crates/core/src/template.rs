@@ -1392,7 +1392,7 @@ fn pie(id: WindowId, name: &str, kind: PlotKind) -> Graph {
 
 /// The polar template: the line template in a layer of polar coordinates. The frame is a square
 /// on the page (the circle is as wide as the frame is high), the grid rings and spokes are grey
-/// and solid (Sheaf's usual grid style, as in Origin's polar template), and the axis titles are
+/// and solid (Argos's usual grid style, as in Origin's polar template), and the axis titles are
 /// not drawn.
 fn polar(id: WindowId, name: &str, radius: RadiusColumn) -> Graph {
     polar_of(id, name, radius, PlotKind::Line)
@@ -1674,7 +1674,7 @@ fn wind_rose(id: WindowId, name: &str) -> Graph {
     g
 }
 
-/// A 3D XYZ graph (T155, Sheaf's own look; Origin's 3D graphs are OpenGL and not measured): a square
+/// A 3D XYZ graph (T155, Argos's own look; Origin's 3D graphs are OpenGL and not measured): a square
 /// layer whose X and Y axes run over the view's extent and are not drawn; the layer draws the XYZ box.
 fn space3d(id: WindowId, name: &str, kind: PlotKind) -> Graph {
     let mut g = general(id, name, kind);
@@ -1792,7 +1792,7 @@ fn double_y(id: WindowId, name: &str) -> Graph {
 pub const STACK_AUTO_DEFAULT: Stack = Stack::Auto { gap_percent: 10.0 };
 
 /// The shift of the waterfall template: 5 % of the front frame to the right and 10 % up per
-/// curve. These are Sheaf's own values.
+/// curve. These are Argos's own values.
 pub const WATERFALL_DEFAULT: Stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
 
 fn stacked_lines(id: WindowId, name: &str) -> Graph {
@@ -2581,7 +2581,7 @@ mod tests {
         assert_eq!(l.plots[1].indexed.as_ref().unwrap().subset, Some((s, "v".to_string())));
         assert_ne!(l.plots[0].symbol.color, l.plots[1].symbol.color);
 
-        // The .sheaf form keeps the grouping; a plot without it writes no key.
+        // The .argos form keeps the grouping; a plot without it writes no key.
         let json = serde_json::to_string(&p).unwrap();
         let back: Project = serde_json::from_str(&json).unwrap();
         assert_eq!(back.graph(g).unwrap().layers[0].plots[1].indexed, l.plots[1].indexed);
@@ -2639,7 +2639,7 @@ mod tests {
         let blank = p.add_column(b, 0, Designation::X, ColumnData::text(vec![String::new(); 5])).unwrap();
         assert!(p.plot_pareto(blank).is_err());
 
-        // The .sheaf form round trips; a plain plot writes no "stat" key; no user template.
+        // The .argos form round trips; a plain plot writes no "stat" key; no user template.
         let back: Project = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.graph(g).unwrap().layers[1].plots[0].stat, Some(StatPlot::ParetoCumulative));
         let plain = p.plot_columns(Template::Column, &[v]).unwrap();

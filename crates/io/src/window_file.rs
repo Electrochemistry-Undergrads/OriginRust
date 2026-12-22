@@ -1,9 +1,9 @@
 //! Window files: one workbook or one graph in a file of its own (File > Save Window As).
 //!
-//! A window file is the `.sheaf` archive of a small project (see `project_file`) with the key
-//! `"window": "workbook"` or `"graph"` in its manifest and its own extension, `.sheafbook` or
-//! `.sheafgraph`. A graph file also holds the workbooks its plots read, so that it opens with its
-//! data. Opening one adds its windows to the open project with [`sheaf_core::Project::append_windows`];
+//! A window file is the `.argos` archive of a small project (see `project_file`) with the key
+//! `"window": "workbook"` or `"graph"` in its manifest and its own extension, `.argosbook` or
+//! `.argosgraph`. A graph file also holds the workbooks its plots read, so that it opens with its
+//! data. Opening one adds its windows to the open project with [`argos_core::Project::append_windows`];
 //! it never replaces the project, and [`project_file::load`] refuses it.
 //!
 //! The rules are in `docs/spec/window-files.md`. Origin's own window files (`.ogw`, `.ogg`) are never
@@ -11,20 +11,20 @@
 
 use crate::error::IoError;
 use crate::project_file;
-use sheaf_core::{Project, Window, WindowId};
+use argos_core::{Project, Window, WindowId};
 use std::path::{Path, PathBuf};
 
 /// Extension of a workbook file, without the dot.
-pub const BOOK_EXTENSION: &str = "sheafbook";
+pub const BOOK_EXTENSION: &str = "argosbook";
 /// Extension of a graph file, without the dot.
-pub const GRAPH_EXTENSION: &str = "sheafgraph";
+pub const GRAPH_EXTENSION: &str = "argosgraph";
 
 /// Which kind of window a window file holds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum WindowFileKind {
-    /// A workbook, in `.sheafbook`.
+    /// A workbook, in `.argosbook`.
     Book,
-    /// A graph with the workbooks it reads, in `.sheafgraph`.
+    /// A graph with the workbooks it reads, in `.argosgraph`.
     Graph,
 }
 
@@ -71,17 +71,17 @@ impl WindowFileKind {
     }
 }
 
-/// True for a file that [`load_window`] is meant for: its extension is `.sheafbook` or `.sheafgraph`
-/// (any letter case), or it is a `.sheaf` file whose manifest carries the window marker (a window
-/// file that was renamed). Cheap: only a `.sheaf` name makes it read the file's manifest. Use this
+/// True for a file that [`load_window`] is meant for: its extension is `.argosbook` or `.argosgraph`
+/// (any letter case), or it is a `.argos` file whose manifest carries the window marker (a window
+/// file that was renamed). Cheap: only a `.argos` name makes it read the file's manifest. Use this
 /// before [`crate::is_project_file`] when routing a file the owner opened or dropped.
 pub fn is_window_file(path: &Path) -> bool {
     if WindowFileKind::from_extension(path).is_some() {
         return true;
     }
-    let is_sheaf =
+    let is_argos =
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(project_file::EXTENSION));
-    is_sheaf && project_file::window_marker(path).is_some()
+    is_argos && project_file::window_marker(path).is_some()
 }
 
 /// The kind that the manifest of `path` names; `None` when the file is no window file or cannot be
@@ -91,8 +91,8 @@ pub fn window_file_kind(path: &Path) -> Option<WindowFileKind> {
 }
 
 /// The path a save goes to: the name is kept when it already has the extension of `kind` (any letter
-/// case); every other name gets that extension added after it, so `keep.sheaf` becomes
-/// `keep.sheaf.sheafgraph` and a project file is never written over by a mistyped name.
+/// case); every other name gets that extension added after it, so `keep.argos` becomes
+/// `keep.argos.argosgraph` and a project file is never written over by a mistyped name.
 pub fn default_extension(path: &Path, kind: WindowFileKind) -> PathBuf {
     if WindowFileKind::from_extension(path) == Some(kind) {
         return path.to_path_buf();

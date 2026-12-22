@@ -4,7 +4,7 @@
 rotation or offset". Measured in Origin 2016 (`re-workspace/scratch/t291`, local): `yl.rotate` 90 and
 `xb.rotate` 0 by default; a rotation turns the title about its middle; `xb.x`/`xb.y`/`yl.y` move it
 in axis units and it stays there. The Axis window's Title tab gets Rotate (deg.) (Default or a value,
-replacing the greyed box) and Offset (pt) right and down; Sheaf turns the title about its middle and
+replacing the greyed box) and Offset (pt) right and down; Argos turns the title about its middle and
 then moves it. The `.opj` reader keeps a non-default angle; the writer writes angle and offset.
 **Size:** S. **Spec:** `docs/spec/graphing.md` 3.4 (Rotation and position).
 

@@ -108,15 +108,15 @@ mod tests {
         assert_eq!(&px[18..21], &[255, 255, 255]);
     }
 
-    /// Writes the real clipboard, so it is not run with the others: `cargo test -p sheaf-app
+    /// Writes the real clipboard, so it is not run with the others: `cargo test -p argos-app
     /// -- --ignored clipboard_gets_both_forms`.
     #[cfg(windows)]
     #[test]
     #[ignore]
     fn clipboard_gets_both_forms() {
-        let mut p = sheaf_core::Project::new();
-        let g = p.add_graph(sheaf_core::template::Template::Line);
-        let emf = sheaf_plot::export_bytes(&p, g, "emf", 72.0, sheaf_plot::ExportSize::default()).unwrap();
+        let mut p = argos_core::Project::new();
+        let g = p.add_graph(argos_core::template::Template::Line);
+        let emf = argos_plot::export_bytes(&p, g, "emf", 72.0, argos_plot::ExportSize::default()).unwrap();
         let dib = dib_from_rgba(2, 2, &[255; 16]);
         put_bitmap_and_emf(&dib, &emf).unwrap();
         assert!(clipboard_win::is_format_avail(8), "CF_DIB");

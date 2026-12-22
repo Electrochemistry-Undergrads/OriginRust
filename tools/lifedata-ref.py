@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/lifedata_reference.rs: right-censored maximum likelihood fits for
-`sheaf_calc::lifedata` (T366), from scipy.
+`argos_calc::lifedata` (T366), from scipy.
 
 - Exponential: closed form. Weibull: brentq on the profile equation for the shape. Normal and lognormal:
   scipy.optimize.root on the analytic score in (mu, sigma), tolerance 1e-14.

@@ -1,7 +1,7 @@
 # T480: Stacked fractions in LaTeX graph text
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "LaTeX math in graph text"). Rest of T436; Origin 2023b's built-in
-equation rendering, which Origin 2016 lacks, so the layout is Sheaf's own.
+equation rendering, which Origin 2016 lacks, so the layout is Argos's own.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Built-in equation rendering": stacked fractions remain.
 
 ## What it does

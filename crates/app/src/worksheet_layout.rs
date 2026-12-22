@@ -1,10 +1,10 @@
 //! Screen row geometry derived from cell formats. Only visible rows are laid out as widgets.
 
 use crate::actions::LabelRow;
+use argos_core::Worksheet;
+use argos_core::cellformat::{FormatIndex, LabelKind, ResolvedStyle};
+use argos_core::sheet_print::RowHeights;
 use eframe::egui::{self, FontId};
-use sheaf_core::Worksheet;
-use sheaf_core::cellformat::{FormatIndex, LabelKind, ResolvedStyle};
-use sheaf_core::sheet_print::RowHeights;
 
 pub struct Layout {
     pub rows: RowHeights,
@@ -18,7 +18,7 @@ fn height(ctx: &egui::Context, f: ResolvedStyle<'_>, minimum: f64) -> f64 {
         return minimum;
     }
     let font = crate::worksheet_fonts::cell_font(ctx, &f);
-    let id = FontId::new(f.size_pt.map_or(12.0, |p| sheaf_core::cellformat::clamp_cell_pt(p) * 4.0 / 3.0), font.family);
+    let id = FontId::new(f.size_pt.map_or(12.0, |p| argos_core::cellformat::clamp_cell_pt(p) * 4.0 / 3.0), font.family);
     f64::from(ctx.fonts_mut(|fonts| fonts.row_height(&id)).ceil() + 2.0).max(minimum)
 }
 
@@ -73,7 +73,7 @@ impl Layout {
                     LabelRow::Categories => LabelKind::Categories,
                     LabelRow::Param(n) => LabelKind::Param(n.clone()),
                 };
-                // The Sparklines row (T175) is twice as tall as a text row, Sheaf's choice.
+                // The Sparklines row (T175) is twice as tall as a text row, Argos's choice.
                 let least = if matches!(l, LabelRow::Sparklines) { 2.0 * base } else { base };
                 let least =
                     if row_header_shown && sheet.view.row_labels { least.max(row_header_height) } else { least };

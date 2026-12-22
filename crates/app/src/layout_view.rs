@@ -1,11 +1,11 @@
 //! A layout page window (T237): the page on a grey ground, scaled to fit the window, with a live
 //! picture of each graph item. A graph that no longer exists leaves an outlined empty box. The
-//! pictures are rendered by `sheaf-plot` and kept until the project or the size changes.
+//! pictures are rendered by `argos-plot` and kept until the project or the size changes.
 
 use crate::actions::Action;
+use argos_core::layout_page::LayoutContent;
+use argos_core::{Document, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, TextureHandle, TextureOptions, vec2};
-use sheaf_core::layout_page::LayoutContent;
-use sheaf_core::{Document, WindowId};
 use std::collections::HashMap;
 
 const GROUND: Color32 = Color32::from_gray(192);
@@ -38,7 +38,7 @@ pub fn dragged(rect: (f64, f64, f64, f64), resize: bool, delta: (f64, f64)) -> (
 /// its extension (`.png` when it has none; pictures at 300 dpi, or SVG/PDF drawings) and returns the
 /// path written.
 pub fn write_layout_image(
-    project: &sheaf_core::Project,
+    project: &argos_core::Project,
     layout: WindowId,
     path: &std::path::Path,
 ) -> Result<std::path::PathBuf, String> {
@@ -50,7 +50,7 @@ pub fn write_layout_image(
             "png".to_string()
         }
     };
-    let bytes = sheaf_plot::render_layout_image(project, layout, &ext, 300.0).map_err(|e| e.to_string())?;
+    let bytes = argos_plot::render_layout_image(project, layout, &ext, 300.0).map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
 }
@@ -89,7 +89,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
             vec2(w as f32 * rect.width(), h as f32 * rect.height()),
         )
     };
-    let shown = |k: usize, it: &sheaf_core::layout_page::LayoutItem| {
+    let shown = |k: usize, it: &argos_core::layout_page::LayoutItem| {
         let base = (it.x, it.y, it.w, it.h);
         match state.drag {
             Some((d, resize, delta)) if d == k => dragged(base, resize, delta),
@@ -106,7 +106,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
         if !fresh {
             let (_, _, sw, sh) = shown(k, item);
             let size_pt = (sw * page.width_pt, sh * page.height_pt);
-            match sheaf_plot::render_layout_item(doc.project(), &content.1, size_pt, px) {
+            match argos_plot::render_layout_item(doc.project(), &content.1, size_pt, px) {
                 None => {
                     // What the item showed is gone: an empty frame.
                     state.pictures.remove(&content);
@@ -187,7 +187,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut LayoutU
             }
         }
     }
-    // Delete on the selected item is handled with the app's keys (`SheafApp::shortcuts`).
+    // Delete on the selected item is handled with the app's keys (`ArgosApp::shortcuts`).
 }
 
 #[cfg(test)]

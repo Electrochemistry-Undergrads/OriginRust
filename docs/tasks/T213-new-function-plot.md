@@ -7,7 +7,7 @@
 ## Done
 
 - The T119 function window opened with no graph. OK makes the graph and the curve in one undo step,
-  and Cancel makes nothing (`SheafApp::function_graph_new`).
+  and Cancel makes nothing (`ArgosApp::function_graph_new`).
 - Test: `function_graph::file_new_function_plot_makes_its_graph_on_ok_in_one_undo_step`.
 
 ## Left

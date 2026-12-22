@@ -2,9 +2,9 @@
 //! that meet a condition (outliers by standard deviation, or a comparison with a value).
 
 use super::frame::{DialogButton, button_row};
+use argos_core::sheetops::MaskCondition;
+use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui::{self, DragValue};
-use sheaf_core::sheetops::MaskCondition;
-use sheaf_core::{ColumnId, Document, WindowId};
 
 /// The conditions in the order of the Condition list.
 pub const CONDITIONS: [&str; 6] = ["Outliers by Std. Deviation", ">", ">=", "<", "<=", "="];

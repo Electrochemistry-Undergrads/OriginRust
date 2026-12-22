@@ -1,16 +1,16 @@
 use super::*;
 
-fn call(a: &mut Assistant, h: &mut Harness<'static, SheafApp>, name: &str, args: Value) {
+fn call(a: &mut Assistant, h: &mut Harness<'static, ArgosApp>, name: &str, args: Value) {
     let reply = a.call(h, name, args);
     assert_eq!(reply["isError"], false, "{name}: {reply}");
 }
 
-fn dispatch(h: &mut Harness<'static, SheafApp>) {
+fn dispatch(h: &mut Harness<'static, ArgosApp>) {
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::UndoAiChanges, &ctx);
 }
 
-fn availability(h: &Harness<'static, SheafApp>) -> bool {
+fn availability(h: &Harness<'static, ArgosApp>) -> bool {
     menus::resolve(&menus::Cmd::UndoAiChanges, &h.state().menu_context()).is_ok()
 }
 

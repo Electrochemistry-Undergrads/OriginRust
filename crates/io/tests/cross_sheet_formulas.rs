@@ -1,4 +1,4 @@
-use sheaf_core::{ColumnData, Designation, Document, Project, RecalcMode};
+use argos_core::{ColumnData, Designation, Document, Project, RecalcMode};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
@@ -11,9 +11,9 @@ impl Drop for Dir {
 
 #[test]
 fn cross_sheet_formula_links_survive_native_and_opj_companion_save_and_reopen() {
-    let dir = Dir(std::env::temp_dir().join(format!("sheaf-cross-sheet-{}", std::process::id())));
+    let dir = Dir(std::env::temp_dir().join(format!("argos-cross-sheet-{}", std::process::id())));
     std::fs::create_dir(&dir.0).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let mut project = Project::new();
         let src = project.add_workbook("Src");
         project.workbook_mut(src).unwrap().name = "Src".into();
@@ -23,12 +23,12 @@ fn cross_sheet_formula_links_survive_native_and_opj_companion_save_and_reopen() 
         let b = project.add_column(dst, 0, Designation::Y, ColumnData::default()).unwrap();
         project.set_column_values_with(b, "[Src]Sheet1!col(A)*3", None, RecalcMode::Auto).unwrap();
         let path = dir.0.join(format!("cross-sheet.{extension}"));
-        let saved = sheaf_io::save::save_project(&project, &path).unwrap();
+        let saved = argos_io::save::save_project(&project, &path).unwrap();
         assert!(saved.main_written);
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|w| w.contains("recalculate mode None")), "{:?}", saved.warnings);
         }
-        let opened = sheaf_io::open_project(&path).unwrap();
+        let opened = argos_io::open_project(&path).unwrap();
         assert_eq!(opened.companion_used, extension == "opj");
         let mut doc = Document::new(opened.project);
         assert_eq!(doc.project().numeric(b).unwrap(), [6.0, 12.0, 24.0]);

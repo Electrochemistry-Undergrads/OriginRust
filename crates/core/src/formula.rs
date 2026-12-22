@@ -1,14 +1,14 @@
 //! Column formulas ("set column values"): fill a column from an expression
 //! over the other columns of its sheet, for example `col(B)*1000`.
 //!
-//! The expression language is in the `sheaf-expr` crate and described in
+//! The expression language is in the `argos-expr` crate and described in
 //! `docs/spec/expression-language.md`. This module connects it to worksheets.
 
 use crate::column::{Column, ColumnData, FormulaState, RecalcMode};
 use crate::ids::ColumnId;
 use crate::project::Project;
 use crate::worksheet::{Workbook, Worksheet};
-use sheaf_expr::{CellReads, ColumnLabel, ColumnRef, Expr, ExprError, Host, Value, WorksheetRef};
+use argos_expr::{CellReads, ColumnLabel, ColumnRef, Expr, ExprError, Host, Value, WorksheetRef};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
@@ -655,7 +655,7 @@ fn recalc_project(
 }
 
 /// The formula of a column with its Before Formula Scripts (T307).
-fn column_expr(c: &Column) -> Result<Expr, sheaf_expr::ExprError> {
+fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
     Expr::parse_with_script(c.before_formula.as_deref().unwrap_or(""), c.formula.as_deref().unwrap_or_default())
 }
 
@@ -717,7 +717,7 @@ impl Project {
 
     /// Like [`Project::set_column_values_with`], with Before Formula Scripts (T307): `script`'s
     /// `name = expression` statements define names the formula uses (see
-    /// [`sheaf_expr::Expr::parse_with_script`]); the script is kept with the formula.
+    /// [`argos_expr::Expr::parse_with_script`]); the script is kept with the formula.
     pub fn set_column_values_scripted(
         &mut self,
         column: ColumnId,
@@ -1002,7 +1002,7 @@ mod tests {
     }
 
     /// T338: Origin 2016's Set Column Values has no bare column names (`A*2` gives missing values
-    /// there, measured); Sheaf refuses the formula and says how to read the column.
+    /// there, measured); Argos refuses the formula and says how to read the column.
     #[test]
     fn a_bare_column_name_is_refused_with_the_col_form() {
         let (mut p, _, _, c) = sample();

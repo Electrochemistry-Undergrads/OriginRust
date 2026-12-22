@@ -1,7 +1,7 @@
 # T451: Stratified Cox regression
 
 **Status:** done 2026-11-25 (Claude Windows "claude:gmail", statistics 52). T408's "Left": Statistics > Survival
-Analysis > Cox Proportional Hazards... ("A strata column follows the censor column") and `sheaf analyze cox --strata`
+Analysis > Cox Proportional Hazards... ("A strata column follows the censor column") and `argos analyze cox --strata`
 fit the stratified model: risk sets within strata, shared coefficients, a baseline survival curve per stratum. Not
 measured in Origin.
 **Size:** S. **Spec:** statistics 52.

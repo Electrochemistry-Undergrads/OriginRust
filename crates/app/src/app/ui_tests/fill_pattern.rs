@@ -76,7 +76,7 @@ fn row_numbers_and_random_numbers_fill_at_once_in_one_undo_step() {
     assert_eq!(project(&h).column(b).unwrap().numeric().unwrap(), [1.0, 2.0, 3.0, 4.0], "one step back");
     let c = column_id(&h, "C");
     h.state_mut()
-        .apply(Action::QuickFill { kind: sheaf_core::fill_pattern::QuickFill::Normal, columns: vec![b, c] }, &ctx);
+        .apply(Action::QuickFill { kind: argos_core::fill_pattern::QuickFill::Normal, columns: vec![b, c] }, &ctx);
     settle(&mut h);
     for col in [b, c] {
         let v = project(&h).column(col).unwrap().numeric().unwrap().to_vec();

@@ -1,5 +1,5 @@
-//! Statistics > Monte Carlo Simulation (T393, Origin 2027's app; Sheaf's own layout, not measured): the
-//! inputs are drawn (`sheaf_calc::montecarlo`), the formula is evaluated for each draw with the inputs
+//! Statistics > Monte Carlo Simulation (T393, Origin 2027's app; Argos's own layout, not measured): the
+//! inputs are drawn (`argos_calc::montecarlo`), the formula is evaluated for each draw with the inputs
 //! as variables, and the draws, the output summary, capability and sensitivity are written
 //! (`docs/spec/statistics.md` section 51). With controls (T490) the inputs named move their centres within ranges, the
 //! draws kept, to the setting that best meets the goal; the output there is reported too.
@@ -86,7 +86,7 @@ fn evaluate(
     columns: &[Vec<f64>],
     rows: usize,
 ) -> Result<Vec<f64>, String> {
-    let mut host = sheaf_expr::SimpleHost::new();
+    let mut host = argos_expr::SimpleHost::new();
     let mut output = Vec::with_capacity(rows);
     for r in 0..rows {
         for ((name, _), column) in inputs.iter().zip(columns) {

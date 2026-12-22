@@ -1,6 +1,6 @@
 # T344: Find Peaks on the Fourier self-deconvolved curve
 
-**Status:** done 2026-11-21 (Claude Windows "claude:2"). Sheaf's own (Origin 2018b's FSD peak detection is
+**Status:** done 2026-11-21 (Claude Windows "claude:2"). Argos's own (Origin 2018b's FSD peak detection is
 not in Origin 2016).
 T341 left item. `FindOptions::fsd`: the peak search runs on the FSD-narrowed corrected curve so that
 hidden bands are found; heights, widths and areas are measured on the data. Peak Analyzer Find Peaks page

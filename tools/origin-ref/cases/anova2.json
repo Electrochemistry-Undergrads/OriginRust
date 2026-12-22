@@ -447,7 +447,7 @@
  },
  "profiles": {
   "anova2": {
-   "origin": "{@rc} = sheaf_anova2({interaction}, {na}, {nb}, {method}, {alpha});",
+   "origin": "{@rc} = argos_anova2({interaction}, {na}, {nb}, {method}, {alpha});",
    "pre": [
     "wks.ncols = 3;"
    ],
@@ -1147,7 +1147,7 @@
     "alpha": 0.05
    },
    "expect": "error",
-   "note": "A design with an empty cell and interaction: Sheaf refuses it; Origin's table counts the empty cell in the degrees of freedom."
+   "note": "A design with an empty cell and interaction: Argos refuses it; Origin's table counts the empty cell in the degrees of freedom."
   },
   {
    "id": "empty-add-bonferroni",
@@ -1173,9 +1173,9 @@
     "alpha": 0.05
    },
    "known": {
-    "comp_a.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs.",
-    "comp_b.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs.",
-    "comp_cells.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Sheaf lists no pairs."
+    "comp_a.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Argos lists no pairs.",
+    "comp_b.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Argos lists no pairs.",
+    "comp_cells.sig": "No error degrees of freedom: Origin lists every pair empty except a 0 in the significance column; Argos lists no pairs."
    }
   },
   {
@@ -1202,21 +1202,21 @@
     "alpha": 0.05
    },
    "known": {
-    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_cells.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_cells.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_cells.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_cells.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_cells.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant."
+    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_cells.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant."
    }
   },
   {
@@ -1231,16 +1231,16 @@
     "alpha": 0.05
    },
    "known": {
-    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant.",
-    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Sheaf gives a difference 0, statistic 0, p = 1, not significant."
+    "comp_a.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_a.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.stat": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.p": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.sig": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.lcl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant.",
+    "comp_b.ucl": "Constant data: Origin's 0/0 gives p = 0 and 'significant' for equal means, with no statistic or limits; Argos gives a difference 0, statistic 0, p = 1, not significant."
    }
   },
   {

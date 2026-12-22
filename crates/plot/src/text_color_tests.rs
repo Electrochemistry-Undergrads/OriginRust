@@ -1,7 +1,7 @@
 use crate::fonts::FixedMetrics;
 use crate::scene::{Anchor, Item, LayerScene, Scene, TextItem};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 
 #[test]
 fn palette_four_overrides_the_parent_font_with_blue() {
@@ -201,7 +201,7 @@ fn palette_svg_and_stroke_png_goldens_preserve_all_twenty_four_colours() {
         assert_eq!(&raster.rgba[at..at + 4], &[r, g, b, 255], "palette {}", i + 1);
     }
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/text-colors.png");
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, crate::raster::encode_png(&raster, 216.0).unwrap()).unwrap();
     }
     let decoder = png::Decoder::new(std::io::Cursor::new(std::fs::read(path).unwrap()));

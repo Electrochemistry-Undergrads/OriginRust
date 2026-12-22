@@ -1,5 +1,5 @@
 [package]
-name = "sheaf-launcher"
+name = "argos-launcher"
 description = "Starts the installed desktop app and, when due, a background update (see installer/README.md)"
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "sheaf-launcher"
+name = "argos-launcher"
 path = "src/main.rs"
 
 [target.'cfg(windows)'.dependencies]

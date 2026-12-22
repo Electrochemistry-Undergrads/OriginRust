@@ -23,8 +23,8 @@ column (Parallel Index), with per-axis or shared scaling.
   [W:origin-help/axes_dialog_parallel_coordinates]
 - Plot Details Parallel tab: Style, Width, Transparency 0-100 (0 opaque); Curvature 0-100 (used by
   alluvial/sets). [W:origin-help/pd-dialog-parallel-tab]
-- Not documented (Sheaf's choices, unmeasured): defaults of Rescale (Sheaf: on), width, transparency,
-  straight lines for Parallel Plot/Index, colour map (Sheaf reuses the shared colour ramp), axis tick
+- Not documented (Argos's choices, unmeasured): defaults of Rescale (Argos: on), width, transparency,
+  straight lines for Parallel Plot/Index, colour map (Argos reuses the shared colour ramp), axis tick
   layout, missing values (the polyline breaks at a missing cell). Parallel Sets left.
 
 ## Where

@@ -1,11 +1,11 @@
-use sheaf_core::graph::LabelFrame;
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::graph::LabelFrame;
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn label_frame_colors_margin_and_rotation_survive_native_and_companion_saves() {
-    let folder = std::env::temp_dir().join(format!("sheaf-label-frames-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("argos-label-frames-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let mut p = Project::new();
     let b = p.add_workbook("Data");
@@ -20,7 +20,7 @@ fn label_frame_colors_margin_and_rotation_survive_native_and_companion_saves() {
         labels.frame_fill = Color::TRANSPARENT;
         labels.rotate_deg = 45.0;
         let expected = labels.clone();
-        for extension in ["sheaf", "opj"] {
+        for extension in ["argos", "opj"] {
             let path = folder.join(format!("labels-{frame:?}.{extension}"));
             let saved = save_project(&p, &path).unwrap();
             assert!(saved.main_written && saved.refusal.is_none());

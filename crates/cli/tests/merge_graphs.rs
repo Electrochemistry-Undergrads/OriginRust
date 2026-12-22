@@ -1,21 +1,21 @@
-//! Checks of `sheaf merge-graphs` (graphing spec 15.11): three finished graphs become one figure.
+//! Checks of `argos merge-graphs` (graphing spec 15.11): three finished graphs become one figure.
 
-use sheaf_core::column::{ColumnData, Designation};
-use sheaf_core::graph::ScaleLink;
-use sheaf_core::template::Template;
-use sheaf_core::{Project, WindowId};
+use argos_core::column::{ColumnData, Designation};
+use argos_core::graph::ScaleLink;
+use argos_core::template::Template;
+use argos_core::{Project, WindowId};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-merge-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-merge-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -40,8 +40,8 @@ fn three_graphs(dir: &Path) -> (PathBuf, Vec<WindowId>) {
             p.plot_columns(Template::Line, &[col]).unwrap()
         })
         .collect();
-    let path = dir.join("three.sheaf");
-    sheaf_io::project_file::save(&p, &path).unwrap();
+    let path = dir.join("three.argos");
+    argos_io::project_file::save(&p, &path).unwrap();
     (path, graphs)
 }
 
@@ -49,8 +49,8 @@ fn three_graphs(dir: &Path) -> (PathBuf, Vec<WindowId>) {
 fn three_graphs_become_a_vertical_shared_x_figure() {
     let dir = scratch("stack");
     let (project, graphs) = three_graphs(&dir);
-    let (svg, saved) = (dir.join("stack.svg"), dir.join("merged.sheaf"));
-    let (ok, out, err) = sheaf(&[
+    let (svg, saved) = (dir.join("stack.svg"), dir.join("merged.argos"));
+    let (ok, out, err) = argos(&[
         "merge-graphs",
         s(&project),
         "--graph",
@@ -75,7 +75,7 @@ fn three_graphs_become_a_vertical_shared_x_figure() {
     assert!(ok, "{err}");
     assert!(out.contains("merged 3 graphs into Graph4 (3 layers)"), "{out}");
     assert!(std::fs::read_to_string(&svg).unwrap().starts_with("<svg") || svg.exists());
-    let p = sheaf_io::project_file::load(&saved).unwrap();
+    let p = argos_io::project_file::load(&saved).unwrap();
     assert!(graphs.iter().all(|g| p.graph(*g).is_some()), "the sources are kept");
     let m = p.graphs().find(|g| g.name == "Graph4").unwrap();
     assert_eq!(m.layers.len(), 3);
@@ -94,11 +94,11 @@ fn three_graphs_become_a_vertical_shared_x_figure() {
 fn all_graphs_with_origins_defaults_and_removing_the_sources() {
     let dir = scratch("all");
     let (project, graphs) = three_graphs(&dir);
-    let saved = dir.join("merged.sheaf");
-    let (ok, out, err) = sheaf(&["merge-graphs", s(&project), "--all-graphs", "--remove-sources", "--save", s(&saved)]);
+    let saved = dir.join("merged.argos");
+    let (ok, out, err) = argos(&["merge-graphs", s(&project), "--all-graphs", "--remove-sources", "--save", s(&saved)]);
     assert!(ok, "{err}");
     assert!(out.contains("merged 3 graphs"), "{out}");
-    let p = sheaf_io::project_file::load(&saved).unwrap();
+    let p = argos_io::project_file::load(&saved).unwrap();
     assert!(graphs.iter().all(|g| p.graph(*g).is_none()));
     let m = p.graphs().next().unwrap();
     // three graphs: 2 x 2 with Origin's text factor 0.46
@@ -111,21 +111,21 @@ fn all_graphs_with_origins_defaults_and_removing_the_sources() {
 fn mistakes_are_explained() {
     let dir = scratch("errors");
     let (project, _) = three_graphs(&dir);
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--graph", "Graph1", "--graph", "Graph2"]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--graph", "Graph1", "--graph", "Graph2"]);
     assert!(!ok && err.contains("--output"), "{err}");
     let out = dir.join("x.png");
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--graph", "Graph1", "-o", s(&out)]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--graph", "Graph1", "-o", s(&out)]);
     assert!(!ok && err.contains("at least two graphs"), "{err}");
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--graph", "Graph1", "--graph", "Graph1", "-o", s(&out)]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--graph", "Graph1", "--graph", "Graph1", "-o", s(&out)]);
     assert!(!ok && err.contains("more than once"), "{err}");
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--graph", "Nope", "--graph", "Graph1", "-o", s(&out)]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--graph", "Nope", "--graph", "Graph1", "-o", s(&out)]);
     assert!(!ok && err.contains("Nope"), "{err}");
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--all-graphs", "--text-scale", "big", "-o", s(&out)]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--all-graphs", "--text-scale", "big", "-o", s(&out)]);
     assert!(!ok && err.contains("--text-scale"), "{err}");
     let (ok, _, err) =
-        sheaf(&["merge-graphs", s(&project), "--all-graphs", "--rows", "1", "--cols", "2", "-o", s(&out)]);
+        argos(&["merge-graphs", s(&project), "--all-graphs", "--rows", "1", "--cols", "2", "-o", s(&out)]);
     assert!(!ok && err.contains("cannot hold 3 graphs"), "{err}");
-    let (ok, _, err) = sheaf(&["merge-graphs", s(&project), "--all-graphs", "--gap", "5", "-o", s(&out)]);
+    let (ok, _, err) = argos(&["merge-graphs", s(&project), "--all-graphs", "--gap", "5", "-o", s(&out)]);
     assert!(!ok && err.contains("--gap takes two numbers"), "{err}");
     assert!(!out.exists());
 }

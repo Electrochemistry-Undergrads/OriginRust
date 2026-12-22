@@ -1,7 +1,8 @@
 //! The title of an existing colour or bubble scale. Drafts stay outside the document until OK.
 
+use crate::buttons::PushButton as _;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::{Document, WindowId};
 
 pub struct ScaleTitleDialog {
     graph: WindowId,
@@ -55,8 +56,8 @@ impl ScaleTitleDialog {
                 }
                 ui.label("Leave a custom title empty to hide it.");
                 ui.horizontal(|ui| {
-                    accept = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    accept = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if accept {

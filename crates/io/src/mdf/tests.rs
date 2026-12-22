@@ -85,7 +85,7 @@ fn fixed_bytes(s: &str, n: usize) -> Vec<u8> {
 fn mdf(dgs: Vec<Dg>) -> Vec<u8> {
     let mut out = fixed_bytes("MDF     ", 8);
     out.extend(fixed_bytes("3.00    ", 8));
-    out.extend(fixed_bytes("Sheaf   ", 8));
+    out.extend(fixed_bytes("Argos   ", 8));
     out.extend([0, 0, 0, 0, 0x2C, 0x01, 0, 0]);
     out.resize(64, 0);
     let mut hd = b"HD".to_vec();
@@ -305,7 +305,7 @@ fn formulas_tables_and_ranges() {
 
 #[test]
 fn unsorted_records_with_ids_and_empty_groups() {
-    // A DG of two channel groups (record IDs 1 and 2) interleaved; Origin reads only the first group, Sheaf both. An
+    // A DG of two channel groups (record IDs 1 and 2) interleaved; Origin reads only the first group, Argos both. An
     // empty DG (no records) is left out, as in Origin.
     let rec = |id: u8, t: f32, v: f32| [vec![id], f32s(&[t, v])].concat();
     let f = mdf(vec![

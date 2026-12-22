@@ -1,6 +1,6 @@
 # T586: Mirror sheets and the mirror relationship
 
-**Status:** done 2026-11-30 (Claude Windows "claude:2"), partly: Sheaf's own design (Origin 2026b not run).
+**Status:** done 2026-11-30 (Claude Windows "claude:2"), partly: Argos's own design (Origin 2026b not run).
 origin-2026-2027-gaps "Mirror Columns and sheets", T435 Left. The sheet tab gains Mirror Sheet (a new last sheet
 whose columns mirror every column of the sheet); Column Properties shows a column's source and its mirrors, with
 Stop Mirroring; the formula-row lock of a mirror says it is one.

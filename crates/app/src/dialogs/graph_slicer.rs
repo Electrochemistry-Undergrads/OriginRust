@@ -1,9 +1,10 @@
 //! Graph > Graph Slicer... (T406): pick a category column of the plots' source sheet and tick the values to show
 //! (`Project::set_graph_slicer`); Remove Slicer shows every row again. Scope chooses the whole page or one layer and
-//! Extract applies the slicer and copies the rows it shows to a new workbook (T444). Rules in `sheaf_core::slicer`.
+//! Extract applies the slicer and copies the rows it shows to a new workbook (T444). Rules in `argos_core::slicer`.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui;
-use sheaf_core::{ColumnId, Project, WindowId};
 
 pub enum SlicerOutcome {
     Open,
@@ -157,10 +158,10 @@ impl GraphSlicerDialog {
                     }
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Select All").clicked() {
+                    if ui.push_button("Select All").clicked() {
                         self.values.iter_mut().for_each(|v| v.1 = true);
                     }
-                    if ui.button("Clear All").clicked() {
+                    if ui.push_button("Clear All").clicked() {
                         self.values.iter_mut().for_each(|v| v.1 = false);
                     }
                 });
@@ -179,7 +180,7 @@ impl GraphSlicerDialog {
                                 }
                             }
                         });
-                        if ui.small_button("Remove").clicked() {
+                        if ui.small_push_button("Remove").clicked() {
                             drop = Some(n);
                         }
                     });
@@ -195,7 +196,7 @@ impl GraphSlicerDialog {
                 if let Some(n) = drop {
                     self.more.remove(n);
                 }
-                if ui.button("Add Slicer Column").clicked() {
+                if ui.push_button("Add Slicer Column").clicked() {
                     // the next column not yet used
                     let used: Vec<usize> = std::iter::once(self.column).chain(self.more.iter().map(|m| m.0)).collect();
                     if let Some(k) = (0..self.columns.len()).find(|k| !used.contains(k)) {
@@ -207,7 +208,7 @@ impl GraphSlicerDialog {
                 ui.horizontal(|ui| {
                     let any = self.values.iter().any(|v| v.1) && self.more.iter().all(|m| m.1.iter().any(|v| v.1));
                     for (label, extract) in [("OK", false), ("Extract", true)] {
-                        let button = ui.add_enabled(any, egui::Button::new(label));
+                        let button = ui.add_enabled(any, push(egui::Button::new(label)));
                         let button = if extract {
                             button.on_hover_text("Apply and copy the rows shown to a new workbook")
                         } else {
@@ -223,10 +224,10 @@ impl GraphSlicerDialog {
                             };
                         }
                     }
-                    if ui.button("Remove Slicer").clicked() {
+                    if ui.push_button("Remove Slicer").clicked() {
                         outcome = SlicerOutcome::Remove { graph: self.graph };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = SlicerOutcome::Closed;
                     }
                 });

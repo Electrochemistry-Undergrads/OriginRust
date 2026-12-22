@@ -1,4 +1,4 @@
-use sheaf_core::graph::LayerDisplay;
+use argos_core::graph::LayerDisplay;
 
 #[test]
 fn data_on_top_loads_old_settings_and_round_trips_when_enabled() {

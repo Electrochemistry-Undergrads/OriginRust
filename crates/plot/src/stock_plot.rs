@@ -6,9 +6,9 @@
 use crate::data::PlotData;
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
-use sheaf_core::Project;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::stock::StockSpec;
+use argos_core::Project;
+use argos_core::graph::PlotKind;
+use argos_core::stock::StockSpec;
 
 pub(crate) struct StockData {
     pub spec: StockSpec,

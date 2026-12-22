@@ -4,9 +4,10 @@
 //! Apply, and Layer Properties..., Plot Setup... (greyed), Apply, Close and Cancel. The edits are made
 //! to the graph at once and form one undo step; Cancel takes them back.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::graph::*;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::graph::*;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 const LABEL: &str = "Change layer contents";
 
@@ -176,7 +177,7 @@ impl LayerContentsDialog {
                                 ui.selectable_value(&mut self.kind, k, n);
                             }
                         });
-                        if ui.button("=>").on_hover_text("Add the chosen columns to the layer").clicked() {
+                        if ui.push_button("=>").on_hover_text("Add the chosen columns to the layer").clicked() {
                             let layer = &mut graph.layers[li];
                             for &i in &self.left {
                                 let a = &available[i];
@@ -190,7 +191,7 @@ impl LayerContentsDialog {
                             layer.recolor_automatic();
                             self.left.clear();
                         }
-                        if ui.button("<=").on_hover_text("Remove the chosen plots from the layer").clicked() {
+                        if ui.push_button("<=").on_hover_text("Remove the chosen plots from the layer").clicked() {
                             let layer = &mut graph.layers[li];
                             let mut keep = 0;
                             layer.plots.retain(|_| {
@@ -203,10 +204,10 @@ impl LayerContentsDialog {
                     // Right: the plots of the layer.
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            let _ = ui.button(format!("Layer ({})", li + 1));
+                            let _ = ui.button(format!("Layer ({})", li + 1)); // a heading: it does nothing
                             let count = graph.layers[li].plots.len();
                             let chosen = self.right.len();
-                            if ui.add_enabled(chosen >= 2, egui::Button::new("Group")).clicked() {
+                            if ui.add_enabled(chosen >= 2, push(egui::Button::new("Group"))).clicked() {
                                 let layer = &mut graph.layers[li];
                                 let id = layer.plots.iter().filter_map(|p| p.group).max().map_or(1, |g| g + 1);
                                 for &k in &self.right {
@@ -214,18 +215,21 @@ impl LayerContentsDialog {
                                 }
                             }
                             let grouped = self.right.iter().any(|&k| graph.layers[li].plots[k].group.is_some());
-                            if ui.add_enabled(grouped, egui::Button::new("Ungroup")).clicked() {
+                            if ui.add_enabled(grouped, push(egui::Button::new("Ungroup"))).clicked() {
                                 for &k in &self.right {
                                     graph.layers[li].plots[k].group = None;
                                 }
                             }
                             let one = (self.right.len() == 1).then(|| self.right[0]);
-                            if ui.add_enabled(one.is_some_and(|k| k > 0), egui::Button::new("Up")).clicked() {
+                            if ui.add_enabled(one.is_some_and(|k| k > 0), push(egui::Button::new("Up"))).clicked() {
                                 let k = one.unwrap_or(0);
                                 graph.layers[li].plots.swap(k, k - 1);
                                 self.right = vec![k - 1];
                             }
-                            if ui.add_enabled(one.is_some_and(|k| k + 1 < count), egui::Button::new("Down")).clicked() {
+                            if ui
+                                .add_enabled(one.is_some_and(|k| k + 1 < count), push(egui::Button::new("Down")))
+                                .clicked()
+                            {
                                 let k = one.unwrap_or(0);
                                 graph.layers[li].plots.swap(k, k + 1);
                                 self.right = vec![k + 1];
@@ -255,22 +259,22 @@ impl LayerContentsDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Layer Properties...").clicked() {
+                    if ui.push_button("Layer Properties...").clicked() {
                         outcome = Outcome::LayerProperties(self.graph, li);
                     }
-                    if ui.button("Plot Setup...").clicked() {
+                    if ui.push_button("Plot Setup...").clicked() {
                         outcome = Outcome::PlotSetup(self.graph, li);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             outcome = Outcome::Closed;
                             cancel = true;
                         }
-                        if ui.button("Close").clicked() {
+                        if ui.push_button("Close").clicked() {
                             outcome = Outcome::Closed;
                         }
                         let dirty = self.baseline.as_ref().is_some_and(|b| *b != graph);
-                        if ui.add_enabled(dirty || self.rescale, egui::Button::new("Apply")).clicked() {
+                        if ui.add_enabled(dirty || self.rescale, push(egui::Button::new("Apply"))).clicked() {
                             if self.rescale {
                                 graph.layers[li].x_axis.min = None;
                                 graph.layers[li].x_axis.max = None;

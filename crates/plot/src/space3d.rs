@@ -11,8 +11,8 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{self, Item, Stroke};
 use crate::ticks::{self, ResolvedAxis};
-use sheaf_core::graph::{Axis, Layer, ScaleKind, Space3dCoords, Space3dScale, Surface3d};
-use sheaf_core::{Color, Project};
+use argos_core::graph::{Axis, Layer, ScaleKind, Space3dCoords, Space3dScale, Surface3d};
+use argos_core::{Color, Project};
 use std::borrow::Cow;
 
 /// The resolved range, ticks and labels of X, Y and Z.
@@ -30,12 +30,12 @@ impl DataBox {
 /// The end points of a 3D vector plot's arrows in data units (T157); `None` for other plots.
 fn vector_ends(
     project: &Project,
-    plot: &sheaf_core::graph::Plot,
+    plot: &argos_core::graph::Plot,
     x: &[f64],
     y: &[f64],
     z: &[f64],
 ) -> Option<Vec<[f64; 3]>> {
-    let spec = plot.decor.vector.as_ref().filter(|_| plot.kind == sheaf_core::graph::PlotKind::VectorXyxy)?;
+    let spec = plot.decor.vector.as_ref().filter(|_| plot.kind == argos_core::graph::PlotKind::VectorXyxy)?;
     let col = |id| project.numeric(id).unwrap_or_default();
     let (a, b, c) = (col(spec.a), col(spec.b), col(spec.c?));
     let at = |v: &[f64], i: usize| v.get(i).copied().unwrap_or(f64::NAN);
@@ -50,7 +50,7 @@ fn vector_ends(
 }
 
 /// Row `r`'s X and Y in the cube (NaN when missing).
-fn xyz_unit(project: &Project, layer: &Layer, plot: &sheaf_core::graph::Plot, b: &DataBox, r: usize) -> (f64, f64) {
+fn xyz_unit(project: &Project, layer: &Layer, plot: &argos_core::graph::Plot, b: &DataBox, r: usize) -> (f64, f64) {
     match xyz(project, layer, plot) {
         Some((x, y, _)) => (x.get(r).map_or(f64::NAN, |v| b.unit(0, *v)), y.get(r).map_or(f64::NAN, |v| b.unit(1, *v))),
         None => (f64::NAN, f64::NAN),
@@ -89,7 +89,7 @@ type Columns<'a> = (Cow<'a, [f64]>, Cow<'a, [f64]>, Cow<'a, [f64]>);
 /// The X, Y and Z values of a plot: X from its X column or the row numbers. In an XYY layer (T158)
 /// the plot's own values are Z and its Y is its depth: the first plot farthest back (`n`), the last
 /// in front (1).
-fn xyz<'a>(project: &'a Project, layer: &Layer, plot: &sheaf_core::graph::Plot) -> Option<Columns<'a>> {
+fn xyz<'a>(project: &'a Project, layer: &Layer, plot: &argos_core::graph::Plot) -> Option<Columns<'a>> {
     let data = project.numeric(plot.y)?;
     let x = match plot.x.and_then(|id| project.numeric(id)) {
         Some(x) => Cow::Borrowed(x),
@@ -217,7 +217,7 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
     // 3D bars (T156): from the floor of the box under the point to the point, drawn from the back
     // to the front so that nearer bars cover farther ones. The rows are reordered for that, so masks
     // and row filters do not apply to 3D bars.
-    if pd.plot.kind == sheaf_core::graph::PlotKind::Column {
+    if pd.plot.kind == argos_core::graph::PlotKind::Column {
         let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
         let cube: Vec<(f64, f64)> = (0..n).map(|r| xyz_unit(project, layer, pd.plot, b, r)).collect();
         let depth = |r: usize| cube[r].0 * sa + cube[r].1 * ca;
@@ -237,7 +237,7 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
         pd.stack = Some((floor, ws.clone()));
         pd.mask = None;
         pd.filters.clear();
-    } else if pd.plot.kind == sheaf_core::graph::PlotKind::Area && c.ribbons {
+    } else if pd.plot.kind == argos_core::graph::PlotKind::Area && c.ribbons {
         // 3D Ribbons (T161): the curve at its depth, widened to half a depth step, from a quarter
         // step in front of it to a quarter step behind.
         let (sa, ca) = c.azimuth_deg.to_radians().sin_cos();
@@ -257,7 +257,7 @@ pub(crate) fn columns(pd: &mut PlotData, project: &Project, layer: &Layer, c: &S
                 .collect()
         });
         pd.stack = None;
-    } else if pd.plot.kind == sheaf_core::graph::PlotKind::Area {
+    } else if pd.plot.kind == argos_core::graph::PlotKind::Area {
         // 3D Walls (T158): the area of a curve down to the floor of the box, at the curve's depth.
         let floor = (0..n)
             .map(|r| {
@@ -326,7 +326,7 @@ fn surface(c: &Space3dCoords, b: &DataBox, style: Surface3d, x: &[f64], y: &[f64
         return SurfaceData { style, triangles: Vec::new(), floor: Vec::new(), walls, z_range };
     }
     let flat: Vec<(f64, f64)> = points.iter().map(|(p, _)| (p[0], p[1])).collect();
-    let mut triangles: Vec<(f64, ([(f64, f64); 3], f64))> = sheaf_calc::xyzarea::delaunay(&flat)
+    let mut triangles: Vec<(f64, ([(f64, f64); 3], f64))> = argos_calc::xyzarea::delaunay(&flat)
         .unwrap_or_default()
         .into_iter()
         .map(|t| {
@@ -338,7 +338,7 @@ fn surface(c: &Space3dCoords, b: &DataBox, style: Surface3d, x: &[f64], y: &[f64
     triangles.sort_by(|p, q| q.0.total_cmp(&p.0));
     // Colormap Surface with Projection (T168): each triangle again at Z = the floor of the box.
     let floor = match style {
-        Surface3d::ColorMapProjection => sheaf_calc::xyzarea::delaunay(&flat)
+        Surface3d::ColorMapProjection => argos_calc::xyzarea::delaunay(&flat)
             .unwrap_or_default()
             .into_iter()
             .map(|t| {
@@ -472,7 +472,7 @@ fn line(out: &mut Vec<Item>, geom: &LayerGeometry, c: &Space3dCoords, a: [f64; 3
 
 /// The column names that title the three axes, from the first visible plot.
 fn titles(project: &Project, layer: &Layer) -> [String; 3] {
-    let name = |id: Option<sheaf_core::ColumnId>| {
+    let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.axis_title()).unwrap_or_default()
     };
     let xyy = layer.coords.space3d().is_some_and(|c| c.xyy);
@@ -520,7 +520,7 @@ fn draw_ternary_box(
     // Labels are pushed outwards from the middle of the prism.
     let centroid = ((TERNARY_Z.0 + TERNARY_X.0 + TERNARY_Y.0) / 3.0, (TERNARY_Z.1 + TERNARY_X.1 + TERNARY_Y.1) / 3.0);
     let centre = page(geom, view(c, at(centroid, 0.0)));
-    let place = |out: &mut Vec<Item>, p: [f64; 3], text: &str, font: &sheaf_core::graph::Font, gap: f64| {
+    let place = |out: &mut Vec<Item>, p: [f64; 3], text: &str, font: &argos_core::graph::Font, gap: f64| {
         let q = page(geom, view(c, p));
         let (dx, dy) = (q.0 - centre.0, q.1 - centre.1);
         let len = (dx * dx + dy * dy).sqrt().max(1e-9);
@@ -541,12 +541,12 @@ fn draw_ternary_box(
     for (back, at_f) in &sides {
         let out = if *back { &mut *grid } else { &mut *overlay };
         for f in steps {
-            place(out, at_f(f), &sheaf_core::format::format_general(f, 6), font, font.size_pt);
+            place(out, at_f(f), &argos_core::format::format_general(f, 6), font, font.size_pt);
         }
     }
     // The parts' column names at their corners, the height's ticks up the leftmost upright edge.
     let plot = layer.plots.iter().find(|p| p.visible);
-    let name = |id: Option<sheaf_core::ColumnId>| {
+    let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|id| project.column(id)).map(|c| c.axis_title()).unwrap_or_default()
     };
     let gap = font.size_pt + 2.5 * title_font.size_pt;
@@ -624,7 +624,7 @@ pub(crate) fn draw_box(
     let font = &layer.x_axis.tick_font;
     let title_font = &layer.x_axis.title_font;
     let centre = page(geom, (0.0, 0.0));
-    let place = |out: &mut Vec<Item>, at: [f64; 3], text: &str, font: &sheaf_core::graph::Font, gap: f64| {
+    let place = |out: &mut Vec<Item>, at: [f64; 3], text: &str, font: &argos_core::graph::Font, gap: f64| {
         let p = page(geom, view(c, at));
         let (dx, dy) = (p.0 - centre.0, p.1 - centre.1);
         let len = (dx * dx + dy * dy).sqrt().max(1e-9);
@@ -669,7 +669,7 @@ mod tests {
             for y in corners {
                 for z in corners {
                     let (u, w) = view(&c, [x, y, z]);
-                    let e = sheaf_core::template::SPACE3D_EXTENT;
+                    let e = argos_core::template::SPACE3D_EXTENT;
                     assert!(u.abs() <= e && w.abs() <= e, "({x}, {y}, {z}) fits");
                 }
             }
@@ -680,8 +680,8 @@ mod tests {
 
     #[test]
     fn a_3d_scatter_places_the_points_in_the_view_and_draws_the_box() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 5.0, 10.0])).unwrap();
@@ -713,13 +713,13 @@ mod tests {
         }
         // The trajectory joins the points.
         let g = p.plot_columns(Template::Trajectory3d, &[y]).unwrap();
-        assert_eq!(p.graph(g).unwrap().layers[0].plots[0].kind, sheaf_core::graph::PlotKind::LineSymbol);
+        assert_eq!(p.graph(g).unwrap().layers[0].plots[0].kind, argos_core::graph::PlotKind::LineSymbol);
     }
 
     #[test]
     fn z_error_bars_and_bars_from_the_floor() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 0.0, 1.0])).unwrap();
@@ -754,8 +754,8 @@ mod tests {
 
     #[test]
     fn vectors_3d_end_at_their_end_points_or_deltas() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         let col = |p: &mut Project, d, v: Vec<f64>| p.add_column(b, 0, d, ColumnData::numeric(v)).unwrap();
@@ -792,8 +792,8 @@ mod tests {
 
     #[test]
     fn xyy_puts_each_column_at_its_own_depth_and_walls_stand_on_the_floor() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
@@ -828,8 +828,8 @@ mod tests {
 
     #[test]
     fn ribbons_are_strips_at_each_depth_drawn_back_to_front() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0, 3.0])).unwrap();
@@ -873,9 +873,9 @@ mod tests {
 
     #[test]
     fn set_scales_fix_the_box_and_points_outside_are_not_drawn() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::graph::Coords;
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::graph::Coords;
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
@@ -901,9 +901,9 @@ mod tests {
 
     #[test]
     fn surfaces_join_the_points_into_triangles_drawn_back_to_front() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::graph::Surface3d;
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::graph::Surface3d;
+        use argos_core::template::Template;
         // A 3 x 3 grid, plus a repeat of the first point (left out) and a point with no Z.
         let (mut xs, mut ys, mut zs) = (Vec::new(), Vec::new(), Vec::new());
         for i in 0..3 {
@@ -934,8 +934,8 @@ mod tests {
             assert_eq!(layer.coords.space3d().unwrap().surface, Some(style));
             // The mesh keeps the template's black line; the plot colour fills (red first).
             let plot = &layer.plots[0];
-            assert_eq!(plot.line.color, sheaf_core::Color::BLACK);
-            assert_eq!(plot.symbol.color, sheaf_core::Color::rgb(255, 0, 0));
+            assert_eq!(plot.line.color, argos_core::Color::BLACK);
+            assert_eq!(plot.symbol.color, argos_core::Color::rgb(255, 0, 0));
             let layers = crate::data::collect_graph(&p, graph);
             let pd = &layers[0].plots[0];
             let s = pd.surface.as_ref().expect("a surface");
@@ -973,7 +973,7 @@ mod tests {
                 out.iter().map(|i| if let Item::Path { fill, .. } = i { *fill } else { None }).collect();
             match style {
                 Surface3d::WireFrame => assert!(fills.iter().all(Option::is_none)),
-                Surface3d::WireSurface => assert!(fills.iter().all(|f| *f == Some(sheaf_core::Color::WHITE))),
+                Surface3d::WireSurface => assert!(fills.iter().all(|f| *f == Some(argos_core::Color::WHITE))),
                 Surface3d::ColorFill => assert!(fills.iter().all(|f| *f == Some(plot.symbol.color))),
                 // Mean Z 0 (blue) to 4 (red): the colours differ.
                 Surface3d::ColorMap | Surface3d::ColorMapProjection => {
@@ -994,9 +994,9 @@ mod tests {
 
     #[test]
     fn constant_with_base_draws_one_wall_per_x_or_y_value_back_to_front() {
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::graph::Surface3d;
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::graph::Surface3d;
+        use argos_core::template::Template;
         // Three X values by four Y values, in a shuffled row order, and a point alone in X and Y (no wall).
         let mut rows = Vec::new();
         for j in [2, 0, 3, 1] {
@@ -1052,9 +1052,9 @@ mod tests {
     #[test]
     fn every_turn_and_tilt_keeps_the_points_inside_the_frame() {
         // T172: the view can be turned all round and tilted from the side to above.
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::graph::Coords;
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::graph::Coords;
+        use argos_core::template::Template;
         let mut p = Project::new();
         let b = p.add_workbook("Book1");
         p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0, 2.0, 3.0])).unwrap();
@@ -1083,8 +1083,8 @@ mod tests {
     #[test]
     fn a_ternary_surface_stands_on_the_triangle_with_the_height_as_z() {
         // T173: X, Y and Z are the parts, the column after Z the height.
-        use sheaf_core::column::{ColumnData, Designation};
-        use sheaf_core::template::Template;
+        use argos_core::column::{ColumnData, Designation};
+        use argos_core::template::Template;
         let (mut a, mut bb, mut cc, mut h) = (vec![], vec![], vec![], vec![]);
         for i in 0..=4 {
             for j in 0..=(4 - i) {
@@ -1105,7 +1105,7 @@ mod tests {
         let graph = p.graph(g).unwrap();
         let layer = &graph.layers[0];
         let c = *layer.coords.space3d().unwrap();
-        assert!(c.ternary && c.surface == Some(sheaf_core::graph::Surface3d::ColorMap));
+        assert!(c.ternary && c.surface == Some(argos_core::graph::Surface3d::ColorMap));
         let plot = &layer.plots[0];
         assert_eq!((plot.x, plot.size_from, plot.color_from), (Some(xa), Some(zc), Some(hc)));
         let (x, yv, z) = xyz(&p, layer, plot).unwrap();

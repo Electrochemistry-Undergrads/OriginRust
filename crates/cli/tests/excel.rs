@@ -1,23 +1,23 @@
-//! Excel files on the command line: `sheaf import`, `sheaf info`, `sheaf export` and `sheaf export-data`.
+//! Excel files on the command line: `argos import`, `argos info`, `argos export` and `argos export-data`.
 
-use sheaf_core::Project;
+use argos_core::Project;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-excel-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-excel-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-/// A workbook of the Excel fixtures of `sheaf-io`.
+/// A workbook of the Excel fixtures of `argos-io`.
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../io/tests/fixtures/excel").join(name)
 }
 
-fn sheaf(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts")
+fn argos(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts")
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -30,12 +30,12 @@ fn s(p: &Path) -> &str {
 
 /// Imports `file` with extra flags; the project is empty when the command failed.
 fn import(dir: &Path, file: &Path, extra: &[&str]) -> (bool, String, Project) {
-    let out = dir.join("out.sheaf");
+    let out = dir.join("out.argos");
     let _ = std::fs::remove_file(&out);
     let mut args = vec!["import", s(file), "--into", s(&out)];
     args.extend_from_slice(extra);
-    let o = sheaf(&args);
-    let project = if o.status.success() { sheaf_io::project_file::load(&out).unwrap() } else { Project::new() };
+    let o = argos(&args);
+    let project = if o.status.success() { argos_io::project_file::load(&out).unwrap() } else { Project::new() };
     (o.status.success(), text(&o.stderr), project)
 }
 
@@ -121,7 +121,7 @@ fn excel_files_in_a_folder_and_in_the_other_layouts_are_imported() {
 
 #[test]
 fn info_reads_an_excel_file() {
-    let o = sheaf(&["info", s(&fixture("legacy.xls"))]);
+    let o = argos(&["info", s(&fixture("legacy.xls"))]);
     assert!(o.status.success(), "{}", text(&o.stderr));
     let out = text(&o.stdout);
     assert!(out.contains("format: excel") && out.contains("sheet Old") && out.contains("sheet Second"), "{out}");
@@ -132,9 +132,9 @@ fn a_sheet_exports_to_xlsx_and_reads_back() {
     let dir = scratch("roundtrip");
     let csv = dir.join("run.csv");
     std::fs::write(&csv, "Time,Current\ns,A\n0,0.5\n1,1.25\n2,1e-9\n3,4\n").unwrap();
-    let proj = dir.join("run.sheaf");
+    let proj = dir.join("run.argos");
     assert!(
-        sheaf(&[
+        argos(&[
             "import",
             s(&csv),
             "--into",
@@ -150,7 +150,7 @@ fn a_sheet_exports_to_xlsx_and_reads_back() {
         .success()
     );
     let xlsx = dir.join("run.xlsx");
-    let o = sheaf(&["export-data", s(&proj), "-o", s(&xlsx)]);
+    let o = argos(&["export-data", s(&proj), "-o", s(&xlsx)]);
     assert!(o.status.success(), "{}", text(&o.stderr));
     assert!(text(&o.stdout).contains("wrote"));
     let (ok, err, p) = import(&dir, &xlsx, &[]);
@@ -161,7 +161,7 @@ fn a_sheet_exports_to_xlsx_and_reads_back() {
 
     // Without the label rows the file starts with the data.
     let bare = dir.join("bare.xlsx");
-    let o = sheaf(&["export-data", s(&proj), "-o", s(&bare), "--no-long-names", "--no-units"]);
+    let o = argos(&["export-data", s(&proj), "-o", s(&bare), "--no-long-names", "--no-units"]);
     assert!(o.status.success(), "{}", text(&o.stderr));
     let (ok, err, p) = import(&dir, &bare, &[]);
     assert!(ok, "{err}");
@@ -172,20 +172,20 @@ fn a_sheet_exports_to_xlsx_and_reads_back() {
 fn export_writes_every_sheet_with_all_sheets_and_takes_a_data_file() {
     let dir = scratch("export");
     let xlsx = dir.join("legacy-copy.xlsx");
-    let o = sheaf(&["export", s(&fixture("legacy.xls")), "-o", s(&xlsx), "--all-sheets"]);
+    let o = argos(&["export", s(&fixture("legacy.xls")), "-o", s(&xlsx), "--all-sheets"]);
     assert!(o.status.success(), "{}", text(&o.stderr));
     let (ok, err, p) = import(&dir, &xlsx, &[]);
     assert!(ok, "{err}");
     assert_eq!(sheet_names(&p), ["Old", "Second"]);
 
     let one = dir.join("one.xlsx");
-    let o = sheaf(&["export", s(&fixture("legacy.xls")), "-o", s(&one), "--sheet", "Second"]);
+    let o = argos(&["export", s(&fixture("legacy.xls")), "-o", s(&one), "--sheet", "Second"]);
     assert!(o.status.success(), "{}", text(&o.stderr));
     let (ok, err, p) = import(&dir, &one, &[]);
     assert!(ok, "{err}");
     assert_eq!(sheet_names(&p), ["Second"]);
 
-    let o = sheaf(&["export", s(&fixture("legacy.xls")), "-o", s(&one), "--all-sheets", "--sheet", "Second"]);
+    let o = argos(&["export", s(&fixture("legacy.xls")), "-o", s(&one), "--all-sheets", "--sheet", "Second"]);
     assert!(!o.status.success(), "--all-sheets and --sheet exclude each other");
 }
 
@@ -194,13 +194,13 @@ fn an_xlsx_export_never_replaces_a_file_that_is_not_a_workbook() {
     let dir = scratch("exists");
     let target = dir.join("notes.xlsx");
     std::fs::write(&target, "my notes").unwrap();
-    let o = sheaf(&["export", s(&fixture("legacy.xls")), "-o", s(&target)]);
+    let o = argos(&["export", s(&fixture("legacy.xls")), "-o", s(&target)]);
     assert!(!o.status.success());
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "my notes");
     // An xlsx that is there already is replaced.
     let again = dir.join("again.xlsx");
     for _ in 0..2 {
-        let o = sheaf(&["export", s(&fixture("legacy.xls")), "-o", s(&again)]);
+        let o = argos(&["export", s(&fixture("legacy.xls")), "-o", s(&again)]);
         assert!(o.status.success(), "{}", text(&o.stderr));
     }
 }

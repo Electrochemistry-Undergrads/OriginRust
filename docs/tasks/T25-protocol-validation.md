@@ -7,7 +7,7 @@
 
 ## Goal
 
-Exercise the real `sheaf-mcp` binary over stdin/stdout for binary CHI imports, preservation of
+Exercise the real `argos-mcp` binary over stdin/stdout for binary CHI imports, preservation of
 an original `.opj`, the request-line limit, and Windows directory junctions. Tests generate
 their own synthetic inputs and use private temporary directories.
 

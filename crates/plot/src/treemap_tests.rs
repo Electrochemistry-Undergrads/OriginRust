@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_core::graph::{PlotKind, TreemapLayout, TreemapLevel, TreemapOrder};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{PlotKind, TreemapLayout, TreemapLevel, TreemapOrder};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const TOL: f64 = 0.02;
 
@@ -35,7 +35,7 @@ fn world() -> (Project, WindowId, Vec<ColumnId>, ColumnId) {
     (p, g, vec![continent, country], pop)
 }
 
-fn set(p: &mut Project, g: WindowId, f: impl Fn(&mut sheaf_core::graph::TreemapStyle)) {
+fn set(p: &mut Project, g: WindowId, f: impl Fn(&mut argos_core::graph::TreemapStyle)) {
     f(&mut p.graph_mut(g).unwrap().layers[0].plots[0].treemap);
 }
 
@@ -60,7 +60,7 @@ fn rects(l: &scene::LayerScene) -> Vec<(Rect, Color)> {
         .collect()
 }
 
-fn cells(p: &Project, g: WindowId) -> (Vec<sheaf_calc::treemap_tree::Cell>, treemap::TreemapData) {
+fn cells(p: &Project, g: WindowId) -> (Vec<argos_calc::treemap_tree::Cell>, treemap::TreemapData) {
     let graph = p.graph(g).unwrap();
     let ld = data::collect(p, &graph.layers[0]);
     let tm = ld.plots[0].treemap.as_deref().unwrap().clone();
@@ -103,7 +103,7 @@ fn rectangles_are_nested_inside_their_parent_by_the_gap() {
     assert!(cells.iter().any(|c| c.name == "Asia" && c.header.is_some()));
 }
 
-fn to(r: sheaf_calc::treemap::Rect) -> Rect {
+fn to(r: argos_calc::treemap::Rect) -> Rect {
     Rect { x: r.x, y: r.y, w: r.w, h: r.h }
 }
 

@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::actions::ImportPick;
-use sheaf_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
-use sheaf_io::excel::{ExcelExportOptions, ExcelOptions, read_workbook, write_xlsx};
+use argos_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
+use argos_io::excel::{ExcelExportOptions, ExcelOptions, read_workbook, write_xlsx};
 
 fn column_with(id: u64, short: &str, designation: Designation, data: ColumnData, labels: [&str; 3]) -> Column {
     let mut c = Column::new(ColumnId(id), short, designation, data);
@@ -21,7 +21,7 @@ fn sheet_of(name: &str, columns: Vec<Column>) -> Worksheet {
 /// A workbook of three sheets written by the exporter: two with data and header rows, one holding
 /// text only.
 pub(super) fn excel_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-excel-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-excel-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("scans.xlsx");
@@ -72,7 +72,7 @@ fn hidden_fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../io/tests/fixtures/excel/hidden.xlsx")
 }
 
-fn sheet_names(h: &Harness<'static, SheafApp>, book: usize) -> Vec<String> {
+fn sheet_names(h: &Harness<'static, ArgosApp>, book: usize) -> Vec<String> {
     project(h).workbooks().nth(book).unwrap().sheets.iter().map(|s| s.name.clone()).collect()
 }
 
@@ -212,7 +212,7 @@ fn new_sheets_mode_adds_the_workbook_sheets_to_the_active_book() {
     h.state_mut().start_import(Some(vec![file]), ImportPick::Excel);
     settle(&mut h);
     click(&mut h, "Import Mode");
-    h.state_mut().import_excel.as_mut().unwrap().set_mode(sheaf_io::batch::ImportMode::NewSheet);
+    h.state_mut().import_excel.as_mut().unwrap().set_mode(argos_io::batch::ImportMode::NewSheet);
     settle(&mut h);
     click(&mut h, "OK");
     assert_eq!(project(&h).workbooks().count(), 1);
@@ -242,7 +242,7 @@ fn exporting_writes_the_ticked_sheets_and_reads_back_equal() {
     let source = excel_file("export-src");
     let mut h = start(vec![source.clone()]);
     let book = project(&h).workbooks().next().unwrap().id;
-    let out = std::env::temp_dir().join(format!("sheaf-app-excel-export-{}", std::process::id())).join("out.xlsx");
+    let out = std::env::temp_dir().join(format!("argos-app-excel-export-{}", std::process::id())).join("out.xlsx");
     std::fs::create_dir_all(out.parent().unwrap()).unwrap();
     let _ = std::fs::remove_file(&out);
     let ctx = h.ctx.clone();
@@ -276,7 +276,7 @@ fn exporting_over_a_file_that_is_not_a_workbook_fails_and_leaves_it() {
     let source = excel_file("export-guard");
     let mut h = start(vec![source]);
     let book = project(&h).workbooks().next().unwrap().id;
-    let out = std::env::temp_dir().join(format!("sheaf-app-excel-guard-{}.xlsx", std::process::id()));
+    let out = std::env::temp_dir().join(format!("argos-app-excel-guard-{}.xlsx", std::process::id()));
     std::fs::write(&out, "precious notes").unwrap();
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::ExportExcel(book), &ctx);
@@ -295,16 +295,16 @@ fn the_data_connector_changes_the_sheets_of_an_excel_book() {
     let path = excel_file("connector");
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let opts = ExcelOptions { sheets: vec![sheaf_io::excel::SheetRef::Name("Scan 1".into())], ..Default::default() };
-    let imported = sheaf_io::import_file_with_excel(
+    let opts = ExcelOptions { sheets: vec![argos_io::excel::SheetRef::Name("Scan 1".into())], ..Default::default() };
+    let imported = argos_io::import_file_with_excel(
         &path,
-        sheaf_io::ImportKind::Auto,
+        argos_io::ImportKind::Auto,
         &Default::default(),
         &Default::default(),
         &opts,
     )
     .unwrap();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
     let books = project(&h).workbooks().count();
     h.state_mut().apply(Action::DataConnector(book), &ctx);
@@ -316,7 +316,7 @@ fn the_data_connector_changes_the_sheets_of_an_excel_book() {
     assert_eq!(d.reimport_into, Some(book));
     assert!(d.is_ticked("Scan 1") && !d.is_ticked("Scan 2"), "the saved sheet is ticked");
     d.start_from_saved(
-        ExcelOptions { sheets: vec![sheaf_io::excel::SheetRef::Name("Scan 2".into())], ..Default::default() },
+        ExcelOptions { sheets: vec![argos_io::excel::SheetRef::Name("Scan 2".into())], ..Default::default() },
         book,
     );
     settle(&mut h);

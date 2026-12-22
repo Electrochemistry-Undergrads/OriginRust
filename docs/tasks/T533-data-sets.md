@@ -3,7 +3,7 @@
 **Status:** done 2026-11-30 (Claude Windows "claude:work", workbook-model.md 13v). Columns become data sets with
 replicates through `Group`/`Role` user parameters, as T447's Prism import sets them. Worksheet > Data Sets > Group
 Selected Columns... names a data set. Summarize Replicates writes each data set's Mean, SD and N per row into a new
-Summary sheet, and Summarize and Plot Mean +/- SD also graphs the means with SD error bars. Sheaf's own design.
+Summary sheet, and Summarize and Plot Mean +/- SD also graphs the means with SD error bars. Argos's own design.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Life Science structured tables".
 
 ## Left

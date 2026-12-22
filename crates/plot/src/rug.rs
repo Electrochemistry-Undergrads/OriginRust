@@ -6,8 +6,8 @@ use crate::layout::outward_extent;
 use crate::scene::{Item, Stroke, line_to, move_to};
 use crate::ticks::ResolvedAxis;
 use crate::{LayerGeometry, Rect};
-use sheaf_core::Color;
-use sheaf_core::graph::{Axis, AxisSide, Layer, Plot, PlotKind, Rug};
+use argos_core::Color;
+use argos_core::graph::{Axis, AxisSide, Layer, Plot, PlotKind, Rug};
 
 /// Size of the panel across the axis, in points: a percentage of the average of the frame's width and height.
 pub(crate) fn extent(rug: &Rug, f: Rect) -> f64 {

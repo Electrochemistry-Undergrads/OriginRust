@@ -16,7 +16,7 @@ static void put(Worksheet &wks, int col, const vector<double> &v)
 
 // kind: 1 one-sample t, 2 two-sample t, 3 paired t, 4 one-way ANOVA; mode 0 power, 1 sample size;
 // tail 0 two-sided, 1 upper; (a, b, sd): Mean1, Mean2, SD for the t tests, Level, CSS, SD for the ANOVA.
-double sheaf_pss(int kind, int mode, int tail, double alpha, double a, double b, double sd, double hv)
+double argos_pss(int kind, int mode, int tail, double alpha, double a, double b, double sd, double hv)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset ds(wks, 0);

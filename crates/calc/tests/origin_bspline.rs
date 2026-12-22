@@ -11,7 +11,7 @@
 //! through the two nearest data points whatever the smoothing. Tolerance: 1e-10 relative unless
 //! stated.
 
-use sheaf_calc::{InterpMethod, InterpOptions, interp1};
+use argos_calc::{InterpMethod, InterpOptions, interp1};
 
 const TOL: f64 = 1e-10;
 
@@ -265,7 +265,7 @@ fn the_default_factor_and_the_straight_continuation_match_origin() {
 
 #[test]
 fn missing_and_repeat_options_apply_outside_the_data() {
-    use sheaf_calc::Extrapolation;
+    use argos_calc::Extrapolation;
     let x: Vec<f64> = (0..6).map(f64::from).collect();
     let y = [1.0, 4.0, 2.0, 8.0, 5.0, 6.0];
     let o = |extrapolation| InterpOptions { extrapolation, ..bspline() };
@@ -565,7 +565,7 @@ fn smoothing_factor_reproduces_origin_on_uneven_data() {
 
 #[test]
 fn smoothing_spline_residual_sum_is_close_to_the_factor() {
-    let (spline, fp) = sheaf_calc::dierckx::smoothing_spline(&UNEVEN_X, &UNEVEN_Y, 0.3).unwrap();
+    let (spline, fp) = argos_calc::dierckx::smoothing_spline(&UNEVEN_X, &UNEVEN_Y, 0.3).unwrap();
     assert!((fp - 0.3).abs() <= 0.001 * 0.3, "{fp}");
     let direct: f64 = UNEVEN_X.iter().zip(&UNEVEN_Y).map(|(&x, &y)| (spline.eval(x) - y).powi(2)).sum();
     assert!((direct - fp).abs() < 1e-9, "{direct} vs {fp}");

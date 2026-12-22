@@ -3,27 +3,27 @@
 //! none touches the user's real recovery folder.
 
 use super::*;
-use sheaf_io::recovery::{self, Session};
+use argos_io::recovery::{self, Session};
 use std::time::Duration;
 
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-autosave-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-autosave-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 /// Starts the application with a recovery folder (and, when given, a settings file).
-fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup =
         Startup { paths, recovery_dir: Some(recovery_dir.to_path_buf()), settings_path, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
@@ -34,7 +34,7 @@ fn start_in(paths: Vec<PathBuf>, recovery_dir: &Path, settings_path: Option<Path
 const WORKER_WAIT: Duration = Duration::from_secs(300);
 
 /// Runs frames until the worker thread has written the recovery (the sidecar comes last).
-fn wait_for_write(h: &mut Harness<'static, SheafApp>) {
+fn wait_for_write(h: &mut Harness<'static, ArgosApp>) {
     let sidecar = h.state().autosave.project_path().unwrap().with_extension("json");
     let deadline = std::time::Instant::now() + WORKER_WAIT;
     while std::time::Instant::now() < deadline {
@@ -49,7 +49,7 @@ fn wait_for_write(h: &mut Harness<'static, SheafApp>) {
 
 /// Runs frames until the recovery file is gone (T635): its removal after an undo back to the saved state is
 /// the worker's job, which a loaded machine can hold back.
-fn wait_gone(h: &mut Harness<'static, SheafApp>) {
+fn wait_gone(h: &mut Harness<'static, ArgosApp>) {
     let deadline = std::time::Instant::now() + WORKER_WAIT;
     while std::time::Instant::now() < deadline {
         h.step();
@@ -61,7 +61,7 @@ fn wait_gone(h: &mut Harness<'static, SheafApp>) {
     panic!("the recovery file was not removed");
 }
 
-fn recovery_file(h: &Harness<'static, SheafApp>) -> PathBuf {
+fn recovery_file(h: &Harness<'static, ArgosApp>) -> PathBuf {
     h.state().autosave.project_path().unwrap()
 }
 
@@ -83,7 +83,7 @@ fn files_with_extension(dir: &Path, ext: &str) -> usize {
     std::fs::read_dir(dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == ext)).count()
 }
 
-fn warnings_containing(h: &Harness<'static, SheafApp>, text: &str) -> usize {
+fn warnings_containing(h: &Harness<'static, ArgosApp>, text: &str) -> usize {
     h.state().logs.messages.iter().filter(|m| m.text.contains(text)).count()
 }
 
@@ -188,12 +188,12 @@ fn a_clean_exit_removes_the_recovery_file() {
     let mut h = start_in(vec![data_file("autosave-exit")], &dir, None);
     h.state_mut().autosave.advance(11 * MINUTE);
     wait_for_write(&mut h);
-    assert_eq!(files_with_extension(&dir, "sheaf"), 1);
+    assert_eq!(files_with_extension(&dir, "argos"), 1);
     menu(&mut h, "File", "Exit");
     click(&mut h, "Don't save");
     assert!(h.state().quit_confirmed);
     eframe::App::on_exit(h.state_mut(), None);
-    assert_eq!(files_with_extension(&dir, "sheaf"), 0);
+    assert_eq!(files_with_extension(&dir, "argos"), 0);
     assert_eq!(files_with_extension(&dir, "json"), 0);
     assert_eq!(files_with_extension(&dir, "lock"), 0);
 }
@@ -214,7 +214,7 @@ fn a_normal_save_clears_the_recovery_file() {
     h.state_mut().autosave.advance(11 * MINUTE);
     wait_for_write(&mut h);
     assert!(recovery_file(&h).exists());
-    let target = scratch("save-target").join("lab.sheaf");
+    let target = scratch("save-target").join("lab.argos");
     assert!(h.state_mut().save_to(target.clone()));
     settle(&mut h);
     assert!(!recovery_file(&h).exists());
@@ -253,7 +253,7 @@ fn a_failed_clear_is_retried_until_the_files_are_gone() {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
         return;
     }
-    let target = scratch("clear-retry-target").join("lab.sheaf");
+    let target = scratch("clear-retry-target").join("lab.argos");
     assert!(h.state_mut().save_to(target));
     settle(&mut h);
     assert!(file.exists(), "the folder is read-only, so the file is still there");
@@ -302,10 +302,10 @@ fn start_up_without_a_recovery_folder_neither_scans_nor_writes() {
 #[test]
 fn a_planted_orphan_shows_the_dialog_at_start_up() {
     let dir = scratch("offer");
-    planted(&dir, Some(Path::new("/work/lab.sheaf")));
+    planted(&dir, Some(Path::new("/work/lab.argos")));
     let h = start_in(Vec::new(), &dir, None);
-    assert!(has_label(&h, "Sheaf found work that was not saved"));
-    assert!(has_label(&h, "lab.sheaf"));
+    assert!(has_label(&h, "Argos found work that was not saved"));
+    assert!(has_label(&h, "lab.argos"));
     assert!(has_label_containing(&h, "Saved"));
     assert!(has_label(&h, "Recover"));
     assert!(has_label(&h, "Discard"));
@@ -323,7 +323,7 @@ fn an_orphan_without_a_known_file_is_called_untitled() {
 #[test]
 fn several_orphans_are_counted_and_the_buttons_act_on_the_newest() {
     let dir = scratch("several");
-    let project = planted(&dir, Some(Path::new("/work/old.sheaf")));
+    let project = planted(&dir, Some(Path::new("/work/old.argos")));
     let old = recovery::list_orphans(&dir).remove(0);
     // Make the first one older, then plant a newer one.
     std::fs::OpenOptions::new()
@@ -332,20 +332,20 @@ fn several_orphans_are_counted_and_the_buttons_act_on_the_newest() {
         .unwrap()
         .set_modified(std::time::SystemTime::now() - 60 * MINUTE)
         .unwrap();
-    plant_orphan(&dir, &project, Some(Path::new("/work/new.sheaf")));
+    plant_orphan(&dir, &project, Some(Path::new("/work/new.argos")));
     let mut h = start_in(Vec::new(), &dir, None);
-    assert!(has_label(&h, "new.sheaf"));
+    assert!(has_label(&h, "new.argos"));
     assert!(has_label_containing(&h, "There are 2 recoveries"));
     click(&mut h, "Discard");
     assert_eq!(orphans(&dir), 1);
-    assert!(has_label(&h, "old.sheaf"), "the next one is offered");
+    assert!(has_label(&h, "old.argos"), "the next one is offered");
     assert!(!has_label_containing(&h, "There are"));
 }
 
 #[test]
 fn recover_opens_the_project_modified_with_our_own_copy_and_removes_the_orphan() {
     let dir = scratch("recover");
-    let original = scratch("recover-original").join("lab.sheaf");
+    let original = scratch("recover-original").join("lab.argos");
     let project = planted(&dir, Some(&original));
     let mut h = start_in(Vec::new(), &dir, None);
     assert_eq!(orphans(&dir), 1);
@@ -359,22 +359,22 @@ fn recover_opens_the_project_modified_with_our_own_copy_and_removes_the_orphan()
     // This run's own copy exists and holds the project.
     let own = recovery_file(&h);
     assert!(own.exists());
-    let loaded = sheaf_io::project_file::load(&own).unwrap();
+    let loaded = argos_io::project_file::load(&own).unwrap();
     assert_eq!(content(&loaded), content(&project));
-    assert_eq!(files_with_extension(&dir, "sheaf"), 1, "only our copy is left");
-    assert!(!has_label(&h, "Sheaf found work that was not saved"));
+    assert_eq!(files_with_extension(&dir, "argos"), 1, "only our copy is left");
+    assert!(!has_label(&h, "Argos found work that was not saved"));
 }
 
 #[test]
 fn a_recovered_project_that_is_saved_goes_to_the_file_the_user_names() {
     let dir = scratch("recover-save");
-    let project = planted(&dir, Some(Path::new("/work/lab.sheaf")));
+    let project = planted(&dir, Some(Path::new("/work/lab.argos")));
     let mut h = start_in(Vec::new(), &dir, None);
     click(&mut h, "Recover");
-    let target = scratch("recover-save-target").join("kept.sheaf");
+    let target = scratch("recover-save-target").join("kept.argos");
     assert!(h.state_mut().save_to(target.clone()));
     settle(&mut h);
-    assert_eq!(content(&sheaf_io::project_file::load(&target).unwrap()), content(&project));
+    assert_eq!(content(&argos_io::project_file::load(&target).unwrap()), content(&project));
     assert!(h.state().recovered_from.is_none());
     assert!(!recovery_file(&h).exists(), "saved, so the recovery copy is cleared");
 }
@@ -406,10 +406,10 @@ fn discard_removes_the_orphan() {
     let mut h = start_in(Vec::new(), &dir, None);
     click(&mut h, "Discard");
     assert_eq!(orphans(&dir), 0);
-    assert_eq!(files_with_extension(&dir, "sheaf"), 0);
+    assert_eq!(files_with_extension(&dir, "argos"), 0);
     assert_eq!(files_with_extension(&dir, "json"), 0);
     assert!(!h.state().doc.dirty, "nothing was opened");
-    assert!(!has_label(&h, "Sheaf found work that was not saved"));
+    assert!(!has_label(&h, "Argos found work that was not saved"));
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn later_keeps_the_orphan() {
     planted(&dir, None);
     let mut h = start_in(Vec::new(), &dir, None);
     click(&mut h, "Later");
-    assert!(!has_label(&h, "Sheaf found work that was not saved"));
+    assert!(!has_label(&h, "Argos found work that was not saved"));
     assert_eq!(orphans(&dir), 1);
     // The next start offers it again.
     let again = start_in(Vec::new(), &dir, None);
@@ -429,7 +429,7 @@ fn later_keeps_the_orphan() {
 fn a_recovery_that_cannot_be_read_says_so_and_stays() {
     let dir = scratch("corrupt");
     let id = plant_orphan(&dir, &Project::new(), None);
-    std::fs::write(dir.join(format!("{id}.sheaf")), b"not a project").unwrap();
+    std::fs::write(dir.join(format!("{id}.argos")), b"not a project").unwrap();
     let mut h = start_in(Vec::new(), &dir, None);
     click(&mut h, "Recover");
     assert!(has_label(&h, "Could not recover the project"));
@@ -515,13 +515,13 @@ fn the_autosave_and_options_menu_entries_are_enabled() {
 fn undo_to_saved_clears_recovery_and_redo_writes_it_again() {
     let dir = scratch("undo-saved");
     let mut h = start_in(vec![data_file("autosave-undo-saved")], &dir, None);
-    let target = scratch("undo-saved-target").join("saved.sheaf");
+    let target = scratch("undo-saved-target").join("saved.argos");
     assert!(h.state_mut().save_to(target));
     h.state_mut().doc.apply("Edit", |p| p.add_workbook("after save"));
     h.state_mut().autosave.advance(11 * MINUTE);
     wait_for_write(&mut h);
     assert!(recovery_file(&h).exists());
-    let invalid_target = dir.join("missing-folder").join("cannot-save.sheaf");
+    let invalid_target = dir.join("missing-folder").join("cannot-save.argos");
     assert!(!h.state_mut().save_to(invalid_target));
     assert!(h.state().doc.dirty, "a failed save does not move the checkpoint");
     h.state_mut().doc.undo();
@@ -540,7 +540,7 @@ fn undo_to_saved_clears_recovery_and_redo_writes_it_again() {
 fn undo_while_worker_is_blocked_schedules_cleanup_after_the_write() {
     let dir = scratch("undo-during-write");
     let mut h = start_in(vec![data_file("autosave-undo-pending")], &dir, None);
-    let target = scratch("undo-pending-target").join("saved.sheaf");
+    let target = scratch("undo-pending-target").join("saved.argos");
     assert!(h.state_mut().save_to(target));
     h.state_mut().doc.apply("Edit", |p| p.add_workbook("after save"));
     let release = h.state_mut().autosave.pause_next_write();
@@ -577,7 +577,7 @@ fn undo_in_a_recovered_project_remains_dirty_until_saved() {
     assert!(h.state().doc.dirty);
     settle(&mut h);
     assert!(recovery_file(&h).exists());
-    let target = scratch("recover-undo-target").join("saved.sheaf");
+    let target = scratch("recover-undo-target").join("saved.argos");
     assert!(h.state_mut().save_to(target));
     settle(&mut h);
     assert!(!h.state().doc.dirty);

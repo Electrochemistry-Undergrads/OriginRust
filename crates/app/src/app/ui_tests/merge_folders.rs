@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::project::Folder;
+use argos_core::project::Folder;
 
 const NAMES: [&str; 8] = ["RootZ", "RootA", "LocalZ", "LocalA", "ChildZ", "OtherZ", "ChildA", "DeepA"];
 
-fn fixture(tag: &str) -> (Harness<'static, SheafApp>, Vec<WindowId>) {
+fn fixture(tag: &str) -> (Harness<'static, ArgosApp>, Vec<WindowId>) {
     let mut h = start(vec![data_file(tag)]);
     let ys: Vec<_> = {
         let b = project(&h).workbooks().next().unwrap();
@@ -49,12 +49,12 @@ fn fixture(tag: &str) -> (Harness<'static, SheafApp>, Vec<WindowId>) {
     (h, ids)
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "Merge Graph Windows..."]);
     assert!(h.state().merge_graphs.is_some());
 }
 
-fn source(h: &mut Harness<'static, SheafApp>, current: &str, next: &str) {
+fn source(h: &mut Harness<'static, ArgosApp>, current: &str, next: &str) {
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(current)).click();
     settle(h);
     click(h, next);
@@ -85,7 +85,7 @@ fn extra_grid_layers_are_included_in_preview_and_in_the_undoable_merge() {
 
 #[test]
 fn merge_panel_labels_follow_source_order_and_the_dialog_draft() {
-    use sheaf_core::layers::NewLayerKind;
+    use argos_core::layers::NewLayerKind;
     let (mut h, ids) = fixture("merge-panel-labels");
     h.state_mut().doc.apply("Second axis", |p| {
         p.graph_mut(ids[3]).unwrap().add_layer(NewLayerKind::RightY, 0).unwrap();
@@ -116,7 +116,7 @@ fn merge_panel_labels_follow_source_order_and_the_dialog_draft() {
     let titles: Vec<_> = merged.layers.iter().map(|l| l.labels.first().map(|label| label.text.as_str())).collect();
     assert_eq!(titles, [Some("(A)/a 01#"), Some("(B)/b 02#"), None]);
     assert!(merged.layers[0].labels[0].x > 0.5 && merged.layers[0].labels[0].y > 0.0);
-    let svg = sheaf_plot::render_svg(project(&h), merged.id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), merged.id).unwrap();
     assert!(svg.contains("(A)/a 01#") && svg.contains("(B)/b 02#"));
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
@@ -129,7 +129,7 @@ fn common_scale_preview_and_merge_use_the_sources_displayed_axis_ranges() {
     h.state_mut().doc.apply("Set X limits", |p| {
         for (id, from, to) in [(first, 100.0, 1.0), (second, 1.0, 10.0)] {
             let axis = &mut p.graph_mut(id).unwrap().layers[0].x_axis;
-            axis.scale = sheaf_core::graph::ScaleKind::Log10;
+            axis.scale = argos_core::graph::ScaleKind::Log10;
             axis.min = Some(from);
             axis.max = Some(to);
         }
@@ -137,7 +137,7 @@ fn common_scale_preview_and_merge_use_the_sources_displayed_axis_ranges() {
     settle(&mut h);
     let before = project(&h).clone();
     let resolved_y = [first, second].map(|id| {
-        let axis = &sheaf_plot::layout_geometry(&before, id).unwrap()[0].y;
+        let axis = &argos_plot::layout_geometry(&before, id).unwrap()[0].y;
         axis.max - axis.min
     });
     assert_ne!(resolved_y[0], resolved_y[1]);
@@ -165,7 +165,7 @@ fn common_scale_preview_and_merge_use_the_sources_displayed_axis_ranges() {
 
 #[test]
 fn turning_off_source_grouping_reflows_the_preview_and_keeps_linked_axes_together() {
-    use sheaf_core::layers::NewLayerKind;
+    use argos_core::layers::NewLayerKind;
 
     let (mut h, ids) = fixture("merge-source-grouping");
     h.state_mut().doc.apply("Independent layer and linked axis", |p| {
@@ -216,7 +216,7 @@ fn the_active_page_can_be_previewed_and_merged_in_a_one_graph_project() {
     click(&mut h, "OK");
     let mut expected = before.clone();
     expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions {
+        .merge_graphs(&argos_core::merge::MergeOptions {
             sources: vec![first],
             allow_single_source: true,
             ..Default::default()
@@ -258,7 +258,7 @@ fn open_folder_uses_current_window_visibility_and_includes_multilayer_graphs() {
     click(&mut h, "OK");
     let mut expected = before;
     expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions {
+        .merge_graphs(&argos_core::merge::MergeOptions {
             sources: vec![ids[2]],
             allow_single_source: true,
             ..Default::default()
@@ -289,7 +289,7 @@ fn include_embedded_adds_graphs_from_the_folders_books_and_deduplicates_windows(
     click(&mut h, "OK");
 
     let mut expected = before;
-    let opts = sheaf_core::merge::MergeOptions {
+    let opts = argos_core::merge::MergeOptions {
         sources: [5, 4, 2, 3].map(|i| ids[i]).to_vec(),
         allow_single_source: true,
         ..Default::default()
@@ -308,7 +308,7 @@ fn active_folder_merges_only_its_graphs_in_the_measured_order_and_undoes_once() 
     click(&mut h, "OK");
     let mut expected = before.clone();
     let merged = expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
+        .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
     assert_eq!(project(&h), &expected);
     assert_eq!(h.state().active, Some(merged));
@@ -323,7 +323,7 @@ fn active_folder_merges_only_its_graphs_in_the_measured_order_and_undoes_once() 
 fn recursive_folder_uses_native_depth_first_name_order_and_renders_only_chosen_legends() {
     let (mut h, ids) = fixture("merge-folder-recursive");
     let dir = save_dir("merge-folder-recursive");
-    let fixture = dir.join("fixture.sheaf");
+    let fixture = dir.join("fixture.argos");
     h.state_mut().save_to(fixture.clone());
     println!("MERGE_FOLDER_FIXTURE={}", fixture.display());
     let before = project(&h).clone();
@@ -332,18 +332,18 @@ fn recursive_folder_uses_native_depth_first_name_order_and_renders_only_chosen_l
     click(&mut h, "OK");
     let mut expected = before;
     let sources = [2, 3, 6, 7, 4].map(|i| ids[i]).to_vec();
-    let merged = expected.merge_graphs(&sheaf_core::merge::MergeOptions { sources, ..Default::default() }).unwrap();
+    let merged = expected.merge_graphs(&argos_core::merge::MergeOptions { sources, ..Default::default() }).unwrap();
     assert_eq!(project(&h), &expected);
     let g = project(&h).graph(merged).unwrap();
     let names: Vec<_> = g.layers.iter().map(|l| l.legend.text.as_deref().unwrap()).collect();
     assert_eq!(names, ["LocalZ", "LocalA", "ChildA", "DeepA", "ChildZ"]);
-    let svg = sheaf_plot::render_svg(project(&h), merged).unwrap();
+    let svg = argos_plot::render_svg(project(&h), merged).unwrap();
     std::fs::write(dir.join("recursive.svg"), &svg).unwrap();
     for name in names {
         assert!(svg.contains(name), "{name}");
     }
     assert!(!svg.contains("OtherZ") && !svg.contains("RootZ") && !svg.contains("RootA"));
-    h.state_mut().save_to(dir.join("recursive.sheaf"));
+    h.state_mut().save_to(dir.join("recursive.argos"));
 }
 
 #[test]
@@ -364,7 +364,7 @@ fn root_includes_implicit_graphs_and_cancel_discards_folder_modes() {
     click(&mut h, "OK");
     let mut expected = before;
     expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions { sources: vec![ids[0], ids[1]], ..Default::default() })
+        .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[0], ids[1]], ..Default::default() })
         .unwrap();
     assert_eq!(project(&h), &expected);
 }
@@ -385,7 +385,7 @@ fn folder_modes_keep_specified_ticks_and_existing_project_source_order() {
     click(&mut h, "OK");
     let mut expected = before;
     expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions { sources: ids[1..].to_vec(), ..Default::default() })
+        .merge_graphs(&argos_core::merge::MergeOptions { sources: ids[1..].to_vec(), ..Default::default() })
         .unwrap();
     assert_eq!(project(&h), &expected);
 }
@@ -401,7 +401,7 @@ fn the_folder_is_captured_and_tree_edits_cannot_retarget_a_merge() {
     click(&mut h, "OK");
     let mut expected = before;
     expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
+        .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
     assert_eq!(project(&h), &expected);
 
@@ -480,7 +480,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
     click(&mut h, "OK");
     let mut expected = before.clone();
     let merged = expected
-        .merge_graphs(&sheaf_core::merge::MergeOptions {
+        .merge_graphs(&argos_core::merge::MergeOptions {
             sources: vec![ids[2], ids[3]],
             keep_sources: false,
             ..Default::default()
@@ -498,7 +498,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
     let saved_graph = project(&h).graph(merged).unwrap().clone();
     let saved_root = project(&h).root.clone();
     let dir = save_dir("merge-folder-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("folders.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

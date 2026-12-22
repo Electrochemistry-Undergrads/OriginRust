@@ -11,9 +11,9 @@
 use super::PanelData;
 use crate::actions::Action;
 use crate::dialogs::graph_props::PropsTab;
+use argos_core::graph::{Graph, Plot};
+use argos_core::{Project, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
-use sheaf_core::graph::{Graph, Plot};
-use sheaf_core::{Project, WindowId};
 
 const ROW_H: f32 = 18.0;
 const INDENT: f32 = 14.0;
@@ -25,7 +25,7 @@ pub struct ObjectsState {
 }
 
 /// A column as the tree names it: `[Book1]Sheet1!B`, or its short name in the sheet shown.
-fn column_label(project: &Project, id: sheaf_core::ColumnId) -> String {
+fn column_label(project: &Project, id: argos_core::ColumnId) -> String {
     match project.locate(id) {
         Some((b, s, c)) => format!("[{}]{}!{}", b.name, s.name, c.short_name),
         None => "(deleted column)".to_string(),
@@ -33,8 +33,8 @@ fn column_label(project: &Project, id: sheaf_core::ColumnId) -> String {
 }
 
 /// The operation tree of workbook `book` (T443).
-fn book_tree(ui: &mut egui::Ui, project: &Project, book: &sheaf_core::Workbook, actions: &mut Vec<Action>) {
-    use sheaf_core::column::RecalcMode;
+fn book_tree(ui: &mut egui::Ui, project: &Project, book: &argos_core::Workbook, actions: &mut Vec<Action>) {
+    use argos_core::column::RecalcMode;
     let ops = project.book_operations(book.id);
     egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
         ui.strong(book.name.as_str());
@@ -276,15 +276,15 @@ pub fn set_layer_visible(project: &mut Project, graph: WindowId, layer: usize, v
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::ColumnData;
-    use sheaf_core::template::Template;
+    use argos_core::ColumnData;
+    use argos_core::template::Template;
 
     #[test]
     fn plots_and_layers_can_be_hidden_and_shown() {
         let mut p = Project::new();
         let book = p.add_workbook("w");
-        let x = p.add_column(book, 0, sheaf_core::Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
-        let y = p.add_column(book, 0, sheaf_core::Designation::Y, ColumnData::numeric(vec![3.0, 4.0])).unwrap();
+        let x = p.add_column(book, 0, argos_core::Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
+        let y = p.add_column(book, 0, argos_core::Designation::Y, ColumnData::numeric(vec![3.0, 4.0])).unwrap();
         let _ = x;
         let g = p.add_graph(Template::default());
         p.add_plot(g, 0, y).unwrap();

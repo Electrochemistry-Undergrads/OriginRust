@@ -22,7 +22,7 @@ The shared analysis-tool frame and its tools behave like Origin's X-Function dia
 3. **Smoothing methods:** add Lowess, Loess and Binomial to `crates/calc/src/smooth.rs` and the dialog.
    Get reference numbers from Origin (`smooth` X-function, `method:=lowess|loess|binomial`) with
    `tools/origin-ref/run-labtalk.ps1`, commit as fixtures like `smooth-suite1.labtalk.txt`.
-4. **Find Peaks options:** Sheaf uses "Neighbours compared" and keep rules; Origin's pkFind has
+4. **Find Peaks options:** Argos uses "Neighbours compared" and keep rules; Origin's pkFind has
    smoothing points, direction, height/width thresholds, foot height, max half width and "residual
    after 1st derivative" (spec only, not run). Measure pkFind with `pkfind-suite*.labtalk.txt` as a
    template, then add the options to `crates/calc/src/peaks.rs`.

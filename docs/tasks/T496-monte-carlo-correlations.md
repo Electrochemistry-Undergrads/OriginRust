@@ -1,7 +1,7 @@
 # T496: Monte Carlo correlated inputs and output histogram
 
 **Status:** done 2026-11-27 (Claude Windows "claude:3", statistics 51). Left items of T393/T490; Origin 2027's Monte
-Carlo app was not run, so this is Sheaf's own.
+Carlo app was not run, so this is Argos's own.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Monte Carlo simulation workflow".
 
 ## What it does

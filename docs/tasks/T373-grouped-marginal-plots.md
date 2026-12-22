@@ -1,7 +1,7 @@
 # T373: Grouped marginal plots
 
 **Status:** done 2026-11-22 (Claude Windows "claude:1", graphing 32), not measured (Origin 2021b feature;
-Origin 2016 has no grouped version). `sheaf plot -t marginal-histograms|marginal-box-charts --group G` draws a
+Origin 2016 has no grouped version). `argos plot -t marginal-histograms|marginal-box-charts --group G` draws a
 scatter per group with each group's histogram (half transparent) or box (side by side) in the margins, in the
 group's colour; `Project::plot_marginal_groups`, `PlotDecor::marginal_slot`. With one Y column, every
 `--group` plot now titles its Y axis with that column's name instead of the first group's value.

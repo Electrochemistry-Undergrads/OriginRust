@@ -5,7 +5,7 @@
 #[path = "fixtures/arima_se_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::arima::{ArimaOrder, fit_auto, standard_errors};
+use argos_calc::arima::{ArimaOrder, fit_auto, standard_errors};
 
 #[test]
 fn standard_errors_match_the_complex_step() {

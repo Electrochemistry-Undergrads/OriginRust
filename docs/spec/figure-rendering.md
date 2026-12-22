@@ -1,7 +1,7 @@
 # Figure rendering
 
-**Summary.** A graph in the document model (`sheaf-core::graph`) says what to draw and in which
-style. The `sheaf-plot` crate turns a graph plus the project's column data into a *scene*: a flat
+**Summary.** A graph in the document model (`argos-core::graph`) says what to draw and in which
+style. The `argos-plot` crate turns a graph plus the project's column data into a *scene*: a flat
 list of lines, polygons and positioned text in page coordinates. One scene is written out as SVG.
 PNG is made by rasterising that SVG, PDF by converting that SVG, and the application window shows
 the same rasterised image. Because every output comes from the same scene, a figure looks the same

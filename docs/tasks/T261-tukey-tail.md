@@ -2,10 +2,10 @@
 
 **Status:** done 2026-11-20 (Claude Windows "claude:2"), measured against Origin 2016 on 2026-11-20.
 HANDOFF "Next candidates" A1. Running both programs showed Origin's Tukey p-values and interval ends
-differing from Sheaf's while the differences, SEs and q agreed to 1e-14. Checking against SciPy's
-`studentized_range` and an adaptive high-precision quadrature showed that Sheaf was the accurate one
+differing from Argos's while the differences, SEs and q agreed to 1e-14. Checking against SciPy's
+`studentized_range` and an adaptive high-precision quadrature showed that Argos was the accurate one
 and Origin 2016 is off by about 1e-7 absolute (3.4 % on a p of 1.3e-6), so Origin is not followed
-here. Sheaf's own small p-values still lost up to ~1e-5 relative to the `1 - cdf` cancellation;
+here. Argos's own small p-values still lost up to ~1e-5 relative to the `1 - cdf` cancellation;
 `ptukey_upper` now computes `P(Q > q)` directly to about 1e-9 relative.
 **Size:** S. **Source:** HANDOFF.md "Next candidates" A1;
 `re-workspace/scratch/origin-diff/stats-fit/REPORT.md`.

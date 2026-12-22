@@ -1,11 +1,11 @@
 //! Custom object colours keep captured targets, drafts, presets and history independent.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::straight_line::StraightLine;
+use argos_core::Color;
+use argos_core::graph::{Font, TextLabel};
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::straight_line::StraightLine;
 
-fn open(h: &mut Harness<'static, SheafApp>, fill: bool) {
+fn open(h: &mut Harness<'static, ArgosApp>, fill: bool) {
     let prefix = if fill { "Fill Color" } else { "Line Color" };
     click(h, &format!("Format toolbar: {prefix}"));
     click(h, &format!("{prefix}: Custom RGB..."));
@@ -15,7 +15,7 @@ fn prefix(fill: bool) -> &'static str {
     if fill { "Object fill color" } else { "Object line color" }
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, fill: bool, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: {name}", prefix(fill))).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -27,7 +27,7 @@ fn channel(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str, value: &s
     settle(h);
 }
 
-fn seed(h: &Harness<'static, SheafApp>, fill: bool, values: [&str; 3]) {
+fn seed(h: &Harness<'static, ArgosApp>, fill: bool, values: [&str; 3]) {
     for (name, expected) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         assert_eq!(
             h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: {name}", prefix(fill)))
@@ -39,13 +39,13 @@ fn seed(h: &Harness<'static, SheafApp>, fill: bool, values: [&str; 3]) {
     }
 }
 
-fn closed(h: &Harness<'static, SheafApp>, fill: bool) {
+fn closed(h: &Harness<'static, ArgosApp>, fill: bool) {
     let root = if fill { "Fill Color" } else { "Line Color" };
     assert!(h.query_by_label(&format!("{}: Red", prefix(fill))).is_none());
     assert!(h.query_by_label(&format!("{root}: Black")).is_none());
 }
 
-fn rgb(h: &mut Harness<'static, SheafApp>, fill: bool, values: [&str; 3]) {
+fn rgb(h: &mut Harness<'static, ArgosApp>, fill: bool, values: [&str; 3]) {
     open(h, fill);
     for (name, value) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         channel(h, fill, name, value);
@@ -74,7 +74,7 @@ fn html_fill_uses_the_captured_object_and_one_undo() {
     assert_eq!(project(&h), &before);
 }
 
-fn html_value(h: &Harness<'static, SheafApp>, fill: bool) -> Option<String> {
+fn html_value(h: &Harness<'static, ArgosApp>, fill: bool) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: HTML", prefix(fill)))
         .accesskit_node()
         .value()
@@ -188,10 +188,10 @@ fn html_fill_and_line_keep_styles_wells_and_project_roundtrips() {
     layer.shapes[3].color = Color::rgb(200, 40, 100);
     assert_eq!(project(&h), &expected);
     let layer = &expected.graph(id).unwrap().layers[0];
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = dir.join(format!("colored.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         let got = &reopened.project.graphs().next().unwrap().layers[0];
         assert_eq!(got.shapes, layer.shapes);
         assert_eq!(got.labels, layer.labels);
@@ -363,12 +363,12 @@ fn custom_object_colors_keep_styles_geometry_svg_and_both_project_formats() {
     assert_eq!(expected.labels, before.labels);
     assert_eq!(expected.legend.font, before.legend.font);
     assert_eq!(expected.legend.text, before.legend.text);
-    let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
     for color in ["#1183D5", "#141312", "#010203", "#00FF80"] {
         assert!(svg.contains(color), "{color}");
     }
     let dir = save_dir("object-rgb-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("objects.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
@@ -433,7 +433,7 @@ fn classic_presets_replace_unapplied_rgb_drafts_and_seed_the_next_picker() {
     assert_eq!(project(&h), &before);
 }
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -454,15 +454,15 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn select(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, object));
     settle(h);
 }
 
-fn rendered_colors(h: &Harness<'static, SheafApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
-    use sheaf_plot::scene::Item;
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_colors(h: &Harness<'static, ArgosApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
+    use argos_plot::scene::Item;
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = &scene.layers[0];
     let target = layer.objects.iter().find(|o| o.layer == 0 && o.kind == object).unwrap();
     layer.overlay[target.items.clone()]

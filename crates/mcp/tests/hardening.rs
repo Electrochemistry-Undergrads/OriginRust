@@ -2,9 +2,9 @@
 //! name that is another column's long name, links inside the root that point outside it, and names
 //! that two workbooks or columns share.
 
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
 use std::path::PathBuf;
 
 struct Dirs {
@@ -16,7 +16,7 @@ struct Dirs {
 
 impl Dirs {
     fn new(tag: &str) -> Dirs {
-        let base = std::env::temp_dir().join(format!("sheaf-mcp-hard-{tag}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("argos-mcp-hard-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let base = {
             std::fs::create_dir_all(&base).unwrap();
@@ -123,7 +123,7 @@ mod links {
 
     #[test]
     fn save_never_writes_through_a_link_beside_the_target() {
-        for (suffix, points_outside) in [(".bak", true), (".sheaf", true), (".bak", false)] {
+        for (suffix, points_outside) in [(".bak", true), (".argos", true), (".bak", false)] {
             let d = Dirs::new("save");
             let mut s = d.server();
             let target = opened_opj(&mut s, &d);
@@ -316,8 +316,8 @@ fn tool_schemas_show_session_options_but_not_cli_file_operations() {
 
 #[test]
 fn cli_plot_and_fit_specs_match_protocol_results() {
+    use argos_ops::args::{Cli, Command};
     use clap::Parser;
-    use sheaf_ops::args::{Cli, Command};
     let d = Dirs::new("cli-parity");
     let csv = "X,Y,Z\n0,1,2\n1,3,4\n2,5,6\n3,7,8\n4,9,10\n";
     let mut server = d.server();
@@ -327,13 +327,13 @@ fn cli_plot_and_fit_specs_match_protocol_results() {
         "plot",
         json!({"options": {"template": "line", "y": ["B"], "x_title": "Potential", "line_width": 2.0}}),
     ));
-    ok(&call(&mut server, "save_project", json!({"path": "plot.sheaf"})));
-    let saved = sheaf_ops::session::load_project(&d.root.join("plot.sheaf")).unwrap().project;
-    let mut direct = sheaf_core::Project::new();
-    let request = sheaf_ops::import::ImportRequest { files: vec![d.root.join("a.csv")], ..Default::default() };
-    sheaf_ops::import::import_files(&mut direct, &request).unwrap();
+    ok(&call(&mut server, "save_project", json!({"path": "plot.argos"})));
+    let saved = argos_ops::session::load_project(&d.root.join("plot.argos")).unwrap().project;
+    let mut direct = argos_core::Project::new();
+    let request = argos_ops::import::ImportRequest { files: vec![d.root.join("a.csv")], ..Default::default() };
+    argos_ops::import::import_files(&mut direct, &request).unwrap();
     let Command::Plot(cli) = Cli::try_parse_from([
-        "sheaf",
+        "argos",
         "plot",
         "a.csv",
         "-o",
@@ -352,8 +352,8 @@ fn cli_plot_and_fit_specs_match_protocol_results() {
     else {
         panic!()
     };
-    let spec = sheaf_ops::cli_plot::plot_spec(&cli);
-    sheaf_ops::plot::build_graph(&mut direct, &spec, sheaf_core::template::Template::Line).unwrap();
+    let spec = argos_ops::cli_plot::plot_spec(&cli);
+    argos_ops::plot::build_graph(&mut direct, &spec, argos_core::template::Template::Line).unwrap();
     assert_eq!(
         serde_json::to_value(saved.graphs().next().unwrap()).unwrap(),
         serde_json::to_value(direct.graphs().next().unwrap()).unwrap()
@@ -364,7 +364,7 @@ fn cli_plot_and_fit_specs_match_protocol_results() {
         json!({"options": {"model": "linear", "y": ["B"], "rows": "2:5", "confidence": 0.9}}),
     ));
     let Command::Fit(cli) = Cli::try_parse_from([
-        "sheaf",
+        "argos",
         "fit",
         "a.csv",
         "--model",
@@ -381,10 +381,10 @@ fn cli_plot_and_fit_specs_match_protocol_results() {
     else {
         panic!()
     };
-    let spec = sheaf_ops::cli_fit::fit_spec(&cli);
-    let prepared = sheaf_ops::fit::prepare(&spec).unwrap();
-    let result = sheaf_ops::fit::run(&mut direct, &spec, &prepared).unwrap();
-    let sheaf_ops::fit::FitRun::Fits { outcomes, .. } = result.run else { panic!() };
+    let spec = argos_ops::cli_fit::fit_spec(&cli);
+    let prepared = argos_ops::fit::prepare(&spec).unwrap();
+    let result = argos_ops::fit::run(&mut direct, &spec, &prepared).unwrap();
+    let argos_ops::fit::FitRun::Fits { outcomes, .. } = result.run else { panic!() };
     for (actual, expected) in
         response["outcomes"][0]["parameters"].as_array().unwrap().iter().zip(&outcomes[0].report.params)
     {

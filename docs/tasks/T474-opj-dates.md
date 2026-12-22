@@ -5,15 +5,15 @@
 
 ## What it does
 
-A column with Origin's Date, Time, Month or Day of Week display opens with Sheaf's matching format (the 20 Date, 17 Time and 3 + 3
+A column with Origin's Date, Time, Month or Day of Week display opens with Argos's matching format (the 20 Date, 17 Time and 3 + 3
 name subformats, in the order of workbook-model.md), so its day numbers show as dates; saving writes those formats back. The
 column record keeps the kind at `0x1E` (3 Date, 2 Time, 4 Month, 5 Day of Week) and the subformat minus 1 at `0x1F`, over Origin's
-Numeric cells. A Sheaf date pattern that is not in Origin's list keeps its numbers with the display-format warning. The "day
+Numeric cells. An Argos date pattern that is not in Origin's list keeps its numbers with the display-format warning. The "day
 numbers, not formatted dates" warning now names only the columns whose display is not known.
 
 ## Measured
 
-`re-workspace/scratch/t474/d1.opj`: 43 columns, `wks.colN.format` 4/3/5/6 with every subformat. `sheaf-dates.opj` (written by
+`re-workspace/scratch/t474/d1.opj`: 43 columns, `wks.colN.format` 4/3/5/6 with every subformat. `argos-dates.opj` (written by
 the ignored test `write_dates_project_for_origin`) opened in Origin with the formats and subformats written and the texts of
 workbook-model.md's lists.
 

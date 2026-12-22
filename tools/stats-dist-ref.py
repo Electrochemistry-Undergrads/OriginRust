@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/scipy_stats_dist.rs: reference numbers from scipy for the
-distribution fit and the probability plot of `sheaf-calc`.
+distribution fit and the probability plot of `argos-calc`.
 
 Usage: python3 tools/stats-dist-ref.py > crates/calc/tests/fixtures/scipy_stats_dist.rs
 Needs numpy and scipy (the numbers in the repository were made with scipy 1.18.1). All inputs are
@@ -51,7 +51,7 @@ def sample(kind, n, seed):
 
 
 def fit_scipy(fam, x):
-    """(params in the order of sheaf-calc, frozen scipy distribution)."""
+    """(params in the order of argos-calc, frozen scipy distribution)."""
     if fam == "norm":
         m, s = stats.norm.fit(x)
         return [m, s], stats.norm(m, s)

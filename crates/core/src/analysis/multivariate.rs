@@ -1,5 +1,5 @@
 //! The multivariate tools of `Project::analyze`. Principal component analysis (section 17) and k-means cluster analysis (section 18).
-//! The numerics are in `sheaf_calc` (`pca`); what the tools compute and report is written down in
+//! The numerics are in `argos_calc` (`pca`); what the tools compute and report is written down in
 //! `docs/spec/statistics.md`, sections 17 and 18.
 
 use super::dist::{GraphPlot, Look, Output, Overlay, XyGraph};
@@ -758,7 +758,7 @@ mod tests {
             }
         }
         // Only the vertical axis of the covariance run of the first data set got other automatic limits (Origin:
-        // -7.5 to 10 with step 5, from -6.33 to 7.33; Sheaf's automatic range gives -8 to 9): the automatic range of
+        // -7.5 to 10 with step 5, from -6.33 to 7.33; Argos's automatic range gives -8 to 9): the automatic range of
         // `autorange.rs` was measured on other graphs.
         assert_eq!(differ.len(), 1, "{differ:?}");
         assert_eq!((differ[0].0, differ[0].1), (1, 1));

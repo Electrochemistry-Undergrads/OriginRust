@@ -6,7 +6,7 @@
 
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::{PcaOptions, pca};
+use argos_calc::{PcaOptions, pca};
 
 const NAN: f64 = f64::NAN;
 

@@ -4,7 +4,7 @@
 Feature-parity "Peak results layout" (P0). Origin 2016's Integrate goal writes Integration_Result1
 (Index, Area, AreaIntgP(%), Row Index, Beginning X, Ending X, FWHM, centre, Height),
 Integrated_Curve_Data1 and Plot_Data1 into the source book. Its limits stop at the data's local minima
-(valley, and the right end of the last peak over a sloping background), where Sheaf walks on to the
+(valley, and the right end of the last peak over a sloping background), where Argos walks on to the
 baseline; on a rising ramp at the left edge Origin stops at a row that shrinks with the X step (rule not
 found). **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 11.8.
 

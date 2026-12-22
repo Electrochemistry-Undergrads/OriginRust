@@ -1,9 +1,9 @@
-//! Plot > Specialized > Time Series Explorer (T416; Origin 2024b's Time Series Explorer, Sheaf's own design): a
+//! Plot > Specialized > Time Series Explorer (T416; Origin 2024b's Time Series Explorer, Argos's own design): a
 //! Zoom graph (T112) whose upper layer shows the whole series and whose region is a band the full height of the
 //! layer covering one of `intervals` equal X intervals of the data; the lower layer shows that interval. The bar
 //! above the graph steps the band to the previous or next interval, or plays through them.
 //!
-//! Sheaf's choices (Origin 2024b not measured here, Origin 2016 has none): the upper layer's X axis runs exactly
+//! Argos's choices (Origin 2024b not measured here, Origin 2016 has none): the upper layer's X axis runs exactly
 //! over the data's X extent so the intervals split the data evenly; 10 intervals to start with; the lower layer
 //! keeps the whole Y range so successive intervals compare on one scale.
 

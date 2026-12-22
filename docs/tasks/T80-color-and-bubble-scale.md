@@ -13,12 +13,12 @@ request followed 2026-12-08 (details below).
 
 Enable the three greyed items. A colour scale (the bar hexbin and sunburst already draw) and a bubble scale
 (Origin's size legend, measured in 14.16) become objects of the layer: added from the Graph menu or the legend's
-context menu in one undo step, drawn in every export, selectable and deletable, saved in `.sheaf`.
+context menu in one undo step, drawn in every export, selectable and deletable, saved in `.argos`.
 
 ## Origin facts
 
 Only the bubble size legend is measured (graphing 14.16). The rest is from Origin's help (colorscale, bubblescale
-pages, [W]); defaults, placement and enabling rules are undocumented, so Sheaf's choices are marked unmeasured in
+pages, [W]); defaults, placement and enabling rules are undocumented, so Argos's choices are marked unmeasured in
 graphing 27.
 
 ## Where
@@ -39,7 +39,7 @@ Add Legend Title, New Table, Function Graph, display range/markers, Copy/Paste F
 
 ## CLI colour-scale request (2026-12-08)
 
-`sheaf plot ... --color-scale` ensures an existing layer colour-scale object on every eligible
+`argos plot ... --color-scale` ensures an existing layer colour-scale object on every eligible
 layer: the first visible symbol plot with a colour mapping supplies its data. It works with new
 colour-mapped templates and `--graph` for an existing project. Existing colour-scale titles,
 positions and bubble scales are retained; repeated requests are idempotent. Layers without an
@@ -48,7 +48,7 @@ operation leaves the project unchanged on failure, including a later styling err
 
 Without the flag, template defaults are unchanged. `--no-legend` is independent of scales.
 MCP's plot `options.color_scale` reaches the same shared request through the CLI bridge.
-These are Sheaf request semantics, not measured Origin CLI parity. The scale renderer, mapping
+These are Argos request semantics, not measured Origin CLI parity. The scale renderer, mapping
 rules, project schema and native writer limitations remain as above; no bubble-scale flag was added.
 
 Implementation: `ops::args::PlotArgs`, `ops::cli_plot::plot_spec`, `ops::plot::PlotSpec` and

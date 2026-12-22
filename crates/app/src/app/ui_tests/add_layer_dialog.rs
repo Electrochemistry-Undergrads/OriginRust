@@ -1,20 +1,20 @@
 //! The layer-preset dialog reuses existing addition semantics with a captured parent.
 use super::*;
-use sheaf_core::graph::{AxisSide, Frame, LayerLink, ScaleLink};
-use sheaf_core::layers::NewLayerKind;
+use argos_core::graph::{AxisSide, Frame, LayerLink, ScaleLink};
+use argos_core::layers::NewLayerKind;
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Graph1 - sample");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "New Layer(Axes)", "Open Dialog..."]);
     assert!(h.state().add_layer_dialog.is_some());
 }
 
-fn kind(h: &mut Harness<'static, SheafApp>, kind: NewLayerKind) {
+fn kind(h: &mut Harness<'static, ArgosApp>, kind: NewLayerKind) {
     h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Layer Type").click();
     settle(h);
     click(h, kind.menu_label());
@@ -44,7 +44,7 @@ fn all_nine_dialog_presets_match_the_existing_direct_menu_with_one_undo() {
         assert!(h.state().add_layer_dialog.is_none());
         assert_eq!(project(&h), &expected, "{preset:?}");
         assert_eq!(graph_ui(&h).active_layer, 1, "{preset:?}");
-        assert_eq!(h.state().doc.undo_label(), Some(sheaf_core::layers::ADD_LAYER_UNDO));
+        assert_eq!(h.state().doc.undo_label(), Some(argos_core::layers::ADD_LAYER_UNDO));
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before, "one undo: {preset:?}");
     }
@@ -83,7 +83,7 @@ fn user_defined_axes_link_to_the_chosen_layer_and_keep_the_source_active() {
     click(&mut h, "Top");
     click(&mut h, "Left");
     click(&mut h, "Right");
-    let choose = |h: &mut Harness<'static, SheafApp>, label, value| {
+    let choose = |h: &mut Harness<'static, ArgosApp>, label, value| {
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, label).click();
         settle(h);
         click(h, value);
@@ -101,7 +101,7 @@ fn user_defined_axes_link_to_the_chosen_layer_and_keep_the_source_active() {
     assert!(layer.x_axis.show_opposite && layer.x_axis.opposite_ticks);
     assert_eq!(layer.y_axis.side, AxisSide::Opposite);
     assert_eq!(graph_ui(&h).active_layer, 1);
-    assert_eq!(h.state().doc.undo_label(), Some(sheaf_core::layers::ADD_LAYER_UNDO));
+    assert_eq!(h.state().doc.undo_label(), Some(argos_core::layers::ADD_LAYER_UNDO));
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
 }
@@ -113,7 +113,7 @@ fn auto_offset_moves_only_the_new_linked_axis_and_undoes_with_the_layer() {
     h.state_mut().doc.apply("Set reference frame", |p| {
         let layer = &mut p.graph_mut(graph_id).unwrap().layers[0];
         layer.frame.width = 0.6816;
-        layer.y_axis.side = sheaf_core::graph::AxisSide::Normal;
+        layer.y_axis.side = argos_core::graph::AxisSide::Normal;
         layer.y_axis.offset_pct = 0.0;
         layer.display.show_y_axes = true;
     });
@@ -133,7 +133,7 @@ fn auto_offset_moves_only_the_new_linked_axis_and_undoes_with_the_layer() {
     assert_eq!(g.layers[1].y_axis.offset_pct, 2.0);
     assert_eq!(g.layers[1].x_axis.offset_pct, 0.0);
     assert_eq!(graph_ui(&h).active_layer, 1);
-    assert_eq!(h.state().doc.undo_label(), Some(sheaf_core::layers::ADD_LAYER_UNDO));
+    assert_eq!(h.state().doc.undo_label(), Some(argos_core::layers::ADD_LAYER_UNDO));
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
 }
@@ -233,13 +233,13 @@ fn an_inset_created_by_the_dialog_renders_and_survives_native_and_companion_save
     assert_eq!(expected[1].plots.len(), 1);
     assert_eq!(expected[1].plots[0], original.plots[0]);
     assert_eq!(expected[1].link.as_ref().unwrap().parent, 0);
-    let scene = sheaf_plot::graph_scene(project(&h), graph(&h).id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), graph(&h).id).unwrap();
     assert_eq!(scene.layers.len(), 2);
     assert!(!scene.layers[1].plots.is_empty());
-    let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
     assert!(svg.contains("<svg"));
     let dir = save_dir("add-layer-dialog-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("inset.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
@@ -262,14 +262,14 @@ fn custom_scale_link_validates_and_creates_one_undo_step() {
     open(&mut h);
     click(&mut h, "User Defined");
     click(&mut h, "Top");
-    let choose = |h: &mut Harness<'static, SheafApp>, label, value| {
+    let choose = |h: &mut Harness<'static, ArgosApp>, label, value| {
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, label).click();
         settle(h);
         click(h, value);
     };
     choose(&mut h, "Link To", "Layer 1");
     choose(&mut h, "X Scale Link", "Custom Formula");
-    let formula = |h: &mut Harness<'static, SheafApp>, label, value: &str| {
+    let formula = |h: &mut Harness<'static, ArgosApp>, label, value: &str| {
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).click();
         settle(h);
         ctrl(h, egui::Key::A);
@@ -289,10 +289,10 @@ fn custom_scale_link_validates_and_creates_one_undo_step() {
     let layer = graph(&h).valid_link(1).unwrap();
     assert_eq!(layer.x, ScaleLink::Custom { from: "X1+10".into(), to: "X2+50".into() });
     assert_eq!(layer.y, ScaleLink::None);
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     // Origin 2016 layer.x.link.from/to readback (graphing 21.15).
     assert_eq!(geometry[1].x.endpoints(), (12.0, 64.0));
-    assert_eq!(h.state().doc.undo_label(), Some(sheaf_core::layers::ADD_LAYER_UNDO));
+    assert_eq!(h.state().doc.undo_label(), Some(argos_core::layers::ADD_LAYER_UNDO));
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
     menu(&mut h, "Edit", "Redo");
@@ -301,6 +301,6 @@ fn custom_scale_link_validates_and_creates_one_undo_step() {
     h.state_mut().apply(Action::GraphEdit { graph: id, op: GraphOp::DeleteLayer { layer: 0 } }, &ctx);
     settle(&mut h);
     assert!(graph(&h).layers[0].link.is_none());
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert_eq!(geometry[0].x.endpoints(), (12.0, 64.0));
 }

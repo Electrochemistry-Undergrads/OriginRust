@@ -12,7 +12,7 @@ with `impasc` (`re-workspace/scratch/t688`, local only). Picked from the spec su
 
 ## Left
 
-- Origin drops every comma inside a number with its default separators (`12,5` is 125); Sheaf keeps its
+- Origin drops every comma inside a number with its default separators (`12,5` is 125); Argos keeps its
   digit-grouping rule.
 
 ## Tests

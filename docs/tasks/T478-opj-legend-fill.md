@@ -10,7 +10,7 @@ A legend's background colour is read from and written to `.opj` files: the colou
 
 ## Measured
 
-`re-workspace/scratch/t477/lg.opj`: `legend.fillcolor=color(yellow)` against a plain legend changed only `0x1A`. A file Sheaf wrote
+`re-workspace/scratch/t477/lg.opj`: `legend.fillcolor=color(yellow)` against a plain legend changed only `0x1A`. A file Argos wrote
 (ignored test `write_legend_fill_project_for_origin`) gave `legend.fillcolor` 7, 30769937 and -4 in Origin, and Origin drew the
 three legends as written (`png478`).
 

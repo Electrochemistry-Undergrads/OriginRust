@@ -28,7 +28,7 @@ def new_book():
     wb = openpyxl.Workbook()
     wb.properties.created = FIXED
     wb.properties.modified = FIXED
-    wb.properties.creator = "sheaf-fixtures"
+    wb.properties.creator = "argos-fixtures"
     return wb
 
 

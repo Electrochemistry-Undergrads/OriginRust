@@ -1,6 +1,6 @@
 # Linear and polynomial fitting
 
-Behavior of `sheaf_fit::linear` (`fit_linear`, `fit_polynomial`), including weighting,
+Behavior of `argos_fit::linear` (`fit_linear`, `fit_polynomial`), including weighting,
 parameter constraints, report statistics and regression-test tolerances.
 
 ## Reference checks
@@ -103,7 +103,7 @@ Let `n` be the number of usable points, `p` the number of free parameters, `w_i`
   to rounding for x near 1e5. The coefficients are converted to powers of x for the report. The
   converted coefficients and their errors suffer cancellation when `mean / spread` is large;
   fitted values and the residual sum of squares are evaluated in the `u` basis and do not.
-- The fitted curve that the app and `sheaf fit` draw (the `FitCurve` sheet and the graph line) is
+- The fitted curve that the app and `argos fit` draw (the `FitCurve` sheet and the graph line) is
   evaluated in that solved basis too, through `fit_linear_with_curve` and
   `fit_polynomial_with_curve`, which return a `FittedCurve` next to the report. Evaluating the
   converted coefficients with Horner's rule instead was off by 16 times the y scale for x = 1e5..1e5+19
@@ -141,7 +141,7 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 - When y does not vary (the total sum of squares is zero or only rounding noise), R-square,
   adjusted R-square and Pearson's r are NaN and a warning is added. Origin 2016 agrees for `fitlr` (r missing) and
   the nonlinear Line fit (R-square and adjusted R-square missing, chi-square and residual sum 0); `fitpoly` reports
-  r as 0 for the same data (measured T716, y = 5 at x 1..6, `re-workspace/scratch/t716`). Sheaf keeps NaN for the
+  r as 0 for the same data (measured T716, y = 5 at x 1..6, `re-workspace/scratch/t716`). Argos keeps NaN for the
   polynomial too.
 - The confidence limits are value plus or minus the Student t critical value times the standard
   error, and the ANOVA F equals the squared t of a straight line's slope: these are checked against

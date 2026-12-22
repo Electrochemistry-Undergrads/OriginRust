@@ -1,8 +1,8 @@
 # Importing VAMAS XPS spectra
 
-Sheaf reads VAMAS surface chemical analysis transfer files (`.vms`, `.vamas`), including XPS spectra,
+Argos reads VAMAS surface chemical analysis transfer files (`.vms`, `.vamas`), including XPS spectra,
 through the ordinary data import: File > Import with Detect selected, opening or dropping a data file,
-`sheaf import sample.vms -o xps.sheaf`, and the shared library/API import path. No instrument software
+`argos import sample.vms -o xps.argos`, and the shared library/API import path. No instrument software
 or additional runtime is needed.
 
 A VAMAS identification line also selects this reader when the file has another extension. Extensions
@@ -42,7 +42,7 @@ remaining fields and producing incorrect spectra.
 
 The implementation follows the VAMAS Surface Chemical Analysis Standard Data Transfer Format
 (ISO 14976); this is an independent format implementation. The synthetic test fixture was written
-for Sheaf and contains no research measurements or instrument exports. No comparison with an
+for Argos and contains no research measurements or instrument exports. No comparison with an
 installed Origin importer is claimed.
 
 Format observations were checked against the annotated VAMAS examples in the
@@ -50,7 +50,7 @@ Format observations were checked against the annotated VAMAS examples in the
 [FAIRmat's VAMAS documentation](https://fairmat-nfdi.github.io/pynxtools-xps/reference/vms.html),
 and the parameter-group definitions in [xylib's format reader](https://github.com/wojdyr/xylib/blob/master/xylib/vamas.cpp).
 These were references for field order and semantics; their source code and instrument data were not
-copied into Sheaf. The importer retains blank text fields and handles counted comments, manual-item
+copied into Argos. The importer retains blank text fields and handles counted comments, manual-item
 IDs, and future-upgrade entries. It accepts UTF-8, UTF-16 with a BOM and Windows-1252 as the other text
 readers do. A file is limited to 50 million stored ordinate values; inconsistent counts, truncated data,
 non-finite numbers and unexpected trailing content produce errors.

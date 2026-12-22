@@ -10,7 +10,7 @@
 //! The cases include the ones where the cutoff falls exactly on a frequency bin, which only agree
 //! with Origin because the comparison is done with the same floating-point expressions.
 
-use sheaf_calc::{SmoothMethod, SmoothOptions, smooth, smooth_xy};
+use argos_calc::{SmoothMethod, SmoothOptions, smooth, smooth_xy};
 
 const TOL: f64 = 1e-12;
 

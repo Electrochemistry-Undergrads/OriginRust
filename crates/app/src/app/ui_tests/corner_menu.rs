@@ -1,7 +1,7 @@
 //! The worksheet corner menu's View switches (T92, workbook-model.md "Worksheet corner menu").
 
 use super::*;
-use sheaf_core::sheet_view::ViewSwitch;
+use argos_core::sheet_view::ViewSwitch;
 
 #[test]
 fn the_corner_switches_hide_label_rows_and_their_titles() {
@@ -29,7 +29,7 @@ fn the_corner_switches_hide_label_rows_and_their_titles() {
 
 #[test]
 fn the_corner_menu_ticks_what_shows() {
-    let mut sheet = sheaf_core::Worksheet::new("Sheet1");
+    let mut sheet = argos_core::Worksheet::new("Sheet1");
     sheet.toggle_view_switch(ViewSwitch::RowGrid);
     let labels: Vec<String> = crate::menus::corner_menu(&sheet)
         .iter()
@@ -66,7 +66,7 @@ fn the_sampling_interval_row_appears_automatically_and_the_corner_switch_is_undo
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
     assert_eq!(project(&h).column(b), Some(&before));
 
-    let path = data_file("corner-sampling-roundtrip").with_extension("sheaf");
+    let path = data_file("corner-sampling-roundtrip").with_extension("argos");
     assert!(h.state_mut().save_to(path.clone()));
     let mut reopened = start(vec![path]);
     show_window(&mut reopened, "Book1 - sample.csv");
@@ -125,7 +125,7 @@ fn worksheet_header_switches_collapse_the_frozen_bands_and_reopen_from_the_sheet
     let a = column_id(&h, "A");
     let book = project(&h).locate(a).unwrap().0.id;
     h.state_mut().doc.apply("Freeze", |p| {
-        p.workbook_mut(book).unwrap().sheets[0].frozen = sheaf_core::Frozen { rows: 1, columns: 1 };
+        p.workbook_mut(book).unwrap().sheets[0].frozen = argos_core::Frozen { rows: 1, columns: 1 };
         assert!(p.column_mut(a).unwrap().set_cell_text(0, "1.25"));
     });
     settle(&mut h);
@@ -141,7 +141,7 @@ fn worksheet_header_switches_collapse_the_frozen_bands_and_reopen_from_the_sheet
     assert!((a_before.y - text_pos(&h, "1.25").y - grid::ROW_HEIGHT).abs() < 0.6);
 
     let tab = sheet(&h).name.clone();
-    let open_tab_view = |h: &mut Harness<'static, SheafApp>| {
+    let open_tab_view = |h: &mut Harness<'static, ArgosApp>| {
         // The active sheet is also named in the Explorer. The tab is below the grid.
         let at =
             h.query_all_by_label(&tab).map(|node| node.rect().center()).max_by(|a, b| a.y.total_cmp(&b.y)).unwrap();
@@ -163,7 +163,7 @@ fn worksheet_header_switches_collapse_the_frozen_bands_and_reopen_from_the_sheet
     assert!(sheet(&h).view.row_labels && sheet(&h).view.long_name);
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
 
-    let path = data_file("corner-headers-roundtrip").with_extension("sheaf");
+    let path = data_file("corner-headers-roundtrip").with_extension("argos");
     assert!(h.state_mut().save_to(path.clone()));
     let mut reopened = start(vec![path]);
     show_window(&mut reopened, "Book1 - sample.csv");
@@ -212,7 +212,7 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     let mut h = start(vec![data_file("corner-page-breaks")]);
     show_window(&mut h, "Book1 - sample.csv");
     let book = h.state().books.keys().next().copied().unwrap();
-    let preview_lines = |h: &Harness<'static, SheafApp>| {
+    let preview_lines = |h: &Harness<'static, ArgosApp>| {
         h.output()
             .shapes
             .iter()
@@ -265,7 +265,7 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
     assert!(lines.iter().all(|[a, b]| a.y <= bottom + 1.0 && b.y <= bottom + 1.0), "breaks stop at the print edge");
 
     h.state_mut().doc.apply("Landscape page", |p| {
-        p.page_setup.orientation = sheaf_core::page_setup::Orientation::Landscape;
+        p.page_setup.orientation = argos_core::page_setup::Orientation::Landscape;
     });
     settle(&mut h);
     let breaks = h.state().books[&book].page_breaks().unwrap();
@@ -274,7 +274,7 @@ fn page_break_preview_lines_follow_the_print_pages_and_the_view_menu_ticks() {
 
     let b = column_id(&h, "B");
     h.state_mut().doc.apply("Long", |p| {
-        p.column_mut(b).unwrap().data = sheaf_core::ColumnData::numeric((0..400).map(f64::from).collect());
+        p.column_mut(b).unwrap().data = argos_core::ColumnData::numeric((0..400).map(f64::from).collect());
     });
     settle(&mut h);
     let rows = &h.state().books[&book].page_breaks().unwrap().rows;
@@ -289,7 +289,7 @@ fn the_categories_row_lists_a_categorical_columns_categories() {
     let b = column_id(&h, "B");
     h.state_mut().doc.apply("Groups", |p| {
         let c = p.column_mut(b).unwrap();
-        c.data = sheaf_core::ColumnData::text(vec!["ctrl".into(), "dose one".into(), "ctrl".into(), "high".into()]);
+        c.data = argos_core::ColumnData::text(vec!["ctrl".into(), "dose one".into(), "ctrl".into(), "high".into()]);
         c.categorical = true;
     });
     settle(&mut h);
@@ -303,6 +303,6 @@ fn the_categories_row_lists_a_categorical_columns_categories() {
     assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
 }
 
-fn grid_has_text(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn grid_has_text(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query_all_by_value(text).next().is_some()
 }

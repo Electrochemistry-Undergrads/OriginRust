@@ -146,7 +146,7 @@ pub struct BatchRun {
 }
 
 impl Project {
-    /// File > Batch Processing... and `sheaf batch` (T165, T233, T235): one workbook per
+    /// File > Batch Processing... and `argos batch` (T165, T233, T235): one workbook per
     /// `(name, data)` from `template` ([`Project::new_workbook_from_template_with_data`]), then with
     /// `summary` the summary book ([`Project::batch_summary`], the names as identifiers) and, when
     /// asked and the summary was made, the books deleted with their analysis runs.
@@ -407,7 +407,7 @@ mod tests {
     fn linked_book() -> (Project, WindowId, ColumnId) {
         use crate::analysis::{Request, RowRange, Tool};
         use crate::column::RecalcMode;
-        use sheaf_calc::{Boundary, SmoothMethod, SmoothOptions};
+        use argos_calc::{Boundary, SmoothMethod, SmoothOptions};
         let mut p = Project::new();
         let book = p.add_workbook("Assay");
         let x = (0..10).map(f64::from).collect();

@@ -1,7 +1,8 @@
 //! Tools > Autosave...: switches the autosave on or off and sets how often it writes.
 
+use crate::buttons::PushButton as _;
+use argos_io::recovery::{AutosaveSettings, MAX_MINUTES, MIN_MINUTES};
 use eframe::egui;
-use sheaf_io::recovery::{AutosaveSettings, MAX_MINUTES, MIN_MINUTES};
 
 /// What the window did in a frame.
 pub enum AutosaveOutcome {
@@ -43,10 +44,10 @@ impl AutosaveDialog {
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     outcome = AutosaveOutcome::Done(self.settings.clamped());
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = AutosaveOutcome::Cancelled;
                 }
             });

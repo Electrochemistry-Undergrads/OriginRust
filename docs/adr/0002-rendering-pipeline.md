@@ -4,7 +4,7 @@ Status: accepted (2026-11-11)
 
 ## Decision
 
-`sheaf-plot` lays a graph out into a scene (lines, polygons, positioned text, in points) and writes
+`argos-plot` lays a graph out into a scene (lines, polygons, positioned text, in points) and writes
 that scene as SVG. Every other output is derived from the SVG:
 
 - PNG: rasterise the SVG with the `resvg` crate at the requested DPI.

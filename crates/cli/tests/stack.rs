@@ -1,14 +1,14 @@
-//! Checks of stacked and waterfall figures from `sheaf plot` and `sheaf export`: `-t stacked`,
+//! Checks of stacked and waterfall figures from `argos plot` and `argos export`: `-t stacked`,
 //! `-t waterfall` and the options `--stack`, `--offsets`, `--waterfall`, `--no-y-tick-labels`
 //! and `--no-y-ticks`.
 
-use sheaf_core::Project;
-use sheaf_core::graph::{Graph, Layer, Stack, TickDirection};
+use argos_core::Project;
+use argos_core::graph::{Graph, Layer, Stack, TickDirection};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-stack-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-stack-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -27,8 +27,8 @@ fn data_file(dir: &Path) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -37,7 +37,7 @@ fn sheaf(args: &[&str]) -> (bool, String, String) {
 }
 
 fn load(path: &Path) -> Project {
-    sheaf_io::project_file::load(path).expect("the saved project loads")
+    argos_io::project_file::load(path).expect("the saved project loads")
 }
 
 fn graph(p: &Project) -> &Graph {
@@ -52,22 +52,22 @@ fn s(p: &Path) -> &str {
     p.to_str().unwrap()
 }
 
-/// Runs `sheaf plot` on the data with the extra arguments, saves the project and loads it.
+/// Runs `argos plot` on the data with the extra arguments, saves the project and loads it.
 fn plot_and_load(dir: &Path, data: &str, extra: &[&str]) -> Project {
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let mut args = vec!["plot", data, "-o", s(&svg), "--save", s(&saved)];
     args.extend_from_slice(extra);
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{extra:?}: {e}");
     load(&saved)
 }
 
-/// Runs `sheaf plot` with the extra arguments and returns its error message; the run must fail.
+/// Runs `argos plot` with the extra arguments and returns its error message; the run must fail.
 fn plot_error(dir: &Path, data: &str, extra: &[&str]) -> String {
     let out = dir.join("bad.svg");
     let mut args = vec!["plot", data, "-o", s(&out)];
     args.extend_from_slice(extra);
-    let (ok, _, stderr) = sheaf(&args);
+    let (ok, _, stderr) = argos(&args);
     assert!(!ok, "{extra:?} should fail");
     assert!(!out.exists(), "{extra:?} wrote a figure");
     stderr
@@ -171,25 +171,25 @@ fn the_stacked_template_and_the_y_axis_options() {
 fn export_applies_the_stack_options_to_a_saved_project() {
     let dir = scratch("export");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, _, e) = sheaf(&["plot", &data, "-o", s(&svg), "--save", s(&saved)]);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, _, e) = argos(&["plot", &data, "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
     let plain = std::fs::read_to_string(&svg).unwrap();
     let out = dir.join("e.svg");
     let args = ["export", s(&saved), "--graph", "Graph1", "--stack", "step:500", "--no-y-tick-labels", "-o", s(&out)];
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{e}");
     let stacked = std::fs::read_to_string(&out).unwrap();
     assert_ne!(plain, stacked);
     // Without options the saved graph draws as before.
-    let (ok, _, e) = sheaf(&["export", s(&saved), "-o", s(&out)]);
+    let (ok, _, e) = argos(&["export", s(&saved), "-o", s(&out)]);
     assert!(ok, "{e}");
     assert_eq!(std::fs::read_to_string(&out).unwrap(), plain);
 }
 
 #[test]
 fn waterfall_colour_mapping_templates_set_the_mapping_and_survive_a_save() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     let dir = scratch("wfcolor");
     let data = data_file(&dir);
     for (name, want) in [("waterfall-y", WaterfallColor::Y), ("waterfall-z", WaterfallColor::Z)] {

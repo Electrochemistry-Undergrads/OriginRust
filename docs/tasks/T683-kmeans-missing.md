@@ -6,7 +6,7 @@ with `kmeans` (`re-workspace/scratch/t683`, local only).
 
 ## What it does
 
-A case with a missing number in any variable is left out (as Sheaf already did); the report's N per variable is now the
+A case with a missing number in any variable is left out (as Argos already did); the report's N per variable is now the
 number of cases used, as Origin, and the missing count each variable's own blank cells. More clusters than distinct
 cases is refused, as before.
 

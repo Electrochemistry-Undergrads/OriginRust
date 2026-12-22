@@ -1,19 +1,19 @@
-//! `batch_process` (T238): the shared batch run of File > Batch Processing... and `sheaf batch` on the
+//! `batch_process` (T238): the shared batch run of File > Batch Processing... and `argos batch` on the
 //! session project; paths are checked against the roots.
 
+use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+use argos_core::column::{ColumnData, Designation, RecalcMode};
+use argos_core::{BookTemplate, Project};
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
-use sheaf_core::column::{ColumnData, Designation, RecalcMode};
-use sheaf_core::{BookTemplate, Project};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-batch-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-batch-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p.canonicalize().unwrap())
@@ -57,7 +57,7 @@ fn setup(dir: &Dir) -> String {
     p.analyze_linked(&request, &OutputTarget::NextToInput, RecalcMode::Auto).unwrap();
     p.workbook_mut(b).unwrap().sheets[0].name = "Data".into();
     let t = BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
-    let saved = sheaf_io::user_templates::save_book(&dir.0, &t).unwrap();
+    let saved = argos_io::user_templates::save_book(&dir.0, &t).unwrap();
     std::fs::write(dir.0.join("run1.csv"), "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
     std::fs::write(dir.0.join("run2.csv"), "t,v\n1,1\n2,1\n3,1\n").unwrap();
     saved.path.display().to_string()
@@ -103,7 +103,7 @@ fn bad_requests_change_nothing() {
     assert!(refused(&r) && text(&r).contains("no sheet 'Stats'"), "{r}");
     let r = call(&mut s, "batch_process", json!({"files": files, "template": template, "delete_books": true}));
     assert!(refused(&r) && text(&r).contains("needs summary"), "{r}");
-    let outside = other.0.join("x.sheafbooktemplate").display().to_string();
+    let outside = other.0.join("x.argosbooktemplate").display().to_string();
     let r = call(&mut s, "batch_process", json!({"files": files, "template": outside}));
     assert!(refused(&r), "a template outside the roots is refused: {r}");
     let r = call(

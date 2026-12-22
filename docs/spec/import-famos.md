@@ -1,8 +1,8 @@
 # Importing imc FAMOS files
 
 T660. Origin 2016 has a Famos filter (`Filters/Famos.oif`, X-Function `impFamos`, `*.dat; *.raw`; its reader is the
-Origin C file `OriginC/OriginLab/famosFile.c`, shipped as source). Sheaf reads FAMOS files through the ordinary import
-(`sheaf import FILE`, File > Import, whose chooser lists `.dat` and `.raw`, drag and drop; `sheaf_io::famos`),
+Origin C file `OriginC/OriginLab/famosFile.c`, shipped as source). Argos reads FAMOS files through the ordinary import
+(`argos import FILE`, File > Import, whose chooser lists `.dat` and `.raw`, drag and drop; `argos_io::famos`),
 recognised by their first key `|CF,`. The workbook is the one Origin 2016 gave hand-made files (2026-12-08, hidden
 Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impFamos fname:=...`; the files and probe scripts are in
 `re-workspace/scratch/t660`, not committed).
@@ -26,7 +26,7 @@ parameter is its length, a comma and the characters. `CF` must be version 2 or l
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Book | named after the file (a), long name the file name (a.dat) | long name the file name |
 | Sheet | one, Sheet1 (the filter does not rename it); every group in it | the same |
@@ -41,7 +41,7 @@ parameter is its length, a comma and the characters. `CF` must be version 2 or l
 | Significant bits | masked without sign extension | masked and sign-extended for signed formats |
 | Matrix group | a matrix book | left out with a warning |
 
-Origin also writes the file name and the `NT` date into a "ColumnInfo" tree of each column; Sheaf's import fact is
+Origin also writes the file name and the `NT` date into a "ColumnInfo" tree of each column; Argos's import fact is
 the list of channels.
 
 ## 3. Not done
@@ -54,4 +54,4 @@ the list of channels.
 
 - `crates/io/src/famos.rs`: a scaled int16 channel as Origin laid it out, a float channel and an XY group, x0 from the
   buffer, complex parts, significant bits and an unknown key, refusals.
-- `crates/cli/tests/import_famos.rs`: `sheaf import` of a FAMOS file.
+- `crates/cli/tests/import_famos.rs`: `argos import` of a FAMOS file.

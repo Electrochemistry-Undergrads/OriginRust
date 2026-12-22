@@ -14,7 +14,7 @@
   The book SynFmt has one column per display-format code 0 to 12, each filled with the same
   day numbers, so that the listing shows which code means date, time and so on.
 
-  -NoLock is for a calling script that already holds the lock Global\SheafOriginReference.
+  -NoLock is for a calling script that already holds the lock Global\ArgosOriginReference.
 
 .EXAMPLE
   .\opj-make-test-project.ps1 -Out C:\scratch\synthetic.opj
@@ -26,7 +26,7 @@ $Out = [IO.Path]::GetFullPath($Out)
 
 $lock = $null
 if (-not $NoLock) {
-  $lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+  $lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
   try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
   if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 }

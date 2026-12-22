@@ -31,4 +31,4 @@ byte for byte; a change that cannot be written that way is refused with a reason
 
 ## Tests
 
-- `fdf::edit::tests` (five) and `organizer_edits_an_imported_definition_inside_its_own_text`.
+- `fdf::edit::tests` (seven), `fdf::write_tests` and `organizer_edits_an_imported_definition_inside_its_own_text`.

@@ -638,7 +638,10 @@ language. Save writes only what changed into the file's own text:
   `y = expression;`, with the file's own dependent variable. The file is then a user-defined
   expression: a `Function Source` that names a compiled routine becomes `N/A` and `Function Type`
   becomes `User-Defined`, so that Origin does not go on computing the old formula.
-- The parameters keep their names and order, because the file's other parts use them.
+- The parameters keep their names and order, because the file's other parts use them. A new formula must
+  still use every parameter that the old one used.
+- Formulas are written as Origin reads them, here and in the Builder: function names in small letters, `ln` as
+  `log`, `log` as `log10` and `na()` as `NANUM`.
 - The new text is read back. If anything but the change would differ, or the function could no
   longer be fitted, Save is refused with the reason and the file stays as it was.
 

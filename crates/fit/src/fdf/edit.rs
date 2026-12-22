@@ -22,7 +22,8 @@ impl FdfEdit {
         Some(FdfEdit {
             description: f.description.clone().unwrap_or_default(),
             initial: f.params.iter().map(|p| p.initial).collect(),
-            formula: f.formula.clone()?,
+            // A formula over several lines is one line here.
+            formula: f.formula.as_ref()?.lines().map(str::trim).collect::<Vec<_>>().join(" ").trim().to_string(),
         })
     }
 }
@@ -46,7 +47,7 @@ pub fn edit_fdf(source: &str, edit: &FdfEdit) -> Result<String, FitError> {
         .iter()
         .zip(&now.initial)
         .enumerate()
-        .filter(|(_, (new, old))| new != old)
+        .filter(|(_, (new, old))| format!("{new:?}") != format!("{old:?}"))
         .map(|(i, (new, _))| match new {
             Some(v) if v.is_finite() => Ok((i, *v)),
             Some(_) => Err(bad(&format!("{}: the initial value is not a number", before.params[i].name))),
@@ -60,7 +61,12 @@ pub fn edit_fdf(source: &str, edit: &FdfEdit) -> Result<String, FitError> {
     let formula = edit.formula.trim();
     let new_formula = formula != now.formula;
     if new_formula {
-        Expr::parse(formula).map_err(|e| bad(e.message()))?;
+        // A parameter the formula no longer uses would never be fitted.
+        let used = |text: &str| Expr::parse(text).map(|e| e.variables()).map_err(|e| bad(e.message()));
+        let (new, old) = (used(formula)?, used(&now.formula)?);
+        if let Some(p) = before.params.iter().find(|p| old.contains(&p.name) && !new.contains(&p.name)) {
+            return Err(bad(&format!("the formula must use the parameter {}", p.name)));
+        }
         let dependent = before.dependent.first().map_or("y", String::as_str);
         text.set_body("formula", &format!("{dependent} = {};", to_fdf_formula(formula)));
         // The link to a compiled routine would go on computing the old formula in Origin.
@@ -76,14 +82,19 @@ pub fn edit_fdf(source: &str, edit: &FdfEdit) -> Result<String, FitError> {
     let after = parse_fdf(&text)?;
     let mut expected = before;
     expected.description = (!description.is_empty()).then(|| description.to_string());
-    for (param, value) in expected.params.iter_mut().zip(&edit.initial) {
+    for ((param, value), read) in expected.params.iter_mut().zip(&edit.initial).zip(&after.params) {
+        // The reader takes the flag `(F)` into account only beside a value.
+        if param.initial.is_none() && value.is_some() {
+            param.fixed = read.fixed;
+        }
         param.initial = *value;
     }
     if new_formula {
         after.to_fit_function()?;
         expected.formula.clone_from(&after.formula);
     }
-    if after != expected {
+    // As text, because a file may say `nan`, which is not equal to itself.
+    if format!("{after:?}") != format!("{expected:?}") {
         return Err(bad("this change cannot be written into the file without changing other parts of it"));
     }
     Ok(text)
@@ -198,9 +209,9 @@ fn with_initials(old: &str, changed: &[(usize, f64)], count: usize) -> String {
     }
     for (i, value) in changed {
         let item = &items[*i];
-        let spaces = &item[..item.len() - item.trim_start().len()];
-        let flags = item.find('(').map_or("", |at| &item[at..]);
-        items[*i] = format!("{spaces}{value}{flags}");
+        let start = item.len() - item.trim_start().len();
+        let number = item[start..].split('(').next().unwrap_or("").trim_end();
+        items[*i] = format!("{}{value}{}", &item[..start], &item[start + number.len()..]);
     }
     items.join(",")
 }
@@ -298,6 +309,35 @@ Lower Bounds=--(X,Off),--(X,Off),0.0(X,ON)\r\nUpper Bounds=--,--,--\r\nInitial V
     }
 
     #[test]
+    fn spaces_flags_and_odd_values_of_the_list_survive() {
+        let list = |old: &str, initial: [Option<f64>; 3]| {
+            let file =
+                FILE.replace("Initial Values= 0(F), --(V) ,1(V)\t; start here", &format!("Initial Values={old}"));
+            let mut e = FdfEdit::of(&parse_fdf(&file).unwrap()).unwrap();
+            assert_eq!(edit_fdf(&file, &e).unwrap(), file, "{old}: nothing changed");
+            e.initial = initial.iter().zip(&e.initial).map(|(new, old)| new.or(*old)).collect();
+            let text = edit_fdf(&file, &e).unwrap();
+            let line = text.lines().find_map(|l| l.strip_prefix("Initial Values=")).unwrap().to_string();
+            (line, parse_fdf(&text).unwrap().params[0].fixed)
+        };
+        assert_eq!(list("1 , 2 (F) ,", [Some(5.0), Some(6.0), None]), ("5 , 6 (F) ,".to_string(), false));
+        assert_eq!(list("--(F),1,1", [Some(4.0), None, None]), ("4(F),1,1".to_string(), true));
+        assert_eq!(list("nan,1,1", [None, Some(2.0), None]), ("nan,2,1".to_string(), false));
+    }
+
+    #[test]
+    fn a_formula_over_several_lines_is_written_on_one_with_the_files_line_ends() {
+        let file = FILE.replace("y = y0 + A1*exp(-t);", "y = y0\r\n    + A1*exp(-t);");
+        let mut e = FdfEdit::of(&parse_fdf(&file).unwrap()).unwrap();
+        assert_eq!(e.formula, "y0 + A1*exp(-(x/t1))");
+        assert_eq!(edit_fdf(&file, &e).unwrap(), file);
+        e.formula = "y0 - A1*exp(-(x/t1))".into();
+        let text = edit_fdf(&file, &e).unwrap();
+        assert!(text.contains("[Formula]\r\ny = y0 - A1*exp(-(x/t1));\r\n\r\n"), "{text}");
+        assert!(!text.replace("\r\n", "").contains('\n'));
+    }
+
+    #[test]
     fn a_change_that_cannot_be_written_is_refused() {
         let refused = |change: &dyn Fn(&mut FdfEdit)| {
             let mut e = edit();
@@ -308,8 +348,9 @@ Lower Bounds=--(X,Off),--(X,Off),0.0(X,ON)\r\nUpper Bounds=--,--,--\r\nInitial V
         assert!(refused(&|e| e.initial[0] = Some(f64::NAN)).contains("y0"));
         assert!(refused(&|e| e.initial.truncate(2)).contains("added or removed"));
         assert!(refused(&|e| e.formula = "y0 + ".into()).len() > 5);
-        assert!(refused(&|e| e.formula = "y0 + q*x".into()).contains("'q'"));
+        assert!(refused(&|e| e.formula = "y0 + A1*q*x/t1".into()).contains("'q'"));
         assert!(refused(&|e| e.formula = "y0; y = 2".into()).len() > 5);
+        assert!(refused(&|e| e.formula = "y0 + A1*x".into()).contains("must use the parameter t1"));
         // The reader would take the end for a comment.
         assert!(refused(&|e| e.description = "a ; b".into()).contains("without changing other parts"));
         assert!(refused(&|e| e.description = "a\n[Formula]".into()).contains("without changing other parts"));

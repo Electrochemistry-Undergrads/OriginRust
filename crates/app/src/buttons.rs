@@ -7,7 +7,7 @@
 //! such: `ui.push_button("OK")`, or `push(Button::new("OK"))` where a widget is needed.
 
 use eframe::egui::{
-    Button, Color32, CornerRadius, IntoAtoms, Painter, Rect, Response, Stroke, StrokeKind, Ui, Widget,
+    Button, Color32, CornerRadius, IntoAtoms, Painter, Rect, Response, RichText, Stroke, StrokeKind, Ui, Widget,
     style::WidgetVisuals,
 };
 
@@ -37,6 +37,9 @@ const TOOL: Face = face(Color32::WHITE, Color32::from_rgb(77, 77, 77), ICON);
 const TOOL_HOVER: Face = face(Color32::from_rgb(255, 241, 184), ICON, ICON);
 const TOOL_ON: Face = face(Color32::from_rgb(191, 224, 247), Color32::from_rgb(0, 84, 133), ICON);
 const OFF: Face = face(Color32::from_rgb(243, 243, 243), Color32::from_rgb(196, 196, 196), ICON_OFF);
+/// [`OFF`] before egui fades a greyed widget by half: over a white window the result is [`OFF`].
+const PUSH_OFF: Face =
+    face(Color32::from_rgb(231, 231, 231), Color32::from_rgb(137, 137, 137), Color32::from_rgb(69, 69, 69));
 const PUSH: Face = face(Color32::from_rgb(0, 114, 178), Color32::from_rgb(0, 58, 92), Color32::WHITE);
 const PUSH_HOVER: Face = face(Color32::from_rgb(0, 95, 150), Color32::from_rgb(0, 40, 64), Color32::WHITE);
 const PUSH_DOWN: Face = face(Color32::from_rgb(0, 72, 114), Color32::from_rgb(0, 40, 64), Color32::WHITE);
@@ -80,6 +83,7 @@ pub fn tool_face(painter: &Painter, rect: Rect, state: Tool) {
 /// `Ui::scope` this leaves the layout and the ids of the widgets as they are.
 fn with_faces<R>(ui: &mut Ui, [rest, hover, down]: [Face; 3], add: impl FnOnce(&mut Ui) -> R) -> R {
     let old = ui.style().clone();
+    ui.visuals_mut().override_text_color = None;
     let w = &mut ui.visuals_mut().widgets;
     let set = |v: &mut WidgetVisuals, f: Face| {
         v.weak_bg_fill = f.fill;
@@ -97,6 +101,14 @@ fn with_faces<R>(ui: &mut Ui, [rest, hover, down]: [Face; 3], add: impl FnOnce(&
     result
 }
 
+/// A letter in the colour that a button of the Format bar sets. A light colour, which would be lost on the
+/// white face, gets a dark ground.
+pub fn colour_letter(letter: &str, colour: Color32) -> RichText {
+    let text = RichText::new(letter).strong().color(colour);
+    let [r, g, b, _] = colour.to_array().map(u32::from);
+    if r * 299 + g * 587 + b * 114 > 190_000 { text.background_color(ICON) } else { text }
+}
+
 /// Draws the framed button that `add` adds as a tool button (the letter buttons of the Format bar).
 pub fn as_tool<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     with_faces(ui, [TOOL, TOOL_HOVER, TOOL_ON], add)
@@ -110,7 +122,7 @@ pub fn as_push<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     } else if ui.is_enabled() {
         with_faces(ui, [PUSH, PUSH_HOVER, PUSH_DOWN], add)
     } else {
-        with_faces(ui, [OFF; 3], add)
+        with_faces(ui, [PUSH_OFF; 3], add)
     }
 }
 
@@ -206,6 +218,15 @@ mod tests {
     }
 
     #[test]
+    fn a_light_letter_gets_a_dark_ground() {
+        for (colour, ground) in [(Color32::WHITE, true), (Color32::YELLOW, true), (Color32::RED, false)] {
+            let expected = RichText::new("A").strong().color(colour);
+            let expected = if ground { expected.background_color(ICON) } else { expected };
+            assert_eq!(colour_letter("A", colour), expected, "{colour:?}");
+        }
+    }
+
+    #[test]
     fn a_menu_entry_stays_a_menu_entry() {
         let (boxes, texts) = drawn(|ui| {
             egui::containers::menu::menu_style(ui.style_mut());
@@ -215,12 +236,20 @@ mod tests {
     }
 
     #[test]
-    fn a_greyed_push_button_is_grey() {
-        let (boxes, _) = drawn(|ui| {
+    fn a_greyed_push_button_looks_like_a_greyed_tool_button() {
+        let (boxes, texts) = drawn(|ui| {
+            assert_eq!(ui.visuals().disabled_alpha(), 0.5);
             ui.add_enabled(false, push(Button::new("OK")));
         });
-        assert_eq!(boxes.len(), 1);
-        let [r, g, b, _] = boxes[0].0.to_array();
-        assert!(r == g && g == b, "{:?}", boxes[0]);
+        let over = |c: Color32, back: u8| {
+            let [r, g, b, a] = c.to_array();
+            assert!(r == g && g == b, "{c:?} is grey");
+            r as i32 + back as i32 * (255 - a as i32) / 255
+        };
+        let near = |a: i32, b: Color32| assert!((a - b.r() as i32).abs() <= 3, "{a} {b:?}");
+        assert_eq!((boxes.len(), texts.len()), (1, 1));
+        near(over(boxes[0].0, 255), OFF.fill);
+        near(over(boxes[0].1, 255), OFF.line);
+        near(over(texts[0], OFF.fill.r()), OFF.text);
     }
 }

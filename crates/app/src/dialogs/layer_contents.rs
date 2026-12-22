@@ -204,7 +204,7 @@ impl LayerContentsDialog {
                     // Right: the plots of the layer.
                     ui.vertical(|ui| {
                         ui.horizontal(|ui| {
-                            let _ = ui.push_button(format!("Layer ({})", li + 1));
+                            let _ = ui.button(format!("Layer ({})", li + 1)); // a heading: it does nothing
                             let count = graph.layers[li].plots.len();
                             let chosen = self.right.len();
                             if ui.add_enabled(chosen >= 2, push(egui::Button::new("Group"))).clicked() {

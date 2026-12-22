@@ -310,7 +310,7 @@ impl SheetNavigateDialog {
                         }
                         _ => title.to_string(),
                     };
-                    if ui.push_button(RichText::new(text).strong()).clicked() {
+                    if ui.button(RichText::new(text).strong()).clicked() {
                         self.sort = Some((column, self.sort == Some((column, false))));
                     }
                 }

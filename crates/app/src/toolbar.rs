@@ -646,7 +646,7 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
 
     let painter = ui.painter();
     buttons::tool_face(painter, rect, buttons::Tool::of(&response, enabled, on));
-    paint_icon(painter, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), button.icon, enabled);
+    paint_icon(painter, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), bar, button.icon, enabled);
 
     let reason = match &resolved {
         Some(Err(why)) => Some(*why),
@@ -680,22 +680,19 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
 
 // ----- the icons ---------------------------------------------------------------------------
 
-/// The second colour of an icon: the buttons of each bar take turns, so that neighbours differ.
-fn accent(icon: Icon) -> Color32 {
-    let place = Bar::ALL.iter().find_map(|bar| {
-        let mut buttons = items(*bar).iter().filter_map(|i| if let Item::Button(b) = i { Some(b.icon) } else { None });
-        buttons.position(|b| b == icon)
-    });
-    buttons::ACCENTS[place.unwrap_or(0) % buttons::ACCENTS.len()]
+/// The second colour of an icon: the buttons of the bar take turns, so that neighbours differ.
+fn accent(bar: Bar, icon: Icon) -> Color32 {
+    let mut icons = items(bar).iter().filter_map(|i| if let Item::Button(b) = i { Some(b.icon) } else { None });
+    buttons::ACCENTS[icons.position(|i| i == icon).unwrap_or(0) % buttons::ACCENTS.len()]
 }
 
 /// Draws in a 16 by 16 box with the two colours (grey when `enabled` is false).
-pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, enabled: bool) {
+fn paint_icon(painter: &Painter, rect: Rect, bar: Bar, icon: Icon, enabled: bool) {
     let pen = Pen {
         p: painter,
         o: rect.min,
         main: if enabled { buttons::ICON } else { buttons::ICON_OFF },
-        accent: if enabled { accent(icon) } else { buttons::ACCENT_OFF },
+        accent: if enabled { accent(bar, icon) } else { buttons::ACCENT_OFF },
         mirror: false,
     };
     pen.icon(icon);
@@ -1346,6 +1343,15 @@ mod tests {
                 Some(_) => assert!(!button.menu.is_empty(), "{}: {} has no menu name", bar.name(), button.tip),
                 None => {}
             }
+        }
+    }
+
+    #[test]
+    fn neighbouring_buttons_of_a_bar_have_different_accents() {
+        for bar in Bar::ALL {
+            let colours: Vec<Color32> =
+                buttons().into_iter().filter(|(b, _)| *b == bar).map(|(b, button)| accent(b, button.icon)).collect();
+            assert!(colours.windows(2).all(|w| w[0] != w[1]), "{}: {colours:?}", bar.name());
         }
     }
 

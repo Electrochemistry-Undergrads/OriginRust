@@ -231,8 +231,11 @@ fn colors(ui: &mut Ui, state: &Snapshot, actions: &mut Vec<Action>) {
     let captured = ui.data_mut(|d| d.get_temp::<Snapshot>(capture_id)).unwrap_or_else(|| state.clone());
     let color = &state.font.color;
     let auto = state.legend_color_follows_plot == Some(true);
-    let label = egui::RichText::new("A").strong();
-    let label = if auto { label } else { label.color(Color32::from_rgb(color.r, color.g, color.b)) };
+    let label = if auto {
+        egui::RichText::new("A").strong()
+    } else {
+        buttons::colour_letter("A", Color32::from_rgb(color.r, color.g, color.b))
+    };
     let contents = |ui: &mut Ui| {
         if let Some(on) = captured.legend_color_follows_plot {
             if ui.selectable_label(on, "Font Color: Auto").clicked() {
@@ -398,7 +401,13 @@ fn reason(icon: Icon) -> &'static str {
 
 fn paint(ui: &Ui, response: &egui::Response, icon: Icon, enabled: bool, on: bool) {
     buttons::tool_face(ui.painter(), response.rect, buttons::Tool::of(response, enabled, on));
-    paint_icon(ui.painter(), Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)), icon, enabled);
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)),
+        Bar::Format,
+        icon,
+        enabled,
+    );
 }
 
 /// Underline, Superscript, Subscript, Greek, Fill Color and Line Color.
@@ -449,7 +458,7 @@ fn colour_menu(ui: &mut Ui, button: &Button, state: &ObjectSnapshot, label: &str
         text = if fill {
             text.background_color(Color32::from_rgb(c.r, c.g, c.b))
         } else {
-            text.color(Color32::from_rgb(c.r, c.g, c.b))
+            buttons::colour_letter("L", Color32::from_rgb(c.r, c.g, c.b))
         };
     }
     let response = buttons::as_tool(ui, |ui| {

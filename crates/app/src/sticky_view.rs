@@ -3,6 +3,7 @@
 //! collapsed, it is a one-line indicator with the note's first line. Rules in `argos_core::sticky`.
 
 use crate::actions::{Action, StickyChange};
+use crate::buttons::PushButton as _;
 use argos_core::Document;
 use argos_core::sticky::{NoteColor, NoteTarget};
 use eframe::egui::{self, Color32, RichText};
@@ -27,7 +28,7 @@ pub fn strip(ui: &mut egui::Ui, doc: &Document, target: NoteTarget, label: &str,
         ui.set_width(ui.available_width());
         ui.visuals_mut().override_text_color = Some(Color32::BLACK);
         ui.horizontal(|ui| {
-            if ui.small_button(if note.collapsed { "Expand" } else { "Collapse" }).clicked() {
+            if ui.small_push_button(if note.collapsed { "Expand" } else { "Collapse" }).clicked() {
                 actions.push(Action::EditStickyNote { target, change: StickyChange::Collapsed(!note.collapsed) });
             }
             ui.label(RichText::new(label).strong());
@@ -46,7 +47,7 @@ pub fn strip(ui: &mut egui::Ui, doc: &Document, target: NoteTarget, label: &str,
                     actions.push(Action::EditStickyNote { target, change: StickyChange::Color(c) });
                 }
             }
-            if ui.small_button("Delete Note").clicked() {
+            if ui.small_push_button("Delete Note").clicked() {
                 actions.push(Action::RemoveStickyNote { target });
             }
         });

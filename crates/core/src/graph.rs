@@ -3003,6 +3003,10 @@ pub struct Legend {
     /// plots as they come and go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The first line of `text` is a title from Add Legend Title: with several columns it stands above
+    /// them all (T751). Without this a first line is an entry like the others.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub title_row: bool,
     /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,
     /// T152).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -3025,6 +3029,12 @@ impl Legend {
     /// Upper-left fractions of the layer frame, measured in Origin 2016. The rectangle grows
     /// right/down as its text, rows or columns change; it is not a centre or right-edge anchor.
     pub const AUTOMATIC_ANCHOR: (f64, f64) = (0.8223, -0.1044);
+
+    /// Reconstruct Legend: back to the automatic text, without a title.
+    pub fn reconstruct(&mut self) {
+        self.text = None;
+        self.title_row = false;
+    }
 
     /// The automatic legend text for plots with these ids (see [`Legend::text`]): a symbol and a
     /// name per line.
@@ -3299,10 +3309,11 @@ mod tests {
         }
         assert_eq!(layer.legend.scope, LegendScope::Layer);
         assert_eq!((layer.legend.columns, layer.legend.text.as_deref()), (1, None));
+        assert!(!layer.legend.title_row);
         assert_eq!(layer.x_axis.max, Some(2.0));
         // Saving it again writes none of the new keys, so the file looks as before.
         let json = serde_json::to_string(&layer).unwrap();
-        for key in ["\"link\"", "\"side\"", "color_follows_plot", "\"scope\"", "\"columns\"", "\"text\""] {
+        for key in ["\"link\"", "\"side\"", "color_follows_plot", "\"scope\"", "\"columns\"", "\"text\"", "title_row"] {
             assert!(!json.contains(key), "{key} in {json}");
         }
         let back: Layer = serde_json::from_str(&json).unwrap();
@@ -3320,6 +3331,7 @@ mod tests {
         layer.legend.scope = LegendScope::Graph;
         layer.legend.columns = 2;
         layer.legend.text = Some("\\l(1) a\n%(2)".into());
+        layer.legend.title_row = true;
         let json = serde_json::to_string(&layer).unwrap();
         assert!(json.contains(r#""link":{"parent":0,"x":"straight","y":"none"}"#), "{json}");
         assert!(json.contains(r#""side":"opposite""#) && json.contains(r#""side":"hidden""#), "{json}");

@@ -57,6 +57,7 @@ mod layer_visibility;
 mod layers;
 mod layout_page;
 mod legend_position;
+mod legend_title;
 mod live;
 mod lollipop;
 mod matrix_window;

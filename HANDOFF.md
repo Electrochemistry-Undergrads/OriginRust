@@ -41,6 +41,10 @@ GitHub: renumber them if the board already used them.
 - **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
 - **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
   `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
+- **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
+  NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
+  still means not compared with Origin: its conventions, windows and defaults stay open. See the
+  [brief](docs/tasks/T748-independent-maths-check.md).
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

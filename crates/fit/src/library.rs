@@ -91,7 +91,9 @@ pub fn get(name: &str) -> Option<FitFunction> {
         .map(|p| ParamSpec { name: p.name.clone(), initial: f64::NAN, lower: p.lower, upper: p.upper, fixed: false })
         .collect();
     let (model, equation) = match (&e.formula, closure_for(&e.name)) {
-        (Some(f), _) => (Model::Formula(Expr::parse(f).ok()?), format!("y = {f}")),
+        // The formula is what the user reads; the code computes the same where the formula loses all digits.
+        (Some(f), Some((code, _))) => (Model::Closure(code), format!("y = {f}")),
+        (Some(f), None) => (Model::Formula(Expr::parse(f).ok()?), format!("y = {f}")),
         (None, Some((f, eq))) => (Model::Closure(f), eq.to_string()),
         (None, None) => return None,
     };
@@ -132,6 +134,7 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
             Arc::new(|p: &[f64], x: f64| voigt(x, p[0], p[1], p[2], p[3], p[4])),
             "y = y0 + A*(2*sqrt(ln2)/(sqrt(pi)*wG)) * Re w(u + i*a), u = 2*sqrt(ln2)*(x-xc)/wG, a = sqrt(ln2)*wL/wG (area A; wG and wL are the Gaussian and Lorentzian FWHM)",
         )),
+        "GaussMod" => Some((Arc::new(|p: &[f64], x: f64| gauss_mod(x, p[0], p[1], p[2], p[3], p[4])), "")),
         "GammaCDF" => Some((
             Arc::new(|p: &[f64], x: f64| {
                 if x <= 0.0 || p[2] <= 0.0 || p[3] <= 0.0 {
@@ -144,6 +147,21 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
         )),
         _ => None,
     }
+}
+
+/// Exponentially modified Gaussian of area `area`: a Gaussian of standard deviation `w` about `xc` drawn out by an
+/// exponential tail of length `t0`, plus an offset. For a tail short against the width the formula multiplies a huge
+/// exponential by a tail of the error function that is rounded to 0; there the two are combined in the scaled
+/// function `exp(y^2) erfc(y) = w(i y)`.
+fn gauss_mod(x: f64, y0: f64, area: f64, xc: f64, w: f64, t0: f64) -> f64 {
+    let u = (x - xc) / w;
+    let z = (u - w / t0) / std::f64::consts::SQRT_2;
+    let shape = if z < 0.0 && t0 > 0.0 && w > 0.0 {
+        (-0.5 * u * u).exp() * faddeeva(Complex::new(0.0, -z)).re
+    } else {
+        (0.5 * (w / t0).powi(2) - (x - xc) / t0).exp() * statrs::function::erf::erfc(-z)
+    };
+    y0 + area / (2.0 * t0) * shape
 }
 
 /// Voigt profile with area `area`, Gaussian FWHM `wg` and Lorentzian FWHM `wl`, plus an offset.

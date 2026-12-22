@@ -196,7 +196,8 @@ impl ImageOp {
                     }
                     return Ok(s.like(nr, nc, data));
                 }
-                // Cell centres map onto the old grid end to end; a missing neighbour makes a missing cell.
+                // Cell centres map onto the old grid end to end; a missing neighbour makes a missing cell, but
+                // a new cell exactly on an old one takes that one alone.
                 let at = |i: usize, n_new: usize, n_old: usize| {
                     if n_new == 1 || n_old == 1 { 0.0 } else { i as f64 * (n_old - 1) as f64 / (n_new - 1) as f64 }
                 };
@@ -209,9 +210,9 @@ impl ImageOp {
                         let fc = at(c, nc, cols);
                         let (c0, tc) = (fc.floor() as usize, fc - fc.floor());
                         let c1 = (c0 + 1).min(cols - 1);
-                        let top = v(r0, c0) * (1.0 - tc) + v(r0, c1) * tc;
-                        let bottom = v(r1, c0) * (1.0 - tc) + v(r1, c1) * tc;
-                        data.push(top * (1.0 - tr) + bottom * tr);
+                        let top = crate::matrix::lerp(v(r0, c0), v(r0, c1), tc);
+                        let bottom = crate::matrix::lerp(v(r1, c0), v(r1, c1), tc);
+                        data.push(crate::matrix::lerp(top, bottom, tr));
                     }
                 }
                 return Ok(s.like(nr, nc, data));

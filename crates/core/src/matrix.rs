@@ -506,7 +506,7 @@ fn interp_position(k: usize, n: usize, old: usize) -> (usize, f64) {
     (i, pos - i as f64)
 }
 
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
+pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
     if t == 0.0 { a } else { a + (b - a) * t }
 }
 

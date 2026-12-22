@@ -83,31 +83,30 @@ pub fn nl_bands(
     let p: Vec<f64> = report.params.iter().map(|q| q.value).collect();
     let s2 = report.stats.reduced_chi_sqr;
     let factor = if covariance_scaled { 1.0 } else { s2 };
-    let mut fit = Vec::with_capacity(xs.len());
-    let mut var = Vec::with_capacity(xs.len());
-    let mut q = p.clone();
-    for &x in xs {
-        fit.push(func.eval(&p, x));
-        let mut g = vec![0.0; np];
-        for j in 0..np {
+    let fit: Vec<f64> = xs.iter().map(|&x| func.eval(&p, x)).collect();
+    // The gradient by parameter, then by x.
+    let gradient: Vec<Vec<f64>> = (0..np)
+        .map(|j| {
             if report.params[j].fixed {
-                continue;
+                return vec![0.0; xs.len()];
             }
-            let h = 6e-6 * p[j].abs().max(1e-3);
-            q[j] = p[j] + h;
-            let up = func.eval(&q, x);
-            q[j] = p[j] - h;
-            let down = func.eval(&q, x);
-            q[j] = p[j];
-            g[j] = (up - down) / (2.0 * h);
-        }
-        let mut v = 0.0;
-        for i in 0..np {
-            for j in 0..np {
-                v += g[i] * report.covariance[i * np + j] * g[j];
+            let mut q = p.clone();
+            crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &fit, |v| {
+                q[j] = v;
+                xs.iter().map(|&x| func.eval(&q, x)).collect()
+            })
+        })
+        .collect();
+    let var: Vec<f64> = (0..xs.len())
+        .map(|at| {
+            let mut v = 0.0;
+            for (i, gi) in gradient.iter().enumerate() {
+                for (j, gj) in gradient.iter().enumerate() {
+                    v += gi[at] * report.covariance[i * np + j] * gj[at];
+                }
             }
-        }
-        var.push(v * factor);
-    }
+            v * factor
+        })
+        .collect();
     Ok(Bands::from_variances(xs, &fit, &var, s2, report.stats.dof, level))
 }

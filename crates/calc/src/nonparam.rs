@@ -158,7 +158,7 @@ pub fn mann_whitney(x: &[f64], y: &[f64], tail: Tail, exact: bool) -> Option<Man
         let z = (u - mean_u + toward) / sd_u;
         // With the exact option Origin prints the upper-tail asymptotic p of the plain Z, not the
         // continuity-corrected one of the run without it (measured; the other tails are unchanged).
-        let upper = if exact { 1.0 - normal_cdf(z) } else { 1.0 - normal_cdf((u - mean_u - 0.5) / sd_u) };
+        let upper = if exact { normal_cdf(-z) } else { normal_cdf(-(u - mean_u - 0.5) / sd_u) };
         (z, pick_tail(lower, upper, tail))
     } else {
         (0.0, 1.0)
@@ -363,7 +363,7 @@ pub fn kruskal_wallis(groups: &[&[f64]]) -> Result<KruskalWallis, RankTestError>
     let correction = 1.0 - tie_term(&ties) / (nf * nf * nf - nf);
     let chi_square = if correction > 0.0 { (h / correction).max(0.0) } else { 0.0 };
     let df = (groups.len() - 1) as f64;
-    let p = ChiSquared::new(df).map_or(f64::NAN, |d| 1.0 - d.cdf(chi_square));
+    let p = ChiSquared::new(df).map_or(f64::NAN, |d| d.sf(chi_square));
     Ok(KruskalWallis { groups: out, n, chi_square, df, p })
 }
 

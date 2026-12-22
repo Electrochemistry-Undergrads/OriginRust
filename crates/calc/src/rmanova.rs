@@ -80,7 +80,8 @@ pub struct RmRow {
 }
 
 /// Mauchly's test of sphericity and the epsilons of one effect (only for an effect with at least two degrees
-/// of freedom and more subjects than degrees of freedom).
+/// of freedom). With no more subjects than degrees of freedom, or a singular covariance, the test does not exist
+/// (`w`, `chi_sq` and `p` are NaN); the epsilons do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sphericity {
     pub w: f64,
@@ -159,7 +160,7 @@ fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
     if f.is_infinite() {
         return 0.0;
     }
-    FisherSnedecor::new(d1, d2).map_or(f64::NAN, |d| 1.0 - d.cdf(f))
+    FisherSnedecor::new(d1, d2).map_or(f64::NAN, |d| d.sf(f))
 }
 
 /// The orthonormal (Helmert) contrasts of `k` levels, `k - 1` rows.
@@ -282,7 +283,7 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize]) -> RmEffect {
 /// Mauchly's test and the epsilons from the covariance matrix `s` of the orthonormal contrast scores.
 fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     let d = s.nrows();
-    if d < 2 || n <= d {
+    if d < 2 {
         return None;
     }
     let (df, nf) = (d as f64, n as f64);
@@ -291,17 +292,27 @@ fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     if tr.is_nan() || tr2.is_nan() || tr <= 0.0 || tr2 <= 0.0 {
         return None;
     }
-    let w = s.determinant() / (tr / df).powi(d as i32);
-    if w.is_nan() || w <= 0.0 {
-        return None;
-    }
-    let w = w.min(1.0);
-    let chi_sq = -(nf - 1.0 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * w.ln();
+    // Mauchly's W itself may be tiny with many levels; a singular covariance shows in its eigenvalues.
+    let roots = s.clone().symmetric_eigenvalues();
+    let ln_w = if n > d && roots.min() > 1e-12 * roots.max() {
+        (roots.iter().map(|v| v.ln()).sum::<f64>() - df * (tr / df).ln()).min(0.0)
+    } else {
+        f64::NAN
+    };
+    let w = ln_w.exp();
+    let chi_sq = -(nf - 1.0 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * ln_w;
     let chi_df = df * (df + 1.0) / 2.0 - 1.0;
-    let p = ChiSquared::new(chi_df).map_or(f64::NAN, |c| 1.0 - c.cdf(chi_sq.max(0.0)));
+    let p =
+        ChiSquared::new(chi_df).map_or(f64::NAN, |c| if chi_sq.is_nan() { f64::NAN } else { c.sf(chi_sq.max(0.0)) });
     let gg = (tr * tr / (df * tr2)).clamp(1.0 / df, 1.0);
     let hf_den = df * (nf - 1.0 - df * gg);
-    let hf = if hf_den > 0.0 { ((nf * df * gg - 2.0) / hf_den).min(1.0) } else { 1.0 };
+    let hf = if n == 2 {
+        f64::NAN // 0 / 0: two subjects say nothing about it
+    } else if hf_den > 0.0 {
+        ((nf * df * gg - 2.0) / hf_den).min(1.0)
+    } else {
+        1.0
+    };
     Some(Sphericity { w, chi_sq, df: chi_df, p, greenhouse_geisser: gg, huynh_feldt: hf, lower_bound: 1.0 / df })
 }
 

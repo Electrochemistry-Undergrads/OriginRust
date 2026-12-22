@@ -299,11 +299,7 @@ pub fn kmeans(columns: &[Vec<f64>], options: &KmeansOptions) -> Result<Kmeans, K
             let (df_b, df_e) = ((k - 1) as f64, (n - k) as f64);
             let (ms_b, ms_e) = (between / df_b, if df_e > 0.0 { within / df_e } else { f64::NAN });
             let f = if ms_e > 0.0 { ms_b / ms_e } else { f64::NAN };
-            let pv = if f.is_nan() {
-                f64::NAN
-            } else {
-                FisherSnedecor::new(df_b, df_e).map_or(f64::NAN, |d| 1.0 - d.cdf(f))
-            };
+            let pv = if f.is_nan() { f64::NAN } else { FisherSnedecor::new(df_b, df_e).map_or(f64::NAN, |d| d.sf(f)) };
             VariableAnova { df_between: df_b, ms_between: ms_b, df_error: df_e, ms_error: ms_e, f, p: pv }
         })
         .collect();

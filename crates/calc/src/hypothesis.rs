@@ -33,7 +33,7 @@ impl SampleStats {
     pub fn of(data: &[f64]) -> SampleStats {
         let v: Vec<f64> = data.iter().copied().filter(|x| !x.is_nan()).collect();
         let n = v.len();
-        let mean = if n > 0 { v.iter().sum::<f64>() / n as f64 } else { f64::NAN };
+        let mean = crate::util::mean(&v);
         let sd = if n > 1 {
             (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0)).sqrt()
         } else {

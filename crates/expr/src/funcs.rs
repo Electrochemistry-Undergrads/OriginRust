@@ -525,6 +525,13 @@ fn lanczos_sum(x: f64) -> f64 {
     a
 }
 
+/// `sin(pi x)`, exact to rounding also next to whole numbers, where `(PI * x).sin()` loses digits.
+fn sin_pi(x: f64) -> f64 {
+    let r = x - 2.0 * (x / 2.0).round(); // -1 to 1, exact
+    let r = if r.abs() > 0.5 { r.signum() - r } else { r };
+    (PI * r).sin()
+}
+
 /// Gamma function. Whole numbers up to 171 are exact products; elsewhere a Lanczos approximation
 /// with reflection for negative arguments (relative error about 1e-15 for moderate arguments).
 /// Poles (zero and negative whole numbers) give missing; overflow gives infinity.
@@ -548,7 +555,7 @@ pub(crate) fn gamma(x: f64) -> f64 {
         return r;
     }
     if x < 0.5 {
-        return PI / ((PI * x).sin() * gamma(1.0 - x));
+        return PI / (sin_pi(x) * gamma(1.0 - x));
     }
     let z = x - 1.0;
     let t = z + LANCZOS_G + 0.5;
@@ -570,7 +577,7 @@ pub(crate) fn lgamma(x: f64) -> f64 {
         return 0.0;
     }
     if x < 0.5 {
-        return (PI / (PI * x).sin().abs()).ln() - lgamma(1.0 - x);
+        return (PI / sin_pi(x).abs()).ln() - lgamma(1.0 - x);
     }
     let z = x - 1.0;
     let t = z + LANCZOS_G + 0.5;
@@ -582,7 +589,28 @@ fn beta(a: f64, b: f64) -> f64 {
     if !(a > 0.0 && b > 0.0) {
         return NA;
     }
-    (lgamma(a) + lgamma(b) - lgamma(a + b)).exp()
+    let (p, q) = (a.min(b), a.max(b));
+    // The logarithms of the gamma functions of large arguments nearly cancel; Stirling's formula lets their large
+    // parts cancel exactly and leaves `stirling_rest`.
+    let ratio = p / (p + q);
+    if p >= 10.0 {
+        let rest = stirling_rest(p) + stirling_rest(q) - stirling_rest(p + q);
+        (0.5 * (2.0 * PI / q).ln() + rest + (p - 0.5) * ratio.ln() + q * (-ratio).ln_1p()).exp()
+    } else if q >= 10.0 {
+        let rest = stirling_rest(q) - stirling_rest(p + q);
+        gamma(p) * (rest + p - p * (p + q).ln() + (q - 0.5) * (-ratio).ln_1p()).exp()
+    } else {
+        gamma(p) * (gamma(q) / gamma(p + q))
+    }
+}
+
+/// `ln gamma(x) - ((x - 1/2) ln x - x + ln(2 pi) / 2)` for `x >= 10` (Stirling's series, below 1e-15 off).
+fn stirling_rest(x: f64) -> f64 {
+    let y = 1.0 / (x * x);
+    (1.0 / 12.0
+        - y * (1.0 / 360.0
+            - y * (1.0 / 1260.0 - y * (1.0 / 1680.0 - y * (1.0 / 1188.0 - y * (691.0 / 360_360.0 - y / 156.0))))))
+        / x
 }
 
 /// Bessel function of the first kind of order 0 or 1.
@@ -622,8 +650,11 @@ fn bessel(order: u32, x: f64) -> f64 {
                 _ => p += term,
             }
         }
-        let chi = a - (f64::from(order) / 2.0 + 0.25) * PI;
-        (2.0 / (PI * a)).sqrt() * (p * chi.cos() - q * chi.sin())
+        // cos and sin of a - pi/4 (order 0) or a - 3 pi/4 (order 1), expanded: the difference itself would be
+        // rounded to the spacing of `a`.
+        let (sin, cos) = a.sin_cos();
+        let (c, s) = if order == 0 { (cos + sin, sin - cos) } else { (sin - cos, -sin - cos) };
+        (p * c - q * s) / (PI * a).sqrt()
     };
     if order == 1 && x < 0.0 { -v } else { v }
 }

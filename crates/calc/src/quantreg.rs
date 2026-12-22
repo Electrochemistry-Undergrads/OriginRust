@@ -130,23 +130,51 @@ pub fn quantile_regression_with(
     if p == 0 || n < p {
         return Err(QuantRegError::TooFewPoints { have: n, need: p.max(1) });
     }
-    let x =
-        DMatrix::from_fn(n, p, |r, c| if intercept && c == 0 { 1.0 } else { xs[c - usize::from(intercept)][rows[r]] });
-    let yv = DVector::from_iterator(n, rows.iter().map(|&i| y[i]));
-    if x.clone().svd(false, false).rank(1e-12 * x.norm().max(1.0)) < p {
+    // Solved on scaled columns, with an intercept taken about a middle value: a column far from 0 or in a small unit
+    // would look linearly dependent. `back` turns the coefficients to the columns' own units.
+    let first = usize::from(intercept);
+    let power = |v: f64| if v > 0.0 { v.log2().ceil().exp2() } else { 1.0 };
+    let frame = |v: &[f64], middle: f64| {
+        let middle = if intercept { middle } else { 0.0 };
+        (middle, power(v.iter().map(|a| (a - middle).abs()).fold(0.0, f64::max)))
+    };
+    let mut z = DMatrix::from_element(n, p, 1.0);
+    let mut back = DMatrix::identity(p, p);
+    for (c, column) in xs.iter().enumerate() {
+        let v: Vec<f64> = rows.iter().map(|&i| column[i]).collect();
+        let (middle, size) = frame(&v, crate::util::mean(&v));
+        for (r, a) in v.iter().enumerate() {
+            z[(r, c + first)] = (a - middle) / size;
+        }
+        back[(c + first, c + first)] = 1.0 / size;
+        if intercept {
+            back[(0, c + first)] = -middle / size;
+        }
+    }
+    let ys: Vec<f64> = rows.iter().map(|&i| y[i]).collect();
+    // About one of the values, so that a coefficient on a value comes back as that value.
+    let (y_middle, y_size) = frame(&ys, ys[0]);
+    let ys: Vec<f64> = ys.iter().map(|v| (v - y_middle) / y_size).collect();
+    let yv = DVector::from_column_slice(&ys);
+    if z.clone().svd(false, false).rank(1e-12 * z.norm().max(1.0)) < p {
         return Err(QuantRegError::Singular);
     }
-    let (mut b, iterations) = frisch_newton(&x, &yv, tau)?;
-    polish(&x, &yv, tau, &mut b);
-    let loss = total_loss(tau, &x, &yv, &b);
-    let ys: Vec<f64> = yv.iter().copied().collect();
+    let (mut g, iterations) = frisch_newton(&z, &yv, tau)?;
+    polish(&z, &yv, tau, &mut g);
+    let loss = total_loss(tau, &z, &yv, &g);
     let pseudo_r2 = if intercept {
         let l0 = constant_loss(tau, &ys);
         if l0 > 0.0 { 1.0 - loss / l0 } else { f64::NAN }
     } else {
         f64::NAN
     };
-    let (se, p_values, bandwidth) = standard_errors(&x, &yv, &b, tau, kind);
+    let loss = loss * y_size;
+    let mut b = &back * &g * y_size;
+    if intercept {
+        b[0] += y_middle;
+    }
+    let (se, p_values, bandwidth) = standard_errors(&z, &yv, &g, &b, &(back * y_size), tau, kind);
+    let bandwidth = bandwidth * y_size;
     Ok(QuantReg {
         tau,
         coefficients: b.iter().copied().collect(),
@@ -167,11 +195,14 @@ fn percentile(s: &[f64], p: f64) -> f64 {
     if i + 1 < s.len() { s[i] + f * (s[i + 1] - s[i]) } else { s[i] }
 }
 
-/// The standard errors, `Prob>|t|` values and bandwidth of the fit `b` (T494; see the module notes).
+/// The standard errors, `Prob>|t|` values and bandwidth of the fit `g` on the scaled columns `x` (T494; see the module
+/// notes); `back` turns `g` to the coefficients `b` (but for a shift of the intercept).
 fn standard_errors(
     x: &DMatrix<f64>,
     y: &DVector<f64>,
+    g: &DVector<f64>,
     b: &DVector<f64>,
+    back: &DMatrix<f64>,
     tau: f64,
     kind: SeKind,
 ) -> (Vec<f64>, Vec<f64>, f64) {
@@ -186,7 +217,7 @@ fn standard_errors(
         return none;
     }
     let zero = 1e-9 * y.amax();
-    let e: Vec<f64> = (y - x * b).iter().map(|&v| if v.abs() < zero { 0.0 } else { v }).collect();
+    let e: Vec<f64> = (y - x * g).iter().map(|&v| if v.abs() < zero { 0.0 } else { v }).collect();
     let mut sorted = e.clone();
     sorted.sort_by(f64::total_cmp);
     let iqr = percentile(&sorted, 0.75) - percentile(&sorted, 0.25);
@@ -213,6 +244,7 @@ fn standard_errors(
         }
         SeKind::Iid => &xtx_inv * (tau * (1.0 - tau) / (f * f)),
     };
+    let v = back * v * back.transpose();
     let se: Vec<f64> = (0..p).map(|j| v[(j, j)].max(0.0).sqrt()).collect();
     let df = (n - p) as f64;
     let t = StudentsT::new(0.0, 1.0, df).ok();
@@ -220,7 +252,7 @@ fn standard_errors(
         .iter()
         .zip(b.iter())
         .map(|(s, b)| match &t {
-            Some(t) if *s > 0.0 => 2.0 * (1.0 - t.cdf((b / s).abs())),
+            Some(t) if *s > 0.0 => 2.0 * t.sf((b / s).abs()),
             _ => f64::NAN,
         })
         .collect();
@@ -247,7 +279,10 @@ fn frisch_newton(xm: &DMatrix<f64>, yv: &DVector<f64>, tau: f64) -> Result<(DVec
     let aat = &a * a.transpose();
     let mut y = solve(&aat, &(&a * &c))?;
     let r0 = &c - a.transpose() * &y;
-    let mut z = r0.map(|v| v.max(0.0));
+    // A point on the starting plane has both at 0, which would make its weight infinite: tied and grouped data have
+    // many such points. A small part on both sides keeps `z - w = r0`.
+    let tiny = 1e-6 * c.amax().max(f64::MIN_POSITIVE);
+    let mut z = r0.map(|v| if v.abs() < tiny { v.max(0.0) + tiny } else { v.max(0.0) });
     let mut w = &z - &r0;
     let scale = 1.0 + c.amax() * n as f64;
     let gap_of = |x: &DVector<f64>, y: &DVector<f64>, w: &DVector<f64>| c.dot(x) - b.dot(y) + u.dot(w);
@@ -259,7 +294,9 @@ fn frisch_newton(xm: &DMatrix<f64>, yv: &DVector<f64>, tau: f64) -> Result<(DVec
         let r = &z - &w;
         let aq = DMatrix::from_fn(a.nrows(), n, |row, col| a[(row, col)] * q[col]);
         let qm = &aq * a.transpose();
-        let chol = qm.clone().cholesky().ok_or(QuantRegError::Singular)?;
+        // The columns are independent (checked before), so a failure here is rounding: the weights of the points off the
+        // plane have vanished close to the optimum. The answer so far is as near as this method gets.
+        let Some(chol) = qm.clone().cholesky() else { break };
         let mut rhs = &a * q.component_mul(&r);
         let mut dy = chol.solve(&rhs);
         let mut dx = q.component_mul(&(a.transpose() * &dy - &r));
@@ -290,32 +327,106 @@ fn frisch_newton(xm: &DMatrix<f64>, yv: &DVector<f64>, tau: f64) -> Result<(DVec
             dw = DVector::from_iterator(n, (0..n).map(|i| mu * sinv[i] - w[i] - sinv[i] * w[i] * ds[i] - dsdw[i]));
             (fp, fd) = steps(&dx, &ds, &dz, &dw);
         }
+        let before = y.clone();
         x += fp * &dx;
         s += fp * &ds;
         y += fd * &dy;
         w += fd * &dw;
         z += fd * &dz;
+        if y.iter().any(|v| !v.is_finite()) {
+            // Rounding again: back to the last plane, from which `polish` goes on.
+            y = before;
+            break;
+        }
         gap = gap_of(&x, &y, &w);
     }
     Ok((-y, it))
 }
 
-/// Moves `b` to the vertex through the observations with the smallest residuals when that vertex is
-/// at least as good: the linear programme's optimum is such a vertex, and the interior-point answer
-/// lies within rounding of it.
+/// Moves `b` to the vertex through the observations with the smallest residuals when that vertex is at least as good: the
+/// linear programme's optimum is such a vertex, and the interior-point answer lies within rounding of it. From there it
+/// walks along the edges as long as one goes down, so that an answer that stopped early still ends at the optimum.
 fn polish(x: &DMatrix<f64>, y: &DVector<f64>, tau: f64, b: &mut DVector<f64>) {
-    let p = x.ncols();
+    /// Residuals this small are on the plane, for columns and values of size 1.
+    const ON: f64 = 1e-11;
+    let (n, p) = (x.nrows(), x.ncols());
     let r = y - x * &*b;
-    let mut order: Vec<usize> = (0..r.len()).collect();
+    let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&i, &j| r[i].abs().total_cmp(&r[j].abs()));
-    let h = &order[..p];
-    let xh = DMatrix::from_fn(p, p, |i, j| x[(h[i], j)]);
-    let yh = DVector::from_iterator(p, h.iter().map(|&i| y[i]));
-    if let Some(v) = xh.lu().solve(&yh) {
-        let (now, then) = (total_loss(tau, x, y, b), total_loss(tau, x, y, &v));
-        if then <= now + 1e-9 * now.abs().max(1.0) {
-            *b = v;
+    // The first `p` of them whose rows are independent: tied points repeat a row.
+    let mut h: Vec<usize> = Vec::with_capacity(p);
+    let mut basis: Vec<DVector<f64>> = Vec::with_capacity(p);
+    for &i in &order {
+        let row = x.row(i).transpose();
+        let mut rest = row.clone();
+        for _ in 0..2 {
+            for q in &basis {
+                rest -= q * q.dot(&rest);
+            }
         }
+        if rest.norm() > 1e-9 * row.norm() && rest.norm() > 0.0 {
+            basis.push(rest.normalize());
+            h.push(i);
+            if h.len() == p {
+                break;
+            }
+        }
+    }
+    if h.len() < p {
+        return;
+    }
+    let vertex = |h: &[usize]| {
+        let inverse = DMatrix::from_fn(p, p, |i, j| x[(h[i], j)]).try_inverse()?;
+        let v = &inverse * DVector::from_iterator(p, h.iter().map(|&i| y[i]));
+        Some((inverse, v))
+    };
+    let Some((mut inverse, mut v)) = vertex(&h) else { return };
+    let mut loss = total_loss(tau, x, y, &v);
+    for _ in 0..20 * (n + p) {
+        let r = y - x * &v;
+        // Leaving one point of the vertex, to either side: the slope of the loss along that edge.
+        let mut best = (-1e-10, 0, DVector::zeros(p));
+        for j in 0..p {
+            for side in [1.0, -1.0] {
+                let d = inverse.column(j) * side;
+                let t = x * &d;
+                let slope: f64 = (0..n)
+                    .map(|i| {
+                        let below = r[i] < -ON || (r[i] <= ON && t[i] > 0.0);
+                        if below { (1.0 - tau) * t[i] } else { -tau * t[i] }
+                    })
+                    .sum();
+                if slope < best.0 {
+                    best = (slope, j, d);
+                }
+            }
+        }
+        let (mut slope, j, d) = best;
+        if slope >= -1e-10 {
+            break;
+        }
+        // Down that edge to the point where the loss rises again.
+        let t = x * &d;
+        let mut stops: Vec<(f64, usize)> =
+            (0..n).filter(|&i| r[i].abs() > ON && r[i] / t[i] > 0.0).map(|i| (r[i] / t[i], i)).collect();
+        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let Some(&(_, enter)) = stops.iter().find(|(_, i)| {
+            slope += t[*i].abs();
+            slope >= 0.0
+        }) else {
+            break;
+        };
+        h[j] = enter;
+        let Some((next_inverse, next)) = vertex(&h) else { break };
+        let next_loss = total_loss(tau, x, y, &next);
+        if next_loss.is_nan() || next_loss >= loss {
+            break;
+        }
+        (inverse, v, loss) = (next_inverse, next, next_loss);
+    }
+    let now = total_loss(tau, x, y, b);
+    if now.is_nan() || loss <= now + 1e-9 * now.abs().max(1.0) {
+        *b = v;
     }
 }
 
@@ -357,7 +468,7 @@ mod tests {
         assert!(close(iid.se[0], 3.221946701428397) && close(iid.se[1], 0.2689629139991902), "{:?}", iid.se);
         // The median fit is not unique here (scipy finds another vertex of the same loss): the reference uses this one.
         let r = quantile_regression(&[&x], &y, 0.5, true).unwrap();
-        assert_eq!(r.coefficients, [2.0, 0.5]);
+        assert!((r.coefficients[0] - 2.0).abs() < 1e-14 && (r.coefficients[1] - 0.5).abs() < 1e-14);
         assert!(close(r.se[0], 2.3721518776124673) && close(r.se[1], 0.19802341273008708), "{:?}", r.se);
         assert!(close(r.p_values[1], 0.02117876921717891), "{:?}", r.p_values);
         // At 0.9 with 20 points tau + hs passes 1: no errors.

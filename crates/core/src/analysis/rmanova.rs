@@ -261,6 +261,11 @@ pub(super) fn rm_anova(
                 num(s.p),
                 num(e.rows[1].p)
             )),
+            Some(s) if s.p.is_nan() => line.push_str(&format!(
+                "; Mauchly's test of sphericity cannot be made (too few subjects, or dependent levels), see the \
+                 Greenhouse-Geisser row: p = {}",
+                num(e.rows[1].p)
+            )),
             Some(s) => line.push_str(&format!("; Mauchly's test of sphericity p = {}", num(s.p))),
             None => {}
         }

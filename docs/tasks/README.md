@@ -374,6 +374,8 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
 | [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | done 2026-12-22 (opj-format 14.5; graphing, last section) |
 | [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | paused 2026-12-22: built as T751 on `claude/admiring-cray-k6hgak`, the owner chooses |
+| [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
+| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | open |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

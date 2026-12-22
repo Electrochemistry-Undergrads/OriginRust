@@ -134,7 +134,7 @@ D'Agostino-Pearson; Argos computes all five for each column and reports the stat
 | Shapiro-Wilk | 3 to 5000 numbers | W | W to 1e-9, p (Royston's approximation) to 1e-6 |
 | Kolmogorov-Smirnov | 2 numbers | D against a normal with the sample mean and SD | D exact; p is the exact distribution for given parameters. 70 further Origin runs (n = 5 to 100, `ks-probe.lines.txt`) show: Origin agrees with the exact p within 3 % wherever p < 0.5; above that its p is higher than the exact one (0.97 against 0.86 for n = 40) and is exactly 1 for a scaled statistic `(sqrt(n) + 0.12 + 0.11/sqrt(n)) D` below about 0.57. It is not a single function of that scaled statistic and none of the Kolmogorov series (1 to 100 terms, Stephens' or plain scaling) reproduced it, so the rule is not copied |
 | Lilliefors | 5 numbers | same D | p below 0.1 to six digits (Dallal and Wilkinson); above 0.1 Origin interpolates in a table we do not have, ours is within 8 % (checked on 70 more runs, n = 5 to 100); capped at 0.2 as in Origin |
-| Anderson-Darling | 8 numbers | A squared | A squared to 1e-9, p to 1e-6 |
+| Anderson-Darling | 8 numbers | A squared (p stays at its smallest value, 1e-190, for an adjusted A squared above 153, where the formula would rise again; T748) | A squared to 1e-9, p to 1e-6 |
 | D'Agostino-Pearson | 8 numbers (kurtosis part 5) | K squared with 2 DF | z-scores, K squared and p to 1e-6 |
 
 Normality is rejected when the p-value is below alpha (0.05 by default). Constant data and samples
@@ -1324,6 +1324,9 @@ number matches (the p-value to 1e-9 relative, the normal tail of `statrs`).
 
 ## 20 Kaplan-Meier estimator (measured against Origin 2016)
 
+(T748, own rule, checked with statsmodels: the rank tests leave out the same cases as the estimate, negative times
+included, and a group that is never at risk at an event does not count in the degrees of freedom.)
+
 Statistics > Survival Analysis > Kaplan-Meier Estimator. Origin's X-Function is `kaplanmeier` (`irng` time, censor
 and optional group columns, `censor` the censoring value, `quartile`, `mean`, `logrank`, `breslow`, `tarone`;
 outputs `rt` report sheet and `rd` survival-function sheet). Runs: `tools/origin-ref/kaplan-suite1.lines.txt` (14
@@ -1970,6 +1973,11 @@ checked only by hand).
 
 ## 26 Repeated measures ANOVA, one-way and two-way (T81, measured against Origin 2016 through its dialogs)
 
+(T748, own rule, checked with numpy: with no more subjects than degrees of freedom of the effect, or a singular
+covariance (smallest eigenvalue below 1e-12 of the largest), Mauchly's test does not exist and its W, chi-square and p
+are empty. The Greenhouse-Geisser, Huynh-Feldt and
+lower-bound epsilons exist all the same and correct their rows; with two subjects the Huynh-Feldt row is empty.)
+
 Origin 2016's Statistics > ANOVA menu has **One-Way Repeated Measures ANOVA** (submenu "1 <Last used>", "Open Dialog..."),
 **Two-Way Repeated Measures ANOVA** and no single "Repeated Measures ANOVA..." item (that is the name in newer versions; Argos's
 greyed item is replaced by the two Origin 2016 items). The X-Functions `ANOVAOneWayRM` and `ANOVATwoWayRM` have no script
@@ -2079,6 +2087,8 @@ has neither test, so Argos uses the textbook formulas (`crates/calc/src/poisson.
 
 ## 28 Stem-and-leaf plot (T275, Origin 2026 app; not measured)
 
+(T748: a typed leaf unit that would need more than 10 000 stems is refused.)
+
 Statistics > Descriptive Statistics > Stem-and-Leaf Plot... (Origin 2026's free "Stem and Leaf Plot"
 app, which OriginLab's app page describes only by its options). Each value is cut, toward zero, to a
 whole number of leaf units; its last digit is the leaf and the digits before it the stem. Options, as on
@@ -2170,6 +2180,8 @@ data and the segment means as a step line (a new graph shows both). A notes line
 segments start and the penalty used.
 
 ## 31 Binned scatter (T356, Origin 2027 feature; not measured)
+
+(T748: a value on an edge up to rounding, such as 0.3 with the width 0.1, belongs to the bin that starts there.)
 
 Origin 2027 adds binned scatter plots; Origin 2016 has none, so this is Argos's own. Statistics > Descriptive
 Statistics > Binned Scatter... (`Tool::BinScatter`, `argos analyze binscatter --y COL [--bins N] [--equal-width |
@@ -3071,6 +3083,27 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
 normalization and a test on log fold changes are not built.
+
+## 55 Offsets, units and constant data (T748, own rule, checked with scipy, statsmodels and mpmath)
+
+A shift of a covariate, a time or a series, or a change of its unit, moves the results by the same rule and changes nothing
+else. To keep that for a calendar year, a date (45000) or 1e-9 A:
+
+- Life-data regression, Cox, quantile regression, the ADF and KPSS regressions and the stability study solve on columns
+  minus their mean and over their size, and turn the coefficients and their covariance back.
+- Change points sum the values minus the mean of the series. ARIMA scales `J'J` by its diagonal, and the exact likelihood
+  moves the mean by 1/1000 of the series' standard deviation for the second derivative.
+- Box-Cox works on the values over their geometric mean; lambda and the indices are the same, and the mean and
+  deviations are those of `(x^lambda - 1) / lambda`.
+- The mean of equal values is exactly that value, so a column of 0.1 has a variance of 0: its correlations are empty, its
+  PCA variance is 0, and tools that need spread refuse it. Cox names a covariate that is the same in every case.
+
+- Percentile lives and residuals of the life-data regression are computed on the centred covariates too.
+
+Quantile regression ends with a walk along the edges of the linear programme from the best interior point, so tied and
+grouped data reach the exact smallest loss. Where several lines share it, any of them may be given.
+
+Tests: `crates/calc/tests/independent_offsets.rs`.
 
 ## 5 Where results go (ADR 0005)
 

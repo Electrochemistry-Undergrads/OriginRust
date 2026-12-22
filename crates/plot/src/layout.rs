@@ -2637,7 +2637,7 @@ fn draw_legend(
     if rows.is_empty() {
         return;
     }
-    // With several columns, the title of Add Legend Title stands above all columns (T744). Any other first
+    // With several columns, the title of Add Legend Title stands above all columns (T751). Any other first
     // line keeps its entry's place: it may be the heading of the first column.
     let titled = lg.title_row
         && lg.columns > 1

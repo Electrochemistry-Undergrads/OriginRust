@@ -942,7 +942,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         hit => hit,
     };
 
-    // Format > Snap Objects to Grid (T743): how far a drag of these objects moves them.
+    // Format > Snap Objects to Grid (T750): how far a drag of these objects moves them.
     let page_snap = crate::page_snap::Snap::of(graph, &t.scene);
     let snapped = |objects: &[(usize, ObjectKind)], delta: (f64, f64)| {
         page_snap

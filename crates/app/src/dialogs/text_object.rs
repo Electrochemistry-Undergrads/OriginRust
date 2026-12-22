@@ -16,7 +16,7 @@ mod palette;
 mod preview;
 use editor::Format;
 
-/// The title line Add Legend Title proposes (T744).
+/// The title line Add Legend Title proposes (T751).
 const NEW_LEGEND_TITLE: &str = "Legend Title";
 
 pub struct TextDialog {
@@ -26,7 +26,7 @@ pub struct TextDialog {
     label: Option<usize>,
     object: Option<ObjectKind>,
     automatic: bool,
-    /// The first line of the legend is its title (T744).
+    /// The first line of the legend is its title (T751).
     title_row: bool,
     visible: bool,
     generation: u64,
@@ -141,7 +141,7 @@ impl TextDialog {
         Self::for_object(doc, graph, layer, ObjectKind::Legend)
     }
 
-    /// The legend content with a title line on top, selected so that typing replaces it (T744). A
+    /// The legend content with a title line on top, selected so that typing replaces it (T751). A
     /// legend that already has a title gets no second one: its own is selected.
     pub fn legend_title(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
         let mut dialog = Self::legend(doc, graph, layer)?;

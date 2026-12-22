@@ -88,7 +88,7 @@ pub fn legend_first_line(text: &str) -> &str {
     &line[..at]
 }
 
-/// The line of a legend text that can be its title (T744): the first, when it has text and refers to no
+/// The line of a legend text that can be its title (T751): the first, when it has text and refers to no
 /// plot.
 pub fn legend_title(text: &str) -> Option<&str> {
     let line = legend_first_line(text);

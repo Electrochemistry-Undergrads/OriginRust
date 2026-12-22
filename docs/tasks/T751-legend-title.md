@@ -1,4 +1,4 @@
-# T744: Add Legend Title (B3 slice)
+# T751: Add Legend Title (B3 slice)
 
 **Status:** done 2026-12-22, **not measured**. Graph > Legend > Add Legend Title..., also in the Legend
 submenu of the legend's right-click menu, opens the legend's text editor with a title line on top,

@@ -9171,7 +9171,7 @@ unregistered, so Origin's own templates for them were not checked.
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
 
-## Legend title: Add Legend Title (T744, 2026-12-22, **not measured**, Sheaf's design)
+## Legend title: Add Legend Title (T751, 2026-12-22, **not measured**, Sheaf's design)
 
 Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
 ([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.

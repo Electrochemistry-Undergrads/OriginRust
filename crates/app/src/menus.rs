@@ -691,7 +691,7 @@ pub enum Cmd {
     ToggleMasterItemsOnScreen,
     ToggleObjectGrid,
     ToggleLayerGrid,
-    /// Format > Snap Objects to Grid (T743).
+    /// Format > Snap Objects to Grid (T750).
     ToggleSnapObjects,
     ToggleLayerFrame,
     ToggleDataInfo,
@@ -769,7 +769,7 @@ pub enum Cmd {
     EditLegendText {
         layer: Option<usize>,
     },
-    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one, or the layer whose
+    /// Graph > Legend > Add Legend Title... (T751); no layer is the active one, or the layer whose
     /// legend lists its plots.
     AddLegendTitle {
         layer: Option<usize>,
@@ -1005,7 +1005,7 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
-    /// The layer whose legend lists the active layer's plots (Add Legend Title, T744); `None` when there
+    /// The layer whose legend lists the active layer's plots (Add Legend Title, T751); `None` when there
     /// is nothing to list.
     pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.

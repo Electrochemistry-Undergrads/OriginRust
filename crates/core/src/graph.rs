@@ -3004,7 +3004,7 @@ pub struct Legend {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     /// The first line of `text` is a title from Add Legend Title: with several columns it stands above
-    /// them all (T744). Without this a first line is an entry like the others.
+    /// them all (T751). Without this a first line is an entry like the others.
     #[serde(default, skip_serializing_if = "is_false")]
     pub title_row: bool,
     /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,

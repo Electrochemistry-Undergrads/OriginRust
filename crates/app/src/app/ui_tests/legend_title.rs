@@ -1,4 +1,4 @@
-//! Graph > Legend > Add Legend Title... and the same entry of the legend's right-click menu (T744).
+//! Graph > Legend > Add Legend Title... and the same entry of the legend's right-click menu (T751).
 use super::*;
 use sheaf_core::graph::LegendScope;
 use sheaf_core::template::Template;

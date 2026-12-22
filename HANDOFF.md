@@ -210,6 +210,9 @@ cargo test -p argos-app
 python3 tools/greyed-count.py --check
 ```
 
+GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
+the `check` job can fail on code that is clean here.
+
 `cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
 the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.

@@ -508,6 +508,13 @@ impl Graph {
         self.atomic(|g| g.write_page_frames(&targets))
     }
 
+    /// Gives one layer a new frame, in fractions of the page (moving or resizing it with the mouse, T745).
+    /// The layers linked to it follow.
+    pub fn place_layer(&mut self, index: usize, frame: Frame) -> Result<(), LayerError> {
+        self.checked_selection(&[index])?;
+        self.atomic(|g| g.write_page_frames(&[(index, frame)]))
+    }
+
     /// Size/Position > Align > Apply: moves the chosen edge of the selected layers to the same edge
     /// of the reference layer. The reference layer itself stays.
     pub fn align_layers(&mut self, selection: &[usize], reference: usize, edge: AlignEdge) -> Result<(), LayerError> {

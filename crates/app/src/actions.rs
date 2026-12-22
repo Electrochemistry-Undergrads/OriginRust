@@ -1368,6 +1368,14 @@ pub enum Action {
         value: f64,
     },
     /// Reposition a color or bubble scale after a pointer drag.
+    /// Moves or resizes a layer with the mouse (T745) to `frame`, in fractions of the page: one undo step.
+    PlaceLayer {
+        graph: WindowId,
+        layer: usize,
+        revision: u64,
+        frame: sheaf_core::graph::Frame,
+        resize: bool,
+    },
     MoveLayerScale {
         graph: WindowId,
         layer: usize,
@@ -1686,5 +1694,6 @@ pub enum PageSwitch {
     ObjectGrid,
     LayerGrid,
     SnapObjects,
+    SnapLayers,
     MasterItemsOnScreen,
 }

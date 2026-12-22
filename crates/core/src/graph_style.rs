@@ -476,6 +476,9 @@ pub struct PageStyle {
     /// Format > Snap Objects to Grid (T743): objects moved or resized with the mouse go to the object grid.
     #[serde(default, skip_serializing_if = "is_false")]
     pub snap_objects: bool,
+    /// Format > Snap Layers to Grid (T745): layers moved or resized with the mouse go to the layer grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_layers: bool,
     /// Include the project's Master page annotations in this page's output.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub use_master_items: bool,
@@ -526,6 +529,7 @@ impl Default for PageStyle {
             axis_layer_icons: false,
             grid: PageGrid::Off,
             snap_objects: false,
+            snap_layers: false,
             use_master_items: true,
             master_items_on_screen: false,
             lock_position: LockPosition::LayerIcon,
@@ -586,6 +590,8 @@ mod tests {
             active_layer_indicator: true,
             axis_layer_icons: true,
             grid: PageGrid::Layer,
+            snap_objects: true,
+            snap_layers: true,
             use_master_items: false,
             master_items_on_screen: true,
             lock_position: LockPosition::LastPoint,

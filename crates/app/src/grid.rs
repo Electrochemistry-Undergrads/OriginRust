@@ -540,6 +540,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         axis_layer_icons: false,
         page_grid: Default::default(),
         snap_objects: false,
+        snap_layers: false,
         master_items_on_screen: None,
         show_frame: None,
         show_data_info: false,

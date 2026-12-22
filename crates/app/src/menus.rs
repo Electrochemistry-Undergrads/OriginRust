@@ -692,6 +692,8 @@ pub enum Cmd {
     ToggleLayerGrid,
     /// Format > Snap Objects to Grid (T743).
     ToggleSnapObjects,
+    /// Format > Snap Layers to Grid (T745).
+    ToggleSnapLayers,
     ToggleLayerFrame,
     ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
@@ -1023,6 +1025,8 @@ pub struct MenuContext<'a> {
     pub page_grid: PageGrid,
     /// The active graph's Format > Snap Objects to Grid.
     pub snap_objects: bool,
+    /// The active graph's Format > Snap Layers to Grid.
+    pub snap_layers: bool,
     /// Whether the active graph shows its shared annotations. None disables the command.
     pub master_items_on_screen: Option<bool>,
     /// The active Cartesian layer's plot frame. None disables the command.
@@ -2649,7 +2653,7 @@ fn format_menu(kind: WindowKind) -> Vec<Entry> {
             item("&Layer Properties...", Cmd::GraphProps(PropsTab::Layer)),
             item("Plot P&roperties...", Cmd::GraphProps(PropsTab::Plots)),
             sep(),
-            grey("Snap Layers to Grid"),
+            item("Snap Layers to Grid", Cmd::ToggleSnapLayers),
             item("Snap Objects to Grid", Cmd::ToggleSnapObjects),
             item("Fit Page To Layers...", Cmd::FitPageToLayers),
             item("Fit Page To Printer", Cmd::FitPageToPrinter),
@@ -4370,6 +4374,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             switch: crate::actions::PageSwitch::LayerGrid,
             on: c.page_grid != PageGrid::Layer,
         },
+        Cmd::ToggleSnapLayers => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::SnapLayers,
+            on: !c.snap_layers,
+        },
         Cmd::ToggleSnapObjects => Action::SetPageSwitch {
             graph: c.graph.ok_or(NEED_GRAPH)?,
             switch: crate::actions::PageSwitch::SnapObjects,
@@ -4752,6 +4761,9 @@ fn show_entries(
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerGrid)) && c.page_grid == PageGrid::Layer {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleSnapLayers)) && c.snap_layers {
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleSnapObjects)) && c.snap_objects {
@@ -5209,6 +5221,7 @@ mod tests {
             axis_layer_icons: false,
             page_grid: PageGrid::Off,
             snap_objects: false,
+            snap_layers: false,
             master_items_on_screen: None,
             show_frame: None,
             show_data_info: false,

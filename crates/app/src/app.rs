@@ -3887,6 +3887,7 @@ impl SheafApp {
                     PageSwitch::ObjectGrid => "Show Object Grid",
                     PageSwitch::LayerGrid => "Show Layer Grid",
                     PageSwitch::SnapObjects => "Snap Objects to Grid",
+                    PageSwitch::SnapLayers => "Snap Layers to Grid",
                     PageSwitch::MasterItemsOnScreen => "Show Master Items on Screen",
                 };
                 self.doc.apply(label, |p| {
@@ -3903,6 +3904,7 @@ impl SheafApp {
                                 g.page.style.grid = if on { PageGrid::Layer } else { PageGrid::Off }
                             }
                             PageSwitch::SnapObjects => g.page.style.snap_objects = on,
+                            PageSwitch::SnapLayers => g.page.style.snap_layers = on,
                             PageSwitch::MasterItemsOnScreen => g.page.style.master_items_on_screen = on,
                         }
                     }
@@ -4083,6 +4085,18 @@ impl SheafApp {
                             s.value = value;
                         }
                     });
+                }
+            }
+            Action::PlaceLayer { graph, layer, revision, frame, resize } => {
+                if self.doc.revision() == revision {
+                    let label = if resize { "Resize layer" } else { "Move layer" };
+                    let done = self.doc.edit(label, |p| match p.graph_mut(graph) {
+                        Some(g) => g.place_layer(layer, frame).map_err(|e| e.to_string()),
+                        None => Err("The graph is gone".to_string()),
+                    });
+                    if let Err(e) = done {
+                        self.warn(e);
+                    }
                 }
             }
             Action::MoveLayerScale { graph, layer, scale, revision, position } => {
@@ -8475,6 +8489,7 @@ impl SheafApp {
             axis_layer_icons: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.axis_layer_icons),
             page_grid: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.grid).unwrap_or_default(),
             snap_objects: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_objects),
+            snap_layers: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_layers),
             master_items_on_screen: graph.and_then(|id| {
                 let g = project.graph(id)?;
                 project.master_graph_for(g).map(|_| g.page.style.master_items_on_screen)

@@ -285,6 +285,8 @@ pub struct GraphUi {
     straight_line_drag: Option<StraightLineDrag>,
     /// A color or bubble scale being moved (T80).
     scale_drag: Option<ScaleDrag>,
+    /// The layer selected to be moved or resized, and that drag (T745).
+    pub layer_drag: crate::layer_drag::State,
 }
 
 /// An object being drawn: its first point as fractions of the frame of `layer`, and the pointer
@@ -507,6 +509,7 @@ impl GraphUi {
         self.title_drag = None;
         self.straight_line_drag = None;
         self.scale_drag = None;
+        self.layer_drag = Default::default();
     }
 
     /// Layers with an index-based shape selection, context menu or drag.
@@ -1189,6 +1192,44 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     {
         state.cancelled_shape_gesture = true;
     }
+    // A selected layer is moved or resized (T745). Its drag keeps every object under it in place, as a
+    // cancelled one does.
+    let layer_mouse = crate::layer_drag::show(
+        ui,
+        &painter,
+        &response,
+        &crate::layer_drag::View {
+            graph,
+            id: graph_id,
+            revision: doc.revision(),
+            geometry: &t.geometry,
+            page: (t.scene.width, t.scene.height),
+            active: state.active_layer,
+            idle: state.tool() == GraphTool::Pointer
+                && !zoom_took_input
+                && !slope_took_input
+                && state.gadget.is_none()
+                && state.menu_on.is_none()
+                && t.revision == doc.revision(),
+            object_selected: state.selected.is_some(),
+            snap: crate::page_snap::Snap::of_layers(graph, &t.scene),
+            to_page: &to_page,
+            to_screen: &to_screen,
+            pick: &pick_raw,
+        },
+        &mut state.layer_drag,
+        actions,
+    );
+    if layer_mouse.drag {
+        state.cancelled_shape_gesture = true;
+    }
+    if let Some(layer) = layer_mouse.click {
+        state.also.clear();
+        state.selected = None;
+        state.active_layer = layer;
+        state.last_click = response.interact_pointer_pos().map(to_page);
+        actions.push(Action::ActivateLayer { graph: graph_id, layer });
+    }
     // Selected geometric handles have priority over picking any object beneath them.
     if state.tool() != GraphTool::Pointer
         || state.gadget.is_some()
@@ -1719,6 +1760,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     } else if response.clicked()
         && !clicked_handle
+        && layer_mouse.click.is_none()
         && !state.reader
         && !slope_took_input
         && !zoom_took_input
@@ -2118,6 +2160,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         axis_layer_icons: false,
         page_grid: Default::default(),
         snap_objects: false,
+        snap_layers: false,
         master_items_on_screen: None,
         show_frame: None,
         show_data_info: false,

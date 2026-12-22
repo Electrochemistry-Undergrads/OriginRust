@@ -359,16 +359,15 @@ fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening()
 }
 
 #[test]
-fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_bytes() {
+fn organizer_noop_or_escape_preserves_bytes_and_unreadable_code_stays_read_only() {
     let dir = save_dir("organizer-edit-browse-only");
     let path = dir.join("Editable.FDF");
     let original = sheaf_fit::fdf::write_fdf("Editable", "Editable expression", &[("a".into(), 2.0)], "a*x");
     std::fs::write(&path, &original).unwrap();
     let imported_path = dir.join("Imported.FDF");
-    let imported = format!(
-        "{}\r\n; Preserve this imported comment\r\n",
-        sheaf_fit::fdf::write_fdf("Imported", "Imported expression", &[("a".into(), 3.0)], "a*x")
-    );
+    // A body the reader cannot turn into an expression.
+    let imported = sheaf_fit::fdf::write_fdf("Imported", "Imported expression", &[("a".into(), 3.0)], "a*x")
+        .replace("y=a*x;", "for(;;) y = a*x;");
     std::fs::write(&imported_path, &imported).unwrap();
     let startup = Startup {
         paths: vec![data_file("organizer-edit-browse-only")],
@@ -396,7 +395,7 @@ fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_b
     assert!(h.query_by_label("Imported expression").is_some(), "an imported definition remains browsable");
     assert!(
         h.get_by_label("Edit Function").accesskit_node().is_disabled(),
-        "editing must not discard imported fields or comments"
+        "code that cannot be read cannot be edited"
     );
     click(&mut h, "Editable");
     assert!(!h.get_by_label("Edit Function").accesskit_node().is_disabled());
@@ -423,5 +422,70 @@ fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_b
     assert_eq!(std::fs::read_to_string(&imported_path).unwrap(), imported);
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
     assert_eq!(h.state().doc.revision(), revision);
+    assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
+}
+
+/// T742: a definition with bounds, a fixed parameter, comments, temporaries, derived parameters and start code.
+#[test]
+fn organizer_edits_an_imported_definition_inside_its_own_text() {
+    let dir = save_dir("organizer-edit-in-place");
+    let path = dir.join("Decay.FDF");
+    let original = "[General Information]\r\nFunction Name=Decay\r\nBrief Description=Old\t; list text\r\n\
+[Fitting Parameters]\r\nNames=y0,A,t\r\nLower Bounds=--,--,0.0(X,ON)\r\nInitial Values=0(F),--(V),1(V)\r\n\
+[Formula]\r\n// note\r\ndouble u = x/t;\r\nf = y0 + A*exp(-u);\r\n\r\n\
+[Parameters Initialization]\r\nstart( x_y_curve );\r\n[Independent Variables]\r\nx=\r\n\
+[Dependent Variables]\r\nf=\r\n[Derived Parameters]\r\nk = 1/t;\r\n";
+    std::fs::write(&path, original).unwrap();
+    let startup = Startup {
+        paths: vec![data_file("organizer-edit-in-place")],
+        fit_functions_dir: Some(dir.clone()),
+        ..Default::default()
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .with_step_dt(0.02)
+        .build_eframe(|cc| SheafApp::new(cc, startup));
+    settle(&mut h);
+    let ctx = h.ctx.clone();
+    let project = serde_json::to_value(h.state().doc.project()).unwrap();
+    h.state_mut().apply(Action::FitOrganizer, &ctx);
+    settle(&mut h);
+    click(&mut h, "User Defined");
+    pause(&mut h);
+    click(&mut h, "Decay");
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    assert!(h.query_by_label("f =").is_some(), "the file's dependent variable");
+
+    // Renaming a parameter would break the file's other parts: refused, the file stays.
+    {
+        let d = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        assert_eq!((d.params.as_str(), d.formula.as_str()), ("y0=0, A, t=1", "y0 + A*exp(-(x/t))"));
+        d.params = "y0=0, B, t=1".into();
+    }
+    click(&mut h, "Save");
+    settle(&mut h);
+    assert!(h.query_by_label("Keep the parameters y0, A, t in this order.").is_some());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    {
+        let d = h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap();
+        d.params = "y0=0, A=2.5, t=1".into();
+        d.description = "New".into();
+    }
+    click(&mut h, "Save");
+    settle(&mut h);
+    let first = original.replace("=Old\t", "=New\t").replace("0(F),--(V)", "0(F),2.5(V)");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), first, "only the two values changed");
+    assert!(h.query_by_label("New").is_some(), "the saved definition is shown");
+
+    click(&mut h, "Edit Function");
+    settle(&mut h);
+    h.state_mut().fit_organizer.as_mut().unwrap().new_function_for_test().unwrap().formula = "y0 + A*x/t".into();
+    click(&mut h, "Save");
+    settle(&mut h);
+    let code = "// note\r\ndouble u = x/t;\r\nf = y0 + A*exp(-u);";
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), first.replace(code, "f = y0 + A*x/t;"));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     assert_eq!(serde_json::to_value(h.state().doc.project()).unwrap(), project);
 }

@@ -12,6 +12,10 @@
 //! The starting-value code (`Parameters Initialization`) is Origin C and is not executed. Only
 //! the numeric `Initial Values` of a file are used.
 
+mod edit;
+
+pub use edit::{FdfEdit, edit_fdf};
+
 use sheaf_expr::Expr;
 
 use crate::nlsf::{FitFunction, Model, ParamSpec};
